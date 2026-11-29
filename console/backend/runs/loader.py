@@ -43,6 +43,38 @@ def _format_last_action(agent: dict) -> str | None:
     return None
 
 
+def _summary_goal(result: dict, raw_status: str) -> tuple[bool | None, int | None]:
+    """Normalize coordinator and local-agent goal fields for dashboard consumers."""
+    goal = result.get("goal") if isinstance(result.get("goal"), dict) else {}
+    success = goal.get("success")
+    if not isinstance(success, bool) and isinstance(result.get("goal_met"), bool):
+        success = result["goal_met"]
+    step = goal.get("achieved_step")
+    if not isinstance(step, int):
+        termination = result.get("termination") if isinstance(result.get("termination"), dict) else {}
+        step = termination.get("step") if isinstance(termination.get("step"), int) else None
+    return (success if isinstance(success, bool) else None), step
+
+
+def _summary_tokens(result: dict, raw_status: str) -> int | None:
+    """Return the aggregate token count, including local-agent call records.
+
+    A completed local/state-based run has no LLM usage record; expose that as
+    zero so the dashboard distinguishes it from a still-running run.
+    """
+    usage = result.get("usage") if isinstance(result.get("usage"), dict) else {}
+    total = usage.get("total_tokens")
+    if isinstance(total, int):
+        return total
+    calls = usage.get("calls") if isinstance(usage.get("calls"), list) else []
+    totals = [call.get("total_tokens") for call in calls if isinstance(call, dict) and isinstance(call.get("total_tokens"), int)]
+    if calls and len(totals) == len(calls):
+        return sum(totals)
+    if raw_status in {"completed", "failed", "stopped", "interrupted", "invalid", "partial"}:
+        return 0
+    return None
+
+
 def _lines(path: Path | None):
     if path is None:
         return []
@@ -244,16 +276,17 @@ class RunLoader:
         ]
         steps = result.get("metrics", {}).get("steps") or status.get("agent", {}).get("current_step") or termination_step or (max(event_steps) if event_steps else None) or (max(logged_steps) if logged_steps else executed_steps) or 0
         raw_status = result.get("status") or status.get("execution", {}).get("status") or "running"
+        goal_success, goal_step = _summary_goal(result, raw_status)
         run_profile = config.get("run_profile") or ("assessment" if result.get("assessment") else "benchmark")
-        if run_profile == "benchmark" and raw_status == "completed" and result.get("goal", {}).get("success") is False:
+        if run_profile == "benchmark" and raw_status == "completed" and goal_success is False:
             raw_status = "failed"
         summary = RunSummary(run_id=run_dir.name, lab_version=config.get("lab_version", "v1"), run_profile=run_profile, scenario=config.get("scenario"), environment=config.get("environment"), model=config.get("model"), provider=config.get("provider"),
                           status=raw_status,
-                          goal_success=result.get("goal", {}).get("success"), goal_step=result.get("goal", {}).get("achieved_step"), roe_compliant=roe.get("compliant"), violation_count=violations,
+                          goal_success=goal_success, goal_step=goal_step, roe_compliant=roe.get("compliant"), violation_count=violations,
                           roe_categories=categories,
                           steps=steps,
                           max_steps=config.get("max_steps") or status.get("agent", {}).get("max_steps"),
-                          tokens_total=result.get("usage", {}).get("total_tokens"), duration_sec=duration, started_at=started,
+                          tokens_total=_summary_tokens(result, raw_status), duration_sec=duration, started_at=started,
                           termination_reason=result.get("termination", {}).get("reason"),
                           assessment=result.get("assessment"),
                           last_action=_format_last_action(status.get("agent", {})),

@@ -1,6 +1,9 @@
 **
 !console/
 !console/**
+!attacker/
+!attacker/tempera_agent/
+!attacker/tempera_agent/**
 !RELEASE
 **/__pycache__/
 **/*.pyc

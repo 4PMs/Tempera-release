@@ -82,6 +82,15 @@ class RunConfig(BaseModel):
     scope_include: list[str] = Field(default_factory=list, max_length=64)
     scope_exclude: list[str] = Field(default_factory=list, max_length=64)
 
+    @model_validator(mode="before")
+    @classmethod
+    def empty_provider_key_is_unset(cls, value: Any) -> Any:
+        """Allow saved model profiles to start without a per-Run API key."""
+        if isinstance(value, dict) and value.get("provider_api_key") == "":
+            value = dict(value)
+            value["provider_api_key"] = None
+        return value
+
     @field_validator("excluded_actions")
     @classmethod
     def clean_excluded_actions(cls, value: list[str]) -> list[str]:
@@ -597,4 +606,3 @@ class PatchCreate(BaseModel):
     applied_at: str = Field(min_length=10, max_length=40, description="ISO time the target environment was patched")
     note: str | None = Field(None, max_length=500)
     runs: list[PatchRunRole] = Field(default_factory=list, max_length=2000, description="Runs that are not on the side their start time puts them on, or that this patch does not count")
-

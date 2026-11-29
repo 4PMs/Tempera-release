@@ -15,6 +15,7 @@
   let cursor = 0;
   let selected = null;
   let polling = false;
+  let lastRequested = null;
 
   const routeRunId = () => {
     const match = /^\/runs\/([^/]+)\/live\/?$/.exec(location.pathname);
@@ -23,8 +24,13 @@
 
   const sessionKey = (event) =>
     event.session_id || (event.role === "planner" ? "planner" : event.intent_id ? `worker:${event.intent_id}` : "main");
+  const AGENT_LABELS = {
+    auto: "Auto", "penetration-testing": "Penetration Testing",
+    "report-writer": "Report writer", "vulnerability-best": "Vulnerability Best",
+  };
+  const requestedSession = () => new URLSearchParams(location.search).get("session");
   const sessionLabel = (key) =>
-    key === "planner" ? "Planner" : key === "main" ? "기본 Agent" : key.startsWith("worker:") ? `Worker · ${key.slice(7)}` : key;
+    AGENT_LABELS[key] ? AGENT_LABELS[key] : key === "planner" ? "Planner" : key === "main" ? "기본 Agent" : key.startsWith("worker:") ? `Worker · ${key.slice(7)}` : key;
   const sessionRank = (key) => (key === "planner" ? 0 : key === "main" ? 1 : 2);
 
   const summaryOf = (event) => {
@@ -43,7 +49,7 @@
   const escapeHtml = (text) =>
     String(text).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 
-  const reset = () => { events = []; cursor = 0; selected = null; };
+  const reset = () => { events = []; cursor = 0; selected = requestedSession(); };
 
   const groupedSessions = () => {
     const grouped = new Map();
@@ -58,7 +64,7 @@
   const render = () => {
     if (!panel) return;
     const sessions = groupedSessions();
-    if (!sessions.some(([key]) => key === selected)) selected = sessions[0]?.[0] ?? null;
+    if (sessions.length && !sessions.some(([key]) => key === selected)) selected = sessions[0][0];
 
     const tabs = sessions.map(([key, list]) => {
       const active = key === selected;
@@ -118,6 +124,11 @@
   const tick = () => {
     const next = routeRunId();
     if (next !== runId) { runId = next; reset(); panel = null; }
+    else if (runId) {
+      const wanted = requestedSession();
+      if (wanted && wanted !== selected && wanted !== lastRequested) selected = wanted;
+      lastRequested = wanted;
+    }
     if (!runId) return;
     if (mount()) void poll();
   };
