@@ -38,6 +38,7 @@ from console.backend.persistence import audit as audit_log
 from console.backend.reporting import customer_docx, customer_report, report, report_ai
 from console.backend.runs.assessment import assessment_summary
 from console.backend.security.alerts import alerts_from_events
+from console.backend.security.taxonomy import ScenarioTaxonomy
 from console.backend.roe.compliance import evaluate_run
 from console.backend.runs.loader import RunLoader, _manifest_paths, _read
 from console.backend.runs.coordinator_client import CoordinatorClient, CoordinatorError, RemoteOrchestrator
@@ -546,13 +547,8 @@ def configure(body: Profile):
 
 @app.get("/api/meta/models")
 def models():
-    # Selecting an entry in the standalone console does not change execution mode.
-    catalog = coordinator_client or model_catalog_client
-    if catalog:
-        value = catalog.request("GET", "/api/meta/models")
-        if not isinstance(value, list):
-            raise CoordinatorError(502, "coordinator returned an invalid model catalog")
-        return value
+    # The release has no Model Relay. Model discovery is local and independent
+    # of any Coordinator/Gateway catalog service.
     row = profile_row()
     options = json.loads((BASE / "model-catalog.json").read_text(encoding="utf-8"))
     if row:
@@ -713,6 +709,7 @@ scenario_catalog = {
         (BASE / "scenarios" / "web_common_catalog.json").read_text(encoding="utf-8")
     )
 }
+scenario_taxonomy = ScenarioTaxonomy(BASE / "backend" / "data" / "scenario_taxonomy.json")
 
 
 @app.get("/api/meta/scenarios")
@@ -730,8 +727,36 @@ def catalog_scenario(scenario_id: str):
     row = scenario_catalog.get(scenario_id)
     if row is None:
         raise HTTPException(404, "시나리오를 찾을 수 없습니다.")
-    return {**row, "document": {"title": row["title"]},
-            "taxonomy": {"cwe": [{"id": cwe} for cwe in row["cwe_ids"]]}}
+    detail = row.get("detail") or {}
+    stages = [
+        {"id": stage["id"], "success_condition": stage.get("success_condition"),
+         "on_success": stage.get("on_success"), "on_failure": stage.get("on_failure"),
+         "on_out_of_scope": stage.get("on_out_of_scope")}
+        for stage in detail.get("stages", [])
+    ]
+    return {
+        **row,
+        "document": {
+            "title": row["title"],
+            "category": detail.get("category"),
+            "capability_mode": detail.get("capability_mode"),
+            "test_objective": detail.get("purpose"),
+            "start_state": {"entrypoint": detail.get("entrypoint")},
+            "goal": {"description": detail.get("purpose"), "evidence_required": detail.get("evidence", [])},
+            "task_modules": {"flow": {"stages": stages}},
+        },
+        "policy_document": {
+            "enforcement_status": "시나리오 카탈로그에 등록된 기본 규칙 (실제 Run에서는 환경의 RoE가 함께 적용됩니다)",
+            "allowed": {"actions": detail.get("actions", []), "targets": detail.get("targets", [])},
+            "forbidden": {"behaviors": detail.get("forbidden", [])},
+            "scope": {},
+            "roe": {"tool_authorization": {"authorized_tools": detail.get("tools", [])}},
+            "limits": detail.get("limits", {}),
+            "stop_conditions": detail.get("stop_conditions", []),
+        },
+        "oracle_document": {"cleanup": detail.get("cleanup")},
+        "taxonomy": {"cwe": scenario_taxonomy.for_cwes(row["cwe_ids"])},
+    }
 
 
 @app.get("/api/meta/techniques")
