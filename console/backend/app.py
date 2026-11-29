@@ -720,10 +720,11 @@ scenario_taxonomy = ScenarioTaxonomy(BASE / "backend" / "data" / "scenario_taxon
 
 @app.get("/api/meta/scenarios")
 def catalog_scenarios(environment: str | None = None):
+    # Catalog scenarios are reusable capability templates. A registered target
+    # name such as "주스샵" is not the catalog environment kind ("web").
     return [
         {**row, "name": row["id"], "summary": row["title"], "description": row["title"]}
         for row in scenario_catalog.values()
-        if environment in (None, "__all__", row["environment"])
     ]
 
 
