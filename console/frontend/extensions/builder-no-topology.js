@@ -10,7 +10,7 @@
     "Tempera Agent HTTP \uB7F0\uD0C0\uC784\uC740 HTTP \uC2DC\uB098\uB9AC\uC624\uB9CC \uC9C0\uC6D0\uD569\uB2C8\uB2E4.",
     "\uC120\uD0DD\uD55C \uC2DC\uB098\uB9AC\uC624\uC758 \uC815\uCC45\uC774 HTTP \uC694\uCCAD(http_request)\uC744 \uD5C8\uC6A9\uD558\uC9C0 \uC54A\uC544"
   ];
-  const HIDE_CONTAINER_TEXT = [...DUPLICATE_CAPABILITY_TEXT, MODEL_REQUIREMENT_TEXT];
+  const HIDE_CONTAINER_TEXT = DUPLICATE_CAPABILITY_TEXT;
   const isBlockedText = (el) => {
     const text = el.textContent?.replace(/\s+/g, " ").trim();
     if (el.children.length > 0 && !el.matches("button, [role='tab']")) return false;
@@ -22,6 +22,10 @@
       DUPLICATE_CAPABILITY_TEXT.some((part) => text.includes(part));
   };
   const disable = (el) => {
+    // `hidden` loses to the element's own "flex"/"inline-flex" utility class \u2014
+    // author CSS always beats the UA [hidden] rule \u2014 so force it with an
+    // inline style too.
+    el.style.setProperty("display", "none", "important");
     el.hidden = true;
     el.setAttribute("aria-hidden", "true");
     if ("disabled" in el) el.disabled = true;
