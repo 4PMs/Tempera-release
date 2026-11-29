@@ -3,9 +3,10 @@
   "use strict";
   const TARGET_TAB = "\uC790\uC0B0 \uAD6C\uC131";
   const BLOCKED_ACTION = "\uC774 \uADF8\uB798\uD504\uB85C \uC2DC\uB098\uB9AC\uC624 \uC870\uB9BD";
+  const ONE_OFF_MODEL = "\uBAA8\uB378 \uCD94\uAC00";
   const isBlockedText = (el) => {
     const text = el.textContent?.trim();
-    return text === TARGET_TAB || text === BLOCKED_ACTION;
+    return text === TARGET_TAB || text === BLOCKED_ACTION || text === ONE_OFF_MODEL;
   };
   const disable = (el) => {
     el.hidden = true;
