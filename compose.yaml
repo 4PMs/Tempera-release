@@ -1,4 +1,4 @@
-name: tempera-console
+name: tempera
 include:
   - path:
       - deployment/compose.yaml

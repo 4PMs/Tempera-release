@@ -9,4 +9,4 @@ services:
       - ./services:/opt/tempera/services:ro
       - ./packages:/opt/tempera/packages:ro
       - ./runtime:/opt/tempera/runtime:ro
-      - ./research/benchmarks/juice_shop_catalog.json:/opt/tempera/research/benchmarks/juice_shop_catalog.json:ro
+      - ./research/benchmarks/web_common_catalog.json:/opt/tempera/research/benchmarks/web_common_catalog.json:ro

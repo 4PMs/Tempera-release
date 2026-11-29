@@ -91,7 +91,12 @@ with store._connect() as db:
     db.execute("CREATE TABLE IF NOT EXISTS product_provider (id INTEGER PRIMARY KEY, provider TEXT, model TEXT, endpoint TEXT, secret BLOB)")
 
 app = FastAPI(title="Tempera Console")
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
+allowed_hosts = [
+    value.strip()
+    for value in os.getenv("TEMPERA_ALLOWED_HOSTS", "127.0.0.1,localhost,testserver").split(",")
+    if value.strip()
+]
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
 
 
 @app.exception_handler(CoordinatorError)
@@ -672,7 +677,7 @@ def materialize_remote_run(run_id: str, detail: dict | None = None):
 
 scenario_catalog = {
     row["id"]: row for row in json.loads(
-        (BASE.parents[1] / "research" / "benchmarks" / "juice_shop_catalog.json").read_text(encoding="utf-8")
+        (BASE.parents[1] / "research" / "benchmarks" / "web_common_catalog.json").read_text(encoding="utf-8")
     )
 }
 
@@ -1453,17 +1458,19 @@ from services.console.page_reads import register_page_reads
 register_page_reads(app, store, STATE, loader, summary, analysis_directory, actions, rows, agent_log, in_period, scenario_catalog)
 
 
-app.mount("/product", StaticFiles(directory=BASE / "extensions", html=True), name="product")
-
-
 @app.get("/", include_in_schema=False)
 @app.get("/start", include_in_schema=False)
 @app.get("/start/", include_in_schema=False)
 def homepage():
-    # Serve the VM bundle unchanged; one additive link opens distribution-specific settings.
+    # Serve the standalone Console bundle unchanged.
     index = (BASE / "web/index.html").read_text(encoding="utf-8")
-    return HTMLResponse(index.replace("</body>", '<script src="/product/link.js"></script></body>'),
-                        headers={"Cache-Control":"no-cache"})
+    return HTMLResponse(index, headers={"Cache-Control":"no-cache"})
+
+
+@app.get("/product", include_in_schema=False)
+@app.get("/product/{path:path}", include_in_schema=False)
+def removed_product_screen(path: str = ""):
+    raise HTTPException(404, "deployment settings are not part of the standalone release")
 
 
 mount_frontend(app, BASE / "web", homepage)

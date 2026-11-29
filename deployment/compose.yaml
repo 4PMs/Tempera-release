@@ -1,13 +1,21 @@
-name: tempera-console
+name: tempera
 services:
   console:
-    image: tempera-console:20261129.13-model-catalog
+    image: tempera-console:latest
+    build:
+      context: .
+      dockerfile: deployment/Dockerfile
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${TEMPERA_PORT:-8080}:8000"
+      - "${TEMPERA_BIND_ADDR:-0.0.0.0}:${TEMPERA_PORT:-8787}:8000"
     environment:
+      # Standalone release: targets are external IP/URL values entered in the Console.
       TEMPERA_COORDINATOR_URL: ""
       TEMPERA_MODEL_CATALOG_BASE_URL: ${TEMPERA_MODEL_CATALOG_BASE_URL:-}
+      TEMPERA_ALLOWED_HOSTS: ${TEMPERA_ALLOWED_HOSTS:-127.0.0.1,localhost,testserver}
+      TEMPERA_STATE: /state
+      TEMPERA_KEYS: /keys
+      TEMPERA_INPUT: /input
     volumes:
       - console-data:/state
       - provider-keys:/keys

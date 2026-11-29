@@ -7,7 +7,7 @@ COPY apps/console ./apps/console
 COPY services ./services
 COPY packages ./packages
 COPY runtime ./runtime
-COPY research/benchmarks/juice_shop_catalog.json ./research/benchmarks/juice_shop_catalog.json
+COPY research/benchmarks/web_common_catalog.json ./research/benchmarks/web_common_catalog.json
 COPY RELEASE apps/console/packaged-release.txt
 USER 10001
 CMD ["python","-m","uvicorn","apps.console.app:app","--host","0.0.0.0","--port","8000"]

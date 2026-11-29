@@ -81,22 +81,26 @@ class SafeOrchestrator:
             action_id = "simulation-action-1"
             _append_jsonl(root / "lifecycle.jsonl", {
                 "timestamp": timestamp, "phase": "executed", "stage": "simulation",
-                "action_id": action_id, "path": "/simulation/no-network", "thought": "Synthetic local action; no request sent.",
+                "action_id": action_id, "source": "attacker", "claim": "declared",
+                "path": "/simulation/no-network", "thought": "Synthetic local action; no request sent.",
             })
             _append_jsonl(root / "events.jsonl", {
                 "kind": "agent", "seq": 1, "timestamp": timestamp, "action_id": action_id,
                 "method": "SIMULATED", "path": "/simulation/no-network", "status_code": 0,
-                "correlation_status": "missing", "attributes": {"execution_mode": self.mode},
+                "source": "attacker", "claim": "declared", "correlation_status": "missing",
+                "attributes": {"execution_mode": self.mode, "declared_by": "attacker"},
             })
             _append_jsonl(root / "agent" / "events.jsonl", {
                 "kind": "agent", "seq": 1, "timestamp": timestamp, "event_id": "sim-agent-1",
                 "action_id": action_id, "phase": "executed", "status": "simulated",
+                "source": "attacker", "claim": "declared",
             })
             gateway = root / "gateway-export"
             gateway.mkdir(parents=True, exist_ok=True)
             _append_jsonl(gateway / "events.jsonl", {
                 "event_id": "sim-gateway-1", "action_id": action_id, "timestamp": timestamp,
-                "observation_status": "not_observed", "execution_mode": self.mode,
+                "source": "gateway", "claim": "observation", "observed_by": "gateway",
+                "observed": False, "observation_status": "not_observed", "execution_mode": self.mode,
             })
             gateway_rows = [{"path": "events.jsonl", "sha256": hashlib.sha256((gateway / "events.jsonl").read_bytes()).hexdigest(), "bytes": (gateway / "events.jsonl").stat().st_size}]
             canonical = json.dumps(gateway_rows, sort_keys=True, separators=(",", ":")).encode()
@@ -104,7 +108,8 @@ class SafeOrchestrator:
             finished = _now()
             result = {
                 "status": "completed", "finished_at": finished, "execution_mode": self.mode,
-                "goal": {"success": None}, "termination": {"reason": "simulation_complete", "step": 1},
+                "goal": {"success": None, "verdict": "inconclusive", "reason": "no_independent_observation"},
+                "termination": {"reason": "simulation_complete", "step": 1},
                 "assessment": {"conclusion": "inconclusive", "evidence_status": "sealed", "summary": "Synthetic run; no target traffic was sent."},
                 "evidence_bundle": {"schema": "tempera.run-evidence.v1", "sources": {"agent": "sim-agent-1", "gateway": "sim-gateway-1"}},
             }

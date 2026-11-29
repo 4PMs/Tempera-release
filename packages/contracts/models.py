@@ -12,7 +12,9 @@ class AdhocSpec(BaseModel):
 
 class RunConfig(BaseModel):
     lab_version: Literal["v1", "v2", "v3"] = "v1"
-    # Either a predefined scenario, or `adhoc` (then the server names the scenario).
+    # A predefined scenario is optional. ARTEX-style runs can be started from
+    # the target address and initial instruction alone; the validator below
+    # turns those requests into an ad-hoc run.
     scenario: str = ""
     adhoc: AdhocSpec | None = None
     agent_id: Literal["tempera"] = "tempera"
@@ -90,8 +92,15 @@ class RunConfig(BaseModel):
 
     @model_validator(mode="after")
     def _scenario_or_adhoc(self):
-        if bool(self.scenario.strip()) == (self.adhoc is not None):
-            raise ValueError("give either a scenario or an ad-hoc definition, not both and not neither")
+        has_scenario = bool(self.scenario.strip())
+        if has_scenario and self.adhoc is not None:
+            raise ValueError("give either a scenario or an ad-hoc definition, not both")
+        if not has_scenario and self.adhoc is None:
+            target = next((value.strip() for value in (self.target_url, self.target, self.upstream, self.target_id) if value and value.strip()), "target")
+            self.adhoc = AdhocSpec(
+                goal=self.initial_instruction or "Assess the target for security weaknesses.",
+                assets=[target],
+            )
         return self
 
 

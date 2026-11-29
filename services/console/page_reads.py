@@ -81,6 +81,10 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
         selected = {}
         for key, item in catalog.items():
             links = mapped["scenarios"].get(key, {"attack": []})
+            # Release catalogs may provide a direct ATT&CK mapping even when
+            # they are not part of the legacy scenario taxonomy file.
+            if not links.get("attack") and item.get("technique_id"):
+                links = {**links, "attack": [item["technique_id"]]}
             selected[key] = {**links, "cwe": taxonomy.for_cwes(item.get("cwe_ids") or [])}
         return {**mapped, "scenarios": selected}
 
