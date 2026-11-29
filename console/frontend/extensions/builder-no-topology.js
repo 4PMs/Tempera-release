@@ -10,7 +10,7 @@
     "\uC120\uD0DD\uD55C \uC2DC\uB098\uB9AC\uC624\uC758 \uC815\uCC45\uC774 HTTP \uC694\uCCAD(http_request)\uC744 \uD5C8\uC6A9\uD558\uC9C0 \uC54A\uC544"
   ];
   const isBlockedText = (el) => {
-    const text = el.textContent?.trim();
+    const text = el.textContent?.replace(/\s+/g, " ").trim();
     return text === TARGET_TAB || text === BLOCKED_ACTION || text === SAVED_MODEL_BUTTON ||
       DUPLICATE_CAPABILITY_TEXT.some((part) => text.includes(part));
   };
