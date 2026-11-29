@@ -221,11 +221,12 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
         if not isinstance(enabled, bool):
             raise HTTPException(422, "enabled must be boolean")
         table = "environment_tool_settings" if environment else "tool_settings"
+        updated = datetime.utcnow().isoformat() + "Z"
         with store._connect() as db:
             if environment:
-                db.execute("INSERT INTO environment_tool_settings(environment, name, enabled) VALUES(?,?,?) ON CONFLICT(environment,name) DO UPDATE SET enabled=excluded.enabled", (environment, tool_name, int(enabled)))
+                db.execute("INSERT INTO environment_tool_settings(environment, name, enabled, updated_at) VALUES(?,?,?,?) ON CONFLICT(environment,name) DO UPDATE SET enabled=excluded.enabled, updated_at=excluded.updated_at", (environment, tool_name, int(enabled), updated))
             else:
-                db.execute("INSERT INTO tool_settings(name, enabled) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET enabled=excluded.enabled", (tool_name, int(enabled)))
+                db.execute("INSERT INTO tool_settings(name, enabled, updated_at) VALUES(?,?,?) ON CONFLICT(name) DO UPDATE SET enabled=excluded.enabled, updated_at=excluded.updated_at", (tool_name, int(enabled), updated))
         return {"name": tool_name, "enabled": enabled, "environment": environment}
 
     @app.get("/api/tools/stats")

@@ -4,6 +4,7 @@ import os
 import re
 import logging
 import socket
+import shutil
 import time
 import uuid
 import httpx
@@ -171,8 +172,12 @@ def address(value, bare=False):
         value = "http://" + value
     try:
         parts = urlsplit(value)
+        # URL fragments are browser-only (for example a SPA route `/#/`); they
+        # are never sent in the HTTP request and must not make a valid target fail.
+        value = parts._replace(fragment="").geturl()
+        parts = urlsplit(value)
         if (parts.scheme not in ("http", "https") or not parts.hostname or parts.username is not None
-                or parts.password is not None or parts.fragment or "\\" in value or not value.isprintable()
+                or parts.password is not None or "\\" in value or not value.isprintable()
                 or any(c.isspace() for c in value) or parts.port == 0):
             raise ValueError()
         httpx.URL(value)
@@ -228,9 +233,10 @@ def test_environment_connection(body: ConnectionTestRequest, request: Request):
     if server and host in {"localhost", "127.0.0.1", "::1"} and port == server[1]:
         return {"reachable": False, "reason": "현재 콘솔 주소입니다.", "host": host,
                 "port": port, "latency_ms": None}
+    connect_host = "host.docker.internal" if host in {"localhost", "127.0.0.1", "::1"} else host
     started = time.monotonic()
     try:
-        with socket.create_connection((host, port), timeout=3):
+        with socket.create_connection((connect_host, port), timeout=3):
             outcome, reason = "connected", "TCP 연결에 성공했습니다."
     except socket.gaierror:
         outcome, reason = "dns_error", "호스트 이름을 확인할 수 없습니다."
@@ -848,6 +854,22 @@ def runs(response: Response, scenario: str | None = None, environment: str | Non
     rows.sort(key=lambda row: row.get("started_at") or "", reverse=True)
     response.headers["X-Total-Count"] = str(len(rows))
     return rows[offset:offset + limit]
+
+
+@app.delete("/api/runs/{run_id}")
+def delete_run(run_id: str):
+    if coordinator_run(run_id):
+        raise HTTPException(409, "원격 실행은 release 콘솔에서 삭제할 수 없습니다.")
+    root = directory(run_id)
+    if not root.exists():
+        raise HTTPException(404, "실행을 찾을 수 없습니다.")
+    current = summary(root)
+    if current.get("status") in {"running", "queued", "pending", "starting"}:
+        raise HTTPException(409, "실행 중인 Run은 먼저 종료해야 합니다.")
+    with store._connect() as db:
+        db.execute("INSERT OR REPLACE INTO deleted_runs(run_id, deleted_at) VALUES(?, ?)", (run_id, datetime.now(timezone.utc).isoformat()))
+    shutil.rmtree(root)
+    return {"run_id": run_id, "deleted": True}
 
 
 @app.get("/api/runs/{run_id}/summary")
