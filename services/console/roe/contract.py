@@ -1,0 +1,209 @@
+"""Small, deterministic RoE contract helpers used at Run admission.
+
+This is a contract and snapshot layer, not an execution engine.  It follows
+default-deny and forbid-overrides-permit semantics while keeping the existing
+scenario policy as data for downstream runtimes.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from copy import deepcopy
+from datetime import datetime
+from typing import Any, Mapping
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+
+class PolicyContractError(ValueError):
+    """A policy cannot be safely admitted as an immutable Run snapshot."""
+
+
+def canonical_json(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def content_hash(value: Any) -> str:
+    return hashlib.sha256(canonical_json(value).encode("utf-8")).hexdigest()
+
+
+def _strings(value: Any, path: str) -> list[str]:
+    if not isinstance(value, list) or any(not isinstance(item, str) or not item.strip() for item in value):
+        raise PolicyContractError(f"{path} must be a non-empty string list")
+    return list(dict.fromkeys(item.strip() for item in value))
+
+
+def _rule_values(value: Any, path: str) -> list[str]:
+    if not isinstance(value, list):
+        raise PolicyContractError(f"{path} must be a list")
+    result: list[str] = []
+    for item in value:
+        if isinstance(item, str) and item.strip():
+            result.append(item.strip())
+        elif isinstance(item, Mapping):
+            candidate = item.get("value") or item.get("action") or item.get("selector_type")
+            if not isinstance(candidate, str) or not candidate.strip():
+                raise PolicyContractError(f"{path} contains an unsupported rule")
+            result.append(candidate.strip())
+        else:
+            raise PolicyContractError(f"{path} contains an unsupported rule")
+    return list(dict.fromkeys(result))
+
+
+def _selector(layer: Mapping[str, Any], group: str, key: str) -> list[str] | None:
+    value = layer.get(group)
+    if not isinstance(value, Mapping) or key not in value:
+        return None
+    raw = value[key]
+    if raw == []:
+        return []
+    return _strings(raw, f"{group}.{key}")
+
+
+def _layer_rules(layer: Mapping[str, Any], source: str) -> dict[str, Any]:
+    allowed = layer.get("allowed") if isinstance(layer.get("allowed"), Mapping) else {}
+    forbidden = layer.get("forbidden") if isinstance(layer.get("forbidden"), Mapping) else {}
+    result: dict[str, Any] = {"source": source, "allow": {}, "deny": {}}
+    for key in ("actions", "targets", "resources", "tools", "hosts", "methods"):
+        if key in allowed:
+            result["allow"][key] = [] if allowed[key] == [] else _strings(allowed[key], f"allowed.{key}")
+        if key in forbidden:
+            result["deny"][key] = [] if forbidden[key] == [] else _strings(forbidden[key], f"forbidden.{key}")
+    targets = layer.get("targets")
+    if isinstance(targets, Mapping):
+        for key, decision in (("allow", "allow"), ("deny", "deny")):
+            if key in targets:
+                result[decision]["targets"] = _rule_values(targets[key], f"targets.{key}") if targets[key] else []
+    actions = layer.get("actions")
+    if isinstance(actions, Mapping):
+        for key, decision in (("allow", "allow"), ("deny", "deny"), ("require_approval", "approval")):
+            if key in actions:
+                values = actions[key]
+                if not isinstance(values, list):
+                    raise PolicyContractError(f"actions.{key} must be a list")
+                names = []
+                for item in values:
+                    if isinstance(item, str):
+                        names.append(item)
+                    elif isinstance(item, Mapping) and isinstance(item.get("action"), str):
+                        names.append(item["action"])
+                    else:
+                        raise PolicyContractError(f"actions.{key} contains an unsupported rule")
+                result["allow" if decision == "allow" else "deny" if decision == "deny" else "approval"]["actions"] = list(dict.fromkeys(names))
+    return result
+
+
+def compose_policy_layers(layers: list[tuple[str, Mapping[str, Any]]]) -> dict[str, Any]:
+    """Compose known policy constraints; unsupported data is never an allow."""
+    parsed = [_layer_rules(layer, source) for source, layer in layers]
+    effective: dict[str, Any] = {"default_decision": "deny", "allow": {}, "deny": {}, "require_approval": {}}
+    conflicts: list[dict[str, Any]] = []
+    keys = sorted({key for item in parsed for key in (*item["allow"].keys(), *item["deny"].keys())})
+    for key in keys:
+        constraints = [item["allow"][key] for item in parsed if key in item["allow"]]
+        allowed = list(constraints[0]) if constraints else None
+        for constraint in constraints[1:]:
+            allowed = [item for item in allowed or [] if item in constraint]
+        permit_intersection = list(allowed) if allowed is not None else None
+        denied = sorted({item for parsed_item in parsed for item in parsed_item["deny"].get(key, [])})
+        overlap = sorted(set(allowed or ()).intersection(denied))
+        if overlap:
+            conflicts.append({"field": key, "values": overlap, "resolution": "deny", "sources": [item["source"] for item in parsed]})
+        if allowed is not None:
+            allowed = [item for item in allowed if item not in denied]
+        if permit_intersection == [] and constraints:
+            raise PolicyContractError(f"policy constraints conflict for {key}")
+        if allowed is not None:
+            effective["allow"][key] = sorted(allowed)
+        if denied:
+            effective["deny"][key] = denied
+    approvals = sorted({value for item in parsed for value in item.get("approval", {}).get("actions", [])})
+    if approvals:
+        effective["require_approval"]["actions"] = [value for value in approvals if value not in effective["deny"].get("actions", [])]
+    return {"effective": effective, "conflicts": conflicts, "sources": [item["source"] for item in parsed]}
+
+
+def _reject_if_expired(validity: Mapping[str, Any], now: datetime | None = None) -> None:
+    """An approved RoE whose validity window has already ended can never bind to a new Run."""
+    until = validity.get("until")
+    if not until:
+        return
+    try:
+        ends = datetime.fromisoformat(str(until))
+    except ValueError as exc:
+        raise PolicyContractError("RoE validity end date is invalid") from exc
+    if ends.tzinfo is None:
+        try:
+            tz = ZoneInfo(str(validity.get("timezone") or "UTC"))
+        except ZoneInfoNotFoundError as exc:
+            raise PolicyContractError("RoE validity timezone is invalid") from exc
+        ends = ends.replace(tzinfo=tz)
+    current = now if now is not None and now.tzinfo is not None else datetime.now(ends.tzinfo)
+    if ends <= current:
+        raise PolicyContractError("approved RoE validity period has expired")
+
+
+def build_roe_snapshot(roe: Mapping[str, Any], layers: list[tuple[str, Mapping[str, Any]]] | None = None, *, now: datetime | None = None) -> dict[str, Any]:
+    """Validate an approved catalog row and return its immutable Run snapshot.
+
+    A RoE with a Clause Registry (see ``roe_clauses.py``) can only bind here when its coverage is
+    complete: no required clause left unsupported/ambiguous without an operator's recorded decision.
+    A RoE with no registry at all (every RoE approved before that feature existed) is unaffected --
+    this is the one place legacy and clause-tracked RoEs are told apart.
+    """
+    from . import clauses  # deferred: clauses imports PolicyContractError from this module
+
+    if roe.get("status") != "approved":
+        raise PolicyContractError("only an approved RoE can be bound to a Run")
+    if not isinstance(roe.get("id"), int) or not isinstance(roe.get("version"), int) or roe["version"] < 1:
+        raise PolicyContractError("RoE id and version are required")
+    rules = roe.get("rules")
+    if not isinstance(rules, Mapping):
+        raise PolicyContractError("approved RoE rules are missing")
+    compiled = rules.get("compiled_policy")
+    if not isinstance(compiled, Mapping) or compiled.get("schema_version") != "1.0":
+        raise PolicyContractError("approved RoE has no supported compiled policy")
+    _reject_if_expired(compiled.get("validity") or {}, now)
+    registry = rules.get("clause_registry")
+    if registry is None and compiled.get("clause_tracking_required"):
+        # This document opted into clause tracking at draft time (see roe_clauses.py) but was
+        # approved without ever compiling a registry. Treating that as "legacy, skip the gate"
+        # would auto-complete coverage for a policy that explicitly asked not to be auto-completed.
+        raise PolicyContractError("RoE declares clause tracking required but has no clause registry")
+    from . import clauses as roe_clauses  # deferred: clauses imports this module
+    if registry is not None:
+        if not isinstance(registry, Mapping) or registry.get("schema_version") != "roe-clause-registry.v1":
+            raise PolicyContractError("approved RoE has an unsupported clause registry")
+        roe_clauses.assert_coverage_complete(registry)
+    base = deepcopy(dict(compiled))
+    source_layers = [("engagement_roe", base), *(layers or [])]
+    composition = compose_policy_layers(source_layers)
+    if registry is not None:
+        clauses = registry["clauses"]
+        base["functional_scope"] = roe_clauses.derive_functional_scope(clauses)
+        base["semantic_constraints"] = roe_clauses.derive_semantic_constraints(clauses)
+    snapshot = {
+        "schema_version": "roe-run-snapshot.v1",
+        "policy_id": str(roe["id"]),
+        "policy_version": roe["version"],
+        "engagement_id": roe.get("engagement_id"),
+        "company_id": roe.get("company_id"),
+        "environment_id": roe.get("environment_id") or compiled.get("environment_id"),
+        "validity": deepcopy(compiled.get("validity") or {}),
+        "compiled_policy": base,
+        "clause_registry": deepcopy(dict(registry)) if registry is not None else None,
+        "composition": composition,
+        "source_hashes": {"engagement_roe": roe.get("original_sha256") or content_hash(base)},
+    }
+    snapshot["policy_hash"] = content_hash(snapshot)
+    return snapshot
+
+
+def verify_snapshot(snapshot: Mapping[str, Any]) -> None:
+    required = ("policy_id", "policy_version", "policy_hash", "compiled_policy", "composition")
+    if any(key not in snapshot for key in required):
+        raise PolicyContractError("policy snapshot is incomplete")
+    copy = deepcopy(dict(snapshot))
+    expected = copy.pop("policy_hash")
+    if not isinstance(expected, str) or content_hash(copy) != expected:
+        raise PolicyContractError("policy snapshot hash does not match its content")

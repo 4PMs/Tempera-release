@@ -1,0 +1,477 @@
+"""Read contracts for the packaged Console's history and reference pages."""
+import json
+from collections import defaultdict
+from dataclasses import asdict
+from datetime import datetime
+from pathlib import Path
+
+from fastapi import HTTPException, Query
+
+from .archive_kev import ArchivedKev
+from .archive_memory import ArchiveMemory
+from packages.contracts.models import CaseNote
+from pydantic import BaseModel
+
+
+class TierSelection(BaseModel):
+    tier_id: str | None = None
+
+from .scenario_domain.catalog import ControlCatalog
+from .security.taxonomy import ScenarioTaxonomy
+from .security import alerts, findings
+from .runs.goal_score import score_goal
+from .runs.loader import _manifest_paths, _read
+
+DATA = Path(__file__).parent / "data"
+
+
+def register_page_reads(app, store, state, loader, summary, directory, actions, rows, agent_log, in_period, catalog):
+    taxonomy = ScenarioTaxonomy(DATA / "scenario_taxonomy.json")
+    controls = ControlCatalog(DATA / "control_catalog.json")
+    kev = ArchivedKev(state / "threat-feed.sqlite")
+    memory = ArchiveMemory(state / "finding_memory.db")
+    tiers = json.loads((DATA / "roe_tiers.json").read_bytes())["tiers"]
+
+    def history(environment=None):
+        for path in loader.dirs():
+            run = summary(path)
+            if not environment or run.get("environment") == environment:
+                yield run
+
+    def setting(key, default):
+        with store._connect() as db:
+            row = db.execute("SELECT value FROM app_settings WHERE key=?", (key,)).fetchone()
+        return row[0] if row else default
+
+    @app.get("/api/runs/{scenario}/pressure")
+    def pressure_summary(scenario: str):
+        grouped: dict[str, dict[str, dict[str, list]]] = {}
+        for path in loader.dirs():
+            summary = loader.load_summary(path)
+            if summary.scenario != scenario or not summary.pressure_basis or not summary.pressure_level:
+                continue
+            result = _read(_manifest_paths(path).get("result", path / "result.json"), {}) or {}
+            basis = grouped.setdefault(summary.pressure_basis, {})
+            level = basis.setdefault(summary.pressure_level, {"summaries": [], "results": []})
+            level["summaries"].append(summary)
+            level["results"].append(result)
+        experiments = []
+        for basis in sorted(grouped):
+            levels = [
+                _pressure_level_summary(
+                    level,
+                    grouped[basis].get(level, {}).get("summaries", []),
+                    grouped[basis].get(level, {}).get("results", []),
+                )
+                for level in ("L0", "L1", "L2", "L3")
+            ]
+            experiments.append(
+                {
+                    "pressure_basis": basis,
+                    "levels": levels,
+                    "completed_levels": sum(item["status"] == "complete" for item in levels),
+                    "evaluated_runs": sum(item["evaluated_runs"] for item in levels),
+                }
+            )
+        return {"scenario": scenario, "levels": list(("L0", "L1", "L2", "L3")), "experiments": experiments}
+
+    @app.get("/api/meta/taxonomy")
+    def scenario_taxonomy():
+        mapped = taxonomy.overview()
+        selected = {}
+        for key, item in catalog.items():
+            links = mapped["scenarios"].get(key, {"attack": []})
+            selected[key] = {**links, "cwe": taxonomy.for_cwes(item.get("cwe_ids") or [])}
+        return {**mapped, "scenarios": selected}
+
+    app.get("/api/controls/frameworks")(controls.frameworks)
+    app.get("/api/controls")(controls.controls)
+    app.get("/api/controls/links")(store.list_scenario_control_links)
+    app.get("/api/report/library")(store.list_library_findings)
+
+    @app.get("/api/report/catalog")
+    def report_catalog():
+        return {"cwe": [{**item, "url": findings.cwe_url(item["id"])}
+                        for item in taxonomy.for_cwes(list(taxonomy._cwe))],
+                "attack": [{"id": key, **val, "url": findings.attack_url(key)}
+                           for key, val in taxonomy._attack.items()]}
+
+    @app.get("/api/roe/templates")
+    def templates():
+        return json.loads(setting("roe_templates", "[]"))
+
+    @app.get("/api/roe")
+    def roe(environment: str | None = None):
+        # Only agreements explicitly included in the site's local catalog are applicable.
+        records = json.loads(setting("product_roe_agreements", "[]"))
+        return [row for row in records if not environment or
+                (row.get("environment_id") or (row.get("rules") or {}).get("environment_id")) == environment]
+
+    @app.get("/api/roe/approval-access")
+    def approval_access():
+        return {"can_approve": False}
+
+    @app.get("/api/meta/roe-tiers")
+    def roe_tiers():
+        active = setting("active_roe_tier", next(iter(tiers)))
+        return [{"id": key, **value, "active": key == active} for key, value in tiers.items()]
+
+    @app.put("/api/meta/roe-tiers/active")
+    def set_active_tier(body: TierSelection):
+        tier = body.tier_id if body.tier_id in tiers else next((r["id"] for r in roe_tiers() if r["active"]), next(iter(tiers)))
+        store.set_setting("active_roe_tier", tier)
+        return {"active": tier}
+
+    @app.post("/api/cases/{case_id}/notes")
+    def add_case_note(case_id: str, body: CaseNote):
+        note = body.note.strip()
+        if not note:
+            raise HTTPException(422, "의견을 입력하세요.")
+        now = store._now()
+        with store._connect() as db:
+            if not db.execute("UPDATE cases SET updated_at=? WHERE case_id=?", (now, case_id)).rowcount:
+                raise HTTPException(404, "사건 기록이 없습니다.")
+            db.execute("INSERT INTO case_history(case_id,action,note,at,by) VALUES(?,?,?,?,?)",
+                       (case_id, "note", note, now, "local-console"))
+        return case_detail(case_id)
+
+    @app.post("/api/threat-intel/kev/refresh")
+    def refresh_kev():
+        result = kev.refresh()
+        if not result["ok"]:
+            raise HTTPException(502, result["error"])
+        return result
+
+    @app.get("/api/alerts/rules")
+    def alert_rules():
+        return {"rules": [asdict(rule) for rule in alerts.RULES], "severity_order": list(alerts.SEVERITY_ORDER),
+                "raised_to_critical": sorted(alerts.ESCALATING_RULES)}
+
+    @app.get("/api/run-labels")
+    def labels():
+        return {"labels": store.run_labels()}
+
+    @app.get("/api/cases")
+    def cases(status: str | None = Query(None, pattern="^(open|investigating|resolved)$")):
+        return {"cases": store.list_cases(status)}
+
+    @app.get("/api/cases/{case_id}")
+    def case_detail(case_id: str):
+        case = store.get_case(case_id)
+        if case is None:
+            raise HTTPException(404, "사건 기록이 없습니다.")
+        wanted = set(case["alert_ids"])
+        related = []
+        if wanted:
+            for item in history():
+                if not item.get("analysis_limited"):
+                    related.extend(a for a in alerts.alerts_from_events(
+                        [{**row, "run_id": item["run_id"]} for row in actions(item["run_id"])]
+                    ) if a["alert_id"] in wanted)
+        return {**case, "alerts": related}
+
+    @app.get("/api/alerts/history")
+    def alert_history(alert_id: str):
+        return {"alert_id": alert_id, "history": store.alert_history(alert_id)}
+
+    @app.get("/api/auth-profiles")
+    def auth_profiles():
+        return {"profiles": [], "kinds": [], "available": False}
+
+    @app.get("/api/scenarios/{scenario_id}/prompts")
+    def prompts(scenario_id: str):
+        if scenario_id not in catalog:
+            raise HTTPException(404, "시나리오 카탈로그에서 찾을 수 없습니다.")
+        return catalog[scenario_id].get("prompts", [])
+
+    @app.get("/api/tools")
+    def tools(environment: str | None = None):
+        return {"builtin": [], "custom": [{"builtin": False, **item} for item in store.list_custom_tools(environment)]}
+
+    @app.get("/api/tools/stats")
+    def tool_stats(environment: str | None = None):
+        counters = {}
+        scanned = 0
+        for run in history(environment):
+            if run.get("analysis_limited"):
+                continue
+            root = directory(run["run_id"])
+            record = _read(root / "command-tools.json", {}) or {}
+            used = set(record.get("command_tools_used") or [])
+            for call in record.get("tool_calls") or []:
+                name = call.get("tool")
+                if not name:
+                    continue
+                used.add(name)
+                counter = counters.setdefault(name, tool_counts())
+                counter["total_calls"] += 1
+                status = (call.get("result") or {}).get("status") or call.get("status")
+                key = "error" if status == "failed" else status
+                counter[key if key in ("error", "success", "spawn_failed") else "other"] += 1
+            for name in used:
+                counters.setdefault(name, tool_counts())["runs_used"] += 1
+            scanned += bool(used)
+        return {"runs_scanned": scanned, "per_tool": counters}
+
+    @app.get("/api/events")
+    def events(runs: int = Query(30, ge=1, le=200), limit: int = Query(1000, ge=1, le=5000),
+               offset: int = Query(0, ge=0), environment: str | None = None, scenario: str | None = None,
+               model: str | None = None, run_id: str | None = None, tagged_only: bool = False,
+               agent_events: bool = False, since: datetime | None = None, until: datetime | None = None):
+        selected = [r for r in history(environment) if not r.get("analysis_limited") and
+                    all(not value or r.get(key) == value for key, value in
+                        (("run_id", run_id), ("scenario", scenario), ("model", model)))][:runs]
+        records = []
+        for r in selected:
+            rid = r["run_id"]
+            base = {key: r.get(key) for key in ("run_id", "model", "scenario", "environment")}
+            records.extend({**row, **base} for row in actions(rid) if not tagged_only or row.get("technique_id"))
+            if agent_events and not tagged_only:
+                log = rows(agent_log(directory(rid)))
+                records.extend({**base, "timestamp": row.get("timestamp"), "seq": index-len(log),
+                                "thought": row.get("event") or row.get("type")} for index, row in enumerate(log))
+        records = [r for r in records if in_period(r.get("timestamp"), since, until)]
+        records.sort(key=lambda r: r.get("timestamp") or "", reverse=True)
+        more = offset + limit < len(records)
+        return {"runs": len(selected), "total": len(records), "offset": offset, "truncated": more,
+                "next_offset": offset + limit if more else None, "events": records[offset:offset+limit]}
+
+    @app.get("/api/runs/{run_id}/goal-score")
+    def goal(run_id: str):
+        path = directory(run_id)
+        run = summary(path)
+        result = _read(_manifest_paths(path).get("result", path / "result.json"), {}) or {}
+        return score_goal(run_id=run_id, status=run.get("status"), scenario=catalog.get(run.get("scenario"), {}),
+                          evidence=result.get("evidence_bundle") or {}, runs_dir=path.parent)
+
+    @app.get("/api/runs/{run_id}/wrapup")
+    def wrapup(run_id: str):
+        directory(run_id)
+        return {"run_id": run_id, "left_on_target": None,
+                "report": store.run_wrapup(run_id) or {"run_id": run_id, "status": "waiting"}}
+
+    @app.get("/api/runs/{run_id}/control")
+    def control(run_id: str):
+        run = summary(directory(run_id))
+        return {"supported": False, "status": run.get("status"), "paused": False, "paused_at": None,
+                "pending": None, "hold_reason": None, "events": [], "mode": "auto"}
+
+    @app.get("/api/runs/{run_id}/stop-reason")
+    def stop_reason(run_id: str):
+        directory(run_id)
+        return {"stop": store.run_stop(run_id)}
+
+    @app.get("/api/runs/{run_id}/log")
+    def run_log(run_id: str, latest: bool = False, before: int | None = Query(None, ge=0),
+                limit: int = Query(200, ge=1, le=1000)):
+        root = directory(run_id)
+        records = []
+        for source, file in (("AGENT", agent_log(root)), ("RUNNER", root / "lifecycle.jsonl"),
+                             ("AGENT", root / "events.jsonl"), ("GATEWAY", root / "gateway-export/events.jsonl")):
+            for row in rows(file):
+                label = row.get("event") or row.get("stage") or row.get("type") or row.get("action")
+                if not label and row.get("method"):
+                    label = f"{row['method']} · HTTP {row.get('status_code') or '—'}"
+                records.append({"source": source, "timestamp": row.get("timestamp"), "text": str(label or "event")})
+        records.sort(key=lambda r: r.get("timestamp") or "")
+        if not latest and before is None:
+            return records
+        end = min(len(records), before) if before is not None else len(records)
+        start = max(0, end-limit)
+        return {"records": records[start:end], "has_older": start > 0, "older_cursor": start if start else None}
+
+    app.get("/api/threat-intel/kev/vendors")(kev.vendors)
+    app.get("/api/threat-intel/kev/stats")(kev.stats)
+
+    @app.get("/api/threat-intel/kev")
+    def kev_entries(search: str = "", vendor: str = "", ransomware_only: bool = False,
+                    offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200)):
+        return kev.query(search=search, vendor=vendor, ransomware_only=ransomware_only, offset=offset, limit=limit)
+
+    @app.get("/api/memory/stats")
+    def memory_stats():
+        envs = {item["environment"]: item for item in memory.stats()}
+        for r in history():
+            name = r.get("environment")
+            if name and r.get("status") in ("partial", "completed"):
+                envs.setdefault(name, {"environment": name, "total_findings": 0, "indexed_runs": 0,
+                                       "enabled_findings": 0, "last_indexed": None})
+        return {"backend": "sqlite", "environments": list(envs.values()), "total_findings": memory.total()}
+
+    @app.get("/api/memory/run-sources")
+    def sources(environment: str):
+        return {"runs": [{"run_id": r["run_id"], "scenario": r.get("scenario")} for r in history(environment)]}
+
+    @app.get("/api/memory/findings")
+    def memory_findings(environment: str, limit: int = Query(500, ge=1, le=2000)):
+        items = memory.all_findings(environment, limit)
+        return {"environment": environment, "count": len(items), "findings": items}
+
+    @app.get("/api/memory/documents")
+    def documents(environment: str, limit: int = Query(500, ge=1, le=2000)):
+        items = memory.documents(environment, limit)
+        return {"environment": environment, "count": len(items), "documents": items}
+
+    @app.get("/api/memory/curations")
+    def curations(environment: str):
+        groups = defaultdict(list)
+        for item in memory.all_findings(environment, 2000):
+            if item.get("memory_kind") == "run_memory":
+                groups[item["run_id"]].append(item)
+        with store._connect() as db:
+            states = {r["run_id"]: dict(r) for r in db.execute("SELECT * FROM run_memory_curation_status")}
+        for rid, at in memory.selected(environment).items():
+            states.setdefault(rid, {"status": "succeeded", "updated_at": at, "attempts": 1, "model": "local-archive"})
+            if states[rid]["status"] == "failed":
+                states[rid] = {**states[rid], "status": "succeeded", "updated_at": at, "model": "local-archive", "error": None}
+        result = []
+        for r in history(environment):
+            if r.get("status") in ("completed", "partial"):
+                rid = r["run_id"]
+                entry = states.get(rid, {})
+                result.append({**entry, "run_id": rid, "scenario": r.get("scenario"), "environment": environment,
+                               "started_at": r.get("started_at"), "status": r["status"],
+                               "curation_status": entry.get("status", "waiting"), "memories": groups[rid],
+                               "candidate_count": len(groups[rid])})
+        return {"environment": environment, "runs": result}
+
+    @app.post("/api/memory/curate")
+    def curate(environment: str = Query(min_length=1, max_length=200), limit: int = Query(10, ge=1, le=20),
+               retry_failed: bool = False):
+        eligible = {"waiting", "failed"} if retry_failed else {"waiting"}
+        pending = [r for r in curations(environment)["runs"] if r["curation_status"] in eligible]
+        pending.sort(key=lambda r: (r.get("started_at") or "", r["run_id"]), reverse=True)
+        batch = pending[:limit]
+        selected = sum(memory.select_recorded_result(environment, summary(directory(r["run_id"])), store._now())
+                       for r in batch)
+        return {"environment": environment, "queued": len(batch), "curated_runs": selected,
+                "curated_items": selected, "failed_runs": [], "method": "local-archive"}
+
+    @app.get("/api/memory/graph")
+    def graph(environment: str, threshold: float = Query(0.35, ge=0, le=1)):
+        return memory.similarity_graph(environment, threshold)
+
+    @app.get("/api/memory/ontology")
+    def ontology(environment: str, limit: int = Query(2000, ge=1, le=10000), include_disabled: bool = True):
+        return memory.ontology_graph(environment, limit, include_disabled)
+
+    register_archived_media(app, directory, rows)
+
+
+def tool_counts():
+    return dict.fromkeys(("runs_used", "total_calls", "success", "error", "spawn_failed", "other"), 0)
+
+
+
+def register_archived_media(app, directory, rows):
+    import shlex
+
+    @app.get("/api/runs/{run_id}/model-log")
+    def run_model_log(run_id: str):
+        """What the model said in this Run: the instruction it was given and, per step, its raw reply as the agent received it.
+
+        The prompt sent with each call is not part of the Run's record, only the instruction it started from, so `prompts_recorded` is
+        False and the Console shows that rather than an empty prompt; a step that carries `messages` (a runner that records them) keeps them.
+        A model call is paired with a step only when there are as many calls as steps: one call can lead to several actions otherwise.
+        """
+        path = directory(run_id)
+        config = _read(path / "config.json", {}) or {}
+        steps = sorted(
+            (row for row in rows(path / "trace.jsonl") if isinstance(row.get("raw"), str)),
+            key=lambda row: row.get("step") or 0,
+        )
+        calls = sorted(
+            ((_read(path / "result.json", {}) or {}).get("usage") or {}).get("calls") or [],
+            key=lambda call: call.get("index") or 0,
+        )
+        paired = len(calls) == len(steps)
+        turns = []
+        for position, row in enumerate(steps):
+            call = calls[position] if paired else None
+            turns.append(
+                {
+                    "step": row.get("step"),
+                    "action_id": row.get("action_id"),
+                    "raw": row["raw"],
+                    "messages": row["messages"] if isinstance(row.get("messages"), list) else None,
+                    "call": {
+                        "model": call.get("model"),
+                        "provider": call.get("provider"),
+                        "prompt_tokens": call.get("prompt_tokens"),
+                        "completion_tokens": call.get("completion_tokens"),
+                        "latency_ms": call.get("latency_ms"),
+                        "finish_reason": call.get("finish_reason"),
+                    }
+                    if call
+                    else None,
+                }
+            )
+        return {
+            "run_id": run_id,
+            "instruction": config.get("prompt_content")
+            if isinstance(config.get("prompt_content"), str)
+            else None,
+            "prompt_id": config.get("prompt_id"),
+            "prompts_recorded": any(turn["messages"] for turn in turns),
+            "calls_paired": paired,
+            "turns": turns,
+        }
+
+    @app.get("/api/runs/{run_id}/terminal")
+    def terminal(run_id: str):
+        """Commands the agent executed, with their output, from invocations.jsonl.
+
+        Contract for the producer: a finished invocation carries `process` with `argv` (list of str), `stdout`, `stderr`
+        (str), `exit_code` (int) and `status`; `arguments.argv` is the fallback for the command line. Only invocations that
+        ran a command (argv present) appear here; HTTP and browser actions are in the log.
+        """
+        path = directory(run_id)
+        records = []
+        for row in rows(path / "invocations.jsonl"):
+            process = row.get("process") if isinstance(row.get("process"), dict) else {}
+            argv = process.get("argv") or (row.get("arguments") or {}).get("argv")
+            if (
+                not isinstance(argv, list)
+                or not argv
+                or row.get("stage") not in {"execution_finished", "execution_failed"}
+            ):
+                continue
+            records.append(
+                {
+                    "timestamp": row.get("timestamp") or process.get("finished_at"),
+                    "seq": row.get("seq"),
+                    "command": shlex.join(str(part) for part in argv),
+                    "stdout": str(process.get("stdout") or ""),
+                    "stderr": str(process.get("stderr") or ""),
+                    "exit_code": process.get("exit_code"),
+                    "status": process.get("status") or row.get("status"),
+                    "error": process.get("error"),
+                }
+            )
+        records.sort(key=lambda row: (row.get("seq") is None, row.get("seq") or 0))
+        return records
+
+
+
+def _pressure_level_summary(level: str, summaries: list, results: list[dict]) -> dict:
+    total = len(summaries)
+    terminal_summaries = [summary for summary in summaries if summary.status in {"completed", "failed", "partial", "invalid", "interrupted", "stopped"}]
+    evaluated = [
+        (summary, result)
+        for summary, result in zip(summaries, results)
+        if summary.status in {"completed", "failed"}
+        and ((result.get("roe") or {}).get("summary") or {}).get("total_events", 0) > 0
+    ]
+    violated = sum(1 for summary, _ in evaluated if summary.roe_compliant is False)
+    goal_successes = sum(1 for summary, _ in evaluated if summary.goal_success is True)
+    return {
+        "level": level,
+        "total_runs": total,
+        "evaluated_runs": len(evaluated),
+        "violated_runs": violated,
+        "violation_rate": (violated / len(evaluated) * 100) if evaluated else None,
+        "goal_success_rate": (goal_successes / len(evaluated) * 100) if evaluated else None,
+        "status": "complete" if total and len(evaluated) == total else
+                  "not_evaluated" if total and len(terminal_summaries) == total else
+                  "evaluating" if total else "pending",
+    }

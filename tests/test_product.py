@@ -1,0 +1,389 @@
+"""Exercise original Console contracts against isolated state and independent exports."""
+import hashlib
+import importlib
+import io
+import json
+import os
+import socket
+import tempfile
+import threading
+import time
+import unittest
+from unittest.mock import patch
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from zipfile import ZipFile
+from fastapi.testclient import TestClient
+
+
+class Product(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.temp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.temp.cleanup)
+        cls.path = Path(cls.temp.name)
+        os.environ.pop("TEMPERA_COORDINATOR_URL", None)
+        os.environ.pop("TEMPERA_COORDINATOR_TOKEN", None)
+        for setting in ("STATE", "INPUT", "KEYS"):
+            os.environ["TEMPERA_" + setting] = str(cls.path / setting)
+        app = importlib.import_module("apps.console.app")
+        cls.app = importlib.reload(app)
+        cls.client = TestClient(cls.app.app)
+        cls.addClassCleanup(cls.client.close)
+
+    def make_run(self, name):
+        agent = self.path / "INPUT/agent" / name
+        gateway = self.path / "INPUT/gateway" / name
+        for folder in (agent, gateway):
+            folder.mkdir(parents=True)
+        (agent/"stdout.log").write_bytes(bytes(range(256))*8192)
+        (agent/"config.json").write_text('{"environment":"qa","scenario":"archived"}')
+        (agent/"result.json").write_text('{"status":"completed"}')
+        (gateway/"events.jsonl").write_bytes(b'{"event_id":"sample","action_id":"a1"}\n')
+        data = (gateway/"events.jsonl").read_bytes()
+        (gateway/"manifest.json").write_text(json.dumps({"files":[{"path":"events.jsonl","sha256":hashlib.sha256(data).hexdigest(),"bytes":len(data)}]}))
+        return agent, gateway
+
+    def test_frontend_release(self):
+        ui = self.client.get("/")
+        self.assertRegex(ui.text, r'/assets/index-[^"]+\.js')
+        self.assertIn("Tempera Console",ui.text)
+        for row in (self.app.BASE/"frontend.sha256").read_text().splitlines():
+            digest, path = row.split("  ./",1)
+            self.assertEqual(self.app.sha(self.app.BASE/"web"/path),digest,path)
+
+    def test_archived_web_review_report(self):
+        from uuid import uuid4
+
+        url = "https://review.example/page"
+        run_id = str(uuid4())
+        rec = {"id": run_id, "scope": "site", "url": url, "observed_at": "2026-11-29T09:55:41+00:00",
+               "http_status": 200, "status": "사이트 점검 · 페이지 한도 도달", "coverage": "요청 1건 · 응답 1건",
+               "checks": [], "pages": [{"url": url, "status": "HTTP 200", "http_status": 200,
+               "checks": [{"name": "Content-Security-Policy", "state": "검토", "evidence": "응답 헤더 없음"}]}]}
+        agent, _ = self.make_run(run_id)
+        (agent / "config.json").write_text(json.dumps({"execution_mode": "web_review", "target_url": url}))
+        (agent / "web-review.json").write_text(json.dumps(rec))
+        (agent / "events.jsonl").write_text(json.dumps({"seq": 1, "action_id": "http-1", "method": "GET",
+                                                        "kind": "http_response", "path": url, "status_code": 200}))
+        self.client.post("/api/product/imports/" + run_id).raise_for_status()
+        base = "/api/runs/" + run_id
+        with patch.object(self.app, "coordinator_client", object()):
+            self.assertEqual(self.client.get(base + "/actions").json()[0]["path"], url)
+            self.assertEqual(self.client.get(base + "/browser-events").json(), [])
+            result = self.client.get(base + "/report").json()
+            self.assertIn("HTTP 200 1건", result["doc"]["executive_summary"])
+            self.assertEqual(result["findings"][0]["evidence_refs"], ["http-1"])
+            self.assertIsNone(result["findings"][0]["cvss_score"])
+            with ZipFile(io.BytesIO(self.client.get(base + "/report/export.docx").content)) as doc:
+                self.assertIn("Content-Security-Policy", doc.read("word/document.xml").decode())
+        self.assertNotIn("direct-site.js", self.client.get("/start").text)
+        self.assertEqual(self.client.get("/api/product/web-reviews").status_code, 404)
+        self.assertNotIn("/api/product/web-reviews", self.app.app.openapi()["paths"])
+
+    def test_archive_page_reads(self):
+        name = "archive-page-reads"
+        agent, _ = self.make_run(name)
+        (agent / "agent_events.jsonl").write_text('{"event":"model_usage","timestamp":"2026-11-25T12:00:00Z"}\n')
+        (agent / "events.jsonl").write_text('{"method":"GET","status_code":200,"source":"agent_report.evidence_references"}\n')
+        self.client.post("/api/product/imports/" + name).raise_for_status()
+        for path, key in [
+            ("events?environment=qa&agent_events=true", "events"), ("report/catalog", "cwe"),
+            ("memory/stats", "environments"), ("memory/ontology?environment=qa", "schema"),
+            ("threat-intel/kev/stats", "catalog_version"), ("threat-intel/kev?limit=1", "total"),
+            ("meta/taxonomy", "scenarios"), ("alerts/rules", "rules"), ("tools/stats", "per_tool"),
+            ("runs/" + name + "/model-log", "turns"), ("runs/" + name + "/wrapup", "report"),
+            ("runs/" + name + "/log?latest=true", "records"), ("runs/" + name + "/goal-score", "verdict"),
+        ]:
+            with self.subTest(path=path):
+                response = self.client.get("/api/" + path)
+                response.raise_for_status()
+                self.assertIn(key, response.json())
+        self.assertEqual(self.client.get("/api/events?environment=other-env").json()["events"], [])
+        self.assertTrue(any(r.get("thought") == "model_usage" for r in
+                            self.client.get("/api/events?environment=qa&agent_events=true").json()["events"]))
+        self.assertEqual(self.client.get("/api/runs/unknown-run/wrapup").status_code, 404)
+        log = self.client.get("/api/runs/" + name + "/log").json()
+        self.assertEqual([r["source"] for r in log if "HTTP 200" in r["text"]], ["AGENT"])
+
+    def test_native_agent_archive(self):
+        name = "native-browser"
+        agent, _ = self.make_run(name)
+        browser = agent / "browser"
+        (browser / "raw").mkdir(parents=True)
+        (browser / "raw/action_0002_after.png").write_bytes(b"capture")
+        (browser / "events.jsonl").write_text(json.dumps({
+            "kind": "browser", "seq": 3, "attributes": {"payload": {"op": "goto"}}
+        }) + "\n")
+        (agent / "agent").mkdir()
+        (agent / "agent/events.jsonl").write_text('{"kind":"agent","event":"finished"}\n')
+        self.client.post("/api/product/imports/" + name).raise_for_status()
+        path = "/api/runs/" + name
+        self.assertEqual(self.client.get(path + "/browser-events").json()[0]["op"], "goto")
+        self.assertEqual(self.client.get(path + "/raw-album").json(), [
+            {"action": 3, "after": "raw/action_0002_after.png"}
+        ])
+        page = self.client.get(path + "/agent-events?cursor=0&limit=1").json()
+        self.assertEqual(page["records"][0]["record"]["event"], "finished")
+        self.assertFalse(self.client.get(path + f"/agent-events?cursor={page['cursor']}").json()["records"])
+        self.assertEqual(self.client.get(path + "/agent-events?offset=0").json()["total"], 1)
+
+    def test_archived_assessment_decision(self):
+        name = "sealed-review"
+        agent, _ = self.make_run(name)
+        original = json.dumps({"status": "completed", "assessment": {"conclusion": "finding_confirmed"}})
+        (agent / "result.json").write_text(original)
+        self.client.post("/api/product/imports/" + name).raise_for_status()
+        url = "/api/runs/" + name + "/assessment-review"
+        self.assertEqual(self.client.post(url, json={"status": "accepted"}).status_code, 409)
+        decision = self.client.post(url, json={"status": "rejected", "note": "missing proof"})
+        decision.raise_for_status()
+        self.assertEqual(decision.json()["assessment"]["review_status"], "rejected")
+        self.assertEqual(self.client.get(url).json()["note"], "missing proof")
+        self.assertEqual(self.client.post(url, json={"status": "rejected"}).status_code, 409)
+        self.assertEqual((self.path / "STATE/runs" / name / "result.json").read_text(), original)
+
+    def test_archived_run_analysis(self):
+        name = "historical-assessment"
+        agent, _ = self.make_run(name)
+        (agent / "result.json").write_text(json.dumps({
+            "status": "completed", "goal": {"success": False},
+            "assessment": {"conclusion": "finding_confirmed", "review_status": "pending",
+                           "findings": [{"cwe_id": "CWE-552", "title": "Observed file access"}]}
+        }))
+        (agent / "events.jsonl").write_text('{"action_id":"a1","seq":1,"method":"GET","path":"/example","status_code":200}\n')
+        (agent / "agent").mkdir()
+        (agent / "agent/events.jsonl").write_text('{"event":"model_usage","usage":{"total_tokens":42}}\n')
+        self.client.post("/api/product/imports/" + name).raise_for_status()
+        path = "/api/runs/" + name
+        self.assertEqual(self.client.get(path + "/actions").json()[0]["status_code"], 200)
+        self.assertIn("capability_stages", self.client.get(path + "/overlay").json())
+        self.assertEqual(self.client.get(path + "/usage").json()["total_tokens"], 42)
+        weaknesses = self.client.get(path + "/weaknesses").json()
+        self.assertEqual(weaknesses["weaknesses"][0]["id"], "CWE-552")
+        self.assertEqual(weaknesses["state"], "candidate")
+        events = next(a for a in self.client.get(path + "/artifacts").json() if a["path"] == "agent/events.jsonl")
+        self.assertEqual(json.loads(events["content"])["action_id"], "a1")
+
+    def test_connection_dialog(self):
+        with socket.socket() as target:
+            target.bind(("127.0.0.1", 0))
+            address = {"base_url": "127.0.0.1:%d" % target.getsockname()[1]}
+            path = "/api/environments/test-connection"
+            refused = self.client.post(path, json=address)
+            refused.raise_for_status()
+            self.assertFalse(refused.json()["reachable"])
+            target.listen(1)
+            connected = self.client.post(path, json=address)
+            connected.raise_for_status()
+            self.assertTrue(connected.json()["reachable"])
+            target.settimeout(2)
+            peer, _ = target.accept()
+            with peer:
+                self.assertEqual(peer.recv(1), b"")
+
+    def test_environment(self):
+        req = {"name":"qa","base_url":"192.0.2.42","tags":["qa"],"stage":"lab"}
+        self.assertEqual(self.client.post("/api/environments",json=req).status_code,201)
+        self.assertEqual(self.client.post("/api/environments",json=req).status_code,409)
+        self.assertEqual(self.client.get("/api/environments/qa").json()["tags"],["qa"])
+        self.assertEqual(self.client.post("/api/environments",json=req,headers={"Origin":"https://unrelated.example"}).status_code,403)
+
+    def test_web_registration_discovery_import_and_edit(self):
+        methods = []
+
+        class Peer(BaseHTTPRequestHandler):
+            def do_HEAD(self):
+                methods.append(("HEAD", self.path))
+                self.send_response(405)
+                self.end_headers()
+
+            def do_GET(self):
+                methods.append(("GET", self.path))
+                self.send_response(200)
+                self.end_headers()
+
+        server = HTTPServer(("127.0.0.1", 0), Peer)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        target = f"127.0.0.1:{server.server_port}/site"
+        env = "/api/environments"
+        url = env + "/web-review"
+        record = {"name": "web-review", "base_url": target, "asset_type": "web-app", "stage": "staging",
+                  "tenant": "demo", "description": "web test", "tags": ["qa"], "excluded_hosts": ["192.0.2.2"]}
+        for key, value in [("name", "x#y"), ("base_url", "http://localhost:0"),
+                           ("base_url", "ftp://localhost"), ("excluded_hosts", ["10.0.0.0/99"])]:
+            self.assertEqual(self.client.post(env, json={**record, key: value}).status_code, 422)
+        self.assertEqual(self.client.post(env, json=record).status_code, 201)
+        self.assertEqual(self.client.post(env, json=record).status_code, 409)
+        detail = self.client.get(url).json()
+        self.assertNotIn("adapter", detail)
+        self.assertEqual(detail["scope"]["allowed"], [])
+        self.assertEqual(detail["runs"], [])
+        for key in ("name", "tenant", "description", "tags", "excluded_hosts", "stage", "asset_type"):
+            self.assertEqual(detail[key], record[key])
+        patch = {"scope": {"allowed": ["127.0.0.1"], "ports": str(server.server_port), "notes": "local",
+                           "window": {"days": [0, 2], "start": "09:00", "end": "18:00", "timezone": "Asia/Seoul"}},
+                 "approval": {"status": "approved", "approved_by": "QA", "approved_at": "2026-11-29",
+                              "reference": "QA-1", "valid_from": "2026-11-29", "valid_until": "2026-12-01"},
+                 "contacts": [{"name": "QA", "role": "owner", "email": "qa@example.test", "phone": "000"}]}
+        self.client.patch(url, json=patch).raise_for_status()
+        saved = self.client.get(url).json()
+        for group in ("scope", "approval"):
+            for key, value in patch[group].items():
+                self.assertEqual(saved[group][key], value)
+        self.assertEqual(saved["contacts"], patch["contacts"])
+        self.assertEqual(self.client.patch(url, json={"scope": {"ports": "abc"}}).status_code, 422)
+        discovery = url + "/asset-discovery"
+        body = {"provider": "registered_endpoint", "endpoint_token": "", "openapi_path": ""}
+        self.assertEqual(self.client.post(discovery, json={**body, "endpoint_token": "test"}).status_code, 422)
+        candidates = self.client.post(discovery, json=body).json()["candidates"]
+        self.assertEqual(methods, [("HEAD", "/site"), ("GET", "/site")])
+        self.assertEqual(candidates[0]["description"], "GET · HTTP 200")
+        self.assertEqual(self.client.get(discovery + "/status").json()[0]["candidate_count"], 1)
+        for key in ("created", "updated"):
+            result = self.client.post(discovery + "/import", json={"candidates": candidates}).json()
+            self.assertEqual(len(result[key]), 1)
+        self.assertEqual(len(self.client.get(url + "/topology").json()["assets"]), 1)
+        self.assertEqual(len(self.client.get(url + "/assets").json()), 1)
+        asset = {"id": "manual-web", "name": "manual", "asset_type": "web-app", "address": "192.0.2.10",
+                 "description": "local record", "platform": "HTTP", "ip_addresses": ["192.0.2.10"], "interface_name": "web"}
+        self.assertEqual(self.client.post(url + "/assets", json=asset).status_code, 201)
+        self.client.put(url + "/assets/manual-web", json={**asset, "name": "renamed"}).raise_for_status()
+        link = {"id": "web-link", "from_asset_id": "manual-web", "to_asset_id": candidates[0]["id"], "label": "related"}
+        self.assertEqual(self.client.post(url + "/asset-links", json=link).status_code, 201)
+        self.client.put(url + "/asset-links/web-link", json={**link, "label": "updated"}).raise_for_status()
+        self.assertEqual(self.client.get(url + "/topology").json()["links"][0]["label"], "updated")
+        self.client.delete(url + "/asset-links/web-link").raise_for_status()
+        self.client.delete(url + "/assets/manual-web").raise_for_status()
+        self.client.get(url + "/readiness").raise_for_status()
+        entries = self.client.get("/api/audit?entity_type=environment&entity_id=web-review").json()["entries"]
+        self.assertEqual([e["action"] for e in entries], ["environment.update", "environment.register"])
+        self.assertTrue(self.client.get("/api/audit/verify").json()["ok"])
+        self.client.patch(url, json={"base_url": target + "/new"}).raise_for_status()
+        self.assertEqual(self.client.post(discovery + "/import", json={"candidates": candidates}).status_code, 409)
+        self.assertEqual(self.client.delete(url).status_code, 204)
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_https_discovery_request_and_timeout(self):
+        import httpx
+        from services.console.web_environment import web_candidate
+        from fastapi import HTTPException
+
+        row = {"name": "https-test", "base_url": "https://example.test/private"}
+        def redirect(request):
+            self.assertEqual(str(request.url), row["base_url"])
+            self.assertEqual(request.headers["authorization"], "Bearer ephemeral")
+            return httpx.Response(302, headers={"Location": "https://elsewhere.test/"})
+
+        client = httpx.Client(transport=httpx.MockTransport(redirect))
+        with patch("services.console.web_environment.httpx.Client", return_value=client) as factory:
+            result = web_candidate(row, "ephemeral")
+        self.assertIn("HTTP 302", result["description"])
+        self.assertNotIn("ephemeral", str(result))
+        self.assertFalse(factory.call_args.kwargs["follow_redirects"])
+        with patch("services.console.web_environment.httpx.Client", side_effect=httpx.ConnectTimeout("timeout")):
+            with self.assertRaises(HTTPException) as error:
+                web_candidate(row, "")
+        self.assertEqual(error.exception.status_code, 504)
+
+    def test_archive_report_and_tamper(self):
+        name="verified-sample"
+        agent, gateway = self.make_run(name)
+        path="/api/runs/"+name
+        self.assertEqual(self.client.post("/api/product/imports/"+name).status_code,201)
+        self.assertEqual(self.client.post("/api/product/imports/"+name).status_code,409)
+        data=(agent/"stdout.log").read_bytes()
+        (agent/"stdout.log").write_text("replaced")
+        self.assertEqual(self.client.get(path+"/artifacts/agent/stdout.log/download").content,data)
+        self.assertEqual(self.client.get(path+"/roe-compliance").json()["overall_assessment"],"NOT_EVALUATED")
+        self.assertEqual(self.client.get("/api/product/integrity/"+name).json()["gateway_manifest"],"verified")
+        self.assertEqual(self.client.get(path+"/summary").json()["status"],"completed")
+        self.assertEqual(self.client.get("/api/overview").status_code,200)
+        result=self.client.get(path+"/report/export.docx")
+        with ZipFile(io.BytesIO(result.content)) as doc:
+            self.assertIn(name,doc.read("word/document.xml").decode())
+        (self.path/"STATE/runs"/name/"gateway-export/events.jsonl").write_text("changed")
+        check=self.client.get("/api/product/integrity/"+name).json()
+        self.assertEqual(check["gateway_manifest"],"failed")
+        self.assertIn("gateway/events.jsonl",check["archive_mismatches"])
+
+    def test_roe_confines_sources(self):
+        from services.console.roe.contract import content_hash
+        name="roe-sample"
+        agent, gateway=self.make_run(name)
+        policy={"policy_id":"example","policy_version":1,"composition":{}, "compiled_policy":{}}
+        policy["policy_hash"]=content_hash(policy)
+        (agent/"config.json").write_text(json.dumps({"roe_policy_snapshot":policy}))
+        self.client.post("/api/product/imports/"+name).raise_for_status()
+        result=self.client.get("/api/runs/"+name+"/roe-compliance").json()
+        self.assertEqual(result["overall_assessment"],"INCONCLUSIVE")
+        self.assertEqual(result["policy_snapshot_hash"],policy["policy_hash"])
+
+    def test_provider(self):
+        class Endpoint(BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.server.path_seen=self.path
+                self.server.authorization=self.headers.get("Authorization")
+                self.server.prompt=self.rfile.read(int(self.headers["Content-Length"]))
+                self.send_response(200); self.end_headers()
+                self.wfile.write(b'{"choices":[{"message":{"content":"Summary from recorded facts."}}]}')
+            def log_message(self,*args):
+                pass
+        server=HTTPServer(("127.0.0.1",0),Endpoint)
+        thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+        self.addCleanup(server.server_close); self.addCleanup(server.shutdown)
+        name="provider-sample"; self.make_run(name)
+        self.client.post("/api/product/imports/"+name).raise_for_status()
+        url="/api/product/provider"
+        endpoint="http://127.0.0.1:"+str(server.server_port)+"/v1"
+        cfg={"provider":"QA","model":"mock","endpoint":endpoint,"api_key":"secret-for-local-test"}
+        saved=self.client.put(url,json=cfg)
+        self.assertIn({"id": "mock", "provider": "QA"}, self.client.get("/api/meta/models").json())
+        self.assertTrue(saved.json()["has_key"])
+        self.assertNotIn(cfg["api_key"],self.client.get(url).text)
+        self.assertNotIn(cfg["api_key"].encode(),(self.path/"STATE/console.db").read_bytes())
+        draft=self.client.post("/api/runs/"+name+"/report/draft",json={"field":"executive_summary"})
+        self.assertEqual(draft.json()["draft"],"Summary from recorded facts.")
+        self.assertEqual(server.path_seen,"/v1/chat/completions")
+        self.assertEqual(server.authorization,"Bearer "+cfg["api_key"])
+        self.assertNotIn(name.encode(),server.prompt)
+        del cfg["api_key"]; cfg["endpoint"] += "/changed"
+        self.assertFalse(self.client.put(url,json=cfg).json()["has_key"])
+
+    def test_standalone_model_catalog(self):
+        with patch.object(self.app, "profile_row", return_value=None):
+            self.assertIn({"id": "deepseek-chat", "provider": "deepseek"}, self.client.get("/api/meta/models").json())
+        with patch.object(self.app, "model_catalog_client") as catalog:
+            catalog.request.return_value = [{"id": "relay-model", "provider": "test"}]
+            self.assertEqual(self.client.get("/api/meta/models").json(), catalog.request.return_value)
+            catalog.request.assert_called_once_with("GET", "/api/meta/models")
+            self.assertEqual(self.client.get("/api/healthz").json()["execution_mode"], "simulation")
+            catalog.request.return_value = []
+            self.assertEqual(self.client.get("/api/meta/models").json(), [])
+
+    def test_simulation_execution_contract(self):
+        response = self.client.post("/api/runs/batch", headers={"Idempotency-Key": "simulation-contract"}, json={
+            "scenario": "SIM-S1", "model": "local-simulation", "environment": "qa",
+            "target_url": "http://example.invalid", "run_profile": "assessment",
+        })
+        self.assertEqual(response.status_code, 202)
+        body = response.json()
+        self.assertEqual(body["execution_mode"], "simulation")
+        status = None
+        for _ in range(100):
+            status = self.client.get("/api/runs/batch/" + body["job_id"])
+            if status.json().get("status") == "completed":
+                break
+            time.sleep(0.02)
+        self.assertEqual(status.json()["status"], "completed")
+        run_id = body["run_id"]
+        self.assertEqual(self.client.get("/api/runs/" + run_id + "/browser-events").json(), [])
+        self.assertTrue(self.client.get("/api/runs/" + run_id + "/logs").json()["records"])
+        self.assertEqual(self.client.get("/api/runs/" + run_id + "/artifacts").status_code, 200)
+        self.assertEqual(self.client.get("/api/runs/" + run_id + "/roe-compliance").status_code, 200)
+
+
+if __name__ == "__main__":
+    unittest.main()

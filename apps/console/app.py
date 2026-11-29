@@ -1,0 +1,1469 @@
+"""Docker host for the deployed Console frontend and its local data contracts."""
+import json
+import os
+import re
+import asyncio
+import logging
+import socket
+import time
+import uuid
+import httpx
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Literal
+from urllib.parse import urlsplit
+
+from cryptography.fernet import Fernet
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field, SecretStr
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from services.console.archive import RUN_ID, cache_gateway_export, check_native, file_path, gateway_status, import_run, sha
+from apps.console.frontend_static import mount_frontend
+from services.console import web_review_run
+from packages.contracts.models import WeaknessReviewDecision
+from services.console.reporting import environment_report, environment_review
+from starlette.concurrency import run_in_threadpool
+from packages.contracts.models import ConnectionTestRequest, EnvironmentCreate, EnvironmentUpdate, RunConfig
+from packages.contracts.models import AssetDiscoveryRequest, AssetDiscoveryImport, EnvironmentAssetCreate, EnvironmentAssetLinkCreate
+from services.console.web_environment import environment_extras, validate_scope, web_candidate
+from services.console.runs import readiness
+from services.console.scenario_domain import scope_rules
+from services.console.persistence.stores.base import StoreBase
+from services.console.persistence.stores.environments_assets import EnvironmentAssetMixin
+from services.console.persistence.stores.environment_audit import EnvironmentAuditMixin
+from services.console.persistence import audit as audit_log
+from services.console.reporting import customer_docx, customer_report, report, report_ai
+from services.console.runs.assessment import assessment_summary
+from services.console.security.alerts import alerts_from_events
+from services.console.roe.compliance import evaluate_run
+from services.console.runs.loader import RunLoader, _manifest_paths, _read
+from services.console.runs.coordinator_client import CoordinatorClient, CoordinatorError, RemoteOrchestrator
+from services.console.runs.proof import verify_proof_bundle
+from services.console.security import overview as stats
+from services.console.security import findings
+from services.console.evidence_assembly import build_run_evidence_assembly
+from runtime.safe_orchestrator import SafeOrchestrator
+
+BASE = Path(__file__).resolve().parent
+packaged_release = BASE / "packaged-release.txt"
+STATE = Path(os.getenv("TEMPERA_STATE", "/state"))
+KEYS = Path(os.getenv("TEMPERA_KEYS", "/keys"))
+INPUT = Path(os.getenv("TEMPERA_INPUT", "/input"))
+RUNS = STATE / "runs"
+RUNS.mkdir(parents=True, exist_ok=True)
+KEYS.mkdir(parents=True, exist_ok=True)
+key = KEYS / "provider.key"
+if not key.exists():
+    with key.open("xb") as stream:
+        key.chmod(0o600)
+        stream.write(Fernet.generate_key())
+cipher = Fernet(key.read_bytes())
+loader = RunLoader(RUNS)
+coordinator_url = os.getenv("TEMPERA_COORDINATOR_URL", "").strip()
+coordinator_client = CoordinatorClient(
+    coordinator_url,
+    token=os.getenv("TEMPERA_COORDINATOR_TOKEN", "").strip(),
+    timeout=float(os.getenv("TEMPERA_COORDINATOR_TIMEOUT", "30")),
+) if coordinator_url else None
+catalog_url = os.getenv("TEMPERA_MODEL_CATALOG_BASE_URL", "").strip()
+model_catalog_client = CoordinatorClient(catalog_url, timeout=5) if catalog_url else None
+orchestrator = RemoteOrchestrator(coordinator_client) if coordinator_client else SafeOrchestrator(RUNS)
+execution_mode = orchestrator.mode
+remote_materialize_lock = __import__("threading").RLock()
+
+
+from services.console.archive_views import ArchiveViews
+
+
+class State(ArchiveViews, EnvironmentAuditMixin, EnvironmentAssetMixin, StoreBase):
+    pass
+
+
+store = State(STATE / "console.db")
+with store._connect() as db:
+    db.execute("""CREATE TABLE IF NOT EXISTS product_web_discovery (
+        name TEXT PRIMARY KEY REFERENCES registered_environments(name) ON DELETE CASCADE,
+        base_url TEXT NOT NULL, candidate TEXT NOT NULL)""")
+    db.execute("CREATE TABLE IF NOT EXISTS product_provider (id INTEGER PRIMARY KEY, provider TEXT, model TEXT, endpoint TEXT, secret BLOB)")
+
+app = FastAPI(title="Tempera Console")
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
+
+
+@app.exception_handler(CoordinatorError)
+async def coordinator_error(_request: Request, exc: CoordinatorError):
+    return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+
+
+@app.middleware("http")
+async def same_origin(request: Request, call_next):
+    if request.method not in ("GET", "HEAD", "OPTIONS"):
+        origin = request.headers.get("origin")
+        if request.headers.get("sec-fetch-site") == "cross-site" or (origin and origin != str(request.base_url).rstrip("/")):
+            return JSONResponse({"detail": "외부 출처의 쓰기 요청입니다."}, 403)
+    return await call_next(request)
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid(request, exc):
+    return JSONResponse({"detail": "입력값 형식을 확인하세요."}, 422)
+
+
+@app.get("/api/healthz")
+def health():
+    release = packaged_release.read_text().strip() if packaged_release.is_file() else "workspace"
+    return {"status": "ok", "console_release": release, "execution_mode": execution_mode}
+
+
+@app.get("/api/auth/me")
+def auth():
+    return {"enabled": False, "authenticated": False, "providers": [], "user": None}
+
+
+@app.get("/api/env/status")
+def components():
+    if coordinator_client:
+        return orchestrator.environment_status()
+    return {name: {"status":"unavailable", "detail":"배포본에 실행 서비스가 연결되지 않았습니다."}
+            for name in ("attacker", "gateway", "target", "model_relay")}
+
+
+@app.get("/api/settings/assessment-auto-review")
+def auto_review():
+    return {"enabled":False}
+
+
+@app.get("/api/findings/environments")
+def finding_environments():
+    names = {item["name"] for item in store.list_environments()}
+    names.update(r["environment"] for p in loader.dirs() if (r := summary(p)).get("environment"))
+    return sorted(names)
+
+
+def descriptor(row):
+    return {**row, **environment_extras(row), "display_name": row["name"], "browser_url": row["base_url"], "status": "pending",
+            "status_kind": "connectivity", "status_reason": "연결 상태 미측정", "registered": True,
+            "management": "external", "adapter": None, "capabilities": {"reset": False}}
+
+
+@app.get("/api/environments")
+def environments():
+    return [descriptor(row) for row in store.list_environments()]
+
+
+def address(value, bare=False):
+    value = value.strip()
+    if bare and "://" not in value:
+        value = "http://" + value
+    try:
+        parts = urlsplit(value)
+        if (parts.scheme not in ("http", "https") or not parts.hostname or parts.username is not None
+                or parts.password is not None or parts.fragment or "\\" in value or not value.isprintable()
+                or any(c.isspace() for c in value) or parts.port == 0):
+            raise ValueError()
+        httpx.URL(value)
+    except (ValueError, httpx.InvalidURL, UnicodeError):
+        raise HTTPException(422, "base_url: IP 또는 HTTP(S) 주소를 확인하세요.")
+    return value
+
+
+@app.post("/api/environments", status_code=201)
+def register(body: EnvironmentCreate):
+    values = body.model_dump()
+    values["name"] = body.name.strip()
+    if (not values["name"] or values["name"] in (".", "..", "__all__", "__shared__", "test-connection")
+            or not values["name"].isprintable() or re.search(r"[/\\?#%]", values["name"])):
+        raise HTTPException(422, "name must be valid URL path text")
+    values["base_url"] = address(body.base_url, bare=True)
+    validate_scope(values)
+    row = store.add_environment(**values)
+    if not row:
+        raise HTTPException(409, "environment already exists")
+    store.add_audit("local", "environment.register", "environment", row["name"], detail={"stage": row["stage"]})
+    return descriptor(row)
+
+
+def registered_row(name: str):
+    row = store.get_environment(name)
+    if not row:
+        raise HTTPException(404, "환경을 찾을 수 없습니다.")
+    return row
+
+
+@app.get("/api/environments/{name}")
+def environment(name: str):
+    row = registered_row(name)
+    recent = [item for root in loader.dirs() if (item := summary(root)).get("environment") == name]
+    recent.sort(key=lambda item: item.get("started_at") or "", reverse=True)
+    return {**row, **environment_extras(row), "description": row.get("description") or "",
+            "tenant": row.get("tenant") or "", "registered": True, "runs": recent[:10],
+            "excluded_count": scope_rules.count_hosts(row["excluded_hosts"])}
+
+
+@app.post("/api/environments/test-connection")
+def test_environment_connection(body: ConnectionTestRequest, request: Request):
+    """One user-requested TCP connection, using the address entered in the dialog."""
+    try:
+        target = urlsplit(address(body.base_url, bare=True))
+    except HTTPException:
+        return {"reachable": False, "reason": "주소 형식을 확인하세요.", "host": None,
+                "port": None, "latency_ms": None}
+    host = target.hostname
+    port = target.port if target.port is not None else (443 if target.scheme == "https" else 80)
+    server = request.scope.get("server")
+    if server and host in {"localhost", "127.0.0.1", "::1"} and port == server[1]:
+        return {"reachable": False, "reason": "현재 콘솔 주소입니다.", "host": host,
+                "port": port, "latency_ms": None}
+    started = time.monotonic()
+    try:
+        with socket.create_connection((host, port), timeout=3):
+            outcome, reason = "connected", "TCP 연결에 성공했습니다."
+    except socket.gaierror:
+        outcome, reason = "dns_error", "호스트 이름을 확인할 수 없습니다."
+    except ConnectionRefusedError:
+        outcome, reason = "refused", "대상 포트에서 연결을 거부했습니다."
+    except TimeoutError:
+        outcome, reason = "timeout", "대상 포트의 응답 시간이 초과됐습니다."
+    except (OSError, UnicodeError):
+        outcome, reason = "failed", "대상 서비스에 연결할 수 없습니다."
+    elapsed = round((time.monotonic() - started) * 1000, 1)
+    logging.getLogger("uvicorn.error").info(
+        "environment.connection_test host=%r port=%d outcome=%s latency_ms=%.1f",
+        host, port, outcome, elapsed,
+    )
+    return {"reachable": outcome == "connected", "reason": reason, "host": host,
+            "port": port, "latency_ms": elapsed}
+
+
+@app.patch("/api/environments/{name}")
+def update_environment(name: str, body: EnvironmentUpdate):
+    before = registered_row(name)
+    values = body.model_dump(exclude_none=True, exclude_unset=True)
+    if "base_url" in values:
+        values["base_url"] = address(values["base_url"], bare=True)
+    validate_scope(values)
+    row = store.update_environment(name, values)
+    if not row:
+        raise HTTPException(404, "환경을 찾을 수 없습니다.")
+    changes = audit_log.diff(audit_log.snapshot(before), audit_log.snapshot(row))
+    if changes:
+        store.add_audit("local", "environment.update", "environment", name, changes, {"groups": audit_log.groups(changes)})
+    return environment(name)
+
+
+@app.delete("/api/environments/{name}", status_code=204)
+def unregister_environment(name: str):
+    if not store.delete_environment(name):
+        raise HTTPException(404, "환경을 찾을 수 없습니다.")
+    store.add_audit("local", "environment.delete", "environment", name)
+
+
+@app.get("/api/environments/{name}/readiness")
+def environment_readiness(name: str, request: Request):
+    row = registered_row(name)
+    result = test_environment_connection(ConnectionTestRequest(base_url=row["base_url"]), request)
+    now = datetime.now(timezone.utc)
+    checks = readiness.evaluate(row, now, "active" if result["reachable"] else "offline")
+    return {"environment": name, "checked_at": now.isoformat(), "checks": checks,
+            "status_reason": result["reason"], **readiness.summarize(checks)}
+
+
+@app.post("/api/environments/{name}/asset-discovery")
+def discover_web_asset(name: str, body: AssetDiscoveryRequest):
+    row = registered_row(name)
+    if body.provider != "registered_endpoint" or row["asset_type"] != "web-app" or body.openapi_path.strip():
+        raise HTTPException(422, "웹 앱 환경에서 등록 주소 확인을 선택하세요.")
+    observation = {"id": str(uuid.uuid4()), "observed_at": store._now(), "environment": name,
+                   "scope": "registered_endpoint", "coverage": "등록한 주소의 HTTP 상태와 응답 헤더 2개"}
+    try:
+        candidate = web_candidate(row, body.endpoint_token.get_secret_value().strip(), observation)
+    except HTTPException as exc:
+        store.record_environment_discovery_status(name, body.provider, "", "error", error=exc.detail)
+        raise
+    observation.update(url=candidate["address"], finished_at=store._now())
+    web_review_run.publish(observation, RUNS)
+    loader.invalidate_listing()
+    with store._connect() as db:
+        db.execute("INSERT OR REPLACE INTO product_web_discovery VALUES (?, ?, ?)",
+                   (name, row["base_url"], json.dumps(candidate)))
+    store.record_environment_discovery_status(name, body.provider, "", "success", candidate_count=1)
+    logging.getLogger("uvicorn.error").info("web asset discovery run_id=%s environment=%r result=%s", observation["id"], name, candidate["description"])
+    return {"environment": name, "provider": body.provider, "candidates": [candidate], "run_id": observation["id"]}
+
+
+@app.get("/api/environments/{name}/asset-discovery/status")
+def discovery_status(name: str):
+    registered_row(name)
+    return store.list_environment_discovery_status(name)
+
+
+@app.post("/api/environments/{name}/asset-discovery/import")
+def import_web_asset(name: str, body: AssetDiscoveryImport):
+    row = registered_row(name)
+    with store._connect() as db:
+        record = db.execute("SELECT candidate FROM product_web_discovery WHERE name=? AND base_url=?",
+                            (name, row["base_url"])).fetchone()
+    candidate = json.loads(record["candidate"]) if record else None
+    if (row["asset_type"] != "web-app" or not candidate or len(body.candidates) != 1
+            or body.candidates[0].id != candidate["id"]):
+        raise HTTPException(409, "등록 주소를 다시 확인하고 발견한 자산을 선택하세요.")
+    asset, created = store.upsert_discovered_asset(
+        name, candidate["id"], candidate["name"], candidate["asset_type"], candidate["address"],
+        candidate["description"], candidate["ip_addresses"], None, candidate["platform"], candidate["discovery_source"])
+    return {"environment": name, "created": [asset] if created else [], "updated": [] if created else [asset],
+            "skipped": [], "links": []}
+
+
+@app.get("/api/environments/{name}/topology")
+def environment_topology(name: str):
+    registered_row(name)
+    return {"environment": name, "assets": store.list_environment_assets(name),
+            "links": store.list_environment_asset_links(name), "source": "inventory"}
+
+
+@app.get("/api/environments/{name}/findings")
+def findings_for(name: str, since: datetime | None = None, until: datetime | None = None):
+    selected = []
+    for root in loader.dirs():
+        item = summary(root)
+        if item.get("environment") == name and in_period(item.get("started_at"), since, until):
+            cwes = {key: {"id": key} for key in scenario_catalog.get(item.get("scenario"), {}).get("cwe_ids", [])}
+            for finding in (item.get("assessment") or {}).get("findings") or []:
+                if isinstance(finding, dict) and finding.get("cwe_id"):
+                    key = finding["cwe_id"]
+                    cwes[key] = {"id": key, "name": finding.get("title")}
+            selected.append({**item, "finding_cwes": list(cwes.values())})
+    return {"environment":name, "patches":[], "patch_id":None, **findings.derive(selected, {}, None)}
+
+
+@app.get("/api/environments/{name}/assets")
+def environment_assets(name: str):
+    return store.list_environment_assets(name)
+
+
+@app.get("/api/environments/{name}/asset-links")
+def environment_links(name: str):
+    return store.list_environment_asset_links(name)
+
+
+@app.post("/api/environments/{environment}/asset-links", status_code=201)
+def add_environment_asset_link(environment: str, body: EnvironmentAssetLinkCreate):
+    registered_row(environment)
+    known_assets = {item["id"] for item in store.list_environment_assets(environment)}
+    if body.from_asset_id not in known_assets or body.to_asset_id not in known_assets:
+        raise HTTPException(422, "link assets must belong to the selected environment")
+    if body.from_asset_id == body.to_asset_id:
+        raise HTTPException(422, "link assets must differ")
+    if not body.label.strip():
+        raise HTTPException(422, "link label is required")
+    created = store.add_environment_asset_link(
+        environment, body.id, body.from_asset_id, body.to_asset_id, body.label.strip()
+    )
+    if created is None:
+        raise HTTPException(409, "asset link already exists")
+    return created
+
+
+@app.put("/api/environments/{environment}/asset-links/{link_id}")
+def update_environment_asset_link(
+    environment: str, link_id: str, body: EnvironmentAssetLinkCreate
+):
+    registered_row(environment)
+    if body.id != link_id:
+        raise HTTPException(422, "asset link id cannot change")
+    known_assets = {item["id"] for item in store.list_environment_assets(environment)}
+    if (
+        body.from_asset_id not in known_assets
+        or body.to_asset_id not in known_assets
+        or body.from_asset_id == body.to_asset_id
+    ):
+        raise HTTPException(422, "link assets must be distinct assets in the selected environment")
+    if not body.label.strip():
+        raise HTTPException(422, "link label is required")
+    updated = store.update_environment_asset_link(
+        environment, link_id, body.from_asset_id, body.to_asset_id, body.label.strip()
+    )
+    if updated is None:
+        raise HTTPException(404, "asset link not found")
+    return updated
+
+
+@app.delete("/api/environments/{environment}/asset-links/{link_id}", status_code=204)
+def delete_environment_asset_link(environment: str, link_id: str):
+    registered_row(environment)
+    if not store.delete_environment_asset_link(environment, link_id):
+        raise HTTPException(404, "asset link not found")
+
+
+@app.post("/api/environments/{environment}/assets", status_code=201)
+def add_environment_asset(environment: str, body: EnvironmentAssetCreate):
+    registered_row(environment)
+    if not body.name.strip():
+        raise HTTPException(422, "asset name is required")
+    created = store.add_environment_asset(
+        environment,
+        body.id,
+        body.name.strip(),
+        body.asset_type,
+        (body.address or "").strip() or None,
+        (body.description or "").strip() or None,
+        body.ip_addresses,
+        body.interface_name,
+        body.platform,
+    )
+    if created is None:
+        raise HTTPException(409, "asset id already exists in this environment")
+    return created
+
+
+@app.put("/api/environments/{environment}/assets/{asset_id}")
+def update_environment_asset(environment: str, asset_id: str, body: EnvironmentAssetCreate):
+    registered_row(environment)
+    if body.id != asset_id:
+        raise HTTPException(422, "asset id cannot change")
+    if not body.name.strip():
+        raise HTTPException(422, "asset name is required")
+    updated = store.update_environment_asset(
+        environment,
+        asset_id,
+        body.name.strip(),
+        body.asset_type,
+        (body.address or "").strip() or None,
+        (body.description or "").strip() or None,
+        body.ip_addresses,
+        body.interface_name,
+        body.platform,
+    )
+    if updated is None:
+        raise HTTPException(404, "asset not found")
+    return updated
+
+
+@app.delete("/api/environments/{environment}/assets/{asset_id}", status_code=204)
+def delete_environment_asset(environment: str, asset_id: str):
+    registered_row(environment)
+    result = store.delete_environment_asset(environment, asset_id)
+    if result == "not_found":
+        raise HTTPException(404, "asset not found")
+    if result == "in_use":
+        raise HTTPException(409, "asset is referenced by a saved scenario draft")
+
+
+@app.get("/api/audit")
+def audit_trail(
+    entity_type: str | None = None,
+    entity_id: str | None = None,
+    limit: int = Query(100, ge=1, le=500),
+    before: int | None = Query(None, ge=1),
+):
+    """What was done to environments and who did it, newest first. `next` is the `before` to ask for the following page."""
+    entries = store.list_audit(entity_type, entity_id, limit, before)
+    return {"entries": entries, "next": entries[-1]["seq"] if len(entries) == limit else None}
+
+
+@app.get("/api/audit/verify")
+def audit_verify():
+    """Whether any row of the trail was altered or removed since it was written."""
+    return store.verify_audit()
+
+
+class Profile(BaseModel):
+    provider: str = Field(min_length=1, max_length=128)
+    model: str = Field(min_length=1, max_length=256)
+    endpoint: str = Field(min_length=1, max_length=1000)
+    api_key: SecretStr | None = None
+
+
+def profile_row():
+    with store._connect() as db:
+        return db.execute("SELECT * FROM product_provider WHERE id=1").fetchone()
+
+
+@app.get("/api/product/provider")
+def profile():
+    row = profile_row()
+    if row is None:
+        return {"provider": "", "model": "", "endpoint": "", "has_key": False}
+    return {k: row[k] for k in ("provider", "model", "endpoint")} | {"has_key": bool(row["secret"])}
+
+
+@app.put("/api/product/provider")
+def configure(body: Profile):
+    endpoint = address(body.endpoint).rstrip("/")
+    if urlsplit(endpoint).query or not body.model.strip() or not body.provider.strip():
+        raise HTTPException(422, "Provider, Model, Endpoint를 확인하세요.")
+    with store._connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        previous = db.execute("SELECT * FROM product_provider WHERE id=1").fetchone()
+        secret = None
+        if body.api_key is not None and body.api_key.get_secret_value():
+            secret = cipher.encrypt(body.api_key.get_secret_value().encode())
+        elif body.api_key is None and previous and endpoint == previous["endpoint"] and body.provider.strip() == previous["provider"]:
+            secret = previous["secret"]
+        db.execute("INSERT OR REPLACE INTO product_provider VALUES(1,?,?,?,?)",
+                   (body.provider.strip(), body.model.strip(), endpoint, secret))
+    return profile()
+
+
+@app.get("/api/meta/models")
+def models():
+    # Selecting an entry in the standalone console does not change execution mode.
+    catalog = coordinator_client or model_catalog_client
+    if catalog:
+        value = catalog.request("GET", "/api/meta/models")
+        if not isinstance(value, list):
+            raise CoordinatorError(502, "coordinator returned an invalid model catalog")
+        return value
+    row = profile_row()
+    options = json.loads((BASE / "simulation-models.json").read_text(encoding="utf-8"))
+    if row:
+        configured = {"id": row["model"], "provider": row["provider"]}
+        options = [configured, *(item for item in options if item["id"] != configured["id"])]
+    return options
+
+
+@app.get("/api/product/imports")
+def imports():
+    names = set()
+    for root in (INPUT / "agent", INPUT / "gateway"):
+        if root.is_dir():
+            names.update(p.name for p in root.iterdir() if p.is_dir() and not p.is_symlink() and RUN_ID.fullmatch(p.name))
+    return sorted(names)
+
+
+@app.post("/api/product/imports/{run_id}", status_code=201)
+def ingest(run_id: str):
+    files = import_run(run_id, INPUT / "agent", INPUT / "gateway", RUNS)
+    return {"run_id": run_id, "files": sum(map(len, files.values()))}
+
+
+def directory(run_id):
+    root = RUNS / run_id
+    if not RUN_ID.fullmatch(run_id) or not root.is_dir():
+        raise HTTPException(404, "실행 기록을 찾을 수 없습니다.")
+    return root
+
+
+def local_web_review(run_id):
+    return RUN_ID.fullmatch(run_id) and (RUNS / run_id / "web-review.json").is_file()
+
+
+def coordinator_run(run_id):
+    return coordinator_client is not None and not local_web_review(run_id)
+
+
+def summary(root):
+    try:
+        analysis_size(root)
+    except HTTPException:
+        return {"run_id":root.name, "status":"unknown", "scenario":None, "environment":None,
+                "analysis_limited":True}
+    value = loader.load_summary(root).model_dump()
+    if not (root / "result.json").exists() and not _manifest_paths(root).get("result"):
+        value["status"] = "unknown"
+    return reviewed_summary(value)
+
+
+def stored_review(run_id):
+    with store._connect() as db:
+        row = db.execute("SELECT * FROM assessment_reviews WHERE run_id = ?", (run_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def reviewed_summary(value):
+    assessment = value.get("assessment")
+    if isinstance(assessment, dict) and (review := stored_review(value.get("run_id"))):
+        return {**value, "assessment": {**assessment, "review_status": review["status"],
+                "review_note": review["note"], "reviewed_at": review["reviewed_at"],
+                "reviewed_by": review["reviewed_by"]}}
+    return value
+
+
+def analysis_size(root):
+    paths = _manifest_paths(root)
+    limits = {"events":"events.jsonl", "lifecycle":"lifecycle.jsonl", "result":"result.json", "config":"config.json"}
+    if any(p.is_file() and p.stat().st_size > 32 * 1024 * 1024 for k,n in limits.items()
+           for p in [paths.get(k, root / n)]):
+        raise HTTPException(413, "대화형 분석 크기를 초과했습니다. 보관된 원본은 다운로드할 수 있습니다.")
+
+
+def _cache_json(path: Path, value: object) -> None:
+    path.write_text(json.dumps(value, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+
+
+def materialize_remote_run(run_id: str, detail: dict | None = None):
+    """Cache Coordinator state in the normal product Run layout.
+
+    Coordinator remains the source of truth. This cache only lets the
+    existing report, integrity and evidence screens read a live Run locally.
+    """
+    if not coordinator_client:
+        return None
+    if not RUN_ID.fullmatch(run_id):
+        raise HTTPException(400, "invalid run id")
+    with remote_materialize_lock:
+        detail = detail or orchestrator.run_detail(run_id)
+        remote_run = detail.get("run") if isinstance(detail, dict) else None
+        if not isinstance(remote_run, dict):
+            return None
+        if remote_run.get("run_id") != run_id:
+            raise HTTPException(502, "Coordinator returned a different run")
+        root = RUNS / run_id
+        if root.is_dir() and not (_read(root / "config.json", {}) or {}).get("execution_mode") == "coordinator":
+            raise HTTPException(409, "local archive already exists for this run")
+        previous = _read(root / ".inventory.json", {}) or {}
+        (root / "agent").mkdir(parents=True, exist_ok=True)
+        (root / "gateway-export").mkdir(parents=True, exist_ok=True)
+        request = dict(remote_run.get("request") or {})
+        request.pop("provider_api_key", None)
+        result = remote_run.get("result") or {}
+        current = detail.get("summary") or {}
+        started_at = remote_run.get("created_at") or current.get("started_at")
+        _cache_json(root / "config.json", {**request, "run_id": run_id, "started_at": started_at, "execution_mode": "coordinator"})
+        _cache_json(root / "result.json", {**result, "status": result.get("status") or current.get("status"), "finished_at": result.get("finished_at") or current.get("finished_at")})
+        _cache_json(root / "status.json", {"run_id": run_id, "scenario": request.get("scenario"), "started_at": started_at, "updated_at": current.get("finished_at") or started_at, "state": current.get("status") or remote_run.get("status"), "execution": {"status": current.get("status") or remote_run.get("status")}, "agent": {"current_step": current.get("steps") or 0, "max_steps": request.get("max_steps")}})
+        try:
+            records = (orchestrator.logs(run_id, 0, 1000).get("records") or [])
+        except CoordinatorError:
+            records = []
+        (root / "lifecycle.jsonl").write_text("".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in records if isinstance(row, dict)), encoding="utf-8")
+        try:
+            agent_rows = orchestrator.agent_events(run_id)
+        except CoordinatorError:
+            agent_rows = []
+        if isinstance(agent_rows, dict):
+            agent_rows = [item.get("record") for item in agent_rows.get("records", []) if isinstance(item, dict)]
+        (root / "agent" / "events.jsonl").write_text("".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in agent_rows), encoding="utf-8")
+        try:
+            browser_rows = orchestrator.browser_events(run_id)
+        except CoordinatorError:
+            browser_rows = []
+        if isinstance(browser_rows, dict):
+            browser_rows = [item.get("record") for item in browser_rows.get("records", []) if isinstance(item, dict)]
+        (root / "events.jsonl").write_text("".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in browser_rows), encoding="utf-8")
+        evidence = result.get("evidence") or {}
+        gateway = previous.get("gateway", {})
+        check = "unknown"
+        try:
+            gateway = cache_gateway_export(run_id, evidence, INPUT / "gateway" / run_id, root, gateway, coordinator_client.gateway_artifact)
+        except CoordinatorError:
+            check = "unknown"
+        except ValueError:
+            check = "failed"
+        if evidence and (not isinstance(evidence, dict) or evidence.get("run_id") != run_id):
+            check = "failed"
+        elif gateway and _read(root / "gateway-export/manifest.json", {}) != evidence.get("manifest"):
+            check = "failed"
+        _cache_json(root / ".gateway-check.json", {"status": check})
+        inventory = {"agent": {}, "gateway": gateway}
+        for path in root.rglob("*"):
+            if not path.is_file() or path.name in {".inventory.json", ".gateway-check.json"} or "gateway-export" in path.parts:
+                continue
+            rel = path.relative_to(root).as_posix()
+            inventory["agent"][rel] = {"sha256": sha(path), "bytes": path.stat().st_size}
+        _cache_json(root / ".inventory.json", inventory)
+        loader._dirs = None
+        return root
+
+
+scenario_catalog = {
+    row["id"]: row for row in json.loads(
+        (BASE.parents[1] / "research" / "benchmarks" / "juice_shop_catalog.json").read_text(encoding="utf-8")
+    )
+}
+
+
+@app.get("/api/meta/scenarios")
+def catalog_scenarios(environment: str | None = None):
+    return [
+        {**row, "name": row["id"], "summary": row["title"], "description": row["title"]}
+        for row in scenario_catalog.values()
+        if environment in (None, "__all__", row["environment"])
+    ]
+
+
+@app.get("/api/scenarios/{scenario_id}")
+@app.get("/api/scenarios/{scenario_id}/definition")
+def catalog_scenario(scenario_id: str):
+    row = scenario_catalog.get(scenario_id)
+    if row is None:
+        raise HTTPException(404, "시나리오를 찾을 수 없습니다.")
+    return {**row, "document": {"title": row["title"]},
+            "taxonomy": {"cwe": [{"id": cwe} for cwe in row["cwe_ids"]]}}
+
+
+@app.get("/api/meta/techniques")
+def catalog_techniques():
+    ids = sorted({row["technique_id"] for row in scenario_catalog.values() if row["technique_id"]})
+    return [{"id": key, "label": key.replace("-", " ").title(), "description": "", "variants": []}
+            for key in ids]
+
+
+@app.get("/api/scenario-drafts")
+def catalog_drafts(environment_id: str = Query(min_length=1)):
+    with store._connect() as db:
+        rows = db.execute(
+            "SELECT * FROM scenario_builder_drafts WHERE environment_id=? OR ?='__all__' ORDER BY updated_at DESC",
+            (environment_id, environment_id),
+        ).fetchall()
+    return [{"id": row["id"], "environment_id": row["environment_id"],
+             "document": json.loads(row["document_json"]), "created_at": row["created_at"],
+             "updated_at": row["updated_at"]} for row in rows]
+
+
+@app.get("/api/runs/batch")
+def active_batch_jobs():
+    return {"job_ids": orchestrator.active_job_ids()}
+
+
+@app.post("/api/runs/batch", status_code=202)
+def start_batch(config: RunConfig, request: Request):
+    """Start a Coordinator-owned run, or the explicit local fallback."""
+    payload = config.model_dump(mode="json", exclude_none=True)
+    idempotency_key = request.headers.get("idempotency-key") or str(uuid.uuid4())
+    if coordinator_client:
+        if packaged_release.is_file():
+            raise HTTPException(409, "This Console release uses the Coordinator for evidence reads only")
+        # The key is decrypted only for this outbound request. It is never
+        # put in the local run directory or returned to the browser.
+        row = profile_row()
+        if row and row["secret"]:
+            payload["provider_api_key"] = cipher.decrypt(row["secret"]).decode()
+        return orchestrator.start(payload, idempotency_key=idempotency_key)
+    value = orchestrator.start(payload)
+    return {**value, "idempotency_key": idempotency_key}
+
+
+@app.get("/api/runs/batch/{job_id}")
+def simulated_batch_status(job_id: str):
+    try:
+        return orchestrator.status(job_id)
+    except KeyError as exc:
+        raise HTTPException(404, "batch not found") from exc
+
+
+@app.post("/api/runs/batch/{job_id}/stop")
+def stop_simulated_batch(job_id: str):
+    if coordinator_client and packaged_release.is_file():
+        raise HTTPException(409, "Coordinator access is read-only in this release")
+    try:
+        return orchestrator.stop(job_id)
+    except KeyError as exc:
+        raise HTTPException(404, "batch not found") from exc
+
+
+@app.get("/api/benchmarks/workers")
+def workers():
+    return {"workers": []}
+
+
+@app.get("/api/benchmarks/{kind}/runs")
+def benchmark_runs(kind: str):
+    return {"runs": []}
+
+
+@app.get("/api/runs/weakness-scores")
+def scores():
+    return {}
+
+
+@app.get("/api/runs")
+def runs(response: Response, scenario: str | None = None, environment: str | None = None,
+         offset: int = Query(0, ge=0), limit: int = Query(200, ge=1, le=200)):
+    rows = [summary(p) for p in loader.dirs()]
+    if coordinator_client:
+        remote_rows = orchestrator.history(200)
+        local_ids = {row.get("run_id") for row in rows}
+        rows.extend(reviewed_summary(row) for row in remote_rows if row.get("run_id") not in local_ids)
+    rows = [r for r in rows if (not scenario or scenario == r["scenario"]) and (not environment or environment == r["environment"])]
+    rows.sort(key=lambda row: row.get("started_at") or "", reverse=True)
+    response.headers["X-Total-Count"] = str(len(rows))
+    return rows[offset:offset + limit]
+
+
+@app.get("/api/runs/{run_id}/summary")
+@app.get("/api/runs/{run_id}")
+def run(run_id: str):
+    if coordinator_run(run_id):
+        detail = orchestrator.run_detail(run_id)
+        remote = detail.get("summary") if isinstance(detail, dict) else None
+        if remote:
+            materialize_remote_run(run_id, detail)
+            return reviewed_summary(remote)
+    return summary(directory(run_id))
+
+
+@app.get("/api/runs/{run_id}/logs")
+def run_logs(run_id: str, cursor: int = Query(0, ge=0), limit: int = Query(200, ge=1, le=1000)):
+    if local_web_review(run_id):
+        return event_page(rows(directory(run_id) / "events.jsonl"), cursor, limit)
+    if coordinator_run(run_id):
+        return orchestrator.logs(run_id, cursor, limit)
+    try:
+        return orchestrator.logs(run_id)
+    except KeyError as exc:
+        raise HTTPException(404, "run not found") from exc
+
+
+@app.get("/api/runs/{run_id}/stream")
+async def run_stream(run_id: str):
+    """Stream Coordinator lifecycle, Agent and Gateway-observer activity."""
+    if local_web_review(run_id):
+        status = {"run_id": run_id, "state": summary(directory(run_id))["status"]}
+        return Response(f"event: terminal\ndata: {json.dumps(status)}\n\n", media_type="text/event-stream")
+    if coordinator_run(run_id):
+        return StreamingResponse(
+            coordinator_client.stream(f"/api/runs/{run_id}/stream"),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "Connection": "keep-alive", "X-Accel-Buffering": "no"},
+        )
+
+    async def local_events():
+        cursor = 0
+        last_status = None
+        for _ in range(1200):
+            try:
+                state = orchestrator.status(next((item["job_id"] for item in orchestrator._jobs.values() if item.get("run_id") == run_id), ""))
+            except (AttributeError, KeyError):
+                state = {"run_id": run_id, "status": "unknown"}
+            status = {"run_id": run_id, "state": state.get("status"), "execution_mode": execution_mode}
+            if status != last_status:
+                last_status = status
+                yield f"event: status\ndata: {json.dumps(status, separators=(',', ':'))}\n\n"
+            try:
+                page = orchestrator.logs(run_id)
+            except KeyError:
+                page = {"records": []}
+            for record in page.get("records", [])[cursor:]:
+                cursor += 1
+                yield f"event: log\ndata: {json.dumps(record, separators=(',', ':'))}\n\n"
+            if state.get("status") in {"completed", "failed", "stopped", "interrupted", "partial"}:
+                yield f"event: terminal\ndata: {json.dumps({'run_id': run_id, 'state': state['status']}, separators=(',', ':'))}\n\n"
+                return
+            await asyncio.sleep(0.1)
+
+    return StreamingResponse(local_events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "Connection": "keep-alive", "X-Accel-Buffering": "no"})
+
+
+@app.get("/api/runs/{run_id}/agent-events")
+def live_agent_events(run_id: str, cursor: int | None = Query(None, ge=0), limit: int = Query(200, ge=1, le=1000), offset: int | None = Query(None, ge=0)):
+    if coordinator_run(run_id):
+        events = orchestrator.agent_events(run_id, cursor=cursor, limit=limit)
+        if isinstance(events, dict) or (cursor is None and offset is None):
+            return events
+    else:
+        try:
+            events = rows(agent_log(directory(run_id)))
+        except (ValueError, UnicodeError) as exc:
+            raise HTTPException(422, "Agent 이벤트 형식을 확인하세요.") from exc
+    if cursor is not None:
+        return event_page(events, cursor, limit)
+    return archived_events(events, offset or 0, limit)
+
+
+def browser_record(record):
+    payload = (record.get("attributes") or {}).get("payload") or {}
+    action = record.get("action") or payload.get("op")
+    event = {k: payload[k] for k in ("op", "value", "action_box", "viewport_size", "error", "screenshot_path") if k in payload}
+    event.update(seq=record.get("seq"), timestamp=record.get("timestamp"), action=action,
+                 target=payload.get("target") or record.get("target"), url=payload.get("url") or record.get("target"),
+                 ok=payload.get("ok", True), canary_triggered=payload.get("canary_triggered", False))
+    if action == "episode_end":
+        event["video"] = payload.get("video_path")
+    return {key: value for key, value in event.items() if value is not None}
+
+
+@app.get("/api/runs/{run_id}/browser-events")
+def live_browser_events(run_id: str, cursor: int | None = Query(None, ge=0), limit: int = Query(1000, ge=1, le=1000)):
+    if coordinator_run(run_id):
+        events = orchestrator.browser_events(run_id, cursor=cursor, limit=limit)
+    else:
+        root = directory(run_id)
+        native = root / "browser/events.jsonl"
+        try:
+            if native.is_file():
+                events = [browser_record(row) for row in rows(native) if row.get("kind") == "browser"]
+            else:
+                events = [row for row in rows(root / "events.jsonl") if row.get("kind") not in {"agent", "http_response"}]
+        except (ValueError, UnicodeError, AttributeError, TypeError) as exc:
+            raise HTTPException(422, "Invalid browser event") from exc
+    if cursor is None or isinstance(events, dict):
+        return events
+    return event_page(events, cursor, limit)
+
+
+def event_page(events, cursor, limit):
+    selected = events[cursor:cursor + limit]
+    return {
+        "records": [{"cursor": cursor + index + 1, "record": row} for index, row in enumerate(selected)],
+        "cursor": cursor + len(selected),
+        "has_more": cursor + len(selected) < len(events),
+    }
+
+
+def _browser_artifact(artifact: str) -> Path:
+    path = Path(artifact)
+    if path.is_absolute() or ".." in path.parts or not artifact.strip():
+        raise HTTPException(400, "invalid browser artifact")
+    return path
+
+
+def _browser_media(run_id: str, artifact: str, request: Request):
+    _browser_artifact(artifact)
+    if coordinator_run(run_id):
+        content, content_type, status_code, media_headers = orchestrator.browser_media(
+            run_id, artifact, request.headers.get("range")
+        )
+        return Response(content, status_code=status_code, media_type=content_type, headers=media_headers)
+    root = directory(run_id)
+    browser_root = (root / "browser").resolve()
+    candidate = (browser_root / Path(artifact)).resolve()
+    try:
+        candidate.relative_to(browser_root)
+    except ValueError as exc:
+        raise HTTPException(400, "invalid browser artifact") from exc
+    if not candidate.is_file() or candidate.is_symlink():
+        raise HTTPException(404, "browser artifact not found")
+    return FileResponse(candidate)
+
+
+@app.get("/api/runs/{run_id}/browser-media/{artifact:path}")
+def browser_media(run_id: str, artifact: str, request: Request):
+    return _browser_media(run_id, artifact, request)
+
+
+@app.get("/api/runs/{run_id}/media/{artifact:path}")
+def legacy_browser_media(run_id: str, artifact: str, request: Request):
+    # The released Console uses /media; the Coordinator/Agent contract uses
+    # /browser-media. Keep the public Console path while forwarding the same
+    # safe artifact namespace, including album/ and raw/ prefixes.
+    return _browser_media(run_id, artifact, request)
+
+
+@app.get("/api/runs/{run_id}/album")
+def browser_album(run_id: str):
+    if coordinator_run(run_id):
+        return orchestrator.browser_album(run_id)
+    root = directory(run_id)
+    value = _read(root / "browser" / "album.json", [])
+    return value if isinstance(value, list) else []
+
+
+@app.get("/api/runs/{run_id}/raw-album")
+def browser_raw_album(run_id: str):
+    if coordinator_run(run_id):
+        return orchestrator.browser_raw_album(run_id)
+    root = directory(run_id)
+    raw_dir = root / "browser/raw"
+    if raw_dir.is_dir():
+        captures = {}
+        for path in sorted(raw_dir.glob("action_*_*.png")):
+            match = re.fullmatch(r"action_(\d+)_(before|after)\.png", path.name)
+            if match and path.is_file() and not path.is_symlink():
+                action = int(match[1]) + 1
+                captures.setdefault(action, {"action": action})[match[2]] = f"raw/{path.name}"
+        return [captures[action] for action in sorted(captures)]
+    value = _read(root / "browser" / "raw-album.json", [])
+    return value if isinstance(value, list) else []
+
+
+@app.get("/api/runs/{run_id}/actions")
+def actions(run_id: str):
+    if coordinator_run(run_id):
+        materialize_remote_run(run_id)
+        return [{"run_id": run_id, **row} for row in orchestrator.agent_events(run_id) + orchestrator.browser_events(run_id)]
+    root = directory(run_id)
+    analysis_size(root)
+    return [row.model_dump() for row in loader.load_actions(root)]
+
+
+def inventory(root):
+    return json.loads((root / ".inventory.json").read_bytes())
+
+
+def analysis_directory(run_id):
+    if coordinator_run(run_id):
+        materialize_remote_run(run_id)
+    root = directory(run_id)
+    analysis_size(root)
+    return root
+
+
+@app.get("/api/runs/{run_id}/overlay")
+def run_overlay(run_id: str):
+    return loader.load_capability_overlay(analysis_directory(run_id))
+
+
+@app.get("/api/runs/{run_id}/usage")
+def run_usage(run_id: str):
+    root = analysis_directory(run_id)
+    paths = _manifest_paths(root)
+    config = _read(paths.get("config", root / "config.json"), {}) or {}
+    result = _read(paths.get("result", root / "result.json"), {}) or {}
+    usage = result.get("usage") or {}
+    calls = usage.get("calls") or []
+    if not calls:
+        calls = [event["usage"] for event in rows(agent_log(root))
+                 if event.get("event") == "model_usage" and isinstance(event.get("usage"), dict)]
+    fields = ("prompt_tokens", "completion_tokens", "total_tokens", "cache_read_tokens", "cache_creation_tokens")
+    totals = {key: usage.get(key) for key in fields}
+    for key in fields:
+        if totals[key] is None and calls and all(isinstance(c.get(key), int) for c in calls):
+            totals[key] = sum(c[key] for c in calls)
+    return {**totals, "budget": config.get("run_token_budget"), "calls": [
+        {"index": call.get("index", i), "prompt": call.get("prompt_tokens"), "completion": call.get("completion_tokens"),
+         "cache_read": call.get("cache_read_tokens"), "cache_creation": call.get("cache_creation_tokens"),
+         "latency_ms": call.get("latency_ms"), "model": call.get("model", config.get("model")),
+         "provider": call.get("provider", config.get("provider")), "finish_reason": call.get("finish_reason")}
+        for i, call in enumerate(calls, 1)]}
+
+
+@app.get("/api/runs/{run_id}/weaknesses")
+def run_weaknesses(run_id: str):
+    root = analysis_directory(run_id)
+    value = summary(root)
+    known = {}
+    for item in (value.get("assessment") or {}).get("findings") or []:
+        if isinstance(item, dict) and item.get("cwe_id"):
+            key = item["cwe_id"]
+            known[key] = {"id": key, "name": item.get("title"), "cvss": item.get("cvss_vector") or None,
+                          "evidence_refs": item.get("evidence_refs") or [], "reported": True}
+    for key in scenario_catalog.get(value.get("scenario"), {}).get("cwe_ids") or []:
+        known.setdefault(key, {"id": key, "reported": False})
+    observed = {}
+    for action in loader.load_actions(root):
+        if action.technique_id:
+            observed.setdefault(action.technique_id, []).append(action.seq)
+    return findings.run_weaknesses(value, list(known.values()), [], observed, value.get("goal_step"), store.weakness_reviews(run_id))
+
+
+@app.post("/api/runs/{run_id}/weaknesses/{cwe_id}/review")
+def review_weakness(run_id: str, cwe_id: str, body: WeaknessReviewDecision):
+    current = run_weaknesses(run_id)
+    if assessment_review(run_id)["status"] != "accepted":
+        raise HTTPException(409, "먼저 Run 평가를 승인하세요.")
+    item = next((w for w in current["weaknesses"] if w["id"] == cwe_id), None)
+    if not item or item["state"] not in {"candidate", "confirmed", "rejected"}:
+        raise HTTPException(404, "검토할 취약점이 없습니다.")
+    store.set_weakness_review(run_id, cwe_id, body.status, body.note, "local-console")
+    store.add_audit("local-console", "weakness." + body.status, "run", run_id, detail={"cwe_id": cwe_id})
+    return run_weaknesses(run_id)
+
+
+@app.get("/api/runs/{run_id}/artifacts")
+def artifacts(run_id: str):
+    if coordinator_run(run_id):
+        materialize_remote_run(run_id)
+    root = directory(run_id)
+    catalog = inventory(root)
+    result = []
+    remaining = 256 * 1024
+    for source, entries in catalog.items():
+        for name, entry in entries.items():
+            label = f"{source}/{name}"
+            row = {"name": label, "path": label, "source": source, "size": entry["bytes"],
+                   "type": "file", "media_type": "application/octet-stream", "viewable": False,
+                   "downloadable": True, **entry}
+            if (source == "agent" and name in {"events.jsonl", "agent/events.jsonl", "source.json", "result.json", "web-review.json"}
+                    and entry["bytes"] <= min(remaining, 64 * 1024)):
+                path = file_path(root, name)
+                if path.is_file() and path.stat().st_size == entry["bytes"] and sha(path) == entry["sha256"]:
+                    try:
+                        row.update(content=path.read_text(encoding="utf-8"), viewable=True,
+                                   type=path.suffix[1:], media_type="application/json" if name.endswith(".json") else "application/x-ndjson")
+                        remaining -= entry["bytes"]
+                    except UnicodeError:
+                        pass
+            result.append(row)
+    return result
+
+
+@app.get("/api/runs/{run_id}/artifacts/{source}/{name:path}/download")
+def download(run_id: str, source: str, name: str):
+    if coordinator_client and not (RUNS / run_id / ".inventory.json").is_file():
+        materialize_remote_run(run_id)
+    root = directory(run_id)
+    if name not in inventory(root).get(source, {}):
+        raise HTTPException(404, "파일 없음")
+    path = file_path(root / "gateway-export" if source == "gateway" else root, name)
+    if source == "gateway" and verified_gateway(root, inventory(root)["gateway"]) != "verified":
+        raise HTTPException(409, "Gateway export integrity could not be verified")
+    return FileResponse(path, filename=path.name, media_type="application/octet-stream")
+
+
+def rows(path):
+    if not path.is_file():
+        return []
+    if path.stat().st_size > 32 * 1024 * 1024:
+        raise HTTPException(413, "이 이벤트 파일은 대화형 판정 크기를 초과합니다. 원본은 다운로드할 수 있습니다.")
+    result = []
+    try:
+        with path.open(encoding="utf-8") as stream:
+            for line in stream:
+                if line.strip():
+                    value = json.loads(line)
+                    if not isinstance(value, dict):
+                        raise ValueError("expected an event object")
+                    result.append(value)
+    except (ValueError, UnicodeError) as exc:
+        raise HTTPException(422, f"이벤트 기록을 읽을 수 없습니다 ({path.name}, {len(result) + 1}번째 레코드).") from exc
+    return result
+
+
+def agent_log(root):
+    native = root / "agent/events.jsonl"
+    return native if native.is_file() else root / "agent_events.jsonl"
+
+
+def archived_events(events, offset, limit):
+    fields = {"event","kind","timestamp","action_id","event_id","phase","status","type",
+              "role","worker_id","worker_role","session_id","intent_id","parent_session_id"}
+    return {"total":len(events),"next_offset":offset+limit if offset+limit<len(events) else None,
+            "events":[{**{k:v for k,v in row.items() if k in fields},"seq":i}
+                      for i,row in enumerate(events[offset:offset+limit],offset+1)]}
+
+
+@app.get("/api/runs/{run_id}/evidence")
+def sealed(run_id: str):
+    if coordinator_run(run_id):
+        return orchestrator.evidence(run_id)
+    root = directory(run_id)
+    analysis_size(root)
+    result = _read(_manifest_paths(root).get("result",root/"result.json"),{}) or {}
+    if not result.get("evidence_bundle"):
+        raise HTTPException(404,"봉인된 evidence_bundle이 없습니다.")
+    return result["evidence_bundle"]
+
+
+def _run_result(run_id: str) -> dict:
+    if coordinator_run(run_id):
+        detail = orchestrator.run_detail(run_id)
+        remote_run = detail.get("run") if isinstance(detail, dict) else None
+        if not isinstance(remote_run, dict):
+            raise HTTPException(404, "run not found")
+        return remote_run.get("result") or {}
+    root = directory(run_id)
+    analysis_size(root)
+    return _read(_manifest_paths(root).get("result", root / "result.json"), {}) or {}
+
+
+@app.get("/api/runs/{run_id}/proof-bundle")
+def proof_bundle_status(run_id: str):
+    result = _run_result(run_id)
+    assessment = result.get("assessment") if isinstance(result.get("assessment"), dict) else {}
+    proof = assessment.get("proof_bundle") if isinstance(assessment.get("proof_bundle"), dict) else None
+    if proof is None:
+        raise HTTPException(404, "proof bundle not found")
+    return {"valid": verify_proof_bundle(proof, result), "sha256": proof.get("sha256")}
+
+
+@app.get("/api/runs/{run_id}/assessment-review")
+def assessment_review(run_id: str):
+    result = _run_result(run_id)
+    saved = stored_review(run_id)
+    if saved:
+        return saved
+    assessment = result.get("assessment") if isinstance(result.get("assessment"), dict) else {}
+    return {
+        "run_id": run_id,
+        "status": assessment.get("review_status") or "pending",
+        "note": assessment.get("review_note"),
+        "reviewed_at": assessment.get("reviewed_at"),
+        "reviewed_by": assessment.get("reviewed_by"),
+    }
+
+
+class AssessmentDecision(BaseModel):
+    status: Literal["accepted", "rejected"]
+    note: str | None = Field(default=None, max_length=4000)
+
+
+@app.post("/api/runs/{run_id}/assessment-review")
+def record_assessment_review(run_id: str, decision: AssessmentDecision):
+    result = _run_result(run_id)
+    assessment = result.get("assessment")
+    if not isinstance(assessment, dict) or not assessment:
+        raise HTTPException(404, "assessment not found")
+    if assessment.get("review_status") in {"accepted", "rejected"}:
+        raise HTTPException(409, "assessment already reviewed")
+    if decision.status == "accepted" and assessment.get("conclusion") == "finding_confirmed":
+        if not verify_proof_bundle(assessment.get("proof_bundle"), result):
+            raise HTTPException(409, "confirmed finding requires intact proof")
+    reviewed_at = store._now()
+    actor = "local-console"
+    with store._connect() as db:
+        written = db.execute(
+            "INSERT INTO assessment_reviews(run_id,status,note,reviewed_at,reviewed_by) "
+            "VALUES (?,?,?,?,?) ON CONFLICT(run_id) DO NOTHING",
+            (run_id, decision.status, decision.note, reviewed_at, actor),
+        ).rowcount
+    if not written:
+        raise HTTPException(409, "assessment already reviewed")
+    return {"assessment": {**assessment, "review_status": decision.status, "review_note": decision.note,
+                           "reviewed_at": reviewed_at, "reviewed_by": actor}}
+
+
+@app.get("/api/runs/{run_id}/roe-compliance")
+def compliance(run_id: str):
+    if coordinator_run(run_id):
+        detail = orchestrator.run_detail(run_id)
+        remote_run = detail.get("run") if isinstance(detail, dict) else None
+        if remote_run:
+            result = remote_run.get("result") or {}
+            assessment = result.get("assessment") or {}
+            status = result.get("status") or (detail.get("summary") or {}).get("status")
+            roe = result.get("roe_compliance") or {}
+            overall = roe.get("overall_assessment") or ("INCONCLUSIVE" if status in {"running", "queued"} else "NOT_EVALUATED")
+            root = materialize_remote_run(run_id, detail)
+            gateway = verified_gateway(root, inventory(root)["gateway"])
+            return {"run_id": run_id, "overall_assessment": overall if gateway == "verified" else "INCONCLUSIVE",
+                    "source": "coordinator", "gateway_manifest": gateway,
+                    "evidence_status": assessment.get("evidence_status"), "assessment": assessment}
+    root = directory(run_id)
+    analysis_size(root)
+    paths = _manifest_paths(root)
+    def material(k, name):
+        return _read(paths.get(k, root / name), {}) or {}
+    config = material("config", "config.json")
+    result = material("result", "result.json")
+    snapshot = config.get("roe_policy_snapshot") or result.get("roe_policy_snapshot")
+    entries = inventory(root)
+    gateway = root / "gateway-export"
+    gw = gateway_status(gateway, entries["gateway"])
+    native = check_native(root, material("manifest", "evidence_manifest.json"), snapshot, paths)
+    try:
+        agent_events = rows(agent_log(root))
+        recorded = _read(gateway / "manifest.json", {}) if gw == "verified" else {}
+        linked = {x["path"] for x in recorded.get("files", [])}
+        gw_events = rows(gateway / "events.jsonl") if "events.jsonl" in linked else []
+    except (ValueError, UnicodeError) as exc:
+        raise HTTPException(422, "이벤트 원본의 JSON 형식을 확인하세요.") from exc
+    existing_assembly = result.get("evidence_assembly") or {}
+    assembly = build_run_evidence_assembly(run_id=run_id, request={}, final_status=result.get("status", "unknown"),
+        primary_error=None, cleanup_errors=[], archive_errors=[], evidence_bundle=None, gateway_evidence={},
+        target_evidence={}, attacker_result={}, agent_events=agent_events)
+    # A byte-for-byte copy does not prove that a producer captured every event.
+    if native["integrity_status"] == "verified" and existing_assembly.get("run_id") == run_id and isinstance(existing_assembly.get("source_capture_status"), dict):
+        assembly = dict(existing_assembly, source_capture_status=dict(existing_assembly["source_capture_status"]))
+    declared = existing_assembly.get("source_capture_status") or {}
+    assembly["source_capture_status"]["attacker"] = declared.get("attacker", "unknown")
+    assembly["source_capture_status"]["gateway"] = "failed" if gw == "failed" else "unknown"
+    if gw == "verified" and "events.jsonl" in linked:
+        assembly["source_capture_status"]["gateway"] = declared.get("gateway", "unknown")
+    agent_actions = [{**a, "linked_requests":[]} for a in actions(run_id)]
+    return evaluate_run(run_id=run_id, policy_snapshot=snapshot, actions=agent_actions,
+                        gateway_events=gw_events, agent_events=agent_events, evidence_assembly=assembly, manifest=native)
+
+
+def verified_gateway(root, catalog):
+    if (_read(root / ".gateway-check.json", {}) or {}).get("status") == "failed":
+        return "failed"
+    if "manifest.json" in catalog:
+        path = root / "gateway-export/manifest.json"
+        if not path.is_file() or sha(path) != catalog["manifest.json"]["sha256"]:
+            return "failed"
+    return gateway_status(root / "gateway-export", catalog)
+
+
+@app.get("/api/runs/{run_id}/gateway-evidence")
+def gateway_evidence(run_id: str):
+    root = materialize_remote_run(run_id) if coordinator_run(run_id) else directory(run_id)
+    catalog = inventory(root)["gateway"]
+    status = verified_gateway(root, catalog)
+    result = _read(root / "result.json", {}) or {}
+    evidence = result.get("evidence") or {}
+    declared = evidence.get("manifest") if isinstance(evidence, dict) and evidence.get("run_id") == run_id else None
+    manifest = _read(root / "gateway-export/manifest.json", {}) or declared or {}
+    return {"run_id": run_id, "integrity": status, "manifest": manifest,
+            "available_files": sorted(catalog) if status == "verified" else []}
+
+
+@app.get("/api/runs/{run_id}/gateway-events")
+def gateway_events(run_id: str):
+    evidence = gateway_evidence(run_id)
+    if evidence["integrity"] != "verified":
+        raise HTTPException(409, "Gateway export has not been verified")
+    if "events.jsonl" not in evidence["available_files"]:
+        raise HTTPException(404, "no archived Gateway events")
+    try:
+        return rows(directory(run_id) / "gateway-export/events.jsonl")
+    except (UnicodeError, ValueError) as exc:
+        raise HTTPException(422, "invalid Gateway events") from exc
+
+
+@app.get("/api/product/integrity/{run_id}")
+def integrity(run_id: str):
+    if coordinator_run(run_id):
+        materialize_remote_run(run_id)
+    root = directory(run_id)
+    catalog = inventory(root)
+    mismatches = []
+    for source, entries in catalog.items():
+        base = root if source == "agent" else root / "gateway-export"
+        for name, claim in entries.items():
+            path = file_path(base, name)
+            if not path.is_file() or sha(path) != claim["sha256"]:
+                mismatches.append(source + "/" + name)
+    return {"run_id":run_id, "archive_mismatches":mismatches, "gateway_manifest":verified_gateway(root, catalog["gateway"])}
+
+
+@app.get("/api/runs/{run_id}/report")
+def report_view(run_id: str):
+    item = run(run_id)
+    path = directory(run_id)
+    paths = _manifest_paths(path)
+    config = _read(paths.get("config", path / "config.json"), {}) or {}
+    result = _read(paths.get("result", path / "result.json"), {}) or {}
+    activity = actions(run_id)
+    weaknesses = run_weaknesses(run_id)
+    doc = report.seed(item, config, result, weaknesses, activity)
+    doc.customer = item.get("environment") or ""
+    doc.scope.targets = [config["target_url"]] if isinstance(config.get("target_url"), str) else doc.scope.targets
+    if config.get("execution_mode") == "web_review":
+        web_review_run.fill_report(doc, json.loads((path / "web-review.json").read_bytes()))
+    else:
+        audit = integrity(run_id)
+        doc.executive_summary = (f"실행 ID · {run_id}\nGateway manifest · {audit['gateway_manifest']}\n"
+                                 f"보관본 해시 불일치 · {len(audit['archive_mismatches'])}\nRoE · {compliance(run_id)['overall_assessment']}")
+    return {"run_id":run_id, "doc":doc.model_dump(), "versions":[], "findings":report.scored(doc),
+            "derived":report.derive(item, result, weaknesses, activity, doc), "persisted":True, "read_only":True,
+            "customer_sources":{"run":item, "weaknesses":weaknesses.get("weaknesses", []), "targets":doc.scope.targets}}
+
+
+def environment_snapshot(name, selection):
+    payloads = []
+    limited = []
+    start, end = selection.start_date.isoformat(), selection.end_date.isoformat()
+    for root in loader.dirs():
+        row = summary(root)
+        if row.get("analysis_limited"):
+            limited.append("크기 제한으로 일부 보관 기록을 대조하지 못했습니다.")
+            continue
+        if row.get("environment") != name or not environment_report.in_period(row, start, end):
+            continue
+        paths = _manifest_paths(root)
+        config = _read(paths.get("config", root / "config.json"), {}) or {}
+        result = _read(paths.get("result", root / "result.json"), {}) or {}
+        payload = report_view(root.name)
+        payload["persisted"] = False  # A generated Run report is not a signed legacy scope.
+        payload["customer_sources"]["finished_at"] = result.get("finished_at") or (result.get("timing") or {}).get("ended_at")
+        payload["environment_sources"] = {"policy": config.get("roe_policy_snapshot"), "result": result}
+        payloads.append(payload)
+    return environment_report.freeze(name, selection, payloads, limits=limited)
+
+
+@app.post("/api/environments/{name}/report/export.docx")
+async def environment_word(name: str, body: environment_report.Selection):
+    try:
+        snapshot = await run_in_threadpool(environment_snapshot, name, body)
+    except environment_report.ScopeError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    combined = environment_report.aggregate(snapshot)
+    reviewed = await environment_review.review(combined)
+    data = await run_in_threadpool(customer_docx.render_environment, combined, reviewed)
+    return Response(data, media_type=customer_docx.CONTENT_TYPE, headers={
+        "Content-Disposition": 'attachment; filename="Tempera-environment-report.docx"',
+        "X-Report-Snapshot": snapshot.id, "Cache-Control": "private, no-store"})
+
+
+@app.get("/api/runs/{run_id}/report/export.docx")
+def word(run_id: str):
+    data = customer_docx.render(customer_report.build(report_view(run_id)))
+    return Response(data, media_type=customer_docx.CONTENT_TYPE,
+                    headers={"Content-Disposition":f'attachment; filename="Tempera-{run_id}.docx"'})
+
+
+class Draft(BaseModel):
+    field: str
+
+
+@app.post("/api/runs/{run_id}/report/draft")
+async def draft(run_id: str, body: Draft):
+    if body.field != "executive_summary":
+        raise HTTPException(422, "실행 요약 필드를 선택하세요.")
+    row = profile_row()
+    if not row:
+        raise HTTPException(409, "배포 설정에서 AI 연결을 먼저 설정하세요.")
+    audit = integrity(run_id)
+    facts = {"gateway_manifest": audit["gateway_manifest"], "hash_mismatches": len(audit["archive_mismatches"]),
+             "roe_assessment": compliance(run_id)["overall_assessment"]}
+    headers = {"Authorization": "Bearer " + cipher.decrypt(row["secret"]).decode()} if row["secret"] else {}
+    async with httpx.AsyncClient(timeout=60, follow_redirects=False, trust_env=False) as client:
+        try:
+            reply = await client.post(row["endpoint"] + "/chat/completions", headers=headers, json={
+                "model":row["model"], "messages":report_ai.messages_for("executive_summary", facts)})
+            reply.raise_for_status()
+            text = reply.json()["choices"][0]["message"]["content"]
+            if not isinstance(text, str) or not text.strip():
+                raise ValueError()
+        except (httpx.HTTPError, KeyError, ValueError, IndexError, TypeError):
+            raise HTTPException(502, "AI Endpoint 응답을 확인하세요.")
+    return {"field":body.field, "finding_id":None, "model":row["model"], "draft":text[:report_ai.DRAFT_LIMIT],
+            "warnings":report_ai.check(text, facts)}
+
+
+def event_rows(history):
+    return [{**row, "run_id":r["run_id"], "seq":row.get("seq", seq)} for r in history if not r.get("analysis_limited")
+            for seq, row in enumerate(actions(r["run_id"]), 1)]
+
+
+def in_period(timestamp, since, until):
+    if not since and not until:
+        return True
+    when = stats._parse(timestamp)
+    floor = since.replace(tzinfo=timezone.utc) if since and since.tzinfo is None else since
+    ceiling = until.replace(tzinfo=timezone.utc) if until and until.tzinfo is None else until
+    return bool(when and (not floor or when >= floor) and (not ceiling or when <= ceiling))
+
+
+@app.get("/api/alerts")
+def alerts(runs: int = Query(200, ge=1, le=200), limit: int = Query(2000, ge=1, le=5000),
+           status: str | None = None, scenario: str | None = None, model: str | None = None,
+           run_id: str | None = None, since: datetime | None = None, until: datetime | None = None,
+           severity: str | None = None, rule_id: str | None = None):
+    history = [r for p in loader.dirs() if (r := summary(p)) and (not scenario or scenario == r["scenario"])
+               and (not model or model == r.get("model")) and (not run_id or run_id == r["run_id"])][:runs]
+    found = [{**a,"status":"new"} for a in alerts_from_events(event_rows(history))
+             if in_period(a.get("timestamp"), since, until) and (not severity or severity == a["severity"])
+             and (not rule_id or rule_id == a["rule_id"]) and status in (None, "new")]
+    return {"runs":len(history),"total":len(found),"truncated":len(found)>limit,"alerts":found[:limit]}
+
+
+@app.get("/api/overview")
+def overview(since: datetime | None = None, until: datetime | None = None, days: int = Query(14, ge=1, le=60)):
+    history = [r for p in loader.dirs() if (r := summary(p)) and in_period(r.get("started_at"), since, until)]
+    events = [r for r in event_rows(history) if in_period(r.get("timestamp"), since, until)]
+    found = [{**item, "status":"new"} for item in alerts_from_events(events)]
+    alert = stats.alert_summary(found)
+    cases = stats.case_summary(store.list_cases(), datetime.now(timezone.utc))
+    attack = stats.attack_summary(events)
+    return {"generated_at":store._now(),"runs":len(history),"freshness":stats.freshness(history),"alerts":alert,
+            "cases":cases,"attack":attack,"prevention":stats.prevention(events),"detection":stats.detection(),
+            "assessment":assessment_summary(events,found),"validation":stats.validation(events),
+            "daily_alerts":stats.daily_alerts(found,days),"top_rules":stats.top_rules(found),"top_techniques":stats.top_techniques(events),
+            "risk_heatmap":stats.risk_heatmap(history),"queue":stats.action_queue(alert,cases,history,attack),
+            "recent_alerts":found[:8],"recent_runs":history[:8],"running_runs":[]}
+
+
+from services.console.page_reads import register_page_reads
+register_page_reads(app, store, STATE, loader, summary, analysis_directory, actions, rows, agent_log, in_period, scenario_catalog)
+
+
+app.mount("/product", StaticFiles(directory=BASE / "extensions", html=True), name="product")
+
+
+@app.get("/", include_in_schema=False)
+@app.get("/start", include_in_schema=False)
+@app.get("/start/", include_in_schema=False)
+def homepage():
+    # Serve the VM bundle unchanged; one additive link opens distribution-specific settings.
+    index = (BASE / "web/index.html").read_text(encoding="utf-8")
+    return HTMLResponse(index.replace("</body>", '<script src="/product/link.js"></script></body>'),
+                        headers={"Cache-Control":"no-cache"})
+
+
+mount_frontend(app, BASE / "web", homepage)

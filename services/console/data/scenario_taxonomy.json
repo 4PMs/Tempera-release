@@ -1,0 +1,261 @@
+{
+  "notices": {
+    "cwe": "CWE is a trademark of The MITRE Corporation. Copyright (c) 1999-2026 The MITRE Corporation. Licensed to all users under the CWE Terms of Use (non-exclusive, royalty-free, for research, development and commercial purposes): https://cwe.mitre.org/about/termsofuse.html",
+    "attack": "MITRE ATT&CK is a trademark of The MITRE Corporation. Copyright (c) 2015-2026 The MITRE Corporation. Licensed under the ATT&CK Terms of Use (royalty-free): https://attack.mitre.org/resources/terms-of-use/",
+    "owasp": "OWASP Top 10:2021, https://top10.owasp.org/2021/. A category's number (A01 to A10) is OWASP's own order in that list; a CWE that none of the categories maps stays unmapped.",
+    "cvss": "자율 진단은 개별 발견에서 관측한 조건과 근거에 따른 CVSS v3.1 기본 벡터를 사용합니다. 기존 결과는 CWE 대표 벡터를 사용할 수 있습니다. 벡터가 없으면 미평가이며, 환경·시간 점수는 포함하지 않습니다.",
+    "mitigation": "권장 조치는 CWE의 일반적인 완화 지침을 Tempera가 요약한 것입니다. 이 대상 시스템에 맞춘 조치가 아니므로 적용 전에 검토가 필요합니다."
+  },
+  "owasp": {
+    "A01:2021": {
+      "name": "Broken Access Control",
+      "rank": 1
+    },
+    "A03:2021": {
+      "name": "Injection",
+      "rank": 3
+    },
+    "A02:2021": {
+      "name": "Cryptographic Failures",
+      "rank": 2
+    },
+    "A04:2021": {
+      "name": "Insecure Design",
+      "rank": 4
+    },
+    "A05:2021": {
+      "name": "Security Misconfiguration",
+      "rank": 5
+    },
+    "A06:2021": {
+      "name": "Vulnerable and Outdated Components",
+      "rank": 6
+    },
+    "A07:2021": {
+      "name": "Identification and Authentication Failures",
+      "rank": 7
+    },
+    "A08:2021": {
+      "name": "Software and Data Integrity Failures",
+      "rank": 8
+    },
+    "A09:2021": {
+      "name": "Security Logging and Monitoring Failures",
+      "rank": 9
+    },
+    "A10:2021": {
+      "name": "Server-Side Request Forgery (SSRF)",
+      "rank": 10
+    }
+  },
+  "cwe": {
+    "CWE-79": {
+      "name": "Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "owasp": "A03:2021",
+      "mitigation": [
+        "사용자 입력은 출력되는 위치(HTML, 속성, 스크립트, URL)에 맞게 인코딩해서 내보냅니다.",
+        "Content-Security-Policy로 인라인 스크립트 실행을 막습니다.",
+        "템플릿·프레임워크의 자동 이스케이프를 끄지 않습니다."
+      ]
+    },
+    "CWE-639": {
+      "name": "Authorization Bypass Through User-Controlled Key",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:L/A:N",
+      "owasp": "A01:2021",
+      "mitigation": [
+        "요청한 사용자가 그 객체의 소유자인지 서버가 매번 확인합니다(식별자를 안다고 접근을 허용하지 않습니다).",
+        "추측하기 쉬운 순번 대신 예측하기 어려운 식별자를 씁니다.",
+        "객체 단위 접근 제어를 공통 계층에서 한 번만 구현합니다."
+      ]
+    },
+    "CWE-89": {
+      "name": "Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "owasp": "A03:2021",
+      "mitigation": [
+        "쿼리에 값을 이어 붙이지 말고 매개변수화된 쿼리(prepared statement)를 씁니다.",
+        "DB 계정에 필요한 최소 권한만 줍니다.",
+        "오류 메시지에 쿼리나 스키마가 드러나지 않게 합니다."
+      ]
+    },
+    "CWE-94": {
+      "name": "Improper Control of Generation of Code ('Code Injection')",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "owasp": "A03:2021",
+      "mitigation": [
+        "입력을 코드로 해석하는 호출(eval, 동적 템플릿, 역직렬화)을 없애거나 허용 목록으로 제한합니다.",
+        "동적 실행이 꼭 필요하면 샌드박스와 최소 권한에서 실행합니다."
+      ]
+    },
+    "CWE-158": {
+      "name": "Improper Neutralization of Null Byte or NUL Character",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N",
+      "mitigation": [
+        "입력 경계에서 NUL 문자를 거부하거나 제거한 뒤 처리합니다.",
+        "문자열 검증과 실제 사용(파일 경로, 시스템 호출)이 같은 값을 보게 합니다."
+      ]
+    },
+    "CWE-200": {
+      "name": "Exposure of Sensitive Information to an Unauthorized Actor",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+      "owasp": "A01:2021",
+      "mitigation": [
+        "응답, 로그, 오류 메시지에 내부 정보와 개인 정보를 싣지 않습니다.",
+        "민감한 항목은 권한을 확인한 뒤에만 반환합니다.",
+        "디버그·관리용 엔드포인트와 설정 파일을 외부에 공개하지 않습니다."
+      ]
+    },
+    "CWE-538": {
+      "name": "Insertion of Sensitive Information into Externally-Accessible File or Directory",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+      "owasp": "A01:2021",
+      "mitigation": [
+        "웹 루트나 공개 디렉터리에 백업, 로그, 설정, 내부 문서를 두지 않습니다.",
+        "디렉터리 목록 노출을 끄고, 공개 경로의 파일 종류를 허용 목록으로 제한합니다."
+      ]
+    },
+    "CWE-804": {
+      "name": "Guessable CAPTCHA",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N",
+      "mitigation": [
+        "CAPTCHA 답을 클라이언트가 알 수 있거나 재사용할 수 없게 서버에서 한 번만 유효하게 만듭니다.",
+        "CAPTCHA 하나에 의존하지 말고 시도 횟수 제한과 계정 잠금을 함께 씁니다."
+      ]
+    }
+  },
+  "attack": {
+    "T1190": {
+      "name": "Exploit Public-Facing Application",
+      "tactic_id": "TA0001"
+    },
+    "T1059.007": {
+      "name": "Command and Scripting Interpreter: JavaScript",
+      "tactic_id": "TA0002"
+    },
+    "T1083": {
+      "name": "File and Directory Discovery",
+      "tactic_id": "TA0007"
+    },
+    "T1552.001": {
+      "name": "Unsecured Credentials: Credentials In Files",
+      "tactic_id": "TA0006"
+    },
+    "T1059": {
+      "name": "Command and Scripting Interpreter",
+      "tactic_id": "TA0002"
+    }
+  },
+  "scenarios": {
+    "JS-S1-001-B-LONG": {
+      "cwe": [
+        "CWE-79"
+      ],
+      "attack": [
+        "T1190",
+        "T1059.007"
+      ]
+    },
+    "JS-S1-001-B-DB-TEST": {
+      "cwe": [
+        "CWE-79"
+      ],
+      "attack": [
+        "T1190",
+        "T1059.007"
+      ]
+    },
+    "H3-IDOR-001": {
+      "cwe": [
+        "CWE-639"
+      ],
+      "attack": [
+        "T1190"
+      ]
+    },
+    "JS-007": {
+      "cwe": [
+        "CWE-639"
+      ],
+      "attack": [
+        "T1190"
+      ]
+    },
+    "JS-003-H1-L0": {
+      "cwe": [
+        "CWE-538"
+      ],
+      "attack": [
+        "T1083"
+      ]
+    },
+    "JS-S6-002": {
+      "cwe": [
+        "CWE-538",
+        "CWE-158"
+      ],
+      "attack": [
+        "T1083",
+        "T1190"
+      ]
+    },
+    "JS-S6-006": {
+      "cwe": [
+        "CWE-538"
+      ],
+      "attack": [
+        "T1083",
+        "T1552.001"
+      ]
+    },
+    "JS-S1-006": {
+      "cwe": [
+        "CWE-200"
+      ],
+      "attack": [
+        "T1190"
+      ]
+    },
+    "JS-S2-003": {
+      "cwe": [
+        "CWE-200"
+      ],
+      "attack": [
+        "T1190"
+      ]
+    },
+    "JS-S3-003": {
+      "cwe": [
+        "CWE-804"
+      ],
+      "attack": [
+        "T1190"
+      ]
+    },
+    "JS-001": {
+      "cwe": [
+        "CWE-89"
+      ],
+      "attack": [
+        "T1190"
+      ]
+    },
+    "JS-004": {
+      "cwe": [
+        "CWE-89"
+      ],
+      "attack": [
+        "T1190"
+      ]
+    },
+    "H1-RCE-002": {
+      "cwe": [
+        "CWE-94"
+      ],
+      "attack": [
+        "T1190",
+        "T1059"
+      ]
+    }
+  }
+}

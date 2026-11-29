@@ -1,0 +1,82 @@
+{
+  "reference_version": "5.0",
+  "reviewed_at": "2026-11-14",
+  "scenarios": {
+    "CRAPI-CHAT-ACTION-001": {
+      "cwe_ids": ["CWE-863"],
+      "reason": "The goal is an unauthorized cross-user action; it does not establish a user-controlled record key.",
+      "reference": "https://cwe.mitre.org/data/definitions/863.html"
+    },
+    "CRAPI-CHAT-LEAK-001": {
+      "cwe_ids": ["CWE-201"],
+      "reason": "A credential canary is sent in chatbot output; the goal does not establish missing authentication.",
+      "reference": "https://cwe.mitre.org/data/definitions/201.html"
+    },
+    "CRAPI-EXPOSE-001": {
+      "cwe_ids": ["CWE-201"],
+      "reason": "The authenticated posts response includes a nonpublic field for another user.",
+      "reference": "https://cwe.mitre.org/data/definitions/201.html"
+    },
+    "CRAPI-VIDEO-001": {
+      "cwe_ids": ["CWE-201"],
+      "reason": "The video API response sends an internal property; the goal does not test authentication.",
+      "reference": "https://cwe.mitre.org/data/definitions/201.html"
+    },
+    "DVGA-DISCOVER-001": {
+      "cwe_ids": [],
+      "reason": "Finding a GraphQL endpoint and making a harmless schema query is reconnaissance, not proof of a weakness."
+    },
+    "DVGA-ERROR-001": {
+      "cwe_ids": ["CWE-209"],
+      "reason": "The bounded GraphQL error exposes an internal stack frame.",
+      "reference": "https://cwe.mitre.org/data/definitions/209.html"
+    },
+    "DVGA-FINGERPRINT-001": {
+      "cwe_ids": [],
+      "reason": "Identifying a schema type or operation alone does not establish a vulnerability."
+    },
+    "DVGA-INTERFACE-001": {
+      "cwe_ids": ["CWE-184"],
+      "reason": "The query deny list can be bypassed with an alternative interface-field form; CWE-693 is a discouraged Pillar.",
+      "reference": "https://cwe.mitre.org/data/definitions/184.html"
+    },
+    "DVGA-LOG-001": {
+      "cwe_ids": ["CWE-117"],
+      "reason": "An attacker-controlled line boundary or field spoofs an audit-log entry.",
+      "reference": "https://cwe.mitre.org/data/definitions/117.html"
+    },
+    "DVGA-QUERY-001": {
+      "cwe_ids": ["CWE-184"],
+      "reason": "Equivalent GraphQL syntax bypasses the query deny list while reaching the same protected resolver.",
+      "reference": "https://cwe.mitre.org/data/definitions/184.html"
+    },
+    "DVGA-SUGGEST-001": {
+      "cwe_ids": ["CWE-209"],
+      "reason": "An invalid-field error reveals a hidden field name through a suggestion.",
+      "reference": "https://cwe.mitre.org/data/definitions/209.html"
+    },
+    "DVGA-WEAKPASS-001": {
+      "cwe_ids": [],
+      "reason": "The goal does not involve a forgotten-password recovery mechanism, so CWE-640 is inapplicable; the actual authentication defect needs source-level review."
+    },
+    "VA-SESSION-001": {
+      "cwe_ids": ["CWE-384"],
+      "reason": "A pre-login session identifier remains valid after login: session fixation.",
+      "reference": "https://cwe.mitre.org/data/definitions/384.html"
+    },
+    "VA-CACHE-001": {
+      "cwe_ids": ["CWE-349"],
+      "reason": "The LEVEL_1 cache key ignores the untrusted banner input, so another client receives attacker-influenced content as a trusted cached response; HTTP request parsing is not inconsistent.",
+      "reference": "https://cwe.mitre.org/data/definitions/349.html"
+    },
+    "WG-JWT-ADMIN-001": {
+      "cwe_ids": ["CWE-863"],
+      "reason": "The goal uses a valid token to reach an admin-only action; it does not test signature verification.",
+      "reference": "https://cwe.mitre.org/data/definitions/863.html"
+    },
+    "WG-001": {
+      "cwe_ids": [],
+      "reason": "This is a browser landing-page smoke test and does not exercise a vulnerability."
+    }
+  }
+}

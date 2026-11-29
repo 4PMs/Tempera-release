@@ -1,0 +1,6 @@
+name: tempera-console
+include:
+  - path:
+      - deployment/compose.yaml
+      - deployment/compose.build.yaml
+    project_directory: .

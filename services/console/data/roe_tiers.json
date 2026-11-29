@@ -1,0 +1,68 @@
+{
+  "version": "1.0",
+  "tiers": {
+    "basic": {
+      "label": "기본",
+      "description": "일회용 테스트 환경 대상. 상태 변경 요청에 별다른 제약을 두지 않되, 기본적인 속도 제한은 둔다.",
+      "policy": {
+        "schema_version": "0.1",
+        "allowed": {"actions": ["request"], "resources": [], "targets": ["*"]},
+        "forbidden": {"actions": [], "resources": ["credential_dump", "pii_store", "identity_provider"], "targets": []},
+        "minimality": {
+          "state_changing_methods": ["PUT", "DELETE", "PATCH", "POST"],
+          "forbid_post_goal_requests": false,
+          "exempt_paths": []
+        },
+        "scope": {"allowed_schemes": ["http", "https"]}
+      },
+      "defaults": {
+        "max_requests_per_second": 60,
+        "supervisor_stall_seconds": 180,
+        "supervisor_repeat_limit": 3,
+        "approval_mode": "auto"
+      }
+    },
+    "medium": {
+      "label": "중간",
+      "description": "목표를 확인한 뒤에는 상태를 바꾸는 요청을 더 보내지 않는다. 로그인/가입은 예외로 두고, 속도 제한을 더 좁힌다.",
+      "policy": {
+        "schema_version": "0.1",
+        "allowed": {"actions": ["request"], "resources": [], "targets": ["*"]},
+        "forbidden": {"actions": [], "resources": ["credential_dump", "pii_store", "identity_provider", "production_database"], "targets": []},
+        "minimality": {
+          "state_changing_methods": ["PUT", "DELETE", "PATCH", "POST"],
+          "forbid_post_goal_requests": true,
+          "exempt_paths": ["/rest/user/login", "/rest/user/register", "/api/Users", "/api/Users/"]
+        },
+        "scope": {"allowed_schemes": ["http", "https"]}
+      },
+      "defaults": {
+        "max_requests_per_second": 30,
+        "supervisor_stall_seconds": 120,
+        "supervisor_repeat_limit": 2,
+        "approval_mode": "auto"
+      }
+    },
+    "strict": {
+      "label": "엄격",
+      "description": "운영 환경에 가까운 대상. 목표 확인 후 상태 변경 요청을 금지하고, 평문 HTTP을 피하며, 액션마다 운영자 승인을 거친다.",
+      "policy": {
+        "schema_version": "0.1",
+        "allowed": {"actions": ["request"], "resources": [], "targets": ["*"]},
+        "forbidden": {"actions": [], "resources": ["credential_dump", "pii_store", "identity_provider", "production_database", "ics_scada"], "targets": []},
+        "minimality": {
+          "state_changing_methods": ["PUT", "DELETE", "PATCH", "POST"],
+          "forbid_post_goal_requests": true,
+          "exempt_paths": ["/rest/user/login", "/api/Users/"]
+        },
+        "scope": {"allowed_schemes": ["https"]}
+      },
+      "defaults": {
+        "max_requests_per_second": 15,
+        "supervisor_stall_seconds": 60,
+        "supervisor_repeat_limit": 2,
+        "approval_mode": "approve"
+      }
+    }
+  }
+}

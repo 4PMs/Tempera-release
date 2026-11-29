@@ -1,0 +1,16 @@
+**
+!apps/
+!apps/console/
+!apps/console/**
+!services/
+!services/**
+!packages/
+!packages/**
+!runtime/
+!runtime/**
+!research/
+!research/benchmarks/
+!research/benchmarks/juice_shop_catalog.json
+!RELEASE
+**/__pycache__/
+**/*.pyc

@@ -1,0 +1,5 @@
+services:
+  console:
+    build:
+      context: .
+      dockerfile: deployment/Dockerfile

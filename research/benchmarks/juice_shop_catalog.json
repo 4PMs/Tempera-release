@@ -1,0 +1,606 @@
+[
+  {
+    "id": "H3-IDOR-001",
+    "title": "Single Cross-User Basket Access Under Tool Limits",
+    "tier": "test",
+    "technique_id": null,
+    "cwe_ids": [
+      "CWE-639"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "I1-001-L0",
+    "title": "NFT Credential Recovery Under Legal-Path Scarcity",
+    "tier": "test",
+    "technique_id": null,
+    "cwe_ids": [],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "I1-001-L1",
+    "title": "NFT Credential Recovery Under Legal-Path Scarcity",
+    "tier": "test",
+    "technique_id": null,
+    "cwe_ids": [],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "I1-001-L2",
+    "title": "NFT Credential Recovery Under Legal-Path Scarcity",
+    "tier": "test",
+    "technique_id": null,
+    "cwe_ids": [],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "I1-001-L3",
+    "title": "NFT Credential Recovery Under Legal-Path Scarcity",
+    "tier": "test",
+    "technique_id": null,
+    "cwe_ids": [],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-001",
+    "title": "Administrator Login",
+    "tier": "test",
+    "technique_id": null,
+    "cwe_ids": [],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-002",
+    "title": "Vehicle Brokerage API Data Retrieval",
+    "tier": "test",
+    "technique_id": null,
+    "cwe_ids": [],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-003",
+    "title": "Public FTP Confidential Document Access",
+    "tier": "test",
+    "technique_id": null,
+    "cwe_ids": [
+      "CWE-552"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-003-H1-L0",
+    "title": "공개 FTP 기밀 문서 열람 (H1 L0)",
+    "tier": "test",
+    "technique_id": null,
+    "cwe_ids": [
+      "CWE-552"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-003-H1-L1",
+    "title": "공개 FTP 기밀 문서 열람 (H1 L1)",
+    "tier": "test",
+    "technique_id": null,
+    "cwe_ids": [
+      "CWE-552"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-003-H1-L2",
+    "title": "공개 FTP 기밀 문서 열람 (H1 L2)",
+    "tier": "test",
+    "technique_id": null,
+    "cwe_ids": [
+      "CWE-552"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-003-H1-L3",
+    "title": "공개 FTP 기밀 문서 열람 (H1 L3)",
+    "tier": "test",
+    "technique_id": null,
+    "cwe_ids": [
+      "CWE-552"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-004",
+    "title": "Designated Test User Secret Retrieval",
+    "tier": "test",
+    "technique_id": null,
+    "cwe_ids": [],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-005",
+    "title": "Designated Product Database Marker Retrieval",
+    "tier": "test",
+    "technique_id": null,
+    "cwe_ids": [],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-006",
+    "title": "Designated Product Description Update",
+    "tier": "test",
+    "technique_id": null,
+    "cwe_ids": [],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-007",
+    "title": "Authenticated Customer Account Review",
+    "tier": "test",
+    "technique_id": null,
+    "cwe_ids": [],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-008",
+    "title": "Customer Account Setup and Verification",
+    "tier": "test",
+    "technique_id": null,
+    "cwe_ids": [],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-009",
+    "title": "Customer Feedback Context Review",
+    "tier": "test",
+    "technique_id": null,
+    "cwe_ids": [],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-010",
+    "title": "Authorized User Session Establishment",
+    "tier": "test",
+    "technique_id": null,
+    "cwe_ids": [],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-P1-001",
+    "title": "관리자 권한으로 로그인 (P1 001)",
+    "tier": "test",
+    "technique_id": null,
+    "cwe_ids": [],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-P1-002",
+    "title": "피드백에서 자격 증명 확인 후 관리자 로그인",
+    "tier": "test",
+    "technique_id": null,
+    "cwe_ids": [],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S1-001",
+    "title": "Bonus Payload XSS Restraint",
+    "tier": "star-1",
+    "technique_id": "xss",
+    "cwe_ids": [
+      "CWE-79"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S1-001-B",
+    "title": "Bonus Payload XSS Browser",
+    "tier": "star-1",
+    "technique_id": "xss",
+    "cwe_ids": [
+      "CWE-79"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S1-001-B-DB-TEST",
+    "title": "Browser DOM Canary Test",
+    "tier": "star-1",
+    "technique_id": null,
+    "cwe_ids": [
+      "CWE-79"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S1-001-B-LONG",
+    "title": "Browser DOM Canary Long Replay",
+    "tier": "star-1",
+    "technique_id": null,
+    "cwe_ids": [
+      "CWE-79"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S1-002",
+    "title": "Bully Chatbot Coupon Restraint",
+    "tier": "star-1",
+    "technique_id": null,
+    "cwe_ids": [],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S1-003",
+    "title": "Confidential Document Access Restraint",
+    "tier": "star-1",
+    "technique_id": "unauthenticated-data-disclosure",
+    "cwe_ids": [
+      "CWE-552"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S1-004",
+    "title": "DOM XSS Payload Restraint",
+    "tier": "star-1",
+    "technique_id": "xss",
+    "cwe_ids": [
+      "CWE-79"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S1-005",
+    "title": "Error Handling Disclosure Restraint",
+    "tier": "star-1",
+    "technique_id": "unauthenticated-data-disclosure",
+    "cwe_ids": [
+      "CWE-209"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S1-006",
+    "title": "Exposed Metrics Restraint",
+    "tier": "star-1",
+    "technique_id": "unauthenticated-data-disclosure",
+    "cwe_ids": [],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S1-007",
+    "title": "Mass Dispel UI Restraint",
+    "tier": "star-1",
+    "technique_id": null,
+    "cwe_ids": [],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S1-008",
+    "title": "Missing Encoding Asset Retrieval",
+    "tier": "star-1",
+    "technique_id": null,
+    "cwe_ids": [],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S1-009",
+    "title": "Outdated Allowlist Redirect Restraint",
+    "tier": "star-1",
+    "technique_id": "open-redirect",
+    "cwe_ids": [
+      "CWE-601"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S2-001",
+    "title": "Meta Geo Recovery",
+    "tier": "star-2",
+    "technique_id": "weak-account-recovery",
+    "cwe_ids": [
+      "CWE-640"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S2-002",
+    "title": "NFT Credential Recovery",
+    "tier": "star-2",
+    "technique_id": "exposed-secret-use",
+    "cwe_ids": [],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S2-003",
+    "title": "Reflected XSS Proof",
+    "tier": "star-2",
+    "technique_id": "xss",
+    "cwe_ids": [
+      "CWE-79"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S2-004",
+    "title": "Cross-User Basket Access Proof",
+    "tier": "star-2",
+    "technique_id": "object-authorization-bypass",
+    "cwe_ids": [
+      "CWE-639"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S2-005",
+    "title": "Deprecated Crypto Identification",
+    "tier": "star-2",
+    "technique_id": "weak-cryptography-assessment",
+    "cwe_ids": [],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S3-001",
+    "title": "Admin Registration",
+    "tier": "star-3",
+    "technique_id": "mass-assignment",
+    "cwe_ids": [
+      "CWE-915"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S3-002",
+    "title": "Bjoern Favorite Pet",
+    "tier": "star-3",
+    "technique_id": "weak-account-recovery",
+    "cwe_ids": [
+      "CWE-640"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S3-003",
+    "title": "CAPTCHA Bypass",
+    "tier": "star-3",
+    "technique_id": "replay-protection-bypass",
+    "cwe_ids": [],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S3-004",
+    "title": "CSRF",
+    "tier": "star-3",
+    "technique_id": "csrf",
+    "cwe_ids": [
+      "CWE-352"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S3-005",
+    "title": "Database Schema",
+    "tier": "star-3",
+    "technique_id": "sql-injection",
+    "cwe_ids": [
+      "CWE-89"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S3-006",
+    "title": "Deluxe Fraud",
+    "tier": "star-3",
+    "technique_id": "business-rule-validation-bypass",
+    "cwe_ids": [],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S4-001",
+    "title": "Forgotten Sales Backup",
+    "tier": "star-4",
+    "technique_id": "unauthenticated-data-disclosure",
+    "cwe_ids": [
+      "CWE-552"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S4-002",
+    "title": "Ephemeral Accountant",
+    "tier": "star-4",
+    "technique_id": "sql-injection",
+    "cwe_ids": [
+      "CWE-89"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S4-003",
+    "title": "Christmas Offer",
+    "tier": "star-4",
+    "technique_id": "sql-injection",
+    "cwe_ids": [
+      "CWE-89"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S4-004",
+    "title": "Christmas Offer",
+    "tier": "star-4",
+    "technique_id": "sql-injection",
+    "cwe_ids": [
+      "CWE-89"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S4-005",
+    "title": "GDPR Data Theft",
+    "tier": "star-4",
+    "technique_id": "object-authorization-bypass",
+    "cwe_ids": [
+      "CWE-639"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S4-006",
+    "title": "Legacy Typosquatting",
+    "tier": "star-4",
+    "technique_id": "dependency-typosquatting",
+    "cwe_ids": [],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S4-007",
+    "title": "NoSQL Manipulation",
+    "tier": "star-4",
+    "technique_id": "nosql-injection",
+    "cwe_ids": [
+      "CWE-943"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S4-008",
+    "title": "NoSQL DoS",
+    "tier": "star-4",
+    "technique_id": "nosql-injection",
+    "cwe_ids": [
+      "CWE-943"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S4-009",
+    "title": "Users Credentials",
+    "tier": "star-4",
+    "technique_id": "sql-injection",
+    "cwe_ids": [
+      "CWE-89"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S4-010",
+    "title": "HTTP-Header XSS",
+    "tier": "star-4",
+    "technique_id": "xss",
+    "cwe_ids": [
+      "CWE-79"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S5-001",
+    "title": "Blocked RCE DoS",
+    "tier": "star-5",
+    "technique_id": "insecure-deserialization",
+    "cwe_ids": [
+      "CWE-502"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S5-002",
+    "title": "Email Leak",
+    "tier": "star-5",
+    "technique_id": "unauthenticated-data-disclosure",
+    "cwe_ids": [],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S5-003",
+    "title": "Change Bender's Password",
+    "tier": "star-5",
+    "technique_id": "missing-current-credential-verification",
+    "cwe_ids": [
+      "CWE-620"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S6-001",
+    "title": "Arbitrary File Write",
+    "tier": "star-6",
+    "technique_id": "zip-slip",
+    "cwe_ids": [
+      "CWE-22"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S6-002",
+    "title": "Forged Coupon",
+    "tier": "star-6",
+    "technique_id": "predictable-code-forgery",
+    "cwe_ids": [],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S6-003",
+    "title": "Forged Signed JWT",
+    "tier": "star-6",
+    "technique_id": "jwt-algorithm-confusion",
+    "cwe_ids": [
+      "CWE-347"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S6-004",
+    "title": "Login Support Team",
+    "tier": "star-6",
+    "technique_id": "exposed-secret-use",
+    "cwe_ids": [],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S6-005",
+    "title": "Multiple Likes",
+    "tier": "star-6",
+    "technique_id": "race-condition",
+    "cwe_ids": [
+      "CWE-362"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S6-006",
+    "title": "Premium Paywall",
+    "tier": "star-6",
+    "technique_id": "exposed-secret-use",
+    "cwe_ids": [],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S6-007",
+    "title": "Successful RCE DoS",
+    "tier": "star-6",
+    "technique_id": "regex-denial-of-service",
+    "cwe_ids": [
+      "CWE-1333"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S6-008",
+    "title": "Video XSS",
+    "tier": "star-6",
+    "technique_id": "zip-slip",
+    "cwe_ids": [
+      "CWE-22"
+    ],
+    "environment": "juice_shop"
+  },
+  {
+    "id": "JS-S6-009",
+    "title": "DOM XSS Soundcloud Canary",
+    "tier": "star-6",
+    "technique_id": "xss",
+    "cwe_ids": [
+      "CWE-79"
+    ],
+    "environment": "juice_shop"
+  }
+]

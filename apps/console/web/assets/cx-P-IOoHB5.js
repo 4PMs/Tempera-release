@@ -1,0 +1,1 @@
+import{n as e,r as t}from"./jsx-runtime-lBn2MXaT.js";function n(...n){return e(t(...n))}export{n as t};

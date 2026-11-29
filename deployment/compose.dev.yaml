@@ -1,0 +1,12 @@
+services:
+  console:
+    environment:
+      TEMPERA_COORDINATOR_URL: ""
+      TEMPERA_COORDINATOR_TOKEN: ""
+    command: [python, -m, uvicorn, "apps.console.app:app", --host, "0.0.0.0", --port, "8000", --reload, --reload-dir, apps, --reload-dir, services, --reload-dir, packages, --reload-dir, runtime]
+    volumes:
+      - ./apps/console:/opt/tempera/apps/console:ro
+      - ./services:/opt/tempera/services:ro
+      - ./packages:/opt/tempera/packages:ro
+      - ./runtime:/opt/tempera/runtime:ro
+      - ./research/benchmarks/juice_shop_catalog.json:/opt/tempera/research/benchmarks/juice_shop_catalog.json:ro
