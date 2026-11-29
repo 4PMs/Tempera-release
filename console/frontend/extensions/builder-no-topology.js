@@ -1,26 +1,22 @@
-// Keep the scenario builder focused on graph-based setup.
+// Remove asset-configuration entry points without disabling the scenario builder.
 (() => {
   "use strict";
-  const TARGET_BUTTON = "시나리오 조립";
-  const TARGET_TAB = "자산 구성";
-  const graphLabel = "그래프";
-  const BLOCKED_ACTION = "이 그래프로 시나리오 조립";
-  const isTargetButton = (el) => el instanceof HTMLButtonElement && el.textContent.trim() === TARGET_BUTTON;
-  const isTargetTab = (el) => el instanceof HTMLButtonElement && el.textContent.trim().startsWith(TARGET_TAB);
-  const isBlockedAction = (el) => el instanceof HTMLButtonElement && el.textContent.trim() === BLOCKED_ACTION;
+  const TARGET_TAB = "\uC790\uC0B0 \uAD6C\uC131";
+  const BLOCKED_ACTION = "\uC774 \uADF8\uB798\uD504\uB85C \uC2DC\uB098\uB9AC\uC624 \uC870\uB9BD";
+  const candidates = () => document.querySelectorAll("button, [role='tab']");
+  const isTargetTab = (el) => el.textContent.trim() === TARGET_TAB;
+  const isBlockedAction = (el) => el.textContent.trim() === BLOCKED_ACTION;
+  const isBlocked = (el) => isTargetTab(el) || isBlockedAction(el);
   document.addEventListener("click", (event) => {
-    const el = event.target instanceof Element ? event.target.closest("button") : null;
-    if (el && (isTargetButton(el) || isTargetTab(el) || isBlockedAction(el))) { event.preventDefault(); event.stopImmediatePropagation(); }
+    const el = event.target instanceof Element ? event.target.closest("button, [role='tab']") : null;
+    if (el && isBlocked(el)) { event.preventDefault(); event.stopImmediatePropagation(); }
   }, true);
-  const disable = (el) => { el.hidden = true; el.disabled = true; el.tabIndex = -1; el.setAttribute("aria-hidden", "true"); };
-  const apply = () => {
-    for (const button of document.querySelectorAll("button")) if (isTargetButton(button) || isTargetTab(button) || isBlockedAction(button)) disable(button);
-    const views = document.querySelector('[role="group"][aria-label="보기"]');
-    if (views) {
-      const topology = [...views.querySelectorAll("button")].find(isTargetTab);
-      if (topology?.getAttribute("aria-pressed") === "true") [...views.querySelectorAll("button")].find((button) => button.textContent.trim() === graphLabel)?.click();
-    }
+  const disable = (el) => {
+    el.hidden = true;
+    el.setAttribute("aria-hidden", "true");
+    if ("disabled" in el) el.disabled = true;
   };
-  new MutationObserver(apply).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-pressed"] });
+  const apply = () => { for (const el of candidates()) if (isBlocked(el)) disable(el); };
+  new MutationObserver(apply).observe(document.documentElement, { childList: true, subtree: true });
   apply();
 })();
