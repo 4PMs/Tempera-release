@@ -2,7 +2,7 @@ services:
   console:
     image: tempera-console:latest
     ports: !override
-      - "${TEMPERA_BIND_ADDR:-0.0.0.0}:${TEMPERA_PORT:-8787}:8000"
+      - "${TEMPERA_BIND_ADDR:-0.0.0.0}:${TEMPERA_PORT:-19080}:8000"
     build:
       context: .
       dockerfile: deployment/docker/Dockerfile
