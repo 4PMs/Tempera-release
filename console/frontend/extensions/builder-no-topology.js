@@ -10,10 +10,15 @@
     "Tempera Agent HTTP \uB7F0\uD0C0\uC784\uC740 HTTP \uC2DC\uB098\uB9AC\uC624\uB9CC \uC9C0\uC6D0\uD569\uB2C8\uB2E4.",
     "\uC120\uD0DD\uD55C \uC2DC\uB098\uB9AC\uC624\uC758 \uC815\uCC45\uC774 HTTP \uC694\uCCAD(http_request)\uC744 \uD5C8\uC6A9\uD558\uC9C0 \uC54A\uC544"
   ];
+  const HIDE_CONTAINER_TEXT = [...DUPLICATE_CAPABILITY_TEXT, MODEL_REQUIREMENT_TEXT];
   const isBlockedText = (el) => {
     const text = el.textContent?.replace(/\s+/g, " ").trim();
     if (el.children.length > 0 && !el.matches("button, [role='tab']")) return false;
-    return text === TARGET_TAB || text === BLOCKED_ACTION || text === SAVED_MODEL_BUTTON || text === MODEL_REQUIREMENT_TEXT ||
+    // "\uC790\uC0B0 \uAD6C\uC131" also names the Asset Graph page's own, unrelated \uCDE8\uC57D\uC810 \uAD00\uACC4/\uC790\uC0B0
+    // \uAD6C\uC131 toggle (\uC544\uC608 \uB2E4\uB978 \uD654\uBA74) \u2014 only the scenario builder's "\uBCF4\uAE30" switcher's
+    // copy of that label is in scope here.
+    if (text === TARGET_TAB) return el.closest('[role="group"][aria-label="\uBCF4\uAE30"]') != null;
+    return text === BLOCKED_ACTION || text === SAVED_MODEL_BUTTON || text === MODEL_REQUIREMENT_TEXT ||
       DUPLICATE_CAPABILITY_TEXT.some((part) => text.includes(part));
   };
   const disable = (el) => {
@@ -24,8 +29,12 @@
   const apply = () => {
     for (const el of document.querySelectorAll("*")) {
       if (!isBlockedText(el)) continue;
-      disable(el);
-      const parent = el.closest("button, [role='tab']");
+      const text = el.textContent?.replace(/\s+/g, " ").trim() || "";
+      const target = HIDE_CONTAINER_TEXT.some((part) => text.includes(part))
+        ? el.closest("[class*='border']") || el
+        : el;
+      disable(target);
+      const parent = target.closest("button, [role='tab']");
       if (parent) disable(parent);
     }
   };
