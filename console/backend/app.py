@@ -728,6 +728,11 @@ def catalog_scenarios(environment: str | None = None):
     ]
 
 
+@app.get("/api/scenarios")
+def catalog_scenarios_compat(environment: str | None = None):
+    return catalog_scenarios(environment)
+
+
 @app.get("/api/scenarios/{scenario_id}")
 @app.get("/api/scenarios/{scenario_id}/definition")
 def catalog_scenario(scenario_id: str):
@@ -774,7 +779,9 @@ def catalog_techniques():
 
 
 @app.get("/api/scenario-drafts")
-def catalog_drafts(environment_id: str = Query(min_length=1)):
+def catalog_drafts(environment_id: str | None = Query(None)):
+    if not environment_id:
+        return []
     with store._connect() as db:
         rows = db.execute(
             "SELECT * FROM scenario_builder_drafts WHERE environment_id=? OR ?='__all__' ORDER BY updated_at DESC",
