@@ -122,6 +122,150 @@
         "CAPTCHA 답을 클라이언트가 알 수 있거나 재사용할 수 없게 서버에서 한 번만 유효하게 만듭니다.",
         "CAPTCHA 하나에 의존하지 말고 시도 횟수 제한과 계정 잠금을 함께 씁니다."
       ]
+    },
+    "CWE-287": {
+      "name": "Improper Authentication",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N",
+      "owasp": "A07:2021",
+      "mitigation": [
+        "인증 검증을 서버에서만 수행하고 다단계 요소(2FA)를 요구합니다.",
+        "세션/토큰을 매 요청마다 서버에서 재검증합니다.",
+        "로그인 실패 응답으로 계정 존재 여부를 유추할 수 없게 합니다."
+      ]
+    },
+    "CWE-307": {
+      "name": "Improper Restriction of Excessive Authentication Attempts",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:N",
+      "owasp": "A07:2021",
+      "mitigation": [
+        "계정·IP 단위로 실패 횟수를 제한하고 지연·캡차를 적용합니다.",
+        "임계치 도달 시 알림과 로그를 남깁니다."
+      ]
+    },
+    "CWE-942": {
+      "name": "Permissive Cross-domain Policy with Untrusted Domains",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+      "owasp": "A05:2021",
+      "mitigation": [
+        "Access-Control-Allow-Origin을 신뢰할 수 있는 고정 출처 목록으로만 설정합니다.",
+        "Allow-Credentials와 와일드카드 Origin을 함께 쓰지 않습니다."
+      ]
+    },
+    "CWE-113": {
+      "name": "Improper Neutralization of CRLF Sequences in HTTP Headers ('HTTP Response Splitting')",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N",
+      "owasp": "A03:2021",
+      "mitigation": [
+        "헤더에 들어가는 사용자 입력에서 CR/LF를 제거하거나 거부합니다.",
+        "프레임워크가 제공하는 헤더 설정 API만 사용합니다."
+      ]
+    },
+    "CWE-352": {
+      "name": "Cross-Site Request Forgery (CSRF)",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:H/A:N",
+      "owasp": "A01:2021",
+      "mitigation": [
+        "상태를 바꾸는 요청마다 예측 불가능한 CSRF 토큰을 요구합니다.",
+        "세션 쿠키에 SameSite=Lax 이상을 적용합니다."
+      ]
+    },
+    "CWE-22": {
+      "name": "Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal')",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+      "owasp": "A01:2021",
+      "mitigation": [
+        "경로 입력을 정규화한 뒤 허용 디렉터리 하위인지 검증합니다.",
+        "파일명은 식별자로만 받고 실제 경로는 서버에서 매핑합니다."
+      ]
+    },
+    "CWE-98": {
+      "name": "Improper Control of Filename for Include/Require Statement in PHP Program ('PHP Remote File Inclusion')",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "owasp": "A03:2021",
+      "mitigation": [
+        "포함할 파일을 사용자 입력으로 직접 지정하지 않고 허용 목록으로 매핑합니다.",
+        "allow_url_include 등 원격 포함 기능을 비활성화합니다."
+      ]
+    },
+    "CWE-347": {
+      "name": "Improper Verification of Cryptographic Signature",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N",
+      "owasp": "A02:2021",
+      "mitigation": [
+        "서명 알고리즘을 서버에서 고정하고 헤더의 alg 값을 신뢰하지 않습니다.",
+        "충분히 강한 키 길이와 안전한 키 보관을 사용합니다."
+      ]
+    },
+    "CWE-915": {
+      "name": "Improperly Controlled Modification of Dynamically-Determined Object Attributes",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:H/A:N",
+      "owasp": "A08:2021",
+      "mitigation": [
+        "요청 바디를 허용된 필드만 추출(화이트리스트)해 역직렬화합니다.",
+        "권한 관련 필드는 클라이언트 입력과 분리해 서버에서만 설정합니다."
+      ]
+    },
+    "CWE-943": {
+      "name": "Improper Neutralization of Special Elements in Data Query Logic",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N",
+      "owasp": "A03:2021",
+      "mitigation": [
+        "질의 조건에 들어가는 입력의 타입을 서버에서 강제합니다(객체/연산자 거부).",
+        "ODM/쿼리 빌더의 안전한 바인딩 방식만 사용합니다."
+      ]
+    },
+    "CWE-601": {
+      "name": "URL Redirection to Untrusted Site ('Open Redirect')",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:L/A:N",
+      "owasp": "A01:2021",
+      "mitigation": [
+        "리다이렉트 대상을 허용 목록(상대 경로 또는 등록된 도메인)으로만 제한합니다."
+      ]
+    },
+    "CWE-1321": {
+      "name": "Improperly Controlled Modification of Object Prototype Attributes ('Prototype Pollution')",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:H",
+      "owasp": "A08:2021",
+      "mitigation": [
+        "객체 병합 시 __proto__, constructor, prototype 키를 명시적으로 거부합니다.",
+        "Object.create(null)이나 Map을 사용해 병합 대상을 제한합니다."
+      ]
+    },
+    "CWE-918": {
+      "name": "Server-Side Request Forgery (SSRF)",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:L/A:N",
+      "owasp": "A10:2021",
+      "mitigation": [
+        "서버가 대신 요청할 주소를 허용 목록으로 제한합니다.",
+        "사설 대역·링크 로컬·클라우드 메타데이터 주소로 가는 요청을 차단합니다."
+      ]
+    },
+    "CWE-1336": {
+      "name": "Improper Neutralization of Special Elements Used in a Template Engine",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "owasp": "A03:2021",
+      "mitigation": [
+        "사용자 입력을 템플릿 문자열 자체로 렌더링하지 않고 데이터로만 전달합니다.",
+        "샌드박스·로직 없는(logic-less) 템플릿 엔진을 사용합니다."
+      ]
+    },
+    "CWE-434": {
+      "name": "Unrestricted Upload of File with Dangerous Type",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:N",
+      "owasp": "A04:2021",
+      "mitigation": [
+        "확장자가 아닌 파일 내용(매직 바이트)으로 형식을 검사합니다.",
+        "업로드 파일은 실행 불가능한 별도 저장소/도메인에 저장합니다."
+      ]
+    },
+    "CWE-611": {
+      "name": "Improper Restriction of XML External Entity Reference",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+      "owasp": "A05:2021",
+      "mitigation": [
+        "XML 파서의 외부 엔티티·DTD 처리를 비활성화합니다.",
+        "가능하면 JSON 등 엔티티가 없는 포맷을 사용합니다."
+      ]
     }
   },
   "attack": {

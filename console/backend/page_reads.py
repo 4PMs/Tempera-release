@@ -5,7 +5,7 @@ from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import HTTPException, Query
+from fastapi import Body, HTTPException, Query
 
 from .archive_kev import ArchivedKev
 from .archive_memory import ArchiveMemory
@@ -188,9 +188,46 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
             raise HTTPException(404, "시나리오 카탈로그에서 찾을 수 없습니다.")
         return catalog[scenario_id].get("prompts", [])
 
+    builtin_names = (
+        "http_request", "shell_command", "python3", "curl", "bash", "sh", "nmap",
+        "subfinder", "amass", "gobuster", "ffuf", "wfuzz", "dirb", "dirsearch",
+        "feroxbuster", "arjun", "dnsrecon", "dnsenum", "masscan", "wafw00f",
+        "sslscan", "sslyze", "enum4linux", "smbclient", "smbmap", "snmpwalk",
+        "nikto", "whatweb", "nuclei", "wpscan", "sqlmap", "commix", "hydra",
+        "medusa", "john", "hashcat", "searchsploit", "nc", "httpx", "dig", "whois",
+        "ldapsearch", "jq",
+    )
+    builtin_meta = {name: {"category": "http" if name == "http_request" else "scripting" if name in {"python3", "bash", "sh", "jq"} else "recon", "kind": "http" if name == "http_request" else "command", "description": f"{name} attacker tool"} for name in builtin_names}
+
+    def tool_enabled(name: str, environment: str | None) -> bool:
+        with store._connect() as db:
+            if environment:
+                row = db.execute("SELECT enabled FROM environment_tool_settings WHERE environment=? AND name=?", (environment, name)).fetchone()
+                if row is not None:
+                    return bool(row[0])
+            row = db.execute("SELECT enabled FROM tool_settings WHERE name=?", (name,)).fetchone()
+            return bool(row[0]) if row is not None else name in {"http_request", "shell_command", "python3", "curl", "bash", "sh", "nmap"}
+
     @app.get("/api/tools")
     def tools(environment: str | None = None):
-        return {"builtin": [], "custom": [{"builtin": False, **item} for item in store.list_custom_tools(environment)]}
+        builtin = [{"name": name, **builtin_meta[name], "builtin": True, "enabled": tool_enabled(name, environment)} for name in builtin_names]
+        return {"builtin": builtin, "custom": [{"builtin": False, **item} for item in store.list_custom_tools(environment)]}
+
+    @app.patch("/api/tools/{tool_name}")
+    def set_tool_enabled(tool_name: str, body: dict = Body(...), environment: str | None = None):
+        if tool_name not in builtin_meta and not any(item["name"] == tool_name for item in store.list_custom_tools()):
+            raise HTTPException(404, "tool not found")
+        enabled = body.get("enabled")
+        if not isinstance(enabled, bool):
+            raise HTTPException(422, "enabled must be boolean")
+        table = "environment_tool_settings" if environment else "tool_settings"
+        updated = datetime.utcnow().isoformat() + "Z"
+        with store._connect() as db:
+            if environment:
+                db.execute("INSERT INTO environment_tool_settings(environment, name, enabled, updated_at) VALUES(?,?,?,?) ON CONFLICT(environment,name) DO UPDATE SET enabled=excluded.enabled, updated_at=excluded.updated_at", (environment, tool_name, int(enabled), updated))
+            else:
+                db.execute("INSERT INTO tool_settings(name, enabled, updated_at) VALUES(?,?,?) ON CONFLICT(name) DO UPDATE SET enabled=excluded.enabled, updated_at=excluded.updated_at", (tool_name, int(enabled), updated))
+        return {"name": tool_name, "enabled": enabled, "environment": environment}
 
     @app.get("/api/tools/stats")
     def tool_stats(environment: str | None = None):

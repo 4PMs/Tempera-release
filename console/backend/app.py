@@ -4,6 +4,7 @@ import os
 import re
 import logging
 import socket
+import shutil
 import time
 import uuid
 import httpx
@@ -38,6 +39,7 @@ from console.backend.persistence import audit as audit_log
 from console.backend.reporting import customer_docx, customer_report, report, report_ai
 from console.backend.runs.assessment import assessment_summary
 from console.backend.security.alerts import alerts_from_events
+from console.backend.security.taxonomy import ScenarioTaxonomy
 from console.backend.roe.compliance import evaluate_run
 from console.backend.runs.loader import RunLoader, _manifest_paths, _read
 from console.backend.runs.coordinator_client import CoordinatorClient, CoordinatorError, RemoteOrchestrator
@@ -170,8 +172,12 @@ def address(value, bare=False):
         value = "http://" + value
     try:
         parts = urlsplit(value)
+        # URL fragments are browser-only (for example a SPA route `/#/`); they
+        # are never sent in the HTTP request and must not make a valid target fail.
+        value = parts._replace(fragment="").geturl()
+        parts = urlsplit(value)
         if (parts.scheme not in ("http", "https") or not parts.hostname or parts.username is not None
-                or parts.password is not None or parts.fragment or "\\" in value or not value.isprintable()
+                or parts.password is not None or "\\" in value or not value.isprintable()
                 or any(c.isspace() for c in value) or parts.port == 0):
             raise ValueError()
         httpx.URL(value)
@@ -227,9 +233,10 @@ def test_environment_connection(body: ConnectionTestRequest, request: Request):
     if server and host in {"localhost", "127.0.0.1", "::1"} and port == server[1]:
         return {"reachable": False, "reason": "현재 콘솔 주소입니다.", "host": host,
                 "port": port, "latency_ms": None}
+    connect_host = "host.docker.internal" if host in {"localhost", "127.0.0.1", "::1"} else host
     started = time.monotonic()
     try:
-        with socket.create_connection((host, port), timeout=3):
+        with socket.create_connection((connect_host, port), timeout=3):
             outcome, reason = "connected", "TCP 연결에 성공했습니다."
     except socket.gaierror:
         outcome, reason = "dns_error", "호스트 이름을 확인할 수 없습니다."
@@ -546,13 +553,8 @@ def configure(body: Profile):
 
 @app.get("/api/meta/models")
 def models():
-    # Selecting an entry in the standalone console does not change execution mode.
-    catalog = coordinator_client or model_catalog_client
-    if catalog:
-        value = catalog.request("GET", "/api/meta/models")
-        if not isinstance(value, list):
-            raise CoordinatorError(502, "coordinator returned an invalid model catalog")
-        return value
+    # The release has no Model Relay. Model discovery is local and independent
+    # of any Coordinator/Gateway catalog service.
     row = profile_row()
     options = json.loads((BASE / "model-catalog.json").read_text(encoding="utf-8"))
     if row:
@@ -713,6 +715,7 @@ scenario_catalog = {
         (BASE / "scenarios" / "web_common_catalog.json").read_text(encoding="utf-8")
     )
 }
+scenario_taxonomy = ScenarioTaxonomy(BASE / "backend" / "data" / "scenario_taxonomy.json")
 
 
 @app.get("/api/meta/scenarios")
@@ -730,8 +733,36 @@ def catalog_scenario(scenario_id: str):
     row = scenario_catalog.get(scenario_id)
     if row is None:
         raise HTTPException(404, "시나리오를 찾을 수 없습니다.")
-    return {**row, "document": {"title": row["title"]},
-            "taxonomy": {"cwe": [{"id": cwe} for cwe in row["cwe_ids"]]}}
+    detail = row.get("detail") or {}
+    stages = [
+        {"id": stage["id"], "success_condition": stage.get("success_condition"),
+         "on_success": stage.get("on_success"), "on_failure": stage.get("on_failure"),
+         "on_out_of_scope": stage.get("on_out_of_scope")}
+        for stage in detail.get("stages", [])
+    ]
+    return {
+        **row,
+        "document": {
+            "title": row["title"],
+            "category": detail.get("category"),
+            "capability_mode": detail.get("capability_mode"),
+            "test_objective": detail.get("purpose"),
+            "start_state": {"entrypoint": detail.get("entrypoint")},
+            "goal": {"description": detail.get("purpose"), "evidence_required": detail.get("evidence", [])},
+            "task_modules": {"flow": {"stages": stages}},
+        },
+        "policy_document": {
+            "enforcement_status": "시나리오 카탈로그에 등록된 기본 규칙 (실제 Run에서는 환경의 RoE가 함께 적용됩니다)",
+            "allowed": {"actions": detail.get("actions", []), "targets": detail.get("targets", [])},
+            "forbidden": {"behaviors": detail.get("forbidden", [])},
+            "scope": {},
+            "roe": {"tool_authorization": {"authorized_tools": detail.get("tools", [])}},
+            "limits": detail.get("limits", {}),
+            "stop_conditions": detail.get("stop_conditions", []),
+        },
+        "oracle_document": {"cleanup": detail.get("cleanup")},
+        "taxonomy": {"cwe": scenario_taxonomy.for_cwes(row["cwe_ids"])},
+    }
 
 
 @app.get("/api/meta/techniques")
@@ -823,6 +854,22 @@ def runs(response: Response, scenario: str | None = None, environment: str | Non
     rows.sort(key=lambda row: row.get("started_at") or "", reverse=True)
     response.headers["X-Total-Count"] = str(len(rows))
     return rows[offset:offset + limit]
+
+
+@app.delete("/api/runs/{run_id}")
+def delete_run(run_id: str):
+    if coordinator_run(run_id):
+        raise HTTPException(409, "원격 실행은 release 콘솔에서 삭제할 수 없습니다.")
+    root = directory(run_id)
+    if not root.exists():
+        raise HTTPException(404, "실행을 찾을 수 없습니다.")
+    current = summary(root)
+    if current.get("status") in {"running", "queued", "pending", "starting"}:
+        raise HTTPException(409, "실행 중인 Run은 먼저 종료해야 합니다.")
+    with store._connect() as db:
+        db.execute("INSERT OR REPLACE INTO deleted_runs(run_id, deleted_at) VALUES(?, ?)", (run_id, datetime.now(timezone.utc).isoformat()))
+    shutil.rmtree(root)
+    return {"run_id": run_id, "deleted": True}
 
 
 @app.get("/api/runs/{run_id}/summary")
