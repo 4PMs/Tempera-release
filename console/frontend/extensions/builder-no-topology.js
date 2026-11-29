@@ -6,7 +6,7 @@
   const graphLabel = "그래프";
   const BLOCKED_ACTION = "이 그래프로 시나리오 조립";
   const isTargetButton = (el) => el instanceof HTMLButtonElement && el.textContent.trim() === TARGET_BUTTON;
-  const isTargetTab = (el) => el instanceof HTMLButtonElement && el.textContent.trim().startsWith(TARGET_TAB) && el.closest('[role="group"][aria-label="보기"]') != null;
+  const isTargetTab = (el) => el instanceof HTMLButtonElement && el.textContent.trim().startsWith(TARGET_TAB);
   const isBlockedAction = (el) => el instanceof HTMLButtonElement && el.textContent.trim() === BLOCKED_ACTION;
   document.addEventListener("click", (event) => {
     const el = event.target instanceof Element ? event.target.closest("button") : null;
