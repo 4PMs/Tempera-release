@@ -11,6 +11,7 @@
   ];
   const isBlockedText = (el) => {
     const text = el.textContent?.replace(/\s+/g, " ").trim();
+    if (el.children.length > 0 && !el.matches("button, [role='tab']")) return false;
     return text === TARGET_TAB || text === BLOCKED_ACTION || text === SAVED_MODEL_BUTTON ||
       DUPLICATE_CAPABILITY_TEXT.some((part) => text.includes(part));
   };
