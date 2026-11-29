@@ -25,12 +25,12 @@ Windows x64에서 배포 EXE를 실행한 뒤 환경에 웹 앱 IP 또는 URL을
 같은 실행 ID로 두 출처의 완료된 내보내기를 복사합니다. 파일이 모두 기록된 후 **배포 설정 → 가져오기**를 누릅니다. 실시간 네트워크 트래픽에 대한 관찰은 이 가져오기 절차의 범위 밖입니다.
 
 ```text
-attacker/exports/<run-id>/
+attacker/<run-id>/
   config.json             기존 Console Run의 설정
   result.json             실행 결과
   agent/events.jsonl      Agent 이벤트
   evidence_manifest.json  있는 경우 native file_hashes 및 bundle_hash 검증
-gateway/exports/<run-id>/
+gateway/<run-id>/
   manifest.json           Gateway 파일 목록, 바이트 수, SHA-256
   events.jsonl            독립 Gateway 이벤트
 ```

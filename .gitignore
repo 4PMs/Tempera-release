@@ -4,9 +4,9 @@
 __pycache__/
 .pytest_cache/
 *.pyc
-/attacker/exports/*
-!/attacker/exports/.keep
-/gateway/exports/*
-!/gateway/exports/.keep
+/attacker/*
+!/attacker/.keep
+/gateway/*
+!/gateway/.keep
 # Ignore private records in older checkouts during migration.
 /input/

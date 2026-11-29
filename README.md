@@ -14,15 +14,15 @@ Proxmox에서는 Console이 Coordinator에 실행을 요청하고, Coordinator�
 | `console/frontend/` | 제품이 브라우저에 제공하는 빌드된 웹 UI. 파일별 체크섬은 `console/frontend.sha256`에 기록 |
 | `console/contracts/` | API와 백엔드가 공유하는 Pydantic 요청·응답 모델 |
 | `console/scenarios/` | 콘솔의 시나리오 목록을 채우는 웹 시나리오 카탈로그 |
-| `attacker/exports/` | Agent가 내보낸 실행 설정·결과·이벤트를 콘솔로 가져오는 위치 |
-| `gateway/exports/` | Gateway가 내보낸 관찰 기록과 무결성 확인용 manifest를 가져오는 위치 |
+| `attacker/` | Agent가 내보낸 실행 설정·결과·이벤트를 콘솔로 가져오는 위치 |
+| `gateway/` | Gateway가 내보낸 관찰 기록과 무결성 확인용 manifest를 가져오는 위치 |
 | `deployment/docker/` | Dockerfile, 설치본의 실행 설정, 소스 빌드·개발용 Compose 설정 |
 | `deployment/windows/` | Windows 설치 프로그램의 C# 소스 |
 | `tests/` | 콘솔 기능, Coordinator 클라이언트 계약, HTTP 연동 테스트 |
 | `scripts/` | 개발 서버 실행과 Windows 설치 EXE 빌드 |
 | `docs/` | 사용자 가이드, 실행 모드와 Coordinator 연동 문서 |
 
-실행 기록은 `attacker/exports/<run-id>/`와 `gateway/exports/<run-id>/`에 둡니다. Windows 설치 파일은 빌드 후 `deployment/windows/installers/`에 생성됩니다. 로컬 검증 자료는 `tests/artifacts/`에 보관합니다. 이 세 종류의 산출물은 Git 추적 대상에서 제외합니다.
+실행 기록은 `attacker/<run-id>/`와 `gateway/<run-id>/`에 둡니다. Windows 설치 파일은 빌드 후 `deployment/windows/installers/`에 생성됩니다. 로컬 검증 자료는 `tests/artifacts/`에 보관합니다. 이 세 종류의 산출물은 Git 추적 대상에서 제외합니다.
 
 ## 개발 및 검증
 

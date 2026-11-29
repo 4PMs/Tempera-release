@@ -103,8 +103,7 @@ internal static class Setup {
 
     static void PrepareExports(string root, string source, string component) {
         string previous = Path.Combine(root, "input", source);
-        string destination = Path.Combine(root, component, "exports");
-        Directory.CreateDirectory(Path.GetDirectoryName(destination));
+        string destination = Path.Combine(root, component);
         if (Directory.Exists(previous) && !Directory.Exists(destination)) {
             Directory.Move(previous, destination);
         } else {

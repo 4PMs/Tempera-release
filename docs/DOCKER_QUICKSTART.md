@@ -13,7 +13,7 @@ address, for example `192.168.10.25:8080`, then configure the provider endpoint
 and API key in Product settings. Bare IP/host input is normalized to `http://`.
 
 The standalone image starts in archive mode. Place completed exports under
-`attacker/exports/<run-id>/` and `gateway/exports/<run-id>/` for import.
+`attacker/<run-id>/` and `gateway/<run-id>/` for import.
 Batch submissions return HTTP 409.
 
 Run evidence keeps the attacker/agent declaration separate from independent
