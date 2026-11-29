@@ -101,6 +101,19 @@ internal static class Setup {
         }
     }
 
+    static void PrepareExports(string root, string source, string component) {
+        string previous = Path.Combine(root, "input", source);
+        string destination = Path.Combine(root, component, "exports");
+        Directory.CreateDirectory(Path.GetDirectoryName(destination));
+        if (Directory.Exists(previous) && !Directory.Exists(destination)) {
+            Directory.Move(previous, destination);
+        } else {
+            if (Directory.Exists(previous) && Directory.GetFileSystemEntries(previous).Length > 0)
+                throw new IOException("기존 기록 폴더와 새 폴더가 모두 있습니다. 실행 ID별 파일을 확인해 합쳐 주세요.\n" + previous + "\n" + destination);
+            Directory.CreateDirectory(destination);
+        }
+    }
+
     [STAThread]
     static int Main(string[] args) {
         try {
@@ -117,8 +130,8 @@ internal static class Setup {
                     Extract(stage);
                     if (Run(docker, "image load -i " + Quote(Path.Combine(stage,"tempera-console.tar")), false, true) != 0)
                         throw new Exception("Tempera 이미지 불러오기 실패");
-                    Directory.CreateDirectory(Path.Combine(Root, @"input\agent"));
-                    Directory.CreateDirectory(Path.Combine(Root, @"input\gateway"));
+                    PrepareExports(Root, "agent", "attacker");
+                    PrepareExports(Root, "gateway", "gateway");
                     File.Copy(Path.Combine(stage,"compose.yaml"),Path.Combine(Root,"compose.yaml"),true);
                     if (Run(docker, "compose up -d --no-build --pull never --wait --wait-timeout 90", false, true) != 0)
                         throw new Exception("콘솔 시작 실패. 8080 포트 사용 여부와 Docker 상태를 확인하세요.");

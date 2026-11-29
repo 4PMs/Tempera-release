@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $product = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$out = Join-Path $product 'dist'
+$out = Join-Path $product 'deployment/windows/installers'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $stage = New-Item -ItemType Directory -Path (Join-Path $out ([guid]::NewGuid().ToString('N')))
 try {

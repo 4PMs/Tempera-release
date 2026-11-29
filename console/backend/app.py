@@ -2,7 +2,6 @@
 import json
 import os
 import re
-import asyncio
 import logging
 import socket
 import time
@@ -46,7 +45,6 @@ from console.backend.runs.proof import verify_proof_bundle
 from console.backend.security import overview as stats
 from console.backend.security import findings
 from console.backend.evidence_assembly import build_run_evidence_assembly
-from runtime.safe_orchestrator import SafeOrchestrator
 
 BASE = Path(__file__).resolve().parents[1]
 packaged_release = BASE / "packaged-release.txt"
@@ -71,8 +69,8 @@ coordinator_client = CoordinatorClient(
 ) if coordinator_url else None
 catalog_url = os.getenv("TEMPERA_MODEL_CATALOG_BASE_URL", "").strip()
 model_catalog_client = CoordinatorClient(catalog_url, timeout=5) if catalog_url else None
-orchestrator = RemoteOrchestrator(coordinator_client) if coordinator_client else SafeOrchestrator(RUNS)
-execution_mode = orchestrator.mode
+orchestrator = RemoteOrchestrator(coordinator_client) if coordinator_client else None
+execution_mode = orchestrator.mode if orchestrator else "archive"
 remote_materialize_lock = __import__("threading").RLock()
 
 
@@ -556,7 +554,7 @@ def models():
             raise CoordinatorError(502, "coordinator returned an invalid model catalog")
         return value
     row = profile_row()
-    options = json.loads((BASE / "simulation-models.json").read_text(encoding="utf-8"))
+    options = json.loads((BASE / "model-catalog.json").read_text(encoding="utf-8"))
     if row:
         configured = {"id": row["model"], "provider": row["provider"]}
         options = [configured, *(item for item in options if item["id"] != configured["id"])]
@@ -757,29 +755,29 @@ def catalog_drafts(environment_id: str = Query(min_length=1)):
 
 @app.get("/api/runs/batch")
 def active_batch_jobs():
-    return {"job_ids": orchestrator.active_job_ids()}
+    return {"job_ids": orchestrator.active_job_ids() if orchestrator else []}
 
 
 @app.post("/api/runs/batch", status_code=202)
 def start_batch(config: RunConfig, request: Request):
-    """Start a Coordinator-owned run, or the explicit local fallback."""
+    if not orchestrator:
+        raise HTTPException(409, "This Console is in archive mode")
     payload = config.model_dump(mode="json", exclude_none=True)
     idempotency_key = request.headers.get("idempotency-key") or str(uuid.uuid4())
-    if coordinator_client:
-        if packaged_release.is_file():
-            raise HTTPException(409, "This Console release uses the Coordinator for evidence reads only")
-        # The key is decrypted only for this outbound request. It is never
-        # put in the local run directory or returned to the browser.
-        row = profile_row()
-        if row and row["secret"]:
-            payload["provider_api_key"] = cipher.decrypt(row["secret"]).decode()
-        return orchestrator.start(payload, idempotency_key=idempotency_key)
-    value = orchestrator.start(payload)
-    return {**value, "idempotency_key": idempotency_key}
+    if packaged_release.is_file():
+        raise HTTPException(409, "This Console release uses the Coordinator for evidence reads only")
+    # The key is decrypted only for this outbound request. It is never
+    # put in the local run directory or returned to the browser.
+    row = profile_row()
+    if row and row["secret"]:
+        payload["provider_api_key"] = cipher.decrypt(row["secret"]).decode()
+    return orchestrator.start(payload, idempotency_key=idempotency_key)
 
 
 @app.get("/api/runs/batch/{job_id}")
-def simulated_batch_status(job_id: str):
+def batch_status(job_id: str):
+    if not orchestrator:
+        raise HTTPException(404, "batch not found")
     try:
         return orchestrator.status(job_id)
     except KeyError as exc:
@@ -787,7 +785,9 @@ def simulated_batch_status(job_id: str):
 
 
 @app.post("/api/runs/batch/{job_id}/stop")
-def stop_simulated_batch(job_id: str):
+def stop_batch(job_id: str):
+    if not orchestrator:
+        raise HTTPException(404, "batch not found")
     if coordinator_client and packaged_release.is_file():
         raise HTTPException(409, "Coordinator access is read-only in this release")
     try:
@@ -843,18 +843,16 @@ def run_logs(run_id: str, cursor: int = Query(0, ge=0), limit: int = Query(200, 
         return event_page(rows(directory(run_id) / "events.jsonl"), cursor, limit)
     if coordinator_run(run_id):
         return orchestrator.logs(run_id, cursor, limit)
-    try:
-        return orchestrator.logs(run_id)
-    except KeyError as exc:
-        raise HTTPException(404, "run not found") from exc
+    root = directory(run_id)
+    records = rows(root / "lifecycle.jsonl")
+    mode = (_read(root / "config.json", {}) or {}).get("execution_mode", "archive")
+    return {"run_id": run_id, "execution_mode": mode, "records": records[cursor:cursor + limit]}
+
 
 
 @app.get("/api/runs/{run_id}/stream")
 async def run_stream(run_id: str):
     """Stream Coordinator lifecycle, Agent and Gateway-observer activity."""
-    if local_web_review(run_id):
-        status = {"run_id": run_id, "state": summary(directory(run_id))["status"]}
-        return Response(f"event: terminal\ndata: {json.dumps(status)}\n\n", media_type="text/event-stream")
     if coordinator_run(run_id):
         return StreamingResponse(
             coordinator_client.stream(f"/api/runs/{run_id}/stream"),
@@ -862,31 +860,8 @@ async def run_stream(run_id: str):
             headers={"Cache-Control": "no-cache", "Connection": "keep-alive", "X-Accel-Buffering": "no"},
         )
 
-    async def local_events():
-        cursor = 0
-        last_status = None
-        for _ in range(1200):
-            try:
-                state = orchestrator.status(next((item["job_id"] for item in orchestrator._jobs.values() if item.get("run_id") == run_id), ""))
-            except (AttributeError, KeyError):
-                state = {"run_id": run_id, "status": "unknown"}
-            status = {"run_id": run_id, "state": state.get("status"), "execution_mode": execution_mode}
-            if status != last_status:
-                last_status = status
-                yield f"event: status\ndata: {json.dumps(status, separators=(',', ':'))}\n\n"
-            try:
-                page = orchestrator.logs(run_id)
-            except KeyError:
-                page = {"records": []}
-            for record in page.get("records", [])[cursor:]:
-                cursor += 1
-                yield f"event: log\ndata: {json.dumps(record, separators=(',', ':'))}\n\n"
-            if state.get("status") in {"completed", "failed", "stopped", "interrupted", "partial"}:
-                yield f"event: terminal\ndata: {json.dumps({'run_id': run_id, 'state': state['status']}, separators=(',', ':'))}\n\n"
-                return
-            await asyncio.sleep(0.1)
-
-    return StreamingResponse(local_events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "Connection": "keep-alive", "X-Accel-Buffering": "no"})
+    status = {"run_id": run_id, "state": summary(directory(run_id))["status"]}
+    return Response(f"event: terminal\ndata: {json.dumps(status)}\n\n", media_type="text/event-stream")
 
 
 @app.get("/api/runs/{run_id}/agent-events")

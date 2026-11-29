@@ -1,6 +1,6 @@
 # Tempera Console Windows 배포판
 
-Windows x64에서 배포 EXE를 실행한 뒤 환경에 웹 앱 IP 또는 URL을 등록하세요. **자산 식별 → 웹 앱(HTTP) → 주소 확인**을 누르면 고객 PC의 Docker 엔진이 해당 주소에 요청을 보냅니다. **Run 분석**에서 같은 환경의 웹 응답 확인 기록과 Word 보고서를 조회할 수 있습니다. 사내 서버와 Proxmox VM, AI 키는 필요하지 않습니다. Run 실행 탭의 배치 실행은 로컬 시뮬레이션입니다.
+Windows x64에서 배포 EXE를 실행한 뒤 환경에 웹 앱 IP 또는 URL을 등록하세요. **자산 식별 → 웹 앱(HTTP) → 주소 확인**을 누르면 고객 PC의 Docker 엔진이 해당 주소에 요청을 보냅니다. **Run 분석**에서 같은 환경의 웹 응답 확인 기록과 Word 보고서를 조회할 수 있습니다. 사내 서버와 Proxmox VM, AI 키는 필요하지 않습니다. 설치본은 보관 기록을 조회하는 `archive` 모드로 시작합니다.
 
 ## 설치와 데이터
 
@@ -25,14 +25,17 @@ Windows x64에서 배포 EXE를 실행한 뒤 환경에 웹 앱 IP 또는 URL을
 같은 실행 ID로 두 출처의 완료된 내보내기를 복사합니다. 파일이 모두 기록된 후 **배포 설정 → 가져오기**를 누릅니다. 실시간 네트워크 트래픽에 대한 관찰은 이 가져오기 절차의 범위 밖입니다.
 
 ```text
-input/
-  agent/<run-id>/config.json             기존 Console Run 디렉터리의 config/result/manifest와 로그
-  agent/<run-id>/result.json
-  agent/<run-id>/agent/events.jsonl      Agent 이벤트
-  agent/<run-id>/evidence_manifest.json  있는 경우 native file_hashes 및 bundle_hash 검증
-  gateway/<run-id>/manifest.json         Gateway 파일 목록, 바이트 수, SHA-256
-  gateway/<run-id>/events.jsonl          독립 Gateway 이벤트를 제공할 때 사용
+attacker/exports/<run-id>/
+  config.json             기존 Console Run의 설정
+  result.json             실행 결과
+  agent/events.jsonl      Agent 이벤트
+  evidence_manifest.json  있는 경우 native file_hashes 및 bundle_hash 검증
+gateway/exports/<run-id>/
+  manifest.json           Gateway 파일 목록, 바이트 수, SHA-256
+  events.jsonl            독립 Gateway 이벤트
 ```
+
+Windows 설치본에서는 설치 작업 폴더를 기준으로 위 경로를 사용합니다. 업그레이드 시 설치 프로그램은 새 폴더가 없으면 기존 `input/agent`와 `input/gateway`를 각각 새 위치로 옮깁니다. 소스에서 Docker Compose를 사용하는 경우 기존 반입 위치를 유지하려면 `.env`에 `TEMPERA_AGENT_EXPORTS=./input/agent`와 `TEMPERA_GATEWAY_EXPORTS=./input/gateway`를 지정할 수 있습니다.
 
 - 실행마다 각 출처의 파일을 별도로 복사합니다. 동일 실행 ID의 재가져오기는 기존 보관본을 덮어쓰지 않습니다. 원본 파일의 SHA-256과 바이트 수를 보관하고, 보관 이후 무결성을 다시 검사할 수 있습니다. 로그 파일 복사는 64 KiB 단위입니다. 대용량 이벤트·분석 입력에는 대화형 조회 제한이 있으며 기록 파일 자체는 보관합니다.
 - 독립 Gateway 이벤트는 Gateway manifest에 해당 이벤트 파일이 있고 검증을 통과했을 때만 판정에 사용합니다. 정책 스냅샷이 없으면 NOT_EVALUATED, 근거가 불충분하면 원본 판정기가 INCONCLUSIVE 등을 반환합니다. 해시 검증은 제출 파일의 일치 여부를 검사합니다. 운영 당시 수집이 완전했다는 증명은 별도의 원본 자료가 필요합니다.
@@ -40,4 +43,4 @@ input/
 
 ## 소스에서 재현
 
-프로젝트 루트에서 `docker compose build` 후 PowerShell로 `.\scripts\build-installer.ps1`을 실행하면 Windows .NET Framework 컴파일러가 이미지가 들어 있는 `dist/TemperaSetup-<릴리스>.exe`를 생성합니다. `console/requirements.txt`의 의존성을 설치한 뒤 `python -m unittest discover -s tests -v`를 실행하면 임시 상태 디렉터리에서 원본 UI 체크섬, 환경 등록, 증적, RoE, DOCX, 로컬 모의 AI Endpoint를 검증합니다.
+프로젝트 루트에서 `docker compose build` 후 PowerShell로 `.\scripts\build-installer.ps1`을 실행하면 Windows .NET Framework 컴파일러가 이미지가 들어 있는 `deployment/windows/installers/TemperaSetup-<릴리스>.exe`를 생성합니다. `console/requirements.txt`의 의존성을 설치한 뒤 `python -m unittest discover -s tests -v`를 실행하면 임시 상태 디렉터리에서 원본 UI 체크섬, 환경 등록, 증적, RoE, DOCX, 로컬 모의 AI Endpoint를 검증합니다.

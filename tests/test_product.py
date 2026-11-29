@@ -7,7 +7,6 @@ import os
 import socket
 import tempfile
 import threading
-import time
 import unittest
 from unittest.mock import patch
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -446,30 +445,31 @@ class Product(unittest.TestCase):
             catalog.request.return_value = [{"id": "relay-model", "provider": "test"}]
             self.assertEqual(self.client.get("/api/meta/models").json(), catalog.request.return_value)
             catalog.request.assert_called_once_with("GET", "/api/meta/models")
-            self.assertEqual(self.client.get("/api/healthz").json()["execution_mode"], "simulation")
+            self.assertEqual(self.client.get("/api/healthz").json()["execution_mode"], "archive")
             catalog.request.return_value = []
             self.assertEqual(self.client.get("/api/meta/models").json(), [])
 
-    def test_simulation_execution_contract(self):
-        response = self.client.post("/api/runs/batch", headers={"Idempotency-Key": "simulation-contract"}, json={
-            "scenario": "SIM-S1", "model": "local-simulation", "environment": "qa",
-            "target_url": "http://example.invalid", "run_profile": "assessment",
-        })
-        self.assertEqual(response.status_code, 202)
-        body = response.json()
-        self.assertEqual(body["execution_mode"], "simulation")
-        status = None
-        for _ in range(100):
-            status = self.client.get("/api/runs/batch/" + body["job_id"])
-            if status.json().get("status") == "completed":
-                break
-            time.sleep(0.02)
-        self.assertEqual(status.json()["status"], "completed")
-        run_id = body["run_id"]
-        self.assertEqual(self.client.get("/api/runs/" + run_id + "/browser-events").json(), [])
-        self.assertTrue(self.client.get("/api/runs/" + run_id + "/logs").json()["records"])
-        self.assertEqual(self.client.get("/api/runs/" + run_id + "/artifacts").status_code, 200)
-        self.assertEqual(self.client.get("/api/runs/" + run_id + "/roe-compliance").status_code, 200)
+    def test_archive_mode_rejects_batch_without_creating_a_run(self):
+        before = set(self.app.RUNS.iterdir())
+        result = self.client.post("/api/runs/batch", json={"scenario": "example", "model": "example"})
+        self.assertEqual(result.status_code, 409)
+        self.assertEqual(self.client.get("/api/runs/batch").json(), {"job_ids": []})
+        self.assertEqual(self.client.get("/api/runs/batch/missing").status_code, 404)
+        self.assertEqual(self.client.post("/api/runs/batch/missing/stop").status_code, 404)
+        self.assertEqual(set(self.app.RUNS.iterdir()), before)
+
+    def test_archived_simulation_logs_and_stream(self):
+        name = "historical-simulation"
+        agent, _ = self.make_run(name)
+        (agent / "config.json").write_text('{"execution_mode":"simulation"}')
+        (agent / "lifecycle.jsonl").write_text('{"phase":"queued"}\n{"phase":"finished"}\n')
+        self.client.post("/api/product/imports/" + name).raise_for_status()
+        base = "/api/runs/" + name
+        logs = self.client.get(base + "/logs?cursor=1&limit=1").json()
+        self.assertEqual(logs["execution_mode"], "simulation")
+        self.assertEqual(logs["records"], [{"phase": "finished"}])
+        self.assertIn("event: terminal", self.client.get(base + "/stream").text)
+        self.assertEqual(self.client.get("/api/runs/missing/stream").status_code, 404)
 
 
 if __name__ == "__main__":

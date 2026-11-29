@@ -1,7 +1,8 @@
 # Coordinator execution mode
 
-The product image is the Console frontend and API. Set `TEMPERA_COORDINATOR_URL`
-in the compose environment to enable real Runs.
+The product image contains the Console frontend and API. Its Coordinator
+integration supports evidence reads. A packaged Console rejects batch
+submissions and stop requests with HTTP 409.
 
 `POST /api/runs/batch` forwards the validated Run request and one idempotency
 key to the Coordinator. The Coordinator owns the lifecycle:
@@ -34,6 +35,5 @@ The Coordinator remains authoritative; the cache is refreshed on Run detail,
 action and evidence reads. Provider keys are decrypted only for the outbound
 submission and are removed before writing the local cache.
 
-If the Coordinator URL is empty, the product retains the deterministic
-simulation fallback used by local contract tests. That fallback never contacts
-a target, Attacker Controller, Gateway or model provider.
+With no Coordinator configured, the Console reports `archive` mode, lists
+an empty set of active jobs, and reads historical logs from imported runs.

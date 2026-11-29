@@ -1,7 +1,12 @@
-dist/
+/deployment/windows/installers/
+/tests/artifacts/
 .env
 __pycache__/
 .pytest_cache/
 *.pyc
-input/*/*
-!input/*/.keep
+/attacker/exports/*
+!/attacker/exports/.keep
+/gateway/exports/*
+!/gateway/exports/.keep
+# Ignore private records in older checkouts during migration.
+/input/

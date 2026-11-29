@@ -1,8 +1,6 @@
 **
 !console/
 !console/**
-!runtime/
-!runtime/**
 !RELEASE
 **/__pycache__/
 **/*.pyc
