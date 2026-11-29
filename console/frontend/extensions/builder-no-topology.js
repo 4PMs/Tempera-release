@@ -22,6 +22,7 @@
       DUPLICATE_CAPABILITY_TEXT.some((part) => text.includes(part));
   };
   const disable = (el) => {
+    if (el.id === "section-agent" || el.closest("#section-agent")) return;
     // `hidden` loses to the element's own "flex"/"inline-flex" utility class \u2014
     // author CSS always beats the UA [hidden] rule \u2014 so force it with an
     // inline style too.
@@ -42,6 +43,7 @@
       if (parent) disable(parent);
     }
     for (const el of document.querySelectorAll("div, section, p")) {
+      if (el.id === "section-agent" || el.closest("#section-agent")) continue;
       const text = el.textContent?.replace(/\s+/g, " ").trim() || "";
       if (text.length > 600 || !HIDE_CONTAINER_TEXT.some((part) => text.includes(part))) continue;
       let node = el;
