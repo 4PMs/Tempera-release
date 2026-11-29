@@ -177,6 +177,7 @@ def _fill(document, report: CustomerReport, aggregate: Aggregate | None = None, 
     pending_items = [item for item in listed if not item.confirmed]
     waiting = "\n".join(f"{item.id} · {item.title} ({item.state})" for item in pending_items[:3]) if not priorities else ""
     _text(slots[14], "\n".join(filter(None, (
+        report.execution_notice,
         f"진단 대상 {', '.join(report.assets) or UNKNOWN} · 확인 완료 {report.confirmed}건 · 확인 대기 {report.pending}건",
         important, waiting, " · ".join(filter(None, (report.executive, "별도 고객사 결정 기록 미확인"))),
     ))))

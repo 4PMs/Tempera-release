@@ -57,6 +57,12 @@ _KOREAN = re.compile(r"[가-힣]")
 _IDENTIFIERS = re.compile(r"(?:CWE-\d+|CVE-\d{4}-\d+|WSTG-[A-Z0-9-]+)\Z")
 
 
+def simulation_notice(run: dict) -> str:
+    if run.get("status") == "completed" and run.get("termination_reason") == "simulation_complete":
+        return "모의 실행 완료 · 모델 호출 0건 · 대상 요청 0건"
+    return ""
+
+
 def safe_text(value: object, fallback: str = "") -> str:
     """Mask recognized credential patterns in report prose. Evidence uses a stricter allowlist."""
     if not isinstance(value, str) or not value.strip():
@@ -159,6 +165,7 @@ class CustomerReport:
     version: str
     history: list[tuple[str, str, str, str]]
     findings: list[Finding] = field(default_factory=list)
+    execution_notice: str = ""
 
     @property
     def confirmed(self) -> int:
@@ -434,6 +441,9 @@ def build(payload: dict, *, sealed: dict | None = None, version: int | None = No
     work_status = {"in_progress": "작성 중", "ready_for_review": "검토 대기", "needs_improvement": "수정 필요",
                    "finished": "콘솔 문서 확정"}.get(doc.get("status"), UNKNOWN)
     executive = _document_prose(doc, "executive_summary") if saved else ""
+    notice = simulation_notice(run)
+    if notice:
+        executive = executive.removeprefix(notice).lstrip()
     if conclusion := ASSESSMENT.get(assessment.get("conclusion")):
         executive = "\n".join(filter(None, (f"에이전트 평가 · {conclusion}", executive)))
     agent_limits = safe_text(assessment.get("limitations"))
@@ -448,7 +458,7 @@ def build(payload: dict, *, sealed: dict | None = None, version: int | None = No
         exclusions="\n".join(filter(None, (safe_text(scope.get("out_of_scope")), f"기록된 제외 범위 · {excluded}" if excluded else "",
                                            agent_limits))) or UNKNOWN,
         assets=assets, environment=safe_text(run.get("environment"), UNKNOWN), checks=checks,
-        coverage_note=coverage_note, executive=executive,
+        coverage_note=coverage_note, executive=executive, execution_notice=notice,
         lead=safe_text((doc.get("lead") or {}).get("name"), "미지정"),
         reviewer=safe_text((doc.get("reviewer") or {}).get("name"), "미지정"),
         work_status=work_status, is_retest=doc.get("is_retest", False),
