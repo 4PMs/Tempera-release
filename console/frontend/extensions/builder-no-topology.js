@@ -4,6 +4,7 @@
   const TARGET_TAB = "\uC790\uC0B0 \uAD6C\uC131";
   const BLOCKED_ACTION = "\uC774 \uADF8\uB798\uD504\uB85C \uC2DC\uB098\uB9AC\uC624 \uC870\uB9BD";
   const SAVED_MODEL_BUTTON = "\uBAA8\uB378 \uCD94\uAC00 (\uC800\uC7A5)";
+  const MODEL_REQUIREMENT_TEXT = "Tempera Agent\uB97C \uC120\uD0DD\uD558\uB824\uBA74 \uBAA8\uB378\uC744 \uD558\uB098 \uC774\uC0C1 \uACE0\uB974\uC138\uC694.";
   const DUPLICATE_CAPABILITY_TEXT = [
     "Tempera Agent\uB294 HTTP \uC2DC\uB098\uB9AC\uC624\uB9CC \uC9C0\uC6D0\uD558\uBA70",
     "Tempera Agent HTTP \uB7F0\uD0C0\uC784\uC740 HTTP \uC2DC\uB098\uB9AC\uC624\uB9CC \uC9C0\uC6D0\uD569\uB2C8\uB2E4.",
@@ -12,7 +13,7 @@
   const isBlockedText = (el) => {
     const text = el.textContent?.replace(/\s+/g, " ").trim();
     if (el.children.length > 0 && !el.matches("button, [role='tab']")) return false;
-    return text === TARGET_TAB || text === BLOCKED_ACTION || text === SAVED_MODEL_BUTTON ||
+    return text === TARGET_TAB || text === BLOCKED_ACTION || text === SAVED_MODEL_BUTTON || text === MODEL_REQUIREMENT_TEXT ||
       DUPLICATE_CAPABILITY_TEXT.some((part) => text.includes(part));
   };
   const disable = (el) => {
