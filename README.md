@@ -6,7 +6,7 @@ Windows에서 Docker로 실행하는 Tempera Console 배포판입니다. 콘솔 
 
 Proxmox에서는 Console이 Coordinator에 실행을 요청하고, Coordinator가 Attacker Controller를 통해 Agent Runtime을 시작합니다. Gateway는 Coordinator가 별도로 준비하는 관찰 컴포넌트입니다. 콘솔에서 결과를 볼 때는 Agent가 기록한 동작과 Gateway가 관찰한 증적을 같은 실행 ID로 대조합니다.
 
-이 배포판에서 Coordinator와 통신하는 코드는 `console/backend/runs/coordinator_client.py`에 있습니다. 서비스 구현은 인접한 `Tempera_proxmox_server` 저장소의 `coordinator/`, `attacker-controller/`, `gateway/`에서 찾을 수 있고, Agent 소스는 `../tempera-agent/`에 있습니다.
+이 배포판에서 Coordinator와 통신하는 코드는 `console/backend/runs/coordinator_client.py`에 있습니다. 서비스 구현은 인접한 `Tempera_proxmox_server` 저장소의 `coordinator/`, `attacker-controller/`, `gateway/`에서 찾을 수 있고, Agent 소스는 `attacker/tempera_agent/`에 있습니다.
 
 | 디렉터리 | 내용 |
 | --- | --- |
@@ -14,7 +14,7 @@ Proxmox에서는 Console이 Coordinator에 실행을 요청하고, Coordinator�
 | `console/frontend/` | 제품이 브라우저에 제공하는 빌드된 웹 UI. 파일별 체크섬은 `console/frontend.sha256`에 기록 |
 | `console/contracts/` | API와 백엔드가 공유하는 Pydantic 요청·응답 모델 |
 | `console/scenarios/` | 콘솔의 시나리오 목록을 채우는 웹 시나리오 카탈로그 |
-| `attacker/` | Agent가 내보낸 실행 설정·결과·이벤트를 콘솔로 가져오는 위치 |
+| `attacker/` | `tempera_agent/`·`tempera_recon/` 소스와 Agent 실행 설정·결과·이벤트를 두는 위치 |
 | `gateway/` | Gateway가 내보낸 관찰 기록과 무결성 확인용 manifest를 가져오는 위치 |
 | `deployment/docker/` | Dockerfile, 설치본의 실행 설정, 소스 빌드·개발용 Compose 설정 |
 | `deployment/windows/` | Windows 설치 프로그램의 C# 소스 |

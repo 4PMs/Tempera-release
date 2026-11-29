@@ -6,6 +6,8 @@ __pycache__/
 *.pyc
 /attacker/*
 !/attacker/.keep
+!/attacker/tempera_agent/
+!/attacker/tempera_recon/
 /gateway/*
 !/gateway/.keep
 # Ignore private records in older checkouts during migration.
