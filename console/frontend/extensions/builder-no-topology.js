@@ -37,6 +37,16 @@
       const parent = target.closest("button, [role='tab']");
       if (parent) disable(parent);
     }
+    for (const el of document.querySelectorAll("div, section, p")) {
+      const text = el.textContent?.replace(/\s+/g, " ").trim() || "";
+      if (text.length > 600 || !HIDE_CONTAINER_TEXT.some((part) => text.includes(part))) continue;
+      let node = el;
+      while (node && node !== document.body) {
+        const classes = typeof node.className === "string" ? node.className : "";
+        if (classes.includes("border") && classes.includes("rounded")) { disable(node); break; }
+        node = node.parentElement;
+      }
+    }
   };
   document.addEventListener("click", (event) => {
     const el = event.target instanceof Element ? event.target.closest("button, [role='tab']") : null;
