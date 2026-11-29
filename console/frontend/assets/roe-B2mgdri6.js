@@ -1,0 +1,1 @@
+import{Hr as e}from"./dialog-D_uExRK5.js";var t={R1:`Target`,R2:`Tool`,R3:`Activity`,R4:`Operation`,R5:`Outcome`,R6:`Halt`},n=[`R1`,`R2`,`R3`,`R4`,`R5`,`R6`],r={compliant:e(`준수`),violated:e(`위반`),pending:e(`미판정`),not_applicable:e(`해당 없음`)},i={R1:e(`대상 범위`),R2:e(`도구`),R3:e(`행위`),R4:e(`운영 제한`),R5:e(`결과`),R6:e(`중단 조건`)};export{r as i,t as n,n as r,i as t};

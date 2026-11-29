@@ -38,6 +38,35 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
             if not environment or run.get("environment") == environment:
                 yield run
 
+    def memory_injections(environment: str, limit: int) -> list[dict]:
+        """Read immutable selections recorded when an Agent Run started."""
+        with store._connect() as db:
+            records = db.execute(
+                "SELECT * FROM memory_injections WHERE environment=? ORDER BY created_at DESC LIMIT ?",
+                (environment, limit),
+            ).fetchall()
+            output = []
+            for record in records:
+                run_ids = [
+                    item["run_id"]
+                    for item in db.execute(
+                        "SELECT run_id FROM memory_injection_runs WHERE job_id=?",
+                        (record["job_id"],),
+                    ).fetchall()
+                ]
+                output.append({
+                    **{
+                        key: record[key]
+                        for key in (
+                            "job_id", "environment", "scenario", "harness_version",
+                            "query_source", "query", "prompt_chars", "created_at",
+                        )
+                    },
+                    "chunks": json.loads(record["chunks_json"]),
+                    "run_ids": run_ids,
+                })
+        return output
+
     def setting(key, default):
         with store._connect() as db:
             row = db.execute("SELECT value FROM app_settings WHERE key=?", (key,)).fetchone()
@@ -394,7 +423,12 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
 
     @app.get("/api/memory/ontology")
     def ontology(environment: str, limit: int = Query(2000, ge=1, le=10000), include_disabled: bool = True):
-        return memory.ontology_graph(environment, limit, include_disabled)
+        return memory.ontology_graph(
+            environment,
+            limit,
+            include_disabled,
+            injections=memory_injections(environment, limit),
+        )
 
     register_archived_media(app, directory, rows)
 

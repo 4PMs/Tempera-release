@@ -235,7 +235,14 @@ class ArchiveMemory:
             ).fetchall()
         return [dict(row) for row in rows]
 
-    def ontology_graph(self, environment: str, limit: int = 2000, include_disabled: bool = True, owasp_by_cwe: dict[str, dict] | None = None) -> dict:
+    def ontology_graph(
+        self,
+        environment: str,
+        limit: int = 2000,
+        include_disabled: bool = True,
+        owasp_by_cwe: dict[str, dict] | None = None,
+        injections: list[dict] | None = None,
+    ) -> dict:
         """Return a LightRAG-shaped entity/relation graph for Run memory.
 
         Approved Runs are entities even when they produced no confirmed
@@ -428,6 +435,75 @@ class ArchiveMemory:
                 add_node(technique_node_id, "ATT&CK Technique", technique_id, "MITRE ATT&CK technique", {}, source_id, evidence_id, enabled)
                 add_edge(finding_node_id, technique_node_id, "uses_technique", "Finding is associated with ATT&CK technique", source_id, evidence_id, enabled)
 
+        entity_by_evidence: dict[int, str] = {}
+        for node_id, node in nodes.items():
+            for evidence_id in node.get("evidence_ids") or []:
+                entity_by_evidence[int(evidence_id)] = node_id
+        injection_edge_keys: set[tuple[str, str]] = set()
+        for injection in injections or []:
+            job_id = str(injection.get("job_id") or "")
+            query = str(injection.get("query") or "").strip()
+            for chunk in injection.get("chunks") or []:
+                if not chunk.get("in_context"):
+                    continue
+                if chunk.get("memory_kind") == "external_knowledge":
+                    external_id = str(chunk.get("external_id") or chunk.get("id") or "").strip()
+                    source = str(chunk.get("source") or "external").strip()
+                    if not external_id:
+                        continue
+                    memory_node_id = f"knowledge:{source}:{external_id}"
+                    add_node(
+                        memory_node_id,
+                        "Knowledge reference",
+                        str(chunk.get("title") or external_id),
+                        "External reference selected for an Agent Run",
+                        {
+                            "source": source,
+                            "external_id": external_id,
+                            "source_url": chunk.get("source_url"),
+                            "applicability": "unverified",
+                        },
+                        None,
+                        None,
+                        True,
+                    )
+                    evidence_id = None
+                else:
+                    try:
+                        evidence_id = int(chunk.get("id"))
+                    except (TypeError, ValueError):
+                        continue
+                    memory_node_id = entity_by_evidence.get(evidence_id)
+                    if memory_node_id is None:
+                        continue
+                reason = str(chunk.get("rationale") or "").strip()
+                description = reason or (f"Selected for query: {query[:240]}" if query else "Selected for agent context")
+                for run_id_value in injection.get("run_ids") or []:
+                    run_id = str(run_id_value or "").strip()
+                    if not run_id:
+                        continue
+                    target_id = f"run:{run_id}"
+                    add_node(
+                        target_id,
+                        "Run",
+                        f"Run {run_id[-8:]}",
+                        "Run that received indexed memory",
+                        {"run_id": run_id, "memory_job_id": job_id},
+                        run_id,
+                        evidence_id,
+                        True,
+                    )
+                    add_edge(
+                        memory_node_id,
+                        target_id,
+                        "injected_into",
+                        description,
+                        run_id,
+                        evidence_id,
+                        True,
+                    )
+                    injection_edge_keys.add((memory_node_id, target_id))
+
         degree: dict[str, int] = {node_id: 0 for node_id in nodes}
         for edge in edges.values():
             degree[edge["source"]] = degree.get(edge["source"], 0) + 1
@@ -439,9 +515,9 @@ class ArchiveMemory:
             "environment": environment,
             "schema": {
                 "name": "artex-run-memory-ontology",
-                "version": 4,
-                "entity_types": ["Run", "Finding", "Run memory", "Scenario", "CWE", "OWASP Top 10", "ATT&CK Technique"],
-                "relation_types": ["in_scenario", "produced_finding", "curated_for_agent", "classified_as", "mapped_to_owasp", "uses_technique"],
+                "version": 5,
+                "entity_types": ["Run", "Finding", "Run memory", "Knowledge reference", "Scenario", "CWE", "OWASP Top 10", "ATT&CK Technique"],
+                "relation_types": ["in_scenario", "produced_finding", "curated_for_agent", "injected_into", "classified_as", "mapped_to_owasp", "uses_technique"],
                 "provenance": "source_ids identify source Run IDs; evidence_ids point to indexed chunks; action lineage is exposed separately",
             },
             "nodes": list(nodes.values()),
@@ -451,5 +527,6 @@ class ArchiveMemory:
                 "finding_count": sum(item.get("memory_kind") != "run_memory" for item in findings),
                 "memory_count": sum(item.get("memory_kind") == "run_memory" for item in findings),
                 "source_run_count": len(source_runs),
+                "injection_edge_count": len(injection_edge_keys),
             },
         }
