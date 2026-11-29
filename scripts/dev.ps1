@@ -18,8 +18,8 @@ if ($docker) {
 }
 $compose = @('--host', 'npipe:////./pipe/dockerDesktopLinuxEngine', 'compose',
     '--project-directory', $product, '-p', 'tempera-console-dev',
-    '-f', (Join-Path $product 'deployment/compose.yaml'),
-    '-f', (Join-Path $product 'deployment/compose.dev.yaml'))
+    '-f', (Join-Path $product 'deployment/docker/compose.yaml'),
+    '-f', (Join-Path $product 'deployment/docker/compose.dev.yaml'))
 $previousPort = $env:TEMPERA_PORT
 try {
     $env:TEMPERA_PORT = '8081'

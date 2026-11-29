@@ -8,9 +8,9 @@ from urllib.parse import urlsplit
 import httpx
 
 from fastapi import HTTPException
-from packages.contracts.models import EnvironmentApproval
-from services.console.runs import readiness as readiness_logic
-from services.console.scenario_domain import scope_rules
+from console.contracts.models import EnvironmentApproval
+from console.backend.runs import readiness as readiness_logic
+from console.backend.scenario_domain import scope_rules
 
 
 def validate_scope(values):

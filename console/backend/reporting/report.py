@@ -19,7 +19,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from services.console.security import cvss
+from console.backend.security import cvss
 
 Status = Literal["in_progress", "ready_for_review", "needs_improvement", "finished"]
 RetestStatus = Literal["open", "resolved", "partial", "changed", "accepted", "new"]

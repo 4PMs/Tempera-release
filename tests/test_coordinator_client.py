@@ -1,6 +1,6 @@
 import unittest
 
-from services.console.runs.coordinator_client import RemoteOrchestrator
+from console.backend.runs.coordinator_client import RemoteOrchestrator
 
 
 class FakeCoordinator:

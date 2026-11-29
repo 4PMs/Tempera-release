@@ -93,7 +93,7 @@ class RemoteProduct(unittest.TestCase):
         os.environ["TEMPERA_INPUT"] = root + "/input"
         os.environ["TEMPERA_KEYS"] = root + "/keys"
         os.environ["TEMPERA_COORDINATOR_URL"] = f"http://127.0.0.1:{cls.server.server_port}"
-        app = importlib.import_module("apps.console.app")
+        app = importlib.import_module("console.backend.app")
         app = importlib.reload(app)
         from fastapi.testclient import TestClient
         cls.app = app

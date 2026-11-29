@@ -13,7 +13,7 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 from typing import Any
 
-from services.console.scenario_domain import scope_rules
+from console.backend.scenario_domain import scope_rules
 
 STAGES = ("production", "staging", "dev", "lab")
 # A production environment has to be agreed in full; the others are warned about what is missing.

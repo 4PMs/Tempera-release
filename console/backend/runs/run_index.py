@@ -11,8 +11,8 @@ import json
 import threading
 from pathlib import Path
 
-from services.console.persistence import db
-from packages.contracts.models import RunSummary
+from console.backend.persistence import db
+from console.contracts.models import RunSummary
 
 # A Run in one of these states no longer writes to its folder.
 TERMINAL_STATES = frozenset({"completed", "failed", "stopped", "interrupted"})

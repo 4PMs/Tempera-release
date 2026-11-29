@@ -1,0 +1,2 @@
+# The release manifest hashes the exact bytes served to the browser.
+console/frontend/** -text

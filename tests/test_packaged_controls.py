@@ -5,7 +5,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from tests import test_product
-from services.console.roe.contract import content_hash
+from console.backend.roe.contract import content_hash
 
 
 class PackagedControls(TestCase):
@@ -58,7 +58,7 @@ class PackagedControls(TestCase):
 
     def test_feed_refresh(self):
         payload = {"vulnerabilities":[{"cveID":"CVE-2099-1234","vulnerabilityName":"fixture"}],"catalogVersion":"fixture"}
-        with patch("services.console.archive_kev.httpx.get") as get:
+        with patch("console.backend.archive_kev.httpx.get") as get:
             get.return_value.json.return_value=payload
             get.return_value.text="<rss><channel/></rss>"
             r=self.client.post("/api/threat-intel/kev/refresh")

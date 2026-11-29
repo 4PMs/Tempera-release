@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from packages.contracts.models import canonical_environment_type
+from console.contracts.models import canonical_environment_type
 from .. import db as sqlite_db
 from .. import audit as audit_log
 from .. import schema

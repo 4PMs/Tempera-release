@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from services.console.runs.goal_score import score_goal
+from console.backend.runs.goal_score import score_goal
 
 
 SCENARIO = {

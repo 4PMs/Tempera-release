@@ -9,7 +9,7 @@ from fastapi import HTTPException, Query
 
 from .archive_kev import ArchivedKev
 from .archive_memory import ArchiveMemory
-from packages.contracts.models import CaseNote
+from console.contracts.models import CaseNote
 from pydantic import BaseModel
 
 

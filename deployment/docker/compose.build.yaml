@@ -1,0 +1,10 @@
+services:
+  console:
+    image: tempera-console:latest
+    ports: !override
+      - "${TEMPERA_BIND_ADDR:-0.0.0.0}:${TEMPERA_PORT:-8787}:8000"
+    build:
+      context: .
+      dockerfile: deployment/docker/Dockerfile
+      tags:
+        - tempera-console:20261129.13-model-catalog

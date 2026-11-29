@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from collections.abc import Callable
 from typing import Any, Iterable
 
-from services.console.security import cvss
+from console.backend.security import cvss
 
 # A Finding is a (environment, CWE) pair. Assessment Runs first produce agent-reported CWE candidates; a human must accept the Run and
 # each CWE before it becomes a confirmed Finding. Legacy benchmark artifacts without an assessment keep their historical goal state.

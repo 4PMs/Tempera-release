@@ -21,34 +21,34 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, SecretStr
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from services.console.archive import RUN_ID, cache_gateway_export, check_native, file_path, gateway_status, import_run, sha
-from apps.console.frontend_static import mount_frontend
-from services.console import web_review_run
-from packages.contracts.models import WeaknessReviewDecision
-from services.console.reporting import environment_report, environment_review
+from console.backend.archive import RUN_ID, cache_gateway_export, check_native, file_path, gateway_status, import_run, sha
+from console.backend.frontend_static import mount_frontend
+from console.backend import web_review_run
+from console.contracts.models import WeaknessReviewDecision
+from console.backend.reporting import environment_report, environment_review
 from starlette.concurrency import run_in_threadpool
-from packages.contracts.models import ConnectionTestRequest, EnvironmentCreate, EnvironmentUpdate, RunConfig
-from packages.contracts.models import AssetDiscoveryRequest, AssetDiscoveryImport, EnvironmentAssetCreate, EnvironmentAssetLinkCreate
-from services.console.web_environment import environment_extras, validate_scope, web_candidate
-from services.console.runs import readiness
-from services.console.scenario_domain import scope_rules
-from services.console.persistence.stores.base import StoreBase
-from services.console.persistence.stores.environments_assets import EnvironmentAssetMixin
-from services.console.persistence.stores.environment_audit import EnvironmentAuditMixin
-from services.console.persistence import audit as audit_log
-from services.console.reporting import customer_docx, customer_report, report, report_ai
-from services.console.runs.assessment import assessment_summary
-from services.console.security.alerts import alerts_from_events
-from services.console.roe.compliance import evaluate_run
-from services.console.runs.loader import RunLoader, _manifest_paths, _read
-from services.console.runs.coordinator_client import CoordinatorClient, CoordinatorError, RemoteOrchestrator
-from services.console.runs.proof import verify_proof_bundle
-from services.console.security import overview as stats
-from services.console.security import findings
-from services.console.evidence_assembly import build_run_evidence_assembly
+from console.contracts.models import ConnectionTestRequest, EnvironmentCreate, EnvironmentUpdate, RunConfig
+from console.contracts.models import AssetDiscoveryRequest, AssetDiscoveryImport, EnvironmentAssetCreate, EnvironmentAssetLinkCreate
+from console.backend.web_environment import environment_extras, validate_scope, web_candidate
+from console.backend.runs import readiness
+from console.backend.scenario_domain import scope_rules
+from console.backend.persistence.stores.base import StoreBase
+from console.backend.persistence.stores.environments_assets import EnvironmentAssetMixin
+from console.backend.persistence.stores.environment_audit import EnvironmentAuditMixin
+from console.backend.persistence import audit as audit_log
+from console.backend.reporting import customer_docx, customer_report, report, report_ai
+from console.backend.runs.assessment import assessment_summary
+from console.backend.security.alerts import alerts_from_events
+from console.backend.roe.compliance import evaluate_run
+from console.backend.runs.loader import RunLoader, _manifest_paths, _read
+from console.backend.runs.coordinator_client import CoordinatorClient, CoordinatorError, RemoteOrchestrator
+from console.backend.runs.proof import verify_proof_bundle
+from console.backend.security import overview as stats
+from console.backend.security import findings
+from console.backend.evidence_assembly import build_run_evidence_assembly
 from runtime.safe_orchestrator import SafeOrchestrator
 
-BASE = Path(__file__).resolve().parent
+BASE = Path(__file__).resolve().parents[1]
 packaged_release = BASE / "packaged-release.txt"
 STATE = Path(os.getenv("TEMPERA_STATE", "/state"))
 KEYS = Path(os.getenv("TEMPERA_KEYS", "/keys"))
@@ -76,7 +76,7 @@ execution_mode = orchestrator.mode
 remote_materialize_lock = __import__("threading").RLock()
 
 
-from services.console.archive_views import ArchiveViews
+from console.backend.archive_views import ArchiveViews
 
 
 class State(ArchiveViews, EnvironmentAuditMixin, EnvironmentAssetMixin, StoreBase):
@@ -142,10 +142,16 @@ def auto_review():
     return {"enabled":False}
 
 
+def archived_environment_names():
+    for root in loader.dirs():
+        if name := summary(root).get("environment"):
+            yield name
+
+
 @app.get("/api/findings/environments")
 def finding_environments():
     names = {item["name"] for item in store.list_environments()}
-    names.update(r["environment"] for p in loader.dirs() if (r := summary(p)).get("environment"))
+    names.update(archived_environment_names())
     return sorted(names)
 
 
@@ -325,7 +331,10 @@ def import_web_asset(name: str, body: AssetDiscoveryImport):
 
 @app.get("/api/environments/{name}/topology")
 def environment_topology(name: str):
-    registered_row(name)
+    if not store.get_environment(name):
+        if name in archived_environment_names():
+            return {"environment": name, "assets": [], "links": [], "source": "run_history"}
+        raise HTTPException(404, "환경을 찾을 수 없습니다.")
     return {"environment": name, "assets": store.list_environment_assets(name),
             "links": store.list_environment_asset_links(name), "source": "inventory"}
 
@@ -488,12 +497,35 @@ def profile_row():
         return db.execute("SELECT * FROM product_provider WHERE id=1").fetchone()
 
 
+def local_deepseek_key(row):
+    if coordinator_client:
+        return None
+    if row and (row["provider"].strip().lower() != "deepseek" or
+                row["endpoint"].rstrip("/") not in {"https://api.deepseek.com", "https://api.deepseek.com/v1"}):
+        return None
+    return os.getenv("DEEPSEEK_API_KEY", "").strip() or None
+
+
+def provider_credentials():
+    """Return the configured provider row and its key without persisting env keys."""
+    row = profile_row()
+    if row and row["secret"]:
+        return row, cipher.decrypt(row["secret"]).decode()
+    return row, local_deepseek_key(row)
+
+
+DEFAULT_DEEPSEEK_PROFILE = {"provider": "deepseek", "model": "deepseek-flash", "endpoint": "https://api.deepseek.com"}
+
+
 @app.get("/api/product/provider")
 def profile():
     row = profile_row()
     if row is None:
-        return {"provider": "", "model": "", "endpoint": "", "has_key": False}
-    return {k: row[k] for k in ("provider", "model", "endpoint")} | {"has_key": bool(row["secret"])}
+        env_key = local_deepseek_key(row)
+        return {k: v if env_key else "" for k, v in DEFAULT_DEEPSEEK_PROFILE.items()} | {"has_key": bool(env_key)}
+    return {k: row[k] for k in ("provider", "model", "endpoint")} | {
+        "has_key": bool(row["secret"] or local_deepseek_key(row))
+    }
 
 
 @app.put("/api/product/provider")
@@ -543,6 +575,7 @@ def imports():
 @app.post("/api/product/imports/{run_id}", status_code=201)
 def ingest(run_id: str):
     files = import_run(run_id, INPUT / "agent", INPUT / "gateway", RUNS)
+    loader.invalidate_listing()
     return {"run_id": run_id, "files": sum(map(len, files.values()))}
 
 
@@ -580,6 +613,8 @@ def stored_review(run_id):
 
 
 def reviewed_summary(value):
+    if notice := customer_report.simulation_notice(value):
+        value = {**value, "execution_notice": notice}
     assessment = value.get("assessment")
     if isinstance(assessment, dict) and (review := stored_review(value.get("run_id"))):
         return {**value, "assessment": {**assessment, "review_status": review["status"],
@@ -677,7 +712,7 @@ def materialize_remote_run(run_id: str, detail: dict | None = None):
 
 scenario_catalog = {
     row["id"]: row for row in json.loads(
-        (BASE.parents[1] / "research" / "benchmarks" / "web_common_catalog.json").read_text(encoding="utf-8")
+        (BASE / "scenarios" / "web_common_catalog.json").read_text(encoding="utf-8")
     )
 }
 
@@ -1160,10 +1195,11 @@ def _run_result(run_id: str) -> dict:
 def proof_bundle_status(run_id: str):
     result = _run_result(run_id)
     assessment = result.get("assessment") if isinstance(result.get("assessment"), dict) else {}
-    proof = assessment.get("proof_bundle") if isinstance(assessment.get("proof_bundle"), dict) else None
+    proof = assessment.get("proof_bundle")
     if proof is None:
-        raise HTTPException(404, "proof bundle not found")
-    return {"valid": verify_proof_bundle(proof, result), "sha256": proof.get("sha256")}
+        return {"available": False, "valid": False, "sha256": None}
+    return {"available": True, "valid": verify_proof_bundle(proof, result),
+            "sha256": proof.get("sha256") if isinstance(proof, dict) else None}
 
 
 @app.get("/api/runs/{run_id}/assessment-review")
@@ -1334,6 +1370,8 @@ def report_view(run_id: str):
         audit = integrity(run_id)
         doc.executive_summary = (f"실행 ID · {run_id}\nGateway manifest · {audit['gateway_manifest']}\n"
                                  f"보관본 해시 불일치 · {len(audit['archive_mismatches'])}\nRoE · {compliance(run_id)['overall_assessment']}")
+        if notice := customer_report.simulation_notice(item):
+            doc.executive_summary = f"{notice}\n{doc.executive_summary}"
     return {"run_id":run_id, "doc":doc.model_dump(), "versions":[], "findings":report.scored(doc),
             "derived":report.derive(item, result, weaknesses, activity, doc), "persisted":True, "read_only":True,
             "customer_sources":{"run":item, "weaknesses":weaknesses.get("weaknesses", []), "targets":doc.scope.targets}}
@@ -1390,24 +1428,36 @@ class Draft(BaseModel):
 async def draft(run_id: str, body: Draft):
     if body.field != "executive_summary":
         raise HTTPException(422, "실행 요약 필드를 선택하세요.")
-    row = profile_row()
-    if not row:
+    row, api_key = provider_credentials()
+    if row is None and not api_key:
         raise HTTPException(409, "배포 설정에서 AI 연결을 먼저 설정하세요.")
+    settings = row if row is not None else DEFAULT_DEEPSEEK_PROFILE
     audit = integrity(run_id)
     facts = {"gateway_manifest": audit["gateway_manifest"], "hash_mismatches": len(audit["archive_mismatches"]),
              "roe_assessment": compliance(run_id)["overall_assessment"]}
-    headers = {"Authorization": "Bearer " + cipher.decrypt(row["secret"]).decode()} if row["secret"] else {}
+    headers = {"Authorization": "Bearer " + api_key} if api_key else {}
     async with httpx.AsyncClient(timeout=60, follow_redirects=False, trust_env=False) as client:
         try:
-            reply = await client.post(row["endpoint"] + "/chat/completions", headers=headers, json={
-                "model":row["model"], "messages":report_ai.messages_for("executive_summary", facts)})
+            reply = await client.post(settings["endpoint"] + "/chat/completions", headers=headers, json={
+                "model":settings["model"], "messages":report_ai.messages_for("executive_summary", facts)})
             reply.raise_for_status()
             text = reply.json()["choices"][0]["message"]["content"]
             if not isinstance(text, str) or not text.strip():
                 raise ValueError()
-        except (httpx.HTTPError, KeyError, ValueError, IndexError, TypeError):
-            raise HTTPException(502, "AI Endpoint 응답을 확인하세요.")
-    return {"field":body.field, "finding_id":None, "model":row["model"], "draft":text[:report_ai.DRAFT_LIMIT],
+        except httpx.TimeoutException:
+            raise HTTPException(504, "모델 서버 응답 시간이 초과되었습니다.") from None
+        except httpx.HTTPStatusError as exc:
+            status = exc.response.status_code
+            if status in (401, 403):
+                raise HTTPException(502, f"모델 서버가 인증을 거부했습니다(HTTP {status}). API 키와 권한을 확인하세요.") from None
+            if status == 429:
+                raise HTTPException(503, "모델 서버의 요청 한도에 도달했습니다(HTTP 429). 잠시 후 다시 시도하세요.") from None
+            raise HTTPException(502, f"모델 서버가 HTTP {status} 응답을 반환했습니다.") from None
+        except httpx.RequestError:
+            raise HTTPException(502, "모델 서버와 통신할 수 없습니다. Endpoint 주소와 네트워크 연결을 확인하세요.") from None
+        except (KeyError, ValueError, IndexError, TypeError):
+            raise HTTPException(502, "모델 서버 응답에서 보고서 초안 텍스트를 읽을 수 없습니다.") from None
+    return {"field":body.field, "finding_id":None, "model":settings["model"], "draft":text[:report_ai.DRAFT_LIMIT],
             "warnings":report_ai.check(text, facts)}
 
 
@@ -1454,7 +1504,7 @@ def overview(since: datetime | None = None, until: datetime | None = None, days:
             "recent_alerts":found[:8],"recent_runs":history[:8],"running_runs":[]}
 
 
-from services.console.page_reads import register_page_reads
+from console.backend.page_reads import register_page_reads
 register_page_reads(app, store, STATE, loader, summary, analysis_directory, actions, rows, agent_log, in_period, scenario_catalog)
 
 
@@ -1463,7 +1513,7 @@ register_page_reads(app, store, STATE, loader, summary, analysis_directory, acti
 @app.get("/start/", include_in_schema=False)
 def homepage():
     # Serve the standalone Console bundle unchanged.
-    index = (BASE / "web/index.html").read_text(encoding="utf-8")
+    index = (BASE / "frontend/index.html").read_text(encoding="utf-8")
     return HTMLResponse(index, headers={"Cache-Control":"no-cache"})
 
 
@@ -1473,4 +1523,4 @@ def removed_product_screen(path: str = ""):
     raise HTTPException(404, "deployment settings are not part of the standalone release")
 
 
-mount_frontend(app, BASE / "web", homepage)
+mount_frontend(app, BASE / "frontend", homepage)

@@ -11,8 +11,8 @@ import json
 import re
 from typing import Any
 
-from services.console.reporting import report as report_logic
-from services.console.reporting.report import ReportDoc, Finding
+from console.backend.reporting import report as report_logic
+from console.backend.reporting.report import ReportDoc, Finding
 
 DRAFT_LIMIT = 4000
 # field -> (what to write, rough length). The finding fields mirror SysReptor's; the executive summary is the report's own.

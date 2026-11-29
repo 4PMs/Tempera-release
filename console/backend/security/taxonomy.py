@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from services.console.security.cvss import VECTOR
+from console.backend.security.cvss import VECTOR
 
 CWE_ID = re.compile(r"CWE-[1-9][0-9]*")
 ATTACK_ID = re.compile(r"T[0-9]{4}(\.[0-9]{3})?")

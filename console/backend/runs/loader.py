@@ -8,9 +8,9 @@ from pathlib import Path
 
 import logging
 
-from services.console.quiet import warn_every
-from services.console.runs.run_index import TERMINAL_STATES, RunIndex
-from packages.contracts.models import ActionRow, CapabilityOverlay, CapabilityStage, LiveStatus, Overlay, RunSummary
+from console.backend.quiet import warn_every
+from console.backend.runs.run_index import TERMINAL_STATES, RunIndex
+from console.contracts.models import ActionRow, CapabilityOverlay, CapabilityStage, LiveStatus, Overlay, RunSummary
 
 
 log = logging.getLogger(__name__)

@@ -4,7 +4,7 @@ $out = Join-Path $product 'dist'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $stage = New-Item -ItemType Directory -Path (Join-Path $out ([guid]::NewGuid().ToString('N')))
 try {
-    Copy-Item -LiteralPath (Join-Path $product 'deployment/compose.yaml') -Destination $stage.FullName
+    Copy-Item -LiteralPath (Join-Path $product 'deployment/docker/compose.yaml') -Destination $stage.FullName
     $release = (Get-Content -Raw (Join-Path $product 'RELEASE')).Trim()
     $imageLines = @(Select-String -LiteralPath (Join-Path $stage.FullName 'compose.yaml') -Pattern '^\s*image:\s*(\S+)\s*$')
     if ($imageLines.Count -ne 1 -or $imageLines[0].Matches[0].Groups[1].Value -ne "tempera-console:$release") {
@@ -22,7 +22,7 @@ try {
     } finally { $zip.Dispose() }
     $exe = Join-Path $out "TemperaSetup-$release.exe"
     $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
-    & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ "/out:$exe" "/resource:$package,release.zip" /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Windows.Forms.dll (Join-Path $product 'packaging/windows/Setup.cs')
+    & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ "/out:$exe" "/resource:$package,release.zip" /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Windows.Forms.dll (Join-Path $product 'deployment/windows/Setup.cs')
     if ($LASTEXITCODE -ne 0) { throw 'Setup compilation failed' }
     Get-FileHash -LiteralPath $exe
 } finally {

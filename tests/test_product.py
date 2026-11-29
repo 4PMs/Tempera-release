@@ -13,6 +13,7 @@ from unittest.mock import patch
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from zipfile import ZipFile
+import httpx
 from fastapi.testclient import TestClient
 
 
@@ -26,7 +27,7 @@ class Product(unittest.TestCase):
         os.environ.pop("TEMPERA_COORDINATOR_TOKEN", None)
         for setting in ("STATE", "INPUT", "KEYS"):
             os.environ["TEMPERA_" + setting] = str(cls.path / setting)
-        app = importlib.import_module("apps.console.app")
+        app = importlib.import_module("console.backend.app")
         cls.app = importlib.reload(app)
         cls.client = TestClient(cls.app.app)
         cls.addClassCleanup(cls.client.close)
@@ -48,9 +49,14 @@ class Product(unittest.TestCase):
         ui = self.client.get("/")
         self.assertRegex(ui.text, r'/assets/index-[^"]+\.js')
         self.assertIn("Tempera Console",ui.text)
-        for row in (self.app.BASE/"frontend.sha256").read_text().splitlines():
-            digest, path = row.split("  ./",1)
-            self.assertEqual(self.app.sha(self.app.BASE/"web"/path),digest,path)
+        frontend = self.app.BASE / "frontend"
+        expected = {path.relative_to(frontend).as_posix() for path in frontend.rglob("*") if path.is_file()}
+        listed = []
+        for row in (self.app.BASE / "frontend.sha256").read_text().splitlines():
+            digest, path = row.split("  ./", 1)
+            self.assertEqual(self.app.sha(frontend / path), digest, path)
+            listed.append(path)
+        self.assertCountEqual(listed, expected)
 
     def test_archived_web_review_report(self):
         from uuid import uuid4
@@ -72,6 +78,7 @@ class Product(unittest.TestCase):
             self.assertEqual(self.client.get(base + "/actions").json()[0]["path"], url)
             self.assertEqual(self.client.get(base + "/browser-events").json(), [])
             result = self.client.get(base + "/report").json()
+            self.assertNotIn("모의 실행", result["doc"]["executive_summary"])
             self.assertIn("HTTP 200 1건", result["doc"]["executive_summary"])
             self.assertEqual(result["findings"][0]["evidence_refs"], ["http-1"])
             self.assertIsNone(result["findings"][0]["cvss_score"])
@@ -142,6 +149,45 @@ class Product(unittest.TestCase):
         self.assertEqual(self.client.get(url).json()["note"], "missing proof")
         self.assertEqual(self.client.post(url, json={"status": "rejected"}).status_code, 409)
         self.assertEqual((self.path / "STATE/runs" / name / "result.json").read_text(), original)
+
+    def test_history_only_environment_topology(self):
+        env_name = "past-environment"
+        agent, _ = self.make_run("history-only-env")
+        (agent / "config.json").write_text(json.dumps({"environment": env_name}))
+        self.assertNotIn(env_name, self.client.get("/api/findings/environments").json())
+        self.client.post("/api/product/imports/history-only-env").raise_for_status()
+        self.assertIn(env_name, self.client.get("/api/findings/environments").json())
+        self.assertNotIn(env_name, [row["name"] for row in self.client.get("/api/environments").json()])
+        base = "/api/environments/" + env_name
+        self.assertEqual(self.client.get(base + "/topology").json(), {
+            "environment": env_name, "assets": [], "links": [], "source": "run_history",
+        })
+        self.assertEqual(self.client.get(base).status_code, 404)
+        self.assertEqual(self.client.get(base + "-unknown/topology").status_code, 404)
+
+    def test_proof_bundle_availability_and_integrity(self):
+        from console.backend.runs.proof import canonical_sha256
+
+        gateway = {"status": "finalized"}
+        proof = {"schema": "tempera.proof-bundle.v2", "complete": True,
+                 "sha256": canonical_sha256({"gateway": gateway, "browser": [], "agent": []}),
+                 "bindings": [{"ref": "gateway:sealed", "status": "resolved", "sha256": canonical_sha256(gateway)}]}
+        for label, bundle, available, valid in [
+            ("missing", None, False, False), ("intact", proof, True, True),
+            ("tampered", {**proof, "sha256": "changed"}, True, False), ("malformed", "bad", True, False),
+        ]:
+            with self.subTest(label=label):
+                rid = "proof-status-" + label
+                agent, _ = self.make_run(rid)
+                (agent / "result.json").write_text(json.dumps({
+                    "evidence": gateway, "assessment": {"proof_bundle": bundle},
+                }))
+                self.client.post("/api/product/imports/" + rid).raise_for_status()
+                response = self.client.get("/api/runs/" + rid + "/proof-bundle")
+                response.raise_for_status()
+                self.assertEqual(response.json(), {"available": available, "valid": valid,
+                    "sha256": bundle.get("sha256") if isinstance(bundle, dict) else None})
+        self.assertEqual(self.client.get("/api/runs/missing-proof-status-run/proof-bundle").status_code, 404)
 
     def test_archived_run_analysis(self):
         name = "historical-assessment"
@@ -268,7 +314,7 @@ class Product(unittest.TestCase):
 
     def test_https_discovery_request_and_timeout(self):
         import httpx
-        from services.console.web_environment import web_candidate
+        from console.backend.web_environment import web_candidate
         from fastapi import HTTPException
 
         row = {"name": "https-test", "base_url": "https://example.test/private"}
@@ -278,12 +324,12 @@ class Product(unittest.TestCase):
             return httpx.Response(302, headers={"Location": "https://elsewhere.test/"})
 
         client = httpx.Client(transport=httpx.MockTransport(redirect))
-        with patch("services.console.web_environment.httpx.Client", return_value=client) as factory:
+        with patch("console.backend.web_environment.httpx.Client", return_value=client) as factory:
             result = web_candidate(row, "ephemeral")
         self.assertIn("HTTP 302", result["description"])
         self.assertNotIn("ephemeral", str(result))
         self.assertFalse(factory.call_args.kwargs["follow_redirects"])
-        with patch("services.console.web_environment.httpx.Client", side_effect=httpx.ConnectTimeout("timeout")):
+        with patch("console.backend.web_environment.httpx.Client", side_effect=httpx.ConnectTimeout("timeout")):
             with self.assertRaises(HTTPException) as error:
                 web_candidate(row, "")
         self.assertEqual(error.exception.status_code, 504)
@@ -310,7 +356,7 @@ class Product(unittest.TestCase):
         self.assertIn("gateway/events.jsonl",check["archive_mismatches"])
 
     def test_roe_confines_sources(self):
-        from services.console.roe.contract import content_hash
+        from console.backend.roe.contract import content_hash
         name="roe-sample"
         agent, gateway=self.make_run(name)
         policy={"policy_id":"example","policy_version":1,"composition":{}, "compiled_policy":{}}
@@ -351,6 +397,47 @@ class Product(unittest.TestCase):
         self.assertNotIn(name.encode(),server.prompt)
         del cfg["api_key"]; cfg["endpoint"] += "/changed"
         self.assertFalse(self.client.put(url,json=cfg).json()["has_key"])
+
+    def test_report_draft_environment_key_and_provider_failures(self):
+        name = "draft-provider-errors"
+        self.make_run(name)
+        self.client.post("/api/product/imports/" + name).raise_for_status()
+        url = "/api/runs/" + name + "/report/draft"
+        cases = [
+            (200, {"choices": [{"message": {"content": "Test summary"}}]}, 200, "Test summary"),
+            (401, {}, 502, "인증"),
+            (429, {}, 503, "요청 한도"),
+            (503, {}, 502, "HTTP 503"),
+            (200, {"choices": []}, 502, "텍스트"),
+            (httpx.ConnectError("test"), None, 502, "네트워크"),
+            (httpx.ReadTimeout("test"), None, 504, "시간"),
+        ]
+        for upstream, value, expected, message in cases:
+            def respond(request):
+                self.assertEqual(str(request.url), "https://api.deepseek.com/chat/completions")
+                self.assertEqual(request.headers["authorization"], "Bearer test-only")
+                if isinstance(upstream, Exception):
+                    raise upstream
+                return httpx.Response(upstream, json=value)
+
+            transport = httpx.AsyncClient(transport=httpx.MockTransport(respond))
+            with self.subTest(upstream=upstream, expected=expected), patch.dict(os.environ, {"DEEPSEEK_API_KEY":"test-only"}), \
+                 patch.object(self.app, "profile_row", return_value=None), \
+                 patch.object(self.app.httpx, "AsyncClient", return_value=transport):
+                response = self.client.post(url, json={"field": "executive_summary"})
+                self.assertEqual(response.status_code, expected)
+                self.assertIn(message, response.json().get("detail") or response.json()["draft"])
+                self.assertNotIn("test-only", response.text)
+
+    def test_deepseek_environment_key_is_bound_to_local_official_endpoint(self):
+        row = {"provider": "deepseek", "model": "test", "endpoint": "https://example.test", "secret": None}
+        with patch.dict(os.environ, {"DEEPSEEK_API_KEY": "test-key"}), patch.object(self.app, "profile_row", return_value=row):
+            self.assertIsNone(self.app.provider_credentials()[1])
+            self.assertFalse(self.client.get("/api/product/provider").json()["has_key"])
+            row["endpoint"] = "https://api.deepseek.com/v1"
+            self.assertEqual(self.app.provider_credentials()[1], "test-key")
+            with patch.object(self.app, "coordinator_client", object()):
+                self.assertIsNone(self.app.provider_credentials()[1])
 
     def test_standalone_model_catalog(self):
         with patch.object(self.app, "profile_row", return_value=None):
