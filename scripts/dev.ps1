@@ -1,7 +1,7 @@
 param([switch]$Stop)
 $ErrorActionPreference = 'Stop'
 $product = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$frontend = Join-Path (Split-Path $product) 'Tempera_proxmox_server/console/frontend'
+$frontend = Join-Path (Split-Path $product) 'tempera_proxmox/console/frontend'
 if (-not $Stop -and -not (Test-Path (Join-Path $frontend 'node_modules/vite/package.json'))) {
     throw "Install the frontend dependencies with npm ci in $frontend"
 }
