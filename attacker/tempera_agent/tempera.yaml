@@ -1,0 +1,17 @@
+target:
+  url: http://127.0.0.1:8000
+scope:
+  destructive_actions: false
+goal:
+  description: check it!
+policy:
+  execution_profile: read_only_first
+runtime:
+  max_steps: 5
+  max_run_seconds: 900
+  request_timeout_seconds: 10
+  artifact_dir: .run_results
+planner:
+  mode: llm
+  provider: deepseek
+  model: deepseek-flash

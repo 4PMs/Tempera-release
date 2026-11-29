@@ -1,0 +1,30 @@
+[project]
+name = "tempera-agent"
+version = "0.1.0"
+description = "고객 HTTPS Target에서 동작하는 Evidence 기반 보안 검증 에이전트 PoC"
+requires-python = ">=3.11"
+dependencies = [
+    "requests",
+    "pyyaml",
+    "python-dotenv",
+    "cryptography",
+]
+
+[project.scripts]
+tempera = "tempera_agent_cli:main"
+tempera-agent = "tempera_agent_cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["tempera*", "tempera_agent_cli*"]
+
+[tool.setuptools.package-data]
+tempera = ["skills/*/SKILL.md", "skills/*/*.md", "skills/*/scripts/*", "skills/*/references/*"]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.1",
+]

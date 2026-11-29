@@ -1,0 +1,8 @@
+fastapi>=0.110.0
+uvicorn[standard]>=0.28.0
+pyjwt>=2.8.0
+requests
+pyyaml
+python-dotenv
+cryptography
+pytest

@@ -1,0 +1,650 @@
+"""Model transport adapter for the ARTEX Planner.
+
+This module only calls the selected model endpoint and normalizes its response.
+Intent validation and task graph writes remain in tempera.agent.planner.
+"""
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import dataclass
+from typing import Any, Protocol
+
+import requests
+from dotenv import load_dotenv
+
+DEEPSEEK_CHAT_COMPLETIONS_URL = "https://api.deepseek.com/chat/completions"
+DEEPSEEK_DEFAULT_MODEL = "deepseek-flash"
+DEEPSEEK_REQUEST_TIMEOUT_SECONDS = 180
+
+OPENAI_DEFAULT_BASE_URL = "https://api.openai.com"
+OPENAI_RESPONSES_PATH = "/v1/responses"
+OPENAI_DEFAULT_MODEL = "gpt-6.2-sol"
+OPENAI_REQUEST_TIMEOUT_SECONDS = 180
+
+OLLAMA_DEFAULT_BASE_URL = "https://ollama.com"
+OLLAMA_CHAT_PATH = "/api/chat"
+OLLAMA_DEFAULT_MODEL = "glm-5.3"
+OLLAMA_CONNECT_TIMEOUT_SECONDS = 120
+OLLAMA_READ_TIMEOUT_SECONDS = 180
+
+SUPPORTED_PROVIDERS = ("deepseek", "ollama", "openai")
+
+
+class PlannerProviderError(Exception):
+    """Provider 호출 중 발생한 오류. credential/secret 문자열을 담지 않는다."""
+
+    def __init__(self, message: str, *, http_status: int | None = None):
+        super().__init__(message)
+        self.http_status = http_status
+
+
+class PlannerProviderResponseError(PlannerProviderError):
+    """A successful HTTP call returned an unreadable provider response."""
+
+
+@dataclass
+class PlannerToolCall:
+    """Provider-neutral function tool call returned by a planner model."""
+
+    name: str
+    arguments: Any
+    call_id: str | None = None
+
+
+@dataclass
+class PlannerModelResponse:
+    """Provider-neutral model response.
+
+    LLMPlanner는 tool_calls가 있으면 이를 우선 검증하고, 없을 때만 기존
+    content JSON parser를 사용한다. 나머지 필드는 report/디버그 참고용이다.
+    """
+
+    content: str
+    provider: str
+    model: str
+    usage: dict[str, Any] | None = None
+    finish_reason: str | None = None
+    tool_calls: tuple[PlannerToolCall, ...] = ()
+    raw_response: str | None = None
+
+    def __post_init__(self) -> None:
+        """Accept both pre- and post-tool-call positional field layouts."""
+        if not (
+            isinstance(self.usage, tuple)
+            and all(isinstance(call, PlannerToolCall) for call in self.usage)
+        ):
+            return
+        legacy_tool_calls = self.usage
+        legacy_usage = self.finish_reason
+        legacy_finish_reason = self.tool_calls
+        self.tool_calls = legacy_tool_calls
+        self.usage = legacy_usage if isinstance(legacy_usage, dict) else None
+        self.finish_reason = (
+            legacy_finish_reason if isinstance(legacy_finish_reason, str) else None
+        )
+
+
+class PlannerProvider(Protocol):
+    """모든 Planner Provider가 구현해야 하는 최소 인터페이스."""
+
+    model: str
+
+    def generate(
+        self,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+        max_tokens: int | None = None,
+        thinking: bool | None = None,
+        tools: list[dict[str, Any]] | None = None,
+        messages: list[dict[str, Any]] | None = None,
+        timeout_seconds: float | None = None,
+    ) -> PlannerModelResponse:
+        ...
+
+
+def _extract_tool_calls(message: dict[str, Any]) -> tuple[PlannerToolCall, ...]:
+    """Preserve provider tool calls for validation by the shared planner."""
+    raw_tool_calls = message.get("tool_calls")
+    if raw_tool_calls is None:
+        return ()
+    if not isinstance(raw_tool_calls, list):
+        return (PlannerToolCall(name="", arguments=raw_tool_calls),)
+
+    tool_calls = []
+    for raw_tool_call in raw_tool_calls:
+        function = (
+            raw_tool_call.get("function")
+            if isinstance(raw_tool_call, dict)
+            else None
+        )
+        if not isinstance(function, dict):
+            tool_calls.append(PlannerToolCall(name="", arguments=raw_tool_call))
+            continue
+        name = function.get("name")
+        tool_calls.append(
+            PlannerToolCall(
+                name=name if isinstance(name, str) else "",
+                arguments=function.get("arguments"),
+                call_id=raw_tool_call.get("id") if isinstance(raw_tool_call.get("id"), str) else None,
+            )
+        )
+    return tuple(tool_calls)
+
+
+class DeepSeekProvider:
+    """DeepSeek Chat Completions API 호출(transport)만 담당한다.
+
+    기존 `LLMPlanner._call_deepseek()`의 동작(endpoint/인증 방식/payload
+    모양/timeout)을 그대로 옮긴 것이다 -- 이번 작업에서 behavior를 바꾸지
+    않는다. api_key는 생성자에서 이미 해석된 값으로 받는다(이 provider는
+    env/.env를 직접 읽지 않는다 -- 그 책임은 기존처럼 LLMPlanner 쪽에 남겨
+    기존 흐름을 보존한다).
+    """
+
+    def __init__(
+        self,
+        *,
+        api_key: str,
+        model: str | None = None,
+        timeout_seconds: int = DEEPSEEK_REQUEST_TIMEOUT_SECONDS,
+    ):
+        if not api_key:
+            raise ValueError("DeepSeekProvider에는 api_key가 필요합니다.")
+        self.api_key = api_key
+        self.model = model or DEEPSEEK_DEFAULT_MODEL
+        self.timeout_seconds = timeout_seconds
+
+    def generate(
+        self,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+        max_tokens: int | None = None,
+        thinking: bool | None = None,
+        tools: list[dict[str, Any]] | None = None,
+        messages: list[dict[str, Any]] | None = None,
+        timeout_seconds: float | None = None,
+    ) -> PlannerModelResponse:
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+        }
+        payload = {
+            "model": self.model,
+            "messages": messages if messages is not None else [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            "stream": False,
+        }
+        if max_tokens is not None:
+            payload["max_tokens"] = max_tokens
+        if thinking is not None:
+            payload["thinking"] = {"type": "enabled" if thinking else "disabled"}
+        if tools is None:
+            payload["response_format"] = {"type": "json_object"}
+        else:
+            payload["tools"] = tools
+
+        timeout = (min(self.timeout_seconds, timeout_seconds)
+                   if timeout_seconds is not None else self.timeout_seconds)
+        if timeout <= 0:
+            raise PlannerProviderError("planner request deadline elapsed")
+        response = requests.post(
+            DEEPSEEK_CHAT_COMPLETIONS_URL,
+            headers=headers,
+            json=payload,
+            timeout=timeout,
+        )
+        response.raise_for_status()
+
+        try:
+            data = response.json()
+            choice = data["choices"][0]
+            message = choice["message"]
+        except (ValueError, TypeError, KeyError, IndexError):
+            raise PlannerProviderResponseError("Invalid DeepSeek response envelope") from None
+        if not isinstance(message, dict):
+            raise PlannerProviderResponseError("Invalid DeepSeek response message")
+        return PlannerModelResponse(
+            content=message.get("content") or "",
+            provider="deepseek",
+            model=data.get("model", self.model),
+            tool_calls=_extract_tool_calls(message),
+            usage=data.get("usage"),
+            finish_reason=choice.get("finish_reason"),
+            raw_response=response.text,
+        )
+
+    def generate_messages(
+        self, *, messages: list[dict[str, Any]], max_tokens: int | None = None,
+        thinking: bool | None = None, tools: list[dict[str, Any]] | None = None,
+    ) -> PlannerModelResponse:
+        wire_messages = []
+        for message in messages:
+            item = dict(message)
+            item.pop("tool_name", None)
+            if item.get("role") == "assistant" and "tool_calls" in item:
+                item["tool_calls"] = [
+                    {
+                        **call,
+                        "function": {
+                            **call["function"],
+                            "arguments": json.dumps(call["function"]["arguments"], ensure_ascii=False)
+                            if not isinstance(call["function"]["arguments"], str)
+                            else call["function"]["arguments"],
+                        },
+                    }
+                    for call in item["tool_calls"]
+                ]
+            wire_messages.append(item)
+        return self.generate(
+            system_prompt="", user_prompt="", messages=wire_messages,
+            max_tokens=max_tokens, thinking=thinking, tools=tools,
+        )
+
+
+def _load_openai_api_key() -> str:
+    """Load OPENAI_API_KEY without exposing its value in errors."""
+    load_dotenv()
+    api_key = os.environ.get("OPENAI_API_KEY")
+    if not api_key:
+        raise ValueError(
+            "OPENAI_API_KEY is not configured. Add OPENAI_API_KEY to the .env file."
+        )
+    return api_key
+
+
+def _openai_responses_url(base_url: str) -> str:
+    base = base_url.rstrip("/")
+    if base.endswith("/v1"):
+        return f"{base}/responses"
+    return f"{base}{OPENAI_RESPONSES_PATH}"
+
+
+def _openai_tools(tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    wire_tools = []
+    for tool in tools:
+        function = tool.get("function")
+        if not isinstance(function, dict):
+            raise TypeError("OpenAI planner tools must use function schemas")
+        wire_tools.append({"type": "function", **function})
+    return wire_tools
+
+
+def _openai_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    wire_messages: list[dict[str, Any]] = []
+    for message in messages:
+        role = message.get("role")
+        content = message.get("content")
+        if role in {"system", "user", "assistant"} and content:
+            wire_messages.append({"role": role, "content": content})
+        if role == "assistant":
+            for call in message.get("tool_calls") or ():
+                function = call.get("function") if isinstance(call, dict) else None
+                if not isinstance(function, dict):
+                    continue
+                arguments = function.get("arguments", "{}")
+                if not isinstance(arguments, str):
+                    arguments = json.dumps(arguments, ensure_ascii=False)
+                wire_messages.append({
+                    "type": "function_call",
+                    "call_id": call.get("id") or "",
+                    "name": function.get("name") or "",
+                    "arguments": arguments,
+                })
+        elif role == "tool":
+            wire_messages.append({
+                "type": "function_call_output",
+                "call_id": message.get("tool_call_id") or "",
+                "output": content or "",
+            })
+    return wire_messages
+
+
+class OpenAIProvider:
+    """OpenAI Responses API transport for planner requests."""
+
+    def __init__(
+        self,
+        *,
+        api_key: str | None = None,
+        model: str | None = None,
+        base_url: str | None = None,
+        timeout_seconds: int = OPENAI_REQUEST_TIMEOUT_SECONDS,
+    ):
+        self.api_key = api_key or _load_openai_api_key()
+        self.model = model or OPENAI_DEFAULT_MODEL
+        configured_base_url = base_url or os.environ.get("OPENAI_BASE_URL")
+        self.base_url = (configured_base_url or OPENAI_DEFAULT_BASE_URL).rstrip("/")
+        self.timeout_seconds = timeout_seconds
+
+    def generate(
+        self,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+        max_tokens: int | None = None,
+        thinking: bool | None = None,
+        tools: list[dict[str, Any]] | None = None,
+        messages: list[dict[str, Any]] | None = None,
+        timeout_seconds: float | None = None,
+    ) -> PlannerModelResponse:
+        del thinking
+        input_messages = messages if messages is not None else [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ]
+        payload: dict[str, Any] = {
+            "model": self.model,
+            "input": _openai_messages(input_messages),
+        }
+        if max_tokens is not None:
+            payload["max_output_tokens"] = max_tokens
+        if tools is None:
+            payload["text"] = {"format": {"type": "json_object"}}
+        else:
+            payload["tools"] = _openai_tools(tools)
+
+        timeout = (
+            min(self.timeout_seconds, timeout_seconds)
+            if timeout_seconds is not None
+            else self.timeout_seconds
+        )
+        if timeout <= 0:
+            raise PlannerProviderError("planner request deadline elapsed")
+        try:
+            response = requests.post(
+                _openai_responses_url(self.base_url),
+                headers={
+                    "Authorization": f"Bearer {self.api_key}",
+                    "Content-Type": "application/json",
+                },
+                json=payload,
+                timeout=timeout,
+            )
+        except requests.exceptions.Timeout as exc:
+            raise PlannerProviderError("OpenAI planner request timed out") from exc
+        except requests.exceptions.ConnectionError as exc:
+            raise PlannerProviderError(
+                f"OpenAI connection failed: {type(exc).__name__}"
+            ) from exc
+        except requests.RequestException as exc:
+            raise PlannerProviderError(
+                f"OpenAI planner request failed: {type(exc).__name__}"
+            ) from exc
+
+        if not (200 <= response.status_code < 300):
+            raise PlannerProviderError(
+                f"OpenAI returned a failed status: status_code={response.status_code}",
+                http_status=response.status_code,
+            )
+        try:
+            data = response.json()
+        except (json.JSONDecodeError, ValueError) as exc:
+            raise PlannerProviderResponseError(
+                f"OpenAI response JSON parsing failed: {type(exc).__name__}"
+            ) from exc
+
+        content_parts: list[str] = []
+        tool_calls: list[PlannerToolCall] = []
+        output = data.get("output") if isinstance(data, dict) else None
+        if not isinstance(output, list):
+            raise PlannerProviderResponseError("OpenAI response does not contain an output list")
+        for item in output:
+            if not isinstance(item, dict):
+                continue
+            if item.get("type") == "function_call":
+                tool_calls.append(PlannerToolCall(
+                    name=item.get("name") if isinstance(item.get("name"), str) else "",
+                    arguments=item.get("arguments"),
+                    call_id=item.get("call_id") if isinstance(item.get("call_id"), str) else None,
+                ))
+            content = item.get("content")
+            if content is None:
+                continue
+            if not isinstance(content, list):
+                raise PlannerProviderResponseError("OpenAI response contains invalid message content")
+            for part in content:
+                if isinstance(part, dict) and part.get("type") == "output_text":
+                    text = part.get("text")
+                    if isinstance(text, str):
+                        content_parts.append(text)
+
+        finish_reason = data.get("status")
+        incomplete = data.get("incomplete_details")
+        if (
+            finish_reason == "incomplete"
+            and isinstance(incomplete, dict)
+            and incomplete.get("reason") == "max_output_tokens"
+        ):
+            finish_reason = "length"
+        return PlannerModelResponse(
+            content="".join(content_parts),
+            provider="openai",
+            model=data.get("model", self.model),
+            tool_calls=tuple(tool_calls),
+            usage=data.get("usage"),
+            finish_reason=finish_reason if isinstance(finish_reason, str) else None,
+            raw_response=response.text,
+        )
+
+    def generate_messages(
+        self,
+        *,
+        messages: list[dict[str, Any]],
+        max_tokens: int | None = None,
+        thinking: bool | None = None,
+        tools: list[dict[str, Any]] | None = None,
+    ) -> PlannerModelResponse:
+        return self.generate(
+            system_prompt="",
+            user_prompt="",
+            messages=messages,
+            max_tokens=max_tokens,
+            thinking=thinking,
+            tools=tools,
+        )
+
+
+def _load_ollama_api_key() -> str:
+    """.env를 로드하고 OLLAMA_API_KEY를 읽는다. 없으면 ValueError를 낸다."""
+    load_dotenv()
+    api_key = os.environ.get("OLLAMA_API_KEY")
+    if not api_key:
+        raise ValueError(
+            "OLLAMA_API_KEY가 설정되어 있지 않습니다. .env 파일에 OLLAMA_API_KEY를 넣어주세요."
+        )
+    return api_key
+
+
+class OllamaProvider:
+    """Ollama Cloud Chat API(`POST {base_url}/api/chat`) 호출만 담당한다.
+
+    인증은 `Authorization: Bearer <OLLAMA_API_KEY>` header로 처리하며,
+    API key는 생성자에서 환경변수 OLLAMA_API_KEY로부터만 읽는다. 어떤
+    예외 메시지에도 key 값 자체를 포함하지 않는다.
+    """
+
+    def __init__(
+        self,
+        *,
+        model: str | None = None,
+        base_url: str | None = None,
+        timeout_seconds: int = OLLAMA_READ_TIMEOUT_SECONDS,
+    ):
+        self.api_key = _load_ollama_api_key()
+        self.model = model or OLLAMA_DEFAULT_MODEL
+        self.base_url = (base_url or OLLAMA_DEFAULT_BASE_URL).rstrip("/")
+        self.timeout_seconds = timeout_seconds
+
+    def generate(
+        self,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+        max_tokens: int | None = None,
+        thinking: bool | None = None,
+        tools: list[dict[str, Any]] | None = None,
+        messages: list[dict[str, Any]] | None = None,
+        timeout_seconds: float | None = None,
+    ) -> PlannerModelResponse:
+        url = f"{self.base_url}{OLLAMA_CHAT_PATH}"
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+        }
+        payload = {
+            "model": self.model,
+            "messages": messages if messages is not None else [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            "stream": False,
+        }
+        if max_tokens is not None:
+            payload["options"] = {"num_predict": max_tokens}
+        if thinking is not None:
+            payload["think"] = thinking
+        if tools is None:
+            payload["format"] = "json"
+        else:
+            payload["tools"] = tools
+
+        timeout = (min(self.timeout_seconds, timeout_seconds)
+                   if timeout_seconds is not None else self.timeout_seconds)
+        if timeout <= 0:
+            raise PlannerProviderError("planner request deadline elapsed")
+        try:
+            response = requests.post(
+                url,
+                headers=headers,
+                json=payload,
+                timeout=(
+                    min(OLLAMA_CONNECT_TIMEOUT_SECONDS, timeout),
+                    timeout,
+                ),
+            )
+        except requests.exceptions.Timeout as exc:
+            raise PlannerProviderError(
+                "Ollama Cloud 호출이 timeout되었습니다 "
+                f"(timeout_seconds={self.timeout_seconds})."
+            ) from exc
+        except requests.exceptions.ConnectionError as exc:
+            raise PlannerProviderError(
+                f"Ollama Cloud 연결에 실패했습니다: {type(exc).__name__}"
+            ) from exc
+        except requests.RequestException as exc:
+            raise PlannerProviderError(
+                f"Ollama Cloud 호출 중 네트워크 오류가 발생했습니다: {type(exc).__name__}"
+            ) from exc
+
+        if not (200 <= response.status_code < 300):
+            raise PlannerProviderError(
+                "Ollama Cloud가 실패 status를 반환했습니다: "
+                f"status_code={response.status_code}",
+                http_status=response.status_code,
+            )
+
+        try:
+            data = response.json()
+        except (json.JSONDecodeError, ValueError) as exc:
+            raise PlannerProviderResponseError(
+                f"Ollama Cloud 응답 JSON 파싱에 실패했습니다: {type(exc).__name__}"
+            ) from exc
+
+        message = data.get("message") if isinstance(data, dict) else None
+        content = message.get("content") if isinstance(message, dict) else None
+        if not isinstance(message, dict) or (
+            content is not None and not isinstance(content, str)
+        ):
+            raise PlannerProviderResponseError(
+                "Ollama Cloud 응답에서 assistant message content를 찾을 수 없습니다."
+            )
+
+        usage = {
+            name: data[field]
+            for name, field in (("prompt_tokens", "prompt_eval_count"),
+                                ("completion_tokens", "eval_count"))
+            if type(data.get(field)) is int and data[field] >= 0
+        }
+        if len(usage) == 2:
+            usage["total_tokens"] = usage["prompt_tokens"] + usage["completion_tokens"]
+        return PlannerModelResponse(
+            content=content or "",
+            provider="ollama",
+            model=data.get("model", self.model),
+            tool_calls=_extract_tool_calls(message),
+            usage=usage or None,
+            finish_reason=data.get("done_reason"),
+            raw_response=response.text,
+        )
+
+    def generate_messages(
+        self, *, messages: list[dict[str, Any]], max_tokens: int | None = None,
+        thinking: bool | None = None, tools: list[dict[str, Any]] | None = None,
+    ) -> PlannerModelResponse:
+        wire_messages = []
+        for message in messages:
+            item = dict(message)
+            item.pop("tool_call_id", None)
+            if item.get("role") == "assistant" and "tool_calls" in item:
+                item["tool_calls"] = [
+                    {
+                        "function": {
+                            "name": call["function"]["name"],
+                            "arguments": json.loads(call["function"]["arguments"])
+                            if isinstance(call["function"]["arguments"], str)
+                            else call["function"]["arguments"],
+                        }
+                    }
+                    for call in item["tool_calls"]
+                ]
+            wire_messages.append(item)
+        return self.generate(
+            system_prompt="", user_prompt="", messages=wire_messages,
+            max_tokens=max_tokens, thinking=thinking, tools=tools,
+        )
+
+
+def build_planner_provider(
+    provider_name: str,
+    *,
+    model: str | None = None,
+    api_key: str | None = None,
+    base_url: str | None = None,
+    timeout_seconds: int | None = None,
+) -> PlannerProvider:
+    """provider 이름에 맞는 `PlannerProvider`를 만든다.
+
+    지원하지 않는 provider 값이 들어오면 조용히 fallback하지 않고 명확한
+    `ValueError`를 낸다.
+    """
+    normalized = (provider_name or "").strip().lower()
+
+    if normalized == "deepseek":
+        if not api_key:
+            raise ValueError("deepseek provider에는 api_key가 필요합니다.")
+        kwargs: dict[str, Any] = {"api_key": api_key, "model": model}
+        if timeout_seconds is not None:
+            kwargs["timeout_seconds"] = timeout_seconds
+        return DeepSeekProvider(**kwargs)
+
+    if normalized == "openai":
+        kwargs = {"api_key": api_key, "model": model, "base_url": base_url}
+        if timeout_seconds is not None:
+            kwargs["timeout_seconds"] = timeout_seconds
+        return OpenAIProvider(**kwargs)
+
+    if normalized == "ollama":
+        kwargs = {"model": model, "base_url": base_url}
+        if timeout_seconds is not None:
+            kwargs["timeout_seconds"] = timeout_seconds
+        return OllamaProvider(**kwargs)
+
+    raise ValueError(
+        f"알 수 없는 planner provider입니다: {provider_name!r} "
+        f"(지원되는 provider: {SUPPORTED_PROVIDERS})"
+    )
