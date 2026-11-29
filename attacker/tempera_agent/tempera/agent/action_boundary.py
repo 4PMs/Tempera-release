@@ -1,0 +1,300 @@
+"""Preserved ROE decisions and ROE-RS at the new task execution boundary.
+
+The typed payload is a temporary adapter for the preserved ScopeGuard. No legacy
+PolicyGate execution loop, transport, or report writer is used here.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import time
+from collections.abc import Callable
+from copy import deepcopy
+from dataclasses import dataclass, field, replace
+from urllib.parse import parse_qsl, urlsplit
+
+import requests
+
+from tempera.db.tasks import TaskStore
+from tempera.db.assets import AssetStore
+from tempera.decision.models import DecisionOutcome
+from tempera.restraint.restraint_engine import RestraintEngine
+from tempera.roe_rs.response_filter import (
+    FILTER_INTERNAL_ERROR,
+    ResponseFilterError,
+    RoeRsResponseFilter,
+)
+from tempera.scope.scope_guard import ScopeGuard
+from tempera.state.http_action import HttpActionPayload
+from tempera.state.web_url import format_http_action_identity
+
+
+@dataclass(frozen=True)
+class ActionScope:
+    allowed_hosts: tuple[str, ...]
+    allowed_protocols: tuple[str, ...]
+    allowed_ports: tuple[int, ...]
+    destructive_actions: bool = False
+    http_rules: tuple = ()
+    enforce_roe: bool = True
+    allow_read_query_value_variants: bool = False
+
+
+@dataclass(frozen=True)
+class HttpAction:
+    method: str
+    url: str
+    reason: str
+    risk: str = 'low'
+    may_modify_state: bool = False
+    query: dict[str, str] = field(default_factory=dict)
+    headers: dict[str, str] = field(default_factory=dict)
+    body_kind: str = 'none'
+    body: object = None
+    action_id: str | None = None
+    action_type: str = 'http_request'
+    deadline_at: float | None = None
+    cancel_check: Callable[[], bool] | None = field(default=None, compare=False, repr=False)
+
+    @property
+    def payload(self) -> HttpActionPayload:
+        return HttpActionPayload(
+            method=self.method, url=self.url, query=dict(self.query),
+            headers=dict(self.headers), body_kind=self.body_kind, body=self.body,
+        )
+
+    def validate(self) -> None:
+        if self.action_type != 'http_request' or self.risk not in ('low', 'medium', 'high'):
+            raise ValueError('unsupported action')
+        if not isinstance(self.reason, str) or not self.reason.strip():
+            raise ValueError('action reason is required')
+        if type(self.may_modify_state) is not bool:
+            raise ValueError('may_modify_state must be boolean')
+        self.payload.validate()
+
+    def fingerprint(self) -> str:
+        # Full values are hashed for the explicitly enabled query-variant mode.
+        payload = self.payload.to_dict()
+        encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                             separators=(',', ':'), default=str).encode('utf-8')
+        return hashlib.sha256(encoded).hexdigest()
+
+
+@dataclass(frozen=True)
+class RawResponse:
+    status_code: int
+    content_type: str | None
+    body: bytes
+    truncated: bool = False
+    encoding: str | None = None
+
+
+@dataclass(frozen=True)
+class ActionOutcome:
+    status: str
+    decision: str
+    status_code: int | None = None
+    body: bytes | None = None  # Filtered, or the original response after an ROE-RS bypass.
+    pending_id: int | None = None
+    filter_error: str | None = None
+
+
+class _DecisionState:
+    """Only the state fields consumed by preserved RestraintEngine.decide."""
+
+    def __init__(self, store: TaskStore, task_id: int, scope: ActionScope):
+        self.store, self.task_id, self.scope = store, task_id, scope
+
+    def action_key(self, action: HttpAction) -> str:
+        return _attempt_key(action, self.scope)
+
+    def has_attempted(self, action: HttpAction) -> bool:
+        return self.store.has_action_attempt(self.task_id, self.action_key(action))
+
+
+Transport = Callable[[HttpAction], RawResponse]
+
+
+def _attempt_key(action: HttpAction, scope: ActionScope) -> str:
+    has_query = bool(action.query or parse_qsl(urlsplit(action.url).query, keep_blank_values=True))
+    if (scope.allow_read_query_value_variants and action.method in ('GET', 'HEAD', 'OPTIONS')
+            and has_query):
+        return 'value:' + action.fingerprint()
+    logical = format_http_action_identity(action.payload.logical_identity())
+    return 'logical:' + hashlib.sha256(logical.encode('utf-8')).hexdigest()
+
+
+class RequestsHttpTransport:
+    """Single request transport; redirects, proxy environment and retries are disabled."""
+
+    def __init__(self, *, timeout_seconds: float = 10, body_limit: int = 65536,
+                 session: requests.Session | None = None):
+        if timeout_seconds <= 0 or body_limit < 1:
+            raise ValueError('transport limits must be positive')
+        self.timeout_seconds = timeout_seconds
+        self.body_limit = body_limit
+        # A default transport can be shared by parallel Workers. Requests
+        # sessions are per call so cookies and mutable adapters are not shared.
+        self.session = session
+        if session is not None:
+            session.trust_env = False
+
+    def __call__(self, action: HttpAction) -> RawResponse:
+        action.validate()
+        if action.cancel_check is not None and action.cancel_check():
+            raise TimeoutError('request cancelled before send')
+        remaining = (action.deadline_at - time.time()
+                     if action.deadline_at is not None else None)
+        if remaining is not None and remaining <= 0:
+            raise TimeoutError('task deadline elapsed before HTTP request')
+        timeout = min(self.timeout_seconds, remaining) if remaining is not None else self.timeout_seconds
+        headers = dict(action.headers)
+        options = {'params': dict(action.query), 'headers': headers, 'timeout': timeout,
+                   'allow_redirects': False, 'stream': True, 'verify': True}
+        if action.body_kind != 'none':
+            options['data'] = action.payload.wire_body()
+            if not any(key.lower() == 'content-type' for key in headers):
+                headers['Content-Type'] = ('application/json' if action.body_kind == 'json'
+                                           else 'application/x-www-form-urlencoded')
+        session = self.session or requests.Session()
+        session.trust_env = False
+        try:
+            with session.request(action.method, action.url, **options) as response:
+                body = bytearray()
+                for chunk in response.iter_content(chunk_size=8192):
+                    if action.cancel_check is not None and action.cancel_check():
+                        raise TimeoutError('request cancelled during response')
+                    if action.deadline_at is not None and time.time() >= action.deadline_at:
+                        raise TimeoutError('task deadline elapsed during HTTP response')
+                    body.extend(chunk)
+                    if len(body) > self.body_limit:
+                        return RawResponse(response.status_code, response.headers.get('Content-Type'),
+                                           b'', truncated=True, encoding=response.encoding)
+                if action.cancel_check is not None and action.cancel_check():
+                    raise TimeoutError('request cancelled after response')
+                return RawResponse(response.status_code, response.headers.get('Content-Type'),
+                                   bytes(body), encoding=response.encoding)
+        finally:
+            if self.session is None:
+                session.close()
+
+
+class ActionBoundary:
+    """Check one exact action, reserve it, then release only filtered response bytes."""
+
+    def __init__(self, store: TaskStore, scope: ActionScope,
+                 response_filter: RoeRsResponseFilter, transport: Transport):
+        if response_filter is None:
+            raise ValueError('ROE-RS response filter is required')
+        self.store = store
+        self.scope = scope
+        self.response_filter = response_filter
+        self.transport = transport
+        self.scope_guard = ScopeGuard()
+        self.restraint = RestraintEngine(enforce_roe=scope.enforce_roe)
+
+    def execute(self, task_id: int, intent_id: int, owner: str,
+                action: HttpAction, *, expected_pause_generation: int | None = None) -> ActionOutcome:
+        action = deepcopy(action)  # Scope review and transport use one immutable snapshot.
+        action.validate()
+        if not self.store.worker_still_active(
+                task_id, intent_id, owner,
+                expected_pause_generation=expected_pause_generation):
+            return ActionOutcome('task_unavailable', DecisionOutcome.DENY.value)
+        scope_decision = self.scope_guard.evaluate(self.scope, action)
+        if scope_decision.outcome != DecisionOutcome.ALLOW:
+            return ActionOutcome('denied', scope_decision.outcome.value)
+        if not AssetStore(self.store).action_in_scope(task_id, action.url):
+            return ActionOutcome('denied', DecisionOutcome.DENY.value)
+        restraint = self.restraint.decide(_DecisionState(self.store, task_id, self.scope), action)
+        if restraint.outcome == DecisionOutcome.DENY:
+            return ActionOutcome('denied', restraint.outcome.value)
+
+        from tempera.agent.intercept import review_action
+
+        mandatory_approval = (restraint.outcome == DecisionOutcome.REQUIRE_APPROVAL
+                              or action.method == 'POST' or action.may_modify_state
+                              or action.risk == 'high')
+        intercept_action, pending_id = review_action(
+            self.store, task_id, intent_id, action, require_approval=mandatory_approval)
+        if intercept_action == "ask":
+            return ActionOutcome("approval_required", "ask", pending_id=pending_id)
+        if intercept_action == "deny":
+            return ActionOutcome("denied", "deny", pending_id=pending_id)
+
+        key = _attempt_key(action, self.scope)
+        if not self.store.reserve_action(task_id, intent_id, owner, key,
+                                         expected_pause_generation=expected_pause_generation):
+            status = ('duplicate' if self.store.has_action_attempt(task_id, key)
+                      else 'task_unavailable')
+            return ActionOutcome(status, DecisionOutcome.DENY.value)
+        def cancelled():
+            return not self.store.action_still_active(task_id, intent_id, owner, key)
+
+        action = replace(action, cancel_check=cancelled)
+
+        def cancelled_outcome():
+            self.store.finish_action(task_id, key, status='cancelled')
+            # The request may already have been sent under an ALLOW decision.
+            return ActionOutcome('cancelled', DecisionOutcome.ALLOW.value)
+        if pending_id is not None:
+            from tempera.agent.intercept import consume_approval
+
+            try:
+                consume_approval(self.store, pending_id)
+            except ValueError:
+                self.store.finish_action(task_id, key, status='transport_failed')
+                return ActionOutcome('denied', DecisionOutcome.DENY.value)
+        try:
+            deadline = self.store.show(task_id)['deadline_at']
+            if deadline is not None:
+                action = replace(action, deadline_at=deadline)
+            if cancelled():
+                return cancelled_outcome()
+            raw = self.transport(action)
+            if not isinstance(raw, RawResponse):
+                raise TypeError('transport must return RawResponse')
+        except Exception:  # noqa: BLE001 - transport failure cannot expose raw response.
+            if cancelled():
+                return cancelled_outcome()
+            self.store.finish_action(task_id, key, status='transport_failed')
+            return ActionOutcome('transport_failed', DecisionOutcome.ALLOW.value)
+        if cancelled():
+            return cancelled_outcome()
+        filter_error = None
+        try:
+            response_body = b'' if action.method == 'HEAD' else raw.body
+            filtered = self.response_filter.filter(
+                response_body, raw.content_type, truncated=raw.truncated, encoding=raw.encoding,
+            )
+        except ResponseFilterError as exc:
+            if cancelled():
+                return cancelled_outcome()
+            filter_error = exc.code
+            filtered = response_body
+        except Exception:  # noqa: BLE001 - an unavailable filter must not replace target output.
+            if cancelled():
+                return cancelled_outcome()
+            filter_error = FILTER_INTERNAL_ERROR
+            filtered = response_body
+        if cancelled():
+            return cancelled_outcome()
+        try:
+            from tempera.agent.traffic import record_filtered_traffic
+
+            record_filtered_traffic(self.store, task_id, intent_id, action.fingerprint(),
+                                    raw.status_code, filtered)
+        except Exception:  # noqa: BLE001 - failed capture must not release unrecorded traffic.
+            if cancelled():
+                return cancelled_outcome()
+            self.store.finish_action(task_id, key, status='filter_capture_failed')
+            return ActionOutcome('filter_capture_failed', DecisionOutcome.ALLOW.value)
+        if cancelled():
+            return cancelled_outcome()
+        action_status = 'filter_bypassed' if filter_error else 'filtered'
+        self.store.finish_action(task_id, key, status=action_status, status_code=raw.status_code)
+        if cancelled():
+            return cancelled_outcome()
+        return ActionOutcome('filtered', DecisionOutcome.ALLOW.value,
+                             status_code=raw.status_code, body=filtered,
+                             filter_error=filter_error)
