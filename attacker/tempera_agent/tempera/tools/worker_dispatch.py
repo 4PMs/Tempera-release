@@ -1,0 +1,135 @@
+"""Worker가 허용된 진단 도구를 실행하고 evidence를 남기는 연결 계층."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from tempera.agent.action_boundary import ActionBoundary, ActionOutcome, HttpAction
+from tempera.db.tasks import TaskStore
+from tempera.evidence.store import EvidenceStore
+from tempera.tools.diagnostic_artifact import DiagnosticArtifactReader, DiagnosticArtifactStore
+from tempera.tools.registry import get_tool_capability
+
+
+class WorkerToolDispatchError(ValueError):
+    """Worker 도구 호출을 거절할 때 사용하는 한국어 오류."""
+
+
+@dataclass(frozen=True)
+class WorkerToolResult:
+    tool: str
+    status: str
+    evidence_sha256: str | None = None
+    status_code: int | None = None
+    detail: str | None = None
+    artifact: dict[str, Any] | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "tool": self.tool,
+            "status": self.status,
+            "evidence_sha256": self.evidence_sha256,
+            "status_code": self.status_code,
+            "detail": self.detail,
+            "artifact": self.artifact,
+        }
+
+
+class WorkerToolDispatcher:
+    """허용된 read-only 도구만 ActionBoundary를 거쳐 실행한다."""
+
+    def __init__(self, store: TaskStore, boundary: ActionBoundary,
+                 evidence: EvidenceStore, task_id: int,
+                 artifact_reader: DiagnosticArtifactReader | None = None,
+                 artifact_store: DiagnosticArtifactStore | None = None):
+        self.store = store
+        self.boundary = boundary
+        self.evidence = evidence
+        self.task_id = task_id
+        self.artifact_reader = artifact_reader
+        self.artifact_store = artifact_store
+
+    def dispatch(self, tool_name: str, intent: dict[str, Any], *, url: str | None = None,
+                 purpose: str = "", method: str = "GET", name: str | None = None,
+                 offset: int = 0) -> WorkerToolResult:
+        capability = get_tool_capability(tool_name)
+        if capability is None:
+            raise WorkerToolDispatchError("등록되지 않은 Worker 도구입니다")
+        if not capability.allowed_by_default:
+            raise WorkerToolDispatchError("기본 허용되지 않은 Worker 도구입니다")
+        if not isinstance(intent, dict):
+            raise WorkerToolDispatchError("Worker intent 정보가 올바르지 않습니다")
+        try:
+            intent_id = intent["id"]
+            owner = intent["owner"]
+            pause_generation = intent["pause_generation"]
+        except KeyError as exc:
+            raise WorkerToolDispatchError("Worker intent 정보가 올바르지 않습니다") from exc
+        if not self.store.worker_still_active(
+                self.task_id, intent_id, owner,
+                expected_pause_generation=pause_generation):
+            return WorkerToolResult(tool=tool_name, status="stopped")
+        if tool_name == "diagnostic_read_artifact":
+            if self.artifact_reader is None:
+                raise WorkerToolDispatchError("진단 아티팩트 읽기가 연결되지 않았습니다")
+            try:
+                page = self.artifact_reader.read(name or "", offset=offset)
+            except ValueError as exc:
+                raise WorkerToolDispatchError(str(exc)) from exc
+            if not self.store.worker_still_active(
+                    self.task_id, intent_id, owner,
+                    expected_pause_generation=pause_generation):
+                return WorkerToolResult(tool=tool_name, status="stopped")
+            digest = self.evidence.put_response(
+                ActionOutcome("filtered", "allow", body=page.content),
+            )
+            return WorkerToolResult(
+                tool=tool_name,
+                status="observed",
+                evidence_sha256=digest,
+                artifact={
+                    "name": page.name,
+                    "sha256": page.sha256,
+                    "size": page.size,
+                    "offset": page.offset,
+                    "next_offset": page.next_offset,
+                    "has_more": page.has_more,
+                    "content_truncated": page.content_truncated,
+                    "untrusted_target_data": page.untrusted_target_data,
+                },
+            )
+        if tool_name != "scoped_http_get":
+            raise WorkerToolDispatchError("현재 Worker는 진단 HTTP와 아티팩트 읽기 도구만 실행할 수 있습니다")
+        if not isinstance(url, str) or not url.strip():
+            raise WorkerToolDispatchError("진단 URL을 입력해야 합니다")
+
+        outcome = self.boundary.execute(
+            self.task_id, intent_id, owner,
+            HttpAction(method, url, purpose),
+            expected_pause_generation=pause_generation,
+        )
+        if outcome.status != "filtered":
+            return WorkerToolResult(
+                tool=tool_name,
+                status=outcome.status,
+                status_code=outcome.status_code,
+                detail="응답이 evidence로 저장되지 않았습니다",
+            )
+        if not self.store.worker_still_active(
+                self.task_id, intent_id, owner,
+                expected_pause_generation=pause_generation):
+            return WorkerToolResult(tool=tool_name, status="stopped")
+        digest = self.evidence.put_response(outcome)
+        artifact_ref = None
+        if self.artifact_store is not None:
+            artifact_ref = self.artifact_store.register(
+                f"diagnostic-{intent_id}.json", outcome.body or b"",
+            )
+        return WorkerToolResult(
+            tool=tool_name,
+            status=outcome.status,
+            evidence_sha256=digest,
+            status_code=outcome.status_code,
+            detail=outcome.filter_error,
+            artifact=artifact_ref,
+        )

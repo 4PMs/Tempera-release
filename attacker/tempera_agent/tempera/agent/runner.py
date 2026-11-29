@@ -1,0 +1,449 @@
+"""Run a scoped HTTP assessment through the ported ARTEX task core.
+
+The initial read is a bounded Worker action. A general assessment goal stays
+open until a Planner can cite evidence that actually proves it.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import sqlite3
+from collections import Counter
+from contextlib import closing
+from hashlib import sha256
+from ipaddress import ip_address
+from math import isfinite
+from pathlib import Path
+from urllib.parse import urlsplit
+from uuid import uuid4
+
+from dotenv import load_dotenv
+
+from tempera.agent.action_boundary import (
+    ActionBoundary,
+    ActionScope,
+    RequestsHttpTransport,
+)
+from tempera.agent.config import (
+    goal_constraints,
+    goal_expected_http_status,
+    http_scope_options,
+    review_planner_response_enabled,
+)
+from tempera.agent.constraints import PlannerResponseReviewer, WorkerConstraintReviewer
+from tempera.agent.coordination import (
+    TaskCoordinator,
+    WorkerContext,
+    WorkerResult,
+)
+from tempera.agent.planner import (
+    INITIAL_HTTP_OBSERVATION,
+    PLANNER_POLICY_AUDIT,
+    AssessmentPlanner,
+    AssessmentPlannerError,
+    http_get_intent,
+    parse_artifact_read_intent,
+    parse_http_read_intent,
+)
+from tempera.agent.provider import build_planner_provider
+from tempera.db.assets import AssetStore
+from tempera.db.tasks import TaskStore
+from tempera.evidence.finding_recorder import FindingRecorder
+from tempera.evidence.store import EvidenceStore
+from tempera.report.report import publish
+from tempera.roe_rs.response_filter import RoeRsResponseFilter, build_response_filter
+from tempera.tools.diagnostic_artifact import (
+    DiagnosticArtifactReader,
+    DiagnosticArtifactStore,
+)
+from tempera.tools.worker_dispatch import WorkerToolDispatcher
+
+_DATABASE = "tasks.sqlite3"
+
+
+def _replace_text(path: Path, content: str) -> None:
+    staged = path.with_suffix(path.suffix + ".tmp")
+    staged.write_text(content, encoding="utf-8")
+    staged.replace(path)
+
+
+def _artifact_ref(run_dir: Path, name: str) -> dict[str, object]:
+    path = run_dir / name
+    data = path.read_bytes()
+    return {
+        "name": name,
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "size": len(data),
+    }
+
+
+def _persist_run_artifacts(run_dir: Path, result: dict) -> list[dict[str, object]]:
+    """실행 메타데이터에 검증 가능한 결과 아티팩트 목록을 기록한다."""
+    worker_result = {
+        "status": result["status"],
+        "task_id": result["task_id"],
+        "goal_met": result["goal_met"],
+        "error": result["error"],
+        "actions": result["actions"],
+        "facts": result["facts"],
+        "findings": result["findings"],
+        "open_goals": result["open_goals"],
+    }
+    if "error_code" in result:
+        worker_result["error_code"] = result["error_code"]
+    if "intent_counts" in result:
+        worker_result["intent_counts"] = result["intent_counts"]
+    worker_path = run_dir / "worker-results.json"
+    worker_path.write_text(
+        json.dumps(worker_result, ensure_ascii=False, indent=2), encoding="utf-8",
+    )
+    worker_ref = _artifact_ref(run_dir, "worker-results.json")
+    result["artifacts"] = [worker_ref]
+    (run_dir / "report.json").write_text(
+        json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8",
+    )
+    refs = [worker_ref, _artifact_ref(run_dir, "report.json")]
+    metadata_path = run_dir / "run.json"
+    try:
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ValueError("진단 실행 manifest를 읽을 수 없습니다") from exc
+    if not isinstance(metadata, dict):
+        raise ValueError("진단 실행 manifest 형식이 올바르지 않습니다")
+    existing = metadata.get("artifacts", [])
+    if not isinstance(existing, list):
+        raise ValueError("진단 실행 아티팩트 목록이 올바르지 않습니다")
+    final_names = {str(ref["name"]) for ref in refs}
+    metadata["artifacts"] = [item for item in existing
+                              if not isinstance(item, dict)
+                              or item.get("name") not in final_names] + refs
+    _replace_text(metadata_path, json.dumps(metadata, ensure_ascii=False, indent=2))
+    reader = DiagnosticArtifactReader(run_dir)
+    for ref in refs:
+        reader.read(str(ref["name"]))
+    return refs
+class _MetadataOnlyFilter:
+    """Default boundary when no ROE-RS model is configured: discard body bytes."""
+
+    def filter(self, body: bytes, content_type: str | None, *, truncated: bool,
+               encoding: str | None = None) -> bytes:
+        return b""
+
+
+def run_http_status_check(config_path: Path, config: dict, summary: dict, *,
+                          resume_dir: Path | None = None) -> dict:
+    """Resume an interrupted, explicitly configured read-only status check."""
+    root = Path(config["runtime"].get("artifact_dir") or ".run_results").resolve()
+    checkpoint_dir = root / ".http-status"
+    checkpoint_dir.mkdir(parents=True, exist_ok=True)
+    config_key = sha256(os.fsencode(os.path.normcase(config_path.resolve())))
+    config_key.update(sha256(config_path.read_bytes()).digest())
+    checkpoint = checkpoint_dir / f"{config_key.hexdigest()}.json"
+    lock_path = checkpoint.with_suffix(".sqlite3")
+
+    # This separate lock leaves task writes available and is released by the OS
+    # even when the CLI is terminated mid-request.
+    with closing(sqlite3.connect(lock_path, timeout=0)) as lock:
+        try:
+            lock.execute("BEGIN IMMEDIATE")
+        except sqlite3.OperationalError as exc:
+            if exc.sqlite_errorcode != sqlite3.SQLITE_BUSY:
+                raise
+            raise ValueError("this HTTP status check is already running") from None
+
+        interrupted = None
+        if checkpoint.exists():
+            run_id = checkpoint.read_text(encoding="utf-8")
+            if len(run_id) != 32 or any(char not in "0123456789abcdef" for char in run_id):
+                raise ValueError("invalid HTTP status checkpoint")
+            interrupted = root / "runs" / run_id
+        if resume_dir is not None and resume_dir.resolve() != interrupted:
+            return run_assessment(config_path, config, summary, resume_dir=resume_dir)
+        result = run_assessment(config_path, config, summary, resume_dir=interrupted,
+                                http_status_checkpoint=checkpoint)
+        checkpoint.unlink(missing_ok=True)
+        return result
+
+
+def run_assessment(config_path: Path, config: dict, summary: dict, *,
+                   transport=None, response_filter=None, model_provider=None,
+                   resume_dir: Path | None = None,
+                   http_status_checkpoint: Path | None = None) -> dict:
+    """Execute a new task and persist its graph, actions and filtered evidence."""
+    if isinstance(summary["target"], dict):
+        raise TypeError("HTTP assessment requires a URL target")
+    constraints = goal_constraints(config)
+    http_rules, query_variants = http_scope_options(config)
+    planner_mode = summary.get("planner", "state_based")
+    expected_http_status = goal_expected_http_status(config, planner_mode)
+    if http_status_checkpoint is not None and (
+        expected_http_status is None or summary.get("execution_profile") != "read_only_first"
+        or summary["scope"]["destructive_actions"] or model_provider is not None
+    ):
+        raise ValueError("automatic recovery requires a read-only HTTP status check")
+    if constraints and planner_mode != "llm":
+        raise ValueError("goal.constraints require an LLM planner")
+    goals = config.get("goal", {}).get("goals", [])
+    if (not isinstance(goals, list) or any(
+            not isinstance(goal, str) or not goal.strip() for goal in goals
+    ) or len(set(goals)) != len(goals)):
+        raise ValueError("goal.goals must be a list of distinct nonempty strings")
+    runtime = config["runtime"]
+    worker_count = runtime.get("worker_count", 1)
+    if type(worker_count) is not int or worker_count < 1:
+        raise ValueError("runtime.worker_count must be an integer >= 1")
+    coalesce = runtime.get("planner_coalesce_seconds", 0.0)
+    if (type(coalesce) not in (int, float) or not isfinite(coalesce)
+            or not 0 <= coalesce <= 1):
+        raise ValueError("runtime.planner_coalesce_seconds must be between 0 and 1")
+    heartbeat = runtime.get("planner_heartbeat_seconds", 0.0)
+    if (type(heartbeat) not in (int, float) or not isfinite(heartbeat)
+            or heartbeat < 0):
+        raise ValueError("Planner heartbeat 간격은 0 이상 유한한 숫자여야 합니다")
+    resident = runtime.get("resident_planner", False)
+    if type(resident) is not bool:
+        raise ValueError("runtime.resident_planner는 참 또는 거짓이어야 합니다")
+    if resident and heartbeat <= 0:
+        raise ValueError("상주 Planner에는 양수 heartbeat 간격이 필요합니다")
+    root = Path(runtime.get("artifact_dir") or ".run_results")
+    scope_fields = summary["scope"]
+    scope = ActionScope(
+        allowed_hosts=tuple(scope_fields["hosts"]),
+        allowed_protocols=tuple(scope_fields["protocols"]),
+        allowed_ports=tuple(scope_fields["ports"]),
+        destructive_actions=scope_fields["destructive_actions"],
+        http_rules=http_rules,
+        allow_read_query_value_variants=query_variants,
+    )
+    if response_filter is None:
+        response_filter = build_response_filter(
+            config.get("roe_rs"), base_dir=config_path.resolve().parent,
+        ) or _MetadataOnlyFilter()
+    review_response = review_planner_response_enabled(config)
+    if review_response and (planner_mode != "llm" or not isinstance(response_filter, RoeRsResponseFilter)):
+        raise ValueError("policy.review_planner_response requires an LLM planner and enabled roe_rs")
+    if transport is None:
+        transport = RequestsHttpTransport(
+            timeout_seconds=float(runtime.get("request_timeout_seconds", 10)),
+        )
+    if planner_mode == "llm" and model_provider is None:
+        load_dotenv()
+        model_provider = build_planner_provider(
+            summary["provider"], model=summary["model"],
+            api_key={
+                "deepseek": os.environ.get("DEEPSEEK_API_KEY"),
+                "openai": os.environ.get("OPENAI_API_KEY"),
+            }.get(summary["provider"]),
+            base_url=config.get("planner", {}).get("base_url"),
+        )
+    response_policy = (
+        PlannerResponseReviewer(model_provider, response_filter.roe_text) if review_response else None
+    )
+    if resume_dir is None:
+        run_dir = root / "runs" / uuid4().hex
+        run_dir.mkdir(parents=True, exist_ok=False)
+        store = TaskStore(run_dir / _DATABASE)
+        task_id = store.create(
+            summary.get("task_description") or f"HTTP assessment of {summary['target']}",
+            summary["goal"],
+            timeout_seconds=int(runtime.get("max_run_seconds", 0)),
+        )
+        store.admit(task_id, ready=True)
+        store.bootstrap(task_id, goals=goals, constraints=constraints)
+        metadata = {
+            "config_path": str(config_path.resolve()),
+            "config_sha256": sha256(config_path.read_bytes()).hexdigest()
+            if config_path.is_file() else None,
+            "task_id": task_id,
+        }
+        if summary.get("template_id") is not None:
+            metadata["template_snapshot"] = {
+                "id": summary["template_id"],
+                "description": summary["task_description"],
+                "goal": summary["goal"],
+            }
+        _replace_text(run_dir / "run.json", json.dumps(metadata, indent=2))
+        if http_status_checkpoint is not None:
+            _replace_text(http_status_checkpoint, run_dir.name)
+    else:
+        run_dir = Path(resume_dir)
+        metadata = load_assessment_config_ref(run_dir)
+        if (config_path.resolve() != Path(metadata["config_path"])
+                or not config_path.is_file()
+                or sha256(config_path.read_bytes()).hexdigest() != metadata["config_sha256"]):
+            raise ValueError("assessment config changed; refusing to resume")
+        store = TaskStore(run_dir / _DATABASE)
+        task_id = metadata["task_id"]
+        if http_status_checkpoint is not None:
+            store.recover_http_observation(
+                task_id, http_get_intent(summary["target"], INITIAL_HTTP_OBSERVATION),
+            )
+        else:
+            store.recover_running(task_id)
+    assets = AssetStore(store)
+    target_asset = assets.upsert("endpoint", summary["target"])
+    assets.link(task_id, target_asset, summary="Configured assessment target")
+    target_host = urlsplit(summary["target"]).hostname or ""
+    try:
+        target_ip = str(ip_address(target_host))
+    except ValueError:
+        target_ip = ""
+    assets.add_auto_scope(
+        task_id, "endpoint", raw_url=summary["target"], ip=target_ip,
+    )
+    boundary = ActionBoundary(store, scope, response_filter, transport)
+    evidence = EvidenceStore(run_dir / "evidence", store)
+    dispatcher = WorkerToolDispatcher(
+        store, boundary, evidence, task_id,
+        artifact_reader=DiagnosticArtifactReader(run_dir),
+        artifact_store=DiagnosticArtifactStore(run_dir),
+    )
+
+    planner = AssessmentPlanner(summary["target"], scope, evidence, model_provider,
+                                artifact_directory=run_dir, expected_http_status=expected_http_status,
+                                response_policy=response_policy)
+    constraint_reviewer = WorkerConstraintReviewer(model_provider)
+
+    def work(state: dict, intent: dict,
+             context: WorkerContext | None = None) -> WorkerResult:
+        if context is not None and context.is_cancelled():
+            return WorkerResult(state="stopped")
+        if not constraint_reviewer.allows(state, intent):
+            return WorkerResult(state="blocked")
+        try:
+            try:
+                method, url, purpose = parse_http_read_intent(intent["text"])
+            except ValueError:
+                name, offset = parse_artifact_read_intent(intent["text"])
+                tool_result = dispatcher.dispatch(
+                    "diagnostic_read_artifact", intent, name=name, offset=offset,
+                )
+            else:
+                tool_result = dispatcher.dispatch(
+                    "scoped_http_get", intent, url=url, purpose=purpose, method=method,
+                )
+        except ValueError:
+            return WorkerResult(state="blocked")
+        if context is not None and context.is_cancelled():
+            return WorkerResult(state="stopped")
+        if tool_result.status == "cancelled":
+            return WorkerResult(state="stopped")
+        if (tool_result.tool == "scoped_http_get" and
+                tool_result.status != "filtered"):
+            return WorkerResult(state="blocked", facts=(
+                f"Initial HTTP read could not be used: {tool_result.status}",
+            ))
+        if tool_result.tool == "diagnostic_read_artifact":
+            return WorkerResult(facts=(
+                f"Artifact {tool_result.artifact['name']} page "
+                f"offset={tool_result.artifact['offset']} "
+                f"sha256={tool_result.evidence_sha256}",
+            ))
+        body_kind = "raw bypass body" if tool_result.detail else "filtered body"
+        bypass = (f"; ROE-RS bypassed={tool_result.detail}"
+                  if tool_result.detail else "")
+        return WorkerResult(facts=(
+            f"{method} {url} returned HTTP {tool_result.status_code}; "
+            f"{body_kind} sha256={tool_result.evidence_sha256}{bypass}",
+        ))
+
+    failure = None
+    failure_code = None
+    try:
+        status = TaskCoordinator(
+            store, planner, work, planner_coalesce_seconds=coalesce,
+            planner_heartbeat_seconds=heartbeat,
+            finding_recorder=FindingRecorder(evidence),
+        ).run(
+            task_id, max_steps=summary["max_steps"], worker_count=worker_count,
+            resident=resident,
+        )
+    except ValueError as exc:
+        failure = str(exc)
+        if isinstance(exc, AssessmentPlannerError):
+            failure_code = exc.code
+        store.set_terminal(task_id, "failed")
+        status = "failed"
+    state = store.show(task_id)
+    intents = {intent["id"]: intent for intent in state["intents"]}
+    for action in state["actions"]:
+        if action["status"] not in ("filtered", "filter_bypassed"):
+            continue
+        _, url, _ = parse_http_read_intent(intents[action["intent_id"]]["text"])
+        asset_id = assets.upsert("endpoint", url)
+        summary_text = ("ROE-RS bypassed HTTP observation"
+                        if action["status"] == "filter_bypassed"
+                        else "Filtered HTTP observation")
+        assets.link(task_id, asset_id, source="worker", summary=summary_text)
+        for edge in state["edges"]:
+            if edge["source"] == action["intent_id"] and edge["relation"] == "yields":
+                assets.anchor(task_id, edge["target"], asset_id)
+    for intent in state["intents"]:
+        try:
+            parse_artifact_read_intent(intent["text"])
+        except ValueError:
+            continue
+        for edge in state["edges"]:
+            if edge["source"] == intent["id"] and edge["relation"] == "yields":
+                assets.anchor(task_id, edge["target"], target_asset)
+    result = {
+        "engine": "tempera.agent",
+        "task_id": task_id,
+        "status": status,
+        "worker_count": worker_count,
+        "error": failure,
+        "goal_met": bool(state["goals"]) and all(
+            goal["state"] == "met" for goal in state["goals"]
+        ),
+        "run_dir": str(run_dir),
+        "report": str(publish(run_dir, task_id)),
+        "state": str(run_dir / "report.json"),
+        "actions": state["actions"],
+        "assets": assets.task_assets(task_id),
+        "facts": [fact["text"] for fact in state["facts"] if fact["state"] == "confirmed"],
+        "findings": evidence.list_findings(task_id),
+        "open_goals": [goal["text"] for goal in state["goals"] if goal["state"] == "open"],
+    }
+    if failure_code is not None:
+        result["error_code"] = failure_code
+    if (run_dir / PLANNER_POLICY_AUDIT).is_file():
+        result["planner_policy_audit"] = PLANNER_POLICY_AUDIT
+    if status == "step_limit":
+        result["intent_counts"] = dict(Counter(intent["state"] for intent in intents.values()))
+    _persist_run_artifacts(run_dir, result)
+    return result
+
+
+def show_assessment(run_dir: Path, task_id: int | None = None) -> dict:
+    directory = Path(run_dir)
+    database = directory / _DATABASE
+    if not database.is_file():
+        raise ValueError("assessment task database not found")
+    store = TaskStore(database, readonly=True)
+    if task_id is None:
+        with store._connect(write=False) as db:
+            rows = db.execute("SELECT id FROM tasks ORDER BY id").fetchall()
+        if len(rows) != 1:
+            raise ValueError("specify --assessment-task to select a task")
+        task_id = rows[0][0]
+    result = store.show(task_id)
+    result["assets"] = AssetStore(store).task_assets(task_id)
+    return result
+
+
+def load_assessment_config_ref(run_dir: Path) -> dict:
+    directory = Path(run_dir)
+    if not (directory / _DATABASE).is_file():
+        raise ValueError("assessment task database not found")
+    try:
+        metadata = json.loads((directory / "run.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise ValueError("assessment run metadata is unavailable") from None
+    if (not isinstance(metadata, dict)
+            or not isinstance(metadata.get("config_path"), str)
+            or not isinstance(metadata.get("config_sha256"), str)
+            or type(metadata.get("task_id")) is not int
+            or metadata["task_id"] < 1):
+        raise ValueError("invalid assessment run metadata")
+    return metadata
