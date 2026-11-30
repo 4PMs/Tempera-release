@@ -298,7 +298,8 @@ class LocalOrchestrator:
         if not status_path.is_file():
             raise KeyError(run_id)
         status = json.loads(status_path.read_text(encoding="utf-8"))
-        if status.get("state") != "draft":
+        state = status.get("state")
+        if state not in {"draft", "completed", "failed", "partial", "stopped", "interrupted", "cancelled", "canceled", "error", "invalid"}:
             raise ValueError("이 Run은 이미 시작되어 새 지시를 반영할 수 없습니다")
         content = content.strip()
         if not content:
@@ -309,20 +310,30 @@ class LocalOrchestrator:
         run_profile = public_config.get("run_profile", "assessment")
         language = config.get("language", "en")
         config["goal"]["description"] = _assessment_goal(content, run_profile, language)
+        config["goal"]["goals"] = [content]
+        config["continuation_instruction"] = content
         self._write(agent_config_path, config)
         public_config["initial_instruction"] = content
         self._write(root / "config.json", public_config)
         started = _now()
-        self._write(status_path, {**status, "state": "running", "updated_at": started, "execution": {"status": "running"}})
+        self._write(status_path, {**status, "state": "running", "updated_at": started, "execution": {"status": "running"}, "continuation": state != "draft"})
         initial_events = [
             {"event": "message", "agent_group": "auto", "role": "user", "content": content, "timestamp": started, "kind": "agent", "session_id": "auto"},
             {"event": "session_started", "agent_group": "auto", "role": "planner", "timestamp": started, "kind": "agent", "session_id": "auto"},
             {"event": "message", "agent_group": "auto", "role": "planner", "content": "Run을 시작했습니다. 대상과 정책을 확인하는 중입니다.", "timestamp": started, "kind": "agent", "session_id": "auto"},
         ]
         (root / "agent" / "events.jsonl").parent.mkdir(parents=True, exist_ok=True)
-        (root / "agent" / "events.jsonl").write_text("".join(json.dumps(event, ensure_ascii=False) + "\n" for event in initial_events), encoding="utf-8")
+        events_path = root / "agent" / "events.jsonl"
+        if state == "draft":
+            events_path.write_text("".join(json.dumps(event, ensure_ascii=False) + "\n" for event in initial_events), encoding="utf-8")
+        else:
+            with events_path.open("a", encoding="utf-8") as stream:
+                stream.write("".join(json.dumps(event, ensure_ascii=False) + "\n" for event in initial_events))
+        task_dirs = sorted((root / "agent" / "runs").glob("*/run.json"))
+        if state != "draft" and not task_dirs:
+            raise ValueError("이 Run의 이어서 실행할 작업 기록을 찾지 못했습니다")
         provider_key = self._load_provider_key(root)
-        self._launch(run_id, root, started_at=started, provider_key=provider_key)
+        self._launch(run_id, root, resume_dir=task_dirs[-1].parent if task_dirs else None, started_at=started, provider_key=provider_key)
         return {"run_id": run_id, "status": "running"}
 
     def _sync_live_actions(self, root: Path) -> None:

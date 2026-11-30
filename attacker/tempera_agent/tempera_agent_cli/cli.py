@@ -551,6 +551,9 @@ def _inspect_loaded(
         "resident_planner": resident,
         "execution_profile": execution_profile,
     }
+    continuation = config.get("continuation_instruction")
+    if isinstance(continuation, str) and continuation.strip():
+        summary["continuation_instruction"] = continuation.strip()
     if expected_http_status is not None:
         summary["expected_http_status"] = expected_http_status
     return summary

@@ -3,71 +3,60 @@
 (() => {
   "use strict";
 
-  const idFromPath = () => {
+  const runIdFromPath = () => {
     const match = location.pathname.match(/^\/runs\/([^/]+)\/live/);
     return match ? decodeURIComponent(match[1]) : "";
   };
 
-  const isTerminal = (value) => [
+  const terminal = (status) => [
     "completed", "failed", "partial", "stopped", "invalid", "interrupted", "cancelled", "canceled", "error",
-  ].includes(String(value || "").toLowerCase());
+  ].includes(String(status || "").toLowerCase());
 
-  const getStatus = async (runId) => {
+  const statusOf = async (runId) => {
     try {
       const response = await fetch(`/api/runs/${encodeURIComponent(runId)}`, { cache: "no-store" });
       if (!response.ok) return "";
-      const payload = await response.json();
-      return payload?.status || payload?.state || payload?.execution?.status || "";
+      const run = await response.json();
+      return run?.status || run?.state || run?.execution?.status || "";
     } catch {
       return "";
     }
   };
 
   const mount = async () => {
-    const runId = idFromPath();
+    const runId = runIdFromPath();
     if (!runId || runId.startsWith("ui-")) return;
-    if (document.querySelector("form[data-tempera-run-chat]") || document.querySelector("textarea[aria-label='에이전트에게 추가 지시']")) return;
+    if (document.querySelector("form[data-tempera-run-chat]")) return;
+    if (document.querySelector("textarea[aria-label='에이전트에게 추가 지시']")) return;
 
     const host = document.querySelector("main.run-detail-scroll") || document.querySelector("main");
-    if (!host) return;
-    if (host.dataset.temperaChatPending === runId) return;
+    if (!host || host.dataset.temperaChatPending === runId) return;
     host.dataset.temperaChatPending = runId;
-    const terminal = isTerminal(await getStatus(runId));
+    const isEnded = terminal(await statusOf(runId));
     if (document.querySelector("form[data-tempera-run-chat]")) return;
 
+    // Same structure and utility classes as LiveRunPage's existing composer.
     const form = document.createElement("form");
     form.dataset.temperaRunChat = "true";
+    form.className = "shrink-0 px-4 pb-4";
     form.setAttribute("aria-label", "Run 채팅");
     form.innerHTML = `
-      <div data-chat-shell>
+      <div class="rounded-lg border border-input bg-background transition-colors focus-within:border-ring">
         <textarea data-chat-input rows="1" maxlength="4000" aria-label="에이전트에게 추가 지시"
-          placeholder="${terminal ? "이 Run은 종료되었습니다. 새 Run에서 지시를 보내세요" : "에이전트에게 지시"}"></textarea>
-        <div data-chat-footer>
-          <span data-chat-status>${terminal ? "종료된 Run · 기록 보기" : "에이전트에게 지시"}</span>
-          <button type="submit" aria-label="지시 보내기" ${terminal ? "disabled" : ""}>↑</button>
+          placeholder="${isEnded ? "종료된 Run에 후속 지시를 보내면 이어서 실행합니다" : "에이전트에게 지시"}"
+          class="block max-h-32 min-h-11 w-full resize-none border-0 bg-transparent px-4 py-3 text-sm leading-5 text-foreground shadow-none outline-none ring-0 focus:border-0 focus:shadow-none focus:outline-none focus:ring-0 placeholder:text-muted-foreground"></textarea>
+        <div class="flex items-center gap-2 px-3 pb-2.5">
+          <span data-chat-status class="text-xs text-muted-foreground">${isEnded ? "후속 지시를 보내면 같은 Run으로 재개" : "에이전트에게 지시"}</span>
+          <button type="submit" aria-label="지시 보내기" title="지시 보내기 (Enter)"
+            class="ml-auto grid size-8 place-items-center rounded-lg border-0 bg-primary text-primary-foreground shadow-none transition-colors hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+            <svg aria-hidden="true" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+          </button>
         </div>
       </div>`;
 
-    Object.assign(form.style, {
-      position: "sticky", bottom: "0", zIndex: "5", margin: "0 16px 16px",
-      paddingTop: "8px", background: "linear-gradient(transparent, var(--background) 10px, var(--background))",
-    });
-    const shell = form.querySelector("[data-chat-shell]");
-    Object.assign(shell.style, {
-      border: "1px solid var(--input, hsl(var(--border)))", borderRadius: "10px",
-      background: "var(--background)", boxShadow: "0 2px 10px rgba(0,0,0,.06)", overflow: "hidden",
-    });
     const input = form.querySelector("[data-chat-input]");
-    Object.assign(input.style, {
-      display: "block", width: "100%", minHeight: "44px", maxHeight: "128px", resize: "vertical",
-      border: "0", outline: "0", background: "transparent", padding: "12px 16px", color: "var(--foreground)",
-      font: "inherit", boxSizing: "border-box",
-    });
-    const footer = form.querySelector("[data-chat-footer]");
-    Object.assign(footer.style, { display: "flex", alignItems: "center", gap: "8px", padding: "0 10px 10px 16px", color: "var(--muted-foreground)", fontSize: "12px" });
     const button = form.querySelector("button");
-    Object.assign(button.style, { marginLeft: "auto", width: "32px", height: "32px", border: "0", borderRadius: "8px", background: "var(--primary)", color: "var(--primary-foreground)", fontSize: "18px", cursor: "pointer" });
-
+    const status = form.querySelector("[data-chat-status]");
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       const content = input.value.trim();
@@ -75,22 +64,22 @@
       button.disabled = true;
       try {
         const response = await fetch(`/api/runs/${encodeURIComponent(runId)}/prompts`, {
-          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content }),
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ content }),
         });
         if (!response.ok) throw new Error((await response.json().catch(() => ({}))).detail || `전송 실패 (${response.status})`);
         input.value = "";
-        footer.querySelector("[data-chat-status]").textContent = "지시를 전송했습니다";
+        status.textContent = "지시를 전송했습니다";
+        window.setTimeout(() => window.location.reload(), 250);
       } catch (error) {
-        footer.querySelector("[data-chat-status]").textContent = error.message || "지시를 전송하지 못했습니다";
-      } finally {
-        if (!terminal) button.disabled = false;
+        status.textContent = error.message || "지시를 전송하지 못했습니다";
+        button.disabled = false;
       }
     });
-
     host.appendChild(form);
   };
 
-  const tick = () => void mount();
-  new MutationObserver(tick).observe(document.body, { childList: true, subtree: true });
-  tick();
+  new MutationObserver(() => void mount()).observe(document.body, { childList: true, subtree: true });
+  void mount();
 })();

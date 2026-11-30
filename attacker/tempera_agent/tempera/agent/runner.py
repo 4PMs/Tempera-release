@@ -299,12 +299,23 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                 or sha256(config_path.read_bytes()).hexdigest() != metadata["config_sha256"]):
             raise ValueError("assessment config changed; refusing to resume")
         store = TaskStore(run_dir / _DATABASE)
-        task_id = metadata["task_id"]
+        if summary.get("continuation_instruction"):
+            task_id = store.create(
+                summary.get("task_description") or f"HTTP assessment of {summary['target']}",
+                summary["goal"],
+                timeout_seconds=int(runtime.get("max_run_seconds", 0)),
+            )
+            store.admit(task_id, ready=True, limit_enabled=False)
+            store.bootstrap(task_id, goals=goals, constraints=constraints)
+            metadata["task_id"] = task_id
+            _replace_text(run_dir / "run.json", json.dumps(metadata, indent=2))
+        else:
+            task_id = metadata["task_id"]
         if http_status_checkpoint is not None:
             store.recover_http_observation(
                 task_id, http_get_intent(summary["target"], INITIAL_HTTP_OBSERVATION),
             )
-        else:
+        elif not summary.get("continuation_instruction"):
             store.recover_running(task_id)
     assets = AssetStore(store)
     target_asset = assets.upsert("endpoint", summary["target"])
