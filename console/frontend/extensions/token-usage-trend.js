@@ -1,0 +1,75 @@
+(() => {
+  const CACHE_MS = 5000;
+  let cachedRuns = null;
+  let fetchedAt = 0;
+  let rendering = false;
+
+  async function getRuns() {
+    if (cachedRuns && Date.now() - fetchedAt < CACHE_MS) return cachedRuns;
+    try {
+      const response = await fetch("/api/runs?limit=200", { credentials: "same-origin" });
+      if (!response.ok) return cachedRuns || [];
+      const payload = await response.json();
+      cachedRuns = Array.isArray(payload) ? payload : (payload.runs || payload.value || []);
+      fetchedAt = Date.now();
+      return cachedRuns;
+    } catch {
+      return cachedRuns || [];
+    }
+  }
+
+  function findTokenCard() {
+    const cards = document.querySelectorAll("[data-dashboard-kpi-row] > *, [data-dashboard-kpi-row] button");
+    return [...cards].find((card, index) => index === 4 || /token/i.test(card.textContent || ""));
+  }
+
+  function findChart(card) {
+    return [...card.querySelectorAll("div")].find((node) => {
+      const classes = String(node.className || "");
+      return classes.includes("border-dashed") && classes.includes("h-12");
+    });
+  }
+
+  function renderChart(card, runs) {
+    const chart = findChart(card);
+    if (!chart) return;
+    const points = runs
+      .map((run) => ({ run, tokens: Number(run.tokens_total), time: Date.parse(run.started_at || run.created_at || "") }))
+      .filter((item) => Number.isFinite(item.tokens) && item.tokens > 0 && Number.isFinite(item.time))
+      .sort((a, b) => a.time - b.time)
+      .slice(-14);
+    const signature = points.map(({ run, tokens }) => `${run.run_id || "run"}:${tokens}`).join("|") || "empty";
+    if (chart.dataset.tokenTrendKey === signature) return;
+    chart.className = "h-12 w-full overflow-hidden";
+    chart.dataset.tokenTrend = "true";
+    chart.dataset.tokenTrendKey = signature;
+    if (!points.length) {
+      chart.replaceChildren();
+      return;
+    }
+    const width = 280;
+    const height = 48;
+    const padding = 4;
+    const max = Math.max(...points.map(({ tokens }) => tokens), 1);
+    const x = (index) => padding + index * ((width - padding * 2) / Math.max(points.length - 1, 1));
+    const y = (value) => height - padding - (value / max) * (height - padding * 2);
+    const polyline = points.map(({ tokens }, index) => `${x(index)},${y(tokens)}`).join(" ");
+    const circles = points.map(({ tokens, time }, index) => {
+      const label = new Date(time).toLocaleString(undefined, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+      return `<circle cx="${x(index)}" cy="${y(tokens)}" r="2.5" fill="#7c3aed"><title>${label} · ${tokens.toLocaleString()} tokens</title></circle>`;
+    }).join("");
+    chart.innerHTML = `<svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" width="100%" height="48" role="img" aria-label="Token usage trend by run"><polyline points="${polyline}" fill="none" stroke="#7c3aed" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>${circles}</svg>`;
+  }
+
+  async function render() {
+    if (rendering) return;
+    const card = findTokenCard();
+    if (!card) return;
+    rendering = true;
+    try { renderChart(card, await getRuns()); } finally { rendering = false; }
+  }
+
+  render();
+  setInterval(render, 10000);
+  new MutationObserver(() => requestAnimationFrame(render)).observe(document.body, { childList: true, subtree: true });
+})();
