@@ -646,4 +646,3 @@ class LocalOrchestrator:
         if job and job["process"].poll() is None:
             job["process"].terminate()
         return {"job_id": job_id, "run_id": job_id, "status": "stopping", "execution_mode": self.mode}
-

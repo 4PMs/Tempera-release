@@ -1,5 +1,6 @@
 """Docker host for the deployed Console frontend and its local data contracts."""
 import json
+import hashlib
 import os
 import re
 import logging
@@ -8,13 +9,16 @@ import shutil
 import time
 import uuid
 import httpx
+import ipaddress
+import subprocess
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
 from cryptography.fernet import Fernet
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -94,6 +98,7 @@ with store._connect() as db:
         name TEXT PRIMARY KEY REFERENCES registered_environments(name) ON DELETE CASCADE,
         base_url TEXT NOT NULL, candidate TEXT NOT NULL)""")
     db.execute("CREATE TABLE IF NOT EXISTS product_provider (id INTEGER PRIMARY KEY, provider TEXT, model TEXT, endpoint TEXT, secret BLOB)")
+    db.execute("CREATE TABLE IF NOT EXISTS product_recon_key (provider TEXT PRIMARY KEY, secret BLOB NOT NULL, updated_at TEXT NOT NULL)")
     # Models added here persist across Runs (unlike the "이번 Run만" one-off models the Run-start form keeps in memory),
     # the way ARTEX's LLM profile pool does: added once, then just a model to pick from every time after.
     db.execute("""CREATE TABLE IF NOT EXISTS llm_providers (
@@ -196,20 +201,320 @@ def address(value, bare=False):
     return value
 
 
+RECON_DIR = STATE / "recon"
+_RECON_ENV_KEYS = {
+    "ollama": ("OLLAMA_API_KEY",),
+    "openai": ("OPENAI_API_KEY",),
+    "anthropic": ("ANTHROPIC_API_KEY",),
+    "litellm": ("LITELLM_API_KEY", "LITELLM_PROXY_API_KEY"),
+}
+
+
+def stored_recon_key(provider: str) -> str | None:
+    with store._connect() as db:
+        row = db.execute("SELECT secret FROM product_recon_key WHERE provider=?", (provider,)).fetchone()
+    return cipher.decrypt(row["secret"]).decode() if row else None
+
+
+def recon_key(provider: str) -> str | None:
+    if saved := stored_recon_key(provider):
+        return saved
+    if provider == "deepseek":
+        row, api_key = provider_credentials()
+        return api_key if row is None or row["provider"].strip().lower() == "deepseek" else None
+    return next((value for name in _RECON_ENV_KEYS.get(provider, ())
+                 if (value := os.getenv(name, "").strip())), None)
+
+
+def recon_requires_key(provider: str) -> bool:
+    if provider == "ollama":
+        base = os.getenv("OLLAMA_BASE_URL", "https://ollama.com")
+    elif provider == "litellm":
+        base = os.getenv("LITELLM_PROXY_URL") or os.getenv("LITELLM_API_BASE") or ""
+    else:
+        return True
+    return urlsplit(base).hostname not in {"localhost", "127.0.0.1", "::1"}
+
+
+def save_recon_key(provider: str, secret: str) -> None:
+    encrypted = cipher.encrypt(secret.encode())
+    with store._connect() as db:
+        db.execute("INSERT OR REPLACE INTO product_recon_key(provider,secret,updated_at) VALUES (?,?,?)",
+                   (provider, encrypted, store._now()))
+
+
+@app.get("/api/recon/key-status")
+def recon_key_status():
+    providers = ("deepseek", "ollama", "openai", "anthropic", "litellm")
+    return {provider: {"has_key": bool(recon_key(provider)),
+                       "requires_key": recon_requires_key(provider)}
+            for provider in providers}
+
+
+def recon_preflight(body: EnvironmentCreate) -> None:
+    if not (body.recon_provider and body.recon_model and body.recon_model.strip()):
+        raise HTTPException(422, "recon 제공자와 모델을 선택하세요.")
+    submitted_key = body.recon_api_key.get_secret_value() if body.recon_api_key is not None else ""
+    if submitted_key and (submitted_key != submitted_key.strip() or not submitted_key.isprintable()):
+        raise HTTPException(422, "recon API 키 형식을 확인하세요.")
+    target = body.base_url.strip()
+    try:
+        ipaddress.ip_address(target)
+    except ValueError:
+        if not target.lower().startswith(("http://", "https://")):
+            raise HTTPException(422, "recon 대상은 IP 또는 HTTP(S) URL이어야 합니다.")
+        address(target)
+    RECON_DIR.mkdir(parents=True, exist_ok=True)
+    if not (INPUT / "agent" / "tempera_recon" / "__main__.py").is_file():
+        raise HTTPException(503, "tempera_recon 실행 파일을 찾을 수 없습니다.")
+    if body.recon_provider == "litellm" and not (os.getenv("LITELLM_PROXY_URL") or os.getenv("LITELLM_API_BASE")):
+        raise HTTPException(422, "recon LiteLLM 모델의 LITELLM_PROXY_URL 설정이 필요합니다.")
+    if recon_requires_key(body.recon_provider) and not (submitted_key or recon_key(body.recon_provider)):
+        raise HTTPException(422, f"recon {body.recon_provider} 모델의 API 키를 입력하세요.")
+
+
+def recon_status(job_id: str, **changes) -> None:
+    RECON_DIR.mkdir(parents=True, exist_ok=True)
+    path = RECON_DIR / f"{job_id}.json"
+    previous = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {"id": job_id}
+    previous.update(changes, updated_at=datetime.now(timezone.utc).isoformat())
+    temp = RECON_DIR / f"{job_id}.tmp"
+    temp.write_text(json.dumps(previous, ensure_ascii=False), encoding="utf-8")
+    temp.replace(path)
+
+
+def run_recon_job(job_id: str, target: str, provider: str, model: str) -> None:
+    recon_status(job_id, status="running")
+    env = os.environ.copy()
+    env["PYTHONPATH"] = str(INPUT / "agent") + os.pathsep + env.get("PYTHONPATH", "")
+    args = [sys.executable, "-m", "tempera_recon", "agent-ip", target,
+            "--database", str(RECON_DIR / f"{job_id}.sqlite"),
+            "--provider", provider, "--model", model, "--max-scans", "3"]
+    try:
+        api_key = recon_key(provider)
+        if provider == "deepseek":
+            row = profile_row()
+            if api_key:
+                env["LITELLM_API_KEY"] = api_key
+            args[args.index("--provider") + 1] = "litellm"
+            endpoint = row["endpoint"] if row and row["provider"].strip().lower() == "deepseek" else "https://api.deepseek.com/v1"
+            args.extend(["--base-url", endpoint])
+        elif api_key:
+            env[_RECON_ENV_KEYS[provider][0]] = api_key
+        with (RECON_DIR / f"{job_id}.result.json").open("w", encoding="utf-8") as output, \
+             (RECON_DIR / f"{job_id}.stderr.log").open("w", encoding="utf-8") as errors:
+            completed = subprocess.run(args, env=env, stdout=output, stderr=errors,
+                                       timeout=900, check=False)
+        if completed.returncode:
+            recon_status(job_id, status="failed", error="tempera_recon 실행에 실패했습니다. 서버 로그를 확인하세요.")
+        else:
+            result = json.loads((RECON_DIR / f"{job_id}.result.json").read_text(encoding="utf-8"))
+            recon_status(job_id, status=result.get("status", "completed"), seed_ip=result.get("seed_ip"), scan_count=len(result.get("scan_reports", [])), summary=result.get("model_summary", ""))
+    except (OSError, ValueError, TypeError, subprocess.TimeoutExpired) as exc:
+        logging.getLogger("uvicorn.error").exception("recon job %s failed", job_id)
+        recon_status(job_id, status="failed", error=type(exc).__name__)
+
+
+@app.get("/api/recon/jobs/{job_id}")
+def recon_job(job_id: str):
+    if not re.fullmatch(r"[0-9a-f]{32}", job_id):
+        raise HTTPException(404, "recon job not found")
+    path = RECON_DIR / f"{job_id}.json"
+    if not path.is_file():
+        raise HTTPException(404, "recon job not found")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def latest_recon_job(environment: str) -> dict | None:
+    if not RECON_DIR.is_dir():
+        return None
+    for path in sorted((item for item in RECON_DIR.glob("*.json") if re.fullmatch(r"[0-9a-f]{32}\.json", item.name)), key=lambda item: item.stat().st_mtime, reverse=True):
+        try:
+            item = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if item.get("environment") == environment:
+            return item
+    return None
+
+
+def recon_inventory(environment: str) -> dict:
+    """Project observed recon evidence into stable IP, URL and identifier nodes."""
+    job = latest_recon_job(environment)
+    empty = {"environment": environment, "job_id": job.get("id") if job else None,
+             "assets": [], "links": []}
+    if not job or job.get("status") not in {"completed", "model_stopped_without_summary"}:
+        return empty
+    job_id = job.get("id", "")
+    if not re.fullmatch(r"[0-9a-f]{32}", job_id):
+        return empty
+    try:
+        result = json.loads((RECON_DIR / f"{job_id}.result.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return empty
+    if not isinstance(result, dict):
+        return empty
+
+    assets: dict[tuple[str, str], dict] = {}
+    links: dict[str, dict] = {}
+    port_map: dict[str, dict[tuple[str, int], dict]] = {}
+
+    def add(kind: str, identifier: str, via=()) -> dict | None:
+        if not isinstance(kind, str) or not isinstance(identifier, str):
+            return None
+        kind, identifier = kind.strip().lower(), identifier.strip()
+        if not kind or not identifier or len(kind) > 64 or len(identifier) > 300 or not identifier.isprintable():
+            return None
+        if kind == "ip":
+            try:
+                identifier = str(ipaddress.ip_address(identifier))
+            except ValueError:
+                return None
+        if kind == "url":
+            parsed = urlsplit(identifier)
+            if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
+                return None
+        identity_kind = kind if kind in {"ip", "url"} else "other"
+        key = (kind, identifier)
+        if key not in assets:
+            digest = hashlib.sha256((kind + ":" + identifier).encode()).hexdigest()[:20]
+            asset_type = "network-device" if kind == "ip" else "web" if kind == "url" else "service" if kind == "service" else "other"
+            display = identifier
+            if kind == "url":
+                parsed = urlsplit(identifier)
+                display = f"{parsed.scheme.upper()} {parsed.port or (443 if parsed.scheme == 'https' else 80)} · {parsed.hostname}"
+            elif kind == "service" and re.fullmatch(r".+:tcp:[0-9]+", identifier):
+                display = "TCP " + identifier.rsplit(":", 1)[1]
+            elif identity_kind == "other":
+                display = f"{kind}: {identifier}"
+            assets[key] = {"id": f"recon-{identity_kind}-{digest}",
+                           "name": display,
+                           "asset_type": asset_type, "address": identifier,
+                           "description": None, "identity_kind": identity_kind,
+                           "source_kind": kind, "discovery_source": "tempera_recon",
+                           "observed_via": [], "ports": []}
+        asset = assets[key]
+        for source in via if isinstance(via, (list, tuple)) else ():
+            if isinstance(source, str) and source not in asset["observed_via"] and len(source) <= 100:
+                asset["observed_via"].append(source)
+        return asset
+
+    def connect(origin: dict | None, target: dict | None, label: str) -> None:
+        if not origin or not target or origin["id"] == target["id"]:
+            return
+        identity = origin["id"] + "|" + target["id"] + "|" + label
+        link_id = "recon-link-" + hashlib.sha256(identity.encode()).hexdigest()[:20]
+        links[link_id] = {"id": link_id, "from_asset_id": origin["id"],
+                          "to_asset_id": target["id"], "label": label}
+
+    def add_port(asset: dict | None, protocol: str, port: int, scan: int, service: dict | None = None,
+                 observed: bool = True) -> None:
+        if not asset or protocol != "tcp" or not isinstance(port, int) or not 1 <= port <= 65535:
+            return
+        record = port_map.setdefault(asset["id"], {}).setdefault((protocol, port),
+            {"protocol": protocol, "port": port, "observed": False, "observed_in": []})
+        record["observed"] = record["observed"] or observed
+        if observed and scan not in record["observed_in"]:
+            record["observed_in"].append(scan)
+        if service:
+            for field in ("application", "http_status", "server", "title"):
+                if service.get(field) is not None and service.get(field) != "":
+                    record[field] = service[field]
+
+    seed = add("ip", result.get("seed_ip", ""), ["explicit_seed"])
+    requested = result.get("requested_target", "")
+    if isinstance(requested, str) and requested.lower().startswith(("http://", "https://")):
+        target_url = add("url", requested, ["requested_target"])
+        connect(target_url, seed, "해석된 IP")
+        if target_url:
+            try:
+                parsed = urlsplit(requested)
+                add_port(target_url, "tcp", parsed.port or (443 if parsed.scheme == "https" else 80), 0, observed=False)
+            except ValueError:
+                pass
+
+    for scan_number, report in enumerate(result.get("scan_reports", []), start=1):
+        if not isinstance(report, dict):
+            continue
+        for item in report.get("registered_assets", []):
+            if not isinstance(item, dict) or not isinstance(item.get("key"), dict):
+                continue
+            key = item["key"]
+            add(key.get("kind"), key.get("identifier"), item.get("observed_via"))
+        for service in report.get("observed_services", []):
+            if not isinstance(service, dict):
+                continue
+            ip_node = add("ip", service.get("ip", ""))
+            port = service.get("port")
+            protocol = service.get("protocol")
+            add_port(ip_node, protocol, port, scan_number, service)
+            if ip_node and protocol == "tcp" and isinstance(port, int):
+                service_node = add("service", f"{ip_node['address']}:tcp:{port}")
+                add_port(service_node, "tcp", port, scan_number, service)
+            application = service.get("application")
+            if ip_node and application in {"http", "https"} and isinstance(service.get("http_status"), int) and isinstance(port, int) and 1 <= port <= 65535:
+                default_port = 443 if application == "https" else 80
+                origin = f"{application}://{ip_node['address']}" + (f":{port}" if port != default_port else "")
+                url_node = add("url", origin, ["http_response"])
+                add_port(url_node, "tcp", port, scan_number, service)
+                connect(url_node, ip_node, "HTTP 응답")
+        for relation in report.get("candidate_relationships", []):
+            if not isinstance(relation, dict):
+                continue
+            origin, target = relation.get("from"), relation.get("to")
+            if not isinstance(origin, dict) or not isinstance(target, dict):
+                continue
+            from_node = add(origin.get("kind"), origin.get("identifier"))
+            to_node = add(target.get("kind"), target.get("identifier"))
+            labels = {"service_on_ip": "서비스", "dns_address": "DNS", "resolves_to": "DNS",
+                      "observed_name": "관측 이름", "observed_ip_reference": "참조 IP"}
+            connect(from_node, to_node, labels.get(relation.get("kind"), str(relation.get("kind", "관계"))[:80]))
+
+    for asset in assets.values():
+        asset["ports"] = sorted(port_map.get(asset["id"], {}).values(),
+                                key=lambda item: (item["protocol"], item["port"]))
+        for port in asset["ports"]:
+            port["observed_in"].sort()
+        if asset["ports"]:
+            asset["description"] = "TCP " + ", ".join(str(item["port"]) for item in asset["ports"])
+    order = {"ip": 0, "url": 1, "other": 2}
+    return {"environment": environment, "job_id": job_id,
+            "assets": sorted(assets.values(), key=lambda item: (order[item["identity_kind"]], item["name"])),
+            "links": list(links.values())}
+
+
+@app.get("/api/environments/{name}/recon-assets")
+def environment_recon_assets(name: str):
+    registered_row(name)
+    return recon_inventory(name)
+
+
 @app.post("/api/environments", status_code=201)
-def register(body: EnvironmentCreate):
-    values = body.model_dump()
+def register(body: EnvironmentCreate, background_tasks: BackgroundTasks):
+    values = body.model_dump(exclude={"auto_recon", "recon_provider", "recon_model", "recon_api_key"})
     values["name"] = body.name.strip()
     if (not values["name"] or values["name"] in (".", "..", "__all__", "__shared__", "test-connection")
             or not values["name"].isprintable() or re.search(r"[/\\?#%]", values["name"])):
         raise HTTPException(422, "name must be valid URL path text")
     values["base_url"] = address(body.base_url, bare=True)
     validate_scope(values)
+    if body.auto_recon:
+        recon_preflight(body)
     row = store.add_environment(**values)
     if not row:
         raise HTTPException(409, "environment already exists")
-    store.add_audit("local", "environment.register", "environment", row["name"], detail={"stage": row["stage"]})
-    return descriptor(row)
+    if body.auto_recon and body.recon_api_key is not None:
+        submitted_key = body.recon_api_key.get_secret_value()
+        if submitted_key:
+            save_recon_key(body.recon_provider, submitted_key)
+    store.add_audit("local", "environment.register", "environment", row["name"], detail={"stage": row["stage"], "auto_recon": body.auto_recon})
+    result = descriptor(row)
+    if body.auto_recon:
+        job_id = uuid.uuid4().hex
+        recon_status(job_id, environment=row["name"], target=body.base_url.strip(), provider=body.recon_provider, model=body.recon_model.strip(), status="queued")
+        background_tasks.add_task(run_recon_job, job_id, body.base_url.strip(), body.recon_provider, body.recon_model.strip())
+        result["recon_job"] = {"id": job_id, "status": "queued"}
+    return result
 
 
 def registered_row(name: str):
@@ -226,7 +531,9 @@ def environment(name: str):
     recent.sort(key=lambda item: item.get("started_at") or "", reverse=True)
     return {**row, **environment_extras(row), "description": row.get("description") or "",
             "tenant": row.get("tenant") or "", "registered": True, "runs": recent[:10],
-            "excluded_count": scope_rules.count_hosts(row["excluded_hosts"])}
+            "excluded_count": scope_rules.count_hosts(row["excluded_hosts"]),
+            "recon_job": latest_recon_job(name),
+            "recon_assets": recon_inventory(name)["assets"]}
 
 
 @app.post("/api/environments/test-connection")
@@ -350,8 +657,31 @@ def environment_topology(name: str):
         if name in archived_environment_names():
             return {"environment": name, "assets": [], "links": [], "source": "run_history"}
         raise HTTPException(404, "환경을 찾을 수 없습니다.")
-    return {"environment": name, "assets": store.list_environment_assets(name),
-            "links": store.list_environment_asset_links(name), "source": "inventory"}
+    assets = store.list_environment_assets(name)
+    links = store.list_environment_asset_links(name)
+    recon = recon_inventory(name)
+    by_id = {asset["id"]: asset for asset in assets}
+    by_address = {asset["address"]: asset for asset in assets if asset.get("address")}
+    remap = {}
+    for item in recon["assets"]:
+        existing = by_address.get(item["address"]) or by_id.get(item["id"])
+        if existing:
+            remap[item["id"]] = existing["id"]
+            existing["identity_kind"] = item["identity_kind"]
+            existing["source_kind"] = item["source_kind"]
+            existing["ports"] = item["ports"]
+            existing["observed_via"] = item["observed_via"]
+        else:
+            assets.append(item)
+            by_id[item["id"]] = item
+    known_links = {link["id"] for link in links}
+    for item in recon["links"]:
+        origin = remap.get(item["from_asset_id"], item["from_asset_id"])
+        target = remap.get(item["to_asset_id"], item["to_asset_id"])
+        if origin != target and item["id"] not in known_links:
+            links.append({**item, "from_asset_id": origin, "to_asset_id": target})
+    return {"environment": name, "assets": assets, "links": links,
+            "source": "inventory+recon" if recon["assets"] else "inventory"}
 
 
 @app.get("/api/environments/{name}/findings")

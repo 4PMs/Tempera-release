@@ -193,6 +193,59 @@ def _resolve(name: str) -> set[str]:
         return set()
 
 
+def _target_ip(value: str, policy: ReconPolicy) -> tuple[str, str | None]:
+    """Return one canonical IP and, for a DNS URL, its hostname."""
+    try:
+        return _address(value), None
+    except ValueError:
+        pass
+    if (
+        not isinstance(value, str)
+        or not value
+        or value != value.strip()
+        or not value.isprintable()
+        or any(character.isspace() for character in value)
+        or "\\" in value
+    ):
+        raise ValueError("expected an IP literal or HTTP(S) URL")
+    try:
+        target = urlsplit(value)
+        if (
+            target.scheme.lower() not in {"http", "https"}
+            or not target.hostname
+            or target.username is not None
+            or target.password is not None
+            or target.port == 0
+        ):
+            raise ValueError
+        host = target.hostname.encode("idna").decode("ascii")
+    except (UnicodeError, ValueError):
+        raise ValueError("expected an IP literal or HTTP(S) URL") from None
+    try:
+        return _address(host), None
+    except ValueError:
+        host = _domain(host)
+    if not policy.allows("forward_dns", "dns", "active_network"):
+        raise ValueError("URL hostname resolution is denied by Recon policy")
+    try:
+        resolved = {
+            _address(row[4][0])
+            for row in socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+        }
+    except (OSError, ValueError):
+        resolved = set()
+    if not resolved:
+        raise ValueError("URL hostname did not resolve to an IP address")
+    selected = min(
+        resolved,
+        key=lambda address: (
+            ipaddress.ip_address(address).version != 4,
+            int(ipaddress.ip_address(address)),
+        ),
+    )
+    return selected, host
+
+
 def collect(
     ip: str,
     ports: tuple[int, ...],
@@ -377,11 +430,9 @@ def scan_ip(
     denied_tools: tuple[str, ...] = (),
     denied_capabilities: tuple[str, ...] = (),
 ) -> dict:
-    """Scan one IP and persist a replayable, evidence-linked pre-assessment report."""
-    ip = _address(seed_ip)
-    task_id = _id(f"ip:{ip}" if task_id is None else task_id, "task_id")
-    selected = _ports(ports)
+    """Resolve an IP or HTTP(S) URL, then scan one IP and persist its report."""
     policy = ReconPolicy(frozenset(denied_tools), frozenset(denied_capabilities))
+    selected = _ports(ports)
     if management_access not in {"none", "configured"}:
         raise ValueError("management_access must be 'none' or 'configured'")
     if (
@@ -391,10 +442,19 @@ def scan_ip(
     ):
         raise ValueError("timeout must be 0.05-10 seconds, workers 1-512, names 1-4096")
     database = local_database(database)
+    ip, hostname = _target_ip(seed_ip, policy)
+    task_id = _id(f"ip:{ip}" if task_id is None else task_id, "task_id")
     observations = collect(
         ip, selected, timeout=timeout, workers=workers, max_names=max_names,
         management_access=management_access, policy=policy
     )
+    if hostname is not None:
+        observations.append({
+            "record_id": f"obs-{len(observations) + 1:06d}",
+            "kind": "dns_address", "value": hostname,
+            "details": {"via": ["url_seed"]},
+            "observed_at": observations[0]["observed_at"],
+        })
     return persist_scan(
         database, task_id, ip, seed_ip, "scan-" + uuid.uuid4().hex, observations
     )

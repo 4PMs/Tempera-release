@@ -26,17 +26,16 @@ Proxmox에서는 Console이 Coordinator에 실행을 요청하고, Coordinator�
 
 ## 개발 및 검증
 
-### 저장하면서 로컬에서 확인하기
+### 로컬 실행
 
-Docker Desktop과 현재 릴리스 이미지, Node.js, 인접한 `../Tempera_proxmox_server/console/frontend`의 npm 의존성이 준비된 환경에서 프로젝트 루트의 PowerShell로 실행합니다.
+프로젝트 루트에서 Docker 이미지를 빌드한 뒤 콘솔을 실행합니다. Node.js나 별도 프론트엔드 설치는 필요하지 않습니다.
 
 ```powershell
+docker compose build console
 .\scripts\dev.ps1
 ```
 
-브라우저에서 [로컬 개발 화면](http://127.0.0.1:5173/)을 엽니다. React 화면은 `../Tempera_proxmox_server/console/frontend/src`에서 수정하면 저장 시 반영됩니다. `console/` 아래 Python 코드를 수정하면 개발 API가 재시작됩니다.
-
-개발 화면은 `8081`의 콘솔 API와 전용 데이터 볼륨을 사용합니다. 기본 실행 모드는 기존 기록을 조회하는 `archive`입니다. `8080`은 Windows 설치판의 기본 포트입니다. 개발창에서 Ctrl+C를 누르거나 다른 PowerShell에서 `.\scripts\dev.ps1 -Stop`을 실행하면 개발 서버가 종료됩니다. 다음 실행에서도 개발 데이터는 유지됩니다.
+브라우저에서 [로컬 콘솔](http://127.0.0.1:5173/)을 엽니다. `dev.ps1`은 이미 빌드된 이미지의 웹 UI와 API를 함께 실행합니다. 다른 포트가 필요하면 `-Port 5183`을 지정할 수 있습니다. 종료할 때는 `.\scripts\dev.ps1 -Stop`을 실행합니다. 콘솔 데이터는 다음 실행에도 유지됩니다.
 
 ### 모델 선택
 

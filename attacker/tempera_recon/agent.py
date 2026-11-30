@@ -6,9 +6,9 @@ import json
 from pathlib import Path
 from typing import Any
 
-from .importers import _address
 from .model_client import ModelClient
-from .scan import _ports, scan_ip
+from .policy import ReconPolicy
+from .scan import _ports, _target_ip, scan_ip
 
 _MAX_SCANS = 3
 _SYSTEM = (
@@ -86,7 +86,7 @@ def run_recon_agent(
     base_url: str | None = None, max_scans: int = _MAX_SCANS,
 ) -> dict:
     """Let a configured model choose seed-only scans; retain real evidence."""
-    ip = _address(seed_ip)
+    ip, _hostname = _target_ip(seed_ip, ReconPolicy())
     if not 1 <= max_scans <= 5:
         raise ValueError("max_scans must be 1-5")
     provider = provider or ModelClient(provider=provider_name, model=model,
@@ -150,7 +150,8 @@ def run_recon_agent(
                              "content": json.dumps(result, ensure_ascii=False)})
     return {
         "provider": provider.provider, "model": provider.model,
-        "seed_ip": ip, "initial_user_message": ip,
+        "seed_ip": ip, "requested_target": seed_ip,
+        "resolved_hostname": _hostname, "initial_user_message": ip,
         "decisions": decisions,
         "model_responses": model_responses,
         "model_summary": final_text,
