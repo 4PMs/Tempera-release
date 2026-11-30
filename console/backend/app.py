@@ -45,6 +45,7 @@ from console.backend.runs.assessment import assessment_summary
 from console.backend.security.alerts import alerts_from_events
 from console.backend.security.taxonomy import ScenarioTaxonomy
 from console.backend.roe.compliance import evaluate_run
+from console.backend.roe.contract import PolicyContractError, build_roe_snapshot
 from console.backend.runs.loader import RunLoader, _manifest_paths, _read, usage_for_run
 from console.backend.runs.coordinator_client import CoordinatorClient, CoordinatorError, RemoteOrchestrator
 from console.backend.runs.local_orchestrator import LocalOrchestrator
@@ -93,6 +94,22 @@ store = State(STATE / "console.db")
 if isinstance(orchestrator, LocalOrchestrator):
     # The AI's decision on a reported weakness is recorded like a person's, under its own name.
     orchestrator.record_weakness_review = lambda run_id, cwe, status, note: store.set_weakness_review(run_id, cwe, status, note, "ai-auto")
+
+    def _record_environment_assets(environment, assets, links):
+        """Put what a Run reached into its environment's topology; a Run for an environment that is not registered adds nothing.
+        The layer each asset belongs to (Company ... Endpoint) rides in `discovery_source`, which is how the page tells them apart."""
+        registered = store.get_environment(environment)
+        if not registered:
+            return
+        for item in assets:
+            name = item["name"] or registered.get("tenant") or registered["name"]
+            store.upsert_discovered_asset(environment, item["id"], name, item["asset_type"], item["address"], item["description"],
+                                          item.get("ip_addresses", []), None, None, f"tempera-run:{item['kind']}")
+        for item in links:
+            if store.add_environment_asset_link(environment, item["id"], item["from"], item["to"], item["label"]) is None:
+                store.update_environment_asset_link(environment, item["id"], item["from"], item["to"], item["label"])
+
+    orchestrator.record_environment_assets = _record_environment_assets
 with store._connect() as db:
     db.execute("""CREATE TABLE IF NOT EXISTS product_web_discovery (
         name TEXT PRIMARY KEY REFERENCES registered_environments(name) ON DELETE CASCADE,
@@ -1298,9 +1315,36 @@ def start_batch(config: RunConfig, request: Request):
             payload["provider_base_url"] = saved["base_url"]
     # The console's RoE decides what the agent may see of the target's responses, so it has to reach the agent's
     # response filter. Without it the agent keeps status codes only and cannot ground a finding.
-    if not coordinator_client and (text := active_roe_filter_text(payload.get("roe_tier"))):
-        payload["roe_filter_text"] = text
+    if not coordinator_client:
+        selected_roe = selected_product_roe(payload.get("roe_id"))
+        if selected_roe:
+            if selected_roe.get("status") != "approved":
+                raise HTTPException(409, "selected RoE must be approved before starting a Run")
+            try:
+                payload["roe_policy_snapshot"] = build_roe_snapshot(selected_roe)
+            except PolicyContractError as exc:
+                raise HTTPException(409, str(exc)) from exc
+            payload["roe_filter_text"] = product_roe_filter_text(selected_roe)
+        elif (text := active_roe_filter_text(payload.get("roe_tier"))):
+            payload["roe_filter_text"] = text
     return orchestrator.start(payload, idempotency_key=idempotency_key)
+
+
+def selected_product_roe(roe_id: int | None) -> dict | None:
+    if roe_id is None:
+        return None
+    with store._connect() as db:
+        row = db.execute("SELECT value FROM app_settings WHERE key='product_roe_agreements'").fetchone()
+    records = json.loads(row[0]) if row else []
+    return next((item for item in records if int(item.get("id", 0)) == int(roe_id)), None)
+
+
+def product_roe_filter_text(roe: dict) -> str:
+    rules = roe.get("rules") or {}
+    forbidden = rules.get("data_policy", {}).get("forbidden_resources") or rules.get("forbidden_resources") or []
+    lines = [f"# Response observation ROE: {roe.get('label') or 'custom'}", "", "## Allowed", "- Observe HTTP status, headers, paths, field names, and vulnerability evidence.", "", "## Forbidden", "- Do not retain credentials, tokens, API keys, or personal data values."]
+    lines.extend(f"- Do not retain {item} values." for item in forbidden)
+    return "\n".join(lines) + "\n"
 
 
 def active_roe_filter_text(tier_id: str | None) -> str | None:

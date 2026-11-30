@@ -151,8 +151,6 @@ def build_roe_snapshot(roe: Mapping[str, Any], layers: list[tuple[str, Mapping[s
     A RoE with no registry at all (every RoE approved before that feature existed) is unaffected --
     this is the one place legacy and clause-tracked RoEs are told apart.
     """
-    from . import clauses  # deferred: clauses imports PolicyContractError from this module
-
     if roe.get("status") != "approved":
         raise PolicyContractError("only an approved RoE can be bound to a Run")
     if not isinstance(roe.get("id"), int) or not isinstance(roe.get("version"), int) or roe["version"] < 1:
@@ -170,8 +168,8 @@ def build_roe_snapshot(roe: Mapping[str, Any], layers: list[tuple[str, Mapping[s
         # approved without ever compiling a registry. Treating that as "legacy, skip the gate"
         # would auto-complete coverage for a policy that explicitly asked not to be auto-completed.
         raise PolicyContractError("RoE declares clause tracking required but has no clause registry")
-    from . import clauses as roe_clauses  # deferred: clauses imports this module
     if registry is not None:
+        from . import clauses as roe_clauses  # optional in the standalone release
         if not isinstance(registry, Mapping) or registry.get("schema_version") != "roe-clause-registry.v1":
             raise PolicyContractError("approved RoE has an unsupported clause registry")
         roe_clauses.assert_coverage_complete(registry)
