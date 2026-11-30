@@ -119,6 +119,7 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
 
     def _compiled_policy(row: dict) -> dict:
         rules = row.get("rules") if isinstance(row.get("rules"), dict) else {}
+        limits = rules.get("operational_limits") if isinstance(rules.get("operational_limits"), dict) else {}
         compiled = rules.get("compiled_policy")
         if isinstance(compiled, dict) and compiled.get("schema_version") == "1.0":
             return compiled
@@ -132,7 +133,12 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
             },
             "scope_rules": rules.get("scope_rules") or [],
             "action_rules": rules.get("action_rules") or [],
-            "operational_limits": rules.get("operational_limits") or {},
+            "operational_limits": {
+                **limits,
+                "requests_per_second": limits.get("max_requests_per_second", limits.get("requests_per_second", 120)),
+                "concurrency": limits.get("max_concurrency", limits.get("concurrency", 16)),
+                "timeout_seconds": limits.get("timeout_seconds", 180),
+            },
             "credential_policy": rules.get("credential_policy") or {},
             "data_policy": rules.get("data_policy") or {},
             "approval_policy": rules.get("approval_policy") or {},
@@ -158,9 +164,9 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
             **raw,
             "scope_rules": scopes or [{"selector_type": "domain", "value": "", "access_level": "active_test", "include_subdomains": True, "source_reference": ""}],
             "operational_limits": {
-                "requests_per_second": 5,
-                "concurrency": 2,
-                "timeout_seconds": 30,
+                "requests_per_second": (raw.get("operational_limits") or {}).get("max_requests_per_second", 120),
+                "concurrency": (raw.get("operational_limits") or {}).get("max_concurrency", 16),
+                "timeout_seconds": 180,
                 "window_notes": "",
                 "allowed_days": "",
                 "window_start": "",
@@ -176,6 +182,9 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
             "source_evidence": raw.get("source_evidence") or [],
             "extraction_warnings": raw.get("extraction_warnings") or [],
         }
+        limits = rules["operational_limits"]
+        limits["requests_per_second"] = (raw.get("operational_limits") or {}).get("max_requests_per_second", limits["requests_per_second"])
+        limits["concurrency"] = (raw.get("operational_limits") or {}).get("max_concurrency", limits["concurrency"])
         result["rules"] = rules
         result["rules"]["compiled_policy"] = _compiled_policy(row)
         return result
