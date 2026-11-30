@@ -830,7 +830,8 @@ class LocalOrchestrator:
         waiting = [row for row in (self._pending_rows(database) if database else []) if row["state"] == "pending"]
         status = (json.loads((root / "status.json").read_text(encoding="utf-8")).get("state")
                   if (root / "status.json").is_file() else None)
-        first = waiting[0] if waiting else None
+        # A Run that is no longer running has no agent left to act on a decision.
+        first = waiting[-1] if waiting and status in {"running", "queued"} else None
         # The live page matches the waiting action to its "approval_requested" event by `action.approval_id`; without it
         # the page cannot tell they are the same request and leaves the 승인/거부 buttons disabled.
         return {"supported": True, "status": status, "paused": False,
