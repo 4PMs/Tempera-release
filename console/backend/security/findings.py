@@ -203,6 +203,10 @@ def derive(runs: Iterable[dict], scenario_cwes: dict[str, list[dict[str, Any]]],
             rating = max(described, key=lambda cwe: cvss.base_score(cwe["cvss"]) if cwe.get("cvss") else -1)
             for key in ("name", "owasp", "cvss", "cvss_source", "cvss_rationale", "affected_components", "evidence_refs", "mitigation"):
                 entry[key] = rating.get(key)
+            for key in ("affected_components", "evidence_refs"):
+                entry[key] = list(dict.fromkeys(
+                    value for cwe in described for value in (cwe.get(key) or [])
+                ))
         before, after = _tally(before_runs), _tally(after_runs)
         status = _status(before, after, cutoff is not None)
         trail = [run.get("goal_success") is True for run in sorted(after_runs, key=lambda run: _started(run) or datetime.min.replace(tzinfo=timezone.utc))]

@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const providers = [["deepseek", "DeepSeek"], ["openai", "OpenAI (Chat Completions)"], ["openai-compatible", "Custom OpenAI-compatible"], ["ollama", "Ollama (local, no key needed)"]];
+  const providers = [["deepseek", "DeepSeek"], ["anthropic", "Anthropic"], ["openai", "OpenAI (Chat Completions)"], ["openai-responses", "OpenAI (Responses API)"], ["openai-compatible", "Custom OpenAI-compatible"], ["ollama", "Ollama (local, no key needed)"], ["bedrock-gateway", "Bedrock gateway"]];
   const field = "h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
   let modal = null;
   const close = () => { modal?.remove(); modal = null; };

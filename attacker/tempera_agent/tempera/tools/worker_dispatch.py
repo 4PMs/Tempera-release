@@ -51,7 +51,9 @@ class WorkerToolDispatcher:
 
     def dispatch(self, tool_name: str, intent: dict[str, Any], *, url: str | None = None,
                  purpose: str = "", method: str = "GET", name: str | None = None,
-                 offset: int = 0) -> WorkerToolResult:
+                 offset: int = 0, query: dict[str, str] | None = None,
+                 headers: dict[str, str] | None = None, body_kind: str = "none",
+                 body: Any = None, risk: str = "low", may_modify_state: bool = False) -> WorkerToolResult:
         capability = get_tool_capability(tool_name)
         if capability is None:
             raise WorkerToolDispatchError("등록되지 않은 Worker 도구입니다")
@@ -98,14 +100,15 @@ class WorkerToolDispatcher:
                     "untrusted_target_data": page.untrusted_target_data,
                 },
             )
-        if tool_name != "scoped_http_get":
+        if tool_name not in {"scoped_http_get", "http_request"}:
             raise WorkerToolDispatchError("현재 Worker는 진단 HTTP와 아티팩트 읽기 도구만 실행할 수 있습니다")
         if not isinstance(url, str) or not url.strip():
             raise WorkerToolDispatchError("진단 URL을 입력해야 합니다")
 
         outcome = self.boundary.execute(
             self.task_id, intent_id, owner,
-            HttpAction(method, url, purpose),
+            HttpAction(method, url, purpose, risk=risk, may_modify_state=may_modify_state,
+                       query=query or {}, headers=headers or {}, body_kind=body_kind, body=body),
             expected_pause_generation=pause_generation,
         )
         if outcome.status != "filtered":

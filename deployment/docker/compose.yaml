@@ -1,7 +1,7 @@
 name: tempera-console
 services:
   console:
-    image: tempera-console:20261129.13-model-catalog
+    image: &console_image tempera-console:20261130.4-no-deploy-settings-ui
     restart: unless-stopped
     ports:
       - "127.0.0.1:${TEMPERA_PORT:-8080}:8000"
@@ -14,7 +14,12 @@ services:
       TEMPERA_STATE: /state
       TEMPERA_KEYS: /keys
       TEMPERA_INPUT: /input
+      TEMPERA_GATEWAY_SOCKET: /gateway-ipc/observer.sock
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      OLLAMA_API_KEY: ${OLLAMA_API_KEY:-}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-https://ollama.com}
     volumes:
+      - gateway-ipc:/gateway-ipc:ro
       - console-data:/state
       - provider-keys:/keys
       - ${TEMPERA_AGENT_EXPORTS:-./attacker}:/input/agent:ro
@@ -28,6 +33,23 @@ services:
       interval: 5s
       timeout: 4s
       retries: 10
+  gateway:
+    image: *console_image
+    command: [python, -m, uvicorn, gateway.service:app, --uds, /gateway-ipc/observer.sock, --no-access-log]
+    # The observations volume may contain files created by an earlier root-owned
+    # release. Gateway only has the observation volume and no network access.
+    user: "0:0"
+    restart: unless-stopped
+    network_mode: none
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - gateway-ipc:/gateway-ipc
+      - gateway-observations:/observations
 volumes:
+  gateway-ipc:
+  gateway-observations:
   console-data:
   provider-keys:

@@ -1,0 +1,129 @@
+# Tempera Gateway Controller Wrapper
+
+Gateway VM?먯꽌 Coordinator(`127.0.0.1`)? 湲곗〈 observer, dumpcap, Suricata, Caddy-Coraza 濡쒓렇瑜??곌껐?섎뒗 蹂꾨룄 FastAPI control-plane?낅땲?? Agent/model/target Docker瑜??ㅽ뻾?섏? ?딆쑝硫?Suricata, Caddy, Coraza瑜??쒖옉쨌以묒?쨌?ъ떆?묓븯吏 ?딆뒿?덈떎.
+
+## ?뺤씤??湲곗〈 怨꾩빟
+
+????μ냼?먯꽌 吏곸젒 ?뺤씤??production entrypoint??`tempera-gateway serve --run ... --config ... --upstream ...`?낅땲?? 湲곗〈 observer??Web gateway, UDP DB observer, TCP Sequence observer瑜???process?먯꽌 ?쒖옉?섍퀬 `/evidence/tempera/runs/<run_id>/config.json`, `events.jsonl`, `lifecycle.jsonl`, `status.json`??湲곕줉?⑸땲?? Coordinator???ㅼ쓬 HTTP 怨꾩빟???ъ슜?⑸땲??
+
+- `GET /api/status`
+- `POST /api/observer/sessions`
+- `GET /api/observer/sessions/{run_id}`
+- `POST /api/observer/sessions/{run_id}/finalize`
+- ?좏깮??`POST /api/observer/sessions/{run_id}/abort` (finalize? 媛숈? ?덉쟾 醫낅즺 寃쎄퀎)
+
+Gateway observer??target-side DB instrumentation ?놁씠 Gateway瑜??듦낵?섎뒗 HTTP ?붿껌??湲곕줉?⑸땲?? Wrapper??run-scoped sequence 諛?Gateway-control token留??앹꽦??child process ?섍꼍怨?create ?묐떟???꾨떖?⑸땲?? SQLite, status, manifest, log artifact?먮뒗 ?됰Ц???곗? ?딆쑝硫?hash fingerprint留???ν빀?덈떎. ?ъ떆????token? 蹂듦뎄?????놁쑝誘濡??대떦 active session??`invalid`/`partial`濡??쒖떆?⑸땲??
+
+## Evidence ?곌껐
+
+- **dumpcap**: allowlist??interface/BPF留?argv 諛곗뿴(`shell=False`)濡??ㅽ뻾?⑸땲?? `traffic.pcapng`??graceful stop????議댁옱 ?щ?, byte ?? exit/identity 寃利?寃곌낵瑜?manifest??湲곕줉?⑸땲??
+- **Suricata**: ?κ린 ?ㅽ뻾 ?쒕퉬?ㅼ쓽 EVE JSON cursor(inode/offset/time)瑜?create ??SQLite????ν븯怨?finalize ???댄썑 JSONL留?read-only 異붿텧?⑸땲??
+- **Caddy / Coraza**: Caddy JSON access log? 援ъ꽦??Coraza JSON audit source??媛숈? cursor 諛⑹떇?쇰줈 異붿텧?⑸땲?? Authorization, Cookie, token, password, secret 諛?URL query credential???ш? redaction?⑸땲??
+- rotation, truncation, missing source, malformed JSON? ?먮낯??蹂寃쏀븯吏 ?딄퀬 warning怨?`partial=true`濡??쒖떆?⑸땲??
+- `manifest.json`? artifact蹂?path/bytes/SHA-256怨??꾩껜 manifest digest瑜??ы븿?⑸땲??
+
+??μ냼??architecture evidence??`suricata/eve.json`, `waf_audit.jsonl`, `traffic.pcapng` artifact ?대쫫???뺤씤?섏?留?**?ㅼ젣 Gateway VM??Caddy/Coraza ?ㅼ튂 寃쎈줈???뺤씤?섏? 紐삵뻽?듬땲??*. `config/controller.example.yaml`??`/var/log/caddy/access.json`怨?`/var/log/caddy/coraza-audit.json`? 諛고룷 ??諛섎뱶???ㅼ젣 Caddyfile/Coraza ?ㅼ젙怨??議고빐???섎뒗 紐낆떆??site input?낅땲?? `/var/log/suricata/eve.json`???ㅼ젣 Gateway VM?먯꽌 ?뺤씤?⑸땲??
+
+## 濡쒖뺄 ?ㅽ뻾
+
+```bash
+uv sync --extra test
+uv run pytest -q
+uv run tempera-gateway-controller --config config/controller.example.yaml
+```
+
+湲곕낯 bind??Coordinator? 媛숈? Gateway VM ?대???`127.0.0.1:18080`?낅땲?? wildcard bind??config loader媛 嫄곕??⑸땲??
+
+## Gateway VM ?ㅼ튂
+
+1. 湲곗〈 `tempera-gateway` package? config媛 `/opt/tempera-gateway`???ㅼ튂?섏뼱 ?덇퀬 `/opt/tempera-gateway/current/.venv/bin/tempera-gateway`媛 ?ㅽ뻾?섎뒗吏 ?뺤씤?⑸땲?? Web observer??Caddy/Coraza ?ㅼ쓽 loopback backend濡??ㅽ뻾?댁빞 ?섎?濡?`/etc/tempera-gateway/gateway.yaml`??`gateway`留??ㅼ쓬泥섎읆 ?ㅼ젙?⑸땲?? DB/Sequence observer??湲곗〈 bind/advertise ?ㅼ젙? ?좎??⑸땲??
+
+```yaml
+gateway:
+  host: 127.0.0.1
+  port: 18090
+```
+
+湲곗〈 ?낅┰ `tempera-gateway.service`??enable?섏? ?딆뒿?덈떎. Controller媛 run留덈떎 `tempera-gateway serve` child process瑜??쒖옉?섍퀬 醫낅즺?⑸땲??
+
+2. wheel??鍮뚮뱶?섍퀬 package ?붾젆?곕━?먯꽌 ?ㅼ튂?⑸땲?? Installer???뺤씤??`/usr/local/bin/caddy`??`http.handlers.waf` 紐⑤뱢??寃?ы븯怨?Caddyfile, systemd unit, JSON log ?뚯씪???ㅼ튂?섏?留??쒕퉬?ㅻ? ?먮룞 ?쒖옉?섏? ?딆뒿?덈떎.
+
+```bash
+uv build
+sudo sh deploy/install.sh dist/tempera_gateway_controller-0.1.0-py3-none-any.whl
+sudoedit /etc/tempera-gateway-controller/controller.yaml
+```
+
+Controller??怨듦컻 URL? Caddy frontend瑜?媛由ы궎怨?observer backend URL怨?遺꾨━?⑸땲??
+
+```yaml
+observer:
+  command: [/opt/tempera-gateway/current/.venv/bin/tempera-gateway, serve]
+  config_path: /etc/tempera-gateway/gateway.yaml
+  public_gateway_url: http://10.10.20.10:8080
+```
+
+3. ?ㅼ젣 interface/BPF? Suricata source瑜?寃利앺빀?덈떎. Caddy??`0.0.0.0:8080`?먯꽌 Coraza瑜?嫄곗퀜 `127.0.0.1:18090`?쇰줈 ?꾨떖?섎ŉ access/audit JSON??`/var/log/caddy`??湲곕줉?⑸땲?? Caddy? Controller ?ㅼ젙??寃利앺븳 ???쒖꽌?濡??쒖옉?⑸땲??
+
+```bash
+sudo -u caddy /usr/local/bin/caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+sudo systemctl enable --now caddy.service
+sudo systemctl enable --now tempera-gateway-controller.service
+curl --fail http://127.0.0.1:18080/api/status
+sudo ss -lntup | grep -E ':(8080|18080|18090|8765|8766)\b'
+```
+
+Idle ?곹깭?먯꽌??Caddy `:8080`怨?Controller `127.0.0.1:18080`留?listen?⑸땲?? `127.0.0.1:18090`, UDP `8765`, TCP `8766`? observer session???ㅽ뻾?섎뒗 ?숈븞留??대┰?덈떎. Coordinator/attacker?먮뒗 `public_gateway_url`留?諛섑솚?섎?濡?Caddy/Coraza瑜??고쉶?섏? ?딆뒿?덈떎.
+
+Rollback:
+
+```bash
+sudo sh deploy/rollback.sh
+```
+
+## 理쒖냼 沅뚰븳
+
+Wrapper??`tempera-gateway-controller` 鍮꾨줈洹몄씤 怨꾩젙?쇰줈 ?ㅽ뻾?⑸땲?? ?곹깭??`/var/lib/tempera-gateway-controller`, evidence??`/evidence/tempera/runs`?먮쭔 ?곷땲?? Caddy??蹂꾨룄 `caddy` 怨꾩젙?쇰줈 ?ㅽ뻾?섎ŉ `/var/log/caddy`??setgid `tempera-gateway-logs` group???ъ슜?⑸땲?? Controller??Suricata/Caddy/Coraza 濡쒓렇瑜?group ?먮뒗 read-only ACL濡쒕쭔 ?쎄퀬 ?먮낯????젣쨌truncate쨌rotate?섏? ?딆뒿?덈떎.
+
+Installer??湲곗〈 Gateway??`/evidence/tempera/runs` ?뚯쑀沅뚯쓣 蹂寃쏀븯吏 ?딆뒿?덈떎. 湲곗〈 `evidence` group??supplementary group?쇰줈 ?ъ슜?섎ŉ, ?ㅼ젣 VM 沅뚰븳??group write瑜??덉슜?섏? ?딆쑝硫?湲곗〈 ?뚯쑀沅뚯쓣 ?좎???梨?controller 怨꾩젙?먮쭔 ACL??異붽??⑸땲??
+
+```bash
+sudo setfacl -m u:tempera-gateway-controller:--x /evidence /evidence/tempera
+sudo setfacl -m u:tempera-gateway-controller:rwx /evidence/tempera/runs
+sudo -u tempera-gateway-controller test -w /evidence/tempera/runs
+```
+
+??release venv?먮뒗 wheel??runtime dependency瑜??④퍡 ?ㅼ튂?⑸땲?? ?몃? package index瑜??ъ슜?????녿뒗 VM? ?숈씪??Linux/Python ?섍꼍?먯꽌 以鍮꾪븳 wheelhouse瑜??ъ슜?댁빞 ?⑸땲??
+
+`dumpcap` ?먯껜?먮쭔 ?⑦궥 罹≪쿂 沅뚰븳??遺?ы븯怨?wrapper Python service?먮뒗 root??ambient `CAP_NET_RAW`/`CAP_NET_ADMIN`??二쇱? ?딆뒿?덈떎. Debian/Ubuntu??Wireshark package媛 愿由ы븯??`wireshark` group + privileged dumpcap 援ъ꽦???곗꽑?⑸땲?? file capability瑜?吏곸젒 ?ъ슜?섎뒗 site?쇰㈃ ?ㅼ젣 binary瑜??뺤씤?????ㅼ쓬怨?媛숈씠 ?쒗븳?⑸땲??
+
+```bash
+sudo chgrp wireshark /usr/bin/dumpcap
+sudo chmod 0750 /usr/bin/dumpcap
+sudo setcap cap_net_raw,cap_net_admin=eip /usr/bin/dumpcap
+sudo usermod -a -G wireshark tempera-gateway-controller
+getcap /usr/bin/dumpcap
+```
+
+systemd unit? wrapper ?먯껜??capability瑜?遺?ы븯吏 ?딆뒿?덈떎. `dumpcap`??file capability/setuid 寃쎄퀎 ?뚮Ц??`NoNewPrivileges=false`, `RestrictSUIDSGID=false`, `PrivateDevices=false`媛 ?꾩슂?⑸땲?? ?댁쁺 諛고룷 ???대떦 distro??Wireshark packaging怨?capture interface ?묎렐??蹂꾨룄 寃?좏븯??떆??
+
+?덉떆 ACL:
+
+```bash
+sudo setfacl -m g:tempera-gateway-logs:rX /var/log/suricata /var/log/caddy
+sudo setfacl -m g:tempera-gateway-logs:r /var/log/suricata/eve.json
+# ?ㅼ젣 ?뺤씤??Caddy/Coraza ?뚯씪?먮쭔 ?숈씪??read-only ACL ?곸슜
+```
+
+## OPNsense
+
+- Coordinator? wrapper媛 媛숈? gateway-vm?먯꽌 loopback?쇰줈 ?듭떊?섎?濡?TCP/18080 ?몃? ?덉슜 洹쒖튃??留뚮뱾吏 ?딆뒿?덈떎.
+- attacker-vm?먯꽌 湲곗〈 gateway Web/DB/Sequence data path濡??꾩슂???ы듃留?湲곗〈 policy?濡??덉슜?⑸땲??
+- Suricata??target-facing interface瑜??섎룞 愿痢≫븯怨?wrapper??service瑜??쒖뼱?섏? ?딆뒿?덈떎.
+- Proxmox 愿由??ы듃, Docker socket, model provider endpoint濡??ν븯??wrapper 洹쒖튃??留뚮뱾吏 ?딆뒿?덈떎.
+- wrapper瑜?loopback ??二쇱냼濡?bind?섏? ?딆뒿?덈떎. ?덉쇅媛 ?꾩슂?섎㈃ source瑜?Coordinator host ?섎굹濡??쒗븳?섍퀬 蹂꾨룄 ?몄쬆/TLS ?ㅺ퀎瑜?癒쇱? 異붽??⑸땲??
+
+## 寃利앸릺吏 ?딆? ?댁쁺 寃쎄퀎
+
+?대쾲 援ы쁽? ?ㅼ젣 Gateway VM/Proxmox 諛고룷, systemd restart, ?ㅼ젣 NIC capture, ?ㅼ젣 Suricata/Caddy/Coraza ?뚯씪 沅뚰븳쨌rotation ?숈옉???섑뻾?섏? ?딆븯?듬땲?? fake process/log 湲곕컲 loopback E2E留??섑뻾?섎ŉ ?ㅼ젣 Gateway VM?먯꽌??config path, interface ?대쫫, dumpcap privilege, observer PATH, log JSON ?뺤떇???뺤씤?댁빞 ?⑸땲??
+

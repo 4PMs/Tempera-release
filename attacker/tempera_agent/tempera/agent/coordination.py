@@ -149,7 +149,8 @@ class TaskCoordinator:
 
     def run(self, task_id: int, *, owner: str = 'worker-1', max_steps: int = 100,
             worker_count: int = 1, resident: bool = False,
-            adaptive_steps: bool = False, max_steps_ceiling: int = 1000) -> str:
+            adaptive_steps: bool = False, max_steps_ceiling: int = 1000,
+            unbounded_steps: bool = False) -> str:
         if type(max_steps) is not int or max_steps < 1:
             raise ValueError('max_steps must be positive')
         if not isinstance(owner, str) or not owner.strip():
@@ -162,14 +163,16 @@ class TaskCoordinator:
             raise ValueError('상주 Planner에는 양수 heartbeat 간격이 필요합니다')
         if type(adaptive_steps) is not bool:
             raise ValueError('adaptive_steps must be a boolean')
+        if type(unbounded_steps) is not bool:
+            raise ValueError('unbounded_steps must be a boolean')
         if type(max_steps_ceiling) is not int or max_steps_ceiling < max_steps:
             raise ValueError('max_steps_ceiling must be an integer >= max_steps')
         return self._run_pool(task_id, owner, max_steps, worker_count, resident,
-                              adaptive_steps, max_steps_ceiling)
+                              adaptive_steps, max_steps_ceiling, unbounded_steps)
 
     def _run_pool(self, task_id: int, owner: str, max_steps: int,
                   worker_count: int, resident: bool, adaptive_steps: bool,
-                  max_steps_ceiling: int) -> str:
+                  max_steps_ceiling: int, unbounded_steps: bool) -> str:
         """Run one Planner and distinct claimed intents in separate bounded slots.
 
         The coordinator alone commits Planner and Worker results. A slow Planner
@@ -328,7 +331,7 @@ class TaskCoordinator:
                     if self.store.settle_goalless(task_id):
                         return 'done'
 
-                if steps >= effective_max_steps:
+                if not unbounded_steps and steps >= effective_max_steps:
                     if (adaptive_steps and effective_max_steps < max_steps_ceiling
                             and state['open_goal_ids']):
                         # Autonomous runs may buy another bounded tranche when
@@ -386,7 +389,7 @@ class TaskCoordinator:
                     continue
 
                 for slot_owner in slot_owners:
-                    if steps >= effective_max_steps:
+                    if not unbounded_steps and steps >= effective_max_steps:
                         break
                     if any(assigned == slot_owner for _, assigned, _ in pending.values()):
                         continue

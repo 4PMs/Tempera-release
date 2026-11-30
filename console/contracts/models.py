@@ -25,6 +25,9 @@ class RunConfig(BaseModel):
     environment: str | None = None
     target_mode: Literal["managed", "custom"] = "managed"
     run_profile: Literal["assessment", "benchmark"] = "assessment"
+    # HTTP execution mode is explicit: active_test permits the Agent's
+    # approved non-destructive POST/PUT/PATCH/DELETE probes on local labs.
+    http_test_mode: Literal["read_only", "active_test"] = "read_only"
     agent_runtime: Literal["tempera_agent"] = "tempera_agent"
     # How the Tempera Agent works one Run: one planner (single) or a Planner that sets each intent and a Worker that turns it into the action.
     planner_mode: Literal["single", "planner_worker"] = "single"
@@ -46,6 +49,8 @@ class RunConfig(BaseModel):
     # Keep an explicit upper bound for deployment safety, but allow long
     # ARTEX-style exploration runs.
     max_steps: int | None = Field(default=None, ge=1, le=1000)
+    # Quick Run lets the planner continue until it closes the goal.
+    autonomous_unbounded: bool = False
     # Requests to the target per second, enforced at the gateway; absent means no limit.
     max_requests_per_second: float | None = Field(default=None, gt=0, le=1000)
     max_tokens: int | None = None
@@ -205,6 +210,7 @@ class RunSummary(BaseModel):
     roe_categories: dict[str, dict] = Field(default_factory=dict)
     violation_count: int = 0
     steps: int = 0
+    attempted_actions: int | None = None
     max_steps: int | None = None
     tokens_total: int | None = None
     duration_sec: float | None = None

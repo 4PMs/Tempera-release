@@ -5,6 +5,9 @@ import io
 import json
 import os
 import socket
+import shutil
+import subprocess
+from html.parser import HTMLParser
 import tempfile
 import threading
 import unittest
@@ -44,10 +47,81 @@ class Product(unittest.TestCase):
         (gateway/"manifest.json").write_text(json.dumps({"files":[{"path":"events.jsonl","sha256":hashlib.sha256(data).hexdigest(),"bytes":len(data)}]}))
         return agent, gateway
 
+    def test_published_report_archive(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(self.app, "INPUT", Path(temp)):
+            run_id = "completed-report-fixture"
+            source = Path(temp) / "agent-runs" / run_id
+            source.mkdir(parents=True)
+            finding = {"name": "Recorded observation", "cwe_id": "CWE-552", "severity": "low"}
+            data = json.dumps({"task_id": 1, "status": "done", "actions": [{"action_key": "sample"}],
+                               "findings": [finding]}).encode()
+            (source / "report.json").write_bytes(data)
+            (source / "run.json").write_text(json.dumps({"task_id": 1, "artifacts": [
+                {"name": "report.json", "sha256": hashlib.sha256(data).hexdigest()}
+            ]}))
+            imports = "/api/product/imports"
+            self.assertIn(run_id, self.client.get(imports).json())
+            self.client.post(imports + "/" + run_id).raise_for_status()
+            summary = self.client.get("/api/runs/" + run_id + "/summary").json()
+            self.assertEqual((summary["status"], summary["attempted_actions"]), ("completed", 1))
+            mapping = self.client.get("/api/runs/" + run_id + "/weaknesses").json()
+            self.assertEqual(mapping["reported_findings"], [finding])
+            self.assertEqual(mapping["weaknesses"][0]["state"], "candidate")
+            archive = self.app.RUNS / run_id
+            self.assertEqual((archive / "report.json").read_bytes(), data)
+
+    def test_gateway_export_layouts(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(self.app, "INPUT", Path(temp)):
+            gateway = Path(temp) / "gateway"
+            group = gateway / "exports"
+
+            def record(folder, name, payload):
+                path = folder / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(payload)
+                manifest = json.dumps({"files": [{"path": name, "sha256": hashlib.sha256(payload).hexdigest(),
+                                                   "bytes": len(payload)}]}, indent=2).encode()
+                (folder / "manifest.json").write_bytes(manifest)
+                return manifest
+
+            record(gateway / "same-id", "events.jsonl", b"previous")
+            record(group / "same-id", "events.jsonl", b"preferred")
+            record(gateway / "flat-only", "events.jsonl", b"legacy")
+            api = "/api/product/imports"
+            self.assertEqual(self.client.get(api).json(), ["flat-only", "same-id"])
+            self.assertEqual(self.client.post(api + "/exports").status_code, 404)
+            self.client.post(api + "/same-id").raise_for_status()
+            self.assertEqual(self.client.get("/api/runs/same-id/artifacts/gateway/events.jsonl/download").content,
+                             b"preferred")
+
+            manifest = record(group, "captures/old.pcap", b"archive")
+            self.assertEqual(self.client.get(api).json(), ["exports", "flat-only", "same-id"])
+            self.client.post(api + "/exports").raise_for_status()
+            archived = self.app.RUNS / "exports" / "gateway-export"
+            self.assertEqual((archived / "manifest.json").read_bytes(), manifest)
+            self.assertEqual((archived / "captures/old.pcap").read_bytes(), b"archive")
+            self.assertFalse((archived / "same-id").exists())
+
     def test_frontend_release(self):
         ui = self.client.get("/")
         self.assertRegex(ui.text, r'/assets/index-[^"]+\.js')
         self.assertIn("Tempera Console",ui.text)
+        scripts = []
+        class EntryScripts(HTMLParser):
+            def handle_starttag(self, tag, attrs):
+                src = dict(attrs).get("src")
+                if tag == "script" and src:
+                    scripts.append((src, dict(attrs).get("type") == "module"))
+        EntryScripts().feed(ui.text)
+        node = shutil.which("node")
+        for src, is_module in scripts:
+            response = self.client.get(src)
+            self.assertEqual(response.status_code, 200, src)
+            self.assertIn("javascript", response.headers["content-type"], src)
+            if is_module and node:
+                parsed = subprocess.run([node, "--input-type=module", "--check"],
+                                        input=response.content, capture_output=True)
+                self.assertEqual(parsed.returncode, 0, f"Invalid JavaScript module: {src}")
         frontend = self.app.BASE / "frontend"
         expected = {path.relative_to(frontend).as_posix() for path in frontend.rglob("*") if path.is_file()}
         listed = []
@@ -209,6 +283,40 @@ class Product(unittest.TestCase):
         self.assertEqual(weaknesses["state"], "candidate")
         events = next(a for a in self.client.get(path + "/artifacts").json() if a["path"] == "agent/events.jsonl")
         self.assertEqual(json.loads(events["content"])["action_id"], "a1")
+
+    def test_run_finding_items_preserve_observations_and_catalog_mapping(self):
+        rid = "run-finding-items"
+        agent, _ = self.make_run(rid)
+        (agent / "config.json").write_text(json.dumps({"scenario": "WEB-API-KEY-001"}))
+        vector = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N"
+        observations = [
+            {"title": "First observation", "cwe_id": "CWE-79", "evidence_refs": ["agent:1"],
+             "cvss_vector": "invalid", "owasp_id": "A03:2021"},
+            {"title": "Second observation", "cwe_id": "CWE-79", "evidence_refs": ["agent:2"],
+             "affected_components": ["page"], "cvss_vector": vector, "cvss_rationale": "Recorded rating",
+             "recommendation": "Review the output encoding"},
+            {"title": "Unknown code", "cwe_id": "CWE-999999", "severity": "low"},
+            {"title": "Unclassified observation", "evidence_refs": ["agent:3"]},
+        ]
+        (agent / "result.json").write_text(json.dumps({"status": "completed", "assessment": {
+            "conclusion": "finding_confirmed", "findings": observations}}))
+        self.client.post("/api/product/imports/" + rid).raise_for_status()
+        response = self.client.get("/api/runs/" + rid + "/weaknesses")
+        response.raise_for_status()
+        data = response.json()
+        self.assertEqual([f["title"] for f in data["reported_findings"]], [f["title"] for f in observations])
+        items = {w["id"]: w for w in data["weaknesses"]}
+        self.assertEqual(set(items), {"CWE-79", "CWE-200"})
+        self.assertEqual(items["CWE-200"]["state"], "not_reached")
+        item = items["CWE-79"]
+        self.assertEqual(item["state"], "candidate")
+        self.assertIsNone(item["score"])
+        self.assertEqual(item["evidence_refs"], ["agent:1", "agent:2"])
+        self.assertEqual(item["owasp"]["id"], "A03:2021")
+        self.assertEqual(item["cvss"], vector)
+        self.assertEqual(item["cvss_rationale"], "Recorded rating")
+        self.assertEqual(item["affected_components"], ["page"])
+        self.assertEqual(item["mitigation"], ["Review the output encoding"])
 
     def test_connection_dialog(self):
         with socket.socket() as target:

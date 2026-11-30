@@ -38,7 +38,7 @@ def valid_cwe(value: Any) -> str | None:
     return key if _CWE_ID.fullmatch(key) and (not known or key in known) else None
 
 
-def build_assessment(findings: list[Any], events: list[dict]) -> tuple[dict | None, list[dict]]:
+def build_assessment(findings: list[Any], events: list[dict], *, gateway_evidence: dict | None = None) -> tuple[dict | None, list[dict]]:
     """Return (assessment or None, agent_events with seq). No findings means no claim either way, so None."""
     agent_events = [{**event, "seq": index} for index, event in enumerate(events)]
     finding_rows = [event for event in agent_events if event.get("event") == "finding" and isinstance(event.get("finding"), dict)]
@@ -63,7 +63,7 @@ def build_assessment(findings: list[Any], events: list[dict]) -> tuple[dict | No
         if row:
             bindings.append({"ref": ref, "status": "resolved", "sha256": canonical_sha256(row)})
 
-    sources = {"gateway": {}, "browser": [], "agent": agent_events}
+    sources = {"gateway": gateway_evidence or {}, "browser": [], "agent": agent_events}
     assessment = {
         "conclusion": "finding_confirmed",
         "summary": f"에이전트가 증거 {len(entries)}건을 보고했습니다. 사람이 검토해 수락해야 확정됩니다.",

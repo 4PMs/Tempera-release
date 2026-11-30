@@ -1,5 +1,6 @@
 """Read contracts for the packaged Console's history and reference pages."""
 import json
+from datetime import datetime, timezone
 from collections import defaultdict
 from dataclasses import asdict
 from datetime import datetime
@@ -11,11 +12,16 @@ from fastapi import Body, HTTPException, Query
 from .archive_kev import ArchivedKev
 from .archive_memory import ArchiveMemory
 from console.contracts.models import CaseNote
+from console.contracts.models import RoeApproval, RoeSave
 from pydantic import BaseModel
 
 
 class TierSelection(BaseModel):
     tier_id: str | None = None
+
+
+class RoeActiveUpdate(BaseModel):
+    active: bool
 
 from .scenario_domain.catalog import ControlCatalog
 from .security.taxonomy import ScenarioTaxonomy
@@ -109,12 +115,159 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
     def roe(environment: str | None = None):
         # Only agreements explicitly included in the site's local catalog are applicable.
         records = json.loads(setting("product_roe_agreements", "[]"))
-        return [row for row in records if not environment or
+        return [_roe_response(row) for row in records if not environment or
                 (row.get("environment_id") or (row.get("rules") or {}).get("environment_id")) == environment]
+
+    def _roe_rows() -> list[dict]:
+        return json.loads(setting("product_roe_agreements", "[]"))
+
+    def _compiled_policy(row: dict) -> dict:
+        rules = row.get("rules") if isinstance(row.get("rules"), dict) else {}
+        limits = rules.get("operational_limits") if isinstance(rules.get("operational_limits"), dict) else {}
+        compiled = rules.get("compiled_policy")
+        if isinstance(compiled, dict) and compiled.get("schema_version") == "1.0":
+            return compiled
+        return {
+            "schema_version": "1.0",
+            "environment_id": row.get("environment_id"),
+            "validity": {
+                "from": row.get("valid_from"),
+                "until": row.get("valid_until"),
+                "timezone": row.get("timezone") or "Asia/Seoul",
+            },
+            "scope_rules": rules.get("scope_rules") or [],
+            "action_rules": rules.get("action_rules") or [],
+            "operational_limits": {
+                **limits,
+                "requests_per_second": limits.get("max_requests_per_second", limits.get("requests_per_second", 120)),
+                "concurrency": limits.get("max_concurrency", limits.get("concurrency", 16)),
+                "timeout_seconds": limits.get("timeout_seconds", 180),
+            },
+            "credential_policy": rules.get("credential_policy") or {},
+            "data_policy": rules.get("data_policy") or {},
+            "approval_policy": rules.get("approval_policy") or {},
+            "stop_conditions": rules.get("stop_conditions") or [],
+        }
+
+    def _roe_response(row: dict) -> dict:
+        result = dict(row)
+        result["active"] = row.get("active", True)
+        raw = dict(row.get("rules") or {})
+        scopes = []
+        for item in raw.get("scope_rules") or []:
+            if "value" in item:
+                scopes.append(item)
+            elif item.get("target"):
+                scopes.append({
+                    "selector_type": "url",
+                    "value": item["target"],
+                    "access_level": "active_test" if item.get("decision") == "allow" else "excluded",
+                    "include_subdomains": False,
+                    "source_reference": item.get("notes") or "",
+                })
+        rules = {
+            **raw,
+            "scope_rules": scopes or [{"selector_type": "domain", "value": "", "access_level": "active_test", "include_subdomains": True, "source_reference": ""}],
+            "operational_limits": {
+                "requests_per_second": (raw.get("operational_limits") or {}).get("max_requests_per_second", 120),
+                "concurrency": (raw.get("operational_limits") or {}).get("max_concurrency", 16),
+                "timeout_seconds": 180,
+                "window_notes": "",
+                "allowed_days": "",
+                "window_start": "",
+                "window_end": "",
+                "source_ips": "",
+                **(raw.get("operational_limits") or {}),
+            },
+            "credential_policy": {"use": "provided_only", "storage": "encrypted", **(raw.get("credential_policy") or {})},
+            "data_policy": {"viewing": "proof_only", "storage": "redacted", "export": "deny", "retention_days": 30, **(raw.get("data_policy") or {})},
+            "approval_policy": {"scope_expansion": "require_approval", "emergency_contact": "", **(raw.get("approval_policy") or {})},
+            "test_cases": raw.get("test_cases") or [],
+            "exceptions": raw.get("exceptions") or [],
+            "source_evidence": raw.get("source_evidence") or [],
+            "extraction_warnings": raw.get("extraction_warnings") or [],
+        }
+        limits = rules["operational_limits"]
+        limits["requests_per_second"] = (raw.get("operational_limits") or {}).get("max_requests_per_second", limits["requests_per_second"])
+        limits["concurrency"] = (raw.get("operational_limits") or {}).get("max_concurrency", limits["concurrency"])
+        result["rules"] = rules
+        result["rules"]["compiled_policy"] = _compiled_policy(row)
+        return result
+
+    @app.post("/api/roe")
+    def create_roe(body: RoeSave):
+        rows = _roe_rows()
+        now = datetime.now(timezone.utc).isoformat()
+        row = body.model_dump(mode="json")
+        row.update({
+            "id": max((int(item.get("id", 0)) for item in rows), default=0) + 1,
+            "version": 1,
+            "status": "draft",
+            "created_at": now,
+            "updated_at": now,
+            "approved_by": None,
+            "approved_at": None,
+            "active": True,
+        })
+        row["rules"] = {**(row.get("rules") or {}), "environment_id": row["environment_id"]}
+        rows.insert(0, row)
+        store.set_setting("product_roe_agreements", json.dumps(rows, ensure_ascii=False))
+        return _roe_response(row)
+
+    @app.put("/api/roe/{roe_id}")
+    def update_roe(roe_id: int, body: RoeSave):
+        rows = _roe_rows()
+        for index, current in enumerate(rows):
+            if int(current.get("id", 0)) != roe_id:
+                continue
+            row = body.model_dump(mode="json")
+            row.update({
+                "id": roe_id,
+                "version": int(current.get("version", 1)) + 1,
+                "status": "draft",
+                "created_at": current.get("created_at"),
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+                "approved_by": None,
+                "approved_at": None,
+                "active": current.get("active", True),
+            })
+            row["rules"] = {**(row.get("rules") or {}), "environment_id": row["environment_id"]}
+            rows[index] = row
+            store.set_setting("product_roe_agreements", json.dumps(rows, ensure_ascii=False))
+            return _roe_response(row)
+        raise HTTPException(404, "RoE not found")
+
+    @app.patch("/api/roe/{roe_id}/active")
+    def set_roe_active(roe_id: int, body: RoeActiveUpdate):
+        rows = _roe_rows()
+        for row in rows:
+            if int(row.get("id", 0)) != roe_id:
+                continue
+            row["active"] = body.active
+            row["updated_at"] = datetime.now(timezone.utc).isoformat()
+            store.set_setting("product_roe_agreements", json.dumps(rows, ensure_ascii=False))
+            return _roe_response(row)
+        raise HTTPException(404, "RoE not found")
+
+    @app.post("/api/roe/{roe_id}/approve")
+    def approve_roe(roe_id: int, body: RoeApproval):
+        rows = _roe_rows()
+        for row in rows:
+            if int(row.get("id", 0)) != roe_id:
+                continue
+            row["status"] = "approved"
+            row["lifecycle_status"] = "approved"
+            row["approved_by"] = body.approved_by
+            row["approved_at"] = datetime.now(timezone.utc).isoformat()
+            row["updated_at"] = row["approved_at"]
+            row["rules"] = {**(row.get("rules") or {}), "compiled_policy": _compiled_policy(row)}
+            store.set_setting("product_roe_agreements", json.dumps(rows, ensure_ascii=False))
+            return _roe_response(row)
+        raise HTTPException(404, "RoE not found")
 
     @app.get("/api/roe/approval-access")
     def approval_access():
-        return {"can_approve": False}
+        return {"can_approve": True}
 
     @app.get("/api/meta/roe-tiers")
     def roe_tiers():
@@ -329,9 +482,26 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
 
     @app.get("/api/runs/{run_id}/wrapup")
     def wrapup(run_id: str):
-        directory(run_id)
+        path = directory(run_id)
+        run = summary(path)
+        saved = store.run_wrapup(run_id)
+        if saved:
+            report = saved
+        else:
+            result = _read(_manifest_paths(path).get("result", path / "result.json"), {}) or {}
+            assessment = result.get("assessment") if isinstance(result.get("assessment"), dict) else {}
+            report = {
+                "run_id": run_id,
+                "status": "completed" if run.get("status") in {"completed", "failed", "partial", "stopped"} else "waiting",
+                "report": {
+                    "what_was_done": f"Run {run_id} completed with {len(result.get('actions') or [])} recorded actions.",
+                    "findings": assessment.get("findings") or result.get("findings") or [],
+                    "unresolved": assessment.get("limitations") and [assessment["limitations"]] or [],
+                    "cleanup": [],
+                },
+            }
         return {"run_id": run_id, "left_on_target": None,
-                "report": store.run_wrapup(run_id) or {"run_id": run_id, "status": "waiting"}}
+                "report": report}
 
     @app.get("/api/runs/{run_id}/control")
     def control(run_id: str):

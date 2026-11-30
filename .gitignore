@@ -1,5 +1,6 @@
 /deployment/windows/installers/
 /tests/artifacts/
+/.gateway-local/
 .env
 __pycache__/
 .pytest_cache/
@@ -12,3 +13,23 @@ __pycache__/
 !/gateway/.keep
 # Ignore private records in older checkouts during migration.
 /input/
+
+!gateway/__init__.py
+!gateway/service.py
+!gateway/defense_history.py
+!gateway/defense_worker.py
+!/gateway/README.md
+!/gateway/deploy/
+!/gateway/deploy/**
+!/gateway/tempera_gateway/
+!/gateway/tempera_gateway/**
+!/gateway/observer_plugins/
+!/gateway/observer_plugins/**
+!/gateway/config/
+!/gateway/config/**
+!/gateway/docs/
+!/gateway/docs/**
+!/gateway/pyproject.toml
+/gateway/**/__pycache__/
+/gateway_controller/**/__pycache__/
+**/*.pyc

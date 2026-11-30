@@ -197,6 +197,7 @@ class ApprovalGate:
             if not judged and self.aitl_enabled():
                 judged = True
                 verdict = self.judge.judge(action)
+                self._audit(action, verdict)
                 self._note(store, pending_id, verdict)
                 if verdict.action in ("allow", "deny"):
                     try:
@@ -211,6 +212,15 @@ class ApprovalGate:
                 break
             time.sleep(self.poll_seconds)
         return "ask", pending_id
+
+    def _audit(self, action, verdict: Verdict) -> None:
+        """One line per judged action, so the Run can say how many actions the ROE check covered and what it decided."""
+        try:
+            with (self.control_dir / "approval-audit.jsonl").open("a", encoding="utf-8") as stream:
+                stream.write(json.dumps({"time": time.time(), "method": action.method, "url": action.url,
+                                         "verdict": verdict.action, "reason": verdict.reason}, ensure_ascii=False) + "\n")
+        except OSError:
+            pass
 
     @staticmethod
     def _state(store, pending_id):

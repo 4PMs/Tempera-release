@@ -6,12 +6,15 @@ import re
 import logging
 import socket
 import shutil
+import stat
+import sqlite3
 import time
 import uuid
 import httpx
 import ipaddress
 import subprocess
 import sys
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
@@ -26,7 +29,15 @@ from pydantic import BaseModel, Field, SecretStr
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from console.backend.archive import RUN_ID, cache_gateway_export, check_native, file_path, gateway_status, import_run, sha
+from console.backend.archive import agent_run_ids, gateway_run_ids, gateway_source
+from console.backend.routes import defense_replays
 from console.backend.frontend_static import mount_frontend
+from console.backend.notifications.notifier import Notifier
+from console.backend.persistence.stores.alerts_cases import AlertCaseMixin
+from console.backend.persistence.stores.notifications import NotificationMixin
+from console.backend.persistence.stores.remediations import RemediationMixin
+from console.backend.routes import cases, notifications, remediations, roe
+from console.contracts.models import RunSummary
 from console.backend import web_review_run
 from console.contracts.models import WeaknessReviewDecision
 from console.backend.reporting import environment_report, environment_review
@@ -45,6 +56,7 @@ from console.backend.runs.assessment import assessment_summary
 from console.backend.security.alerts import alerts_from_events
 from console.backend.security.taxonomy import ScenarioTaxonomy
 from console.backend.roe.compliance import evaluate_run
+from console.backend.roe.contract import PolicyContractError, build_roe_snapshot
 from console.backend.runs.loader import RunLoader, _manifest_paths, _read, usage_for_run
 from console.backend.runs.coordinator_client import CoordinatorClient, CoordinatorError, RemoteOrchestrator
 from console.backend.runs.local_orchestrator import LocalOrchestrator
@@ -77,22 +89,41 @@ coordinator_client = CoordinatorClient(
 ) if coordinator_url else None
 catalog_url = os.getenv("TEMPERA_MODEL_CATALOG_BASE_URL", "").strip()
 model_catalog_client = CoordinatorClient(catalog_url, timeout=5) if catalog_url else None
-orchestrator = RemoteOrchestrator(coordinator_client) if coordinator_client else LocalOrchestrator(RUNS, KEYS)
-execution_mode = orchestrator.mode
+if execution_preference == "archive":
+    orchestrator = None
+else:
+    orchestrator = RemoteOrchestrator(coordinator_client) if coordinator_client else LocalOrchestrator(RUNS, KEYS)
+execution_mode = orchestrator.mode if orchestrator else "archive"
 remote_materialize_lock = __import__("threading").RLock()
 
 
 from console.backend.archive_views import ArchiveViews
 
 
-class State(ArchiveViews, EnvironmentAuditMixin, EnvironmentAssetMixin, StoreBase):
-    pass
+class State(AlertCaseMixin, NotificationMixin, RemediationMixin, ArchiveViews, EnvironmentAuditMixin, EnvironmentAssetMixin, StoreBase):
+    channel_cipher = cipher
 
 
 store = State(STATE / "console.db")
 if isinstance(orchestrator, LocalOrchestrator):
     # The AI's decision on a reported weakness is recorded like a person's, under its own name.
     orchestrator.record_weakness_review = lambda run_id, cwe, status, note: store.set_weakness_review(run_id, cwe, status, note, "ai-auto")
+
+    def _record_environment_assets(environment, assets, links):
+        """Put what a Run reached into its environment's topology; a Run for an environment that is not registered adds nothing.
+        The layer each asset belongs to (Company ... Endpoint) rides in `discovery_source`, which is how the page tells them apart."""
+        registered = store.get_environment(environment)
+        if not registered:
+            return
+        for item in assets:
+            name = item["name"] or registered.get("tenant") or registered["name"]
+            store.upsert_discovered_asset(environment, item["id"], name, item["asset_type"], item["address"], item["description"],
+                                          item.get("ip_addresses", []), None, None, f"tempera-run:{item['kind']}")
+        for item in links:
+            if store.add_environment_asset_link(environment, item["id"], item["from"], item["to"], item["label"]) is None:
+                store.update_environment_asset_link(environment, item["id"], item["from"], item["to"], item["label"])
+
+    orchestrator.record_environment_assets = _record_environment_assets
 with store._connect() as db:
     db.execute("""CREATE TABLE IF NOT EXISTS product_web_discovery (
         name TEXT PRIMARY KEY REFERENCES registered_environments(name) ON DELETE CASCADE,
@@ -105,7 +136,16 @@ with store._connect() as db:
         id INTEGER PRIMARY KEY AUTOINCREMENT, provider TEXT NOT NULL, model TEXT NOT NULL,
         base_url TEXT, secret BLOB, created_at TEXT NOT NULL)""")
 
-app = FastAPI(title="Tempera Console")
+@asynccontextmanager
+async def lifespan(app):
+    stop = Notifier(store, recent_local_alerts).start()
+    try:
+        yield
+    finally:
+        stop.set()
+
+
+app = FastAPI(title="Tempera Console", lifespan=lifespan)
 allowed_hosts = [
     value.strip()
     for value in os.getenv("TEMPERA_ALLOWED_HOSTS", "127.0.0.1,localhost,testserver").split(",")
@@ -165,9 +205,10 @@ def archived_environment_names():
 
 @app.get("/api/findings/environments")
 def finding_environments():
-    names = {item["name"] for item in store.list_environments()}
-    names.update(archived_environment_names())
-    return sorted(names)
+    # Findings/asset graphs must follow the current environment registry.
+    # Archived Run records are evidence, not live environments; including
+    # their names resurrects environments that the user already deleted.
+    return sorted(item["name"] for item in store.list_environments())
 
 
 def descriptor(row):
@@ -177,8 +218,23 @@ def descriptor(row):
 
 
 @app.get("/api/environments")
-def environments():
-    return [descriptor(row) for row in store.list_environments()]
+def environments(request: Request):
+    result = []
+    for row in store.list_environments():
+        item = descriptor(row)
+        # Keep the list view honest: the registered URL is localhost from the
+        # user's perspective, but the Console container probes it through the
+        # Docker host gateway just like the runner does.
+        probe = test_environment_connection(
+            ConnectionTestRequest(base_url=row["base_url"]), request
+        )
+        item.update(
+            status="connected" if probe["reachable"] else "offline",
+            status_kind="connectivity",
+            status_reason=probe["reason"],
+        )
+        result.append(item)
+    return result
 
 
 def address(value, bare=False):
@@ -684,18 +740,104 @@ def environment_topology(name: str):
             "source": "inventory+recon" if recon["assets"] else "inventory"}
 
 
+def _run_finding_provenance(root: Path) -> list[dict]:
+    """Recover finding-to-intent-to-endpoint provenance from the Run's local agent graph."""
+    records = []
+    for database in sorted((root / "agent" / "runs").glob("*/tasks.sqlite3")):
+        try:
+            with sqlite3.connect(f"file:{database.as_posix()}?mode=ro", uri=True) as db:
+                db.row_factory = sqlite3.Row
+                records.extend(dict(row) for row in db.execute(
+                    "SELECT fr.cwe_id,fr.name,n.text AS source_intent,a.asset_key AS endpoint_url "
+                    "FROM finding_records fr "
+                    "LEFT JOIN edges e ON e.target=fr.node_id AND e.relation='yields' "
+                    "LEFT JOIN nodes n ON n.id=e.source AND n.kind='intent' "
+                    "LEFT JOIN finding_assets fa ON fa.finding_id=fr.id "
+                    "LEFT JOIN assets a ON a.id=fa.asset_id AND a.kind='endpoint' "
+                    "WHERE fr.status='confirmed' ORDER BY fr.id"
+                ))
+        except (OSError, sqlite3.Error):
+            continue
+    return records
+
+
+def _extract_finding_components(finding: dict, base_url: str) -> list[str]:
+    """Extract target endpoint URLs from a finding's summary text and map them to the environment's base_url.
+
+    The agent reports findings against URLs like ``http://host.docker.internal:3000/rest/user/login``
+    while the topology registers assets under the environment's own base_url (e.g. ``http://localhost:3000``).
+    This helper extracts every HTTP(S) URL from the summary prose, deduplicates by path, and rewrites
+    each one so its scheme+host+port match the environment's registered base_url.
+    """
+    if not base_url:
+        return []
+    urls = [finding.get("target_url"), *(finding.get("target_urls") or [])]
+    summary_text = finding.get("summary") or ""
+    urls.extend(re.findall(r'https?://[^\s)"\',<>]+', summary_text))
+    components: list[str] = []
+    seen_paths: set[str] = set()
+    base = base_url.rstrip("/")
+    for url in urls:
+        if not isinstance(url, str) or not url.strip():
+            continue
+        url = url.rstrip(".,;:")          # strip trailing punctuation that clings to URLs in prose
+        try:
+            parsed = urlsplit(url)
+            path = parsed.path.rstrip("/") or "/"
+            # Include query string when present (e.g. ?id=1) for more precise matching
+            full_path = path + (f"?{parsed.query}" if parsed.query else "")
+            if full_path in seen_paths:
+                continue
+            seen_paths.add(full_path)
+            components.append(f"{base}{full_path}")
+        except Exception:
+            continue
+    return components
+
+
 @app.get("/api/environments/{name}/findings")
 def findings_for(name: str, since: datetime | None = None, until: datetime | None = None):
     selected = []
+    environments_list = store.list_environments()
+    registered_names = {item["name"] for item in environments_list}
+    all_environments = name == "__all__"
+    # Pre-build a lookup of environment name → base_url so we can rewrite finding URLs.
+    base_urls: dict[str, str] = {item["name"]: (item.get("base_url") or "") for item in environments_list}
     for root in loader.dirs():
         item = summary(root)
-        if item.get("environment") == name and in_period(item.get("started_at"), since, until):
+        environment = item.get("environment")
+        if ((all_environments and environment in registered_names) or environment == name) and in_period(item.get("started_at"), since, until):
+            env_base_url = base_urls.get(environment, "")
             cwes = {key: {"id": key} for key in scenario_catalog.get(item.get("scenario"), {}).get("cwe_ids", [])}
+            provenance = _run_finding_provenance(root)
             for finding in (item.get("assessment") or {}).get("findings") or []:
                 if isinstance(finding, dict) and finding.get("cwe_id"):
                     key = finding["cwe_id"]
-                    cwes[key] = {"id": key, "name": finding.get("title")}
-            selected.append({**item, "finding_cwes": list(cwes.values())})
+                    entry = cwes.setdefault(key, {"id": key})
+                    entry["name"] = finding.get("title") or entry.get("name")
+                    title = str(finding.get("title") or "").strip().casefold()
+                    source_urls = []
+                    for record in provenance:
+                        if record.get("cwe_id") != key or str(record.get("name") or "").strip().casefold() != title:
+                            continue
+                        try:
+                            intent = json.loads(record.get("source_intent") or "{}")
+                        except (TypeError, ValueError):
+                            intent = {}
+                        url = intent.get("url") if isinstance(intent, dict) else None
+                        url = url or record.get("endpoint_url")
+                        if isinstance(url, str) and url not in source_urls:
+                            source_urls.append(url)
+                    linked_finding = {**finding, "target_urls": source_urls}
+                    components = _extract_finding_components(linked_finding, env_base_url)
+                    entry["affected_components"] = list(dict.fromkeys(
+                        [*(entry.get("affected_components") or []), *components]
+                    ))
+                    entry["evidence_refs"] = list(dict.fromkeys(
+                        [*(entry.get("evidence_refs") or []), *(finding.get("evidence_refs") or [])]
+                    ))
+            selected.append({**item, "finding_cwes": list(cwes.values()),
+                             "weakness_reviews": store.weakness_reviews(item["run_id"])})
     return {"environment":name, "patches":[], "patch_id":None, **findings.derive(selected, {}, None)}
 
 
@@ -1046,16 +1188,14 @@ def models():
 
 @app.get("/api/product/imports")
 def imports():
-    names = set()
-    for root in (INPUT / "agent", INPUT / "gateway"):
-        if root.is_dir():
-            names.update(p.name for p in root.iterdir() if p.is_dir() and not p.is_symlink() and RUN_ID.fullmatch(p.name))
+    names = agent_run_ids(INPUT / "agent", INPUT / "agent-runs")
+    names.update(gateway_run_ids(INPUT / "gateway"))
     return sorted(names)
 
 
 @app.post("/api/product/imports/{run_id}", status_code=201)
 def ingest(run_id: str):
-    files = import_run(run_id, INPUT / "agent", INPUT / "gateway", RUNS)
+    files = import_run(run_id, INPUT / "agent", INPUT / "gateway", RUNS, INPUT / "agent-runs")
     loader.invalidate_listing()
     return {"run_id": run_id, "files": sum(map(len, files.values()))}
 
@@ -1082,9 +1222,9 @@ def summary(root):
         return {"run_id":root.name, "status":"unknown", "scenario":None, "environment":None,
                 "analysis_limited":True}
     value = loader.load_summary(root).model_dump()
-    if (not (root / "result.json").exists()
+    if (not (root / "result.json").exists() and value.get("attempted_actions") is None
             and not _manifest_paths(root).get("result")
-            and value.get("status") not in {"running", "queued"}):
+            and value.get("status") not in {"running", "queued", "draft"}):
         value["status"] = "unknown"
     return reviewed_summary(value)
 
@@ -1172,7 +1312,7 @@ def materialize_remote_run(run_id: str, detail: dict | None = None):
         gateway = previous.get("gateway", {})
         check = "unknown"
         try:
-            gateway = cache_gateway_export(run_id, evidence, INPUT / "gateway" / run_id, root, gateway, coordinator_client.gateway_artifact)
+            gateway = cache_gateway_export(run_id, evidence, gateway_source(INPUT / "gateway", run_id), root, gateway, coordinator_client.gateway_artifact)
         except CoordinatorError:
             check = "unknown"
         except ValueError:
@@ -1280,14 +1420,10 @@ def active_batch_jobs():
     return {"job_ids": orchestrator.active_job_ids() if orchestrator else []}
 
 
-@app.post("/api/runs/batch", status_code=202)
-def start_batch(config: RunConfig, request: Request):
-    if not orchestrator:
-        raise HTTPException(409, "This Console is in archive mode")
+def _prepare_run_payload(config: RunConfig) -> dict:
+    """What start_batch and the draft endpoint both need resolved before the orchestrator ever sees the request: the
+    provider key (never returned to the browser or written to the run directory as plain text) and the RoE filter text."""
     payload = config.model_dump(mode="json", exclude_none=True)
-    idempotency_key = request.headers.get("idempotency-key") or str(uuid.uuid4())
-    # The key is decrypted only for this outbound request. It is never
-    # put in the local run directory or returned to the browser.
     if config.provider_api_key is not None:
         payload["provider_api_key"] = config.provider_api_key.get_secret_value()
     else:
@@ -1302,14 +1438,88 @@ def start_batch(config: RunConfig, request: Request):
                 payload["provider_api_key"] = cipher.decrypt(row["secret"]).decode()
                 payload["provider_base_url"] = row["endpoint"]
                 payload["provider"] = row["provider"]
+            elif config.provider == "ollama" and os.environ.get("OLLAMA_API_KEY"):
+                payload["provider_api_key"] = os.environ["OLLAMA_API_KEY"]
+                payload["provider_base_url"] = os.environ.get("OLLAMA_BASE_URL", "https://ollama.com")
     # The console's RoE decides what the agent may see of the target's responses, so it has to reach the agent's
     # response filter. Without it the agent keeps status codes only and cannot ground a finding.
-    if not coordinator_client and (text := active_roe_filter_text(payload.get("roe_tier"))):
-        payload["roe_filter_text"] = text
+    if not coordinator_client:
+        selected_roe = selected_product_roe(payload.get("roe_id"))
+        if selected_roe:
+            if not selected_roe.get("active", True):
+                raise HTTPException(409, "selected RoE is inactive")
+            if selected_roe.get("status") != "approved":
+                raise HTTPException(409, "selected RoE must be approved before starting a Run")
+            try:
+                payload["roe_policy_snapshot"] = build_roe_snapshot(selected_roe)
+            except PolicyContractError as exc:
+                raise HTTPException(409, str(exc)) from exc
+            payload["roe_filter_text"] = product_roe_filter_text(selected_roe)
+        elif (text := active_roe_filter_text(payload.get("roe_tier"))):
+            payload["roe_filter_text"] = text
+    return payload
+
+
+@app.post("/api/runs/batch", status_code=202)
+def start_batch(config: RunConfig, request: Request):
+    if not orchestrator:
+        raise HTTPException(409, "This Console is in archive mode")
+    payload = _prepare_run_payload(config)
+    idempotency_key = request.headers.get("idempotency-key") or str(uuid.uuid4())
     try:
         return orchestrator.start(payload, idempotency_key=idempotency_key)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+
+
+@app.post("/api/runs/draft", status_code=202)
+def start_draft(config: RunConfig):
+    """빠른 Run: reserve a Run for its environment and model, but do not start the agent yet. Its own live page already
+    has a working composer ("에이전트에게 지시") once a Run is running; for a draft, the first message sent there (see
+    add_run_prompt) is what actually starts it, so no separate "describe your goal" screen needs to be built or kept
+    visually in sync with that live page by hand."""
+    if not orchestrator:
+        raise HTTPException(409, "This Console is in archive mode")
+    if not isinstance(orchestrator, LocalOrchestrator):
+        raise HTTPException(409, "빠른 Run은 로컬 실행 모드에서만 지원됩니다")
+    try:
+        return orchestrator.start_draft(_prepare_run_payload(config))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+class RunPrompt(BaseModel):
+    content: str = Field(min_length=1, max_length=4000)
+
+
+@app.post("/api/runs/{run_id}/prompts")
+def add_run_prompt(run_id: str, body: RunPrompt):
+    local = local_control(run_id)
+    if not local:
+        raise HTTPException(404, "이 Run에는 추가 지시를 보낼 수 없습니다")
+    try:
+        return local.add_prompt(run_id, body.content)
+    except KeyError:
+        raise HTTPException(404, "run not found") from None
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from None
+
+
+def selected_product_roe(roe_id: int | None) -> dict | None:
+    if roe_id is None:
+        return None
+    with store._connect() as db:
+        row = db.execute("SELECT value FROM app_settings WHERE key='product_roe_agreements'").fetchone()
+    records = json.loads(row[0]) if row else []
+    return next((item for item in records if int(item.get("id", 0)) == int(roe_id)), None)
+
+
+def product_roe_filter_text(roe: dict) -> str:
+    rules = roe.get("rules") or {}
+    forbidden = rules.get("data_policy", {}).get("forbidden_resources") or rules.get("forbidden_resources") or []
+    lines = [f"# Response observation ROE: {roe.get('label') or 'custom'}", "", "## Allowed", "- Observe HTTP status, headers, paths, field names, and vulnerability evidence.", "", "## Forbidden", "- Do not retain credentials, tokens, API keys, or personal data values."]
+    lines.extend(f"- Do not retain {item} values." for item in forbidden)
+    return "\n".join(lines) + "\n"
 
 
 def active_roe_filter_text(tier_id: str | None) -> str | None:
@@ -1360,14 +1570,33 @@ def scores():
     return {}
 
 
+def _force_remove_readonly(func, path, exc_info):
+    """Windows 파일 권한 에러 해결을 위한 onerror 핸들러"""
+    try:
+        os.chmod(path, stat.S_IWRITE)
+        func(path)
+    except Exception:
+        pass
+
+
 @app.get("/api/runs")
 def runs(response: Response, scenario: str | None = None, environment: str | None = None,
          offset: int = Query(0, ge=0), limit: int = Query(200, ge=1, le=200)):
-    rows = [summary(p) for p in loader.dirs()]
+    deleted_ids = set()
+    try:
+        with store._connect() as db:
+            deleted_ids = {row[0] for row in db.execute("SELECT run_id FROM deleted_runs").fetchall()}
+    except Exception:
+        pass
+
+    rows = [summary(p) for p in loader.dirs() if p.name not in deleted_ids]
     if coordinator_client:
         remote_rows = orchestrator.history(200)
         local_ids = {row.get("run_id") for row in rows}
-        rows.extend(reviewed_summary(row) for row in remote_rows if row.get("run_id") not in local_ids)
+        rows.extend(reviewed_summary(row) for row in remote_rows if row.get("run_id") not in local_ids and row.get("run_id") not in deleted_ids)
+    # A draft Run (reserved but not yet given its first instruction) isn't a Run yet, the same way ARTEX never lists
+    # an unsent draft chat as a conversation — it only appears here once its own composer actually starts it.
+    rows = [r for r in rows if r.get("status") != "draft" and r.get("run_id") not in deleted_ids]
     rows = [r for r in rows if (not scenario or scenario == r["scenario"]) and (not environment or environment == r["environment"])]
     rows.sort(key=lambda row: row.get("started_at") or "", reverse=True)
     response.headers["X-Total-Count"] = str(len(rows))
@@ -1384,9 +1613,62 @@ def delete_run(run_id: str):
     current = summary(root)
     if current.get("status") in {"running", "queued", "pending", "starting"}:
         raise HTTPException(409, "실행 중인 Run은 먼저 종료해야 합니다.")
+
+    # 1. DB 연관 테이블 일괄 트랜잭션 정리 (Cascade Delete)
     with store._connect() as db:
-        db.execute("INSERT OR REPLACE INTO deleted_runs(run_id, deleted_at) VALUES(?, ?)", (run_id, datetime.now(timezone.utc).isoformat()))
-    shutil.rmtree(root)
+        now_iso = datetime.now(timezone.utc).isoformat()
+        db.execute("INSERT OR REPLACE INTO deleted_runs(run_id, deleted_at) VALUES(?, ?)", (run_id, now_iso))
+
+        # 분석, 리포트, 취약점, 평가 등 모든 연관 데이터 원자적 삭제
+        related_tables = [
+            ("assessment_reviews", "run_id"),
+            ("weakness_poc", "run_id"),
+            ("weakness_reviews", "run_id"),
+            ("run_memory_index_status", "run_id"),
+            ("run_memory_curation_status", "run_id"),
+            ("run_roe_judgements", "run_id"),
+            ("run_wrapups", "run_id"),
+            ("memory_injection_runs", "run_id"),
+            ("run_labels", "run_id"),
+            ("run_auto_review", "run_id"),
+            ("run_stops", "run_id"),
+            ("run_reports", "run_id"),
+            ("run_report_versions", "run_id"),
+            ("patch_runs", "run_id"),
+            ("report_library", "source_run"),
+            ("retests", "retest_run_id"),
+        ]
+        for table, col in related_tables:
+            try:
+                db.execute(f"DELETE FROM {table} WHERE {col}=?", (run_id,))
+            except sqlite3.OperationalError:
+                pass
+        db.commit()
+
+    # 2. 파일시스템 삭제 (Windows 파일 잠금 재시도 처리)
+    for attempt in range(3):
+        try:
+            shutil.rmtree(root, onerror=_force_remove_readonly)
+            break
+        except Exception:
+            if attempt == 2:
+                temp_trash = root.parent / f".trash_{run_id}_{int(time.time())}"
+                try:
+                    root.rename(temp_trash)
+                except Exception:
+                    pass
+            time.sleep(0.1)
+
+    # 3. 인메모리 캐시 즉각 무효화
+    loader.invalidate_listing()
+    if hasattr(loader, "_summaries") and isinstance(loader._summaries, dict):
+        loader._summaries.pop(root, None)
+    if hasattr(loader, "index") and loader.index is not None:
+        try:
+            loader.index.prune({p.name for p in loader.dirs()})
+        except Exception:
+            pass
+
     return {"run_id": run_id, "deleted": True}
 
 
@@ -1599,8 +1881,70 @@ def actions(run_id: str):
     return fallback
 
 
+@app.get("/api/runs/{run_id}/broadcast")
+def run_broadcast(run_id: str, limit: int = Query(500, ge=1, le=2000)):
+    """ARTEX-style durable broadcast feed for the existing Run analysis screen.
+
+    The feed is derived from the same persisted Agent events and HTTP actions as
+    the core-path view, so the two views cannot drift or show different Runs.
+    """
+    current = summary(directory(run_id))
+    # Call the storage path directly.  The HTTP endpoint's Query defaults are
+    # FastAPI objects when invoked as a Python function, which breaks slicing.
+    raw = live_agent_events(run_id, cursor=None, limit=2000, offset=None)
+    if isinstance(raw, dict):
+        raw = [item.get("record") for item in raw.get("records", []) if isinstance(item, dict)]
+    events = [item for item in raw if isinstance(item, dict)]
+    records = []
+    for index, event in enumerate(events):
+        kind = str(event.get("event") or event.get("type") or "message")
+        action = event.get("action") if isinstance(event.get("action"), dict) else {}
+        status = action.get("status_code") or action.get("status")
+        if kind == "finding":
+            category = "vulnerability"
+        elif kind in {"tool_call", "http_request", "browser_action"}:
+            category = "fact"
+        elif "intent" in kind.lower() or event.get("intent"):
+            category = "intent"
+        elif kind in {"session_started", "goal"}:
+            category = "goal"
+        elif kind in {"hint", "digest"}:
+            category = kind
+        else:
+            category = "digest"
+        content = event.get("content") or event.get("detail") or event.get("reason") or kind
+        if action:
+            method = action.get("method") or "GET"
+            target = action.get("path") or action.get("url") or action.get("target") or ""
+            content = f"{method} {target}" + (f" · {status}" if status else "")
+        finding = event.get("finding") if isinstance(event.get("finding"), dict) else {}
+        seq = event.get("seq") if isinstance(event.get("seq"), int) else index + 1
+        records.append({
+            "id": event.get("event_id") or f"event-{index + 1}",
+            "seq": seq,
+            "timestamp": event.get("timestamp"),
+            "category": category,
+            "agent": event.get("agent_group") or event.get("role") or "auto",
+            "status": status,
+            "title": event.get("intent") or finding.get("title") or kind,
+            "content": str(content),
+            "action": action or None,
+        })
+    records.sort(key=lambda item: (item.get("timestamp") or "", item.get("seq") or 0))
+    return {"run_id": run_id, "status": current.get("status"), "auto_refresh": current.get("status") in {"running", "queued", "starting", "finalizing"}, "records": records[-limit:]}
+
+
 def inventory(root):
-    return json.loads((root / ".inventory.json").read_bytes())
+    path = root / ".inventory.json"
+    if not path.is_file():
+        # Older local Runs were created before the archive manifest was added.
+        # They still contain the report inputs and must remain readable.
+        return {"agent": {}, "gateway": {}}
+    try:
+        value = json.loads(path.read_bytes())
+    except (OSError, ValueError):
+        return {"agent": {}, "gateway": {}}
+    return value if isinstance(value, dict) else {"agent": {}, "gateway": {}}
 
 
 def analysis_directory(run_id):
@@ -1630,6 +1974,20 @@ def local_control(run_id: str) -> LocalOrchestrator | None:
 def run_control(run_id: str):
     local = local_control(run_id)
     return local.control(run_id) if local else {"supported": False}
+
+
+@app.post("/api/runs/{run_id}/pause")
+def pause_run(run_id: str):
+    """The composer's stop button: this Console has no way to suspend and later resume an agent subprocess, so
+    "pause" here means the same real termination as the batch /stop endpoint, not a resumable hold."""
+    local = local_control(run_id)
+    if not local:
+        raise HTTPException(404, "이 Run은 중단할 수 없습니다")
+    try:
+        local.stop(run_id)
+    except KeyError:
+        raise HTTPException(404, "run not found") from None
+    return local.control(run_id)
 
 
 @app.post("/api/runs/{run_id}/approval")
@@ -1995,12 +2353,16 @@ def integrity(run_id: str):
     catalog = inventory(root)
     mismatches = []
     for source, entries in catalog.items():
+        if not isinstance(entries, dict):
+            continue
         base = root if source == "agent" else root / "gateway-export"
         for name, claim in entries.items():
+            if not isinstance(claim, dict) or not isinstance(claim.get("sha256"), str):
+                continue
             path = file_path(base, name)
             if not path.is_file() or sha(path) != claim["sha256"]:
                 mismatches.append(source + "/" + name)
-    return {"run_id":run_id, "archive_mismatches":mismatches, "gateway_manifest":verified_gateway(root, catalog["gateway"])}
+    return {"run_id":run_id, "archive_mismatches":mismatches, "gateway_manifest":verified_gateway(root, catalog.get("gateway", {}))}
 
 
 @app.get("/api/runs/{run_id}/report")
@@ -2023,7 +2385,7 @@ def report_view(run_id: str):
                                  f"보관본 해시 불일치 · {len(audit['archive_mismatches'])}\nRoE · {compliance(run_id)['overall_assessment']}")
         if notice := customer_report.simulation_notice(item):
             doc.executive_summary = f"{notice}\n{doc.executive_summary}"
-    return {"run_id":run_id, "doc":doc.model_dump(), "versions":[], "findings":report.scored(doc),
+    return {"run_id":run_id, "language": config.get("language") or "en", "doc":doc.model_dump(), "versions":[], "findings":report.scored(doc),
             "derived":report.derive(item, result, weaknesses, activity, doc), "persisted":True, "read_only":True,
             "customer_sources":{"run":item, "weaknesses":weaknesses.get("weaknesses", []), "targets":doc.scope.targets}}
 
@@ -2113,8 +2475,33 @@ async def draft(run_id: str, body: Draft):
 
 
 def event_rows(history):
-    return [{**row, "run_id":r["run_id"], "seq":row.get("seq", seq)} for r in history if not r.get("analysis_limited")
-            for seq, row in enumerate(actions(r["run_id"]), 1)]
+    result = []
+    for run in history:
+        if run.get("analysis_limited"):
+            continue
+        run_id = run["run_id"]
+        root = directory(run_id)
+        native = agent_log(root)
+        source = rows(native) if native.is_file() else actions(run_id)
+        for seq, row in enumerate(source, 1):
+            item = {**row, "run_id": run_id, "seq": row.get("seq") or seq,
+                    "model": row.get("model") or run.get("model"),
+                    "scenario": row.get("scenario") or run.get("scenario"),
+                    "environment": row.get("environment") or run.get("environment")}
+            action = item.get("action") if isinstance(item.get("action"), dict) else {}
+            if action:
+                item.setdefault("method", action.get("method"))
+                item.setdefault("path", action.get("url") or action.get("path") or action.get("target"))
+                item.setdefault("status_code", action.get("status_code"))
+                item.setdefault("decision", action.get("decision") or action.get("status"))
+                item.setdefault("roe_status", action.get("roe_status"))
+                item.setdefault("declaration_mismatch", action.get("declaration_mismatch"))
+            finding = item.get("finding") if isinstance(item.get("finding"), dict) else {}
+            if finding:
+                item.setdefault("cvss_score", finding.get("cvss_score") or finding.get("score"))
+                item.setdefault("severity", finding.get("severity"))
+            result.append(item)
+    return result
 
 
 def in_period(timestamp, since, until):
@@ -2126,6 +2513,50 @@ def in_period(timestamp, since, until):
     return bool(when and (not floor or when >= floor) and (not ceiling or when <= ceiling))
 
 
+def _with_review_state(found: list[dict]) -> list[dict]:
+    """Attach each alert's stored review state and the Case it was escalated into, if any."""
+    ids = [item["alert_id"] for item in found]
+    states, cases = store.alert_statuses(ids), store.case_of_alerts(ids)
+    for item in found:
+        state = states.get(item["alert_id"])
+        item["status"] = state["status"] if state else "new"
+        item["status_updated_at"] = state["updated_at"] if state else None
+        item["status_updated_by"] = state["updated_by"] if state else None
+        item["verdict"] = state["verdict"] if state else None
+        item["assignee"] = state.get("assignee") if state else None
+        item["case_id"] = cases.get(item["alert_id"])
+    return found
+
+
+def local_alert_rows(paths):
+    rows = []
+    for path in paths:
+        if summary(path).get("analysis_limited"):
+            continue
+        for seq, action in enumerate(loader.load_actions(path), 1):
+            row = action.model_dump()
+            rows.append({**row, "run_id": path.name, "seq": row.get("seq", seq)})
+    return _with_review_state(alerts_from_events(rows))
+
+
+def recent_local_alerts():
+    return local_alert_rows(loader.dirs()[:50])
+
+
+def alerts_by_ids(ids):
+    wanted = set(ids)
+    run_ids = {key.rsplit("#", 1)[0] for key in wanted}
+    paths = [path for path in loader.dirs() if path.name in run_ids]
+    return [row for row in local_alert_rows(paths) if row["alert_id"] in wanted]
+
+
+def run_bundle(run_id):
+    path = directory(run_id)
+    analysis_size(path)
+    config_path = _manifest_paths(path).get("config", path / "config.json")
+    return RunSummary.model_validate(summary(path)), _read(config_path, {}), loader.load_actions(path)
+
+
 @app.get("/api/alerts")
 def alerts(runs: int = Query(200, ge=1, le=200), limit: int = Query(2000, ge=1, le=5000),
            status: str | None = None, scenario: str | None = None, model: str | None = None,
@@ -2133,18 +2564,24 @@ def alerts(runs: int = Query(200, ge=1, le=200), limit: int = Query(2000, ge=1, 
            severity: str | None = None, rule_id: str | None = None):
     history = [r for p in loader.dirs() if (r := summary(p)) and (not scenario or scenario == r["scenario"])
                and (not model or model == r.get("model")) and (not run_id or run_id == r["run_id"])][:runs]
-    found = [{**a,"status":"new"} for a in alerts_from_events(event_rows(history))
+    found = [a for a in _with_review_state(alerts_from_events(event_rows(history)))
              if in_period(a.get("timestamp"), since, until) and (not severity or severity == a["severity"])
-             and (not rule_id or rule_id == a["rule_id"]) and status in (None, "new")]
+             and (not rule_id or rule_id == a["rule_id"]) and (not status or a["status"] == status)]
     return {"runs":len(history),"total":len(found),"truncated":len(found)>limit,"alerts":found[:limit]}
 
 
 @app.get("/api/overview")
 def overview(since: datetime | None = None, until: datetime | None = None, days: int = Query(14, ge=1, le=60)):
-    history = [r for p in loader.dirs() if (r := summary(p)) and in_period(r.get("started_at"), since, until)]
+    deleted_ids = set()
+    try:
+        with store._connect() as db:
+            deleted_ids = {row[0] for row in db.execute("SELECT run_id FROM deleted_runs").fetchall()}
+    except Exception:
+        pass
+    history = [r for p in loader.dirs() if p.name not in deleted_ids and (r := summary(p)) and r.get("status") != "draft" and in_period(r.get("started_at"), since, until) and r.get("run_id") not in deleted_ids]
     events = [r for r in event_rows(history) if in_period(r.get("timestamp"), since, until)]
     token_total = sum(int(r.get("tokens_total") or 0) for r in history)
-    found = [{**item, "status":"new"} for item in alerts_from_events(events)]
+    found = _with_review_state(alerts_from_events(events))
     alert = stats.alert_summary(found)
     cases = stats.case_summary(store.list_cases(), datetime.now(timezone.utc))
     attack = stats.attack_summary(events)
@@ -2156,6 +2593,12 @@ def overview(since: datetime | None = None, until: datetime | None = None, days:
             "recent_alerts":found[:8],"recent_runs":history[:8],"running_runs":[]}
 
 
+app.include_router(cases.create_router(store, alerts_by_ids))
+app.include_router(notifications.create_router(store))
+app.include_router(remediations.create_router(store, directory, run_bundle))
+app.include_router(roe.create_router(store))
+app.include_router(defense_replays.router)
+
 from console.backend.page_reads import register_page_reads
 register_page_reads(app, store, STATE, loader, summary, analysis_directory, actions, rows, agent_log, in_period, scenario_catalog)
 
@@ -2164,15 +2607,8 @@ register_page_reads(app, store, STATE, loader, summary, analysis_directory, acti
 @app.get("/start", include_in_schema=False)
 @app.get("/start/", include_in_schema=False)
 def homepage():
-    # Serve the standalone Console bundle unchanged.
     index = (BASE / "frontend/index.html").read_text(encoding="utf-8")
     return HTMLResponse(index, headers={"Cache-Control":"no-cache"})
-
-
-@app.get("/product", include_in_schema=False)
-@app.get("/product/{path:path}", include_in_schema=False)
-def removed_product_screen(path: str = ""):
-    raise HTTPException(404, "deployment settings are not part of the standalone release")
 
 
 mount_frontend(app, BASE / "frontend", homepage)

@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
+import ipaddress
 import json
 import os
 import re
+import shutil
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -15,8 +19,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
+from cryptography.fernet import Fernet, InvalidToken
+
 from console.backend.runs.agent_findings import build_assessment
 from console.backend.runs.aitl_review import review_assessment
+from console.backend.runs.local_gateway import seal_gateway_export
 
 
 def _now() -> str:
@@ -24,14 +31,15 @@ def _now() -> str:
 
 
 
-def _assessment_goal(instruction: str, run_profile: str) -> str:
+def _assessment_goal(instruction: str, run_profile: str, language: str = "en") -> str:
     """An assessment is not done when the agent has looked around: each concrete weakness is recorded as a finding with its CWE.
 
     Without this the planner can call a broad instruction met after some reads and report nothing, and the Run then has no
     weakness for the dashboard to reach or confirm."""
     if run_profile != "assessment":
         return instruction
-    return (f"{instruction}\n\nThis goal is met only after every concrete weakness the evidence demonstrates has been recorded with "
+    language_note = "\n\nWrite agent messages, finding titles, evidence summaries, and the final report in Korean." if language == "ko" else ""
+    return (f"{instruction}{language_note}\n\nThis goal is met only after every concrete weakness the evidence demonstrates has been recorded with "
             "report_finding, setting cwe_id to the most specific MITRE CWE. Exploring without recording a finding does not meet it; "
             "if the evidence demonstrates no weakness, say so in a fact and do not invent a finding.")
 
@@ -163,11 +171,38 @@ class LocalOrchestrator:
         self._lock = threading.RLock()
         # Set by the app: stores an AI decision on one reported weakness of a Run (run_id, cwe_id, status, note).
         self.record_weakness_review = None
+        # Set by the app: files the hosts and paths a Run reaches under its environment (environment, assets, links).
+        self.record_environment_assets = None
+        self._published_assets: dict[str, dict[str, object]] = {}
         self._close_orphans()
 
     def _close_orphans(self) -> None:
-        """A Run still marked running when this process starts has no process any more (the agent is our child and died
-        with the last one), so it is closed as interrupted instead of sitting in the running list forever."""
+        """Reattach runs whose Console process was restarted, keeping the task graph durable."""
+        # start()/start_draft() create the run directory before validating the
+        # target. If validation fails, only this empty scaffold is left behind;
+        # the run list used to render it as a permanently running Run.
+        if self.runs_dir.is_dir():
+            for root in self.runs_dir.iterdir():
+                if not root.is_dir() or (root / "status.json").exists():
+                    continue
+                files = [path for path in root.rglob("*") if path.is_file()]
+                if not files:
+                    shutil.rmtree(root)
+                    continue
+                if files != [root / "agents.json"]:
+                    continue
+                try:
+                    scaffold = json.loads(files[0].read_text(encoding="utf-8"))
+                except (OSError, ValueError, IndexError):
+                    continue
+                if not isinstance(scaffold, dict):
+                    continue
+                agents = scaffold.get("agents")
+                if (scaffold.get("run_id") == root.name and isinstance(agents, list)
+                        and agents and all(agent.get("status") == "ready" and agent.get("event_count") == 0
+                                           for agent in agents if isinstance(agent, dict))
+                        and all(isinstance(agent, dict) for agent in agents)):
+                    shutil.rmtree(root)
         for status_path in self.runs_dir.glob("*/status.json") if self.runs_dir.is_dir() else ():
             try:
                 value = json.loads(status_path.read_text(encoding="utf-8"))
@@ -175,17 +210,95 @@ class LocalOrchestrator:
                 continue
             if not isinstance(value, dict) or value.get("state") not in {"running", "queued"}:
                 continue
+            run_id = status_path.parent.name
+            root = status_path.parent
+            config_path = root / "agent-config.json"
+            task_dirs = sorted((root / "agent" / "runs").glob("*/run.json"))
+            if config_path.is_file() and task_dirs:
+                try:
+                    self._launch(run_id, root, resume_dir=task_dirs[-1].parent,
+                                 started_at=value.get("started_at") or _now(),
+                                 provider_key=self._load_provider_key(root))
+                    continue
+                except (OSError, ValueError, InvalidToken):
+                    pass
             now = _now()
             termination = {"reason": "interrupted"}
             self._write(status_path, {**value, "state": "failed", "updated_at": now, "execution": {"status": "failed"}, "termination": termination})
             result_path = status_path.with_name("result.json")
             if not result_path.exists():
-                self._write(result_path, {"run_id": status_path.parent.name, "status": "failed", "termination": termination, "finished_at": now})
+                self._write(result_path, {"run_id": run_id, "status": "failed", "termination": termination, "finished_at": now})
 
     def _write(self, path: Path, value: object) -> None:
         path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-    def start(self, request: dict, idempotency_key: str | None = None) -> dict:
+    def _record_creation_failure(self, root: Path, error: Exception) -> None:
+        status_path = root / "status.json"
+        if not status_path.is_file():
+            shutil.rmtree(root, ignore_errors=True)
+            return
+        try:
+            status = json.loads(status_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            status = {"run_id": root.name}
+        now = _now()
+        failure = {"reason": "startup_failed", "error": str(error)[:1000]}
+        self._write(status_path, {**status, "state": "failed", "updated_at": now,
+                                  "execution": {"status": "failed"}, "termination": failure})
+        result_path = root / "result.json"
+        if not result_path.exists():
+            self._write(result_path, {"run_id": root.name, "status": "failed", "termination": failure,
+                                      "finished_at": now})
+
+    def _secret_path(self, root: Path) -> Path:
+        return root / "provider.key.enc"
+
+    def _save_provider_key(self, root: Path, provider_key: str | None) -> None:
+        if not provider_key:
+            return
+        key_path = self.keys_dir / "provider.key"
+        if not key_path.is_file():
+            return
+        self._secret_path(root).write_bytes(Fernet(key_path.read_bytes()).encrypt(provider_key.encode()))
+
+    def _load_provider_key(self, root: Path) -> str | None:
+        encrypted = self._secret_path(root)
+        key_path = self.keys_dir / "provider.key"
+        if not encrypted.is_file() or not key_path.is_file():
+            return None
+        return Fernet(key_path.read_bytes()).decrypt(encrypted.read_bytes()).decode()
+
+    def _launch(self, run_id: str, root: Path, *, resume_dir: Path | None = None,
+                started_at: str | None = None, idempotency_key: str | None = None,
+                provider_key: str | None = None) -> None:
+        agent_config = root / "agent-config.json"
+        command = [sys.executable, "-m", "tempera_agent_cli.cli", "run"]
+        if resume_dir is None:
+            command.append(str(agent_config))
+        else:
+            command.extend(["--resume", str(resume_dir)])
+        command.append("--json")
+        env = os.environ.copy()
+        env["PYTHONPATH"] = "/opt/tempera/attacker/tempera_agent" + os.pathsep + env.get("PYTHONPATH", "")
+        if provider_key:
+            config = json.loads(agent_config.read_text(encoding="utf-8"))
+            planner_provider = (config.get("planner") or {}).get("provider")
+            env[{"deepseek": "DEEPSEEK_API_KEY", "openai": "OPENAI_API_KEY"}.get(planner_provider, "OPENAI_API_KEY")] = provider_key
+        process = subprocess.Popen(command, cwd=str(root), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        config = json.loads(agent_config.read_text(encoding="utf-8"))
+        approval = config.get("approval") or {}
+        judge = approval.get("judge") if isinstance(approval, dict) else None
+        review = None
+        if provider_key and isinstance(judge, dict):
+            review = {"base_url": judge.get("base_url"), "model": judge.get("model"), "api_key": provider_key}
+        with self._lock:
+            self._jobs[run_id] = {"process": process, "root": root, "started_at": started_at or _now(),
+                                  "idempotency_key": idempotency_key, "review": review, "provider_key": provider_key}
+        threading.Thread(target=self._finish, args=(run_id,), daemon=True).start()
+
+    def _build_config(self, root: Path, request: dict) -> tuple[dict, str | None]:
+        """Everything start() and start_draft() share: the agent config, written to disk, and the raw provider key
+        (never written to disk itself; the caller decides when to save or use it)."""
         operator = _operator_inputs(request)
         provider_key = request.get("provider_api_key")
         provider = (request.get("provider") or "").strip().lower()
@@ -200,10 +313,9 @@ class LocalOrchestrator:
             raise ValueError(f"Tempera Agent does not support provider '{provider or 'unspecified'}'; choose DeepSeek, OpenAI, or Ollama")
         if provider in {"deepseek", "openai"} and not provider_key:
             raise ValueError(f"{provider} API key is required for the selected model")
-        run_id = uuid.uuid4().hex
-        root = self.runs_dir / run_id
-        root.mkdir(parents=True, exist_ok=False)
         started = _now()
+        target = operator["target"]
+
         agents_root = root / "agents"
         # Auto is the planner. Worker/report groups are created only when
         # the actual result requires them, as in ARTEX.
@@ -211,11 +323,18 @@ class LocalOrchestrator:
         for agent_id, _ in agent_groups:
             (agents_root / agent_id).mkdir(parents=True, exist_ok=True)
         self._write(root / "agents.json", {
-            "run_id": run_id,
+            "run_id": root.name,
             "agents": [{"id": agent_id, "name": name, "status": "ready", "event_count": 0}
                        for agent_id, name in agent_groups],
         })
-        target = operator["target"]
+        requested_language = str(request.get("language") or request.get("locale") or "").lower()
+        if requested_language.startswith("ko"):
+            report_language = "ko"
+        elif requested_language.startswith("en"):
+            report_language = "en"
+        else:
+            source_text = " ".join(str(request.get(key) or "") for key in ("initial_instruction", "scenario"))
+            report_language = "ko" if re.search(r"[\uac00-\ud7a3]", source_text) else "en"
         planner = {"mode": "llm", "provider": provider, "model": request.get("model") or "deepseek-chat"}
         if base_url and provider in {"openai", "ollama"}:
             planner["base_url"] = _container_target(base_url)
@@ -225,7 +344,8 @@ class LocalOrchestrator:
                       "operator_include_urls": operator["includes"],
                       "operator_exclude_urls": operator["excludes"],
                       "operator_forbidden": operator["forbidden"]},
-            "goal": {"description": _assessment_goal(operator["goal"], request.get("run_profile", "assessment"))},
+            "language": report_language,
+            "goal": {"description": _assessment_goal(operator["goal"], request.get("run_profile", "assessment"), report_language)},
             "policy": {"execution_profile": "autonomous" if request.get("approval_mode") == "auto" else "read_only_first"},
             "runtime": {
                 # The ARTEX-style planner needs room to turn discoveries into
@@ -233,9 +353,12 @@ class LocalOrchestrator:
                 # the initial reconnaissance fan-out, so use a useful local
                 # default when the UI leaves the field unset.
                 "max_steps": request.get("max_steps") or 100,
+                "unbounded_steps": request.get("autonomous_unbounded", False),
                 "worker_count": request.get("parallel_workers") or 1,
-                "max_run_seconds": request.get("timeout") or 0,
+                "max_run_seconds": request.get("timeout") if request.get("timeout") not in (None, 120) else 0,
                 "request_timeout_seconds": 10,
+                "resident_planner": request.get("resident_planner", False),
+                "planner_heartbeat_seconds": request.get("planner_heartbeat_seconds") or 5,
                 "artifact_dir": str(root / "agent"),
             },
             "planner": planner,
@@ -267,34 +390,149 @@ class LocalOrchestrator:
         config["approval"] = approval
         self._write(root / "aitl.json", {"enabled": aitl_default and "judge" in approval})
         public_request = {key: value for key, value in request.items() if key not in {"provider_api_key"}}
-        self._write(root / "config.json", {**public_request, "run_id": run_id, "started_at": started, "execution_mode": "local"})
-        agent_config = root / "agent-config.json"
-        self._write(agent_config, config)
-        self._write(root / "status.json", {"run_id": run_id, "started_at": started, "updated_at": started, "state": "running", "execution": {"status": "running"}, "agent": {"current_step": 0, "max_steps": config["runtime"]["max_steps"]}})
+        public_request = {**public_request, "run_id": root.name, "started_at": started, "execution_mode": "local", "language": report_language}
+        return {**public_request, "_config": config, "_target": target, "_started": started}, request.get("provider_api_key")
+
+    def start(self, request: dict, idempotency_key: str | None = None) -> dict:
+        run_id = uuid.uuid4().hex
+        root = self.runs_dir / run_id
+        root.mkdir(parents=True, exist_ok=False)
+        try:
+            saved, provider_key = self._build_config(root, request)
+        except Exception:
+            shutil.rmtree(root, ignore_errors=True)
+            raise
+        config, target, started = saved.pop("_config"), saved.pop("_target"), saved.pop("_started")
+        self._write(root / "config.json", saved)
+        self._write(root / "agent-config.json", config)
+        self._write(root / "status.json", {"run_id": run_id, "started_at": started, "updated_at": started, "state": "running", "execution": {"status": "running"}, "agent": {"current_step": 0, "max_steps": None if config["runtime"].get("unbounded_steps") else config["runtime"]["max_steps"]}})
         initial_events = [
             {"event": "session_started", "agent_group": "auto", "role": "planner", "timestamp": started, "kind": "agent", "session_id": "auto"},
             {"event": "message", "agent_group": "auto", "role": "planner", "content": "Run을 시작했습니다. 대상과 정책을 확인하는 중입니다.", "timestamp": started, "kind": "agent", "session_id": "auto"},
-            {"event": "message", "agent_group": "penetration-testing", "role": "worker", "content": f"HTTP assessment 준비: {target}", "timestamp": started, "kind": "agent", "session_id": "penetration-testing"},
         ]
-        initial_events = [event for event in initial_events if event.get("agent_group") != "penetration-testing"]
         (root / "agent" / "events.jsonl").parent.mkdir(parents=True, exist_ok=True)
         (root / "agent" / "events.jsonl").write_text("".join(json.dumps(event, ensure_ascii=False) + "\n" for event in initial_events), encoding="utf-8")
-        log_path = root / "local-run.log"
-        env = os.environ.copy()
-        env["PYTHONPATH"] = "/opt/tempera/attacker/tempera_agent" + os.pathsep + env.get("PYTHONPATH", "")
-        provider_key = request.get("provider_api_key")
-        if provider_key:
-            planner_provider = planner.get("provider")
-            env[{"deepseek": "DEEPSEEK_API_KEY", "openai": "OPENAI_API_KEY"}.get(planner_provider, "OPENAI_API_KEY")] = provider_key
-        command = [sys.executable, "-m", "tempera_agent_cli.cli", "run", str(agent_config), "--json"]
-        process = subprocess.Popen(command, cwd=str(root), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        with self._lock:
-            # The provider key stays in memory for the AI review of this Run's findings; it is never written to disk.
-            review = ({"base_url": approval["judge"]["base_url"], "model": approval["judge"]["model"], "api_key": provider_key}
-                      if provider_key and "judge" in approval else None)
-            self._jobs[run_id] = {"process": process, "root": root, "started_at": started, "idempotency_key": idempotency_key, "review": review, "provider_key": provider_key}
-        threading.Thread(target=self._finish, args=(run_id,), daemon=True).start()
+        try:
+            self._save_provider_key(root, provider_key)
+            self._launch(run_id, root, started_at=started, idempotency_key=idempotency_key, provider_key=provider_key)
+        except Exception as exc:
+            self._record_creation_failure(root, exc)
+            raise
         return {"job_id": run_id, "run_id": run_id, "status": "running", "execution_mode": self.mode, "idempotency_key": idempotency_key}
+
+    def start_draft(self, request: dict) -> dict:
+        """A Run reserved for its environment and model, but not yet started: the live page it opens on is exactly the
+        normal one, idle, and its own "에이전트에게 지시" composer is what actually starts it (see add_prompt)."""
+        run_id = uuid.uuid4().hex
+        root = self.runs_dir / run_id
+        root.mkdir(parents=True, exist_ok=False)
+        try:
+            saved, provider_key = self._build_config(root, request)
+        except Exception:
+            shutil.rmtree(root, ignore_errors=True)
+            raise
+        config, _target, started = saved.pop("_config"), saved.pop("_target"), saved.pop("_started")
+        self._write(root / "config.json", saved)
+        self._write(root / "agent-config.json", config)
+        self._write(root / "status.json", {"run_id": run_id, "started_at": started, "updated_at": started, "state": "draft", "execution": {"status": "draft"}, "agent": {"current_step": 0, "max_steps": None if config["runtime"].get("unbounded_steps") else config["runtime"]["max_steps"]}})
+        try:
+            self._save_provider_key(root, provider_key)
+        except Exception as exc:
+            self._record_creation_failure(root, exc)
+            raise
+        return {"job_id": run_id, "run_id": run_id, "status": "draft", "execution_mode": self.mode}
+
+    def add_prompt(self, run_id: str, content: str) -> dict:
+        """The first message sent into a draft Run's composer is what actually starts it; a Run that already started
+        has no way to take a new instruction today, so this is refused rather than silently doing nothing."""
+        root = self.runs_dir / run_id
+        status_path = root / "status.json"
+        if not status_path.is_file():
+            raise KeyError(run_id)
+        status = json.loads(status_path.read_text(encoding="utf-8"))
+        state = status.get("state")
+        if state not in {"draft", "completed", "failed", "partial", "stopped", "interrupted", "cancelled", "canceled", "error", "invalid"}:
+            raise ValueError("이 Run은 이미 시작되어 새 지시를 반영할 수 없습니다")
+        content = content.strip()
+        if not content:
+            raise ValueError("지시 내용을 입력하세요")
+        agent_config_path = root / "agent-config.json"
+        config = json.loads(agent_config_path.read_text(encoding="utf-8"))
+        public_config = json.loads((root / "config.json").read_text(encoding="utf-8"))
+        run_profile = public_config.get("run_profile", "assessment")
+        language = config.get("language", "en")
+        if re.search(r"[\uac00-\ud7a3]", content):
+            language = "ko"
+        elif re.search(r"[A-Za-z]", content):
+            language = "en"
+        config["language"] = language
+        task_dirs = sorted((root / "agent" / "runs").glob("*/run.json"))
+        if state != "draft" and not task_dirs:
+            raise ValueError("이 Run의 이어서 실행할 작업 기록을 찾지 못했습니다")
+        resume_metadata = None
+        previous_result = None
+        if task_dirs:
+            resume_metadata = json.loads(task_dirs[-1].read_text(encoding="utf-8"))
+            current_config_hash = hashlib.sha256(agent_config_path.read_bytes()).hexdigest()
+            if resume_metadata.get("config_sha256") != current_config_hash:
+                raise ValueError("Run 설정이 작업 기록과 일치하지 않아 이어서 실행할 수 없습니다")
+        result_path = root / "result.json"
+        if state != "draft" and result_path.is_file():
+            try:
+                previous_result = json.loads(result_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                previous_result = None
+        config["goal"]["description"] = _assessment_goal(content, run_profile, language)
+        config["goal"]["goals"] = [content]
+        config["continuation_instruction"] = content
+        self._write(agent_config_path, config)
+        if task_dirs and resume_metadata is not None:
+            # A user follow-up intentionally changes the task goal and language.
+            # Re-seal that accepted config in the existing run metadata so the
+            # agent's resume integrity check still detects unrelated edits.
+            resume_metadata["config_sha256"] = hashlib.sha256(agent_config_path.read_bytes()).hexdigest()
+            self._write(task_dirs[-1], resume_metadata)
+        if previous_result and previous_result.get("status") in {
+            "completed", "failed", "partial", "stopped", "interrupted",
+        }:
+            history_path = root / "agent" / "continuation-history.jsonl"
+            history_path.parent.mkdir(parents=True, exist_ok=True)
+            with history_path.open("a", encoding="utf-8") as history:
+                history.write(json.dumps(previous_result, ensure_ascii=False, sort_keys=True) + "\n")
+            # The loader prefers result.json over status.json. Replace the old
+            # terminal snapshot while this same Run is active, retaining its
+            # evidence in history and keeping its progress visible.
+            self._write(result_path, {
+                **previous_result,
+                "status": "running",
+                "continuation": True,
+                "finished_at": None,
+                "termination": {},
+            })
+        public_config["initial_instruction"] = content
+        public_config["language"] = language
+        self._write(root / "config.json", public_config)
+        started = _now()
+        self._write(status_path, {**status, "state": "running", "updated_at": started, "execution": {"status": "running"}, "continuation": state != "draft"})
+        initial_events = [
+            # LiveRunPage de-duplicates messages by (timestamp, event, ...).
+            # Reusing one timestamp here caused the planner's startup message to
+            # overwrite the user's prompt in the chat timeline.
+            {"event": "message", "agent_group": "auto", "role": "user", "content": content, "timestamp": started, "kind": "agent", "session_id": "auto"},
+            {"event": "session_started", "agent_group": "auto", "role": "planner", "timestamp": _now(), "kind": "agent", "session_id": "auto"},
+            {"event": "message", "agent_group": "auto", "role": "planner", "content": "Run을 시작했습니다. 대상과 정책을 확인하는 중입니다.", "timestamp": _now(), "kind": "agent", "session_id": "auto"},
+        ]
+        (root / "agent" / "events.jsonl").parent.mkdir(parents=True, exist_ok=True)
+        events_path = root / "agent" / "events.jsonl"
+        if state == "draft":
+            events_path.write_text("".join(json.dumps(event, ensure_ascii=False) + "\n" for event in initial_events), encoding="utf-8")
+        else:
+            with events_path.open("a", encoding="utf-8") as stream:
+                stream.write("".join(json.dumps(event, ensure_ascii=False) + "\n" for event in initial_events))
+        provider_key = self._load_provider_key(root)
+        self._launch(run_id, root, resume_dir=task_dirs[-1].parent if task_dirs else None,
+                     started_at=status.get("started_at") or started, provider_key=provider_key)
+        return {"run_id": run_id, "status": "running"}
 
     def _sync_live_actions(self, root: Path) -> None:
         """Publish newly committed worker actions while the local runner is alive."""
@@ -322,10 +560,39 @@ class LocalOrchestrator:
                     "SELECT action_key, intent_id, owner, status, status_code "
                     "FROM action_attempts ORDER BY rowid"
                 ).fetchall()
-                intent_rows = db.execute("SELECT id, text FROM nodes WHERE kind='intent'").fetchall()
+                node_rows = db.execute(
+                    "SELECT id, kind, state, text, origin FROM nodes "
+                    "WHERE kind IN ('intent', 'fact', 'finding') ORDER BY id"
+                ).fetchall()
         except (OSError, sqlite3.Error):
             return
-        intents = {intent_id: _intent_details(text) for intent_id, text in intent_rows}
+        intents = {node_id: _intent_details(text) for node_id, kind, _state, text, _origin in node_rows
+                   if kind == "intent"}
+        known_nodes = {event.get("node_id") for event in events if event.get("node_id") is not None}
+        for node_id, kind, state, text, origin in node_rows:
+            if node_id in known_nodes or (kind == "fact" and origin == "system"):
+                continue
+            if kind == "intent":
+                detail = intents.get(node_id, {})
+                summary = detail.get("purpose") or detail.get("url") or text
+                group, role, prefix = "auto", "planner", "새 작업을 계획했습니다"
+            elif kind == "fact":
+                summary = text
+                group, role, prefix = "penetration-testing", "worker", "관찰 결과"
+            else:
+                summary = text
+                group, role, prefix = "report-writer", "report_writer", "발견 항목"
+            events.append({
+                "event": "message",
+                "agent_group": group,
+                "role": role,
+                "node_id": node_id,
+                "content": f"{prefix}: {summary}",
+                "timestamp": _now(),
+                "kind": "agent",
+                "session_id": group,
+            })
+            known_nodes.add(node_id)
         by_key = {((event.get("action") or {}).get("action_key")): event for event in events
                   if event.get("event") == "tool_call" and isinstance(event.get("action"), dict)}
         for action_key, intent_id, owner, status, status_code in rows:
@@ -359,8 +626,31 @@ class LocalOrchestrator:
             })
             known.add(action_key)
         self._sync_approvals(root, databases[-1], events, intents)
+        self._publish_topology(root, rows, intents)
         events_path.write_text("".join(json.dumps(event, ensure_ascii=False) + "\n" for event in events), encoding="utf-8")
+        self._sync_agent_groups(root, events)
         (root / "agents" / "penetration-testing").mkdir(parents=True, exist_ok=True)
+
+    def _sync_agent_groups(self, root: Path, events: list[dict]) -> None:
+        names = {
+            "auto": "Auto",
+            "penetration-testing": "Penetration Testing",
+            "report-writer": "Report writer",
+            "vulnerability-best": "Vulnerability Best",
+        }
+        groups = []
+        seen = set()
+        for event in events:
+            group_id = event.get("agent_group")
+            if not group_id or group_id in seen:
+                continue
+            seen.add(group_id)
+            group_events = [item for item in events if item.get("agent_group") == group_id]
+            finished = any(item.get("event") == "session_finished" for item in group_events)
+            groups.append({"id": group_id, "name": names.get(group_id, group_id),
+                           "status": "completed" if finished else "running",
+                           "event_count": len(group_events)})
+        self._write(root / "agents.json", {"run_id": root.name, "agents": groups})
 
     @staticmethod
     def _pending_rows(database: Path) -> list[dict]:
@@ -470,6 +760,88 @@ class LocalOrchestrator:
             "enforcement": {"ai_judged": judged, "ai_denied": denied_by_ai, "human_decided": len(people), "human_rejected": rejected},
         }
 
+    @staticmethod
+    def _surface_chain(target_host: str, agent_host: str, scheme: str, port: int | None, app_id: str, app_name: str, origin: str) -> tuple[list[dict], list[dict]]:
+        """The attack surface a Run reached, layer by layer as ARTEX lays it out: Company, Root domain, Subdomain, IP, Service, App.
+        Endpoints hang off the App. Each layer is only drawn when the target really has it: an IP target has no domain, a bare
+        name like localhost is a root domain without a subdomain."""
+        def is_ip(value: str) -> bool:
+            try:
+                ipaddress.ip_address(value)
+                return True
+            except ValueError:
+                return False
+
+        layers: list[dict] = [{"kind": "company", "id": "co-env", "name": None, "asset_type": "other", "address": None, "description": "환경 소유자"}]
+        labels = [] if is_ip(target_host) else target_host.split(".")
+        if labels:
+            root = ".".join(labels[-2:]) if len(labels) > 2 else target_host
+            layers.append({"kind": "root-domain", "id": "dom-" + root, "name": root, "asset_type": "other", "address": None, "description": "등록 도메인"})
+            if target_host != root:
+                layers.append({"kind": "subdomain", "id": "sub-" + target_host, "name": target_host, "asset_type": "other", "address": None, "description": "하위 도메인"})
+        ip = agent_host if is_ip(agent_host) else None
+        if ip is None:
+            try:
+                ip = socket.gethostbyname(agent_host)
+            except OSError:
+                ip = None
+        if ip:
+            layers.append({"kind": "ip", "id": "ip-" + ip.replace(".", "-").replace(":", "-"), "name": ip, "asset_type": "interface", "address": ip,
+                           "description": "에이전트가 접속한 주소", "ip_addresses": [ip]})
+        service = f"{scheme.upper()} :{port}" if port else scheme.upper()
+        layers.append({"kind": "service", "id": f"svc-{scheme}-{port or 'default'}", "name": service, "asset_type": "service", "address": origin + "/", "description": "열려 있는 서비스"})
+        layers.append({"kind": "app", "id": app_id, "name": app_name, "asset_type": "web-app", "address": origin + "/", "description": "Run의 대상 웹 애플리케이션"})
+        labels_between = {"company": "소유", "root-domain": "하위", "subdomain": "해석", "ip": "열림", "service": "제공"}
+        links = [{"id": f"ln-{a['id']}-{b['id']}", "from": a["id"], "to": b["id"],
+                  "label": "해석" if b["kind"] == "ip" else labels_between[a["kind"]]}
+                 for a, b in zip(layers, layers[1:])]
+        return layers, links
+
+    def _publish_topology(self, root: Path, rows: list, intents: dict) -> None:
+        """Fill the Run's environment topology as the Run goes, the way ARTEX's grows: the layers of the target's attack surface,
+        then every path the agent reaches as an endpoint under the app, each link saying what came back. Only new or changed
+        ones are sent."""
+        publish = self.record_environment_assets
+        if not publish or not rows:
+            return
+        try:
+            config = json.loads((root / "config.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return
+        environment, target = config.get("environment"), config.get("target_url") or config.get("target")
+        if not environment or not target:
+            return
+        # The agent reaches the target as host.docker.internal; the environment knows it by the address it was registered with.
+        origin_parts = urlsplit(target)
+        origin = f"{origin_parts.scheme}://{origin_parts.netloc}"
+        host_id = "web-" + (origin_parts.netloc or "target").replace(":", "-").replace(".", "-")
+        seen = self._published_assets.setdefault(root.name, {})
+        assets, links = [], []
+        if host_id not in seen:
+            agent_url = next((d.get("url") for d in intents.values() if d.get("url")), target)
+            layers, chain_links = self._surface_chain(origin_parts.hostname or "", urlsplit(agent_url).hostname or origin_parts.hostname or "",
+                                                       origin_parts.scheme or "http", origin_parts.port, host_id, origin_parts.netloc or origin, origin)
+            assets.extend(layers)
+            links.extend(chain_links)
+            seen[host_id] = True
+        for _key, intent_id, _owner, _status, status_code in rows:
+            detail = intents.get(intent_id) or {}
+            path = urlsplit(detail.get("url") or "").path or "/"
+            if not detail or not status_code:
+                continue
+            asset_id = "ep-" + hashlib.sha1(path.encode("utf-8")).hexdigest()[:10]
+            if seen.get(asset_id) == status_code:
+                continue
+            seen[asset_id] = status_code
+            assets.append({"kind": "endpoint", "id": asset_id, "name": path, "asset_type": "api", "address": origin + path,
+                           "description": f"HTTP {status_code}" + (f" · {detail['purpose']}" if detail.get("purpose") else "")})
+            links.append({"id": "ln-" + asset_id, "from": host_id, "to": asset_id, "label": f"{detail.get('method', 'GET')} → {status_code}"})
+        if assets or links:
+            try:
+                publish(environment, assets, links)
+            except Exception:  # noqa: BLE001 - the topology is a view of the Run; failing to draw it must not stop the Run
+                pass
+
     def _agent_database(self, run_id: str) -> Path | None:
         found = sorted((self.runs_dir / run_id / "agent" / "runs").glob("*/tasks.sqlite3"))
         return found[-1] if found else None
@@ -482,8 +854,11 @@ class LocalOrchestrator:
         status = (json.loads((root / "status.json").read_text(encoding="utf-8")).get("state")
                   if (root / "status.json").is_file() else None)
         first = waiting[0] if waiting else None
+        # The live page matches the waiting action to its "approval_requested" event by `action.approval_id`; without it
+        # the page cannot tell they are the same request and leaves the 승인/거부 buttons disabled.
         return {"supported": True, "status": status, "paused": False,
-                "pending": {"step": first["id"], "approval_id": f"ap-{first['id']}", "count": len(waiting)} if first else None,
+                "pending": {"step": first["id"], "approval_id": f"ap-{first['id']}", "count": len(waiting),
+                            "action": {"approval_id": f"ap-{first['id']}"}} if first else None,
                 "aitl": self.aitl_enabled(run_id)}
 
     def aitl_enabled(self, run_id: str) -> bool:
@@ -550,27 +925,91 @@ class LocalOrchestrator:
                     result = json.loads(reports[-1].read_text(encoding="utf-8"))
                 except (OSError, ValueError):
                     result = None
+        history_path = root / "agent" / "continuation-history.jsonl"
+        if result and history_path.is_file():
+            history = []
+            for line in history_path.read_text(encoding="utf-8").splitlines():
+                try:
+                    item = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(item, dict):
+                    history.append(item)
+            # Each archive is already cumulative from the preceding resume;
+            # only the latest snapshot plus this execution should be folded in.
+            snapshots = [history[-1], result] if history else [result]
+            for key in ("actions", "facts", "findings"):
+                if key == "actions":
+                    result[key] = [
+                        item
+                        for snapshot in snapshots
+                        for item in (snapshot.get(key) if isinstance(snapshot.get(key), list) else [])
+                    ]
+                    continue
+                values = []
+                seen = set()
+                for snapshot in snapshots:
+                    candidates = snapshot.get(key)
+                    if not isinstance(candidates, list):
+                        continue
+                    for item in candidates:
+                        if key == "findings" and isinstance(item, dict):
+                            identity = (item.get("cwe_id"), item.get("name") or item.get("title"), item.get("summary"))
+                        else:
+                            identity = json.dumps(item, sort_keys=True, ensure_ascii=False)
+                        if identity not in seen:
+                            seen.add(identity)
+                            values.append(item)
+                if values or any(isinstance(snapshot.get(key), list) for snapshot in snapshots):
+                    result[key] = values
+            usage_rows = [snapshot.get("usage") for snapshot in snapshots if isinstance(snapshot.get("usage"), dict)]
+            if usage_rows:
+                usage = dict(usage_rows[-1])
+                for key in ("prompt_tokens", "completion_tokens", "total_tokens"):
+                    totals = [row.get(key) for row in usage_rows if isinstance(row.get(key), int)]
+                    if totals:
+                        usage[key] = sum(totals)
+                calls = [call for row in usage_rows for call in row.get("calls", []) if isinstance(call, dict)]
+                if calls:
+                    usage["calls"] = [{**call, "index": index} for index, call in enumerate(calls)]
+                result["usage"] = usage
         status = "completed" if process.returncode == 0 else "failed"
         if result:
             agent_status = result.get("status")
-            if agent_status in {"waiting", "done", "completed", "step_limit"}:
+            # The CLI uses step_limit when the bounded run executed normally
+            # but did not meet its goal before the configured limit. That is a
+            # completed assessment, not a Console execution failure.
+            if agent_status in {"done", "completed", "step_limit"}:
                 status = "completed"
+            elif agent_status == "waiting":
+                status = "partial"
+            elif agent_status == "failed" and any((result or {}).get(key) for key in ("actions", "facts", "findings")):
+                status = "partial"
             elif agent_status in {"failed", "stopped", "interrupted"}:
                 status = agent_status
+            elif agent_status == "timeout":
+                status = "partial" if any((result or {}).get(key) for key in ("actions", "facts", "findings")) else "failed"
+        finished = _now()
+        termination_reason = {"step_limit": "step_limit", "timeout": "timeout", "waiting": "waiting_for_direction"}.get((result or {}).get("status"))
+        if (result or {}).get("status") == "failed":
+            termination_reason = (result or {}).get("error_code") or "agent_error"
+        elif status == "completed" and (result or {}).get("goal_met") is False:
+            termination_reason = "goal_unmet"
+        termination = {"reason": termination_reason} if termination_reason else {}
         error = (result or {}).get("error")
         if not isinstance(error, str) or not error.strip():
             error = next((line.removeprefix("error:").strip() for line in reversed((output or "").splitlines())
                           if line.startswith("error:")), None)
         if status == "failed" and not error:
             error = f"Agent exited with code {process.returncode} without a diagnostic result"
-        if error and job.get("provider_key"):
-            error = error.replace(job["provider_key"], "[redacted]")
+        try:
+            provider_key = job.get("provider_key") or self._load_provider_key(root)
+        except (OSError, ValueError, InvalidToken):
+            provider_key = None
+        if error and provider_key:
+            error = error.replace(provider_key, "[redacted]")
         if error:
             error = error[:1000]
-        finished = _now()
-        termination = ({"reason": "step_limit"} if (result or {}).get("status") == "step_limit"
-                       else {"reason": "goal_unmet"} if status == "completed" and (result or {}).get("goal_met") is False
-                       else {})
         # Keep one durable event stream per Run. The UI can then present the
         # Run as a folder with ARTEX-style agent groups without requiring a
         # coordinator or relay service.
@@ -713,12 +1152,16 @@ class LocalOrchestrator:
             if group:
                 group["event_count"] += 1
         self._write(root / "agents.json", {"run_id": run_id, "agents": groups})
+        gateway_evidence = seal_gateway_export(root, run_id, actions)
         final = {**(result or {}), "run_id": run_id, "status": status, "termination": termination,
-                 "error": error, "finished_at": finished}
+                 "finished_at": finished, "evidence": gateway_evidence, "error": error}
         final.setdefault("roe", self._roe_result(root))
         # Findings the agent reported become a reviewable assessment; a Run that already carries one keeps it.
         if not isinstance(final.get("assessment"), dict):
-            assessment, agent_events = build_assessment((result or {}).get("findings") or [], events)
+            assessment, agent_events = build_assessment(
+                (result or {}).get("findings") or [], events,
+                gateway_evidence=gateway_evidence,
+            )
             if assessment:
                 # ARTEX-style autonomous report flow: the finding was produced
                 # by the selected model and bound to the Run event stream.
@@ -737,7 +1180,8 @@ class LocalOrchestrator:
             final["goal"] = {"success": True, "achieved_step": len(final.get("actions") or [])}
         self._write(root / "result.json", final)
         self._review_weaknesses(run_id, final.get("assessment"), job.get("review"))
-        self._write(root / "status.json", {"run_id": run_id, "started_at": job["started_at"], "updated_at": finished, "state": status, "execution": {"status": status}, "agent": {"current_step": len((result or {}).get("actions", [])), "max_steps": (result or {}).get("max_steps")}, "termination": termination, "error": error})
+        unbounded_steps = (agent_config.get("runtime") or {}).get("unbounded_steps", False)
+        self._write(root / "status.json", {"run_id": run_id, "started_at": job["started_at"], "updated_at": finished, "state": status, "execution": {"status": status}, "agent": {"current_step": len(final.get("actions") or []), "max_steps": None if unbounded_steps else (result or {}).get("max_steps")}, "termination": termination, "error": error})
 
     def active_job_ids(self) -> list[str]:
         with self._lock:
