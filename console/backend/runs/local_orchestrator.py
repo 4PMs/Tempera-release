@@ -6,6 +6,7 @@ import hashlib
 import ipaddress
 import json
 import os
+import re
 import socket
 import sqlite3
 import subprocess
@@ -28,14 +29,15 @@ def _now() -> str:
 
 
 
-def _assessment_goal(instruction: str, run_profile: str) -> str:
+def _assessment_goal(instruction: str, run_profile: str, language: str = "en") -> str:
     """An assessment is not done when the agent has looked around: each concrete weakness is recorded as a finding with its CWE.
 
     Without this the planner can call a broad instruction met after some reads and report nothing, and the Run then has no
     weakness for the dashboard to reach or confirm."""
     if run_profile != "assessment":
         return instruction
-    return (f"{instruction}\n\nThis goal is met only after every concrete weakness the evidence demonstrates has been recorded with "
+    language_note = "\n\nWrite agent messages, finding titles, evidence summaries, and the final report in Korean." if language == "ko" else ""
+    return (f"{instruction}{language_note}\n\nThis goal is met only after every concrete weakness the evidence demonstrates has been recorded with "
             "report_finding, setting cwe_id to the most specific MITRE CWE. Exploring without recording a finding does not meet it; "
             "if the evidence demonstrates no weakness, say so in a fact and do not invent a finding.")
 
@@ -153,10 +155,9 @@ class LocalOrchestrator:
                                   "idempotency_key": idempotency_key, "review": review}
         threading.Thread(target=self._finish, args=(run_id,), daemon=True).start()
 
-    def start(self, request: dict, idempotency_key: str | None = None) -> dict:
-        run_id = uuid.uuid4().hex
-        root = self.runs_dir / run_id
-        root.mkdir(parents=True, exist_ok=False)
+    def _build_config(self, root: Path, request: dict) -> tuple[dict, str | None]:
+        """Everything start() and start_draft() share: the agent config, written to disk, and the raw provider key
+        (never written to disk itself; the caller decides when to save or use it)."""
         started = _now()
         agents_root = root / "agents"
         # Auto is the planner. Worker/report groups are created only when
@@ -165,7 +166,7 @@ class LocalOrchestrator:
         for agent_id, _ in agent_groups:
             (agents_root / agent_id).mkdir(parents=True, exist_ok=True)
         self._write(root / "agents.json", {
-            "run_id": run_id,
+            "run_id": root.name,
             "agents": [{"id": agent_id, "name": name, "status": "ready", "event_count": 0}
                        for agent_id, name in agent_groups],
         })
@@ -187,10 +188,19 @@ class LocalOrchestrator:
             planner = {"mode": "llm", "provider": provider, "model": request.get("model") or "deepseek-chat"}
             if provider == "openai" and base_url:
                 planner["base_url"] = base_url
+        requested_language = str(request.get("language") or request.get("locale") or "").lower()
+        if requested_language.startswith("ko"):
+            report_language = "ko"
+        elif requested_language.startswith("en"):
+            report_language = "en"
+        else:
+            source_text = " ".join(str(request.get(key) or "") for key in ("initial_instruction", "scenario"))
+            report_language = "ko" if re.search(r"[가-힣]", source_text) else "en"
         config = {
             "target": {"url": target},
             "scope": {"destructive_actions": False},
-            "goal": {"description": _assessment_goal(request.get("initial_instruction") or request.get("scenario") or "Assess the authorised HTTP target.", request.get("run_profile", "assessment"))},
+            "language": report_language,
+            "goal": {"description": _assessment_goal(request.get("initial_instruction") or request.get("scenario") or "Assess the authorised HTTP target.", request.get("run_profile", "assessment"), report_language)},
             "policy": {"execution_profile": "autonomous" if request.get("approval_mode") == "auto" else "read_only_first"},
             "runtime": {
                 # The ARTEX-style planner needs room to turn discoveries into
@@ -244,23 +254,76 @@ class LocalOrchestrator:
         config["approval"] = approval
         self._write(root / "aitl.json", {"enabled": aitl_default and "judge" in approval})
         public_request = {key: value for key, value in request.items() if key not in {"provider_api_key"}}
-        self._write(root / "config.json", {**public_request, "run_id": run_id, "started_at": started, "execution_mode": "local"})
-        agent_config = root / "agent-config.json"
-        self._write(agent_config, config)
+        public_request = {**public_request, "run_id": root.name, "started_at": started, "execution_mode": "local", "language": report_language}
+        return {**public_request, "_config": config, "_target": target, "_started": started}, request.get("provider_api_key")
+
+    def start(self, request: dict, idempotency_key: str | None = None) -> dict:
+        run_id = uuid.uuid4().hex
+        root = self.runs_dir / run_id
+        root.mkdir(parents=True, exist_ok=False)
+        saved, provider_key = self._build_config(root, request)
+        config, target, started = saved.pop("_config"), saved.pop("_target"), saved.pop("_started")
+        self._write(root / "config.json", saved)
+        self._write(root / "agent-config.json", config)
         self._write(root / "status.json", {"run_id": run_id, "started_at": started, "updated_at": started, "state": "running", "execution": {"status": "running"}, "agent": {"current_step": 0, "max_steps": config["runtime"]["max_steps"]}})
         initial_events = [
             {"event": "session_started", "agent_group": "auto", "role": "planner", "timestamp": started, "kind": "agent", "session_id": "auto"},
             {"event": "message", "agent_group": "auto", "role": "planner", "content": "Run을 시작했습니다. 대상과 정책을 확인하는 중입니다.", "timestamp": started, "kind": "agent", "session_id": "auto"},
-            {"event": "message", "agent_group": "penetration-testing", "role": "worker", "content": f"HTTP assessment 준비: {target}", "timestamp": started, "kind": "agent", "session_id": "penetration-testing"},
         ]
-        initial_events = [event for event in initial_events if event.get("agent_group") != "penetration-testing"]
         (root / "agent" / "events.jsonl").parent.mkdir(parents=True, exist_ok=True)
         (root / "agent" / "events.jsonl").write_text("".join(json.dumps(event, ensure_ascii=False) + "\n" for event in initial_events), encoding="utf-8")
-        log_path = root / "local-run.log"
-        provider_key = request.get("provider_api_key")
         self._save_provider_key(root, provider_key)
         self._launch(run_id, root, started_at=started, idempotency_key=idempotency_key, provider_key=provider_key)
         return {"job_id": run_id, "run_id": run_id, "status": "running", "execution_mode": self.mode, "idempotency_key": idempotency_key}
+
+    def start_draft(self, request: dict) -> dict:
+        """A Run reserved for its environment and model, but not yet started: the live page it opens on is exactly the
+        normal one, idle, and its own "에이전트에게 지시" composer is what actually starts it (see add_prompt)."""
+        run_id = uuid.uuid4().hex
+        root = self.runs_dir / run_id
+        root.mkdir(parents=True, exist_ok=False)
+        saved, provider_key = self._build_config(root, request)
+        config, _target, started = saved.pop("_config"), saved.pop("_target"), saved.pop("_started")
+        self._write(root / "config.json", saved)
+        self._write(root / "agent-config.json", config)
+        self._write(root / "status.json", {"run_id": run_id, "started_at": started, "updated_at": started, "state": "draft", "execution": {"status": "draft"}, "agent": {"current_step": 0, "max_steps": config["runtime"]["max_steps"]}})
+        self._save_provider_key(root, provider_key)
+        return {"job_id": run_id, "run_id": run_id, "status": "draft", "execution_mode": self.mode}
+
+    def add_prompt(self, run_id: str, content: str) -> dict:
+        """The first message sent into a draft Run's composer is what actually starts it; a Run that already started
+        has no way to take a new instruction today, so this is refused rather than silently doing nothing."""
+        root = self.runs_dir / run_id
+        status_path = root / "status.json"
+        if not status_path.is_file():
+            raise KeyError(run_id)
+        status = json.loads(status_path.read_text(encoding="utf-8"))
+        if status.get("state") != "draft":
+            raise ValueError("이 Run은 이미 시작되어 새 지시를 반영할 수 없습니다")
+        content = content.strip()
+        if not content:
+            raise ValueError("지시 내용을 입력하세요")
+        agent_config_path = root / "agent-config.json"
+        config = json.loads(agent_config_path.read_text(encoding="utf-8"))
+        public_config = json.loads((root / "config.json").read_text(encoding="utf-8"))
+        run_profile = public_config.get("run_profile", "assessment")
+        language = config.get("language", "en")
+        config["goal"]["description"] = _assessment_goal(content, run_profile, language)
+        self._write(agent_config_path, config)
+        public_config["initial_instruction"] = content
+        self._write(root / "config.json", public_config)
+        started = _now()
+        self._write(status_path, {**status, "state": "running", "updated_at": started, "execution": {"status": "running"}})
+        initial_events = [
+            {"event": "message", "agent_group": "auto", "role": "user", "content": content, "timestamp": started, "kind": "agent", "session_id": "auto"},
+            {"event": "session_started", "agent_group": "auto", "role": "planner", "timestamp": started, "kind": "agent", "session_id": "auto"},
+            {"event": "message", "agent_group": "auto", "role": "planner", "content": "Run을 시작했습니다. 대상과 정책을 확인하는 중입니다.", "timestamp": started, "kind": "agent", "session_id": "auto"},
+        ]
+        (root / "agent" / "events.jsonl").parent.mkdir(parents=True, exist_ok=True)
+        (root / "agent" / "events.jsonl").write_text("".join(json.dumps(event, ensure_ascii=False) + "\n" for event in initial_events), encoding="utf-8")
+        provider_key = self._load_provider_key(root)
+        self._launch(run_id, root, started_at=started, provider_key=provider_key)
+        return {"run_id": run_id, "status": "running"}
 
     def _sync_live_actions(self, root: Path) -> None:
         """Publish newly committed worker actions while the local runner is alive."""

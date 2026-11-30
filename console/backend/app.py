@@ -1101,7 +1101,7 @@ def summary(root):
     value = loader.load_summary(root).model_dump()
     if (not (root / "result.json").exists()
             and not _manifest_paths(root).get("result")
-            and value.get("status") not in {"running", "queued"}):
+            and value.get("status") not in {"running", "queued", "draft"}):
         value["status"] = "unknown"
     return reviewed_summary(value)
 
@@ -1297,14 +1297,10 @@ def active_batch_jobs():
     return {"job_ids": orchestrator.active_job_ids() if orchestrator else []}
 
 
-@app.post("/api/runs/batch", status_code=202)
-def start_batch(config: RunConfig, request: Request):
-    if not orchestrator:
-        raise HTTPException(409, "This Console is in archive mode")
+def _prepare_run_payload(config: RunConfig) -> dict:
+    """What start_batch and the draft endpoint both need resolved before the orchestrator ever sees the request: the
+    provider key (never returned to the browser or written to the run directory as plain text) and the RoE filter text."""
     payload = config.model_dump(mode="json", exclude_none=True)
-    idempotency_key = request.headers.get("idempotency-key") or str(uuid.uuid4())
-    # The key is decrypted only for this outbound request. It is never
-    # put in the local run directory or returned to the browser.
     row = profile_row()
     if row and row["secret"]:
         payload["provider_api_key"] = cipher.decrypt(row["secret"]).decode()
@@ -1329,7 +1325,46 @@ def start_batch(config: RunConfig, request: Request):
             payload["roe_filter_text"] = product_roe_filter_text(selected_roe)
         elif (text := active_roe_filter_text(payload.get("roe_tier"))):
             payload["roe_filter_text"] = text
+    return payload
+
+
+@app.post("/api/runs/batch", status_code=202)
+def start_batch(config: RunConfig, request: Request):
+    if not orchestrator:
+        raise HTTPException(409, "This Console is in archive mode")
+    payload = _prepare_run_payload(config)
+    idempotency_key = request.headers.get("idempotency-key") or str(uuid.uuid4())
     return orchestrator.start(payload, idempotency_key=idempotency_key)
+
+
+@app.post("/api/runs/draft", status_code=202)
+def start_draft(config: RunConfig):
+    """빠른 Run: reserve a Run for its environment and model, but do not start the agent yet. Its own live page already
+    has a working composer ("에이전트에게 지시") once a Run is running; for a draft, the first message sent there (see
+    add_run_prompt) is what actually starts it, so no separate "describe your goal" screen needs to be built or kept
+    visually in sync with that live page by hand."""
+    if not orchestrator:
+        raise HTTPException(409, "This Console is in archive mode")
+    if not isinstance(orchestrator, LocalOrchestrator):
+        raise HTTPException(409, "빠른 Run은 로컬 실행 모드에서만 지원됩니다")
+    return orchestrator.start_draft(_prepare_run_payload(config))
+
+
+class RunPrompt(BaseModel):
+    content: str = Field(min_length=1, max_length=4000)
+
+
+@app.post("/api/runs/{run_id}/prompts")
+def add_run_prompt(run_id: str, body: RunPrompt):
+    local = local_control(run_id)
+    if not local:
+        raise HTTPException(404, "이 Run에는 추가 지시를 보낼 수 없습니다")
+    try:
+        return local.add_prompt(run_id, body.content)
+    except KeyError:
+        raise HTTPException(404, "run not found") from None
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from None
 
 
 def selected_product_roe(roe_id: int | None) -> dict | None:
@@ -1405,6 +1440,9 @@ def runs(response: Response, scenario: str | None = None, environment: str | Non
         remote_rows = orchestrator.history(200)
         local_ids = {row.get("run_id") for row in rows}
         rows.extend(reviewed_summary(row) for row in remote_rows if row.get("run_id") not in local_ids)
+    # A draft Run (reserved but not yet given its first instruction) isn't a Run yet, the same way ARTEX never lists
+    # an unsent draft chat as a conversation — it only appears here once its own composer actually starts it.
+    rows = [r for r in rows if r.get("status") != "draft"]
     rows = [r for r in rows if (not scenario or scenario == r["scenario"]) and (not environment or environment == r["environment"])]
     rows.sort(key=lambda row: row.get("started_at") or "", reverse=True)
     response.headers["X-Total-Count"] = str(len(rows))
@@ -1629,8 +1667,70 @@ def actions(run_id: str):
     return fallback
 
 
+@app.get("/api/runs/{run_id}/broadcast")
+def run_broadcast(run_id: str, limit: int = Query(500, ge=1, le=2000)):
+    """ARTEX-style durable broadcast feed for the existing Run analysis screen.
+
+    The feed is derived from the same persisted Agent events and HTTP actions as
+    the core-path view, so the two views cannot drift or show different Runs.
+    """
+    current = summary(directory(run_id))
+    # Call the storage path directly.  The HTTP endpoint's Query defaults are
+    # FastAPI objects when invoked as a Python function, which breaks slicing.
+    raw = live_agent_events(run_id, cursor=None, limit=2000, offset=None)
+    if isinstance(raw, dict):
+        raw = [item.get("record") for item in raw.get("records", []) if isinstance(item, dict)]
+    events = [item for item in raw if isinstance(item, dict)]
+    records = []
+    for index, event in enumerate(events):
+        kind = str(event.get("event") or event.get("type") or "message")
+        action = event.get("action") if isinstance(event.get("action"), dict) else {}
+        status = action.get("status_code") or action.get("status")
+        if kind == "finding":
+            category = "vulnerability"
+        elif kind in {"tool_call", "http_request", "browser_action"}:
+            category = "fact"
+        elif "intent" in kind.lower() or event.get("intent"):
+            category = "intent"
+        elif kind in {"session_started", "goal"}:
+            category = "goal"
+        elif kind in {"hint", "digest"}:
+            category = kind
+        else:
+            category = "digest"
+        content = event.get("content") or event.get("detail") or event.get("reason") or kind
+        if action:
+            method = action.get("method") or "GET"
+            target = action.get("path") or action.get("url") or action.get("target") or ""
+            content = f"{method} {target}" + (f" · {status}" if status else "")
+        finding = event.get("finding") if isinstance(event.get("finding"), dict) else {}
+        seq = event.get("seq") if isinstance(event.get("seq"), int) else index + 1
+        records.append({
+            "id": event.get("event_id") or f"event-{index + 1}",
+            "seq": seq,
+            "timestamp": event.get("timestamp"),
+            "category": category,
+            "agent": event.get("agent_group") or event.get("role") or "auto",
+            "status": status,
+            "title": event.get("intent") or finding.get("title") or kind,
+            "content": str(content),
+            "action": action or None,
+        })
+    records.sort(key=lambda item: (item.get("timestamp") or "", item.get("seq") or 0))
+    return {"run_id": run_id, "status": current.get("status"), "auto_refresh": current.get("status") in {"running", "queued", "starting", "finalizing"}, "records": records[-limit:]}
+
+
 def inventory(root):
-    return json.loads((root / ".inventory.json").read_bytes())
+    path = root / ".inventory.json"
+    if not path.is_file():
+        # Older local Runs were created before the archive manifest was added.
+        # They still contain the report inputs and must remain readable.
+        return {"agent": {}, "gateway": {}}
+    try:
+        value = json.loads(path.read_bytes())
+    except (OSError, ValueError):
+        return {"agent": {}, "gateway": {}}
+    return value if isinstance(value, dict) else {"agent": {}, "gateway": {}}
 
 
 def analysis_directory(run_id):
@@ -2025,12 +2125,16 @@ def integrity(run_id: str):
     catalog = inventory(root)
     mismatches = []
     for source, entries in catalog.items():
+        if not isinstance(entries, dict):
+            continue
         base = root if source == "agent" else root / "gateway-export"
         for name, claim in entries.items():
+            if not isinstance(claim, dict) or not isinstance(claim.get("sha256"), str):
+                continue
             path = file_path(base, name)
             if not path.is_file() or sha(path) != claim["sha256"]:
                 mismatches.append(source + "/" + name)
-    return {"run_id":run_id, "archive_mismatches":mismatches, "gateway_manifest":verified_gateway(root, catalog["gateway"])}
+    return {"run_id":run_id, "archive_mismatches":mismatches, "gateway_manifest":verified_gateway(root, catalog.get("gateway", {}))}
 
 
 @app.get("/api/runs/{run_id}/report")
@@ -2053,7 +2157,7 @@ def report_view(run_id: str):
                                  f"보관본 해시 불일치 · {len(audit['archive_mismatches'])}\nRoE · {compliance(run_id)['overall_assessment']}")
         if notice := customer_report.simulation_notice(item):
             doc.executive_summary = f"{notice}\n{doc.executive_summary}"
-    return {"run_id":run_id, "doc":doc.model_dump(), "versions":[], "findings":report.scored(doc),
+    return {"run_id":run_id, "language": config.get("language") or "en", "doc":doc.model_dump(), "versions":[], "findings":report.scored(doc),
             "derived":report.derive(item, result, weaknesses, activity, doc), "persisted":True, "read_only":True,
             "customer_sources":{"run":item, "weaknesses":weaknesses.get("weaknesses", []), "targets":doc.scope.targets}}
 
@@ -2196,7 +2300,7 @@ def alerts(runs: int = Query(200, ge=1, le=200), limit: int = Query(2000, ge=1, 
 
 @app.get("/api/overview")
 def overview(since: datetime | None = None, until: datetime | None = None, days: int = Query(14, ge=1, le=60)):
-    history = [r for p in loader.dirs() if (r := summary(p)) and in_period(r.get("started_at"), since, until)]
+    history = [r for p in loader.dirs() if (r := summary(p)) and r.get("status") != "draft" and in_period(r.get("started_at"), since, until)]
     events = [r for r in event_rows(history) if in_period(r.get("timestamp"), since, until)]
     token_total = sum(int(r.get("tokens_total") or 0) for r in history)
     found = [{**item, "status":"new"} for item in alerts_from_events(events)]
