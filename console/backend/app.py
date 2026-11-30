@@ -60,6 +60,7 @@ from console.backend.roe.contract import PolicyContractError, build_roe_snapshot
 from console.backend.runs.loader import RunLoader, _manifest_paths, _read, usage_for_run
 from console.backend.runs.coordinator_client import CoordinatorClient, CoordinatorError, RemoteOrchestrator
 from console.backend.runs.local_orchestrator import LocalOrchestrator
+from console.backend.runs.agent_findings import valid_cwe
 from console.backend.runs.proof import verify_proof_bundle
 from console.backend.security import overview as stats
 from console.backend.security import findings
@@ -1545,6 +1546,19 @@ def stop_batch(job_id: str):
         raise HTTPException(404, "batch not found") from exc
 
 
+@app.post("/api/runs/{run_id}/stop")
+def stop_run(run_id: str):
+    """The Run list's stop action. The UI addresses a Run by its run id here (the batch route above takes a job id);
+    for a local Run the two are the same, so this ends it the same way."""
+    directory(run_id)
+    if not orchestrator:
+        raise HTTPException(404, "run not found")
+    try:
+        return orchestrator.stop(run_id)
+    except KeyError as exc:
+        raise HTTPException(404, "run not found") from exc
+
+
 @app.get("/api/benchmarks/workers")
 def workers():
     return {"workers": []}
@@ -2040,18 +2054,58 @@ def run_weaknesses(run_id: str):
     root = analysis_directory(run_id)
     value = summary(root)
     known = {}
+    live_findings = []
+    agent_runs = root / "agent" / "runs"
+    databases = sorted(agent_runs.glob("*/tasks.sqlite3")) if agent_runs.is_dir() else []
+    for database in databases:
+        try:
+            with sqlite3.connect(f"file:{database}?mode=ro", uri=True, timeout=0.2) as db:
+                if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='finding_records'").fetchone():
+                    continue
+                db.row_factory = sqlite3.Row
+                for row in db.execute(
+                    "SELECT fr.cwe_id, fr.name, fr.severity, fr.status, fr.summary, n.id AS node_id "
+                    "FROM finding_records fr JOIN nodes n ON n.id=fr.node_id "
+                    "WHERE fr.cwe_id IS NOT NULL ORDER BY fr.id"
+                ):
+                    cwe_id = valid_cwe(row["cwe_id"])
+                    if not cwe_id:
+                        continue
+                    live_findings.append({
+                        "id": cwe_id,
+                        "name": row["name"],
+                        "summary": row["summary"],
+                        "severity": row["severity"],
+                        "finding_status": row["status"],
+                        "node_id": row["node_id"],
+                    })
+        except (OSError, sqlite3.Error):
+            continue
     for item in (value.get("assessment") or {}).get("findings") or []:
         if isinstance(item, dict) and item.get("cwe_id"):
             key = item["cwe_id"]
             known[key] = {"id": key, "name": item.get("title"), "cvss": item.get("cvss_vector") or None,
                           "evidence_refs": item.get("evidence_refs") or [], "reported": True}
+    for item in live_findings:
+        key = item["id"]
+        known.setdefault(key, {"id": key, "name": item["name"], "reported": True})
+    if live_findings and not isinstance(value.get("assessment"), dict):
+        # A structured finding recorded by the running agent is a candidate now;
+        # it must not wait for finalization or be shown as a confirmed weakness.
+        value = {**value, "assessment": {"conclusion": "finding_confirmed", "review_status": "pending"}}
     for key in scenario_catalog.get(value.get("scenario"), {}).get("cwe_ids") or []:
         known.setdefault(key, {"id": key, "reported": False})
     observed = {}
     for action in loader.load_actions(root):
         if action.technique_id:
             observed.setdefault(action.technique_id, []).append(action.seq)
-    return findings.run_weaknesses(value, list(known.values()), [], observed, value.get("goal_step"), store.weakness_reviews(run_id))
+    result = findings.run_weaknesses(value, list(known.values()), [], observed, value.get("goal_step"), store.weakness_reviews(run_id))
+    live_by_cwe = {item["id"]: item for item in live_findings}
+    for weakness in result["weaknesses"]:
+        live = live_by_cwe.get(weakness["id"])
+        if live:
+            weakness.update(summary=live["summary"], severity=live["severity"], finding_status=live["finding_status"], node_id=live["node_id"])
+    return result
 
 
 @app.post("/api/runs/{run_id}/weaknesses/{cwe_id}/review")

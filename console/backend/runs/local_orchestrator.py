@@ -476,16 +476,56 @@ class LocalOrchestrator:
                     "SELECT action_key, intent_id, owner, status, status_code "
                     "FROM action_attempts ORDER BY rowid"
                 ).fetchall()
-                node_rows = db.execute(
-                    "SELECT id, kind, state, text, origin FROM nodes "
-                    "WHERE kind IN ('intent', 'fact', 'finding') ORDER BY id"
-                ).fetchall()
+                has_finding_records = db.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='finding_records'"
+                ).fetchone() is not None
+                if has_finding_records:
+                    node_rows = db.execute(
+                        "SELECT n.id, n.kind, n.state, n.text, n.origin, "
+                        "fr.name, fr.severity, fr.status, fr.summary, fr.cwe_id "
+                        "FROM nodes n LEFT JOIN finding_records fr ON fr.node_id=n.id "
+                        "WHERE n.kind IN ('intent', 'fact', 'finding') ORDER BY n.id"
+                    ).fetchall()
+                else:
+                    node_rows = [(*row, None, None, None, None, None) for row in db.execute(
+                        "SELECT id, kind, state, text, origin FROM nodes "
+                        "WHERE kind IN ('intent', 'fact', 'finding') ORDER BY id"
+                    ).fetchall()]
         except (OSError, sqlite3.Error):
             return
-        intents = {node_id: _intent_details(text) for node_id, kind, _state, text, _origin in node_rows
+        intents = {node_id: _intent_details(text) for node_id, kind, _state, text, _origin, *_finding in node_rows
                    if kind == "intent"}
         known_nodes = {event.get("node_id") for event in events if event.get("node_id") is not None}
-        for node_id, kind, state, text, origin in node_rows:
+        for node_id, kind, state, text, origin, finding_name, severity, finding_status, finding_summary, cwe_id in node_rows:
+            if kind == "finding":
+                existing = next((event for event in events if event.get("node_id") == node_id), None)
+                if existing and existing.get("event") == "finding":
+                    continue
+                finding = {
+                    "name": finding_name or text,
+                    "title": finding_name or text,
+                    "severity": severity,
+                    "status": finding_status,
+                    "summary": finding_summary or text,
+                    "cwe_id": cwe_id,
+                }
+                event = {
+                    "event": "finding",
+                    "agent_group": "report-writer",
+                    "role": "report_writer",
+                    "node_id": node_id,
+                    "finding": finding,
+                    "content": finding["summary"],
+                    "timestamp": (existing or {}).get("timestamp") or _now(),
+                    "kind": "agent",
+                    "session_id": "report-writer",
+                }
+                if existing:
+                    events[events.index(existing)] = event
+                else:
+                    events.append(event)
+                known_nodes.add(node_id)
+                continue
             if node_id in known_nodes or (kind == "fact" and origin == "system"):
                 continue
             if kind == "intent":
@@ -948,6 +988,11 @@ class LocalOrchestrator:
             emit({"event": "session_started", "agent_group": "report-writer", "role": "report_writer"})
         for finding in findings:
             if isinstance(finding, dict):
+                identity = (finding.get("cwe_id"), finding.get("name") or finding.get("title"), finding.get("summary"))
+                if any(event.get("event") == "finding" and isinstance(event.get("finding"), dict) and
+                       (event["finding"].get("cwe_id"), event["finding"].get("name") or event["finding"].get("title"), event["finding"].get("summary")) == identity
+                       for event in events):
+                    continue
                 emit({"event": "finding", "agent_group": "report-writer", "role": "report_writer", "finding": finding})
                 emit({"event": "message", "agent_group": "report-writer", "role": "report_writer", "content": "발견 항목을 보고서에 기록했습니다."})
         emit({"event": "message", "agent_group": "report-writer", "role": "report_writer", "content": "실행 기록과 결과 정리를 완료했습니다."})
@@ -1037,10 +1082,15 @@ class LocalOrchestrator:
                 status = agent_status
             elif agent_status == "timeout":
                 status = "partial" if any((result or {}).get(key) for key in ("actions", "facts", "findings")) else "failed"
+        # A person pressed stop: the process was ended on purpose, so this is "stopped", not a failure.
+        if job.get("stop_requested") and status != "completed":
+            status = "stopped"
         finished = _now()
         termination_reason = {"step_limit": "step_limit", "timeout": "timeout", "waiting": "waiting_for_direction"}.get((result or {}).get("status"))
         if (result or {}).get("status") == "failed":
             termination_reason = (result or {}).get("error_code") or "agent_error"
+        if job.get("stop_requested") and status == "stopped":
+            termination_reason = None
         termination = {"reason": termination_reason} if termination_reason else {}
         gateway_evidence = seal_gateway_export(root, run_id, actions)
         final = {**(result or {}), "run_id": run_id, "status": status, "termination": termination,
@@ -1085,6 +1135,30 @@ class LocalOrchestrator:
     def stop(self, job_id: str) -> dict:
         with self._lock:
             job = self._jobs.get(job_id)
-        if job and job["process"].poll() is None:
-            job["process"].terminate()
+        process = job["process"] if job else None
+        if process is not None and process.poll() is None:
+            job["stop_requested"] = True
+            process.terminate()
+            # An agent blocked on a model call or an approval wait can ignore SIGTERM; after a short grace period end it.
+            threading.Thread(target=self._force_stop, args=(process,), daemon=True).start()
+        elif job is None:
+            # No live process is tracked for this Run (e.g. it was lost with a restart): do not leave it "running" forever.
+            status_path = self.runs_dir / job_id / "status.json"
+            try:
+                status = json.loads(status_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                status = None
+            if isinstance(status, dict) and status.get("state") in {"running", "queued"}:
+                now = _now()
+                self._write(status_path, {**status, "state": "stopped", "updated_at": now, "execution": {"status": "stopped"}})
+                result_path = status_path.with_name("result.json")
+                if not result_path.exists():
+                    self._write(result_path, {"run_id": job_id, "status": "stopped", "termination": {}, "finished_at": now})
         return {"job_id": job_id, "run_id": job_id, "status": "stopping", "execution_mode": self.mode}
+
+    @staticmethod
+    def _force_stop(process, grace_seconds: float = 8.0) -> None:
+        try:
+            process.wait(timeout=grace_seconds)
+        except subprocess.TimeoutExpired:
+            process.kill()
