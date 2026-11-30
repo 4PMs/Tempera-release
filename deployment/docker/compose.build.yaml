@@ -7,7 +7,7 @@ services:
       context: .
       dockerfile: deployment/docker/Dockerfile
       tags:
-        - tempera-console:20261130.3-approval-fix
+        - tempera-console:20261130.4-component-pager
   gateway:
     image: tempera-console:latest
     pull_policy: never
