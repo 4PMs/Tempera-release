@@ -720,9 +720,12 @@ def environment_topology(name: str):
 @app.get("/api/environments/{name}/findings")
 def findings_for(name: str, since: datetime | None = None, until: datetime | None = None):
     selected = []
+    registered_names = {item["name"] for item in store.list_environments()}
+    all_environments = name == "__all__"
     for root in loader.dirs():
         item = summary(root)
-        if item.get("environment") == name and in_period(item.get("started_at"), since, until):
+        environment = item.get("environment")
+        if ((all_environments and environment in registered_names) or environment == name) and in_period(item.get("started_at"), since, until):
             cwes = {key: {"id": key} for key in scenario_catalog.get(item.get("scenario"), {}).get("cwe_ids", [])}
             for finding in (item.get("assessment") or {}).get("findings") or []:
                 if isinstance(finding, dict) and finding.get("cwe_id"):
