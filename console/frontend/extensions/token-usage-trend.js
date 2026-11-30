@@ -1,4 +1,5 @@
 (() => {
+  document.documentElement.dataset.tokenTrendExtension = "loaded";
   const CACHE_MS = 5000;
   let cachedRuns = null;
   let fetchedAt = 0;
@@ -19,7 +20,7 @@
   }
 
   function findTokenCard() {
-    const cards = document.querySelectorAll("[data-dashboard-kpi-row] > *, [data-dashboard-kpi-row] button");
+    const cards = document.querySelectorAll("[data-dashboard-kpi-row] > *");
     return [...cards].find((card, index) => index === 4 || /token/i.test(card.textContent || ""));
   }
 
@@ -33,6 +34,7 @@
   function renderChart(card, runs) {
     const chart = findChart(card);
     if (!chart) return;
+    card.dataset.tokenTrendCard = "found";
     const points = runs
       .map((run) => ({ run, tokens: Number(run.tokens_total), time: Date.parse(run.started_at || run.created_at || "") }))
       .filter((item) => Number.isFinite(item.tokens) && item.tokens > 0 && Number.isFinite(item.time))
@@ -59,6 +61,7 @@
       return `<circle cx="${x(index)}" cy="${y(tokens)}" r="2.5" fill="#7c3aed"><title>${label} · ${tokens.toLocaleString()} tokens</title></circle>`;
     }).join("");
     chart.innerHTML = `<svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" width="100%" height="48" role="img" aria-label="Token usage trend by run"><polyline points="${polyline}" fill="none" stroke="#7c3aed" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>${circles}</svg>`;
+    card.dataset.tokenTrendCard = "rendered";
   }
 
   async function render() {
@@ -70,6 +73,9 @@
   }
 
   render();
-  setInterval(render, 10000);
+  window.setTimeout(render, 250);
+  window.setTimeout(render, 1000);
+  window.addEventListener("load", render, { once: false });
+  setInterval(render, 5000);
   new MutationObserver(() => requestAnimationFrame(render)).observe(document.body, { childList: true, subtree: true });
 })();
