@@ -1,7 +1,7 @@
 name: tempera-console
 services:
   console:
-    image: &console_image tempera-console:20261130.5-stop-fix
+    image: &console_image tempera-console:20261130.6-stale-approvals
     restart: unless-stopped
     ports:
       - "127.0.0.1:${TEMPERA_PORT:-8080}:8000"

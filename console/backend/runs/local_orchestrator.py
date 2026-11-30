@@ -188,6 +188,8 @@ class LocalOrchestrator:
             config = json.loads(agent_config.read_text(encoding="utf-8"))
             planner_provider = (config.get("planner") or {}).get("provider")
             env[{"deepseek": "DEEPSEEK_API_KEY", "openai": "OPENAI_API_KEY"}.get(planner_provider, "OPENAI_API_KEY")] = provider_key
+        # Whatever was waiting for a person belonged to an agent process that is gone; the new process asks again.
+        self._expire_stale_pending(root)
         process = subprocess.Popen(command, cwd=str(root), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         config = json.loads(agent_config.read_text(encoding="utf-8"))
         approval = config.get("approval") or {}
@@ -199,6 +201,24 @@ class LocalOrchestrator:
             self._jobs[run_id] = {"process": process, "root": root, "started_at": started_at or _now(),
                                   "idempotency_key": idempotency_key, "review": review}
         threading.Thread(target=self._finish, args=(run_id,), daemon=True).start()
+
+    @staticmethod
+    def _expire_stale_pending(root: Path) -> None:
+        """Close approval requests left `pending` by an agent process that no longer exists.
+
+        A resumed agent plans a new task and files its own request. The old row would stay "waiting" forever, the page
+        would show it first, and a person's approve/reject on it would reach nobody."""
+        runs = root / "agent" / "runs"
+        for database in sorted(runs.glob("*/tasks.sqlite3")) if runs.is_dir() else ():
+            try:
+                with sqlite3.connect(database, timeout=5) as db:
+                    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='intercept_pending'").fetchone():
+                        continue
+                    db.execute(
+                        "UPDATE intercept_pending SET state='expired', decided_at=CURRENT_TIMESTAMP, decided_by='system' "
+                        "WHERE state='pending'")
+            except sqlite3.Error:
+                continue
 
     def _build_config(self, root: Path, request: dict) -> tuple[dict, str | None]:
         """Everything start() and start_draft() share: the agent config, written to disk, and the raw provider key
@@ -648,10 +668,11 @@ class LocalOrchestrator:
                     **({"reason_code": code} if code else {}),
                     "matched_clause_ids": [],
                 })
-            if row["state"] in ("approved", "denied") and approval_id not in decided:
+            if row["state"] in ("approved", "denied", "expired") and approval_id not in decided:
                 events.append({
                     "event": "approval_decided", "agent_group": "penetration-testing", "role": "worker",
-                    "approval_id": approval_id, "status": "approved" if row["state"] == "approved" else "rejected",
+                    "approval_id": approval_id,
+                    "status": {"approved": "approved", "expired": "expired"}.get(row["state"], "rejected"),
                     "decided_by": row.get("decided_by") or "human", "reason": reason or None,
                     "timestamp": _now(), "kind": "agent", "session_id": "penetration-testing",
                 })

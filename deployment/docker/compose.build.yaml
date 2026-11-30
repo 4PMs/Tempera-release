@@ -7,7 +7,7 @@ services:
       context: .
       dockerfile: deployment/docker/Dockerfile
       tags:
-        - tempera-console:20261130.5-stop-fix
+        - tempera-console:20261130.6-stale-approvals
   gateway:
     image: tempera-console:latest
     pull_policy: never
