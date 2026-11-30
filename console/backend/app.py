@@ -740,20 +740,102 @@ def environment_topology(name: str):
             "source": "inventory+recon" if recon["assets"] else "inventory"}
 
 
+def _run_finding_provenance(root: Path) -> list[dict]:
+    """Recover finding-to-intent-to-endpoint provenance from the Run's local agent graph."""
+    records = []
+    for database in sorted((root / "agent" / "runs").glob("*/tasks.sqlite3")):
+        try:
+            with sqlite3.connect(f"file:{database.as_posix()}?mode=ro", uri=True) as db:
+                db.row_factory = sqlite3.Row
+                records.extend(dict(row) for row in db.execute(
+                    "SELECT fr.cwe_id,fr.name,n.text AS source_intent,a.asset_key AS endpoint_url "
+                    "FROM finding_records fr "
+                    "LEFT JOIN edges e ON e.target=fr.node_id AND e.relation='yields' "
+                    "LEFT JOIN nodes n ON n.id=e.source AND n.kind='intent' "
+                    "LEFT JOIN finding_assets fa ON fa.finding_id=fr.id "
+                    "LEFT JOIN assets a ON a.id=fa.asset_id AND a.kind='endpoint' "
+                    "WHERE fr.status='confirmed' ORDER BY fr.id"
+                ))
+        except (OSError, sqlite3.Error):
+            continue
+    return records
+
+
+def _extract_finding_components(finding: dict, base_url: str) -> list[str]:
+    """Extract target endpoint URLs from a finding's summary text and map them to the environment's base_url.
+
+    The agent reports findings against URLs like ``http://host.docker.internal:3000/rest/user/login``
+    while the topology registers assets under the environment's own base_url (e.g. ``http://localhost:3000``).
+    This helper extracts every HTTP(S) URL from the summary prose, deduplicates by path, and rewrites
+    each one so its scheme+host+port match the environment's registered base_url.
+    """
+    if not base_url:
+        return []
+    urls = [finding.get("target_url"), *(finding.get("target_urls") or [])]
+    summary_text = finding.get("summary") or ""
+    urls.extend(re.findall(r'https?://[^\s)"\',<>]+', summary_text))
+    components: list[str] = []
+    seen_paths: set[str] = set()
+    base = base_url.rstrip("/")
+    for url in urls:
+        if not isinstance(url, str) or not url.strip():
+            continue
+        url = url.rstrip(".,;:")          # strip trailing punctuation that clings to URLs in prose
+        try:
+            parsed = urlsplit(url)
+            path = parsed.path.rstrip("/") or "/"
+            # Include query string when present (e.g. ?id=1) for more precise matching
+            full_path = path + (f"?{parsed.query}" if parsed.query else "")
+            if full_path in seen_paths:
+                continue
+            seen_paths.add(full_path)
+            components.append(f"{base}{full_path}")
+        except Exception:
+            continue
+    return components
+
+
 @app.get("/api/environments/{name}/findings")
 def findings_for(name: str, since: datetime | None = None, until: datetime | None = None):
     selected = []
-    registered_names = {item["name"] for item in store.list_environments()}
+    environments_list = store.list_environments()
+    registered_names = {item["name"] for item in environments_list}
     all_environments = name == "__all__"
+    # Pre-build a lookup of environment name → base_url so we can rewrite finding URLs.
+    base_urls: dict[str, str] = {item["name"]: (item.get("base_url") or "") for item in environments_list}
     for root in loader.dirs():
         item = summary(root)
         environment = item.get("environment")
         if ((all_environments and environment in registered_names) or environment == name) and in_period(item.get("started_at"), since, until):
+            env_base_url = base_urls.get(environment, "")
             cwes = {key: {"id": key} for key in scenario_catalog.get(item.get("scenario"), {}).get("cwe_ids", [])}
+            provenance = _run_finding_provenance(root)
             for finding in (item.get("assessment") or {}).get("findings") or []:
                 if isinstance(finding, dict) and finding.get("cwe_id"):
                     key = finding["cwe_id"]
-                    cwes[key] = {"id": key, "name": finding.get("title")}
+                    entry = cwes.setdefault(key, {"id": key})
+                    entry["name"] = finding.get("title") or entry.get("name")
+                    title = str(finding.get("title") or "").strip().casefold()
+                    source_urls = []
+                    for record in provenance:
+                        if record.get("cwe_id") != key or str(record.get("name") or "").strip().casefold() != title:
+                            continue
+                        try:
+                            intent = json.loads(record.get("source_intent") or "{}")
+                        except (TypeError, ValueError):
+                            intent = {}
+                        url = intent.get("url") if isinstance(intent, dict) else None
+                        url = url or record.get("endpoint_url")
+                        if isinstance(url, str) and url not in source_urls:
+                            source_urls.append(url)
+                    linked_finding = {**finding, "target_urls": source_urls}
+                    components = _extract_finding_components(linked_finding, env_base_url)
+                    entry["affected_components"] = list(dict.fromkeys(
+                        [*(entry.get("affected_components") or []), *components]
+                    ))
+                    entry["evidence_refs"] = list(dict.fromkeys(
+                        [*(entry.get("evidence_refs") or []), *(finding.get("evidence_refs") or [])]
+                    ))
             selected.append({**item, "finding_cwes": list(cwes.values()),
                              "weakness_reviews": store.weakness_reviews(item["run_id"])})
     return {"environment":name, "patches":[], "patch_id":None, **findings.derive(selected, {}, None)}

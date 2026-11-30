@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import tempfile
 from pathlib import Path
@@ -167,7 +168,27 @@ class EvidenceStore:
     def list_findings(self, task_id: int) -> list[dict]:
         with self.tasks._connect(write=False) as db:
             self.tasks._task(db, task_id)
-            return [dict(row) for row in db.execute(
-                "SELECT id,name,severity,summary,status,cwe_id FROM finding_records "
-                "WHERE task_id=? AND status='confirmed' ORDER BY id", (task_id,),
-            )]
+            rows = db.execute(
+                "SELECT fr.id,fr.name,fr.severity,fr.summary,fr.status,fr.cwe_id,"
+                "(SELECT n.id FROM edges e JOIN nodes n ON n.id=e.source "
+                " WHERE e.target=fr.node_id AND e.relation='yields' AND n.kind='intent' "
+                " ORDER BY n.id LIMIT 1) AS source_intent_id,"
+                "(SELECT n.text FROM edges e JOIN nodes n ON n.id=e.source "
+                " WHERE e.target=fr.node_id AND e.relation='yields' AND n.kind='intent' "
+                " ORDER BY n.id LIMIT 1) AS source_intent,"
+                "(SELECT a.asset_key FROM finding_assets fa JOIN assets a ON a.id=fa.asset_id "
+                " WHERE fa.finding_id=fr.id AND a.kind='endpoint' ORDER BY a.id LIMIT 1) AS endpoint_url "
+                "FROM finding_records fr WHERE fr.task_id=? AND fr.status='confirmed' ORDER BY fr.id",
+                (task_id,),
+            ).fetchall()
+            findings = []
+            for row in rows:
+                finding = dict(row)
+                try:
+                    intent = json.loads(finding.pop("source_intent") or "{}")
+                except (TypeError, ValueError):
+                    intent = {}
+                endpoint_url = finding.pop("endpoint_url", None)
+                finding["target_url"] = (intent.get("url") if isinstance(intent, dict) else None) or endpoint_url
+                findings.append(finding)
+            return findings
