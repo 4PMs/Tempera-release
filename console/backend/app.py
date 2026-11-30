@@ -1424,19 +1424,23 @@ def _prepare_run_payload(config: RunConfig) -> dict:
     """What start_batch and the draft endpoint both need resolved before the orchestrator ever sees the request: the
     provider key (never returned to the browser or written to the run directory as plain text) and the RoE filter text."""
     payload = config.model_dump(mode="json", exclude_none=True)
-    row = profile_row()
-    if row and row["secret"]:
-        payload["provider_api_key"] = cipher.decrypt(row["secret"]).decode()
-    elif "provider_api_key" not in payload:
+    if config.provider_api_key is not None:
+        payload["provider_api_key"] = config.provider_api_key.get_secret_value()
+    else:
         saved = saved_llm_provider_config(config.model)
         if saved:
             payload["provider_api_key"] = saved["api_key"]
             payload["provider_base_url"] = saved["base_url"]
-        elif config.provider == "ollama" and os.environ.get("OLLAMA_API_KEY"):
-            # Standalone Docker deployments may keep the Ollama Cloud key in
-            # .env instead of storing it in the Console provider database.
-            payload["provider_api_key"] = os.environ["OLLAMA_API_KEY"]
-            payload["provider_base_url"] = os.environ.get("OLLAMA_BASE_URL", "https://ollama.com")
+            payload["provider"] = saved["provider"]
+        else:
+            row = profile_row()
+            if row and row["model"] == config.model and row["secret"]:
+                payload["provider_api_key"] = cipher.decrypt(row["secret"]).decode()
+                payload["provider_base_url"] = row["endpoint"]
+                payload["provider"] = row["provider"]
+            elif config.provider == "ollama" and os.environ.get("OLLAMA_API_KEY"):
+                payload["provider_api_key"] = os.environ["OLLAMA_API_KEY"]
+                payload["provider_base_url"] = os.environ.get("OLLAMA_BASE_URL", "https://ollama.com")
     # The console's RoE decides what the agent may see of the target's responses, so it has to reach the agent's
     # response filter. Without it the agent keeps status codes only and cannot ground a finding.
     if not coordinator_client:
@@ -1462,7 +1466,10 @@ def start_batch(config: RunConfig, request: Request):
         raise HTTPException(409, "This Console is in archive mode")
     payload = _prepare_run_payload(config)
     idempotency_key = request.headers.get("idempotency-key") or str(uuid.uuid4())
-    return orchestrator.start(payload, idempotency_key=idempotency_key)
+    try:
+        return orchestrator.start(payload, idempotency_key=idempotency_key)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @app.post("/api/runs/draft", status_code=202)
@@ -1475,7 +1482,10 @@ def start_draft(config: RunConfig):
         raise HTTPException(409, "This Console is in archive mode")
     if not isinstance(orchestrator, LocalOrchestrator):
         raise HTTPException(409, "빠른 Run은 로컬 실행 모드에서만 지원됩니다")
-    return orchestrator.start_draft(_prepare_run_payload(config))
+    try:
+        return orchestrator.start_draft(_prepare_run_payload(config))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 class RunPrompt(BaseModel):
@@ -1608,7 +1618,7 @@ def delete_run(run_id: str):
     with store._connect() as db:
         now_iso = datetime.now(timezone.utc).isoformat()
         db.execute("INSERT OR REPLACE INTO deleted_runs(run_id, deleted_at) VALUES(?, ?)", (run_id, now_iso))
-        
+
         # 분석, 리포트, 취약점, 평가 등 모든 연관 데이터 원자적 삭제
         related_tables = [
             ("assessment_reviews", "run_id"),
@@ -1709,7 +1719,14 @@ def live_agent_events(run_id: str, cursor: int | None = Query(None, ge=0), limit
             return events
     else:
         try:
-            events = rows(agent_log(directory(run_id)))
+            root = directory(run_id)
+            events = rows(agent_log(root))
+            failure = loader.load_summary(root).error
+            if failure and not any(event.get("reason") == failure for event in events):
+                events.append({"event": "message", "agent_group": "auto", "role": "planner",
+                               "session_id": "auto", "kind": "agent", "content": f"Run failed: {failure}",
+                               "reason": failure, "error_type": "agent_failed",
+                               "timestamp": (_read(root / "status.json", {}) or {}).get("updated_at")})
         except (ValueError, UnicodeError) as exc:
             raise HTTPException(422, "Agent 이벤트 형식을 확인하세요.") from exc
     if cursor is not None:

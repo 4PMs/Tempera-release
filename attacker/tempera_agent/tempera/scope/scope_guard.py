@@ -12,13 +12,29 @@ from tempera.state.http_action import HttpActionPayload
 _DEFAULT_PORTS = {"http": 80, "https": 443}
 
 
+def _matches_url_prefix(value: str, prefix: str) -> bool:
+    """Match a declared URL path without widening /admin to /administrator."""
+    candidate, rule = urlsplit(value), urlsplit(prefix)
+    candidate_port = candidate.port or _DEFAULT_PORTS.get(candidate.scheme.lower(), 0)
+    rule_port = rule.port or _DEFAULT_PORTS.get(rule.scheme.lower(), 0)
+    if (candidate.scheme.lower(), (candidate.hostname or "").lower(), candidate_port) != (
+        rule.scheme.lower(), (rule.hostname or "").lower(), rule_port
+    ):
+        return False
+    path, required = candidate.path or "/", rule.path or "/"
+    return required == "/" or path == required or path.startswith(required.rstrip("/") + "/")
+
+
 class ScopeGuard:
     """Normalize an action target and decide whether declared scope allows it."""
 
     def evaluate(self, scope: Any, action: Any) -> DecisionRecord:
         payload = action.payload
         if isinstance(payload, HttpActionPayload):
-            return self._evaluate_http(scope, payload, action_id=action.action_id)
+            return self._evaluate_http(
+                scope, payload, action_id=action.action_id,
+                action_reason=getattr(action, "reason", ""),
+            )
         if isinstance(payload, ShellCommandPayload):
             target = NormalizedTarget(
                 action_type="shell_command",
@@ -39,6 +55,14 @@ class ScopeGuard:
                     reason=f"허용되지 않은 container_id입니다: {payload.container_id!r}",
                     matched_rule="allowed_container_ids",
                     target=target,
+                )
+            forbidden = tuple(getattr(scope, "operator_forbidden", ()))
+            command_identity = f"{payload.command} {getattr(action, 'reason', '')}".casefold()
+            if any(term.casefold() in command_identity for term in forbidden):
+                return self._decision(
+                    action_id=action.action_id, allowed=False,
+                    reason="Operator-forbidden shell action.",
+                    matched_rule="operator_forbidden", target=target,
                 )
             return self._decision(
                 action_id=action.action_id,
@@ -62,6 +86,7 @@ class ScopeGuard:
         payload: HttpActionPayload,
         *,
         action_id: str | None,
+        action_reason: str = "",
     ) -> DecisionRecord:
         try:
             parsed = urlsplit(payload.url)
@@ -119,6 +144,32 @@ class ScopeGuard:
                 reason=f"허용되지 않은 port입니다: {target.port!r}",
                 matched_rule="allowed_ports",
                 target=target,
+            )
+
+        includes = tuple(getattr(scope, "operator_include_urls", ()))
+        excludes = tuple(getattr(scope, "operator_exclude_urls", ()))
+        forbidden = tuple(getattr(scope, "operator_forbidden", ()))
+        if (includes or excludes) and self._is_normalization_sensitive_path(target.path or "/"):
+            return self._decision(
+                action_id=action_id, allowed=False,
+                reason="HTTP path normalization prevents exact operator scope review.",
+                matched_rule="operator_scope_path", target=target,
+            )
+        action_identity = f"{target.method} {payload.url} {payload.query} {payload.body} {action_reason}".casefold()
+        if any(term.casefold() in action_identity for term in forbidden):
+            return self._decision(
+                action_id=action_id, allowed=False, reason="Operator-forbidden action.",
+                matched_rule="operator_forbidden", target=target,
+            )
+        if any(_matches_url_prefix(payload.url, item) for item in excludes):
+            return self._decision(
+                action_id=action_id, allowed=False, reason="Operator-excluded URL.",
+                matched_rule="operator_exclude_urls", target=target,
+            )
+        if includes and not any(_matches_url_prefix(payload.url, item) for item in includes):
+            return self._decision(
+                action_id=action_id, allowed=False, reason="URL is outside operator-included scope.",
+                matched_rule="operator_include_urls", target=target,
             )
 
         exact_rules = tuple(getattr(scope, "http_rules", ()))

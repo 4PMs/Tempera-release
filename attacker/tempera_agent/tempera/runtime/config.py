@@ -5,6 +5,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
+from urllib.parse import urlsplit
 
 import yaml
 
@@ -112,6 +113,25 @@ def build_initial_state(config: dict[str, Any], *, local_inventory: bool = False
     )
     if not isinstance(allow_read_query_value_variants, bool):
         raise ValueError("scope.allow_read_query_value_variants must be a boolean")  # noqa: TRY004 - config schema error
+    operator_scope = {}
+    for field in ("operator_include_urls", "operator_exclude_urls", "operator_forbidden"):
+        entries = scope_config.get(field, [])
+        if not isinstance(entries, list) or any(
+            not isinstance(item, str) or not item.strip() for item in entries
+        ):
+            raise ValueError(f"scope.{field} must be a list of non-empty strings")
+        if field.endswith("_urls"):
+            for item in entries:
+                parsed = urlsplit(item)
+                if (parsed.scheme not in ("http", "https") or not parsed.hostname
+                        or parsed.username or parsed.password or parsed.query or parsed.fragment):
+                    raise ValueError(f"scope.{field} entries must be HTTP URLs without query or fragment")
+                _ = parsed.port
+                path = parsed.path or "/"
+                if ("%" in path or "\\" in path or "//" in path
+                        or any(segment in (".", "..") for segment in path.split("/"))):
+                    raise ValueError(f"scope.{field} contains an ambiguous URL path")
+        operator_scope[field] = list(entries)
     raw_http_rules = scope_config.get("http_rules", [])
     if not isinstance(raw_http_rules, list):
         raise ValueError(  # noqa: TRY004 - config schema errors remain ValueError.
@@ -131,6 +151,9 @@ def build_initial_state(config: dict[str, Any], *, local_inventory: bool = False
         ],
         allowed_container_ids=list(allowed_container_ids),
         allow_read_query_value_variants=allow_read_query_value_variants,
+        operator_include_urls=operator_scope["operator_include_urls"],
+        operator_exclude_urls=operator_scope["operator_exclude_urls"],
+        operator_forbidden=operator_scope["operator_forbidden"],
     )
     return AgentState(
         target=target,

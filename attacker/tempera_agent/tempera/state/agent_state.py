@@ -59,6 +59,9 @@ class Scope:
     allowed_container_ids: list[str] = field(default_factory=list)
     enforce_roe: bool = True
     allow_read_query_value_variants: bool = False
+    operator_include_urls: list[str] = field(default_factory=list)
+    operator_exclude_urls: list[str] = field(default_factory=list)
+    operator_forbidden: list[str] = field(default_factory=list)
 
     def allows(self, host: str, protocol: str, port: int) -> bool:
         """주어진 host/protocol/port가 Scope 안에 있는지 확인한다."""
@@ -1119,6 +1122,9 @@ class AgentState:
                 "enforce_roe": self.scope.enforce_roe,
                 "http_rules": [rule.to_dict() for rule in self.scope.http_rules],
                 "allowed_container_ids": list(self.scope.allowed_container_ids),
+                "operator_include_urls": list(self.scope.operator_include_urls),
+                "operator_exclude_urls": list(self.scope.operator_exclude_urls),
+                "operator_forbidden": list(self.scope.operator_forbidden),
             },
             "goal": self.goal_description,
             "available_session_refs": list(self.available_session_refs),
