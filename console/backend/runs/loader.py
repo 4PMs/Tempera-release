@@ -75,6 +75,25 @@ def _summary_tokens(result: dict, raw_status: str) -> int | None:
     return None
 
 
+def usage_for_run(run_dir: Path) -> dict:
+    """Read usage from the parent Run or from the agent child Run records."""
+    root_usage = _read(run_dir / "usage.json", {}) or {}
+    if root_usage.get("calls") or root_usage.get("total_tokens") is not None:
+        return root_usage
+    calls = []
+    for path in sorted((run_dir / "agent" / "runs").glob("*/usage.json")):
+        usage = _read(path, {}) or {}
+        calls.extend(call for call in usage.get("calls", []) if isinstance(call, dict))
+    if not calls:
+        return {}
+    totals = {}
+    for key in ("prompt_tokens", "completion_tokens", "total_tokens", "cache_read_tokens", "cache_creation_tokens"):
+        values = [call.get(key) for call in calls if isinstance(call.get(key), int)]
+        if values:
+            totals[key] = sum(values)
+    return {**totals, "calls": calls}
+
+
 def _lines(path: Path | None):
     if path is None:
         return []
@@ -243,6 +262,10 @@ class RunLoader:
     def _build_summary(self, run_dir: Path, paths: dict) -> RunSummary:
         config = _read(_art(paths, "config", "config.json") or run_dir / "config.json", {}) or {}
         result = _read(_art(paths, "result", "result.json") or run_dir / "result.json", {}) or {}
+        if not result.get("usage"):
+            live_usage = usage_for_run(run_dir)
+            if live_usage:
+                result = {**result, "usage": live_usage}
         status = _read(_art(paths, "status", "status.json") or run_dir / "status.json", {}) or {}
         lifecycle = _lines(_art(paths, "lifecycle", "lifecycle.jsonl") or run_dir / "lifecycle.jsonl")
         roe = result.get("roe", {})
@@ -274,7 +297,17 @@ class RunLoader:
             for item in _lines(_art(paths, "events", "events.jsonl") or run_dir / "events.jsonl")
             if isinstance((item.get("reference") or {}).get("action_step"), (int, float))
         ]
-        steps = result.get("metrics", {}).get("steps") or status.get("agent", {}).get("current_step") or termination_step or (max(event_steps) if event_steps else None) or (max(logged_steps) if logged_steps else executed_steps) or 0
+        agent_event_steps = sum(
+            1 for item in _lines(run_dir / "agent" / "events.jsonl")
+            if item.get("event") == "tool_call"
+        )
+        steps = (result.get("metrics", {}).get("steps")
+                 or status.get("agent", {}).get("current_step")
+                 or termination_step
+                 or (max(event_steps) if event_steps else None)
+                 or (max(logged_steps) if logged_steps else executed_steps)
+                 or agent_event_steps
+                 or 0)
         raw_status = result.get("status") or status.get("execution", {}).get("status") or "running"
         goal_success, goal_step = _summary_goal(result, raw_status)
         run_profile = config.get("run_profile") or ("assessment" if result.get("assessment") else "benchmark")

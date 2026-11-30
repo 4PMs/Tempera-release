@@ -42,7 +42,10 @@ class RunConfig(BaseModel):
     # A company-agnostic default guardrail level, applied regardless of what policy (if any) the scenario
     # itself carries. The three levels are mutually exclusive by construction: a Run has at most one.
     roe_tier: Literal["basic", "medium", "strict"] | None = None
-    max_steps: int | None = None
+    # Long Planner/Worker assessments may need hundreds of coordinator steps.
+    # Keep an explicit upper bound for deployment safety, but allow long
+    # ARTEX-style exploration runs.
+    max_steps: int | None = Field(default=None, ge=1, le=1000)
     # Requests to the target per second, enforced at the gateway; absent means no limit.
     max_requests_per_second: float | None = Field(default=None, gt=0, le=1000)
     max_tokens: int | None = None

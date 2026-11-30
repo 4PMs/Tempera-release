@@ -202,8 +202,17 @@ class LocalOrchestrator:
         except (OSError, sqlite3.Error):
             return
         intents = {intent_id: _intent_details(text) for intent_id, text in intent_rows}
+        by_key = {((event.get("action") or {}).get("action_key")): event for event in events
+                  if event.get("event") == "tool_call" and isinstance(event.get("action"), dict)}
         for action_key, intent_id, owner, status, status_code in rows:
             if action_key in known:
+                # The request was shown while it was still reserved; fill in what came back once it has.
+                event = by_key.get(action_key)
+                if event and (event["action"].get("status") != status or event["action"].get("status_code") != status_code):
+                    detail = intents.get(intent_id, {})
+                    event["action"].update(status=status, status_code=status_code)
+                    event["content"] = _request_line(detail, status_code, status)
+                    event["intent"] = detail.get("purpose") or event["content"]
                 continue
             if not any(event.get("event") == "session_started" and event.get("agent_group") == "penetration-testing" for event in events):
                 events.append({"event": "message", "agent_group": "auto", "role": "planner", "content": "Intent dispatched to penetration-testing.", "timestamp": _now(), "kind": "agent", "session_id": "auto"})

@@ -33,6 +33,7 @@ from tempera.agent.coordination import (
     IntentRequest,
     PlanResult,
 )
+from tempera.planner.model_response import normalize_model_response_text
 from tempera.agent.provider import (
     DeepSeekProvider,
     OllamaProvider,
@@ -50,6 +51,12 @@ _MAX_ACTION_TOOL_CALLS = 4
 _MAX_FINDING_TOOL_CALLS = 8
 _MAX_PLANNER_POLICY_INSPECTIONS = 3
 _FINDING_SEVERITIES = frozenset({"critical", "high", "medium", "low"})
+_CWE_ID = re.compile(r"CWE-[1-9][0-9]{0,5}")
+
+
+def _finding_cwe(value) -> str | None:
+    """A well-formed CWE id, or None: a malformed one must not discard an evidence-backed finding."""
+    return value.strip().upper() if isinstance(value, str) and _CWE_ID.fullmatch(value.strip().upper()) else None
 INITIAL_HTTP_OBSERVATION = "Initial target observation"
 PLANNER_POLICY_AUDIT = "planner-policy-audit.jsonl"
 _SYSTEM = (
@@ -67,7 +74,9 @@ _SYSTEM = (
     "report_finding only when the cited completed HTTP intent and confirmed facts "
     "contain evidence of a concrete security impact. The finding summary must state "
     "what was observed and why it matters; do not turn exploration hints or missing "
-    "headers into unsupported findings. Use scoped_http_get or "
+    "headers into unsupported findings. Set cwe_id to the most specific MITRE CWE "
+    "that the cited evidence itself demonstrates (prefer a specific weakness over "
+    "a broad class, and omit cwe_id rather than guess). Use scoped_http_get or "
     "diagnostic_read_artifact for further evidence collection. If no function call "
     "is justified, return one JSON object with keys intents and proofs. Each intent "
     "has url and purpose. Each proof has goal_id, evidence_id and reason. Use empty "
@@ -164,6 +173,9 @@ _TOOLS = [
             "name": {"type": "string", "minLength": 1, "maxLength": 200},
             "severity": {"type": "string", "enum": sorted(_FINDING_SEVERITIES)},
             "summary": {"type": "string", "minLength": 1, "maxLength": 2000},
+            "cwe_id": {"type": "string", "pattern": "^CWE-[1-9][0-9]{0,5}$",
+                       "description": "The most specific MITRE CWE the cited evidence demonstrates, "
+                                      "for example CWE-79. Omit it when no CWE clearly fits."},
         }, "required": ["intent_id", "fact_ids", "name", "severity", "summary"]}}},
 ]
 
@@ -225,6 +237,20 @@ class AssessmentPlanner:
         self.artifact_directory = Path(artifact_directory) if artifact_directory else None
         self.expected_http_status = expected_http_status
         self.response_policy = response_policy
+        self.usage_calls: list[dict] = []
+
+    def _persist_usage(self) -> None:
+        if self.artifact_directory is None:
+            return
+        totals = {}
+        for key in ("prompt_tokens", "completion_tokens", "total_tokens",
+                    "cache_read_tokens", "cache_creation_tokens"):
+            values = [call.get(key) for call in self.usage_calls if isinstance(call.get(key), int)]
+            totals[key] = sum(values) if values else None
+        path = self.artifact_directory / "usage.json"
+        temporary = path.with_suffix(".json.tmp")
+        temporary.write_text(json.dumps({**totals, "calls": self.usage_calls}, ensure_ascii=False), encoding="utf-8")
+        temporary.replace(path)
 
     def __call__(self, state: dict) -> PlanResult:
         if not state["intents"] and not state.get("constraints"):
@@ -241,6 +267,9 @@ class AssessmentPlanner:
         policy_feedback = state.get("_planner_policy_feedback")
         if policy_feedback is not None:
             context["policy_feedback"] = policy_feedback
+        validation_feedback = state.get("_planner_validation_feedback")
+        if validation_feedback is not None:
+            context["validation_feedback"] = validation_feedback
         try:
             kwargs = {"system_prompt": _SYSTEM + constraint_block(state.get("constraints", ())),
                       "user_prompt": json.dumps(context, ensure_ascii=False),
@@ -256,6 +285,25 @@ class AssessmentPlanner:
                     if isinstance(self.model, (DeepSeekProvider, OllamaProvider, OpenAIProvider)):
                         kwargs["timeout_seconds"] = remaining
                 response = self.model.generate(**kwargs)
+                usage = getattr(response, "usage", None)
+                if isinstance(usage, dict):
+                    call = {
+                        "index": len(self.usage_calls),
+                        "provider": getattr(response, "provider", None),
+                        "model": getattr(response, "model", None),
+                        "prompt_tokens": usage.get("prompt_tokens"),
+                        "completion_tokens": usage.get("completion_tokens"),
+                        "total_tokens": usage.get("total_tokens"),
+                        "cache_read_tokens": usage.get("cache_read_tokens"),
+                        "cache_creation_tokens": usage.get("cache_creation_tokens"),
+                        "finish_reason": getattr(response, "finish_reason", None),
+                    }
+                    if (call["total_tokens"] is None
+                            and isinstance(call["prompt_tokens"], int)
+                            and isinstance(call["completion_tokens"], int)):
+                        call["total_tokens"] = call["prompt_tokens"] + call["completion_tokens"]
+                    self.usage_calls.append(call)
+                    self._persist_usage()
                 empty = not response.tool_calls and (
                     response.content is None
                     or (isinstance(response.content, str) and not response.content.strip())
@@ -296,7 +344,7 @@ class AssessmentPlanner:
                         raw_response if isinstance(raw_response, str) else (response.content or ""),
                     )
                     raise _PlanValidationError("planner response remained empty after one retry")
-                answer = json.loads(response.content)
+                answer = json.loads(normalize_model_response_text(response.content))
                 plan = self._validate(answer, state)
         except (ValueError, TypeError, AttributeError, RecursionError) as exc:
             if isinstance(exc, _ToolArgumentsError):
@@ -322,6 +370,25 @@ class AssessmentPlanner:
                     f"response-{uuid4().hex}.txt",
                     raw_response if isinstance(raw_response, str) else exc.doc,
                 )
+            elif isinstance(exc, _PlanValidationError):
+                raw_response = getattr(response, "raw_response", None)
+                self._save_invalid_response(
+                    f"validation-{uuid4().hex}.txt",
+                    raw_response if isinstance(raw_response, str) else (response.content or ""),
+                )
+            validation_attempt = int(state.get("_planner_validation_attempt", 0))
+            if isinstance(exc, _PlanValidationError) and validation_attempt < 1:
+                retry_state = dict(state)
+                retry_state["_planner_validation_attempt"] = validation_attempt + 1
+                retry_state["_planner_validation_feedback"] = (
+                    f"The previous plan was rejected by the validator: {exc}. "
+                    "Return exactly JSON with only intents and proofs. "
+                    "Each intent must contain only a valid in-scope absolute http(s) URL "
+                    "and a concise purpose of 300 characters or fewer. "
+                    "For HTTP diagnostic tools, use only the documented argument names "
+                    "and valid JSON values. Omit uncertain intents and return empty arrays if needed."
+                )
+                return self(retry_state)
             detail = str(exc) if isinstance(exc, _PlanValidationError) else type(exc).__name__
             raise AssessmentPlannerError(
                 "planner_response_invalid", f"assessment planner response validation failed ({detail})",
@@ -537,6 +604,7 @@ class AssessmentPlanner:
                 name=args["name"].strip(),
                 severity=args["severity"],
                 summary=args["summary"].strip(),
+                cwe_id=_finding_cwe(args.get("cwe_id")),
             ))
         return tuple(findings)
 

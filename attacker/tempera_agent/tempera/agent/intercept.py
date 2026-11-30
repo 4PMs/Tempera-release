@@ -26,9 +26,10 @@ def _schema(db):
         state TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         decided_at TEXT, UNIQUE(task_id,intent_id,action_digest)
     )""")
-    if "action_summary" not in {row["name"] for row in db.execute(
-            "PRAGMA table_info(intercept_pending)")}:
-        db.execute("ALTER TABLE intercept_pending ADD COLUMN action_summary TEXT")
+    columns = {row["name"] for row in db.execute("PRAGMA table_info(intercept_pending)")}
+    for name in ("action_summary", "reason", "decided_by"):
+        if name not in columns:
+            db.execute(f"ALTER TABLE intercept_pending ADD COLUMN {name} TEXT")
 
 
 def _summary(action) -> str:
@@ -140,15 +141,18 @@ def list_pending(run_dir: Path) -> list[dict]:
         return result
 
 
-def decide_pending(run_dir: Path, pending_id: int, *, approved: bool) -> dict:
-    if type(pending_id) is not int or pending_id < 1 or type(approved) is not bool:
+def decide_pending(run_dir: Path, pending_id: int, *, approved: bool, decided_by: str = "human",
+                   reason: str | None = None) -> dict:
+    if (type(pending_id) is not int or pending_id < 1 or type(approved) is not bool
+            or decided_by not in ("human", "aitl")):
         raise ValueError("pending decision is invalid")
     store = TaskStore(Path(run_dir) / "tasks.sqlite3")
     with store._connect() as db:
         _schema(db)
         state = "approved" if approved else "denied"
-        if not db.execute("UPDATE intercept_pending SET state=?,decided_at=CURRENT_TIMESTAMP "
-                          "WHERE id=? AND state='pending'", (state, pending_id)).rowcount:
+        if not db.execute("UPDATE intercept_pending SET state=?,decided_at=CURRENT_TIMESTAMP,decided_by=?,"
+                          "reason=COALESCE(?,reason) WHERE id=? AND state='pending'",
+                          (state, decided_by, reason, pending_id)).rowcount:
             raise ValueError("intercept pending action is unavailable")
         return dict(db.execute("SELECT * FROM intercept_pending WHERE id=?",
                                (pending_id,)).fetchone())

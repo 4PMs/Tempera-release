@@ -123,6 +123,31 @@ def _persist_run_artifacts(run_dir: Path, result: dict) -> list[dict[str, object
     for ref in refs:
         reader.read(str(ref["name"]))
     return refs
+def _build_approval_gate(config: dict, run_dir: Path):
+    """The approval gate when the config asks for one: a judge for AITL plus the live switch file in the run directory."""
+    approval = config.get("approval")
+    if not isinstance(approval, dict) or not approval.get("enabled"):
+        return None
+    from tempera.agent.aitl import AitlJudge, ApprovalGate
+
+    judge_config = approval.get("judge")
+    judge = None
+    if isinstance(judge_config, dict):
+        judge = AitlJudge(base_url=judge_config["base_url"], model=judge_config["model"],
+                          api_key_env=judge_config["api_key_env"], roe_path=judge_config.get("roe_path"))
+    return ApprovalGate(Path(approval.get("control_dir") or run_dir), run_dir, judge,
+                        default_aitl=bool(approval.get("aitl")), wait_seconds=float(approval.get("wait_seconds", 900)))
+
+
+class _PassThroughFilter:
+    """Release the response unchanged. Chosen only by `response_filter: passthrough`, when the operator enforces the ROE on the
+    action itself (AITL judge, then a person) the way ARTEX does, instead of masking each response with a model."""
+
+    def filter(self, body: bytes, content_type: str | None, *, truncated: bool,
+               encoding: str | None = None) -> bytes:
+        return body
+
+
 class _MetadataOnlyFilter:
     """Default boundary when no ROE-RS model is configured: discard body bytes."""
 
@@ -219,7 +244,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
     if response_filter is None:
         response_filter = build_response_filter(
             config.get("roe_rs"), base_dir=config_path.resolve().parent,
-        ) or _MetadataOnlyFilter()
+        ) or (_PassThroughFilter() if config.get("response_filter") == "passthrough" else _MetadataOnlyFilter())
     review_response = review_planner_response_enabled(config)
     if review_response and (planner_mode != "llm" or not isinstance(response_filter, RoeRsResponseFilter)):
         raise ValueError("policy.review_planner_response requires an LLM planner and enabled roe_rs")
@@ -292,7 +317,8 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
     assets.add_auto_scope(
         task_id, "endpoint", raw_url=summary["target"], ip=target_ip,
     )
-    boundary = ActionBoundary(store, scope, response_filter, transport)
+    boundary = ActionBoundary(store, scope, response_filter, transport,
+                              approval_gate=_build_approval_gate(config, run_dir))
     evidence = EvidenceStore(run_dir / "evidence", store)
     dispatcher = WorkerToolDispatcher(
         store, boundary, evidence, task_id,
@@ -358,6 +384,8 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         ).run(
             task_id, max_steps=summary["max_steps"], worker_count=worker_count,
             resident=resident,
+            adaptive_steps=summary.get("execution_profile") == "autonomous",
+            max_steps_ceiling=1000,
         )
     except ValueError as exc:
         failure = str(exc)
@@ -405,6 +433,14 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         "findings": evidence.list_findings(task_id),
         "open_goals": [goal["text"] for goal in state["goals"] if goal["state"] == "open"],
     }
+    usage_calls = list(getattr(planner, "usage_calls", ()))
+    if usage_calls:
+        totals = {}
+        for key in ("prompt_tokens", "completion_tokens", "total_tokens",
+                    "cache_read_tokens", "cache_creation_tokens"):
+            values = [call.get(key) for call in usage_calls if isinstance(call.get(key), int)]
+            totals[key] = sum(values) if values else None
+        result["usage"] = {**totals, "budget": summary.get("run_token_budget"), "calls": usage_calls}
     if failure_code is not None:
         result["error_code"] = failure_code
     if (run_dir / PLANNER_POLICY_AUDIT).is_file():

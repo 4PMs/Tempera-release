@@ -264,11 +264,13 @@
       row.addEventListener("mouseenter", () => { row.style.background = "var(--accent)"; });
       row.addEventListener("mouseleave", () => { row.style.background = "transparent"; });
       row.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); openSession(run, sessionId); });
-      const title = event.event === "tool_call"
-        ? `Tool trigger · ${event.intent || "HTTP request"}`
-        : event.event || "Agent event";
-      row.appendChild(el("div", "font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", title));
+      // What was asked and what came back, not the event type: "GET /ftp/ → 200" with its purpose beneath.
+      const isCall = event.event === "tool_call";
+      const title = (isCall ? event.content : (event.content || event.event)) || (isCall ? "HTTP request" : "Agent event");
+      row.appendChild(el("div", `font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap${isCall ? ";font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px" : ""}`, title));
       const when = event.timestamp ? EVENT_DATE.format(new Date(event.timestamp)) : "";
+      const purpose = isCall && event.intent && event.intent !== event.content ? event.intent : "";
+      if (purpose) row.appendChild(el("div", "font-size:12px;color:var(--muted-foreground);overflow:hidden;text-overflow:ellipsis;white-space:nowrap", purpose));
       row.appendChild(el("div", "font-size:11px;color:var(--muted-foreground);white-space:nowrap", [when, `#${n}`].filter(Boolean).join(" ")));
       body.appendChild(row);
     }

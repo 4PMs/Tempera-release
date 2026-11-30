@@ -36,6 +36,8 @@ class FindingRequest:
     name: str
     severity: str
     summary: str
+    # MITRE CWE the Planner judged this evidence to show; the console validates it against its reference.
+    cwe_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -146,7 +148,8 @@ class TaskCoordinator:
         return self.store.show(task_id)['status']
 
     def run(self, task_id: int, *, owner: str = 'worker-1', max_steps: int = 100,
-            worker_count: int = 1, resident: bool = False) -> str:
+            worker_count: int = 1, resident: bool = False,
+            adaptive_steps: bool = False, max_steps_ceiling: int = 1000) -> str:
         if type(max_steps) is not int or max_steps < 1:
             raise ValueError('max_steps must be positive')
         if not isinstance(owner, str) or not owner.strip():
@@ -157,10 +160,16 @@ class TaskCoordinator:
             raise ValueError('상주 Planner 설정은 참/거짓이어야 합니다')
         if resident and self.planner_heartbeat_seconds <= 0:
             raise ValueError('상주 Planner에는 양수 heartbeat 간격이 필요합니다')
-        return self._run_pool(task_id, owner, max_steps, worker_count, resident)
+        if type(adaptive_steps) is not bool:
+            raise ValueError('adaptive_steps must be a boolean')
+        if type(max_steps_ceiling) is not int or max_steps_ceiling < max_steps:
+            raise ValueError('max_steps_ceiling must be an integer >= max_steps')
+        return self._run_pool(task_id, owner, max_steps, worker_count, resident,
+                              adaptive_steps, max_steps_ceiling)
 
     def _run_pool(self, task_id: int, owner: str, max_steps: int,
-                  worker_count: int, resident: bool) -> str:
+                  worker_count: int, resident: bool, adaptive_steps: bool,
+                  max_steps_ceiling: int) -> str:
         """Run one Planner and distinct claimed intents in separate bounded slots.
 
         The coordinator alone commits Planner and Worker results. A slow Planner
@@ -169,6 +178,7 @@ class TaskCoordinator:
         results, while pause permits started Worker observations to settle.
         """
         steps = 0
+        effective_max_steps = max_steps
         pending = {}  # future -> (intent id, slot owner, pause generation)
         planning = None  # (future, worker revision, pause generation seen by the Planner)
         deadline = None
@@ -318,7 +328,16 @@ class TaskCoordinator:
                     if self.store.settle_goalless(task_id):
                         return 'done'
 
-                if steps >= max_steps:
+                if steps >= effective_max_steps:
+                    if (adaptive_steps and effective_max_steps < max_steps_ceiling
+                            and state['open_goal_ids']):
+                        # Autonomous runs may buy another bounded tranche when
+                        # useful work remains; the ceiling prevents an infinite loop.
+                        effective_max_steps = min(
+                            max_steps_ceiling,
+                            max(effective_max_steps + 100, effective_max_steps * 2),
+                        )
+                        continue
                     if pending or planning is not None:
                         wait((*pending, *((planning[0],) if planning else ())),
                              timeout=0.1, return_when=FIRST_COMPLETED)
@@ -367,7 +386,7 @@ class TaskCoordinator:
                     continue
 
                 for slot_owner in slot_owners:
-                    if steps >= max_steps:
+                    if steps >= effective_max_steps:
                         break
                     if any(assigned == slot_owner for _, assigned, _ in pending.values()):
                         continue
