@@ -1288,19 +1288,28 @@ def start_batch(config: RunConfig, request: Request):
     idempotency_key = request.headers.get("idempotency-key") or str(uuid.uuid4())
     # The key is decrypted only for this outbound request. It is never
     # put in the local run directory or returned to the browser.
-    row = profile_row()
-    if row and row["secret"]:
-        payload["provider_api_key"] = cipher.decrypt(row["secret"]).decode()
-    elif "provider_api_key" not in payload:
+    if config.provider_api_key is not None:
+        payload["provider_api_key"] = config.provider_api_key.get_secret_value()
+    else:
         saved = saved_llm_provider_config(config.model)
         if saved:
             payload["provider_api_key"] = saved["api_key"]
             payload["provider_base_url"] = saved["base_url"]
+            payload["provider"] = saved["provider"]
+        else:
+            row = profile_row()
+            if row and row["model"] == config.model and row["secret"]:
+                payload["provider_api_key"] = cipher.decrypt(row["secret"]).decode()
+                payload["provider_base_url"] = row["endpoint"]
+                payload["provider"] = row["provider"]
     # The console's RoE decides what the agent may see of the target's responses, so it has to reach the agent's
     # response filter. Without it the agent keeps status codes only and cannot ground a finding.
     if not coordinator_client and (text := active_roe_filter_text(payload.get("roe_tier"))):
         payload["roe_filter_text"] = text
-    return orchestrator.start(payload, idempotency_key=idempotency_key)
+    try:
+        return orchestrator.start(payload, idempotency_key=idempotency_key)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 def active_roe_filter_text(tier_id: str | None) -> str | None:
@@ -1428,7 +1437,14 @@ def live_agent_events(run_id: str, cursor: int | None = Query(None, ge=0), limit
             return events
     else:
         try:
-            events = rows(agent_log(directory(run_id)))
+            root = directory(run_id)
+            events = rows(agent_log(root))
+            failure = loader.load_summary(root).error
+            if failure and not any(event.get("reason") == failure for event in events):
+                events.append({"event": "message", "agent_group": "auto", "role": "planner",
+                               "session_id": "auto", "kind": "agent", "content": f"Run failed: {failure}",
+                               "reason": failure, "error_type": "agent_failed",
+                               "timestamp": (_read(root / "status.json", {}) or {}).get("updated_at")})
         except (ValueError, UnicodeError) as exc:
             raise HTTPException(422, "Agent 이벤트 형식을 확인하세요.") from exc
     if cursor is not None:

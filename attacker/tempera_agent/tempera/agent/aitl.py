@@ -187,18 +187,11 @@ class ApprovalGate:
         """Return (allow|deny|ask, pending_id) after AI and person have had their say."""
         from tempera.agent.intercept import decide_pending, review_action
 
-        judged = False
-        if intercept_action == "allow" and self.aitl_enabled():
-            verdict = self.judge.judge(action)
-            judged = True
-            if verdict.action == "allow":
-                return "allow", None
-            if verdict.action == "deny":
-                return "deny", None
-            intercept_action, pending_id = review_action(store, task_id, intent_id, action, require_approval=True)
-            self._note(store, pending_id, verdict)
+        # An action already allowed by the scope, restraint and intercept rules
+        # does not need another model decision.
         if intercept_action != "ask" or pending_id is None:
             return intercept_action, pending_id
+        judged = False
         deadline = time.monotonic() + self.wait_seconds
         while time.monotonic() < deadline:
             if not judged and self.aitl_enabled():

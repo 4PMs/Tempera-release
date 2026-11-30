@@ -1081,6 +1081,7 @@ bd6786a7924e58e6ef89f54716b3360fd17e75fed87a0abdeea8aa19111b2ca6  ./assets/index
 c543b0f44f4d500c6437c6529038ec7b7c207fffe5bbead6b921042eb6fa3717  ./assets/index-empty-v25.js
 b8702249a975adc78435cface3bc4102741af3e4adff7659ffa55c1a3268ef0f  ./assets/index-empty-v26.js
 b8702249a975adc78435cface3bc4102741af3e4adff7659ffa55c1a3268ef0f  ./assets/index-empty-v27.js
+d27e6b6795ff73aaf8db3edeba4cd6b0bdab1d42c0089473fce4ad8a0d451ab4  ./assets/index-empty-v29.js
 9adb4a70b62a77903e9ea9206cf339fc04cf8d7ff26834deb891dcacb1940e91  ./assets/index-empty-v28.js
 ce6f7e6c1b7b70558eb8864b5ed77a2580761d143630cc485177590869fdb5cf  ./assets/index-empty-v3.js
 141de251ff817d65676326b2cd1ab7e32650957c14ad68ae5f315e4b7ab0bdae  ./assets/index-empty-v4.js
@@ -1311,15 +1312,15 @@ bddeffc9ecf205f8b6ce03f5f5281db205553b2e9a0bd97bd2348034faf6a8f6  ./extensions/b
 55c71b8917a0fb9335f9daf78124bb3d6b6890fd09d2003315b99d427a593f50  ./extensions/environment-all.js
 249fb277355acf7da723d18a907bd3231242e58152923530286fa9801e6a5942  ./extensions/environment-terms.js
 a483a6cd6223be8527c3061e735687d1cb0e710ae01ca70363aca15970ef5acf  ./extensions/kpi-trends.js
-35f5b810c4b437a04f09019d7a25c9c0529990bab567a6fb9f722fded42dd6c3  ./extensions/live-run-sessions.js
+1b658480933bbc491538f688cdbe3dad4aefd1ea9fcdb0275679bc8315ab52d3  ./extensions/live-run-sessions.js
 d4083e4d6639535527a7a71dffbe9ead7d14ab2df6207506c17788b3f38c2591  ./extensions/llm-page.js
-d4b0eccf63417faca4c65d8510310c721f052ba3f7a8976ab553c07a1414fb8a  ./extensions/persistent-models.js
+e765a5f1bdf36877e55adde3de6f55938a4609cd86807b2a4d80c18a45befc80  ./extensions/persistent-models.js
 7e2370cae8fa22f9ef9ffe45f61898c063418b4e2f0d31a2d57527dd4aa22159  ./extensions/roe-templates-unslop.js
 772773603940a4bcf91b7dbdd7ef56e9c955d45b042978db14af1ff117301759  ./extensions/run-history-actions.js
 fd1b8d36b92d8b37b82c16586dd8a66b9746408befcfbbacb3a794f4de5b87dc  ./extensions/token-usage-trend.js
 4aa57d969d1d3e7d894c9604b4a9646872c331d3e89f8c132c97a3edb0edd9f8  ./favicon.png
 e836088347c261e292c96e2f1982d8e5ac970a3fddc0242486cd1452bb0c16fd  ./fossflow-renderer.js
-a4a4bb0fc226b60d882e2736651468eec3094e9f0d4c9eebf2f2a37a40c0d872  ./index.html
+27be5ccd00276c7c5ee355d254f4940fd0086d2bf9ca2f30d5479116678a1427  ./index.html
 11838709f91717ff7e8200f96874fa6705f501a95ed47ba8597f4f532cfd735c  ./logo-for-dark.png
 64fc9a401af090c44dd5d692f3d51c0b2375dee89504d2c2dd8799a9e6693418  ./logo-header-dark.png
 8aff6f0a23600e40a7781c65e2a97838920453ed760ebc5f01b6c6bcbd5d2347  ./logo-header.png

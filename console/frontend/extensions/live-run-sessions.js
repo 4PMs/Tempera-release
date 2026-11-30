@@ -33,6 +33,7 @@
       const parts = [action.method, action.path || action.url, action.action].filter((part) => typeof part === "string");
       if (parts.length) return parts.join(" ");
     }
+    if (typeof event.content === "string") return event.content;
     if (typeof event.intent === "string") return event.intent;
     if (typeof event.reason === "string") return event.reason;
     if (typeof event.error_type === "string") return event.error_type;

@@ -84,6 +84,8 @@ class RunConfig(BaseModel):
     auth_profile: str | None = Field(default=None, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
     scope_include: list[str] = Field(default_factory=list, max_length=64)
     scope_exclude: list[str] = Field(default_factory=list, max_length=64)
+    roe_rs_model: str | None = Field(default=None, min_length=1, max_length=120)
+    roe_rs_base_url: str | None = Field(default=None, max_length=300)
 
     @model_validator(mode="before")
     @classmethod
@@ -208,6 +210,7 @@ class RunSummary(BaseModel):
     duration_sec: float | None = None
     started_at: str | None = None
     termination_reason: str | None = None
+    error: str | None = None
     assessment: dict | None = None
     last_action: str | None = None
     pressure_basis: str | None = None

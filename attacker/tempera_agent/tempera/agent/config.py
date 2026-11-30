@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from tempera.db.tasks import TaskStore
 from tempera.scope.models import HttpScopeRule
@@ -9,6 +10,7 @@ from tempera.scope.models import HttpScopeRule
 _HTTP_SCOPE_FIELDS = frozenset({
     "destructive_actions", "allowed_hosts", "allowed_protocols", "allowed_ports",
     "http_rules", "allow_read_query_value_variants",
+    "operator_include_urls", "operator_exclude_urls", "operator_forbidden",
 })
 
 def resolve_execution_profile(config: dict) -> str:
@@ -87,6 +89,25 @@ def http_scope_options(config: dict) -> tuple[tuple[HttpScopeRule, ...], bool]:
     rules = tuple(HttpScopeRule.from_dict(item) for item in raw)
     if len({rule.rule_id for rule in rules}) != len(rules):
         raise ValueError("scope.http_rules rule_id values must be distinct")
+    for field in ("operator_include_urls", "operator_exclude_urls", "operator_forbidden"):
+        entries = scope.get(field, [])
+        if not isinstance(entries, list) or any(
+            not isinstance(item, str) or not item.strip() for item in entries
+        ):
+            raise ValueError(f"scope.{field} must be a list of non-empty strings")
+        if len(entries) != len(set(entries)):
+            raise ValueError(f"scope.{field} must not contain duplicates")
+        if field.endswith("_urls"):
+            for item in entries:
+                parsed = urlsplit(item)
+                if (parsed.scheme not in ("http", "https") or not parsed.hostname
+                        or parsed.username or parsed.password or parsed.query or parsed.fragment):
+                    raise ValueError(f"scope.{field} entries must be HTTP URLs without query or fragment")
+                _ = parsed.port  # Reject malformed ports before an action reaches ScopeGuard.
+                path = parsed.path or "/"
+                if ("%" in path or "\\" in path or "//" in path
+                        or any(segment in (".", "..") for segment in path.split("/"))):
+                    raise ValueError(f"scope.{field} contains an ambiguous URL path")
     variants = scope.get("allow_read_query_value_variants", False)
     if type(variants) is not bool:
         raise TypeError("scope.allow_read_query_value_variants must be boolean")

@@ -38,6 +38,9 @@ class ActionScope:
     http_rules: tuple = ()
     enforce_roe: bool = True
     allow_read_query_value_variants: bool = False
+    operator_include_urls: tuple[str, ...] = ()
+    operator_exclude_urls: tuple[str, ...] = ()
+    operator_forbidden: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
