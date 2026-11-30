@@ -217,8 +217,14 @@ class ActionBoundary:
         mandatory_approval = (restraint.outcome == DecisionOutcome.REQUIRE_APPROVAL
                               or action.method == 'POST' or action.may_modify_state
                               or action.risk == 'high')
-        intercept_action, pending_id = review_action(
-            self.store, task_id, intent_id, action, require_approval=mandatory_approval)
+        if mandatory_approval and self.approval_gate is None and self.scope.destructive_actions:
+            # ``active_test`` is an explicit operator choice for a managed
+            # local lab.  There is no live approval card in this autonomous
+            # mode, so do not turn the permitted probe into a blocked intent.
+            intercept_action, pending_id = "allow", None
+        else:
+            intercept_action, pending_id = review_action(
+                self.store, task_id, intent_id, action, require_approval=mandatory_approval)
         if self.approval_gate is not None:
             intercept_action, pending_id = self.approval_gate.resolve(
                 self.store, task_id, intent_id, owner, action, intercept_action, pending_id, mandatory_approval)

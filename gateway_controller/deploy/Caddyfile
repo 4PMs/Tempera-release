@@ -1,0 +1,48 @@
+{
+	auto_https off
+	order coraza_waf first
+}
+
+(tempera-front) {
+	log tempera-{args[0]} {
+		output file /var/log/caddy/access.json {
+			mode 0640
+			roll_keep 10
+		}
+		format json
+	}
+
+	coraza_waf {
+		load_owasp_crs
+		directives `
+			Include @coraza.conf-recommended
+			SecRuleEngine DetectionOnly
+			Include @crs-setup.conf.example
+			Include @owasp_crs/*.conf
+			SecAuditEngine RelevantOnly
+			SecAuditLogType Serial
+			SecAuditLogFormat JSON
+			SecAuditLog /var/log/caddy/coraza-audit-{args[0]}.json
+		`
+	}
+
+	reverse_proxy 127.0.0.1:{args[1]}
+}
+
+:8080 {
+	import tempera-front 8080 18090
+}
+
+:8082 {
+	import tempera-front 8082 18091
+}
+
+:8084 {
+	import tempera-front 8084 18092
+}
+
+:8086 {
+	import tempera-front 8086 18093
+}
+
+

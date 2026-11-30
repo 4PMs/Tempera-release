@@ -15,6 +15,9 @@ services:
       TEMPERA_KEYS: /keys
       TEMPERA_INPUT: /input
       TEMPERA_GATEWAY_SOCKET: /gateway-ipc/observer.sock
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      OLLAMA_API_KEY: ${OLLAMA_API_KEY:-}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-https://ollama.com}
     volumes:
       - gateway-ipc:/gateway-ipc:ro
       - console-data:/state
@@ -33,6 +36,9 @@ services:
   gateway:
     image: *console_image
     command: [python, -m, uvicorn, gateway.service:app, --uds, /gateway-ipc/observer.sock, --no-access-log]
+    # The observations volume may contain files created by an earlier root-owned
+    # release. Gateway only has the observation volume and no network access.
+    user: "0:0"
     restart: unless-stopped
     network_mode: none
     read_only: true

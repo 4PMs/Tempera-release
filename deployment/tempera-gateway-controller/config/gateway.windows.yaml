@@ -1,0 +1,8 @@
+gateway: {host: 127.0.0.1, port: 18090}
+observer: {plugin: 'gateway.tempera_gateway.web:WebObserver'}
+observers:
+  sequence:
+    bind_host: 127.0.0.1
+    port: 8766
+    advertise_host: 127.0.0.1
+    token_env: TEMPERA_SEQUENCE_TOKEN

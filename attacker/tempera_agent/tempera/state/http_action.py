@@ -34,7 +34,9 @@ class HttpActionPayload:
     )
     logical_body_kind: str | None = field(default=None, repr=False, compare=False)
 
-    ALLOWED_METHODS: ClassVar[tuple[str, ...]] = ("GET", "HEAD", "OPTIONS", "POST")
+    ALLOWED_METHODS: ClassVar[tuple[str, ...]] = (
+        "GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE",
+    )
     ALLOWED_HEADERS: ClassVar[frozenset[str]] = frozenset(
         {"accept", "content-type", "user-agent", "referer", "origin", "x-requested-with"}
     )
@@ -123,7 +125,7 @@ class HttpActionPayload:
         self._validate_logical_metadata()
 
     def _validate_body(self) -> None:
-        if self.method != "POST":
+        if self.method not in {"POST", "PUT", "PATCH"}:
             raise ValueError("body는 POST에서만 사용할 수 있습니다.")
         content_type = next(
             (

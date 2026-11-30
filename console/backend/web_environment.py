@@ -35,18 +35,27 @@ def web_candidate(row, token, observation=None):
     headers = {"Authorization": f"Bearer {token}"} if token else {}
     if observation is not None:
         headers["X-Tempera-Check-ID"] = observation["id"]
-    request_url = row["base_url"]
+    request_urls = [row["base_url"]]
     if target.hostname in {"localhost", "127.0.0.1", "::1"}:
-        request_url = target._replace(netloc=target.netloc.replace(target.hostname, "host.docker.internal", 1)).geturl()
+        request_urls.append(target._replace(netloc=target.netloc.replace(target.hostname, "host.docker.internal", 1)).geturl())
     try:
         with httpx.Client(trust_env=False, follow_redirects=False, timeout=4.0) as client:
-            method = "HEAD"
-            with client.stream(method, request_url, headers=headers) as response:
-                status = response.status_code
-            if status in (405, 501):
-                method = "GET"
-                with client.stream(method, request_url, headers=headers) as response:
-                    status = response.status_code
+            last_error = None
+            for request_url in request_urls:
+                try:
+                    method = "HEAD"
+                    with client.stream(method, request_url, headers=headers) as response:
+                        status = response.status_code
+                    if status in (405, 501):
+                        method = "GET"
+                        with client.stream(method, request_url, headers=headers) as response:
+                            status = response.status_code
+                    last_error = None
+                    break
+                except httpx.RequestError as exc:
+                    last_error = exc
+            if last_error is not None:
+                raise last_error
             if observation is not None:
                 observation.update(method=method, http_status=status, status=f"HTTP {status}",
                     checks=[{"name": label, "state": "관찰" if name in response.headers else "검토",

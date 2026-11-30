@@ -1432,6 +1432,11 @@ def _prepare_run_payload(config: RunConfig) -> dict:
         if saved:
             payload["provider_api_key"] = saved["api_key"]
             payload["provider_base_url"] = saved["base_url"]
+        elif config.provider == "ollama" and os.environ.get("OLLAMA_API_KEY"):
+            # Standalone Docker deployments may keep the Ollama Cloud key in
+            # .env instead of storing it in the Console provider database.
+            payload["provider_api_key"] = os.environ["OLLAMA_API_KEY"]
+            payload["provider_base_url"] = os.environ.get("OLLAMA_BASE_URL", "https://ollama.com")
     # The console's RoE decides what the agent may see of the target's responses, so it has to reach the agent's
     # response filter. Without it the agent keeps status codes only and cannot ground a finding.
     if not coordinator_client:

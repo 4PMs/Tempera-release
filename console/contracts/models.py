@@ -25,6 +25,9 @@ class RunConfig(BaseModel):
     environment: str | None = None
     target_mode: Literal["managed", "custom"] = "managed"
     run_profile: Literal["assessment", "benchmark"] = "assessment"
+    # HTTP execution mode is explicit: active_test permits the Agent's
+    # approved non-destructive POST/PUT/PATCH/DELETE probes on local labs.
+    http_test_mode: Literal["read_only", "active_test"] = "read_only"
     agent_runtime: Literal["tempera_agent"] = "tempera_agent"
     # How the Tempera Agent works one Run: one planner (single) or a Planner that sets each intent and a Worker that turns it into the action.
     planner_mode: Literal["single", "planner_worker"] = "single"

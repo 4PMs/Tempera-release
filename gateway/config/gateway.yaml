@@ -1,0 +1,19 @@
+gateway:
+  host: 0.0.0.0
+  port: 8080
+  timeout: 20
+
+observer:
+  plugin: tempera_gateway.web:WebObserver
+  options: {}
+
+observers:
+  sequence:
+    bind_host: 0.0.0.0
+    port: 8766
+    advertise_host: 10.10.20.10
+    token_env: TEMPERA_SEQUENCE_TOKEN
+
+evidence:
+  directory: /evidence/tempera/runs
+

@@ -1,0 +1,45 @@
+bind:
+  host: 127.0.0.1
+  port: 18080
+state_db: /var/lib/tempera-gateway-controller/controller.db
+evidence_root: /evidence/tempera/runs
+# At least 3 Runs must be able to go at once; one more for headroom.
+max_active_sessions: 4
+
+observer:
+  # Confirmed on the production-shaped Gateway VM. Re-verify before install.
+  command: [/opt/tempera-gateway/current/.venv/bin/tempera-gateway, serve]
+  config_path: /etc/tempera-gateway/gateway.yaml
+  # Caddy/Coraza frontend exposed to attacker-vm. The observer itself binds only
+  # to 127.0.0.1:18090 as configured in the Gateway config.
+  public_gateway_url: http://10.10.20.10:8080
+  slots:
+    - gateway_port: 18090
+      sequence_port: 8766
+      public_gateway_url: http://10.10.20.10:8080
+    - gateway_port: 18091
+      sequence_port: 8767
+      public_gateway_url: http://10.10.20.10:8082
+    - gateway_port: 18092
+      sequence_port: 8768
+      public_gateway_url: http://10.10.20.10:8084
+    - gateway_port: 18093
+      sequence_port: 8769
+      public_gateway_url: http://10.10.20.10:8086
+
+dumpcap:
+  executable: /usr/bin/dumpcap
+  interfaces: [enp6s18]
+  default_interface: enp6s18
+  bpf:
+    - tcp port 3000
+  default_bpf: tcp port 3000
+
+# These are explicit site inputs, not discovery guesses. Verify all three against
+# the real Gateway VM before enabling the service. The repository only confirms
+# the artifact names, not the installed Caddy/Coraza paths.
+sources:
+  suricata: /var/log/suricata/eve.json
+  caddy: /var/log/caddy/access.json
+  coraza: /var/log/caddy/coraza-audit.json
+

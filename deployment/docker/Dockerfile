@@ -1,5 +1,5 @@
 FROM python:3.12-slim
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/opt/tempera/gateway
 WORKDIR /opt/tempera
 COPY console/requirements.txt .
 COPY attacker/tempera_agent/requirements.txt attacker-requirements.txt

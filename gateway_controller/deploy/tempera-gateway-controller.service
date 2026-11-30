@@ -1,0 +1,35 @@
+[Unit]
+Description=Tempera Gateway Controller Wrapper
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tempera-gateway-controller
+Group=tempera-gateway-controller
+SupplementaryGroups=evidence tempera-gateway-logs wireshark
+EnvironmentFile=-/etc/tempera-gateway-controller/controller.env
+ExecStart=/opt/tempera-gateway-controller/current/venv/bin/tempera-gateway-controller --config /etc/tempera-gateway-controller/controller.yaml
+Restart=on-failure
+RestartSec=3
+UMask=0027
+NoNewPrivileges=false
+PrivateTmp=true
+PrivateDevices=false
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictSUIDSGID=false
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK AF_PACKET
+ReadOnlyPaths=-/var/log/suricata -/var/log/caddy -/opt/tempera-gateway
+ReadWritePaths=/var/lib/tempera-gateway-controller /evidence/tempera/runs
+
+[Install]
+WantedBy=multi-user.target
+
+

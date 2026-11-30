@@ -1,0 +1,6 @@
+recursive-include config *
+recursive-include deploy *
+include README.md
+include .env.example
+
+

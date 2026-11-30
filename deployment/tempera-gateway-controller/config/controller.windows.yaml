@@ -1,0 +1,12 @@
+bind: {host: 127.0.0.1, port: 18080}
+state_db: ../../../.gateway-local/controller.db
+evidence_root: ../../../.gateway-local/runs
+observer:
+  # Launch the controller from the repository root.
+  command: [.venv/Scripts/python.exe, -m, gateway.tempera_gateway.runner, serve]
+  config_path: gateway.windows.yaml
+dumpcap:
+  executable: 'C:/Program Files/Wireshark/dumpcap.exe'
+  interfaces: ['\Device\NPF_Loopback']
+  bpf: ['host 127.0.0.1 and tcp port 3000']
+sources: {}

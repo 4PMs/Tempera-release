@@ -12,6 +12,7 @@ from pathlib import Path
 
 _TERMINAL = ('done', 'failed', 'timeout')
 _MAX_SOURCE_TASKS = 8
+_SEVERITY_RANK = {'low': 1, 'medium': 2, 'high': 3, 'critical': 4}
 _SCHEMA = '''
 CREATE TABLE IF NOT EXISTS templates (
     id INTEGER PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL, goal TEXT NOT NULL,
@@ -805,13 +806,24 @@ class TaskStore:
             "SELECT id FROM assets WHERE kind='endpoint' AND asset_key=?", (endpoint_key,)
         ).fetchone()[0]
 
-        existing = db.execute(
-            "SELECT fr.id,fr.node_id FROM finding_records fr "
-            "JOIN edges e ON e.target=fr.node_id "
-            "WHERE fr.task_id=? AND e.source=? AND e.relation='yields' "
-            "AND LOWER(fr.name)=LOWER(?) ORDER BY fr.id LIMIT 1",
-            (task_id, intent_id, name),
-        ).fetchone()
+        proof_digests = tuple(dict.fromkeys(digest for digest, _ in evidence))
+        existing = None
+        if proof_digests:
+            placeholders = ','.join('?' for _ in proof_digests)
+            # A model may re-report the same weakness from a different intent
+            # with a different title or CWE.  The response digest is the stable
+            # identity of the observed proof, so collapse those repetitions at
+            # persistence time while keeping distinct endpoint responses apart.
+            existing = db.execute(
+                "SELECT fr.id,fr.node_id,fr.name,fr.severity,fr.cwe_id "
+                "FROM finding_records fr "
+                "JOIN finding_assets fa ON fa.finding_id=fr.id "
+                "JOIN assets a ON a.id=fa.asset_id AND a.kind='endpoint' "
+                "JOIN finding_evidence fe ON fe.finding_id=fr.id "
+                f"WHERE fr.task_id=? AND a.asset_key=? AND fe.sha256 IN ({placeholders}) "
+                "ORDER BY fr.id LIMIT 1",
+                (task_id, endpoint_key, *proof_digests),
+            ).fetchone()
         if existing is None:
             node_id = db.execute(
                 "INSERT INTO nodes(exploration_id,kind,state,text,origin,completed_at) "
@@ -825,8 +837,20 @@ class TaskStore:
                 (task_id, node_id, name, severity, summary, cwe_id),
             ).lastrowid
         else:
-            finding_id, node_id = existing
-            if cwe_id:
+            finding_id, node_id = existing['id'], existing['node_id']
+            current_rank = _SEVERITY_RANK.get(existing['severity'], 0)
+            new_rank = _SEVERITY_RANK.get(severity, 0)
+            prefer_new = new_rank > current_rank
+            if (cwe_id and existing['cwe_id'] in (None, 'CWE-200')
+                    and cwe_id != 'CWE-200'):
+                prefer_new = True
+            if prefer_new:
+                db.execute(
+                    'UPDATE finding_records SET name=?,severity=?,summary=?,cwe_id=? WHERE id=?',
+                    (name, severity if new_rank >= current_rank else existing['severity'],
+                     summary, cwe_id or existing['cwe_id'], finding_id),
+                )
+            elif cwe_id:
                 db.execute('UPDATE finding_records SET cwe_id=? WHERE id=? AND cwe_id IS NULL',
                            (cwe_id, finding_id))
 

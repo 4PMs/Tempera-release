@@ -55,7 +55,7 @@ class FindingRecorder:
             except (TypeError, ValueError):
                 raise ValueError("finding source must be an HTTP intent") from None
             if (not isinstance(encoded_intent, dict)
-                    or encoded_intent.get("kind") != "http_get"
+                    or encoded_intent.get("kind") not in {"http_get", "http_request"}
                     or not isinstance(encoded_intent.get("url"), str)):
                 raise ValueError("finding source must be an HTTP intent")
 

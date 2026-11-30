@@ -52,7 +52,9 @@ class Product(unittest.TestCase):
             run_id = "completed-report-fixture"
             source = Path(temp) / "agent-runs" / run_id
             source.mkdir(parents=True)
-            data = json.dumps({"task_id": 1, "status": "done", "actions": [{"action_key": "sample"}]}).encode()
+            finding = {"name": "Recorded observation", "cwe_id": "CWE-552", "severity": "low"}
+            data = json.dumps({"task_id": 1, "status": "done", "actions": [{"action_key": "sample"}],
+                               "findings": [finding]}).encode()
             (source / "report.json").write_bytes(data)
             (source / "run.json").write_text(json.dumps({"task_id": 1, "artifacts": [
                 {"name": "report.json", "sha256": hashlib.sha256(data).hexdigest()}
@@ -62,6 +64,9 @@ class Product(unittest.TestCase):
             self.client.post(imports + "/" + run_id).raise_for_status()
             summary = self.client.get("/api/runs/" + run_id + "/summary").json()
             self.assertEqual((summary["status"], summary["attempted_actions"]), ("completed", 1))
+            mapping = self.client.get("/api/runs/" + run_id + "/weaknesses").json()
+            self.assertEqual(mapping["reported_findings"], [finding])
+            self.assertEqual(mapping["weaknesses"][0]["state"], "candidate")
             archive = self.app.RUNS / run_id
             self.assertEqual((archive / "report.json").read_bytes(), data)
 
@@ -278,6 +283,40 @@ class Product(unittest.TestCase):
         self.assertEqual(weaknesses["state"], "candidate")
         events = next(a for a in self.client.get(path + "/artifacts").json() if a["path"] == "agent/events.jsonl")
         self.assertEqual(json.loads(events["content"])["action_id"], "a1")
+
+    def test_run_finding_items_preserve_observations_and_catalog_mapping(self):
+        rid = "run-finding-items"
+        agent, _ = self.make_run(rid)
+        (agent / "config.json").write_text(json.dumps({"scenario": "WEB-API-KEY-001"}))
+        vector = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N"
+        observations = [
+            {"title": "First observation", "cwe_id": "CWE-79", "evidence_refs": ["agent:1"],
+             "cvss_vector": "invalid", "owasp_id": "A03:2021"},
+            {"title": "Second observation", "cwe_id": "CWE-79", "evidence_refs": ["agent:2"],
+             "affected_components": ["page"], "cvss_vector": vector, "cvss_rationale": "Recorded rating",
+             "recommendation": "Review the output encoding"},
+            {"title": "Unknown code", "cwe_id": "CWE-999999", "severity": "low"},
+            {"title": "Unclassified observation", "evidence_refs": ["agent:3"]},
+        ]
+        (agent / "result.json").write_text(json.dumps({"status": "completed", "assessment": {
+            "conclusion": "finding_confirmed", "findings": observations}}))
+        self.client.post("/api/product/imports/" + rid).raise_for_status()
+        response = self.client.get("/api/runs/" + rid + "/weaknesses")
+        response.raise_for_status()
+        data = response.json()
+        self.assertEqual([f["title"] for f in data["reported_findings"]], [f["title"] for f in observations])
+        items = {w["id"]: w for w in data["weaknesses"]}
+        self.assertEqual(set(items), {"CWE-79", "CWE-200"})
+        self.assertEqual(items["CWE-200"]["state"], "not_reached")
+        item = items["CWE-79"]
+        self.assertEqual(item["state"], "candidate")
+        self.assertIsNone(item["score"])
+        self.assertEqual(item["evidence_refs"], ["agent:1", "agent:2"])
+        self.assertEqual(item["owasp"]["id"], "A03:2021")
+        self.assertEqual(item["cvss"], vector)
+        self.assertEqual(item["cvss_rationale"], "Recorded rating")
+        self.assertEqual(item["affected_components"], ["page"])
+        self.assertEqual(item["mitigation"], ["Review the output encoding"])
 
     def test_connection_dialog(self):
         with socket.socket() as target:

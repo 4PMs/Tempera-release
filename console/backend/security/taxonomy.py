@@ -99,32 +99,43 @@ class ScenarioTaxonomy:
         cve_matches = [item for item in ((summary.get("assessment") or {}).get("cve_matches") or []) if isinstance(item, dict)]
         if not reported:
             return {**links, "cwe": [{**item, "reported": False} for item in links["cwe"]]} if summary.get("assessment") is not None else links
-        cwes = []
-        reported_ids = set()
+        cwes = {}
         for finding in reported:
-            key = finding.get("cwe_id", "")
-            if not CWE_ID.fullmatch(key) or (self._cwe_reference and key not in self._cwe_reference):
+            if not isinstance(finding, dict):
                 continue
-            if key in reported_ids:
+            key = finding.get("cwe_id")
+            if not isinstance(key, str) or not CWE_ID.fullmatch(key) or (self._cwe_reference and key not in self._cwe_reference):
                 continue
-            reported_ids.add(key)
-            vector = finding.get("cvss_vector") or None
-            if vector and not VECTOR.fullmatch(vector):
+            refs = finding.get("evidence_refs")
+            affected = finding.get("affected_components")
+            recommendation = finding.get("recommendation")
+            details = {
+                "evidence_refs": refs if isinstance(refs, list) else [],
+                "affected_components": affected if isinstance(affected, list) else [],
+                "mitigation": [recommendation] if isinstance(recommendation, str) else [],
+            }
+            vector = finding.get("cvss_vector")
+            if not isinstance(vector, str) or not VECTOR.fullmatch(vector):
                 vector = None
             # The agent's own OWASP call wins when it gave one; otherwise the maintained CWE catalog's
             # category applies, the same fallback the Run-memory ontology graph already uses for this CWE.
-            category = finding.get("owasp_id") or self._cwe.get(key, {}).get("owasp")
-            cwes.append({
-                "id": key, "name": finding.get("title") or key,
+            category = finding.get("owasp_id")
+            if not isinstance(category, str) or category not in self._owasp:
+                category = self._cwe.get(key, {}).get("owasp")
+            entry = cwes.setdefault(key, {
+                "id": key, "name": finding.get("title") or finding.get("name") or self._cwe_reference.get(key, {}).get("name", key),
                 "reported": True,
                 "cvss": vector, "cvss_source": "agent", "cvss_rationale": finding.get("cvss_rationale", ""),
                 "owasp": {"id": category, **self._owasp[category]} if category in self._owasp else None,
-                "evidence_refs": finding.get("evidence_refs", []),
-                "affected_components": finding.get("affected_components", []),
+                "evidence_refs": [], "affected_components": [], "mitigation": [],
                 "cve_matches": [item for item in cve_matches if item.get("cwe_id") == key],
-                "mitigation": [finding["recommendation"]] if finding.get("recommendation") else [],
             })
-        return {**links, "cwe": cwes + [{**item, "reported": False} for item in links["cwe"] if item["id"] not in reported_ids]}
+            if entry["cvss"] is None and vector:
+                entry.update(cvss=vector, cvss_rationale=finding.get("cvss_rationale", ""))
+            for field, values in details.items():
+                entry[field].extend(v for v in values if isinstance(v, str) and v and v not in entry[field])
+        planned = [{**item, "reported": False} for item in links["cwe"] if item["id"] not in cwes]
+        return {**links, "cwe": list(cwes.values()) + planned}
 
     def _cwe_entry(self, key: str) -> dict[str, Any]:
         """The CWE with its OWASP Top 10 category resolved; `owasp` is None for a CWE the list does not map."""
