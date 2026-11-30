@@ -339,7 +339,8 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
 
     planner = AssessmentPlanner(summary["target"], scope, evidence, model_provider,
                                 artifact_directory=run_dir, expected_http_status=expected_http_status,
-                                response_policy=response_policy)
+                                response_policy=response_policy,
+                                unbounded_tokens=summary.get("unbounded_steps", False))
     constraint_reviewer = WorkerConstraintReviewer(model_provider)
 
     def work(state: dict, intent: dict,
@@ -397,6 +398,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             resident=resident,
             adaptive_steps=summary.get("execution_profile") == "autonomous",
             max_steps_ceiling=1000,
+            unbounded_steps=summary.get("unbounded_steps", False),
         )
     except ValueError as exc:
         failure = str(exc)

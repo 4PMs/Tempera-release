@@ -474,6 +474,8 @@ def _inspect_loaded(
         raise TypeError("runtime.max_steps must be an integer")
     if runtime["max_steps"] < 1:
         raise ValueError("runtime.max_steps must be at least 1")
+    if type(runtime.get("unbounded_steps", False)) is not bool:
+        raise TypeError("runtime.unbounded_steps must be a boolean")
     for field, default, minimum in (("worker_count", 1, 1),
                                     ("max_run_seconds", 0, 0),
                                     ("request_timeout_seconds", 10, 1)):
@@ -545,6 +547,7 @@ def _inspect_loaded(
             response_filter.model if response_filter is not None else None
         ),
         "max_steps": runtime["max_steps"],
+        "unbounded_steps": runtime.get("unbounded_steps", False),
         "worker_count": runtime.get("worker_count", 1),
         "planner_coalesce_seconds": coalesce,
         "planner_heartbeat_seconds": heartbeat,

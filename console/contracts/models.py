@@ -46,6 +46,8 @@ class RunConfig(BaseModel):
     # Keep an explicit upper bound for deployment safety, but allow long
     # ARTEX-style exploration runs.
     max_steps: int | None = Field(default=None, ge=1, le=1000)
+    # Quick Run lets the planner continue until it closes the goal.
+    autonomous_unbounded: bool = False
     # Requests to the target per second, enforced at the gateway; absent means no limit.
     max_requests_per_second: float | None = Field(default=None, gt=0, le=1000)
     max_tokens: int | None = None

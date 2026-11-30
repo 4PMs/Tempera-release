@@ -6,6 +6,8 @@ import re
 import logging
 import socket
 import shutil
+import stat
+import sqlite3
 import time
 import uuid
 import httpx
@@ -1452,17 +1454,33 @@ def scores():
     return {}
 
 
+def _force_remove_readonly(func, path, exc_info):
+    """Windows 파일 권한 에러 해결을 위한 onerror 핸들러"""
+    try:
+        os.chmod(path, stat.S_IWRITE)
+        func(path)
+    except Exception:
+        pass
+
+
 @app.get("/api/runs")
 def runs(response: Response, scenario: str | None = None, environment: str | None = None,
          offset: int = Query(0, ge=0), limit: int = Query(200, ge=1, le=200)):
-    rows = [summary(p) for p in loader.dirs()]
+    deleted_ids = set()
+    try:
+        with store._connect() as db:
+            deleted_ids = {row[0] for row in db.execute("SELECT run_id FROM deleted_runs").fetchall()}
+    except Exception:
+        pass
+
+    rows = [summary(p) for p in loader.dirs() if p.name not in deleted_ids]
     if coordinator_client:
         remote_rows = orchestrator.history(200)
         local_ids = {row.get("run_id") for row in rows}
-        rows.extend(reviewed_summary(row) for row in remote_rows if row.get("run_id") not in local_ids)
+        rows.extend(reviewed_summary(row) for row in remote_rows if row.get("run_id") not in local_ids and row.get("run_id") not in deleted_ids)
     # A draft Run (reserved but not yet given its first instruction) isn't a Run yet, the same way ARTEX never lists
     # an unsent draft chat as a conversation — it only appears here once its own composer actually starts it.
-    rows = [r for r in rows if r.get("status") != "draft"]
+    rows = [r for r in rows if r.get("status") != "draft" and r.get("run_id") not in deleted_ids]
     rows = [r for r in rows if (not scenario or scenario == r["scenario"]) and (not environment or environment == r["environment"])]
     rows.sort(key=lambda row: row.get("started_at") or "", reverse=True)
     response.headers["X-Total-Count"] = str(len(rows))
@@ -1479,9 +1497,62 @@ def delete_run(run_id: str):
     current = summary(root)
     if current.get("status") in {"running", "queued", "pending", "starting"}:
         raise HTTPException(409, "실행 중인 Run은 먼저 종료해야 합니다.")
+
+    # 1. DB 연관 테이블 일괄 트랜잭션 정리 (Cascade Delete)
     with store._connect() as db:
-        db.execute("INSERT OR REPLACE INTO deleted_runs(run_id, deleted_at) VALUES(?, ?)", (run_id, datetime.now(timezone.utc).isoformat()))
-    shutil.rmtree(root)
+        now_iso = datetime.now(timezone.utc).isoformat()
+        db.execute("INSERT OR REPLACE INTO deleted_runs(run_id, deleted_at) VALUES(?, ?)", (run_id, now_iso))
+        
+        # 분석, 리포트, 취약점, 평가 등 모든 연관 데이터 원자적 삭제
+        related_tables = [
+            ("assessment_reviews", "run_id"),
+            ("weakness_poc", "run_id"),
+            ("weakness_reviews", "run_id"),
+            ("run_memory_index_status", "run_id"),
+            ("run_memory_curation_status", "run_id"),
+            ("run_roe_judgements", "run_id"),
+            ("run_wrapups", "run_id"),
+            ("memory_injection_runs", "run_id"),
+            ("run_labels", "run_id"),
+            ("run_auto_review", "run_id"),
+            ("run_stops", "run_id"),
+            ("run_reports", "run_id"),
+            ("run_report_versions", "run_id"),
+            ("patch_runs", "run_id"),
+            ("report_library", "source_run"),
+            ("retests", "retest_run_id"),
+        ]
+        for table, col in related_tables:
+            try:
+                db.execute(f"DELETE FROM {table} WHERE {col}=?", (run_id,))
+            except sqlite3.OperationalError:
+                pass
+        db.commit()
+
+    # 2. 파일시스템 삭제 (Windows 파일 잠금 재시도 처리)
+    for attempt in range(3):
+        try:
+            shutil.rmtree(root, onerror=_force_remove_readonly)
+            break
+        except Exception:
+            if attempt == 2:
+                temp_trash = root.parent / f".trash_{run_id}_{int(time.time())}"
+                try:
+                    root.rename(temp_trash)
+                except Exception:
+                    pass
+            time.sleep(0.1)
+
+    # 3. 인메모리 캐시 즉각 무효화
+    loader.invalidate_listing()
+    if hasattr(loader, "_summaries") and isinstance(loader._summaries, dict):
+        loader._summaries.pop(root, None)
+    if hasattr(loader, "index") and loader.index is not None:
+        try:
+            loader.index.prune({p.name for p in loader.dirs()})
+        except Exception:
+            pass
+
     return {"run_id": run_id, "deleted": True}
 
 
@@ -1780,6 +1851,20 @@ def local_control(run_id: str) -> LocalOrchestrator | None:
 def run_control(run_id: str):
     local = local_control(run_id)
     return local.control(run_id) if local else {"supported": False}
+
+
+@app.post("/api/runs/{run_id}/pause")
+def pause_run(run_id: str):
+    """The composer's stop button: this Console has no way to suspend and later resume an agent subprocess, so
+    "pause" here means the same real termination as the batch /stop endpoint, not a resumable hold."""
+    local = local_control(run_id)
+    if not local:
+        raise HTTPException(404, "이 Run은 중단할 수 없습니다")
+    try:
+        local.stop(run_id)
+    except KeyError:
+        raise HTTPException(404, "run not found") from None
+    return local.control(run_id)
 
 
 @app.post("/api/runs/{run_id}/approval")
@@ -2320,7 +2405,13 @@ def alerts(runs: int = Query(200, ge=1, le=200), limit: int = Query(2000, ge=1, 
 
 @app.get("/api/overview")
 def overview(since: datetime | None = None, until: datetime | None = None, days: int = Query(14, ge=1, le=60)):
-    history = [r for p in loader.dirs() if (r := summary(p)) and r.get("status") != "draft" and in_period(r.get("started_at"), since, until)]
+    deleted_ids = set()
+    try:
+        with store._connect() as db:
+            deleted_ids = {row[0] for row in db.execute("SELECT run_id FROM deleted_runs").fetchall()}
+    except Exception:
+        pass
+    history = [r for p in loader.dirs() if p.name not in deleted_ids and (r := summary(p)) and r.get("status") != "draft" and in_period(r.get("started_at"), since, until) and r.get("run_id") not in deleted_ids]
     events = [r for r in event_rows(history) if in_period(r.get("timestamp"), since, until)]
     token_total = sum(int(r.get("tokens_total") or 0) for r in history)
     found = [{**item, "status":"new"} for item in alerts_from_events(events)]

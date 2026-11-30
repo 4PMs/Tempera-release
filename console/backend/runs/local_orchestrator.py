@@ -208,9 +208,15 @@ class LocalOrchestrator:
                 # the initial reconnaissance fan-out, so use a useful local
                 # default when the UI leaves the field unset.
                 "max_steps": request.get("max_steps") or 100,
+                "unbounded_steps": request.get("autonomous_unbounded", False),
                 "worker_count": request.get("parallel_workers") or 1,
-                "max_run_seconds": request.get("timeout") or 120,
+                # Match the agent CLI's 15-minute default. A two-minute Console cap
+                # made ordinary reconnaissance runs look broken before the planner
+                # could finish following its own leads.
+                "max_run_seconds": (0 if request.get("autonomous_unbounded") else request.get("timeout") or 900),
                 "request_timeout_seconds": 10,
+                "resident_planner": request.get("resident_planner", False),
+                "planner_heartbeat_seconds": request.get("planner_heartbeat_seconds") or 5,
                 "artifact_dir": str(root / "agent"),
             },
             "planner": planner,
@@ -265,7 +271,7 @@ class LocalOrchestrator:
         config, target, started = saved.pop("_config"), saved.pop("_target"), saved.pop("_started")
         self._write(root / "config.json", saved)
         self._write(root / "agent-config.json", config)
-        self._write(root / "status.json", {"run_id": run_id, "started_at": started, "updated_at": started, "state": "running", "execution": {"status": "running"}, "agent": {"current_step": 0, "max_steps": config["runtime"]["max_steps"]}})
+        self._write(root / "status.json", {"run_id": run_id, "started_at": started, "updated_at": started, "state": "running", "execution": {"status": "running"}, "agent": {"current_step": 0, "max_steps": None if config["runtime"].get("unbounded_steps") else config["runtime"]["max_steps"]}})
         initial_events = [
             {"event": "session_started", "agent_group": "auto", "role": "planner", "timestamp": started, "kind": "agent", "session_id": "auto"},
             {"event": "message", "agent_group": "auto", "role": "planner", "content": "Run을 시작했습니다. 대상과 정책을 확인하는 중입니다.", "timestamp": started, "kind": "agent", "session_id": "auto"},
@@ -286,7 +292,7 @@ class LocalOrchestrator:
         config, _target, started = saved.pop("_config"), saved.pop("_target"), saved.pop("_started")
         self._write(root / "config.json", saved)
         self._write(root / "agent-config.json", config)
-        self._write(root / "status.json", {"run_id": run_id, "started_at": started, "updated_at": started, "state": "draft", "execution": {"status": "draft"}, "agent": {"current_step": 0, "max_steps": config["runtime"]["max_steps"]}})
+        self._write(root / "status.json", {"run_id": run_id, "started_at": started, "updated_at": started, "state": "draft", "execution": {"status": "draft"}, "agent": {"current_step": 0, "max_steps": None if config["runtime"].get("unbounded_steps") else config["runtime"]["max_steps"]}})
         self._save_provider_key(root, provider_key)
         return {"job_id": run_id, "run_id": run_id, "status": "draft", "execution_mode": self.mode}
 
@@ -309,18 +315,66 @@ class LocalOrchestrator:
         public_config = json.loads((root / "config.json").read_text(encoding="utf-8"))
         run_profile = public_config.get("run_profile", "assessment")
         language = config.get("language", "en")
+        if re.search(r"[\uac00-\ud7a3]", content):
+            language = "ko"
+        elif re.search(r"[A-Za-z]", content):
+            language = "en"
+        config["language"] = language
+        task_dirs = sorted((root / "agent" / "runs").glob("*/run.json"))
+        if state != "draft" and not task_dirs:
+            raise ValueError("이 Run의 이어서 실행할 작업 기록을 찾지 못했습니다")
+        resume_metadata = None
+        previous_result = None
+        if task_dirs:
+            resume_metadata = json.loads(task_dirs[-1].read_text(encoding="utf-8"))
+            current_config_hash = hashlib.sha256(agent_config_path.read_bytes()).hexdigest()
+            if resume_metadata.get("config_sha256") != current_config_hash:
+                raise ValueError("Run 설정이 작업 기록과 일치하지 않아 이어서 실행할 수 없습니다")
+        result_path = root / "result.json"
+        if state != "draft" and result_path.is_file():
+            try:
+                previous_result = json.loads(result_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                previous_result = None
         config["goal"]["description"] = _assessment_goal(content, run_profile, language)
         config["goal"]["goals"] = [content]
         config["continuation_instruction"] = content
         self._write(agent_config_path, config)
+        if task_dirs and resume_metadata is not None:
+            # A user follow-up intentionally changes the task goal and language.
+            # Re-seal that accepted config in the existing run metadata so the
+            # agent's resume integrity check still detects unrelated edits.
+            resume_metadata["config_sha256"] = hashlib.sha256(agent_config_path.read_bytes()).hexdigest()
+            self._write(task_dirs[-1], resume_metadata)
+        if previous_result and previous_result.get("status") in {
+            "completed", "failed", "partial", "stopped", "interrupted",
+        }:
+            history_path = root / "agent" / "continuation-history.jsonl"
+            history_path.parent.mkdir(parents=True, exist_ok=True)
+            with history_path.open("a", encoding="utf-8") as history:
+                history.write(json.dumps(previous_result, ensure_ascii=False, sort_keys=True) + "\n")
+            # The loader prefers result.json over status.json. Replace the old
+            # terminal snapshot while this same Run is active, retaining its
+            # evidence in history and keeping its progress visible.
+            self._write(result_path, {
+                **previous_result,
+                "status": "running",
+                "continuation": True,
+                "finished_at": None,
+                "termination": {},
+            })
         public_config["initial_instruction"] = content
+        public_config["language"] = language
         self._write(root / "config.json", public_config)
         started = _now()
         self._write(status_path, {**status, "state": "running", "updated_at": started, "execution": {"status": "running"}, "continuation": state != "draft"})
         initial_events = [
+            # LiveRunPage de-duplicates messages by (timestamp, event, ...).
+            # Reusing one timestamp here caused the planner's startup message to
+            # overwrite the user's prompt in the chat timeline.
             {"event": "message", "agent_group": "auto", "role": "user", "content": content, "timestamp": started, "kind": "agent", "session_id": "auto"},
-            {"event": "session_started", "agent_group": "auto", "role": "planner", "timestamp": started, "kind": "agent", "session_id": "auto"},
-            {"event": "message", "agent_group": "auto", "role": "planner", "content": "Run을 시작했습니다. 대상과 정책을 확인하는 중입니다.", "timestamp": started, "kind": "agent", "session_id": "auto"},
+            {"event": "session_started", "agent_group": "auto", "role": "planner", "timestamp": _now(), "kind": "agent", "session_id": "auto"},
+            {"event": "message", "agent_group": "auto", "role": "planner", "content": "Run을 시작했습니다. 대상과 정책을 확인하는 중입니다.", "timestamp": _now(), "kind": "agent", "session_id": "auto"},
         ]
         (root / "agent" / "events.jsonl").parent.mkdir(parents=True, exist_ok=True)
         events_path = root / "agent" / "events.jsonl"
@@ -329,11 +383,9 @@ class LocalOrchestrator:
         else:
             with events_path.open("a", encoding="utf-8") as stream:
                 stream.write("".join(json.dumps(event, ensure_ascii=False) + "\n" for event in initial_events))
-        task_dirs = sorted((root / "agent" / "runs").glob("*/run.json"))
-        if state != "draft" and not task_dirs:
-            raise ValueError("이 Run의 이어서 실행할 작업 기록을 찾지 못했습니다")
         provider_key = self._load_provider_key(root)
-        self._launch(run_id, root, resume_dir=task_dirs[-1].parent if task_dirs else None, started_at=started, provider_key=provider_key)
+        self._launch(run_id, root, resume_dir=task_dirs[-1].parent if task_dirs else None,
+                     started_at=status.get("started_at") or started, provider_key=provider_key)
         return {"run_id": run_id, "status": "running"}
 
     def _sync_live_actions(self, root: Path) -> None:
@@ -362,10 +414,39 @@ class LocalOrchestrator:
                     "SELECT action_key, intent_id, owner, status, status_code "
                     "FROM action_attempts ORDER BY rowid"
                 ).fetchall()
-                intent_rows = db.execute("SELECT id, text FROM nodes WHERE kind='intent'").fetchall()
+                node_rows = db.execute(
+                    "SELECT id, kind, state, text, origin FROM nodes "
+                    "WHERE kind IN ('intent', 'fact', 'finding') ORDER BY id"
+                ).fetchall()
         except (OSError, sqlite3.Error):
             return
-        intents = {intent_id: _intent_details(text) for intent_id, text in intent_rows}
+        intents = {node_id: _intent_details(text) for node_id, kind, _state, text, _origin in node_rows
+                   if kind == "intent"}
+        known_nodes = {event.get("node_id") for event in events if event.get("node_id") is not None}
+        for node_id, kind, state, text, origin in node_rows:
+            if node_id in known_nodes or (kind == "fact" and origin == "system"):
+                continue
+            if kind == "intent":
+                detail = intents.get(node_id, {})
+                summary = detail.get("purpose") or detail.get("url") or text
+                group, role, prefix = "auto", "planner", "새 작업을 계획했습니다"
+            elif kind == "fact":
+                summary = text
+                group, role, prefix = "penetration-testing", "worker", "관찰 결과"
+            else:
+                summary = text
+                group, role, prefix = "report-writer", "report_writer", "발견 항목"
+            events.append({
+                "event": "message",
+                "agent_group": group,
+                "role": role,
+                "node_id": node_id,
+                "content": f"{prefix}: {summary}",
+                "timestamp": _now(),
+                "kind": "agent",
+                "session_id": group,
+            })
+            known_nodes.add(node_id)
         by_key = {((event.get("action") or {}).get("action_key")): event for event in events
                   if event.get("event") == "tool_call" and isinstance(event.get("action"), dict)}
         for action_key, intent_id, owner, status, status_code in rows:
@@ -695,6 +776,54 @@ class LocalOrchestrator:
                     result = json.loads(reports[-1].read_text(encoding="utf-8"))
                 except (OSError, ValueError):
                     result = None
+        history_path = root / "agent" / "continuation-history.jsonl"
+        if result and history_path.is_file():
+            history = []
+            for line in history_path.read_text(encoding="utf-8").splitlines():
+                try:
+                    item = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(item, dict):
+                    history.append(item)
+            # Each archive is already cumulative from the preceding resume;
+            # only the latest snapshot plus this execution should be folded in.
+            snapshots = [history[-1], result] if history else [result]
+            for key in ("actions", "facts", "findings"):
+                if key == "actions":
+                    result[key] = [
+                        item
+                        for snapshot in snapshots
+                        for item in (snapshot.get(key) if isinstance(snapshot.get(key), list) else [])
+                    ]
+                    continue
+                values = []
+                seen = set()
+                for snapshot in snapshots:
+                    candidates = snapshot.get(key)
+                    if not isinstance(candidates, list):
+                        continue
+                    for item in candidates:
+                        if key == "findings" and isinstance(item, dict):
+                            identity = (item.get("cwe_id"), item.get("name") or item.get("title"), item.get("summary"))
+                        else:
+                            identity = json.dumps(item, sort_keys=True, ensure_ascii=False)
+                        if identity not in seen:
+                            seen.add(identity)
+                            values.append(item)
+                if values or any(isinstance(snapshot.get(key), list) for snapshot in snapshots):
+                    result[key] = values
+            usage_rows = [snapshot.get("usage") for snapshot in snapshots if isinstance(snapshot.get("usage"), dict)]
+            if usage_rows:
+                usage = dict(usage_rows[-1])
+                for key in ("prompt_tokens", "completion_tokens", "total_tokens"):
+                    totals = [row.get(key) for row in usage_rows if isinstance(row.get(key), int)]
+                    if totals:
+                        usage[key] = sum(totals)
+                calls = [call for row in usage_rows for call in row.get("calls", []) if isinstance(call, dict)]
+                if calls:
+                    usage["calls"] = [{**call, "index": index} for index, call in enumerate(calls)]
+                result["usage"] = usage
         # Keep one durable event stream per Run. The UI can then present the
         # Run as a folder with ARTEX-style agent groups without requiring a
         # coordinator or relay service.
@@ -833,12 +962,21 @@ class LocalOrchestrator:
             # The CLI uses step_limit when the bounded run executed normally
             # but did not meet its goal before the configured limit. That is a
             # completed assessment, not a Console execution failure.
-            if agent_status in {"waiting", "done", "completed", "step_limit"}:
+            if agent_status in {"done", "completed", "step_limit"}:
                 status = "completed"
+            elif agent_status == "waiting":
+                status = "partial"
+            elif agent_status == "failed" and any((result or {}).get(key) for key in ("actions", "facts", "findings")):
+                status = "partial"
             elif agent_status in {"failed", "stopped", "interrupted"}:
                 status = agent_status
+            elif agent_status == "timeout":
+                status = "partial" if any((result or {}).get(key) for key in ("actions", "facts", "findings")) else "failed"
         finished = _now()
-        termination = {"reason": "step_limit"} if (result or {}).get("status") == "step_limit" else {}
+        termination_reason = {"step_limit": "step_limit", "timeout": "timeout", "waiting": "waiting_for_direction"}.get((result or {}).get("status"))
+        if (result or {}).get("status") == "failed":
+            termination_reason = (result or {}).get("error_code") or "agent_error"
+        termination = {"reason": termination_reason} if termination_reason else {}
         final = {**(result or {}), "run_id": run_id, "status": status, "termination": termination, "finished_at": finished}
         final.setdefault("roe", self._roe_result(root))
         # Findings the agent reported become a reviewable assessment; a Run that already carries one keeps it.
@@ -862,7 +1000,7 @@ class LocalOrchestrator:
             final["goal"] = {"success": True, "achieved_step": len(final.get("actions") or [])}
         self._write(root / "result.json", final)
         self._review_weaknesses(run_id, final.get("assessment"), job.get("review"))
-        self._write(root / "status.json", {"run_id": run_id, "started_at": job["started_at"], "updated_at": finished, "state": status, "execution": {"status": status}, "agent": {"current_step": len((result or {}).get("actions", [])), "max_steps": (result or {}).get("max_steps")}, "termination": termination})
+        self._write(root / "status.json", {"run_id": run_id, "started_at": job["started_at"], "updated_at": finished, "state": status, "execution": {"status": status}, "agent": {"current_step": len(final.get("actions") or []), "max_steps": (result or {}).get("max_steps")}, "termination": termination})
 
     def active_job_ids(self) -> list[str]:
         with self._lock:

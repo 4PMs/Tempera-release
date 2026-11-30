@@ -229,7 +229,8 @@ class AssessmentPlanner:
     def __init__(self, target: str, scope: ActionScope, evidence: EvidenceStore,
                  model=None, artifact_directory: Path | None = None, *,
                  expected_http_status: int | None = None,
-                 response_policy: PlannerResponseReviewer | None = None):
+                 response_policy: PlannerResponseReviewer | None = None,
+                 unbounded_tokens: bool = False):
         self.target = target
         self.scope = scope
         self.evidence = evidence
@@ -237,6 +238,7 @@ class AssessmentPlanner:
         self.artifact_directory = Path(artifact_directory) if artifact_directory else None
         self.expected_http_status = expected_http_status
         self.response_policy = response_policy
+        self.unbounded_tokens = unbounded_tokens
         self.usage_calls: list[dict] = []
 
     def _persist_usage(self) -> None:
@@ -272,8 +274,9 @@ class AssessmentPlanner:
             context["validation_feedback"] = validation_feedback
         try:
             kwargs = {"system_prompt": _SYSTEM + constraint_block(state.get("constraints", ())),
-                      "user_prompt": json.dumps(context, ensure_ascii=False),
-                      "max_tokens": 10000}
+                      "user_prompt": json.dumps(context, ensure_ascii=False)}
+            if not self.unbounded_tokens:
+                kwargs["max_tokens"] = 10000
             if "tools" in inspect.signature(self.model.generate).parameters:
                 kwargs["tools"] = _TOOLS
             for attempt in range(2):
@@ -377,17 +380,28 @@ class AssessmentPlanner:
                     raw_response if isinstance(raw_response, str) else (response.content or ""),
                 )
             validation_attempt = int(state.get("_planner_validation_attempt", 0))
-            if isinstance(exc, _PlanValidationError) and validation_attempt < 1:
+            if isinstance(exc, (_PlanValidationError, json.JSONDecodeError)) and validation_attempt < 1:
                 retry_state = dict(state)
                 retry_state["_planner_validation_attempt"] = validation_attempt + 1
-                retry_state["_planner_validation_feedback"] = (
-                    f"The previous plan was rejected by the validator: {exc}. "
-                    "Return exactly JSON with only intents and proofs. "
-                    "Each intent must contain only a valid in-scope absolute http(s) URL "
-                    "and a concise purpose of 300 characters or fewer. "
-                    "For HTTP diagnostic tools, use only the documented argument names "
-                    "and valid JSON values. Omit uncertain intents and return empty arrays if needed."
-                )
+                if isinstance(exc, json.JSONDecodeError):
+                    retry_state["_planner_validation_feedback"] = (
+                        "The previous planner response was not valid JSON. Return exactly one "
+                        "valid JSON object with only intents and proofs; do not include markdown, "
+                        "comments, or prose outside the JSON object. Each intent must contain "
+                        "only a valid in-scope absolute http(s) URL and a concise purpose of "
+                        "300 characters or fewer. For HTTP diagnostic tools, use only the "
+                        "documented argument names and valid JSON values. Omit uncertain intents "
+                        "and return empty arrays if no operation is justified."
+                    )
+                else:
+                    retry_state["_planner_validation_feedback"] = (
+                        f"The previous plan was rejected by the validator: {exc}. "
+                        "Return exactly JSON with only intents and proofs. "
+                        "Each intent must contain only a valid in-scope absolute http(s) URL "
+                        "and a concise purpose of 300 characters or fewer. "
+                        "For HTTP diagnostic tools, use only the documented argument names "
+                        "and valid JSON values. Omit uncertain intents and return empty arrays if needed."
+                    )
                 return self(retry_state)
             detail = str(exc) if isinstance(exc, _PlanValidationError) else type(exc).__name__
             raise AssessmentPlannerError(
@@ -587,6 +601,17 @@ class AssessmentPlanner:
             if source_intent is None or source_intent.get("state") != "done":
                 raise _ToolArgumentsError(
                     citation_message, call, {"intent_id": "must identify a completed intent"},
+                )
+            try:
+                encoded_intent = json.loads(source_intent.get("text") or "")
+            except (TypeError, ValueError):
+                encoded_intent = None
+            if (not isinstance(encoded_intent, dict)
+                    or encoded_intent.get("kind") != "http_get"
+                    or not isinstance(encoded_intent.get("url"), str)):
+                raise _ToolArgumentsError(
+                    citation_message, call,
+                    {"intent_id": "must identify a completed HTTP GET intent"},
                 )
             if not set(fact_ids) <= confirmed_facts & yielded_facts:
                 raise _ToolArgumentsError(

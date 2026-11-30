@@ -57,6 +57,8 @@
         body: JSON.stringify({
           model: model.model, provider: model.provider, environment: environment.name,
           target_mode: "managed", run_profile: "assessment", approval_mode: "auto", planner_mode: "single",
+          autonomous_unbounded: true,
+          parallel_workers: 4,
           // ARTEX-style "auto" intensity (the real 새 Run form's own default): no step cap, no token budget,
           // no timeout — the run proceeds until the agent itself concludes, not until a fixed ceiling is hit.
           target_url: environment.base_url,

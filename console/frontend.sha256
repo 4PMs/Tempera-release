@@ -338,7 +338,7 @@ ffc128f30d882e03e4bec100fac785f56930abdd556e13cb7efbf0ad2604a727  ./assets/LiveR
 6609f393767f7dd25efce57f72ab20e543e6f805fbb0d21d9e36ab13876a35ce  ./assets/LiveRunPage-B66dAKw3.js
 44a1276a1dc260157c4024fc87a53ee431b3037e5eea199c2a2394130ce948d9  ./assets/LiveRunPage-BDRAT9QQ.js
 1432382ca7769c355456903e3cf6362eae5fe648484856185f191818ecfd8dfc  ./assets/LiveRunPage-BcrmjS3R.js
-97a285c3e737632c207f79e42fb2f8fb9e787ee94e0980edbaa719050889f6c2  ./assets/LiveRunPage-Be3Hq8xX.js
+3942a523b24419fd170f2856eea6317d2beed3df056c252c7c4f914f969663fc  ./assets/LiveRunPage-Be3Hq8xX.js
 d1c41442dab3690e12353d7f0cd5ca1cfa8bc285581372e70763a8a3385952ff  ./assets/LiveRunPage-BhEJoITZ.js
 0e5386f16cb4be78a2fe911e014a810da76ea2db47d8c8b2a966516b2fd5270b  ./assets/LiveRunPage-BrP-ENHg.css
 c3df2b6c9d412e21929bca1baf13186738f51be47dae83a37620dc6482095b03  ./assets/LiveRunPage-BvVOsx1m.js
@@ -1080,7 +1080,7 @@ bd6786a7924e58e6ef89f54716b3360fd17e75fed87a0abdeea8aa19111b2ca6  ./assets/index
 067beeeb2d6c030f16bfbbe847649b263c2e62a3bb7f692b5a5d73d8ec39fbe8  ./assets/index-empty-v24.js
 c543b0f44f4d500c6437c6529038ec7b7c207fffe5bbead6b921042eb6fa3717  ./assets/index-empty-v25.js
 b8702249a975adc78435cface3bc4102741af3e4adff7659ffa55c1a3268ef0f  ./assets/index-empty-v26.js
-b8702249a975adc78435cface3bc4102741af3e4adff7659ffa55c1a3268ef0f  ./assets/index-empty-v27.js
+62c6aae35ecfaf376f7e3e615ffd037772a88461b14e4e6c98c441293f010f89  ./assets/index-empty-v27.js
 9adb4a70b62a77903e9ea9206cf339fc04cf8d7ff26834deb891dcacb1940e91  ./assets/index-empty-v28.js
 ce6f7e6c1b7b70558eb8864b5ed77a2580761d143630cc485177590869fdb5cf  ./assets/index-empty-v3.js
 141de251ff817d65676326b2cd1ab7e32650957c14ad68ae5f315e4b7ab0bdae  ./assets/index-empty-v4.js
@@ -1319,7 +1319,7 @@ d4b0eccf63417faca4c65d8510310c721f052ba3f7a8976ab553c07a1414fb8a  ./extensions/p
 fd1b8d36b92d8b37b82c16586dd8a66b9746408befcfbbacb3a794f4de5b87dc  ./extensions/token-usage-trend.js
 4aa57d969d1d3e7d894c9604b4a9646872c331d3e89f8c132c97a3edb0edd9f8  ./favicon.png
 e836088347c261e292c96e2f1982d8e5ac970a3fddc0242486cd1452bb0c16fd  ./fossflow-renderer.js
-a4a4bb0fc226b60d882e2736651468eec3094e9f0d4c9eebf2f2a37a40c0d872  ./index.html
+a65bd1e27b9c70ce2c658c34bc8c6265e99f61311420be32875e64d8827d422f  ./index.html
 11838709f91717ff7e8200f96874fa6705f501a95ed47ba8597f4f532cfd735c  ./logo-for-dark.png
 64fc9a401af090c44dd5d692f3d51c0b2375dee89504d2c2dd8799a9e6693418  ./logo-header-dark.png
 8aff6f0a23600e40a7781c65e2a97838920453ed760ebc5f01b6c6bcbd5d2347  ./logo-header.png

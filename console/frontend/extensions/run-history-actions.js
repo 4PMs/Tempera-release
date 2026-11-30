@@ -45,9 +45,19 @@
   };
 
   const repairDeletedSelection = () => {
-    const ids = [...(document.body.textContent || "").matchAll(/\b[a-f0-9]{32}\b/g)].map((match) => match[0]);
+    if (!loaded || !runs.length) return;
+    const currentPath = window.location.pathname;
+    const match = currentPath.match(/\b([a-f0-9]{32})\b/);
+    if (!match) return;
+    const currentRunId = match[1];
     const known = new Set(runs.map((run) => run.run_id));
-    if (ids.some((id) => !known.has(id))) window.location.assign("/analysis");
+    if (!known.has(currentRunId)) {
+      if (currentPath.startsWith("/runs/")) {
+        window.location.assign("/start");
+      } else if (currentPath.startsWith("/analysis/")) {
+        window.location.assign("/analysis");
+      }
+    }
   };
 
   const findRun = (text, index) => {
@@ -161,10 +171,19 @@
       const wasSelected = item.querySelector('[aria-current="page"]') !== null;
       item.remove();
       runs = runs.filter((entry) => entry.run_id !== run.run_id);
-      window.dispatchEvent(new CustomEvent("tempera-runs-changed"));
-      // The main React view can still hold the deleted Run in its selection.
-      // Reloading returns it to the durable list instead of polling 404s forever.
-      if (wasSelected) window.location.assign("/analysis");
+      window.dispatchEvent(new CustomEvent("tempera-runs-changed", { detail: { runId: run.run_id } }));
+      
+      const currentPath = window.location.pathname;
+      const isCurrentRun = currentPath.includes(run.run_id) || wasSelected;
+      if (isCurrentRun) {
+        if (currentPath.startsWith("/runs/")) {
+          window.location.assign("/start");
+        } else {
+          window.location.assign("/analysis");
+        }
+      } else {
+        void load();
+      }
     } catch (error) {
       button.disabled = false;
       window.alert(error instanceof Error ? error.message : "Run을 삭제하지 못했습니다.");
