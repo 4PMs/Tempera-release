@@ -1318,6 +1318,8 @@ def start_batch(config: RunConfig, request: Request):
     if not coordinator_client:
         selected_roe = selected_product_roe(payload.get("roe_id"))
         if selected_roe:
+            if not selected_roe.get("active", True):
+                raise HTTPException(409, "selected RoE is inactive")
             if selected_roe.get("status") != "approved":
                 raise HTTPException(409, "selected RoE must be approved before starting a Run")
             try:

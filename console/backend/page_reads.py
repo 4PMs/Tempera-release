@@ -19,6 +19,10 @@ from pydantic import BaseModel
 class TierSelection(BaseModel):
     tier_id: str | None = None
 
+
+class RoeActiveUpdate(BaseModel):
+    active: bool
+
 from .scenario_domain.catalog import ControlCatalog
 from .security.taxonomy import ScenarioTaxonomy
 from .security import alerts, findings
@@ -147,6 +151,7 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
 
     def _roe_response(row: dict) -> dict:
         result = dict(row)
+        result["active"] = row.get("active", True)
         raw = dict(row.get("rules") or {})
         scopes = []
         for item in raw.get("scope_rules") or []:
@@ -202,6 +207,7 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
             "updated_at": now,
             "approved_by": None,
             "approved_at": None,
+            "active": True,
         })
         row["rules"] = {**(row.get("rules") or {}), "environment_id": row["environment_id"]}
         rows.insert(0, row)
@@ -223,9 +229,22 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
                 "updated_at": datetime.now(timezone.utc).isoformat(),
                 "approved_by": None,
                 "approved_at": None,
+                "active": current.get("active", True),
             })
             row["rules"] = {**(row.get("rules") or {}), "environment_id": row["environment_id"]}
             rows[index] = row
+            store.set_setting("product_roe_agreements", json.dumps(rows, ensure_ascii=False))
+            return _roe_response(row)
+        raise HTTPException(404, "RoE not found")
+
+    @app.patch("/api/roe/{roe_id}/active")
+    def set_roe_active(roe_id: int, body: RoeActiveUpdate):
+        rows = _roe_rows()
+        for row in rows:
+            if int(row.get("id", 0)) != roe_id:
+                continue
+            row["active"] = body.active
+            row["updated_at"] = datetime.now(timezone.utc).isoformat()
             store.set_setting("product_roe_agreements", json.dumps(rows, ensure_ascii=False))
             return _roe_response(row)
         raise HTTPException(404, "RoE not found")
