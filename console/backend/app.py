@@ -12,6 +12,7 @@ import httpx
 import ipaddress
 import subprocess
 import sys
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
@@ -27,6 +28,12 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from console.backend.archive import RUN_ID, cache_gateway_export, check_native, file_path, gateway_status, import_run, sha
 from console.backend.frontend_static import mount_frontend
+from console.backend.notifications.notifier import Notifier
+from console.backend.persistence.stores.alerts_cases import AlertCaseMixin
+from console.backend.persistence.stores.notifications import NotificationMixin
+from console.backend.persistence.stores.remediations import RemediationMixin
+from console.backend.routes import cases, notifications, remediations, roe
+from console.contracts.models import RunSummary
 from console.backend import web_review_run
 from console.contracts.models import WeaknessReviewDecision
 from console.backend.reporting import environment_report, environment_review
@@ -86,8 +93,8 @@ remote_materialize_lock = __import__("threading").RLock()
 from console.backend.archive_views import ArchiveViews
 
 
-class State(ArchiveViews, EnvironmentAuditMixin, EnvironmentAssetMixin, StoreBase):
-    pass
+class State(AlertCaseMixin, NotificationMixin, RemediationMixin, ArchiveViews, EnvironmentAuditMixin, EnvironmentAssetMixin, StoreBase):
+    channel_cipher = cipher
 
 
 store = State(STATE / "console.db")
@@ -122,7 +129,16 @@ with store._connect() as db:
         id INTEGER PRIMARY KEY AUTOINCREMENT, provider TEXT NOT NULL, model TEXT NOT NULL,
         base_url TEXT, secret BLOB, created_at TEXT NOT NULL)""")
 
-app = FastAPI(title="Tempera Console")
+@asynccontextmanager
+async def lifespan(app):
+    stop = Notifier(store, recent_local_alerts).start()
+    try:
+        yield
+    finally:
+        stop.set()
+
+
+app = FastAPI(title="Tempera Console", lifespan=lifespan)
 allowed_hosts = [
     value.strip()
     for value in os.getenv("TEMPERA_ALLOWED_HOSTS", "127.0.0.1,localhost,testserver").split(",")
@@ -2305,6 +2321,50 @@ def in_period(timestamp, since, until):
     return bool(when and (not floor or when >= floor) and (not ceiling or when <= ceiling))
 
 
+def _with_review_state(found: list[dict]) -> list[dict]:
+    """Attach each alert's stored review state and the Case it was escalated into, if any."""
+    ids = [item["alert_id"] for item in found]
+    states, cases = store.alert_statuses(ids), store.case_of_alerts(ids)
+    for item in found:
+        state = states.get(item["alert_id"])
+        item["status"] = state["status"] if state else "new"
+        item["status_updated_at"] = state["updated_at"] if state else None
+        item["status_updated_by"] = state["updated_by"] if state else None
+        item["verdict"] = state["verdict"] if state else None
+        item["assignee"] = state.get("assignee") if state else None
+        item["case_id"] = cases.get(item["alert_id"])
+    return found
+
+
+def local_alert_rows(paths):
+    rows = []
+    for path in paths:
+        if summary(path).get("analysis_limited"):
+            continue
+        for seq, action in enumerate(loader.load_actions(path), 1):
+            row = action.model_dump()
+            rows.append({**row, "run_id": path.name, "seq": row.get("seq", seq)})
+    return _with_review_state(alerts_from_events(rows))
+
+
+def recent_local_alerts():
+    return local_alert_rows(loader.dirs()[:50])
+
+
+def alerts_by_ids(ids):
+    wanted = set(ids)
+    run_ids = {key.rsplit("#", 1)[0] for key in wanted}
+    paths = [path for path in loader.dirs() if path.name in run_ids]
+    return [row for row in local_alert_rows(paths) if row["alert_id"] in wanted]
+
+
+def run_bundle(run_id):
+    path = directory(run_id)
+    analysis_size(path)
+    config_path = _manifest_paths(path).get("config", path / "config.json")
+    return RunSummary.model_validate(summary(path)), _read(config_path, {}), loader.load_actions(path)
+
+
 @app.get("/api/alerts")
 def alerts(runs: int = Query(200, ge=1, le=200), limit: int = Query(2000, ge=1, le=5000),
            status: str | None = None, scenario: str | None = None, model: str | None = None,
@@ -2312,9 +2372,9 @@ def alerts(runs: int = Query(200, ge=1, le=200), limit: int = Query(2000, ge=1, 
            severity: str | None = None, rule_id: str | None = None):
     history = [r for p in loader.dirs() if (r := summary(p)) and (not scenario or scenario == r["scenario"])
                and (not model or model == r.get("model")) and (not run_id or run_id == r["run_id"])][:runs]
-    found = [{**a,"status":"new"} for a in alerts_from_events(event_rows(history))
+    found = [a for a in _with_review_state(alerts_from_events(event_rows(history)))
              if in_period(a.get("timestamp"), since, until) and (not severity or severity == a["severity"])
-             and (not rule_id or rule_id == a["rule_id"]) and status in (None, "new")]
+             and (not rule_id or rule_id == a["rule_id"]) and (not status or a["status"] == status)]
     return {"runs":len(history),"total":len(found),"truncated":len(found)>limit,"alerts":found[:limit]}
 
 
@@ -2323,7 +2383,7 @@ def overview(since: datetime | None = None, until: datetime | None = None, days:
     history = [r for p in loader.dirs() if (r := summary(p)) and r.get("status") != "draft" and in_period(r.get("started_at"), since, until)]
     events = [r for r in event_rows(history) if in_period(r.get("timestamp"), since, until)]
     token_total = sum(int(r.get("tokens_total") or 0) for r in history)
-    found = [{**item, "status":"new"} for item in alerts_from_events(events)]
+    found = _with_review_state(alerts_from_events(events))
     alert = stats.alert_summary(found)
     cases = stats.case_summary(store.list_cases(), datetime.now(timezone.utc))
     attack = stats.attack_summary(events)
@@ -2333,6 +2393,12 @@ def overview(since: datetime | None = None, until: datetime | None = None, days:
             "daily_alerts":stats.daily_alerts(found,days),"top_rules":stats.top_rules(found),"top_techniques":stats.top_techniques(events),
             "risk_heatmap":stats.risk_heatmap(history),"queue":stats.action_queue(alert,cases,history,attack),
             "recent_alerts":found[:8],"recent_runs":history[:8],"running_runs":[]}
+
+
+app.include_router(cases.create_router(store, alerts_by_ids))
+app.include_router(notifications.create_router(store))
+app.include_router(remediations.create_router(store, directory, run_bundle))
+app.include_router(roe.create_router(store))
 
 
 from console.backend.page_reads import register_page_reads
