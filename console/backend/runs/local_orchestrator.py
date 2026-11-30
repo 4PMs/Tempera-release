@@ -1000,7 +1000,8 @@ class LocalOrchestrator:
             final["goal"] = {"success": True, "achieved_step": len(final.get("actions") or [])}
         self._write(root / "result.json", final)
         self._review_weaknesses(run_id, final.get("assessment"), job.get("review"))
-        self._write(root / "status.json", {"run_id": run_id, "started_at": job["started_at"], "updated_at": finished, "state": status, "execution": {"status": status}, "agent": {"current_step": len(final.get("actions") or []), "max_steps": (result or {}).get("max_steps")}, "termination": termination})
+        unbounded_steps = (agent_config.get("runtime") or {}).get("unbounded_steps", False)
+        self._write(root / "status.json", {"run_id": run_id, "started_at": job["started_at"], "updated_at": finished, "state": status, "execution": {"status": status}, "agent": {"current_step": len(final.get("actions") or []), "max_steps": None if unbounded_steps else (result or {}).get("max_steps")}, "termination": termination})
 
     def active_job_ids(self) -> list[str]:
         with self._lock:
