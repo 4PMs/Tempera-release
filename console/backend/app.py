@@ -182,9 +182,10 @@ def archived_environment_names():
 
 @app.get("/api/findings/environments")
 def finding_environments():
-    names = {item["name"] for item in store.list_environments()}
-    names.update(archived_environment_names())
-    return sorted(names)
+    # Findings/asset graphs must follow the current environment registry.
+    # Archived Run records are evidence, not live environments; including
+    # their names resurrects environments that the user already deleted.
+    return sorted(item["name"] for item in store.list_environments())
 
 
 def descriptor(row):
