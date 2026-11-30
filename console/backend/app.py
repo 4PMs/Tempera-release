@@ -1933,15 +1933,51 @@ def run_broadcast(run_id: str, limit: int = Query(500, ge=1, le=2000)):
 
 def inventory(root):
     path = root / ".inventory.json"
-    if not path.is_file():
-        # Older local Runs were created before the archive manifest was added.
-        # They still contain the report inputs and must remain readable.
-        return {"agent": {}, "gateway": {}}
-    try:
-        value = json.loads(path.read_bytes())
-    except (OSError, ValueError):
-        return {"agent": {}, "gateway": {}}
-    return value if isinstance(value, dict) else {"agent": {}, "gateway": {}}
+    value = {}
+    if path.is_file():
+        try:
+            value = json.loads(path.read_bytes())
+        except (OSError, ValueError):
+            value = {}
+    if not isinstance(value, dict):
+        value = {}
+
+    # Local Runs write diagnostics and evidence blobs as they execute, but the
+    # sealed inventory is not created until finalization. Build the same
+    # sha/size catalog from the existing Run tree so the existing Artifacts tab
+    # can show and download those files while a Run is live (and for older Runs
+    # that never got a sealed inventory).
+    status = _read(root / "status.json", {}) or {}
+    if path.is_file() and status.get("state") not in {"running", "queued", "starting", "finalizing"}:
+        return value
+    catalog = {"agent": {}, "gateway": {}}
+    for source in catalog:
+        catalog[source].update(value.get(source) or {})
+    skipped_names = {".inventory.json", ".gateway-check.json", "provider.key.enc",
+                     "tasks.sqlite3", "tasks.sqlite3-wal", "tasks.sqlite3-shm"}
+    count = 0
+    for candidate in root.rglob("*"):
+        if count >= 10000:
+            break
+        try:
+            if candidate.is_symlink() or not candidate.is_file() or candidate.name in skipped_names:
+                continue
+            if candidate.name.endswith(("-wal", "-shm")) or candidate.name.endswith(".sqlite3-journal"):
+                continue
+            relative = candidate.relative_to(root)
+            resolved = candidate.resolve(strict=True)
+            resolved.relative_to(root.resolve())
+            if relative.parts[0] == "gateway-export":
+                if len(relative.parts) > 1:
+                    name = Path(*relative.parts[1:]).as_posix()
+                    catalog["gateway"][name] = {"sha256": sha(candidate), "bytes": candidate.stat().st_size}
+            else:
+                name = relative.as_posix()
+                catalog["agent"][name] = {"sha256": sha(candidate), "bytes": candidate.stat().st_size}
+            count += 1
+        except (OSError, ValueError):
+            continue
+    return catalog
 
 
 def analysis_directory(run_id):
