@@ -27,6 +27,8 @@ from pydantic import BaseModel, Field, SecretStr
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from console.backend.archive import RUN_ID, cache_gateway_export, check_native, file_path, gateway_status, import_run, sha
+from console.backend.archive import agent_run_ids, gateway_run_ids, gateway_source
+from console.backend.routes import defense_replays
 from console.backend.frontend_static import mount_frontend
 from console.backend.notifications.notifier import Notifier
 from console.backend.persistence.stores.alerts_cases import AlertCaseMixin
@@ -85,8 +87,11 @@ coordinator_client = CoordinatorClient(
 ) if coordinator_url else None
 catalog_url = os.getenv("TEMPERA_MODEL_CATALOG_BASE_URL", "").strip()
 model_catalog_client = CoordinatorClient(catalog_url, timeout=5) if catalog_url else None
-orchestrator = RemoteOrchestrator(coordinator_client) if coordinator_client else LocalOrchestrator(RUNS, KEYS)
-execution_mode = orchestrator.mode
+if execution_preference == "archive":
+    orchestrator = None
+else:
+    orchestrator = RemoteOrchestrator(coordinator_client) if coordinator_client else LocalOrchestrator(RUNS, KEYS)
+execution_mode = orchestrator.mode if orchestrator else "archive"
 remote_materialize_lock = __import__("threading").RLock()
 
 
@@ -1099,16 +1104,14 @@ def models():
 
 @app.get("/api/product/imports")
 def imports():
-    names = set()
-    for root in (INPUT / "agent", INPUT / "gateway"):
-        if root.is_dir():
-            names.update(p.name for p in root.iterdir() if p.is_dir() and not p.is_symlink() and RUN_ID.fullmatch(p.name))
+    names = agent_run_ids(INPUT / "agent", INPUT / "agent-runs")
+    names.update(gateway_run_ids(INPUT / "gateway"))
     return sorted(names)
 
 
 @app.post("/api/product/imports/{run_id}", status_code=201)
 def ingest(run_id: str):
-    files = import_run(run_id, INPUT / "agent", INPUT / "gateway", RUNS)
+    files = import_run(run_id, INPUT / "agent", INPUT / "gateway", RUNS, INPUT / "agent-runs")
     loader.invalidate_listing()
     return {"run_id": run_id, "files": sum(map(len, files.values()))}
 
@@ -1135,7 +1138,7 @@ def summary(root):
         return {"run_id":root.name, "status":"unknown", "scenario":None, "environment":None,
                 "analysis_limited":True}
     value = loader.load_summary(root).model_dump()
-    if (not (root / "result.json").exists()
+    if (not (root / "result.json").exists() and value.get("attempted_actions") is None
             and not _manifest_paths(root).get("result")
             and value.get("status") not in {"running", "queued", "draft"}):
         value["status"] = "unknown"
@@ -1225,7 +1228,7 @@ def materialize_remote_run(run_id: str, detail: dict | None = None):
         gateway = previous.get("gateway", {})
         check = "unknown"
         try:
-            gateway = cache_gateway_export(run_id, evidence, INPUT / "gateway" / run_id, root, gateway, coordinator_client.gateway_artifact)
+            gateway = cache_gateway_export(run_id, evidence, gateway_source(INPUT / "gateway", run_id), root, gateway, coordinator_client.gateway_artifact)
         except CoordinatorError:
             check = "unknown"
         except ValueError:
@@ -2399,7 +2402,7 @@ app.include_router(cases.create_router(store, alerts_by_ids))
 app.include_router(notifications.create_router(store))
 app.include_router(remediations.create_router(store, directory, run_bundle))
 app.include_router(roe.create_router(store))
-
+app.include_router(defense_replays.router)
 
 from console.backend.page_reads import register_page_reads
 register_page_reads(app, store, STATE, loader, summary, analysis_directory, actions, rows, agent_log, in_period, scenario_catalog)
@@ -2409,15 +2412,23 @@ register_page_reads(app, store, STATE, loader, summary, analysis_directory, acti
 @app.get("/start", include_in_schema=False)
 @app.get("/start/", include_in_schema=False)
 def homepage():
-    # Serve the standalone Console bundle unchanged.
     index = (BASE / "frontend/index.html").read_text(encoding="utf-8")
+    index = index.replace("</body>", '<script src="/product/link.js" defer></script></body>')
     return HTMLResponse(index, headers={"Cache-Control":"no-cache"})
 
 
 @app.get("/product", include_in_schema=False)
-@app.get("/product/{path:path}", include_in_schema=False)
-def removed_product_screen(path: str = ""):
-    raise HTTPException(404, "deployment settings are not part of the standalone release")
+@app.get("/product/", include_in_schema=False)
+def deployment_settings():
+    return FileResponse(BASE / "extensions/index.html", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/product/{asset}", include_in_schema=False)
+def deployment_asset(asset: str):
+    if asset not in {"settings.js", "link.js"}:
+        raise HTTPException(404, "Unknown deployment asset")
+    return FileResponse(BASE / "extensions" / asset, media_type="text/javascript",
+                        headers={"Cache-Control": "no-cache"})
 
 
 mount_frontend(app, BASE / "frontend", homepage)

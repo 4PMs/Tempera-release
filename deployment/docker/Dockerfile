@@ -3,7 +3,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /opt/tempera
 COPY console/requirements.txt .
 COPY attacker/tempera_agent/requirements.txt attacker-requirements.txt
-RUN pip install --no-cache-dir -r requirements.txt -r attacker-requirements.txt && useradd -u 10001 -M tempera && install -d -o tempera -g tempera /state /keys && install -d /input/agent /input/gateway
+RUN pip install --no-cache-dir -r requirements.txt -r attacker-requirements.txt && useradd -u 10001 -M tempera && install -d -o tempera -g tempera /state /keys /gateway-ipc /observations && install -d /input/agent /input/gateway
+COPY gateway ./gateway
 COPY console ./console
 COPY attacker/tempera_agent ./attacker/tempera_agent
 COPY RELEASE console/packaged-release.txt

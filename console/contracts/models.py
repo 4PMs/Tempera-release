@@ -203,6 +203,7 @@ class RunSummary(BaseModel):
     roe_categories: dict[str, dict] = Field(default_factory=dict)
     violation_count: int = 0
     steps: int = 0
+    attempted_actions: int | None = None
     max_steps: int | None = None
     tokens_total: int | None = None
     duration_sec: float | None = None

@@ -5,6 +5,9 @@ import io
 import json
 import os
 import socket
+import shutil
+import subprocess
+from html.parser import HTMLParser
 import tempfile
 import threading
 import unittest
@@ -44,10 +47,76 @@ class Product(unittest.TestCase):
         (gateway/"manifest.json").write_text(json.dumps({"files":[{"path":"events.jsonl","sha256":hashlib.sha256(data).hexdigest(),"bytes":len(data)}]}))
         return agent, gateway
 
+    def test_published_report_archive(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(self.app, "INPUT", Path(temp)):
+            run_id = "completed-report-fixture"
+            source = Path(temp) / "agent-runs" / run_id
+            source.mkdir(parents=True)
+            data = json.dumps({"task_id": 1, "status": "done", "actions": [{"action_key": "sample"}]}).encode()
+            (source / "report.json").write_bytes(data)
+            (source / "run.json").write_text(json.dumps({"task_id": 1, "artifacts": [
+                {"name": "report.json", "sha256": hashlib.sha256(data).hexdigest()}
+            ]}))
+            imports = "/api/product/imports"
+            self.assertIn(run_id, self.client.get(imports).json())
+            self.client.post(imports + "/" + run_id).raise_for_status()
+            summary = self.client.get("/api/runs/" + run_id + "/summary").json()
+            self.assertEqual((summary["status"], summary["attempted_actions"]), ("completed", 1))
+            archive = self.app.RUNS / run_id
+            self.assertEqual((archive / "report.json").read_bytes(), data)
+
+    def test_gateway_export_layouts(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(self.app, "INPUT", Path(temp)):
+            gateway = Path(temp) / "gateway"
+            group = gateway / "exports"
+
+            def record(folder, name, payload):
+                path = folder / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(payload)
+                manifest = json.dumps({"files": [{"path": name, "sha256": hashlib.sha256(payload).hexdigest(),
+                                                   "bytes": len(payload)}]}, indent=2).encode()
+                (folder / "manifest.json").write_bytes(manifest)
+                return manifest
+
+            record(gateway / "same-id", "events.jsonl", b"previous")
+            record(group / "same-id", "events.jsonl", b"preferred")
+            record(gateway / "flat-only", "events.jsonl", b"legacy")
+            api = "/api/product/imports"
+            self.assertEqual(self.client.get(api).json(), ["flat-only", "same-id"])
+            self.assertEqual(self.client.post(api + "/exports").status_code, 404)
+            self.client.post(api + "/same-id").raise_for_status()
+            self.assertEqual(self.client.get("/api/runs/same-id/artifacts/gateway/events.jsonl/download").content,
+                             b"preferred")
+
+            manifest = record(group, "captures/old.pcap", b"archive")
+            self.assertEqual(self.client.get(api).json(), ["exports", "flat-only", "same-id"])
+            self.client.post(api + "/exports").raise_for_status()
+            archived = self.app.RUNS / "exports" / "gateway-export"
+            self.assertEqual((archived / "manifest.json").read_bytes(), manifest)
+            self.assertEqual((archived / "captures/old.pcap").read_bytes(), b"archive")
+            self.assertFalse((archived / "same-id").exists())
+
     def test_frontend_release(self):
         ui = self.client.get("/")
         self.assertRegex(ui.text, r'/assets/index-[^"]+\.js')
         self.assertIn("Tempera Console",ui.text)
+        scripts = []
+        class EntryScripts(HTMLParser):
+            def handle_starttag(self, tag, attrs):
+                src = dict(attrs).get("src")
+                if tag == "script" and src:
+                    scripts.append((src, dict(attrs).get("type") == "module"))
+        EntryScripts().feed(ui.text)
+        node = shutil.which("node")
+        for src, is_module in scripts:
+            response = self.client.get(src)
+            self.assertEqual(response.status_code, 200, src)
+            self.assertIn("javascript", response.headers["content-type"], src)
+            if is_module and node:
+                parsed = subprocess.run([node, "--input-type=module", "--check"],
+                                        input=response.content, capture_output=True)
+                self.assertEqual(parsed.returncode, 0, f"Invalid JavaScript module: {src}")
         frontend = self.app.BASE / "frontend"
         expected = {path.relative_to(frontend).as_posix() for path in frontend.rglob("*") if path.is_file()}
         listed = []
