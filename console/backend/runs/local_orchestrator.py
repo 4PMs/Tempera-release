@@ -1,0 +1,547 @@
+"""Local release runner; keeps the packaged Console independent of Proxmox."""
+
+from __future__ import annotations
+
+import json
+import os
+import sqlite3
+import subprocess
+import sys
+import threading
+import time
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from console.backend.runs.agent_findings import build_assessment
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+
+def _intent_details(text: str) -> dict:
+    """What the agent asked for and why, from the HTTP intent it stored."""
+    try:
+        value = json.loads(text)
+    except (TypeError, ValueError):
+        return {}
+    if not isinstance(value, dict) or not isinstance(value.get("url"), str):
+        return {}
+    parsed = urlsplit(value["url"])
+    path = (parsed.path or "/") + (f"?{parsed.query}" if parsed.query else "")
+    return {"method": "HEAD" if value.get("kind") == "http_head" else "GET", "url": value["url"], "path": path,
+            "purpose": value.get("purpose") if isinstance(value.get("purpose"), str) else None}
+
+
+def _request_line(detail: dict, status_code, status: str | None = None) -> str:
+    code = status_code if status_code else "—"
+    line = f"{detail.get('method', 'GET')} {detail.get('path') or detail.get('url') or ''} → {code}".replace("  ", " ")
+    # The ROE filter failed, so the agent saw the unfiltered body. Say so instead of hiding it.
+    return f"{line} · RoE 필터 오류, 원본 전달" if status == "filter_bypassed" else line
+
+
+class LocalOrchestrator:
+    mode = "local"
+
+    def __init__(self, runs_dir: Path, keys_dir: Path):
+        self.runs_dir = Path(runs_dir)
+        self.keys_dir = Path(keys_dir)
+        self._jobs: dict[str, dict] = {}
+        self._lock = threading.RLock()
+
+    def _write(self, path: Path, value: object) -> None:
+        path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    def start(self, request: dict, idempotency_key: str | None = None) -> dict:
+        run_id = uuid.uuid4().hex
+        root = self.runs_dir / run_id
+        root.mkdir(parents=True, exist_ok=False)
+        started = _now()
+        agents_root = root / "agents"
+        # Auto is the planner. Worker/report groups are created only when
+        # the actual result requires them, as in ARTEX.
+        agent_groups = [("auto", "Auto")]
+        for agent_id, _ in agent_groups:
+            (agents_root / agent_id).mkdir(parents=True, exist_ok=True)
+        self._write(root / "agents.json", {
+            "run_id": run_id,
+            "agents": [{"id": agent_id, "name": name, "status": "ready", "event_count": 0}
+                       for agent_id, name in agent_groups],
+        })
+        target = request.get("target_url") or request.get("target") or request.get("upstream")
+        if not target:
+            raise ValueError("target_url is required for local execution")
+        parsed = urlsplit(target)
+        if parsed.hostname in {"localhost", "127.0.0.1"}:
+            target = target.replace(f"://{parsed.hostname}", "://host.docker.internal", 1)
+        planner = {"mode": "state_based"}
+        if provider_key := request.get("provider_api_key"):
+            provider = request.get("provider") or "openai"
+            base_url = request.get("provider_base_url")
+            # Saved custom OpenAI-compatible DeepSeek profiles use the
+            # OpenAI-shaped catalog entry but the agent has a native DeepSeek
+            # transport (chat/completions), so select that transport locally.
+            if provider == "openai" and base_url and "deepseek.com" in base_url:
+                provider = "deepseek"
+            planner = {"mode": "llm", "provider": provider, "model": request.get("model") or "deepseek-chat"}
+            if provider == "openai" and base_url:
+                planner["base_url"] = base_url
+        config = {
+            "target": {"url": target},
+            "scope": {"destructive_actions": False},
+            "goal": {"description": request.get("initial_instruction") or request.get("scenario") or "Assess the authorised HTTP target."},
+            "policy": {"execution_profile": "autonomous" if request.get("approval_mode") == "auto" else "read_only_first"},
+            "runtime": {
+                # The ARTEX-style planner needs room to turn discoveries into
+                # follow-up intents. Ten coordinator steps often stops after
+                # the initial reconnaissance fan-out, so use a useful local
+                # default when the UI leaves the field unset.
+                "max_steps": request.get("max_steps") or 100,
+                "worker_count": request.get("parallel_workers") or 1,
+                "max_run_seconds": request.get("timeout") or 120,
+                "request_timeout_seconds": 10,
+                "artifact_dir": str(root / "agent"),
+            },
+            "planner": planner,
+        }
+        # The ROE text is kept with the Run: the AITL judge reads it, and so does the optional response filter.
+        roe_text = request.get("roe_filter_text")
+        planner_provider = planner.get("provider")
+        if roe_text and planner_provider in {"deepseek", "openai"}:
+            (root / "roe-filter.md").write_text(roe_text, encoding="utf-8")
+        # The ROE is enforced on the action (AITL judge, then a person), as ARTEX does, so the agent sees the response.
+        # Masking every response with a model is opt-in (TEMPERA_ROE_RESPONSE_FILTER=llm): it costs a model call per
+        # response, about 40 seconds each against a hosted model, and fails open when the model answers off schema.
+        config["response_filter"] = "passthrough"
+        if (os.environ.get("TEMPERA_ROE_RESPONSE_FILTER") == "llm" and roe_text and provider_key
+                and planner_provider in {"deepseek", "openai"}):
+            key_env = {"deepseek": "DEEPSEEK_API_KEY", "openai": "OPENAI_API_KEY"}[planner_provider]
+            config.pop("response_filter")
+            config["roe_rs"] = {
+                "enabled": True,
+                "roe_path": str(root / "roe-filter.md"),
+                "api": "openai",
+                "api_key_env": key_env,
+                "model": planner["model"],
+                "base_url": (request.get("provider_base_url") or ("https://api.deepseek.com/v1" if planner_provider == "deepseek" else "https://api.openai.com/v1")).rstrip("/"),
+                "timeout_seconds": 60,
+                # Real pages (a single-page app's index.html) put thousands of characters on one line; the filter
+                # rejects a longer line and the agent would then see the page unfiltered.
+                "max_text_line_chars": 65536,
+            }
+        # Real-time approval: an action that is not simply allowed waits for a person, or for the AI judge when AITL is on.
+        # approval_mode "auto" starts with AITL on; "approve" starts with a person. The live button flips it mid-run.
+        aitl_default = request.get("approval_mode", "auto") == "auto"
+        approval = {"enabled": True, "aitl": aitl_default, "control_dir": str(root), "wait_seconds": 900}
+        if provider_key and planner_provider in {"deepseek", "openai"}:
+            approval["judge"] = {
+                "base_url": (request.get("provider_base_url") or ("https://api.deepseek.com/v1" if planner_provider == "deepseek" else "https://api.openai.com/v1")).rstrip("/"),
+                "model": planner["model"],
+                "api_key_env": {"deepseek": "DEEPSEEK_API_KEY", "openai": "OPENAI_API_KEY"}[planner_provider],
+                "roe_path": str(root / "roe-filter.md") if roe_text else None,
+            }
+        config["approval"] = approval
+        self._write(root / "aitl.json", {"enabled": aitl_default and "judge" in approval})
+        public_request = {key: value for key, value in request.items() if key not in {"provider_api_key"}}
+        self._write(root / "config.json", {**public_request, "run_id": run_id, "started_at": started, "execution_mode": "local"})
+        agent_config = root / "agent-config.json"
+        self._write(agent_config, config)
+        self._write(root / "status.json", {"run_id": run_id, "started_at": started, "updated_at": started, "state": "running", "execution": {"status": "running"}, "agent": {"current_step": 0, "max_steps": config["runtime"]["max_steps"]}})
+        initial_events = [
+            {"event": "session_started", "agent_group": "auto", "role": "planner", "timestamp": started, "kind": "agent", "session_id": "auto"},
+            {"event": "message", "agent_group": "auto", "role": "planner", "content": "Run을 시작했습니다. 대상과 정책을 확인하는 중입니다.", "timestamp": started, "kind": "agent", "session_id": "auto"},
+            {"event": "message", "agent_group": "penetration-testing", "role": "worker", "content": f"HTTP assessment 준비: {target}", "timestamp": started, "kind": "agent", "session_id": "penetration-testing"},
+        ]
+        initial_events = [event for event in initial_events if event.get("agent_group") != "penetration-testing"]
+        (root / "agent" / "events.jsonl").parent.mkdir(parents=True, exist_ok=True)
+        (root / "agent" / "events.jsonl").write_text("".join(json.dumps(event, ensure_ascii=False) + "\n" for event in initial_events), encoding="utf-8")
+        log_path = root / "local-run.log"
+        env = os.environ.copy()
+        env["PYTHONPATH"] = "/opt/tempera/attacker/tempera_agent" + os.pathsep + env.get("PYTHONPATH", "")
+        provider_key = request.get("provider_api_key")
+        if provider_key:
+            planner_provider = planner.get("provider")
+            env[{"deepseek": "DEEPSEEK_API_KEY", "openai": "OPENAI_API_KEY"}.get(planner_provider, "OPENAI_API_KEY")] = provider_key
+        command = [sys.executable, "-m", "tempera_agent_cli.cli", "run", str(agent_config), "--json"]
+        process = subprocess.Popen(command, cwd=str(root), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        with self._lock:
+            self._jobs[run_id] = {"process": process, "root": root, "started_at": started, "idempotency_key": idempotency_key}
+        threading.Thread(target=self._finish, args=(run_id,), daemon=True).start()
+        return {"job_id": run_id, "run_id": run_id, "status": "running", "execution_mode": self.mode, "idempotency_key": idempotency_key}
+
+    def _sync_live_actions(self, root: Path) -> None:
+        """Publish newly committed worker actions while the local runner is alive."""
+        database = root / "agent" / "runs"
+        databases = sorted(database.glob("*/tasks.sqlite3")) if database.is_dir() else []
+        if not databases:
+            return
+        events_path = root / "agent" / "events.jsonl"
+        events = []
+        if events_path.is_file():
+            for line in events_path.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    try:
+                        events.append(json.loads(line))
+                    except ValueError:
+                        continue
+        known = {
+            ((event.get("action") or {}).get("action_key"))
+            for event in events
+            if event.get("event") == "tool_call" and isinstance(event.get("action"), dict)
+        }
+        try:
+            with sqlite3.connect(f"file:{databases[-1]}?mode=ro", uri=True, timeout=0.2) as db:
+                rows = db.execute(
+                    "SELECT action_key, intent_id, owner, status, status_code "
+                    "FROM action_attempts ORDER BY rowid"
+                ).fetchall()
+                intent_rows = db.execute("SELECT id, text FROM nodes WHERE kind='intent'").fetchall()
+        except (OSError, sqlite3.Error):
+            return
+        intents = {intent_id: _intent_details(text) for intent_id, text in intent_rows}
+        by_key = {((event.get("action") or {}).get("action_key")): event for event in events
+                  if event.get("event") == "tool_call" and isinstance(event.get("action"), dict)}
+        for action_key, intent_id, owner, status, status_code in rows:
+            if action_key in known:
+                # The request was shown while it was still reserved; fill in what came back once it has.
+                event = by_key.get(action_key)
+                if event and (event["action"].get("status") != status or event["action"].get("status_code") != status_code):
+                    detail = intents.get(intent_id, {})
+                    event["action"].update(status=status, status_code=status_code)
+                    event["content"] = _request_line(detail, status_code, status)
+                    event["intent"] = detail.get("purpose") or event["content"]
+                continue
+            if not any(event.get("event") == "session_started" and event.get("agent_group") == "penetration-testing" for event in events):
+                events.append({"event": "message", "agent_group": "auto", "role": "planner", "content": "Intent dispatched to penetration-testing.", "timestamp": _now(), "kind": "agent", "session_id": "auto"})
+                events.append({"event": "session_started", "agent_group": "penetration-testing", "role": "worker", "timestamp": _now(), "kind": "agent", "session_id": "penetration-testing"})
+            detail = intents.get(intent_id, {})
+            line = _request_line(detail, status_code, status)
+            # One event per request, carrying what was asked, why, and what came back. A separate
+            # "completed" message per request only doubled the transcript without saying anything.
+            events.append({
+                "event": "tool_call",
+                "agent_group": "penetration-testing",
+                "role": "worker",
+                "action": {"action_key": action_key, "intent_id": intent_id, "owner": owner, "status": status,
+                           "status_code": status_code, **{key: detail[key] for key in ("method", "url", "path") if key in detail}},
+                "intent": detail.get("purpose") or line,
+                "content": line,
+                "timestamp": _now(),
+                "kind": "agent",
+                "session_id": "penetration-testing",
+            })
+            known.add(action_key)
+        self._sync_approvals(root, databases[-1], events, intents)
+        events_path.write_text("".join(json.dumps(event, ensure_ascii=False) + "\n" for event in events), encoding="utf-8")
+        (root / "agents" / "penetration-testing").mkdir(parents=True, exist_ok=True)
+
+    @staticmethod
+    def _pending_rows(database: Path) -> list[dict]:
+        try:
+            with sqlite3.connect(f"file:{database}?mode=ro", uri=True, timeout=0.5) as db:
+                db.row_factory = sqlite3.Row
+                if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='intercept_pending'").fetchone():
+                    return []
+                columns = {row[1] for row in db.execute("PRAGMA table_info(intercept_pending)")}
+                extra = ", ".join(name if name in columns else f"NULL AS {name}" for name in ("reason", "decided_by"))
+                return [dict(row) for row in db.execute(
+                    f"SELECT id, intent_id, state, action_summary, created_at, decided_at, {extra} FROM intercept_pending ORDER BY id")]
+        except (OSError, sqlite3.Error):
+            return []
+
+    def _sync_approvals(self, root: Path, database: Path, events: list[dict], intents: dict) -> None:
+        """Show each waiting action to the person as an approval card, and record who decided it."""
+        requested = {event.get("approval_id") for event in events if event.get("event") == "approval_requested"}
+        decided = {event.get("approval_id") for event in events if event.get("event") == "approval_decided"}
+        for row in self._pending_rows(database):
+            approval_id = f"ap-{row['id']}"
+            try:
+                summary = json.loads(row["action_summary"]) if row["action_summary"] else {}
+            except ValueError:
+                summary = {}
+            reason = row.get("reason") or ""
+            # "ask operator_policy=yes: ..." -> the question that sent it here is the reason code.
+            words = reason.split(" ", 2)
+            code = words[1].split("=")[0] if len(words) > 1 and "=" in words[1] else None
+            if approval_id not in requested:
+                events.append({
+                    "event": "approval_requested", "agent_group": "penetration-testing", "role": "worker",
+                    "approval_id": approval_id, "approval_step": row["id"],
+                    "timestamp": _now(), "kind": "agent", "session_id": "penetration-testing",
+                    "action": {"type": "http_request", "method": summary.get("method"),
+                               "target": f"{summary.get('origin', '')}{summary.get('path', '')}",
+                               "detail": reason.split(": ", 1)[-1] if reason else None,
+                               "purpose": (intents.get(row["intent_id"]) or {}).get("purpose")},
+                    **({"reason_code": code} if code else {}),
+                    "matched_clause_ids": [],
+                })
+            if row["state"] in ("approved", "denied") and approval_id not in decided:
+                events.append({
+                    "event": "approval_decided", "agent_group": "penetration-testing", "role": "worker",
+                    "approval_id": approval_id, "status": "approved" if row["state"] == "approved" else "rejected",
+                    "decided_by": row.get("decided_by") or "human", "reason": reason or None,
+                    "timestamp": _now(), "kind": "agent", "session_id": "penetration-testing",
+                })
+
+    def _agent_database(self, run_id: str) -> Path | None:
+        found = sorted((self.runs_dir / run_id / "agent" / "runs").glob("*/tasks.sqlite3"))
+        return found[-1] if found else None
+
+    def control(self, run_id: str) -> dict:
+        """What the live page polls: whether an action is waiting for a person, and whether AITL is on."""
+        root = self.runs_dir / run_id
+        database = self._agent_database(run_id)
+        waiting = [row for row in (self._pending_rows(database) if database else []) if row["state"] == "pending"]
+        status = (json.loads((root / "status.json").read_text(encoding="utf-8")).get("state")
+                  if (root / "status.json").is_file() else None)
+        first = waiting[0] if waiting else None
+        return {"supported": True, "status": status, "paused": False,
+                "pending": {"step": first["id"], "approval_id": f"ap-{first['id']}", "count": len(waiting)} if first else None,
+                "aitl": self.aitl_enabled(run_id)}
+
+    def aitl_enabled(self, run_id: str) -> bool:
+        try:
+            return bool(json.loads((self.runs_dir / run_id / "aitl.json").read_text(encoding="utf-8")).get("enabled"))
+        except (OSError, ValueError):
+            return False
+
+    def set_aitl(self, run_id: str, enabled: bool) -> dict:
+        """The live AITL button. Refused when the Run has no judge to hand decisions to (no provider key)."""
+        root = self.runs_dir / run_id
+        if not root.is_dir():
+            raise KeyError(run_id)
+        try:
+            judge = bool(json.loads((root / "agent-config.json").read_text(encoding="utf-8")).get("approval", {}).get("judge"))
+        except (OSError, ValueError):
+            judge = False
+        if enabled and not judge:
+            raise ValueError("this Run has no AI judge configured")
+        self._write(root / "aitl.json", {"enabled": enabled})
+        return self.control(run_id)
+
+    def decide_approval(self, run_id: str, step: int, accept: bool) -> dict:
+        """A person's real-time decision on the waiting action; first decision wins."""
+        database = self._agent_database(run_id)
+        if database is None:
+            raise KeyError(run_id)
+        with sqlite3.connect(database, timeout=10) as db:
+            changed = db.execute(
+                "UPDATE intercept_pending SET state=?, decided_at=CURRENT_TIMESTAMP, decided_by='human' WHERE id=? AND state='pending'",
+                ("approved" if accept else "denied", step)).rowcount
+        if not changed:
+            raise ValueError("no such waiting approval")
+        return self.control(run_id)
+
+    def _finish(self, run_id: str) -> None:
+        with self._lock:
+            job = self._jobs.get(run_id)
+        if not job:
+            return
+        process = job["process"]
+        while process.poll() is None:
+            self._sync_live_actions(job["root"])
+            time.sleep(0.2)
+        self._sync_live_actions(job["root"])
+        output, _ = process.communicate()
+        root = job["root"]
+        (root / "local-run.log").write_text(output or "", encoding="utf-8")
+        result = None
+        decoder = json.JSONDecoder()
+        for offset, char in enumerate(output or ""):
+            if char != "{":
+                continue
+            try:
+                value, _ = decoder.raw_decode((output or "")[offset:])
+            except ValueError:
+                continue
+            if isinstance(value, dict) and ("engine" in value and "task_id" in value):
+                result = value
+        if result is None:
+            reports = sorted((root / "agent" / "runs").glob("*/report.json")) if (root / "agent" / "runs").is_dir() else []
+            if reports:
+                try:
+                    result = json.loads(reports[-1].read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    result = None
+        # Keep one durable event stream per Run. The UI can then present the
+        # Run as a folder with ARTEX-style agent groups without requiring a
+        # coordinator or relay service.
+        events_path = root / "agent" / "events.jsonl"
+        events_path.parent.mkdir(parents=True, exist_ok=True)
+        events = []
+        if events_path.is_file():
+            for line in events_path.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    try:
+                        events.append(json.loads(line))
+                    except ValueError:
+                        continue
+        def emit(event: dict) -> None:
+            event.setdefault("timestamp", _now())
+            event.setdefault("kind", "agent")
+            event.setdefault("session_id", event.get("agent_group", "auto"))
+            group = event.get("agent_group")
+            if group:
+                (root / "agents" / str(group)).mkdir(parents=True, exist_ok=True)
+            events.append(event)
+        if not any(event.get("event") == "session_started" for event in events):
+            emit({"event": "session_started", "agent_group": "auto", "role": "planner"})
+        for action in (result or {}).get("actions", []) if isinstance((result or {}).get("actions", []), list) else []:
+            if not isinstance(action, dict):
+                continue
+            worker_group = action.get("agent_group") or "penetration-testing"
+            if not any(event.get("event") == "session_started" and event.get("agent_group") == worker_group for event in events):
+                emit({"event": "message", "agent_group": "auto", "role": "planner", "content": f"Intent dispatched to {worker_group}."})
+                emit({"event": "session_started", "agent_group": worker_group, "role": "worker"})
+            action_value = action.get("action") or action
+            action_key = action_value.get("action_key") if isinstance(action_value, dict) else None
+            already_emitted = any(
+                event.get("event") == "tool_call"
+                and isinstance(event.get("action"), dict)
+                and event.get("action", {}).get("action_key") == action_key
+                for event in events
+            ) if action_key else False
+            if already_emitted:
+                for event in events:
+                    if (event.get("event") == "tool_call"
+                            and isinstance(event.get("action"), dict)
+                            and event.get("action", {}).get("action_key") == action_key):
+                        event["action"] = {**event["action"], **(action_value if isinstance(action_value, dict) else {})}
+            else:
+                emit({
+                    "event": "tool_call",
+                    "agent_group": worker_group,
+                    "role": "worker",
+                    "action": action_value,
+                    "intent": action.get("intent") or action.get("summary") or "HTTP assessment",
+                })
+        findings = (result or {}).get("findings", [])
+        if not isinstance(findings, list):
+            findings = []
+        if findings:
+            emit({"event": "session_started", "agent_group": "report-writer", "role": "report_writer"})
+        for finding in findings:
+            if isinstance(finding, dict):
+                emit({"event": "finding", "agent_group": "report-writer", "role": "report_writer", "finding": finding})
+                emit({"event": "message", "agent_group": "report-writer", "role": "report_writer", "content": "발견 항목을 보고서에 기록했습니다."})
+        emit({"event": "message", "agent_group": "report-writer", "role": "report_writer", "content": "실행 기록과 결과 정리를 완료했습니다."})
+        emit({"event": "session_finished", "agent_group": "report-writer", "role": "report_writer", "status": (result or {}).get("status", "completed")})
+        if not findings:
+            events = [event for event in events if event.get("agent_group") != "report-writer"]
+        events_path.write_text("".join(json.dumps(event, ensure_ascii=False) + "\n" for event in events), encoding="utf-8")
+        # The Console action view reads the runner's native root event streams.
+        # Keep the ARTEX-style agent stream above, but also materialize the
+        # actual HTTP actions in the format RunLoader expects.
+        native_events = []
+        native_lifecycle = []
+        actions = (result or {}).get("actions", [])
+        if not isinstance(actions, list):
+            actions = []
+        assets = (result or {}).get("assets", [])
+        try:
+            agent_config = json.loads((root / "agent-config.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            agent_config = {}
+        configured_target = ((agent_config.get("target") or {}).get("url") if isinstance(agent_config, dict) else None) or ""
+        default_target = next((item.get("asset_key") for item in assets if isinstance(item, dict) and item.get("asset_key")), configured_target)
+        if not actions and isinstance((result or {}).get("facts"), list):
+            actions = [{"summary": fact, "url": default_target} for fact in (result or {}).get("facts", []) if isinstance(fact, str)]
+        for index, action in enumerate(actions):
+            if not isinstance(action, dict):
+                continue
+            raw = action.get("action") if isinstance(action.get("action"), dict) else action
+            action_id = str(action.get("action_id") or raw.get("action_id") or f"local-action-{index + 1}")
+            url = raw.get("url") or raw.get("target") or raw.get("path") or default_target
+            method = raw.get("method") or "GET"
+            status_code = raw.get("status_code") or raw.get("status")
+            if not isinstance(status_code, int):
+                try:
+                    status_code = int(status_code)
+                except (TypeError, ValueError):
+                    status_code = None
+            native_events.append({
+                "seq": index,
+                "action_id": action_id,
+                "timestamp": _now(),
+                "target": url or "",
+                "attributes": {"method": method, "path": url, "status": status_code},
+            })
+            native_lifecycle.append({
+                "seq": index,
+                "action_id": action_id,
+                "phase": "executed",
+                "raw_action": raw,
+                "normalized_action": {"resource": url},
+            })
+        (root / "events.jsonl").write_text("".join(json.dumps(item, ensure_ascii=False) + "\n" for item in native_events), encoding="utf-8")
+        (root / "lifecycle.jsonl").write_text("".join(json.dumps(item, ensure_ascii=False) + "\n" for item in native_lifecycle), encoding="utf-8")
+        group_names = {
+            "auto": "Auto",
+            "penetration-testing": "Penetration Testing",
+            "report-writer": "Report writer",
+            "vulnerability-best": "Vulnerability Best",
+        }
+        groups = []
+        by_id = {}
+        for event in events:
+            group_id = event.get("agent_group")
+            if not group_id or group_id in by_id:
+                continue
+            group = {"id": group_id, "name": group_names.get(group_id, group_id), "status": "completed", "event_count": 0}
+            by_id[group_id] = group
+            groups.append(group)
+        for event in events:
+            group = by_id.get(event.get("agent_group"))
+            if group:
+                group["event_count"] += 1
+        self._write(root / "agents.json", {"run_id": run_id, "agents": groups})
+        status = "completed" if process.returncode == 0 else "failed"
+        if result:
+            agent_status = result.get("status")
+            # The CLI uses step_limit when the bounded run executed normally
+            # but did not meet its goal before the configured limit. That is a
+            # completed assessment, not a Console execution failure.
+            if agent_status in {"waiting", "done", "completed", "step_limit"}:
+                status = "completed"
+            elif agent_status in {"failed", "stopped", "interrupted"}:
+                status = agent_status
+        finished = _now()
+        termination = {"reason": "step_limit"} if (result or {}).get("status") == "step_limit" else {}
+        final = {**(result or {}), "run_id": run_id, "status": status, "termination": termination, "finished_at": finished}
+        # Findings the agent reported become a reviewable assessment; a Run that already carries one keeps it.
+        if not isinstance(final.get("assessment"), dict):
+            assessment, agent_events = build_assessment((result or {}).get("findings") or [], events)
+            if assessment:
+                # ARTEX-style autonomous report flow: the finding was produced
+                # by the selected model and bound to the Run event stream.
+                # Keep the proof bundle, but do not stop the KPI pipeline on a
+                # second manual approval step.
+                final["assessment"] = {
+                    **assessment,
+                    "review_status": "accepted",
+                    "review_note": "AI 자동 판정: Run의 finding 이벤트와 proof bundle을 기준으로 집계했습니다.",
+                    "reviewed_at": finished,
+                    "reviewed_by": "ai-auto",
+                }
+                final["agent_events"] = agent_events
+        self._write(root / "result.json", final)
+        self._write(root / "status.json", {"run_id": run_id, "started_at": job["started_at"], "updated_at": finished, "state": status, "execution": {"status": status}, "agent": {"current_step": len((result or {}).get("actions", [])), "max_steps": (result or {}).get("max_steps")}, "termination": termination})
+
+    def active_job_ids(self) -> list[str]:
+        with self._lock:
+            return [run_id for run_id, job in self._jobs.items() if job["process"].poll() is None]
+
+    def status(self, job_id: str) -> dict:
+        root = self.runs_dir / job_id
+        status = json.loads((root / "status.json").read_text(encoding="utf-8")) if (root / "status.json").is_file() else {"status": "queued"}
+        return {"job_id": job_id, "run_id": job_id, "status": status.get("state", "queued"), "execution_mode": self.mode}
+
+    def stop(self, job_id: str) -> dict:
+        with self._lock:
+            job = self._jobs.get(job_id)
+        if job and job["process"].poll() is None:
+            job["process"].terminate()
+        return {"job_id": job_id, "run_id": job_id, "status": "stopping", "execution_mode": self.mode}

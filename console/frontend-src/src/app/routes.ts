@@ -23,6 +23,7 @@ export type Route =
   | { page: "attack"; /** Open the matrix on this Run's layer with this technique selected. */ technique?: string; runId?: string }
   | { page: "threat" }
   | { page: "tools" }
+  | { page: "llm" }
   | { page: "memory"; tab?: MemoryTab }
   | { page: "findings" }
 
@@ -70,6 +71,7 @@ export const parseRoute = (pathname: string): Route => {
   }
   if (pathname === "/threat" || pathname === "/threat/") return { page: "threat" };
   if (pathname === "/tools" || pathname === "/tools/") return { page: "tools" };
+  if (pathname === "/system/llm" || pathname === "/system/llm/") return { page: "llm" };
   if (pathname === "/memory" || pathname === "/memory/") {
     const tab = new URLSearchParams(window.location.search).get("tab");
     return { page: "memory", ...(tab === "knowledge" || tab === "graph" ? { tab } : {}) };
@@ -134,6 +136,8 @@ export const routePath = (next: Route): string =>
     ? "/threat"
     : next.page === "tools"
     ? "/tools"
+    : next.page === "llm"
+    ? "/system/llm"
     : next.page === "memory"
     ? `/memory${next.tab && next.tab !== "knowledge" ? `?tab=${next.tab}` : ""}`
     : next.page === "findings"

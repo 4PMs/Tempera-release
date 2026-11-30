@@ -4,6 +4,7 @@ from collections import defaultdict
 from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import Body, HTTPException, Query
 
@@ -151,9 +152,50 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
         return {"rules": [asdict(rule) for rule in alerts.RULES], "severity_order": list(alerts.SEVERITY_ORDER),
                 "raised_to_critical": sorted(alerts.ESCALATING_RULES)}
 
+    def run_name(root: Path) -> str:
+        """Human title of a Run: the saved name, else one derived from what it was asked to do."""
+        saved = root / "name.txt"
+        if saved.is_file():
+            try:
+                if text := saved.read_text(encoding="utf-8").strip():
+                    return text[:80]
+            except OSError:
+                pass
+        try:
+            config = json.loads((root / "config.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return ""
+        for key in ("initial_instruction", "scenario"):
+            value = config.get(key)
+            if isinstance(value, str) and value.strip():
+                line = " ".join(value.split())
+                return line if len(line) <= 40 else line[:39].rstrip() + "…"
+        host = urlsplit(str(config.get("target_url") or config.get("target") or "")).hostname
+        return f"{host} 점검" if host else ""
+
     @app.get("/api/run-labels")
     def labels():
-        return {"labels": store.run_labels()}
+        merged = dict(store.run_labels())
+        for root in loader.dirs():
+            if merged.get(root.name, {}).get("label"):
+                continue
+            if name := run_name(root):
+                merged[root.name] = {"label": name, "tags": merged.get(root.name, {}).get("tags", [])}
+        return {"labels": merged}
+
+    class RunName(BaseModel):
+        name: str
+
+    @app.patch("/api/runs/{run_id}/name")
+    def rename_run(run_id: str, body: RunName):
+        root = directory(run_id)
+        name = " ".join(body.name.split())[:80]
+        target = root / "name.txt"
+        if name:
+            target.write_text(name, encoding="utf-8")
+        elif target.exists():
+            target.unlink()
+        return {"run_id": run_id, "name": run_name(root)}
 
     @app.get("/api/cases")
     def cases(status: str | None = Query(None, pattern="^(open|investigating|resolved)$")):

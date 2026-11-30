@@ -183,7 +183,7 @@ class ActionBoundary:
     """Check one exact action, reserve it, then release only filtered response bytes."""
 
     def __init__(self, store: TaskStore, scope: ActionScope,
-                 response_filter: RoeRsResponseFilter, transport: Transport):
+                 response_filter: RoeRsResponseFilter, transport: Transport, approval_gate=None):
         if response_filter is None:
             raise ValueError('ROE-RS response filter is required')
         self.store = store
@@ -192,6 +192,8 @@ class ActionBoundary:
         self.transport = transport
         self.scope_guard = ScopeGuard()
         self.restraint = RestraintEngine(enforce_roe=scope.enforce_roe)
+        # Optional: AI first, then a person in real time, for an action that is not simply allowed.
+        self.approval_gate = approval_gate
 
     def execute(self, task_id: int, intent_id: int, owner: str,
                 action: HttpAction, *, expected_pause_generation: int | None = None) -> ActionOutcome:
@@ -217,6 +219,9 @@ class ActionBoundary:
                               or action.risk == 'high')
         intercept_action, pending_id = review_action(
             self.store, task_id, intent_id, action, require_approval=mandatory_approval)
+        if self.approval_gate is not None:
+            intercept_action, pending_id = self.approval_gate.resolve(
+                self.store, task_id, intent_id, owner, action, intercept_action, pending_id, mandatory_approval)
         if intercept_action == "ask":
             return ActionOutcome("approval_required", "ask", pending_id=pending_id)
         if intercept_action == "deny":

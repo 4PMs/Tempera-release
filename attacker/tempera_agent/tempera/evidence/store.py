@@ -168,6 +168,6 @@ class EvidenceStore:
         with self.tasks._connect(write=False) as db:
             self.tasks._task(db, task_id)
             return [dict(row) for row in db.execute(
-                "SELECT id,name,severity,summary,status FROM finding_records "
+                "SELECT id,name,severity,summary,status,cwe_id FROM finding_records "
                 "WHERE task_id=? AND status='confirmed' ORDER BY id", (task_id,),
             )]

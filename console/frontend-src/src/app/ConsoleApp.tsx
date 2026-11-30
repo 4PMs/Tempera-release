@@ -22,6 +22,7 @@ import { benchmarkRunReference } from "../components/run-analysis/benchmarkRuns"
 import { AssistantWidget } from "../components/assistant/AssistantWidget";
 import { BackendStatusBanner } from "../components/BackendStatusBanner";
 import { StartPage } from "../components/run-start/StartPage";
+import { LlmPage } from "./LlmPage";
 import type { AuthUser } from "./useAuth";
 import { RunSummaryPanel } from "./RunSummaryPanel";
 import { useRoute } from "./useRoute";
@@ -133,6 +134,7 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
     else if (item.page === "attack") navigate({ page: "attack" });
     else if (item.page === "threat") navigate({ page: "threat" });
     else if (item.page === "tools") navigate({ page: "tools" });
+    else if (item.page === "llm") navigate({ page: "llm" });
     else if (item.page === "memory") navigate({ page: "memory", tab: (item.view as import("./routes").MemoryTab | undefined) ?? "knowledge" });
     else if (item.page === "findings") navigate({ page: "findings" });
     else if (item.page === "analysis") navigate({ page: "analysis" });
@@ -296,6 +298,8 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
             <ThreatPulsePage />
           ) : page === "tools" ? (
             <ToolCatalogPage />
+          ) : page === "llm" ? (
+            <LlmPage />
           ) : page === "memory" ? (
             <MemoryPage tab={route.page === "memory" ? (route.tab ?? "knowledge") : "knowledge"} />
           ) : page === "monitor" && route.page === "monitor" ? (

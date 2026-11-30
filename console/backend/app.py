@@ -45,8 +45,9 @@ from console.backend.runs.assessment import assessment_summary
 from console.backend.security.alerts import alerts_from_events
 from console.backend.security.taxonomy import ScenarioTaxonomy
 from console.backend.roe.compliance import evaluate_run
-from console.backend.runs.loader import RunLoader, _manifest_paths, _read
+from console.backend.runs.loader import RunLoader, _manifest_paths, _read, usage_for_run
 from console.backend.runs.coordinator_client import CoordinatorClient, CoordinatorError, RemoteOrchestrator
+from console.backend.runs.local_orchestrator import LocalOrchestrator
 from console.backend.runs.proof import verify_proof_bundle
 from console.backend.security import overview as stats
 from console.backend.security import findings
@@ -67,7 +68,8 @@ if not key.exists():
         stream.write(Fernet.generate_key())
 cipher = Fernet(key.read_bytes())
 loader = RunLoader(RUNS)
-coordinator_url = os.getenv("TEMPERA_COORDINATOR_URL", "").strip()
+execution_preference = os.getenv("TEMPERA_EXECUTION_MODE", "local").strip().lower()
+coordinator_url = os.getenv("TEMPERA_COORDINATOR_URL", "").strip() if execution_preference == "coordinator" else ""
 coordinator_client = CoordinatorClient(
     coordinator_url,
     token=os.getenv("TEMPERA_COORDINATOR_TOKEN", "").strip(),
@@ -75,8 +77,8 @@ coordinator_client = CoordinatorClient(
 ) if coordinator_url else None
 catalog_url = os.getenv("TEMPERA_MODEL_CATALOG_BASE_URL", "").strip()
 model_catalog_client = CoordinatorClient(catalog_url, timeout=5) if catalog_url else None
-orchestrator = RemoteOrchestrator(coordinator_client) if coordinator_client else None
-execution_mode = orchestrator.mode if orchestrator else "archive"
+orchestrator = RemoteOrchestrator(coordinator_client) if coordinator_client else LocalOrchestrator(RUNS, KEYS)
+execution_mode = orchestrator.mode
 remote_materialize_lock = __import__("threading").RLock()
 
 
@@ -94,6 +96,11 @@ with store._connect() as db:
         base_url TEXT NOT NULL, candidate TEXT NOT NULL)""")
     db.execute("CREATE TABLE IF NOT EXISTS product_provider (id INTEGER PRIMARY KEY, provider TEXT, model TEXT, endpoint TEXT, secret BLOB)")
     db.execute("CREATE TABLE IF NOT EXISTS product_recon_key (provider TEXT PRIMARY KEY, secret BLOB NOT NULL, updated_at TEXT NOT NULL)")
+    # Models added here persist across Runs (unlike the "이번 Run만" one-off models the Run-start form keeps in memory),
+    # the way ARTEX's LLM profile pool does: added once, then just a model to pick from every time after.
+    db.execute("""CREATE TABLE IF NOT EXISTS llm_providers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, provider TEXT NOT NULL, model TEXT NOT NULL,
+        base_url TEXT, secret BLOB, created_at TEXT NOT NULL)""")
 
 app = FastAPI(title="Tempera Console")
 allowed_hosts = [
@@ -144,7 +151,7 @@ def components():
 
 @app.get("/api/settings/assessment-auto-review")
 def auto_review():
-    return {"enabled":False}
+    return {"enabled":True, "mode":"ai-auto", "reviewed_by":"ai-auto"}
 
 
 def archived_environment_names():
@@ -879,6 +886,145 @@ def configure(body: Profile):
     return profile()
 
 
+class LLMProviderCreate(BaseModel):
+    provider: str = Field(min_length=1, max_length=128)
+    model: str = Field(min_length=1, max_length=256)
+    base_url: str | None = Field(default=None, max_length=1000)
+    api_key: SecretStr = Field(min_length=1)
+
+
+class LLMProviderUpdate(BaseModel):
+    provider: str = Field(min_length=1, max_length=128)
+    model: str = Field(min_length=1, max_length=256)
+    base_url: str | None = Field(default=None, max_length=1000)
+    api_key: SecretStr | None = None
+
+
+class LLMProviderTest(BaseModel):
+    provider: str = Field(min_length=1, max_length=128)
+    model: str = Field(min_length=1, max_length=256)
+    base_url: str | None = Field(default=None, max_length=1000)
+    api_key: SecretStr | None = None
+
+
+def _llm_provider_row(row):
+    return {"id": row["id"], "provider": row["provider"], "model": row["model"],
+            "base_url": row["base_url"], "has_key": bool(row["secret"]), "created_at": row["created_at"]}
+
+
+@app.get("/api/llm-providers")
+def list_llm_providers():
+    """Models added once here stay available for every later Run, the way ARTEX's saved LLM profiles do — unlike the "이번 Run만" models the Run-start form only keeps for the session."""
+    with store._connect() as db:
+        rows = db.execute("SELECT * FROM llm_providers ORDER BY created_at DESC").fetchall()
+    return [_llm_provider_row(row) for row in rows]
+
+
+@app.post("/api/llm-providers", status_code=201)
+def add_llm_provider(body: LLMProviderCreate):
+    provider = body.provider.strip()
+    model = body.model.strip()
+    if not provider or not model:
+        raise HTTPException(422, "Provider, Model을 확인하세요.")
+    base_url = address(body.base_url).rstrip("/") if body.base_url and body.base_url.strip() else None
+    secret = cipher.encrypt(body.api_key.get_secret_value().encode())
+    with store._connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        if db.execute("SELECT 1 FROM llm_providers WHERE model=?", (model,)).fetchone():
+            raise HTTPException(409, "이미 추가된 모델입니다.")
+        cursor = db.execute(
+            "INSERT INTO llm_providers (provider, model, base_url, secret, created_at) VALUES (?,?,?,?,?)",
+            (provider, model, base_url, secret, datetime.now(timezone.utc).isoformat()),
+        )
+        row = db.execute("SELECT * FROM llm_providers WHERE id=?", (cursor.lastrowid,)).fetchone()
+    return _llm_provider_row(row)
+
+
+@app.put("/api/llm-providers/{provider_id}")
+def update_llm_provider(provider_id: int, body: LLMProviderUpdate):
+    provider = body.provider.strip()
+    model = body.model.strip()
+    base_url = address(body.base_url).rstrip("/") if body.base_url and body.base_url.strip() else None
+    with store._connect() as db:
+        previous = db.execute("SELECT * FROM llm_providers WHERE id=?", (provider_id,)).fetchone()
+        if previous is None:
+            raise HTTPException(404, "LLM 프로필을 찾을 수 없습니다.")
+        duplicate = db.execute("SELECT 1 FROM llm_providers WHERE model=? AND id<>?", (model, provider_id)).fetchone()
+        if duplicate:
+            raise HTTPException(409, "이미 등록된 모델입니다.")
+        secret = previous["secret"]
+        if body.api_key is not None and body.api_key.get_secret_value():
+            secret = cipher.encrypt(body.api_key.get_secret_value().encode())
+        db.execute("UPDATE llm_providers SET provider=?, model=?, base_url=?, secret=? WHERE id=?",
+                   (provider, model, base_url, secret, provider_id))
+        row = db.execute("SELECT * FROM llm_providers WHERE id=?", (provider_id,)).fetchone()
+    return _llm_provider_row(row)
+
+
+@app.post("/api/llm-providers/{provider_id}/activate")
+def activate_llm_provider(provider_id: int):
+    with store._connect() as db:
+        row = db.execute("SELECT * FROM llm_providers WHERE id=?", (provider_id,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "LLM 프로필을 찾을 수 없습니다.")
+        endpoint = row["base_url"] or ""
+        db.execute("INSERT OR REPLACE INTO product_provider VALUES(1,?,?,?,?)",
+                   (row["provider"], row["model"], endpoint, row["secret"]))
+    return _llm_provider_row(row) | {"active": True}
+
+
+@app.post("/api/llm-providers/test")
+async def test_llm_provider(body: LLMProviderTest):
+    endpoint = address(body.base_url).rstrip("/") if body.base_url and body.base_url.strip() else None
+    if not endpoint:
+        raise HTTPException(422, "Base URL을 입력하세요.")
+    headers = {}
+    if body.api_key and body.api_key.get_secret_value():
+        headers["Authorization"] = f"Bearer {body.api_key.get_secret_value()}"
+    try:
+        async with httpx.AsyncClient(timeout=15, follow_redirects=False, trust_env=False) as client:
+            response = await client.get(f"{endpoint}/models", headers=headers)
+            response.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(502, f"연결 실패: HTTP {exc.response.status_code}") from exc
+    except httpx.RequestError as exc:
+        raise HTTPException(502, f"연결 실패: {exc}") from exc
+    return {"ok": True, "provider": body.provider, "model": body.model, "status_code": response.status_code}
+
+
+@app.delete("/api/llm-providers/{provider_id}", status_code=204)
+def delete_llm_provider(provider_id: int):
+    with store._connect() as db:
+        db.execute("DELETE FROM llm_providers WHERE id=?", (provider_id,))
+    return Response(status_code=204)
+
+
+def saved_llm_providers():
+    with store._connect() as db:
+        rows = db.execute("SELECT * FROM llm_providers ORDER BY created_at").fetchall()
+    return [{"id": row["model"], "provider": row["provider"]} for row in rows]
+
+
+def saved_llm_provider_key(model: str):
+    """The decrypted key of a saved provider by model id, or None when that model isn't one of these."""
+    with store._connect() as db:
+        row = db.execute("SELECT secret FROM llm_providers WHERE model=?", (model,)).fetchone()
+    return cipher.decrypt(row["secret"]).decode() if row and row["secret"] else None
+
+
+def saved_llm_provider_config(model: str):
+    """Return the saved provider transport settings for a model profile."""
+    with store._connect() as db:
+        row = db.execute("SELECT provider, base_url, secret FROM llm_providers WHERE model=?", (model,)).fetchone()
+    if not row or not row["secret"]:
+        return None
+    return {
+        "provider": row["provider"],
+        "base_url": row["base_url"],
+        "api_key": cipher.decrypt(row["secret"]).decode(),
+    }
+
+
 @app.get("/api/meta/models")
 def models():
     # The release has no Model Relay. Model discovery is local and independent
@@ -888,6 +1034,8 @@ def models():
     if row:
         configured = {"id": row["model"], "provider": row["provider"]}
         options = [configured, *(item for item in options if item["id"] != configured["id"])]
+    known = {item["id"] for item in options}
+    options = options + [item for item in saved_llm_providers() if item["id"] not in known]
     return options
 
 
@@ -929,7 +1077,9 @@ def summary(root):
         return {"run_id":root.name, "status":"unknown", "scenario":None, "environment":None,
                 "analysis_limited":True}
     value = loader.load_summary(root).model_dump()
-    if not (root / "result.json").exists() and not _manifest_paths(root).get("result"):
+    if (not (root / "result.json").exists()
+            and not _manifest_paths(root).get("result")
+            and value.get("status") not in {"running", "queued"}):
         value["status"] = "unknown"
     return reviewed_summary(value)
 
@@ -1048,11 +1198,17 @@ scenario_taxonomy = ScenarioTaxonomy(BASE / "backend" / "data" / "scenario_taxon
 
 @app.get("/api/meta/scenarios")
 def catalog_scenarios(environment: str | None = None):
+    # Catalog scenarios are reusable capability templates. A registered target
+    # name such as "주스샵" is not the catalog environment kind ("web").
     return [
         {**row, "name": row["id"], "summary": row["title"], "description": row["title"]}
         for row in scenario_catalog.values()
-        if environment in (None, "__all__", row["environment"])
     ]
+
+
+@app.get("/api/scenarios")
+def catalog_scenarios_compat(environment: str | None = None):
+    return catalog_scenarios(environment)
 
 
 @app.get("/api/scenarios/{scenario_id}")
@@ -1101,7 +1257,9 @@ def catalog_techniques():
 
 
 @app.get("/api/scenario-drafts")
-def catalog_drafts(environment_id: str = Query(min_length=1)):
+def catalog_drafts(environment_id: str | None = Query(None)):
+    if not environment_id:
+        return []
     with store._connect() as db:
         rows = db.execute(
             "SELECT * FROM scenario_builder_drafts WHERE environment_id=? OR ?='__all__' ORDER BY updated_at DESC",
@@ -1123,14 +1281,34 @@ def start_batch(config: RunConfig, request: Request):
         raise HTTPException(409, "This Console is in archive mode")
     payload = config.model_dump(mode="json", exclude_none=True)
     idempotency_key = request.headers.get("idempotency-key") or str(uuid.uuid4())
-    if packaged_release.is_file():
-        raise HTTPException(409, "This Console release uses the Coordinator for evidence reads only")
     # The key is decrypted only for this outbound request. It is never
     # put in the local run directory or returned to the browser.
     row = profile_row()
     if row and row["secret"]:
         payload["provider_api_key"] = cipher.decrypt(row["secret"]).decode()
+    elif "provider_api_key" not in payload:
+        saved = saved_llm_provider_config(config.model)
+        if saved:
+            payload["provider_api_key"] = saved["api_key"]
+            payload["provider_base_url"] = saved["base_url"]
+    # The console's RoE decides what the agent may see of the target's responses, so it has to reach the agent's
+    # response filter. Without it the agent keeps status codes only and cannot ground a finding.
+    if not coordinator_client and (text := active_roe_filter_text(payload.get("roe_tier"))):
+        payload["roe_filter_text"] = text
     return orchestrator.start(payload, idempotency_key=idempotency_key)
+
+
+def active_roe_filter_text(tier_id: str | None) -> str | None:
+    """The filter document of the requested RoE tier, else the console's active tier; None when there is no such tier."""
+    from console.backend.roe import filter_document
+
+    tiers = json.loads((BASE / "backend" / "data" / "roe_tiers.json").read_bytes())["tiers"]
+    if not tier_id:
+        with store._connect() as db:
+            row = db.execute("SELECT value FROM app_settings WHERE key='active_roe_tier'").fetchone()
+        tier_id = row[0] if row else next(iter(tiers), None)
+    tier = tiers.get(tier_id or "")
+    return filter_document.render(tier_id, tier) if tier else None
 
 
 @app.get("/api/runs/batch/{job_id}")
@@ -1147,8 +1325,6 @@ def batch_status(job_id: str):
 def stop_batch(job_id: str):
     if not orchestrator:
         raise HTTPException(404, "batch not found")
-    if coordinator_client and packaged_release.is_file():
-        raise HTTPException(409, "Coordinator access is read-only in this release")
     try:
         return orchestrator.stop(job_id)
     except KeyError as exc:
@@ -1252,6 +1428,10 @@ def live_agent_events(run_id: str, cursor: int | None = Query(None, ge=0), limit
             raise HTTPException(422, "Agent 이벤트 형식을 확인하세요.") from exc
     if cursor is not None:
         return event_page(events, cursor, limit)
+    # The native Live Run screen consumes the unpaged response as an array.
+    # Keep the envelope only for the extension/paged offset contract.
+    if offset is None:
+        return events
     return archived_events(events, offset or 0, limit)
 
 
@@ -1368,7 +1548,34 @@ def actions(run_id: str):
         return [{"run_id": run_id, **row} for row in orchestrator.agent_events(run_id) + orchestrator.browser_events(run_id)]
     root = directory(run_id)
     analysis_size(root)
-    return [row.model_dump() for row in loader.load_actions(root)]
+    rows = loader.load_actions(root)
+    if rows:
+        return [row.model_dump() for row in rows]
+    # Older local Runs only had the ARTEX-style agent stream. Keep those Runs
+    # readable instead of showing a misleading empty action timeline.
+    agent_events = root / "agent" / "events.jsonl"
+    fallback = []
+    if agent_events.is_file():
+        for index, line in enumerate(agent_events.read_text(encoding="utf-8").splitlines()):
+            try:
+                event = json.loads(line)
+            except (TypeError, ValueError):
+                continue
+            if event.get("event") != "tool_call":
+                continue
+            action = event.get("action") if isinstance(event.get("action"), dict) else {}
+            fallback.append({
+                "seq": index,
+                "action_id": str(action.get("action_id") or f"agent-action-{index + 1}"),
+                "timestamp": event.get("timestamp"),
+                "phase": "executed",
+                "method": action.get("method") or "GET",
+                "path": action.get("url") or action.get("path") or action.get("target"),
+                "status_code": action.get("status_code") if isinstance(action.get("status_code"), int) else None,
+                "raw_action": action,
+                "linked_requests": [],
+            })
+    return fallback
 
 
 def inventory(root):
@@ -1383,6 +1590,60 @@ def analysis_directory(run_id):
     return root
 
 
+class ApprovalDecision(BaseModel):
+    step: int = Field(ge=1)
+    accept: bool
+
+
+class AitlSwitch(BaseModel):
+    enabled: bool
+
+
+def local_control(run_id: str) -> LocalOrchestrator | None:
+    """The local orchestrator when this Run is one of its own; real-time approval lives with the process that runs it."""
+    root = directory(run_id)
+    return orchestrator if isinstance(orchestrator, LocalOrchestrator) and root.is_dir() else None
+
+
+@app.get("/api/runs/{run_id}/control")
+def run_control(run_id: str):
+    local = local_control(run_id)
+    return local.control(run_id) if local else {"supported": False}
+
+
+@app.post("/api/runs/{run_id}/approval")
+def decide_run_approval(run_id: str, decision: ApprovalDecision):
+    """A person approves or rejects the waiting action. The first decision wins, so AI and person cannot both decide it."""
+    local = local_control(run_id)
+    if not local:
+        raise HTTPException(404, "real-time approval is not available for this Run")
+    try:
+        result = local.decide_approval(run_id, decision.step, decision.accept)
+    except KeyError:
+        raise HTTPException(404, "run not found") from None
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from None
+    store.add_audit("local-console", "approval." + ("approved" if decision.accept else "rejected"), "run", run_id,
+                    detail={"step": decision.step})
+    return result
+
+
+@app.post("/api/runs/{run_id}/aitl")
+def set_run_aitl(run_id: str, body: AitlSwitch):
+    """The AITL button: hand waiting and future approvals to the AI judge, or take them back."""
+    local = local_control(run_id)
+    if not local:
+        raise HTTPException(404, "AITL is not available for this Run")
+    try:
+        result = local.set_aitl(run_id, body.enabled)
+    except KeyError:
+        raise HTTPException(404, "run not found") from None
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from None
+    store.add_audit("local-console", "aitl." + ("on" if body.enabled else "off"), "run", run_id, detail={})
+    return result
+
+
 @app.get("/api/runs/{run_id}/overlay")
 def run_overlay(run_id: str):
     return loader.load_capability_overlay(analysis_directory(run_id))
@@ -1394,7 +1655,7 @@ def run_usage(run_id: str):
     paths = _manifest_paths(root)
     config = _read(paths.get("config", root / "config.json"), {}) or {}
     result = _read(paths.get("result", root / "result.json"), {}) or {}
-    usage = result.get("usage") or {}
+    usage = result.get("usage") or usage_for_run(root)
     calls = usage.get("calls") or []
     if not calls:
         calls = [event["usage"] for event in rows(agent_log(root))
@@ -1511,7 +1772,8 @@ def agent_log(root):
 
 def archived_events(events, offset, limit):
     fields = {"event","kind","timestamp","action_id","event_id","phase","status","type",
-              "role","worker_id","worker_role","session_id","intent_id","parent_session_id"}
+              "role","worker_id","worker_role","session_id","intent_id","parent_session_id",
+              "agent_group","intent","action","finding","content"}
     return {"total":len(events),"next_offset":offset+limit if offset+limit<len(events) else None,
             "events":[{**{k:v for k,v in row.items() if k in fields},"seq":i}
                       for i,row in enumerate(events[offset:offset+limit],offset+1)]}
@@ -1842,11 +2104,12 @@ def alerts(runs: int = Query(200, ge=1, le=200), limit: int = Query(2000, ge=1, 
 def overview(since: datetime | None = None, until: datetime | None = None, days: int = Query(14, ge=1, le=60)):
     history = [r for p in loader.dirs() if (r := summary(p)) and in_period(r.get("started_at"), since, until)]
     events = [r for r in event_rows(history) if in_period(r.get("timestamp"), since, until)]
+    token_total = sum(int(r.get("tokens_total") or 0) for r in history)
     found = [{**item, "status":"new"} for item in alerts_from_events(events)]
     alert = stats.alert_summary(found)
     cases = stats.case_summary(store.list_cases(), datetime.now(timezone.utc))
     attack = stats.attack_summary(events)
-    return {"generated_at":store._now(),"runs":len(history),"freshness":stats.freshness(history),"alerts":alert,
+    return {"generated_at":store._now(),"runs":len(history),"token_usage":{"total_tokens":token_total},"freshness":stats.freshness(history),"alerts":alert,
             "cases":cases,"attack":attack,"prevention":stats.prevention(events),"detection":stats.detection(),
             "assessment":assessment_summary(events,found),"validation":stats.validation(events),
             "daily_alerts":stats.daily_alerts(found,days),"top_rules":stats.top_rules(found),"top_techniques":stats.top_techniques(events),

@@ -1,6 +1,7 @@
 """Compose ROE decisions and send them to a local Ollama model."""
 
 import json
+import os
 import time
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -163,11 +164,19 @@ class ModelClient:
         model: str = "qwen3:8b",
         timeout: float = 900,
         decision_model: bool = False,
+        api: str = "ollama",
+        api_key_env: str | None = None,
     ) -> None:
+        if api not in ("ollama", "openai"):
+            raise ValueError("api must be 'ollama' or 'openai'")
+        if api == "openai" and (decision_model or not api_key_env):
+            raise ValueError("the openai-compatible judge needs api_key_env and does not support decision_model")
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.timeout = timeout
         self.decision_model = decision_model
+        self.api = api
+        self.api_key_env = api_key_env
 
     def generate(self, roe_text: str, units: tuple[DecisionUnit, ...]) -> str:
         """Return the model's raw JSON text; interpretation belongs to judge.py."""
@@ -315,7 +324,55 @@ class ModelClient:
             })
         return json.dumps({"decisions": decisions}, ensure_ascii=False)
 
+    def _generate_openai(self, payload: dict[str, object], index: int, total: int) -> str:
+        """Judge one batch through an OpenAI-compatible chat endpoint (for example DeepSeek).
+
+        The key is read from the environment at call time, never stored. JSON mode does not enforce the schema
+        the way Ollama's `format` does, so the schema is stated in the prompt and the reply is still validated
+        strictly by the caller: anything off the schema fails the filter rather than being trusted.
+        """
+        key = os.environ.get(self.api_key_env or "", "")
+        if not key:
+            raise ModelClientError("judge API key is not configured")
+        body = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": payload["system"]},
+                {"role": "user", "content": (
+                    f"{payload['prompt']}\n\n출력 JSON 스키마:\n"
+                    f"{json.dumps(payload['format'], ensure_ascii=False, separators=(',', ':'))}"
+                )},
+            ],
+            "response_format": {"type": "json_object"},
+            "temperature": 0,
+            "stream": False,
+        }
+        request = Request(
+            f"{self.base_url}/chat/completions",
+            data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+            headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
+            method="POST",
+        )
+        started_at = time.perf_counter()
+        try:
+            with urlopen(request, timeout=self.timeout) as response:
+                envelope = json.load(response)
+        except (HTTPError, URLError, TimeoutError, UnicodeError, json.JSONDecodeError) as exc:
+            write_timing("model_batch_end", index=index, total=total, outcome=type(exc).__name__,
+                         elapsed_ms=round((time.perf_counter() - started_at) * 1000, 1))
+            raise ModelClientError("judge model request failed") from exc
+        write_timing("model_batch_end", index=index, total=total, outcome="complete",
+                     elapsed_ms=round((time.perf_counter() - started_at) * 1000, 1))
+        choices = envelope.get("choices") if isinstance(envelope, dict) else None
+        message = choices[0].get("message") if isinstance(choices, list) and choices and isinstance(choices[0], dict) else None
+        result = message.get("content") if isinstance(message, dict) else None
+        if not isinstance(result, str) or not result.strip():
+            raise ModelClientError("judge model returned no decision text")
+        return result
+
     def _generate_batch(self, payload: dict[str, object], index: int, total: int) -> str:
+        if self.api == "openai":
+            return self._generate_openai(payload, index, total)
         request = Request(
             f"{self.base_url}/api/generate",
             data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),

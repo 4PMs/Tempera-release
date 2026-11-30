@@ -195,6 +195,8 @@ class ResponseFilterConfig:
     decision_model: bool
     max_text_chars: int
     max_text_line_chars: int
+    api: str = "ollama"
+    api_key_env: str | None = None
 
 
 @dataclass(frozen=True)
@@ -206,6 +208,8 @@ class FilterSettings:
     decision_model: bool
     max_text_chars: int
     max_text_line_chars: int
+    api: str = "ollama"
+    api_key_env: str | None = None
 
 
 def parse_filter_settings(config: Any) -> FilterSettings | None:
@@ -239,8 +243,14 @@ def parse_filter_settings(config: Any) -> FilterSettings | None:
     for name, limit in (("max_text_chars", max_text_chars), ("max_text_line_chars", max_text_line_chars)):
         if isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0:
             raise ValueError(f"roe_rs.{name} must be a positive integer")
+    api = config.get("api", "ollama")
+    api_key_env = config.get("api_key_env")
+    if api not in ("ollama", "openai"):
+        raise ValueError("roe_rs.api must be 'ollama' or 'openai'")
+    if api == "openai" and (decision_model or not isinstance(api_key_env, str) or not api_key_env.strip()):
+        raise ValueError("roe_rs.api 'openai' needs roe_rs.api_key_env and does not support decision_model")
     return FilterSettings(path_value, model, base_url, float(timeout), decision_model,
-                          max_text_chars, max_text_line_chars)
+                          max_text_chars, max_text_line_chars, api, api_key_env)
 
 
 def read_filter_config(config: Any, *, base_dir: Path) -> ResponseFilterConfig | None:
@@ -256,7 +266,7 @@ def read_filter_config(config: Any, *, base_dir: Path) -> ResponseFilterConfig |
         raise ValueError("roe_rs.roe_path must contain non-empty ROE text")
     return ResponseFilterConfig(roe_text, settings.model, settings.base_url, settings.timeout,
                                 settings.decision_model, settings.max_text_chars,
-                                settings.max_text_line_chars)
+                                settings.max_text_line_chars, settings.api, settings.api_key_env)
 
 
 def build_response_filter(config: Any, *, base_dir: Path) -> RoeRsResponseFilter | None:
@@ -266,6 +276,6 @@ def build_response_filter(config: Any, *, base_dir: Path) -> RoeRsResponseFilter
     return RoeRsResponseFilter(
         spec.roe_text,
         ModelClient(base_url=spec.base_url, model=spec.model, timeout=spec.timeout,
-                    decision_model=spec.decision_model),
+                    decision_model=spec.decision_model, api=spec.api, api_key_env=spec.api_key_env),
         max_text_chars=spec.max_text_chars, max_text_line_chars=spec.max_text_line_chars,
     )

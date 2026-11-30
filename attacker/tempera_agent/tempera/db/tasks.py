@@ -90,7 +90,8 @@ CREATE TABLE IF NOT EXISTS finding_records (
     node_id INTEGER NOT NULL UNIQUE REFERENCES nodes(id),
     name TEXT NOT NULL, severity TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending', summary TEXT NOT NULL,
-    evidence_version INTEGER NOT NULL DEFAULT 1
+    evidence_version INTEGER NOT NULL DEFAULT 1,
+    cwe_id TEXT
 );
 CREATE TABLE IF NOT EXISTS finding_evidence (
     finding_id INTEGER NOT NULL REFERENCES finding_records(id),
@@ -188,6 +189,9 @@ class TaskStore:
                 db.execute('ALTER TABLE tasks ADD COLUMN deadline_at REAL')
             if 'settling' not in task_columns:
                 db.execute('ALTER TABLE tasks ADD COLUMN settling INTEGER NOT NULL DEFAULT 0')
+            finding_columns = {row[1] for row in db.execute('PRAGMA table_info(finding_records)')}
+            if 'cwe_id' not in finding_columns:
+                db.execute('ALTER TABLE finding_records ADD COLUMN cwe_id TEXT')
             template_columns = {row[1] for row in db.execute('PRAGMA table_info(templates)')}
             if 'created_at' not in template_columns:
                 db.execute("ALTER TABLE templates ADD COLUMN created_at TEXT NOT NULL DEFAULT ''")
@@ -754,6 +758,7 @@ class TaskStore:
             summary = _text(finding.summary)
             evidence = tuple(finding.evidence)
             endpoint_key = _text(finding.endpoint_key)
+            cwe_id = getattr(finding, 'cwe_id', None)
         except (AttributeError, TypeError):
             raise ValueError('invalid prepared finding') from None
         if (type(intent_id) is not int or not fact_ids
@@ -815,12 +820,15 @@ class TaskStore:
             ).lastrowid
             db.execute('INSERT INTO edges VALUES(?,?,?)', (intent_id, 'yields', node_id))
             finding_id = db.execute(
-                "INSERT INTO finding_records(task_id,node_id,name,severity,status,summary) "
-                "VALUES(?,?,?,?, 'confirmed', ?)",
-                (task_id, node_id, name, severity, summary),
+                "INSERT INTO finding_records(task_id,node_id,name,severity,status,summary,cwe_id) "
+                "VALUES(?,?,?,?, 'confirmed', ?, ?)",
+                (task_id, node_id, name, severity, summary, cwe_id),
             ).lastrowid
         else:
             finding_id, node_id = existing
+            if cwe_id:
+                db.execute('UPDATE finding_records SET cwe_id=? WHERE id=? AND cwe_id IS NULL',
+                           (cwe_id, finding_id))
 
         for fact_id in fact_ids:
             db.execute('INSERT OR IGNORE INTO edges VALUES(?,?,?)',

@@ -6,8 +6,9 @@ services:
     ports:
       - "127.0.0.1:${TEMPERA_PORT:-8080}:8000"
     environment:
-      # Standalone release: targets are external IP/URL values entered in the Console.
-      TEMPERA_COORDINATOR_URL: ""
+      # Standalone release runs locally and does not require Proxmox/Coordinator.
+      TEMPERA_EXECUTION_MODE: ${TEMPERA_EXECUTION_MODE:-local}
+      TEMPERA_COORDINATOR_URL: ${TEMPERA_COORDINATOR_URL:-}
       TEMPERA_MODEL_CATALOG_BASE_URL: ${TEMPERA_MODEL_CATALOG_BASE_URL:-}
       TEMPERA_ALLOWED_HOSTS: ${TEMPERA_ALLOWED_HOSTS:-127.0.0.1,localhost,testserver}
       TEMPERA_STATE: /state

@@ -1,7 +1,7 @@
 import { msg } from "@/i18n";
 import { Brain, ClipboardList, Database, Share2, ShieldCheck, Wrench, Fingerprint, Grid3x3, LayoutDashboard, Network, Play, Route, Server, Siren, ShieldAlert, Terminal, type LucideIcon } from "@/components/ui/icons";
 
-export type NavPage = "home" | "environments" | "roe" | "roe_results" | "scenario_builder" | "start" | "scenarios" | "analysis" | "attack" | "alerts" | "threat" | "tools" | "memory" | "findings";
+export type NavPage = "home" | "environments" | "roe" | "roe_results" | "scenario_builder" | "start" | "scenarios" | "analysis" | "attack" | "alerts" | "threat" | "tools" | "llm" | "memory" | "findings";
 export type NavItem = {
   id: string;
   label: string;
@@ -34,6 +34,7 @@ export const SIDEBAR_ENTRIES: SidebarEntry[] = [
     leaf("scenarios", "시나리오 목록", Route, "scenarios"),
   ]),
   { kind: "item", item: leaf("tools", "도구 카탈로그", Terminal, "tools") },
+  { kind: "item", item: leaf("llm", "LLM 모델", Brain, "llm") },
   group("memory", "Run 메모리", Brain, [
     leaf("memory-knowledge", "인덱스", Database, "memory", "knowledge"),
     leaf("memory-graph", "그래프", Share2, "memory", "graph"),

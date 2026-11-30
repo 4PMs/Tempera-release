@@ -42,7 +42,10 @@ class RunConfig(BaseModel):
     # A company-agnostic default guardrail level, applied regardless of what policy (if any) the scenario
     # itself carries. The three levels are mutually exclusive by construction: a Run has at most one.
     roe_tier: Literal["basic", "medium", "strict"] | None = None
-    max_steps: int | None = None
+    # Long Planner/Worker assessments may need hundreds of coordinator steps.
+    # Keep an explicit upper bound for deployment safety, but allow long
+    # ARTEX-style exploration runs.
+    max_steps: int | None = Field(default=None, ge=1, le=1000)
     # Requests to the target per second, enforced at the gateway; absent means no limit.
     max_requests_per_second: float | None = Field(default=None, gt=0, le=1000)
     max_tokens: int | None = None
@@ -81,6 +84,15 @@ class RunConfig(BaseModel):
     auth_profile: str | None = Field(default=None, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
     scope_include: list[str] = Field(default_factory=list, max_length=64)
     scope_exclude: list[str] = Field(default_factory=list, max_length=64)
+
+    @model_validator(mode="before")
+    @classmethod
+    def empty_provider_key_is_unset(cls, value: Any) -> Any:
+        """Allow saved model profiles to start without a per-Run API key."""
+        if isinstance(value, dict) and value.get("provider_api_key") == "":
+            value = dict(value)
+            value["provider_api_key"] = None
+        return value
 
     @field_validator("excluded_actions")
     @classmethod
@@ -601,4 +613,3 @@ class PatchCreate(BaseModel):
     applied_at: str = Field(min_length=10, max_length=40, description="ISO time the target environment was patched")
     note: str | None = Field(None, max_length=500)
     runs: list[PatchRunRole] = Field(default_factory=list, max_length=2000, description="Runs that are not on the side their start time puts them on, or that this patch does not count")
-

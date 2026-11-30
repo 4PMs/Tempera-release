@@ -23,6 +23,7 @@ class PreparedFinding:
     summary: str
     evidence: tuple[tuple[str, str], ...]
     endpoint_key: str
+    cwe_id: str | None = None
 
 
 class FindingRecorder:
@@ -109,4 +110,5 @@ class FindingRecorder:
             summary=request.summary,
             evidence=tuple((digest, "proof") for digest in evidence_digests),
             endpoint_key=asset_key("endpoint", encoded_intent["url"]),
+            cwe_id=request.cwe_id,
         )
