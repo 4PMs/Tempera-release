@@ -5,6 +5,5 @@
 !attacker/tempera_agent/
 !attacker/tempera_agent/**
 !RELEASE
-console/frontend-src/
 **/__pycache__/
 **/*.pyc
