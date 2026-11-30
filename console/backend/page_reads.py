@@ -111,7 +111,7 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
     def roe(environment: str | None = None):
         # Only agreements explicitly included in the site's local catalog are applicable.
         records = json.loads(setting("product_roe_agreements", "[]"))
-        return [row for row in records if not environment or
+        return [_roe_response(row) for row in records if not environment or
                 (row.get("environment_id") or (row.get("rules") or {}).get("environment_id")) == environment]
 
     def _roe_rows() -> list[dict]:
@@ -141,7 +141,42 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
 
     def _roe_response(row: dict) -> dict:
         result = dict(row)
-        result["rules"] = dict(row.get("rules") or {})
+        raw = dict(row.get("rules") or {})
+        scopes = []
+        for item in raw.get("scope_rules") or []:
+            if "value" in item:
+                scopes.append(item)
+            elif item.get("target"):
+                scopes.append({
+                    "selector_type": "url",
+                    "value": item["target"],
+                    "access_level": "active_test" if item.get("decision") == "allow" else "excluded",
+                    "include_subdomains": False,
+                    "source_reference": item.get("notes") or "",
+                })
+        rules = {
+            **raw,
+            "scope_rules": scopes or [{"selector_type": "domain", "value": "", "access_level": "active_test", "include_subdomains": True, "source_reference": ""}],
+            "operational_limits": {
+                "requests_per_second": 5,
+                "concurrency": 2,
+                "timeout_seconds": 30,
+                "window_notes": "",
+                "allowed_days": "",
+                "window_start": "",
+                "window_end": "",
+                "source_ips": "",
+                **(raw.get("operational_limits") or {}),
+            },
+            "credential_policy": {"use": "provided_only", "storage": "encrypted", **(raw.get("credential_policy") or {})},
+            "data_policy": {"viewing": "proof_only", "storage": "redacted", "export": "deny", "retention_days": 30, **(raw.get("data_policy") or {})},
+            "approval_policy": {"scope_expansion": "require_approval", "emergency_contact": "", **(raw.get("approval_policy") or {})},
+            "test_cases": raw.get("test_cases") or [],
+            "exceptions": raw.get("exceptions") or [],
+            "source_evidence": raw.get("source_evidence") or [],
+            "extraction_warnings": raw.get("extraction_warnings") or [],
+        }
+        result["rules"] = rules
         result["rules"]["compiled_policy"] = _compiled_policy(row)
         return result
 
