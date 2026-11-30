@@ -1,0 +1,88 @@
+(() => {
+  let cache = null;
+  let fetchedAt = 0;
+  let busy = false;
+
+  async function load() {
+    if (cache && Date.now() - fetchedAt < 5000) return cache;
+    try {
+      const [runsResponse, alertsResponse] = await Promise.all([
+        fetch("/api/runs?limit=200", { credentials: "same-origin" }),
+        fetch("/api/alerts?runs=200&limit=2000", { credentials: "same-origin" }),
+      ]);
+      const runsPayload = runsResponse.ok ? await runsResponse.json() : [];
+      const alertsPayload = alertsResponse.ok ? await alertsResponse.json() : {};
+      const runs = Array.isArray(runsPayload) ? runsPayload : (runsPayload.runs || runsPayload.value || []);
+      const alerts = Array.isArray(alertsPayload) ? alertsPayload : (alertsPayload.alerts || alertsPayload.value || []);
+      cache = { runs, alerts };
+      fetchedAt = Date.now();
+      return cache;
+    } catch {
+      return cache || { runs: [], alerts: [] };
+    }
+  }
+
+  function chartFor(card) {
+    return [...card.querySelectorAll("div")].find((node) => String(node.className || "").includes("border-dashed"));
+  }
+
+  function pointsFor(runs, alerts, kind) {
+    const rows = runs.map((run) => ({
+      day: String(run.started_at || "").slice(0, 10),
+      time: Date.parse(run.started_at || ""),
+      run,
+    })).filter((row) => row.day.length === 10 && Number.isFinite(row.time)).sort((a, b) => a.time - b.time).slice(-14);
+    const alertDays = new Map();
+    for (const alert of alerts) {
+      const day = String(alert.timestamp || alert.event_at || "").slice(0, 10);
+      if (day) alertDays.set(day, (alertDays.get(day) || 0) + 1);
+    }
+    return rows.map((row) => {
+      let value = 0;
+      if (kind === "reach") value = row.run.goal_success === true ? 100 : 0;
+      if (kind === "action") value = alertDays.get(row.day) || 0;
+      if (kind === "finding") value = Array.isArray(row.run.assessment?.findings) ? row.run.assessment.findings.length : 0;
+      return { ...row, value };
+    });
+  }
+
+  function draw(card, points, kind) {
+    const chart = chartFor(card);
+    if (!chart || !points.length) return;
+    const signature = `${kind}:${points.map((point) => `${point.day}:${point.value}`).join("|")}`;
+    if (chart.dataset.kpiTrendKey === signature) return;
+    chart.dataset.kpiTrendKey = signature;
+    chart.dataset.kpiConnected = "true";
+    chart.className = "h-12 w-full overflow-hidden";
+    const width = 280;
+    const height = 48;
+    const padding = 4;
+    const max = Math.max(...points.map((point) => point.value), kind === "reach" ? 100 : 1);
+    const x = (index) => padding + index * ((width - padding * 2) / Math.max(points.length - 1, 1));
+    const y = (value) => height - padding - (value / max) * (height - padding * 2);
+    const line = points.map((point, index) => `${x(index)},${y(point.value)}`).join(" ");
+    const dots = points.map((point, index) => `<circle cx="${x(index)}" cy="${y(point.value)}" r="2.3" fill="#64748b"><title>${point.day} · ${point.value}${kind === "reach" ? "%" : ""}</title></circle>`).join("");
+    chart.innerHTML = `<svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" width="100%" height="48" role="img" aria-label="KPI trend"><polyline points="${line}" fill="none" stroke="#64748b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>${dots}</svg>`;
+  }
+
+  async function render() {
+    if (busy) return;
+    const row = document.querySelector("[data-dashboard-kpi-row]");
+    if (!row) return;
+    const direct = [...row.children];
+    const cards = [direct[0], direct[1], direct[2]?.querySelector("button")].filter(Boolean);
+    busy = true;
+    try {
+      const { runs, alerts } = await load();
+      draw(cards[0], pointsFor(runs, alerts, "finding"), "finding");
+      draw(cards[1], pointsFor(runs, alerts, "reach"), "reach");
+      draw(cards[2], pointsFor(runs, alerts, "action"), "action");
+    } finally { busy = false; }
+  }
+
+  render();
+  setTimeout(render, 250);
+  setTimeout(render, 1000);
+  setInterval(render, 5000);
+  new MutationObserver(() => requestAnimationFrame(render)).observe(document.body, { childList: true, subtree: true });
+})();
