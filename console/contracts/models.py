@@ -577,6 +577,10 @@ class EnvironmentCreate(BaseModel):
     asset_type: EnvironmentType = "web-app"
     tags: list[str] = Field(default_factory=list, max_length=32)
     stage: Literal["production", "staging", "dev", "lab"] = "lab"
+    auto_recon: bool = False
+    recon_provider: Literal["deepseek", "ollama", "openai", "anthropic", "litellm"] | None = None
+    recon_model: str | None = Field(default=None, max_length=120)
+    recon_api_key: SecretStr | None = Field(default=None, max_length=4096)
 
     @field_validator("asset_type", mode="before")
     @classmethod

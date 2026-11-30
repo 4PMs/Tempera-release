@@ -1,0 +1,66 @@
+import { useMemo, useState } from "react";
+import { t } from "@/i18n";
+import { cn } from "@/lib/utils";
+import { Segmented } from "@/components/ui/segmented";
+import { stepNo } from "../../utils/stepNo";
+import { stepCall } from "../live/stageModel";
+import { duration, type StepRow, type Verdict } from "../analysis/analysisModel";
+import { roeRuleText } from "../alerts/alertFeed";
+import { offsetLabel } from "./killChainModel";
+import { STEP_LABEL } from "./verdictStyle";
+import { VERDICT_SHAPE } from "./AttackTimeline";
+
+type Filter = "all" | Verdict;
+const ORDER: Verdict[] = ["goal", "violation", "blocked", "allowed"];
+/** A long request shortened in the middle: the start says what it is and the end says what it carried, the two things that tell requests apart. */
+const middle = (text: string, head = 22, tail = 16): string => (text.length > head + tail + 1 ? `${text.slice(0, head)}…${text.slice(-tail)}` : text);
+
+/**
+ * Every step of the Run in one table, in the order it happened: when, what it asked for, what came back, how it was judged, which ATT&CK technique
+ * and, for a violation, which rule of engagement. A filter narrows it to one verdict. A row opens the step. The timeline above is the same steps
+ * as a picture; this is the same steps in words.
+ */
+export function ActionLedger({ rows, counts, onOpen }: { rows: StepRow[]; counts: Record<Verdict, number>; onOpen: (seq: number) => void }) {
+  const [filter, setFilter] = useState<Filter>("all");
+  const start = rows.find((row) => row.time != null)?.time;
+  const shown = useMemo(() => (filter === "all" ? rows : rows.filter((row) => row.verdict === filter)), [rows, filter]);
+  const options = [{ value: "all" as Filter, label: t("전체"), count: rows.length }, ...ORDER.filter((verdict) => counts[verdict] > 0).map((verdict) => ({ value: verdict as Filter, label: t(STEP_LABEL[verdict]), count: counts[verdict] }))];
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-3 px-4 pb-4">
+      <Segmented<Filter> size="sm" label={t("판정으로 거르기")} value={filter} onChange={setFilter} options={options} className="self-start" />
+      <div className="min-h-80 flex-1 overflow-auto rounded-lg border border-border">
+        <table className="w-full border-collapse text-sm">
+          <thead className="sticky top-0 z-10 bg-card">
+            <tr className="text-left text-xs text-muted-foreground">
+              <th className="w-12 px-3 py-2 font-medium">#</th>
+              <th className="w-16 px-2 py-2 font-medium">{t("시각")}</th>
+              <th className="px-2 py-2 font-medium">{t("요청")}</th>
+              <th className="w-14 px-2 py-2 text-right font-medium">{t("응답")}</th>
+              <th className="w-16 px-2 py-2 text-right font-medium">{t("소요")}</th>
+              <th className="w-24 px-2 py-2 font-medium">{t("판정")}</th>
+              <th className="w-20 px-2 py-2 font-medium">ATT&CK</th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((row) => {
+              const rule = row.verdict === "violation" ? roeRuleText([...row.categories].sort(), t) : "";
+              return (
+                <tr key={row.seq} onClick={() => onOpen(row.seq)} className={cn("cursor-pointer border-t border-border/60 hover:bg-accent/40", row.verdict === "allowed" && "text-muted-foreground")}>
+                  <td className="px-3 py-1.5 font-mono text-xs tabular-nums">{stepNo(row.seq)}</td>
+                  <td className="px-2 py-1.5 font-mono text-xs tabular-nums text-muted-foreground">{offsetLabel(row.time, start) ?? "—"}</td>
+                  <td className="max-w-0 px-2 py-1.5"><div className="truncate font-mono text-xs" title={stepCall(row)}>{middle(stepCall(row)) || "—"}</div></td>
+                  <td className="px-2 py-1.5 text-right font-mono text-xs tabular-nums text-muted-foreground">{row.status ?? "—"}</td>
+                  <td className="px-2 py-1.5 text-right font-mono text-xs tabular-nums text-muted-foreground">{row.tookMs != null ? duration(row.tookMs) : "—"}</td>
+                  <td className="px-2 py-1.5">
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs"><span className="grid size-4 shrink-0 place-items-center"><i className={cn("block", VERDICT_SHAPE[row.verdict])} aria-hidden /></span>{t(STEP_LABEL[row.verdict])}{rule && <span className="text-muted-foreground">{rule}</span>}</span>
+                  </td>
+                  <td className="px-2 py-1.5 font-mono text-xs text-muted-foreground">{row.technique?.id ?? "—"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

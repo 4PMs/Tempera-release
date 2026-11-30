@@ -12,6 +12,7 @@ Proxmox에서는 Console이 Coordinator에 실행을 요청하고, Coordinator�
 | --- | --- |
 | `console/backend/` | FastAPI 앱, 환경 저장소, 실행 이력, 증적 분석, RoE 평가, 보고서 생성 |
 | `console/frontend/` | 제품이 브라우저에 제공하는 빌드된 웹 UI. 파일별 체크섬은 `console/frontend.sha256`에 기록 |
+| `console/frontend-src/` | 웹 UI 소스와 독립 빌드 설정 |
 | `console/contracts/` | API와 백엔드가 공유하는 Pydantic 요청·응답 모델 |
 | `console/scenarios/` | 콘솔의 시나리오 목록을 채우는 웹 시나리오 카탈로그 |
 | `attacker/` | `tempera_agent/`·`tempera_recon/` 소스와 Agent 실행 설정·결과·이벤트를 두는 위치 |
@@ -28,13 +29,13 @@ Proxmox에서는 Console이 Coordinator에 실행을 요청하고, Coordinator�
 
 ### 저장하면서 로컬에서 확인하기
 
-Docker Desktop과 현재 릴리스 이미지, Node.js, 인접한 `../Tempera_proxmox_server/console/frontend`의 npm 의존성이 준비된 환경에서 프로젝트 루트의 PowerShell로 실행합니다.
+Docker Desktop과 현재 릴리스 이미지, Node.js가 준비된 환경에서 프로젝트 루트의 PowerShell로 실행합니다. 처음에는 `npm ci --prefix console/frontend-src`로 의존성을 설치합니다.
 
 ```powershell
 .\scripts\dev.ps1
 ```
 
-브라우저에서 [로컬 개발 화면](http://127.0.0.1:5173/)을 엽니다. React 화면은 `../Tempera_proxmox_server/console/frontend/src`에서 수정하면 저장 시 반영됩니다. `console/` 아래 Python 코드를 수정하면 개발 API가 재시작됩니다.
+브라우저에서 [로컬 개발 화면](http://127.0.0.1:5173/)을 엽니다. React 화면은 `console/frontend-src/src`에서 수정하면 저장 시 반영됩니다. 배포용 UI는 `npm run build --prefix console/frontend-src`로 `console/frontend/`에 빌드합니다. `console/` 아래 Python 코드를 수정하면 개발 API가 재시작됩니다.
 
 개발 화면은 `8081`의 콘솔 API와 전용 데이터 볼륨을 사용합니다. 기본 실행 모드는 기존 기록을 조회하는 `archive`입니다. `8080`은 Windows 설치판의 기본 포트입니다. 개발창에서 Ctrl+C를 누르거나 다른 PowerShell에서 `.\scripts\dev.ps1 -Stop`을 실행하면 개발 서버가 종료됩니다. 다음 실행에서도 개발 데이터는 유지됩니다.
 

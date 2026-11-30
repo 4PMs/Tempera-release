@@ -2,5 +2,6 @@
 !console/
 !console/**
 !RELEASE
+console/frontend-src/
 **/__pycache__/
 **/*.pyc
