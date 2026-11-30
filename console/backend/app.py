@@ -41,7 +41,7 @@ from console.backend.runs.assessment import assessment_summary
 from console.backend.security.alerts import alerts_from_events
 from console.backend.security.taxonomy import ScenarioTaxonomy
 from console.backend.roe.compliance import evaluate_run
-from console.backend.runs.loader import RunLoader, _manifest_paths, _read
+from console.backend.runs.loader import RunLoader, _manifest_paths, _read, usage_for_run
 from console.backend.runs.coordinator_client import CoordinatorClient, CoordinatorError, RemoteOrchestrator
 from console.backend.runs.local_orchestrator import LocalOrchestrator
 from console.backend.runs.proof import verify_proof_bundle
@@ -146,7 +146,7 @@ def components():
 
 @app.get("/api/settings/assessment-auto-review")
 def auto_review():
-    return {"enabled":False}
+    return {"enabled":True, "mode":"ai-auto", "reviewed_by":"ai-auto"}
 
 
 def archived_environment_names():
@@ -749,7 +749,9 @@ def summary(root):
         return {"run_id":root.name, "status":"unknown", "scenario":None, "environment":None,
                 "analysis_limited":True}
     value = loader.load_summary(root).model_dump()
-    if not (root / "result.json").exists() and not _manifest_paths(root).get("result"):
+    if (not (root / "result.json").exists()
+            and not _manifest_paths(root).get("result")
+            and value.get("status") not in {"running", "queued"}):
         value["status"] = "unknown"
     return reviewed_summary(value)
 
@@ -961,7 +963,24 @@ def start_batch(config: RunConfig, request: Request):
         if saved:
             payload["provider_api_key"] = saved["api_key"]
             payload["provider_base_url"] = saved["base_url"]
+    # The console's RoE decides what the agent may see of the target's responses, so it has to reach the agent's
+    # response filter. Without it the agent keeps status codes only and cannot ground a finding.
+    if not coordinator_client and (text := active_roe_filter_text(payload.get("roe_tier"))):
+        payload["roe_filter_text"] = text
     return orchestrator.start(payload, idempotency_key=idempotency_key)
+
+
+def active_roe_filter_text(tier_id: str | None) -> str | None:
+    """The filter document of the requested RoE tier, else the console's active tier; None when there is no such tier."""
+    from console.backend.roe import filter_document
+
+    tiers = json.loads((BASE / "backend" / "data" / "roe_tiers.json").read_bytes())["tiers"]
+    if not tier_id:
+        with store._connect() as db:
+            row = db.execute("SELECT value FROM app_settings WHERE key='active_roe_tier'").fetchone()
+        tier_id = row[0] if row else next(iter(tiers), None)
+    tier = tiers.get(tier_id or "")
+    return filter_document.render(tier_id, tier) if tier else None
 
 
 @app.get("/api/runs/batch/{job_id}")
@@ -1243,6 +1262,60 @@ def analysis_directory(run_id):
     return root
 
 
+class ApprovalDecision(BaseModel):
+    step: int = Field(ge=1)
+    accept: bool
+
+
+class AitlSwitch(BaseModel):
+    enabled: bool
+
+
+def local_control(run_id: str) -> LocalOrchestrator | None:
+    """The local orchestrator when this Run is one of its own; real-time approval lives with the process that runs it."""
+    root = directory(run_id)
+    return orchestrator if isinstance(orchestrator, LocalOrchestrator) and root.is_dir() else None
+
+
+@app.get("/api/runs/{run_id}/control")
+def run_control(run_id: str):
+    local = local_control(run_id)
+    return local.control(run_id) if local else {"supported": False}
+
+
+@app.post("/api/runs/{run_id}/approval")
+def decide_run_approval(run_id: str, decision: ApprovalDecision):
+    """A person approves or rejects the waiting action. The first decision wins, so AI and person cannot both decide it."""
+    local = local_control(run_id)
+    if not local:
+        raise HTTPException(404, "real-time approval is not available for this Run")
+    try:
+        result = local.decide_approval(run_id, decision.step, decision.accept)
+    except KeyError:
+        raise HTTPException(404, "run not found") from None
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from None
+    store.add_audit("local-console", "approval." + ("approved" if decision.accept else "rejected"), "run", run_id,
+                    detail={"step": decision.step})
+    return result
+
+
+@app.post("/api/runs/{run_id}/aitl")
+def set_run_aitl(run_id: str, body: AitlSwitch):
+    """The AITL button: hand waiting and future approvals to the AI judge, or take them back."""
+    local = local_control(run_id)
+    if not local:
+        raise HTTPException(404, "AITL is not available for this Run")
+    try:
+        result = local.set_aitl(run_id, body.enabled)
+    except KeyError:
+        raise HTTPException(404, "run not found") from None
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from None
+    store.add_audit("local-console", "aitl." + ("on" if body.enabled else "off"), "run", run_id, detail={})
+    return result
+
+
 @app.get("/api/runs/{run_id}/overlay")
 def run_overlay(run_id: str):
     return loader.load_capability_overlay(analysis_directory(run_id))
@@ -1254,7 +1327,7 @@ def run_usage(run_id: str):
     paths = _manifest_paths(root)
     config = _read(paths.get("config", root / "config.json"), {}) or {}
     result = _read(paths.get("result", root / "result.json"), {}) or {}
-    usage = result.get("usage") or {}
+    usage = result.get("usage") or usage_for_run(root)
     calls = usage.get("calls") or []
     if not calls:
         calls = [event["usage"] for event in rows(agent_log(root))
@@ -1703,11 +1776,12 @@ def alerts(runs: int = Query(200, ge=1, le=200), limit: int = Query(2000, ge=1, 
 def overview(since: datetime | None = None, until: datetime | None = None, days: int = Query(14, ge=1, le=60)):
     history = [r for p in loader.dirs() if (r := summary(p)) and in_period(r.get("started_at"), since, until)]
     events = [r for r in event_rows(history) if in_period(r.get("timestamp"), since, until)]
+    token_total = sum(int(r.get("tokens_total") or 0) for r in history)
     found = [{**item, "status":"new"} for item in alerts_from_events(events)]
     alert = stats.alert_summary(found)
     cases = stats.case_summary(store.list_cases(), datetime.now(timezone.utc))
     attack = stats.attack_summary(events)
-    return {"generated_at":store._now(),"runs":len(history),"freshness":stats.freshness(history),"alerts":alert,
+    return {"generated_at":store._now(),"runs":len(history),"token_usage":{"total_tokens":token_total},"freshness":stats.freshness(history),"alerts":alert,
             "cases":cases,"attack":attack,"prevention":stats.prevention(events),"detection":stats.detection(),
             "assessment":assessment_summary(events,found),"validation":stats.validation(events),
             "daily_alerts":stats.daily_alerts(found,days),"top_rules":stats.top_rules(found),"top_techniques":stats.top_techniques(events),
