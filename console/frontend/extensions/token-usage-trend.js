@@ -1,4 +1,5 @@
 (() => {
+  document.documentElement.dataset.tokenTrendExtension = "loaded";
   const CACHE_MS = 5000;
   let cachedRuns = null;
   let fetchedAt = 0;
@@ -19,7 +20,7 @@
   }
 
   function findTokenCard() {
-    const cards = document.querySelectorAll("[data-dashboard-kpi-row] > *, [data-dashboard-kpi-row] button");
+    const cards = document.querySelectorAll("[data-dashboard-kpi-row] > *");
     return [...cards].find((card, index) => index === 4 || /token/i.test(card.textContent || ""));
   }
 
@@ -30,9 +31,29 @@
     });
   }
 
+  function updateCustomerMetric(card, runs) {
+    const tokenRuns = runs.filter((run) => Number.isFinite(Number(run.tokens_total)) && Number(run.tokens_total) > 0);
+    const total = tokenRuns.reduce((sum, run) => sum + Number(run.tokens_total), 0);
+    const average = tokenRuns.length ? Math.round(total / tokenRuns.length) : 0;
+    const metricKey = `${tokenRuns.length}:${average}`;
+    if (card.dataset.tokenMetricKey === metricKey) return;
+    card.dataset.tokenMetricKey = metricKey;
+    const header = card.firstElementChild;
+    const walker = header && document.createTreeWalker(header, NodeFilter.SHOW_TEXT);
+    const labelNode = walker && walker.nextNode();
+    if (labelNode) labelNode.nodeValue = "\ud3c9\uade0 \ud1a0\ud070/Run";
+    const valueNode = card.querySelector(".text-3xl");
+    if (valueNode) valueNode.textContent = average.toLocaleString();
+    const unitNode = valueNode?.parentElement?.querySelector(".text-xs");
+    if (unitNode) unitNode.textContent = "\ud1a0\ud070";
+    const footer = [...card.querySelectorAll("span")].find((node) => String(node.className || "").includes("mt-auto"));
+    if (footer) footer.textContent = tokenRuns.length ? `\uae30\uac04 \ub0b4 ${tokenRuns.length}\uac1c Run \ud3c9\uade0` : "\uc0ac\uc6a9\ud55c \ud1a0\ud070\uc774 \uc5c6\uc2b5\ub2c8\ub2e4";
+  }
+
   function renderChart(card, runs) {
     const chart = findChart(card);
     if (!chart) return;
+    card.dataset.tokenTrendCard = "found";
     const points = runs
       .map((run) => ({ run, tokens: Number(run.tokens_total), time: Date.parse(run.started_at || run.created_at || "") }))
       .filter((item) => Number.isFinite(item.tokens) && item.tokens > 0 && Number.isFinite(item.time))
@@ -54,11 +75,10 @@
     const x = (index) => padding + index * ((width - padding * 2) / Math.max(points.length - 1, 1));
     const y = (value) => height - padding - (value / max) * (height - padding * 2);
     const polyline = points.map(({ tokens }, index) => `${x(index)},${y(tokens)}`).join(" ");
-    const circles = points.map(({ tokens, time }, index) => {
-      const label = new Date(time).toLocaleString(undefined, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
-      return `<circle cx="${x(index)}" cy="${y(tokens)}" r="2.5" fill="#7c3aed"><title>${label} · ${tokens.toLocaleString()} tokens</title></circle>`;
-    }).join("");
-    chart.innerHTML = `<svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" width="100%" height="48" role="img" aria-label="Token usage trend by run"><polyline points="${polyline}" fill="none" stroke="#7c3aed" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>${circles}</svg>`;
+    const gradientId = "token-trend-gradient";
+    const area = `${padding},${height - padding} ${polyline} ${x(points.length - 1)},${height - padding}`;
+    chart.innerHTML = `<svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" width="100%" height="48" role="img" aria-label="Token usage trend by run"><defs><linearGradient id="${gradientId}" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stop-color="#7c3aed" stop-opacity=".4"/><stop offset="95%" stop-color="#7c3aed" stop-opacity="0"/></linearGradient></defs><polygon points="${area}" fill="url(#${gradientId})"/><polyline points="${polyline}" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    card.dataset.tokenTrendCard = "rendered";
   }
 
   async function render() {
@@ -66,10 +86,17 @@
     const card = findTokenCard();
     if (!card) return;
     rendering = true;
-    try { renderChart(card, await getRuns()); } finally { rendering = false; }
+    try {
+      const runs = await getRuns();
+      updateCustomerMetric(card, runs);
+      renderChart(card, runs);
+    } finally { rendering = false; }
   }
 
   render();
-  setInterval(render, 10000);
+  window.setTimeout(render, 250);
+  window.setTimeout(render, 1000);
+  window.addEventListener("load", render, { once: false });
+  setInterval(render, 5000);
   new MutationObserver(() => requestAnimationFrame(render)).observe(document.body, { childList: true, subtree: true });
 })();

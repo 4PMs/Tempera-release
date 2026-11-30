@@ -90,6 +90,9 @@ class State(ArchiveViews, EnvironmentAuditMixin, EnvironmentAssetMixin, StoreBas
 
 
 store = State(STATE / "console.db")
+if isinstance(orchestrator, LocalOrchestrator):
+    # The AI's decision on a reported weakness is recorded like a person's, under its own name.
+    orchestrator.record_weakness_review = lambda run_id, cwe, status, note: store.set_weakness_review(run_id, cwe, status, note, "ai-auto")
 with store._connect() as db:
     db.execute("""CREATE TABLE IF NOT EXISTS product_web_discovery (
         name TEXT PRIMARY KEY REFERENCES registered_environments(name) ON DELETE CASCADE,
@@ -472,6 +475,8 @@ def recon_inventory(environment: str) -> dict:
                                 key=lambda item: (item["protocol"], item["port"]))
         for port in asset["ports"]:
             port["observed_in"].sort()
+        if asset["ports"]:
+            asset["description"] = "TCP " + ", ".join(str(item["port"]) for item in asset["ports"])
     order = {"ip": 0, "url": 1, "other": 2}
     return {"environment": environment, "job_id": job_id,
             "assets": sorted(assets.values(), key=lambda item: (order[item["identity_kind"]], item["name"])),
@@ -1884,6 +1889,24 @@ def compliance(run_id: str):
     config = material("config", "config.json")
     result = material("result", "result.json")
     snapshot = config.get("roe_policy_snapshot") or result.get("roe_policy_snapshot")
+    # Local release Runs may use the AI approval gate without a structured
+    # coordinator policy snapshot. In that mode the durable local judgement is
+    # still the source of truth; do not turn the ROE page into a 500 response.
+    if not snapshot and isinstance(result.get("roe"), dict):
+        stored = result["roe"]
+        return {
+            "run_id": run_id,
+            "overall_assessment": stored.get("overall_assessment") or (
+                "COMPLIANT" if stored.get("compliant") is True else
+                "VIOLATED" if stored.get("compliant") is False else "NOT_EVALUATED"
+            ),
+            "source": "local-ai-gate",
+            "evidence_status": "partial" if stored.get("summary", {}).get("evaluated_actions") else (
+                "evaluated" if (stored.get("enforcement", {}).get("ai_judged", 0) or
+                                 stored.get("enforcement", {}).get("human_decided", 0)) else "not_evaluated"
+            ),
+            "roe": stored,
+        }
     entries = inventory(root)
     gateway = root / "gateway-export"
     gw = gateway_status(gateway, entries["gateway"])

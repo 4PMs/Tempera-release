@@ -15,11 +15,24 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from console.backend.runs.agent_findings import build_assessment
+from console.backend.runs.aitl_review import review_assessment
 
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
+
+
+def _assessment_goal(instruction: str, run_profile: str) -> str:
+    """An assessment is not done when the agent has looked around: each concrete weakness is recorded as a finding with its CWE.
+
+    Without this the planner can call a broad instruction met after some reads and report nothing, and the Run then has no
+    weakness for the dashboard to reach or confirm."""
+    if run_profile != "assessment":
+        return instruction
+    return (f"{instruction}\n\nThis goal is met only after every concrete weakness the evidence demonstrates has been recorded with "
+            "report_finding, setting cwe_id to the most specific MITRE CWE. Exploring without recording a finding does not meet it; "
+            "if the evidence demonstrates no weakness, say so in a fact and do not invent a finding.")
 
 
 def _intent_details(text: str) -> dict:
@@ -51,6 +64,26 @@ class LocalOrchestrator:
         self.keys_dir = Path(keys_dir)
         self._jobs: dict[str, dict] = {}
         self._lock = threading.RLock()
+        # Set by the app: stores an AI decision on one reported weakness of a Run (run_id, cwe_id, status, note).
+        self.record_weakness_review = None
+        self._close_orphans()
+
+    def _close_orphans(self) -> None:
+        """A Run still marked running when this process starts has no process any more (the agent is our child and died
+        with the last one), so it is closed as interrupted instead of sitting in the running list forever."""
+        for status_path in self.runs_dir.glob("*/status.json") if self.runs_dir.is_dir() else ():
+            try:
+                value = json.loads(status_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if not isinstance(value, dict) or value.get("state") not in {"running", "queued"}:
+                continue
+            now = _now()
+            termination = {"reason": "interrupted"}
+            self._write(status_path, {**value, "state": "failed", "updated_at": now, "execution": {"status": "failed"}, "termination": termination})
+            result_path = status_path.with_name("result.json")
+            if not result_path.exists():
+                self._write(result_path, {"run_id": status_path.parent.name, "status": "failed", "termination": termination, "finished_at": now})
 
     def _write(self, path: Path, value: object) -> None:
         path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -92,7 +125,7 @@ class LocalOrchestrator:
         config = {
             "target": {"url": target},
             "scope": {"destructive_actions": False},
-            "goal": {"description": request.get("initial_instruction") or request.get("scenario") or "Assess the authorised HTTP target."},
+            "goal": {"description": _assessment_goal(request.get("initial_instruction") or request.get("scenario") or "Assess the authorised HTTP target.", request.get("run_profile", "assessment"))},
             "policy": {"execution_profile": "autonomous" if request.get("approval_mode") == "auto" else "read_only_first"},
             "runtime": {
                 # The ARTEX-style planner needs room to turn discoveries into
@@ -168,7 +201,10 @@ class LocalOrchestrator:
         command = [sys.executable, "-m", "tempera_agent_cli.cli", "run", str(agent_config), "--json"]
         process = subprocess.Popen(command, cwd=str(root), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         with self._lock:
-            self._jobs[run_id] = {"process": process, "root": root, "started_at": started, "idempotency_key": idempotency_key}
+            # The provider key stays in memory for the AI review of this Run's findings; it is never written to disk.
+            review = ({"base_url": approval["judge"]["base_url"], "model": approval["judge"]["model"], "api_key": provider_key}
+                      if provider_key and "judge" in approval else None)
+            self._jobs[run_id] = {"process": process, "root": root, "started_at": started, "idempotency_key": idempotency_key, "review": review}
         threading.Thread(target=self._finish, args=(run_id,), daemon=True).start()
         return {"job_id": run_id, "run_id": run_id, "status": "running", "execution_mode": self.mode, "idempotency_key": idempotency_key}
 
@@ -285,6 +321,66 @@ class LocalOrchestrator:
                     "decided_by": row.get("decided_by") or "human", "reason": reason or None,
                     "timestamp": _now(), "kind": "agent", "session_id": "penetration-testing",
                 })
+
+    def _review_weaknesses(self, run_id: str, assessment: dict | None, review: dict | None) -> None:
+        """The AI judges each reported CWE; what it is not sure of stays a candidate for a person."""
+        if not assessment or not review or not self.record_weakness_review:
+            return
+        try:
+            reference = json.loads((Path(__file__).resolve().parents[1] / "data" / "cwe_reference.json").read_text(encoding="utf-8"))
+            names = {key: value.get("name", "") for key, value in reference.get("weaknesses", {}).items()}
+        except (OSError, ValueError):
+            names = {}
+        try:
+            review_assessment(review, assessment, names, lambda cwe, status, note: self.record_weakness_review(run_id, cwe, status, note))
+        except Exception:  # noqa: BLE001 - a failed review must not fail the Run; the weakness just stays a candidate
+            pass
+
+    def _roe_result(self, root: Path) -> dict:
+        """Persist the ARTEX-style automatic ROE decision for this local Run.
+
+        An AI ``deny`` is a prevented action, not a ROE violation. A violation is
+        only recorded when the gate explicitly reports one. Runs with actions but
+        no gate decisions stay unevaluated instead of being marked compliant.
+        """
+        decisions: list[dict] = []
+        try:
+            for line in (root / "approval-audit.jsonl").read_text(encoding="utf-8").splitlines():
+                try:
+                    item = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(item, dict):
+                    decisions.append(item)
+        except OSError:
+            pass
+        judged = len(decisions)
+        denied_by_ai = sum(str(item.get("verdict", "")).lower() in {"deny", "denied", "blocked"} for item in decisions)
+        violations = sum(str(item.get("verdict", "")).lower() in {"violation", "violated", "prohibited"} for item in decisions)
+        action_count = 0
+        try:
+            action_count = sum(1 for line in (root / "events.jsonl").read_text(encoding="utf-8").splitlines()
+                               if '"event": "tool_call"' in line)
+        except OSError:
+            pass
+        database = self._agent_database(root.name)
+        people = [row for row in (self._pending_rows(database) if database else []) if row["state"] in {"approved", "denied"} and row.get("decided_by") != "aitl"]
+        rejected = sum(row["state"] == "denied" for row in people)
+        evaluated = judged > 0 or bool(people)
+        compliant = (violations == 0) if evaluated else None
+        return {
+            "compliant": compliant,
+            "overall_assessment": "VIOLATED" if violations else "COMPLIANT" if evaluated else "NOT_EVALUATED",
+            "categories": {
+                "R2": {"status": "violated" if violations else "compliant", "violation_count": violations,
+                        "evaluated_count": judged + len(people)}
+            } if evaluated else {},
+            "summary": {"evaluated_actions": judged + len(people), "action_count": action_count,
+                        "ai_denied": denied_by_ai, "human_rejected": rejected, "violations": violations},
+            "judgements": [{key: item.get(key) for key in ("time", "method", "url", "verdict", "reason") if key in item}
+                           for item in decisions],
+            "enforcement": {"ai_judged": judged, "ai_denied": denied_by_ai, "human_decided": len(people), "human_rejected": rejected},
+        }
 
     def _agent_database(self, run_id: str) -> Path | None:
         found = sorted((self.runs_dir / run_id / "agent" / "runs").glob("*/tasks.sqlite3"))
@@ -511,6 +607,7 @@ class LocalOrchestrator:
         finished = _now()
         termination = {"reason": "step_limit"} if (result or {}).get("status") == "step_limit" else {}
         final = {**(result or {}), "run_id": run_id, "status": status, "termination": termination, "finished_at": finished}
+        final.setdefault("roe", self._roe_result(root))
         # Findings the agent reported become a reviewable assessment; a Run that already carries one keeps it.
         if not isinstance(final.get("assessment"), dict):
             assessment, agent_events = build_assessment((result or {}).get("findings") or [], events)
@@ -527,7 +624,11 @@ class LocalOrchestrator:
                     "reviewed_by": "ai-auto",
                 }
                 final["agent_events"] = agent_events
+        # An assessment Run reached its goal when the agent reported a finding it could back with evidence.
+        if (final.get("assessment") or {}).get("findings") and not isinstance(final.get("goal"), dict):
+            final["goal"] = {"success": True, "achieved_step": len(final.get("actions") or [])}
         self._write(root / "result.json", final)
+        self._review_weaknesses(run_id, final.get("assessment"), job.get("review"))
         self._write(root / "status.json", {"run_id": run_id, "started_at": job["started_at"], "updated_at": finished, "state": status, "execution": {"status": status}, "agent": {"current_step": len((result or {}).get("actions", [])), "max_steps": (result or {}).get("max_steps")}, "termination": termination})
 
     def active_job_ids(self) -> list[str]:
