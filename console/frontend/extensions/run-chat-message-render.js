@@ -18,11 +18,19 @@
       const isUser = event.role === "user";
       const agentName = event.role === "planner" ? "Auto" : event.agent_group || "Agent";
       summary.textContent = `${isUser ? "You" : agentName} · ${time}`;
-      if (isUser) item.classList.add("ml-auto");
-      const message = document.createElement("p");
-      message.className = isUser
-        ? "ml-5 mt-1.5 max-w-3xl whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-primary px-3.5 py-2.5 text-sm text-primary-foreground"
-        : "ml-5 mt-1.5 max-w-3xl whitespace-pre-wrap break-words rounded-2xl border border-border bg-muted px-3.5 py-2.5 text-sm text-foreground";
+      item.classList.add(
+        "group", "flex", "w-full", "max-w-[92%]", "flex-col", "gap-2",
+        ...(isUser ? ["is-user", "ml-auto", "justify-end"] : ["is-assistant"]),
+      );
+      const message = document.createElement("div");
+      // Match the existing chat Message and MessageContent components in the main app bundle.
+      message.className = [
+        "flex", "w-fit", "min-w-0", "max-w-full", "flex-col", "gap-2", "overflow-hidden", "text-sm",
+        "group-[.is-user]:ml-auto", "group-[.is-user]:rounded-lg", "group-[.is-user]:rounded-br-md",
+        "group-[.is-user]:bg-primary", "group-[.is-user]:px-3.5", "group-[.is-user]:py-2.5",
+        "group-[.is-user]:text-primary-foreground", "group-[.is-assistant]:text-foreground",
+        "whitespace-pre-wrap", "break-words",
+      ].join(" ");
       message.textContent = event.content;
       item.appendChild(message);
       payload.hidden = true;
