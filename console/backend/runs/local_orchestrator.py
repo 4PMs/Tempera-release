@@ -327,7 +327,29 @@ class LocalOrchestrator:
         self._sync_approvals(root, databases[-1], events, intents)
         self._publish_topology(root, rows, intents)
         events_path.write_text("".join(json.dumps(event, ensure_ascii=False) + "\n" for event in events), encoding="utf-8")
+        self._sync_agent_groups(root, events)
         (root / "agents" / "penetration-testing").mkdir(parents=True, exist_ok=True)
+
+    def _sync_agent_groups(self, root: Path, events: list[dict]) -> None:
+        names = {
+            "auto": "Auto",
+            "penetration-testing": "Penetration Testing",
+            "report-writer": "Report writer",
+            "vulnerability-best": "Vulnerability Best",
+        }
+        groups = []
+        seen = set()
+        for event in events:
+            group_id = event.get("agent_group")
+            if not group_id or group_id in seen:
+                continue
+            seen.add(group_id)
+            group_events = [item for item in events if item.get("agent_group") == group_id]
+            finished = any(item.get("event") == "session_finished" for item in group_events)
+            groups.append({"id": group_id, "name": names.get(group_id, group_id),
+                           "status": "completed" if finished else "running",
+                           "event_count": len(group_events)})
+        self._write(root / "agents.json", {"run_id": root.name, "agents": groups})
 
     @staticmethod
     def _pending_rows(database: Path) -> list[dict]:
