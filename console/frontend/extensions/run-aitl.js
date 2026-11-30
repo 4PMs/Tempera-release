@@ -83,8 +83,8 @@
     button.setAttribute("aria-pressed", String(!!state.aitl));
     button.disabled = state.busy || !!state.ended;
     button.title = state.error
-      || (state.aitl ? "AI가 승인을 먼저 판정합니다. ROE를 어길 수 있거나 불확실한 행동만 사람에게 옵니다." : "모든 승인을 사람이 직접 판정합니다.");
-    button.innerHTML = `<i class="tp-aitl-dot"></i>AITL<span class="tp-aitl-state">${state.error ? "오류" : state.aitl ? "켜짐" : "꺼짐"}</span>`;
+      || (state.aitl ? "자동 승인 켜짐: AI가 먼저 판정하고, ROE를 어길 수 있거나 불확실한 행동만 사람에게 옵니다." : "자동 승인 꺼짐: 모든 승인을 사람이 직접 판정합니다.");
+    button.innerHTML = `<i class="tp-aitl-dot"></i>자동 승인<span class="tp-aitl-state">${state.error ? "오류" : state.aitl ? "켜짐" : "꺼짐"}</span>`;
   };
 
   const route = () => {

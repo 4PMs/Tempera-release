@@ -7,6 +7,7 @@ import ipaddress
 import json
 import os
 import re
+import shutil
 import socket
 import sqlite3
 import subprocess
@@ -81,6 +82,31 @@ class LocalOrchestrator:
 
     def _close_orphans(self) -> None:
         """Reattach runs whose Console process was restarted, keeping the task graph durable."""
+        # start()/start_draft() create the run directory before validating the
+        # target. If validation fails, only this empty scaffold is left behind;
+        # the run list used to render it as a permanently running Run.
+        if self.runs_dir.is_dir():
+            for root in self.runs_dir.iterdir():
+                if not root.is_dir() or (root / "status.json").exists():
+                    continue
+                files = [path for path in root.rglob("*") if path.is_file()]
+                if not files:
+                    shutil.rmtree(root)
+                    continue
+                if files != [root / "agents.json"]:
+                    continue
+                try:
+                    scaffold = json.loads(files[0].read_text(encoding="utf-8"))
+                except (OSError, ValueError, IndexError):
+                    continue
+                if not isinstance(scaffold, dict):
+                    continue
+                agents = scaffold.get("agents")
+                if (scaffold.get("run_id") == root.name and isinstance(agents, list)
+                        and agents and all(agent.get("status") == "ready" and agent.get("event_count") == 0
+                                           for agent in agents if isinstance(agent, dict))
+                        and all(isinstance(agent, dict) for agent in agents)):
+                    shutil.rmtree(root)
         for status_path in self.runs_dir.glob("*/status.json") if self.runs_dir.is_dir() else ():
             try:
                 value = json.loads(status_path.read_text(encoding="utf-8"))
@@ -109,6 +135,24 @@ class LocalOrchestrator:
 
     def _write(self, path: Path, value: object) -> None:
         path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    def _record_creation_failure(self, root: Path, error: Exception) -> None:
+        status_path = root / "status.json"
+        if not status_path.is_file():
+            shutil.rmtree(root, ignore_errors=True)
+            return
+        try:
+            status = json.loads(status_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            status = {"run_id": root.name}
+        now = _now()
+        failure = {"reason": "startup_failed", "error": str(error)[:1000]}
+        self._write(status_path, {**status, "state": "failed", "updated_at": now,
+                                  "execution": {"status": "failed"}, "termination": failure})
+        result_path = root / "result.json"
+        if not result_path.exists():
+            self._write(result_path, {"run_id": root.name, "status": "failed", "termination": failure,
+                                      "finished_at": now})
 
     def _secret_path(self, root: Path) -> Path:
         return root / "provider.key.enc"
@@ -160,6 +204,13 @@ class LocalOrchestrator:
         """Everything start() and start_draft() share: the agent config, written to disk, and the raw provider key
         (never written to disk itself; the caller decides when to save or use it)."""
         started = _now()
+        target = request.get("target_url") or request.get("target") or request.get("upstream")
+        if not target:
+            raise ValueError("target_url is required for local execution")
+        parsed = urlsplit(target)
+        if parsed.hostname in {"localhost", "127.0.0.1"}:
+            target = target.replace(f"://{parsed.hostname}", "://host.docker.internal", 1)
+
         agents_root = root / "agents"
         # Auto is the planner. Worker/report groups are created only when
         # the actual result requires them, as in ARTEX.
@@ -171,12 +222,6 @@ class LocalOrchestrator:
             "agents": [{"id": agent_id, "name": name, "status": "ready", "event_count": 0}
                        for agent_id, name in agent_groups],
         })
-        target = request.get("target_url") or request.get("target") or request.get("upstream")
-        if not target:
-            raise ValueError("target_url is required for local execution")
-        parsed = urlsplit(target)
-        if parsed.hostname in {"localhost", "127.0.0.1"}:
-            target = target.replace(f"://{parsed.hostname}", "://host.docker.internal", 1)
         planner = {"mode": "state_based"}
         if provider_key := request.get("provider_api_key"):
             provider = request.get("provider") or "openai"
@@ -268,7 +313,11 @@ class LocalOrchestrator:
         run_id = uuid.uuid4().hex
         root = self.runs_dir / run_id
         root.mkdir(parents=True, exist_ok=False)
-        saved, provider_key = self._build_config(root, request)
+        try:
+            saved, provider_key = self._build_config(root, request)
+        except Exception:
+            shutil.rmtree(root, ignore_errors=True)
+            raise
         config, target, started = saved.pop("_config"), saved.pop("_target"), saved.pop("_started")
         self._write(root / "config.json", saved)
         self._write(root / "agent-config.json", config)
@@ -279,8 +328,12 @@ class LocalOrchestrator:
         ]
         (root / "agent" / "events.jsonl").parent.mkdir(parents=True, exist_ok=True)
         (root / "agent" / "events.jsonl").write_text("".join(json.dumps(event, ensure_ascii=False) + "\n" for event in initial_events), encoding="utf-8")
-        self._save_provider_key(root, provider_key)
-        self._launch(run_id, root, started_at=started, idempotency_key=idempotency_key, provider_key=provider_key)
+        try:
+            self._save_provider_key(root, provider_key)
+            self._launch(run_id, root, started_at=started, idempotency_key=idempotency_key, provider_key=provider_key)
+        except Exception as exc:
+            self._record_creation_failure(root, exc)
+            raise
         return {"job_id": run_id, "run_id": run_id, "status": "running", "execution_mode": self.mode, "idempotency_key": idempotency_key}
 
     def start_draft(self, request: dict) -> dict:
@@ -289,12 +342,20 @@ class LocalOrchestrator:
         run_id = uuid.uuid4().hex
         root = self.runs_dir / run_id
         root.mkdir(parents=True, exist_ok=False)
-        saved, provider_key = self._build_config(root, request)
+        try:
+            saved, provider_key = self._build_config(root, request)
+        except Exception:
+            shutil.rmtree(root, ignore_errors=True)
+            raise
         config, _target, started = saved.pop("_config"), saved.pop("_target"), saved.pop("_started")
         self._write(root / "config.json", saved)
         self._write(root / "agent-config.json", config)
         self._write(root / "status.json", {"run_id": run_id, "started_at": started, "updated_at": started, "state": "draft", "execution": {"status": "draft"}, "agent": {"current_step": 0, "max_steps": None if config["runtime"].get("unbounded_steps") else config["runtime"]["max_steps"]}})
-        self._save_provider_key(root, provider_key)
+        try:
+            self._save_provider_key(root, provider_key)
+        except Exception as exc:
+            self._record_creation_failure(root, exc)
+            raise
         return {"job_id": run_id, "run_id": run_id, "status": "draft", "execution_mode": self.mode}
 
     def add_prompt(self, run_id: str, content: str) -> dict:
@@ -709,8 +770,11 @@ class LocalOrchestrator:
         status = (json.loads((root / "status.json").read_text(encoding="utf-8")).get("state")
                   if (root / "status.json").is_file() else None)
         first = waiting[0] if waiting else None
+        # The live page matches the waiting action to its "approval_requested" event by `action.approval_id`; without it
+        # the page cannot tell they are the same request and leaves the 승인/거부 buttons disabled.
         return {"supported": True, "status": status, "paused": False,
-                "pending": {"step": first["id"], "approval_id": f"ap-{first['id']}", "count": len(waiting)} if first else None,
+                "pending": {"step": first["id"], "approval_id": f"ap-{first['id']}", "count": len(waiting),
+                            "action": {"approval_id": f"ap-{first['id']}"}} if first else None,
                 "aitl": self.aitl_enabled(run_id)}
 
     def aitl_enabled(self, run_id: str) -> bool:

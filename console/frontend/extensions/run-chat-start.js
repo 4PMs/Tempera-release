@@ -126,11 +126,13 @@
   };
 
   let modelPending = "";
+  const startedRuns = new Set();
+  let modelTimer = null;
   const attachModelPicker = async () => {
     const runId = runIdFromPath();
     const existing = document.getElementById(MODEL_ID);
     if (!runId) { existing?.remove(); return; }
-    if (existing?.dataset.runId === runId || modelPending === runId) return;
+    if (startedRuns.has(runId) || existing?.dataset.runId === runId || modelPending === runId) return;
     existing?.remove();
     const textarea = document.querySelector("textarea");
     const box = textarea?.closest("div.rounded-lg, div.rounded-xl") || textarea?.parentElement;
@@ -138,7 +140,8 @@
     modelPending = runId;
     try {
       const [run, providers] = await Promise.all([api(`/api/runs/${runId}/summary`), api("/api/llm-providers")]);
-      if (run.status !== "draft" || runIdFromPath() !== runId || document.getElementById(MODEL_ID)) return;
+      if (run.status !== "draft") { startedRuns.add(runId); return; }
+      if (runIdFromPath() !== runId || document.getElementById(MODEL_ID)) return;
       const choices = (Array.isArray(providers) ? providers : []).filter((item) => item.has_key);
       if (!choices.length) return;
       const wrap = document.createElement("div");
@@ -173,6 +176,17 @@
       wrap.append(label, select);
       // Sit just above the composer card (box), as a sibling of it.
       box.parentElement.insertBefore(wrap, box);
+      // Once the first instruction starts the agent the model is fixed: take the picker away.
+      clearInterval(modelTimer);
+      modelTimer = setInterval(async () => {
+        try {
+          const latest = await api(`/api/runs/${runId}/summary`);
+          if (latest.status === "draft" && runIdFromPath() === runId) return;
+          if (latest.status !== "draft") startedRuns.add(runId);
+        } catch { return; }
+        clearInterval(modelTimer);
+        document.getElementById(MODEL_ID)?.remove();
+      }, 1500);
     } catch {
       // The picker is optional; the composer still works without it.
     } finally {
