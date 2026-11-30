@@ -61,8 +61,9 @@
     const x = (index) => padding + index * ((width - padding * 2) / Math.max(points.length - 1, 1));
     const y = (value) => height - padding - (value / max) * (height - padding * 2);
     const line = points.map((point, index) => `${x(index)},${y(point.value)}`).join(" ");
-    const dots = points.map((point, index) => `<circle cx="${x(index)}" cy="${y(point.value)}" r="2.3" fill="#64748b"><title>${point.day} · ${point.value}${kind === "reach" ? "%" : ""}</title></circle>`).join("");
-    chart.innerHTML = `<svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" width="100%" height="48" role="img" aria-label="KPI trend"><polyline points="${line}" fill="none" stroke="#64748b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>${dots}</svg>`;
+    const gradientId = `kpi-gradient-${kind}`;
+    const area = `${padding},${height - padding} ${line} ${x(points.length - 1)},${height - padding}`;
+    chart.innerHTML = `<svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" width="100%" height="48" role="img" aria-label="KPI trend"><defs><linearGradient id="${gradientId}" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stop-color="#64748b" stop-opacity=".4"/><stop offset="95%" stop-color="#64748b" stop-opacity="0"/></linearGradient></defs><polygon points="${area}" fill="url(#${gradientId})"/><polyline points="${line}" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   }
 
   async function render() {

@@ -75,11 +75,9 @@
     const x = (index) => padding + index * ((width - padding * 2) / Math.max(points.length - 1, 1));
     const y = (value) => height - padding - (value / max) * (height - padding * 2);
     const polyline = points.map(({ tokens }, index) => `${x(index)},${y(tokens)}`).join(" ");
-    const circles = points.map(({ tokens, time }, index) => {
-      const label = new Date(time).toLocaleString(undefined, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
-      return `<circle cx="${x(index)}" cy="${y(tokens)}" r="2.5" fill="#7c3aed"><title>${label} · ${tokens.toLocaleString()} tokens</title></circle>`;
-    }).join("");
-    chart.innerHTML = `<svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" width="100%" height="48" role="img" aria-label="Token usage trend by run"><polyline points="${polyline}" fill="none" stroke="#7c3aed" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>${circles}</svg>`;
+    const gradientId = "token-trend-gradient";
+    const area = `${padding},${height - padding} ${polyline} ${x(points.length - 1)},${height - padding}`;
+    chart.innerHTML = `<svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" width="100%" height="48" role="img" aria-label="Token usage trend by run"><defs><linearGradient id="${gradientId}" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stop-color="#7c3aed" stop-opacity=".4"/><stop offset="95%" stop-color="#7c3aed" stop-opacity="0"/></linearGradient></defs><polygon points="${area}" fill="url(#${gradientId})"/><polyline points="${polyline}" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
     card.dataset.tokenTrendCard = "rendered";
   }
 
