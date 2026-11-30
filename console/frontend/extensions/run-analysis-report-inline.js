@@ -44,7 +44,7 @@
       panel.className = "min-h-0 overflow-y-auto"; panel.hidden = true; host.appendChild(panel);
     }
   };
-  const tick = () => { const next = route(); if (next !== runId) { runId = next; tab = null; panel = null; active = false; } if (runId) mount(); if (active) void load(); setTimeout(tick, POLL_MS); };
+  const tick = () => { const next = route(); if (next !== runId) { tab?.remove(); panel?.remove(); runId = next; tab = null; panel = null; active = false; } if (runId) mount(); if (active) void load(); setTimeout(tick, POLL_MS); };
   new MutationObserver(mount).observe(document.body, { childList: true, subtree: true });
   window.addEventListener("popstate", tick); tick();
 })();

@@ -228,82 +228,37 @@
     window.dispatchEvent(new PopStateEvent("popstate"));
   };
 
-  const groupState = new Map(); // `${run_id}:${agent}` -> open?
-
-  const agentFolder = (run, agentId, rows, firstOpen) => {
-    const key = `${run.run_id}:${agentId}`;
-    if (!groupState.has(key)) groupState.set(key, firstOpen);
-    let open = groupState.get(key);
-    const wrap = el("div", "min-width:0");
-    const head = el("button", "display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;border:0;border-radius:6px;background:transparent;color:var(--muted-foreground);cursor:pointer;font:inherit;font-size:13px;text-align:left");
-    head.type = "button";
-    const arrow = el("span", "flex:none;display:grid;place-items:center;width:12px;height:16px");
-    arrow.appendChild(chevronIcon(12));
-    const name = el("span", "flex:1 1 0%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", AGENT_LABELS[agentId] || agentId);
-    const num = el("span", "flex:none;font-size:11px", String(rows.length));
-    head.append(arrow, name, num);
-    const body = el("div", "padding-left:20px");
-    const sync = () => {
-      body.style.display = open ? "block" : "none";
-      arrow.firstChild.style.transform = open ? "rotate(90deg)" : "none";
-      head.setAttribute("aria-expanded", String(open));
-    };
-    head.addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      open = !open;
-      groupState.set(key, open);
-      sync();
-    });
-    const MAX = 30;
-    for (const { event, n } of rows.slice(-MAX).reverse()) {
-      const sessionId = event.session_id || agentId;
-      const row = el("button", "display:block;width:100%;text-align:left;padding:5px 8px;border:0;border-radius:6px;background:transparent;color:inherit;cursor:pointer;min-width:0;font:inherit");
-      row.type = "button";
-      row.title = "이 세션 열기";
-      row.addEventListener("mouseenter", () => { row.style.background = "var(--accent)"; });
-      row.addEventListener("mouseleave", () => { row.style.background = "transparent"; });
-      row.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); openSession(run, sessionId); });
-      // What was asked and what came back, not the event type: "GET /ftp/ → 200" with its purpose beneath.
-      const isCall = event.event === "tool_call";
-      const title = (isCall ? event.content : (event.content || event.event)) || (isCall ? "HTTP request" : "Agent event");
-      row.appendChild(el("div", `font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap${isCall ? ";font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px" : ""}`, title));
-      const when = event.timestamp ? EVENT_DATE.format(new Date(event.timestamp)) : "";
-      const purpose = isCall && event.intent && event.intent !== event.content ? event.intent : "";
-      if (purpose) row.appendChild(el("div", "font-size:12px;color:var(--muted-foreground);overflow:hidden;text-overflow:ellipsis;white-space:nowrap", purpose));
-      row.appendChild(el("div", "font-size:11px;color:var(--muted-foreground);white-space:nowrap", [when, `#${n}`].filter(Boolean).join(" ")));
-      body.appendChild(row);
-    }
-    if (rows.length > MAX) {
-      body.appendChild(el("div", "padding:4px 8px;font-size:11px;color:var(--muted-foreground)", `최근 ${MAX}개만 표시 (전체 ${rows.length}개)`));
-    }
-    wrap.append(head, body);
-    sync();
-    return wrap;
+  // An agent is a session you enter, as in ARTEX: one row with its name. The requests it made belong to its
+  // conversation, not to this list, so they are not split out here.
+  const agentRow = (run, agentId, active) => {
+    const row = el("button", "display:flex;align-items:center;gap:8px;width:100%;min-width:0;padding:6px 8px;border:0;border-radius:6px;background:transparent;color:inherit;cursor:pointer;font:inherit;font-size:13px;text-align:left");
+    row.type = "button";
+    row.title = "이 세션 열기";
+    row.addEventListener("mouseenter", () => { row.style.background = "var(--accent)"; });
+    row.addEventListener("mouseleave", () => { row.style.background = "transparent"; });
+    row.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); openSession(run, agentId); });
+    const dot = el("i", `flex:none;width:6px;height:6px;border-radius:50%;background:${active ? "var(--foreground)" : "transparent"};border:1.5px solid ${active ? "var(--foreground)" : "var(--muted-foreground)"}`);
+    row.append(dot, el("span", "flex:1 1 0%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", AGENT_LABELS[agentId] || agentId));
+    return row;
   };
 
   const renderEvents = (panel, events, count, run) => {
     panel.replaceChildren();
-    count.textContent = events.length ? String(events.length) : "";
+    count.textContent = "";
     if (!events.length) {
       panel.appendChild(el("div", "padding:6px 8px;font-size:12px;color:var(--muted-foreground)", "에이전트 기록이 없습니다"));
       return;
     }
-    const groups = new Map();
-    events.forEach((event, index) => {
-      const agentId = event.agent_group || event.worker_role || event.role || "auto";
-      if (!groups.has(agentId)) groups.set(agentId, []);
-      groups.get(agentId).push({ event, n: index + 1 });
-    });
+    const idOf = (event) => event.agent_group || event.worker_role || event.role || "auto";
+    const ids = [...new Set(events.map(idOf))];
     const order = Object.keys(AGENT_LABELS);
-    const ids = [...groups.keys()].sort((a, b) => {
+    ids.sort((a, b) => {
       const ia = order.indexOf(a), ib = order.indexOf(b);
       return (ia < 0 ? order.length : ia) - (ib < 0 ? order.length : ib);
     });
-    // Unfold the agent that acted last so a freshly opened Run shows something useful.
-    const latest = events[events.length - 1];
-    const latestId = latest.agent_group || latest.worker_role || latest.role || "auto";
-    for (const id of ids) panel.appendChild(agentFolder(run, id, groups.get(id), id === latestId));
+    // The marker shows which agent acted last, so a running Run reads as alive without counting anything.
+    const latestId = idOf(events[events.length - 1]);
+    for (const id of ids) panel.appendChild(agentRow(run, id, id === latestId));
   };
 
   const makeFolder = (item, button, run, action) => {

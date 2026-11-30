@@ -543,6 +543,7 @@ class AssessmentPlanner:
                 raise _ToolArgumentsError(message, call, {"arguments": "must be a JSON object"})
             _require_tool_fields(
                 call, args, message, required={"intent_id", "fact_ids", "name", "severity", "summary"},
+                optional=("cwe_id",),
             )
             field_errors = {}
             if type(args["intent_id"]) is not int:
