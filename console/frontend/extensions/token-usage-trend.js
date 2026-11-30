@@ -31,6 +31,25 @@
     });
   }
 
+  function updateCustomerMetric(card, runs) {
+    const tokenRuns = runs.filter((run) => Number.isFinite(Number(run.tokens_total)) && Number(run.tokens_total) > 0);
+    const total = tokenRuns.reduce((sum, run) => sum + Number(run.tokens_total), 0);
+    const average = tokenRuns.length ? Math.round(total / tokenRuns.length) : 0;
+    const metricKey = `${tokenRuns.length}:${average}`;
+    if (card.dataset.tokenMetricKey === metricKey) return;
+    card.dataset.tokenMetricKey = metricKey;
+    const header = card.firstElementChild;
+    const walker = header && document.createTreeWalker(header, NodeFilter.SHOW_TEXT);
+    const labelNode = walker && walker.nextNode();
+    if (labelNode) labelNode.nodeValue = "\ud3c9\uade0 \ud1a0\ud070/Run";
+    const valueNode = card.querySelector(".text-3xl");
+    if (valueNode) valueNode.textContent = average.toLocaleString();
+    const unitNode = valueNode?.parentElement?.querySelector(".text-xs");
+    if (unitNode) unitNode.textContent = "\ud1a0\ud070";
+    const footer = [...card.querySelectorAll("span")].find((node) => String(node.className || "").includes("mt-auto"));
+    if (footer) footer.textContent = tokenRuns.length ? `\uae30\uac04 \ub0b4 ${tokenRuns.length}\uac1c Run \ud3c9\uade0` : "\uc0ac\uc6a9\ud55c \ud1a0\ud070\uc774 \uc5c6\uc2b5\ub2c8\ub2e4";
+  }
+
   function renderChart(card, runs) {
     const chart = findChart(card);
     if (!chart) return;
@@ -69,7 +88,11 @@
     const card = findTokenCard();
     if (!card) return;
     rendering = true;
-    try { renderChart(card, await getRuns()); } finally { rendering = false; }
+    try {
+      const runs = await getRuns();
+      updateCustomerMetric(card, runs);
+      renderChart(card, runs);
+    } finally { rendering = false; }
   }
 
   render();
