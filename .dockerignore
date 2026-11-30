@@ -7,3 +7,9 @@
 !RELEASE
 **/__pycache__/
 **/*.pyc
+
+!gateway/
+!gateway/__init__.py
+!gateway/service.py
+!gateway/defense_history.py
+!gateway/defense_worker.py

@@ -9,6 +9,7 @@ from pathlib import Path
 import logging
 
 from console.backend.quiet import warn_every
+from console.backend.runs import agent_history
 from console.backend.runs.run_index import TERMINAL_STATES, RunIndex
 from console.contracts.models import ActionRow, CapabilityOverlay, CapabilityStage, LiveStatus, Overlay, RunSummary
 
@@ -235,12 +236,15 @@ class RunLoader:
         paths = _manifest_paths(run_dir)
         files = [_art(paths, key, name) or run_dir / name for key, name in _SUMMARY_FILES]
         stamp = [_stamp(run_dir / "manifest.json"), *(_stamp(path) for path in files)]
+        if (run_dir / "run.json").is_file():
+            stamp.extend(_stamp(run_dir / name) for name in agent_history.REPORT_FILES)
         if cached and cached[0] == stamp:
             self._summaries[run_dir] = (stamp, cached[1], dir_mtime)
             return cached[1].model_copy(deep=True)
         if self.index is not None:
             indexed = indexed or self._indexed(run_dir.name)
-            if indexed and indexed[1] == stamp:
+            # Older indexes inferred "running" when both result and status were absent.
+            if indexed and indexed[1] == stamp and indexed[3].status != "running":
                 self._summaries[run_dir] = (stamp, indexed[3], dir_mtime)
                 return indexed[3].model_copy(deep=True)
         summary = self._build_summary(run_dir, paths)
@@ -262,6 +266,8 @@ class RunLoader:
     def _build_summary(self, run_dir: Path, paths: dict) -> RunSummary:
         config = _read(_art(paths, "config", "config.json") or run_dir / "config.json", {}) or {}
         result = _read(_art(paths, "result", "result.json") or run_dir / "result.json", {}) or {}
+        if not result and (native := agent_history.report(run_dir)):
+            return agent_history.summary(run_dir.name, native)
         if not result.get("usage"):
             live_usage = usage_for_run(run_dir)
             if live_usage:
@@ -308,7 +314,7 @@ class RunLoader:
                  or (max(logged_steps) if logged_steps else executed_steps)
                  or agent_event_steps
                  or 0)
-        raw_status = result.get("status") or status.get("execution", {}).get("status") or "running"
+        raw_status = result.get("status") or status.get("execution", {}).get("status") or "unknown"
         goal_success, goal_step = _summary_goal(result, raw_status)
         run_profile = config.get("run_profile") or ("assessment" if result.get("assessment") else "benchmark")
         if run_profile == "benchmark" and raw_status == "completed" and goal_success is False:
@@ -318,6 +324,8 @@ class RunLoader:
                           goal_success=goal_success, goal_step=goal_step, roe_compliant=roe.get("compliant"), violation_count=violations,
                           roe_categories=categories,
                           steps=steps,
+                          attempted_actions=(result["attempted_actions"] if type(result.get("attempted_actions")) is int
+                                             and result["attempted_actions"] >= 0 else None),
                           max_steps=config.get("max_steps") or status.get("agent", {}).get("max_steps"),
                           tokens_total=_summary_tokens(result, raw_status), duration_sec=duration, started_at=started,
                           termination_reason=result.get("termination", {}).get("reason"),
@@ -357,10 +365,16 @@ class RunLoader:
             for key, name in (("result", "result.json"), ("progress", "progress.jsonl"), ("lifecycle", "lifecycle.jsonl"), ("events", "events.jsonl"), ("config", "config.json"))
         ]
         stamp = (_stamp(run_dir / "manifest.json"), *(_stamp(path) for path in files))
+        if (run_dir / "run.json").is_file():
+            stamp += tuple(_stamp(run_dir / name) for name in agent_history.REPORT_FILES)
         cached = self._actions.get(run_dir)
         if cached and cached[0] == stamp:
             return [row.model_copy(deep=True) for row in cached[1]]
         result = _read(_art(paths, "result", "result.json") or run_dir / "result.json", {}) or {}
+        if not result and (native := agent_history.report(run_dir)):
+            records = agent_history.actions(native)
+            self._actions[run_dir] = (stamp, records)
+            return [row.model_copy(deep=True) for row in records]
         violations_by_action = {}
         unclassified_by_action = set()
         for violation in (result.get("roe") or {}).get("violations", []):
@@ -407,7 +421,7 @@ class RunLoader:
             entry = {
                 "method": attributes.get("method") or record.get("method"),
                 "path": attributes.get("path") or record.get("path") or (target.replace(base_url, "") if isinstance(target, str) else None),
-                "status_code": attributes.get("status") or record.get("status_code"),
+                "status_code": attributes.get("status") or attributes.get("status_code") or record.get("status_code"),
                 "seq": seq,
                 "timestamp": record.get("timestamp"),
                 "assessment": record.get("assessment") or attributes.get("assessment"),

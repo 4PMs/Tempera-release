@@ -48,7 +48,10 @@ class RunIndex:
         if row is None:
             return None
         try:
-            return row[0], json.loads(row[1]), bool(row[2]), RunSummary.model_validate_json(row[3])
+            summary = RunSummary.model_validate_json(row[3])
+            if "attempted_actions" not in summary.model_fields_set:
+                return None
+            return row[0], json.loads(row[1]), bool(row[2]), summary
         except ValueError:  # a row written by an older schema: rebuild it
             return None
 

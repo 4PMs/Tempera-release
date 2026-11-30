@@ -9,7 +9,10 @@ from pathlib import Path
 
 from fastapi import HTTPException
 
+from console.backend.runs import agent_history
+
 RUN_ID = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,159}")
+AGENT_SOURCE_DIRS = {"tempera_agent", "tempera_recon"}
 
 
 def file_path(root, name):
@@ -48,47 +51,129 @@ def check_native(root, manifest, snapshot, paths):
     return {**manifest, "integrity_status": "verified"}
 
 
-def copy_tree(source, target):
-    files = {}
-    if not source.exists():
-        return files
-    if source.is_symlink() or not source.is_dir():
-        raise ValueError("invalid export directory")
+def run_folders(root):
+    if root.is_dir() and not root.is_symlink():
+        yield from (p for p in root.iterdir() if RUN_ID.fullmatch(p.name) and not p.is_symlink() and p.is_dir())
+
+
+def ready_agent_export(folder):
+    value = agent_history.report(folder)
+    if value is None:
+        return False
+    return value["source"].startswith("scenario") or value["source"] in agent_history.published_files(folder)
+
+
+def agent_run_ids(legacy, native):
+    names = {p.name for p in run_folders(legacy) if p.name not in AGENT_SOURCE_DIRS}
+    names.update(p.name for p in run_folders(native) if ready_agent_export(p))
+    return names
+
+
+def gateway_run_ids(root):
+    for folder in run_folders(root):
+        if folder.name == "exports":
+            # Older exports may themselves have the run ID "exports".
+            legacy_run = (folder / "manifest.json").is_file()
+            yield from (p.name for p in run_folders(folder) if not legacy_run or (p / "manifest.json").is_file())
+            if legacy_run:
+                yield folder.name
+        else:
+            yield folder.name
+
+
+def gateway_source(root, run_id):
+    group = root / "exports"
+    if group.is_symlink():
+        return root / run_id
+    nested = group / run_id
+    legacy_run = (group / "manifest.json").is_file()
+    if nested.is_symlink() or (nested.is_dir() and (not legacy_run or (nested / "manifest.json").is_file())):
+        return nested
+    if run_id == "exports" and not legacy_run:
+        return nested
+    return root / run_id
+
+
+def export_paths(source):
     def fail(error):
         raise error
     for directory, dirs, names in os.walk(source, onerror=fail):
         if any((Path(directory) / d).is_symlink() for d in dirs):
             raise ValueError("linked directory")
         for name in names:
-            src = Path(directory) / name
-            relative = src.relative_to(source).as_posix()
-            dest = file_path(target, relative)
-            if src.is_symlink() or not src.is_file():
-                raise ValueError("invalid export file")
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            before = src.stat()
-            with src.open("rb") as reader, dest.open("xb") as writer:
-                shutil.copyfileobj(reader, writer, 65536)
-            if before.st_mtime_ns != src.stat().st_mtime_ns or dest.stat().st_size != before.st_size:
-                raise ValueError("source changed during import")
-            files[relative] = {"sha256": sha(dest), "bytes": before.st_size}
+            yield (Path(directory) / name).relative_to(source).as_posix()
+
+
+def legacy_manifest_paths(source, target):
+    # Snapshot the original manifest before using its entries to select files from this shared folder.
+    if (source / "manifest.json").stat().st_size > 4 * 1024 * 1024:
+        raise ValueError("invalid Gateway manifest size")
+    yield "manifest.json"
+    manifest = json.loads((target / "manifest.json").read_bytes())
+    if not isinstance(manifest, dict) or not isinstance(manifest.get("files"), list):
+        raise ValueError("invalid Gateway manifest")
+    for entry in manifest["files"]:
+        if not isinstance(entry, dict):
+            raise ValueError("invalid Gateway manifest entry")
+        yield entry.get("path")
+
+
+def copy_tree(source, target, *, manifest_only=False):
+    files = {}
+    if source.is_symlink():
+        raise ValueError("linked export directory")
+    if not source.exists():
+        return files
+    if not source.is_dir():
+        raise ValueError("invalid export directory")
+    paths = legacy_manifest_paths(source, target) if manifest_only else export_paths(source)
+    for relative in paths:
+        src = file_path(source, relative)
+        dest = file_path(target, relative)
+        if relative in files or src.resolve() != src.absolute() or not src.is_file():
+            raise ValueError("invalid export file")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        before = src.stat()
+        with src.open("rb") as reader, dest.open("xb") as writer:
+            shutil.copyfileobj(reader, writer, 65536)
+        if before.st_mtime_ns != src.stat().st_mtime_ns or dest.stat().st_size != before.st_size:
+            raise ValueError("source changed during import")
+        files[relative] = {"sha256": sha(dest), "bytes": before.st_size}
     return files
 
 
-def import_run(run_id, agent, gateway, archives):
+def import_run(run_id, agent, gateway, archives, native=None):
     if not RUN_ID.fullmatch(run_id):
         raise HTTPException(422, "잘못된 실행 ID")
     final = archives / run_id
     if final.exists():
         raise HTTPException(409, "이미 보관된 실행입니다.")
+    legacy = agent / run_id
+    use_legacy = run_id not in AGENT_SOURCE_DIRS and legacy.exists()
+    local = native / run_id if native is not None else None
+    use_native = local is not None and not native.is_symlink() and not local.is_symlink() and local.is_dir()
+    if use_legacy and use_native:
+        raise HTTPException(409, "두 Agent 기록 폴더에 같은 실행 ID가 있습니다.")
     with tempfile.TemporaryDirectory(dir=archives, prefix=".import-") as temp:
         stage = Path(temp) / "snapshot"
         stage.mkdir()
         try:
-            agent_files = copy_tree(agent / run_id, stage)
+            agent_files = {}
+            if use_native:
+                if not ready_agent_export(local):
+                    raise HTTPException(409, "완료된 Agent 보고서를 기다리고 있습니다.")
+                agent_files = copy_tree(local, stage)
+                refs = agent_history.published_files(stage)
+                if (not ready_agent_export(stage)
+                        or any(agent_files[name]["sha256"] != digest for name, digest in refs.items() if name in agent_files)
+                        or sha(local / "run.json") != agent_files["run.json"]["sha256"]):
+                    raise ValueError("Agent report changed during import")
+            elif use_legacy:
+                agent_files = copy_tree(legacy, stage)
             if any(p.partition("/")[0] in {"gateway-export", ".inventory.json"} for p in agent_files):
                 raise ValueError("reserved artifact path")
-            gw_files = copy_tree(gateway / run_id, stage / "gateway-export")
+            source = gateway_source(gateway, run_id)
+            gw_files = copy_tree(source, stage / "gateway-export", manifest_only=source == gateway / "exports")
             if not agent_files and not gw_files:
                 raise HTTPException(404, "내보낸 자료가 없습니다.")
             inventory = {"agent": agent_files, "gateway": gw_files}
