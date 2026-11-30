@@ -712,7 +712,8 @@ def findings_for(name: str, since: datetime | None = None, until: datetime | Non
                 if isinstance(finding, dict) and finding.get("cwe_id"):
                     key = finding["cwe_id"]
                     cwes[key] = {"id": key, "name": finding.get("title")}
-            selected.append({**item, "finding_cwes": list(cwes.values())})
+            selected.append({**item, "finding_cwes": list(cwes.values()),
+                             "weakness_reviews": store.weakness_reviews(item["run_id"])})
     return {"environment":name, "patches":[], "patch_id":None, **findings.derive(selected, {}, None)}
 
 
