@@ -2,18 +2,23 @@
 (() => {
   "use strict";
   const POLL_MS = 1200;
-  let runId = null, actions = [], weaknesses = [], extra = null;
+  let runId = null, actions = [], weaknesses = [], events = [], extra = null;
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const route = () => { const m = /^\/analysis\/([^/]+)\/flow\/?$/.exec(location.pathname); return m ? decodeURIComponent(m[1]) : null; };
   const selectedSeq = () => { const button = document.querySelector('section[aria-label="Run 분석"] button[aria-pressed="true"]'); const m = button?.textContent?.match(/#\s*(\d+)/); return m ? Number(m[1]) : null; };
   const mount = () => {
     const aside = document.querySelector('section[aria-label="Run 분석"] aside');
     if (!aside || !extra) return;
-    const seq = selectedSeq();
-    const action = actions.find((row) => Number(row.seq) === seq);
+    const displayedSeq = selectedSeq();
+    const action = actions.find((row) => Number(row.seq) === displayedSeq || Number(row.seq) === displayedSeq - 1);
     if (!action) { extra.hidden = true; return; }
-    const linked = weaknesses.find((item) => Number(item.step) === seq && ["confirmed", "candidate"].includes(item.state));
+    const storedSeq = Number(action.seq);
+    const event = events.find((item) => Number(item.action?.seq) === storedSeq || item.action?.action_key === action.raw_action?.action_key);
+    const linked = weaknesses.find((item) => Number(item.step) === storedSeq && ["confirmed", "candidate"].includes(item.state));
     const facts = [
+      event?.intent ? ["작업 목적", event.intent] : null,
+      event?.agent_group || event?.role ? ["실행 Agent", [event.agent_group, event.role].filter(Boolean).join(" · ")] : null,
+      event?.content ? ["실행 결과", event.content] : null,
       action.thought ? ["에이전트 판단", action.thought] : null,
       action.reason ? ["판정 근거", action.reason] : null,
       action.technique ? ["ATT&CK", `${action.technique.id || ""}${action.technique.name ? ` · ${action.technique.name}` : ""}`] : null,
@@ -21,6 +26,7 @@
       linked ? ["연결된 취약점", `${linked.id || ""}${linked.name ? ` · ${linked.name}` : ""}`] : null,
       linked?.description ? ["취약점 설명", linked.description] : null,
       linked?.recommendation ? ["권고", linked.recommendation] : null,
+      action.raw_action ? ["도구 입력", JSON.stringify(action.raw_action, null, 2)] : null,
     ].filter(Boolean);
     if (!facts.length) { extra.hidden = true; return; }
     extra.hidden = false;
@@ -29,11 +35,16 @@
   const load = async () => {
     const next = route();
     if (!next) { extra?.remove(); extra = null; runId = null; return; }
-    if (next !== runId) { runId = next; actions = []; weaknesses = []; }
+    if (next !== runId) { runId = next; actions = []; weaknesses = []; events = []; }
     try {
-      const [a, w] = await Promise.all([fetch(`/api/runs/${encodeURIComponent(runId)}/actions`, { cache: "no-store" }), fetch(`/api/runs/${encodeURIComponent(runId)}/weaknesses`, { cache: "no-store" })]);
+      const [a, w, e] = await Promise.all([
+        fetch(`/api/runs/${encodeURIComponent(runId)}/actions`, { cache: "no-store" }),
+        fetch(`/api/runs/${encodeURIComponent(runId)}/weaknesses`, { cache: "no-store" }),
+        fetch(`/api/runs/${encodeURIComponent(runId)}/agent-events`, { cache: "no-store" }),
+      ]);
       if (a.ok) actions = await a.json();
       if (w.ok) { const body = await w.json(); weaknesses = Array.isArray(body) ? body : (body.weaknesses || []); }
+      if (e.ok) { const body = await e.json(); events = Array.isArray(body) ? body : (body.records || []).map((item) => item.record).filter(Boolean); }
     } catch { /* retain the last known details */ }
     const aside = document.querySelector('section[aria-label="Run 분석"] aside');
     if (aside && !extra?.isConnected) { extra = document.createElement("section"); extra.dataset.actionDetails = "true"; aside.appendChild(extra); }
