@@ -195,8 +195,23 @@ def descriptor(row):
 
 
 @app.get("/api/environments")
-def environments():
-    return [descriptor(row) for row in store.list_environments()]
+def environments(request: Request):
+    result = []
+    for row in store.list_environments():
+        item = descriptor(row)
+        # Keep the list view honest: the registered URL is localhost from the
+        # user's perspective, but the Console container probes it through the
+        # Docker host gateway just like the runner does.
+        probe = test_environment_connection(
+            ConnectionTestRequest(base_url=row["base_url"]), request
+        )
+        item.update(
+            status="connected" if probe["reachable"] else "offline",
+            status_kind="connectivity",
+            status_reason=probe["reason"],
+        )
+        result.append(item)
+    return result
 
 
 def address(value, bare=False):
