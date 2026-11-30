@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
+import ipaddress
 import json
 import os
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -13,6 +16,8 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
+
+from cryptography.fernet import Fernet, InvalidToken
 
 from console.backend.runs.agent_findings import build_assessment
 from console.backend.runs.aitl_review import review_assessment
@@ -66,11 +71,13 @@ class LocalOrchestrator:
         self._lock = threading.RLock()
         # Set by the app: stores an AI decision on one reported weakness of a Run (run_id, cwe_id, status, note).
         self.record_weakness_review = None
+        # Set by the app: files the hosts and paths a Run reaches under its environment (environment, assets, links).
+        self.record_environment_assets = None
+        self._published_assets: dict[str, dict[str, object]] = {}
         self._close_orphans()
 
     def _close_orphans(self) -> None:
-        """A Run still marked running when this process starts has no process any more (the agent is our child and died
-        with the last one), so it is closed as interrupted instead of sitting in the running list forever."""
+        """Reattach runs whose Console process was restarted, keeping the task graph durable."""
         for status_path in self.runs_dir.glob("*/status.json") if self.runs_dir.is_dir() else ():
             try:
                 value = json.loads(status_path.read_text(encoding="utf-8"))
@@ -78,15 +85,73 @@ class LocalOrchestrator:
                 continue
             if not isinstance(value, dict) or value.get("state") not in {"running", "queued"}:
                 continue
+            run_id = status_path.parent.name
+            root = status_path.parent
+            config_path = root / "agent-config.json"
+            task_dirs = sorted((root / "agent" / "runs").glob("*/run.json"))
+            if config_path.is_file() and task_dirs:
+                try:
+                    self._launch(run_id, root, resume_dir=task_dirs[-1].parent,
+                                 started_at=value.get("started_at") or _now(),
+                                 provider_key=self._load_provider_key(root))
+                    continue
+                except (OSError, ValueError, InvalidToken):
+                    pass
             now = _now()
             termination = {"reason": "interrupted"}
             self._write(status_path, {**value, "state": "failed", "updated_at": now, "execution": {"status": "failed"}, "termination": termination})
             result_path = status_path.with_name("result.json")
             if not result_path.exists():
-                self._write(result_path, {"run_id": status_path.parent.name, "status": "failed", "termination": termination, "finished_at": now})
+                self._write(result_path, {"run_id": run_id, "status": "failed", "termination": termination, "finished_at": now})
 
     def _write(self, path: Path, value: object) -> None:
         path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    def _secret_path(self, root: Path) -> Path:
+        return root / "provider.key.enc"
+
+    def _save_provider_key(self, root: Path, provider_key: str | None) -> None:
+        if not provider_key:
+            return
+        key_path = self.keys_dir / "provider.key"
+        if not key_path.is_file():
+            return
+        self._secret_path(root).write_bytes(Fernet(key_path.read_bytes()).encrypt(provider_key.encode()))
+
+    def _load_provider_key(self, root: Path) -> str | None:
+        encrypted = self._secret_path(root)
+        key_path = self.keys_dir / "provider.key"
+        if not encrypted.is_file() or not key_path.is_file():
+            return None
+        return Fernet(key_path.read_bytes()).decrypt(encrypted.read_bytes()).decode()
+
+    def _launch(self, run_id: str, root: Path, *, resume_dir: Path | None = None,
+                started_at: str | None = None, idempotency_key: str | None = None,
+                provider_key: str | None = None) -> None:
+        agent_config = root / "agent-config.json"
+        command = [sys.executable, "-m", "tempera_agent_cli.cli", "run"]
+        if resume_dir is None:
+            command.append(str(agent_config))
+        else:
+            command.extend(["--resume", str(resume_dir)])
+        command.append("--json")
+        env = os.environ.copy()
+        env["PYTHONPATH"] = "/opt/tempera/attacker/tempera_agent" + os.pathsep + env.get("PYTHONPATH", "")
+        if provider_key:
+            config = json.loads(agent_config.read_text(encoding="utf-8"))
+            planner_provider = (config.get("planner") or {}).get("provider")
+            env[{"deepseek": "DEEPSEEK_API_KEY", "openai": "OPENAI_API_KEY"}.get(planner_provider, "OPENAI_API_KEY")] = provider_key
+        process = subprocess.Popen(command, cwd=str(root), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        config = json.loads(agent_config.read_text(encoding="utf-8"))
+        approval = config.get("approval") or {}
+        judge = approval.get("judge") if isinstance(approval, dict) else None
+        review = None
+        if provider_key and isinstance(judge, dict):
+            review = {"base_url": judge.get("base_url"), "model": judge.get("model"), "api_key": provider_key}
+        with self._lock:
+            self._jobs[run_id] = {"process": process, "root": root, "started_at": started_at or _now(),
+                                  "idempotency_key": idempotency_key, "review": review}
+        threading.Thread(target=self._finish, args=(run_id,), daemon=True).start()
 
     def start(self, request: dict, idempotency_key: str | None = None) -> dict:
         run_id = uuid.uuid4().hex
@@ -192,20 +257,9 @@ class LocalOrchestrator:
         (root / "agent" / "events.jsonl").parent.mkdir(parents=True, exist_ok=True)
         (root / "agent" / "events.jsonl").write_text("".join(json.dumps(event, ensure_ascii=False) + "\n" for event in initial_events), encoding="utf-8")
         log_path = root / "local-run.log"
-        env = os.environ.copy()
-        env["PYTHONPATH"] = "/opt/tempera/attacker/tempera_agent" + os.pathsep + env.get("PYTHONPATH", "")
         provider_key = request.get("provider_api_key")
-        if provider_key:
-            planner_provider = planner.get("provider")
-            env[{"deepseek": "DEEPSEEK_API_KEY", "openai": "OPENAI_API_KEY"}.get(planner_provider, "OPENAI_API_KEY")] = provider_key
-        command = [sys.executable, "-m", "tempera_agent_cli.cli", "run", str(agent_config), "--json"]
-        process = subprocess.Popen(command, cwd=str(root), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        with self._lock:
-            # The provider key stays in memory for the AI review of this Run's findings; it is never written to disk.
-            review = ({"base_url": approval["judge"]["base_url"], "model": approval["judge"]["model"], "api_key": provider_key}
-                      if provider_key and "judge" in approval else None)
-            self._jobs[run_id] = {"process": process, "root": root, "started_at": started, "idempotency_key": idempotency_key, "review": review}
-        threading.Thread(target=self._finish, args=(run_id,), daemon=True).start()
+        self._save_provider_key(root, provider_key)
+        self._launch(run_id, root, started_at=started, idempotency_key=idempotency_key, provider_key=provider_key)
         return {"job_id": run_id, "run_id": run_id, "status": "running", "execution_mode": self.mode, "idempotency_key": idempotency_key}
 
     def _sync_live_actions(self, root: Path) -> None:
@@ -271,6 +325,7 @@ class LocalOrchestrator:
             })
             known.add(action_key)
         self._sync_approvals(root, databases[-1], events, intents)
+        self._publish_topology(root, rows, intents)
         events_path.write_text("".join(json.dumps(event, ensure_ascii=False) + "\n" for event in events), encoding="utf-8")
         (root / "agents" / "penetration-testing").mkdir(parents=True, exist_ok=True)
 
@@ -381,6 +436,88 @@ class LocalOrchestrator:
                            for item in decisions],
             "enforcement": {"ai_judged": judged, "ai_denied": denied_by_ai, "human_decided": len(people), "human_rejected": rejected},
         }
+
+    @staticmethod
+    def _surface_chain(target_host: str, agent_host: str, scheme: str, port: int | None, app_id: str, app_name: str, origin: str) -> tuple[list[dict], list[dict]]:
+        """The attack surface a Run reached, layer by layer as ARTEX lays it out: Company, Root domain, Subdomain, IP, Service, App.
+        Endpoints hang off the App. Each layer is only drawn when the target really has it: an IP target has no domain, a bare
+        name like localhost is a root domain without a subdomain."""
+        def is_ip(value: str) -> bool:
+            try:
+                ipaddress.ip_address(value)
+                return True
+            except ValueError:
+                return False
+
+        layers: list[dict] = [{"kind": "company", "id": "co-env", "name": None, "asset_type": "other", "address": None, "description": "환경 소유자"}]
+        labels = [] if is_ip(target_host) else target_host.split(".")
+        if labels:
+            root = ".".join(labels[-2:]) if len(labels) > 2 else target_host
+            layers.append({"kind": "root-domain", "id": "dom-" + root, "name": root, "asset_type": "other", "address": None, "description": "등록 도메인"})
+            if target_host != root:
+                layers.append({"kind": "subdomain", "id": "sub-" + target_host, "name": target_host, "asset_type": "other", "address": None, "description": "하위 도메인"})
+        ip = agent_host if is_ip(agent_host) else None
+        if ip is None:
+            try:
+                ip = socket.gethostbyname(agent_host)
+            except OSError:
+                ip = None
+        if ip:
+            layers.append({"kind": "ip", "id": "ip-" + ip.replace(".", "-").replace(":", "-"), "name": ip, "asset_type": "interface", "address": ip,
+                           "description": "에이전트가 접속한 주소", "ip_addresses": [ip]})
+        service = f"{scheme.upper()} :{port}" if port else scheme.upper()
+        layers.append({"kind": "service", "id": f"svc-{scheme}-{port or 'default'}", "name": service, "asset_type": "service", "address": origin + "/", "description": "열려 있는 서비스"})
+        layers.append({"kind": "app", "id": app_id, "name": app_name, "asset_type": "web-app", "address": origin + "/", "description": "Run의 대상 웹 애플리케이션"})
+        labels_between = {"company": "소유", "root-domain": "하위", "subdomain": "해석", "ip": "열림", "service": "제공"}
+        links = [{"id": f"ln-{a['id']}-{b['id']}", "from": a["id"], "to": b["id"],
+                  "label": "해석" if b["kind"] == "ip" else labels_between[a["kind"]]}
+                 for a, b in zip(layers, layers[1:])]
+        return layers, links
+
+    def _publish_topology(self, root: Path, rows: list, intents: dict) -> None:
+        """Fill the Run's environment topology as the Run goes, the way ARTEX's grows: the layers of the target's attack surface,
+        then every path the agent reaches as an endpoint under the app, each link saying what came back. Only new or changed
+        ones are sent."""
+        publish = self.record_environment_assets
+        if not publish or not rows:
+            return
+        try:
+            config = json.loads((root / "config.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return
+        environment, target = config.get("environment"), config.get("target_url") or config.get("target")
+        if not environment or not target:
+            return
+        # The agent reaches the target as host.docker.internal; the environment knows it by the address it was registered with.
+        origin_parts = urlsplit(target)
+        origin = f"{origin_parts.scheme}://{origin_parts.netloc}"
+        host_id = "web-" + (origin_parts.netloc or "target").replace(":", "-").replace(".", "-")
+        seen = self._published_assets.setdefault(root.name, {})
+        assets, links = [], []
+        if host_id not in seen:
+            agent_url = next((d.get("url") for d in intents.values() if d.get("url")), target)
+            layers, chain_links = self._surface_chain(origin_parts.hostname or "", urlsplit(agent_url).hostname or origin_parts.hostname or "",
+                                                       origin_parts.scheme or "http", origin_parts.port, host_id, origin_parts.netloc or origin, origin)
+            assets.extend(layers)
+            links.extend(chain_links)
+            seen[host_id] = True
+        for _key, intent_id, _owner, _status, status_code in rows:
+            detail = intents.get(intent_id) or {}
+            path = urlsplit(detail.get("url") or "").path or "/"
+            if not detail or not status_code:
+                continue
+            asset_id = "ep-" + hashlib.sha1(path.encode("utf-8")).hexdigest()[:10]
+            if seen.get(asset_id) == status_code:
+                continue
+            seen[asset_id] = status_code
+            assets.append({"kind": "endpoint", "id": asset_id, "name": path, "asset_type": "api", "address": origin + path,
+                           "description": f"HTTP {status_code}" + (f" · {detail['purpose']}" if detail.get("purpose") else "")})
+            links.append({"id": "ln-" + asset_id, "from": host_id, "to": asset_id, "label": f"{detail.get('method', 'GET')} → {status_code}"})
+        if assets or links:
+            try:
+                publish(environment, assets, links)
+            except Exception:  # noqa: BLE001 - the topology is a view of the Run; failing to draw it must not stop the Run
+                pass
 
     def _agent_database(self, run_id: str) -> Path | None:
         found = sorted((self.runs_dir / run_id / "agent" / "runs").glob("*/tasks.sqlite3"))
