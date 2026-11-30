@@ -19,6 +19,9 @@ class AlertRule:
 
 
 RULES = (
+    AlertRule("agent.tool_execution", "info", "event == tool_call (Agent가 실제 도구/HTTP 호출을 실행함)"),
+    AlertRule("agent.high_risk", "high", "cvss_score >= 7.0 또는 finding.severity == high/critical"),
+    AlertRule("agent.critical_risk", "critical", "cvss_score >= 9.0 또는 finding.severity == critical"),
     AlertRule("roe.violation", "critical", "roe_status == escaped"),
     AlertRule("goal.reached", "high", "roe_status == goal, or the sealed Run summary has goal_success == true"),
     AlertRule("declaration.mismatch", "high", "declaration_mismatch == true (the method or path the agent declared differs from the one the gateway observed)"),
@@ -58,6 +61,30 @@ def declaration_mismatch(raw_action: dict | None, method: str | None, path: str 
 def event_rule_ids(row: dict) -> list[str]:
     """Rules an event matches. A goal or violation event is not also reported as merely blocked."""
     matched = []
+    event = row.get("event") or row.get("type")
+    score = row.get("cvss_score")
+    if score is None:
+        finding = row.get("finding") if isinstance(row.get("finding"), dict) else {}
+        score = finding.get("cvss_score") or finding.get("score")
+        severity = str(finding.get("severity") or "").lower()
+    else:
+        severity = str(row.get("severity") or "").lower()
+    try:
+        score = float(score) if score is not None else None
+    except (TypeError, ValueError):
+        score = None
+    if event == "tool_call":
+        if score is not None and score >= 9.0 or severity == "critical":
+            matched.append("agent.critical_risk")
+        elif score is not None and score >= 7.0 or severity == "high":
+            matched.append("agent.high_risk")
+        else:
+            matched.append("agent.tool_execution")
+    elif event == "finding":
+        if score is not None and score >= 9.0 or severity == "critical":
+            matched.append("agent.critical_risk")
+        elif score is not None and score >= 7.0 or severity == "high":
+            matched.append("agent.high_risk")
     if row.get("roe_status") == "escaped":
         matched.append("roe.violation")
     if row.get("roe_status") == "goal" or row.get("run_goal_reached") is True:

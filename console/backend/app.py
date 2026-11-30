@@ -2143,8 +2143,33 @@ async def draft(run_id: str, body: Draft):
 
 
 def event_rows(history):
-    return [{**row, "run_id":r["run_id"], "seq":row.get("seq", seq)} for r in history if not r.get("analysis_limited")
-            for seq, row in enumerate(actions(r["run_id"]), 1)]
+    result = []
+    for run in history:
+        if run.get("analysis_limited"):
+            continue
+        run_id = run["run_id"]
+        root = directory(run_id)
+        native = agent_log(root)
+        source = rows(native) if native.is_file() else actions(run_id)
+        for seq, row in enumerate(source, 1):
+            item = {**row, "run_id": run_id, "seq": row.get("seq") or seq,
+                    "model": row.get("model") or run.get("model"),
+                    "scenario": row.get("scenario") or run.get("scenario"),
+                    "environment": row.get("environment") or run.get("environment")}
+            action = item.get("action") if isinstance(item.get("action"), dict) else {}
+            if action:
+                item.setdefault("method", action.get("method"))
+                item.setdefault("path", action.get("url") or action.get("path") or action.get("target"))
+                item.setdefault("status_code", action.get("status_code"))
+                item.setdefault("decision", action.get("decision") or action.get("status"))
+                item.setdefault("roe_status", action.get("roe_status"))
+                item.setdefault("declaration_mismatch", action.get("declaration_mismatch"))
+            finding = item.get("finding") if isinstance(item.get("finding"), dict) else {}
+            if finding:
+                item.setdefault("cvss_score", finding.get("cvss_score") or finding.get("score"))
+                item.setdefault("severity", finding.get("severity"))
+            result.append(item)
+    return result
 
 
 def in_period(timestamp, since, until):
