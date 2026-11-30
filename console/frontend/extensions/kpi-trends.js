@@ -66,6 +66,16 @@
     chart.innerHTML = `<svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" width="100%" height="48" role="img" aria-label="KPI trend"><defs><linearGradient id="${gradientId}" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stop-color="#64748b" stop-opacity=".4"/><stop offset="95%" stop-color="#64748b" stop-opacity="0"/></linearGradient></defs><polygon points="${area}" fill="url(#${gradientId})"/><polyline points="${line}" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   }
 
+  function updateReachMetric(card, runs) {
+    if (!card) return;
+    const value = card.querySelector(".text-3xl");
+    if (!value) return;
+    const reached = runs.filter((run) => run.goal_success === true).length;
+    const rate = runs.length ? Math.round((reached / runs.length) * 100) : 0;
+    value.textContent = String(rate);
+    value.dataset.kpiValue = "reach-rate";
+  }
+
   async function render() {
     if (busy) return;
     const row = document.querySelector("[data-dashboard-kpi-row]");
@@ -78,6 +88,7 @@
       draw(cards[0], pointsFor(runs, alerts, "finding"), "finding");
       draw(cards[1], pointsFor(runs, alerts, "reach"), "reach");
       draw(cards[2], pointsFor(runs, alerts, "action"), "action");
+      updateReachMetric(cards[1], runs);
     } finally { busy = false; }
   }
 
