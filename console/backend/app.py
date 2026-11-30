@@ -14,6 +14,7 @@ import httpx
 import ipaddress
 import subprocess
 import sys
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
@@ -28,7 +29,15 @@ from pydantic import BaseModel, Field, SecretStr
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from console.backend.archive import RUN_ID, cache_gateway_export, check_native, file_path, gateway_status, import_run, sha
+from console.backend.archive import agent_run_ids, gateway_run_ids, gateway_source
+from console.backend.routes import defense_replays
 from console.backend.frontend_static import mount_frontend
+from console.backend.notifications.notifier import Notifier
+from console.backend.persistence.stores.alerts_cases import AlertCaseMixin
+from console.backend.persistence.stores.notifications import NotificationMixin
+from console.backend.persistence.stores.remediations import RemediationMixin
+from console.backend.routes import cases, notifications, remediations, roe
+from console.contracts.models import RunSummary
 from console.backend import web_review_run
 from console.contracts.models import WeaknessReviewDecision
 from console.backend.reporting import environment_report, environment_review
@@ -80,16 +89,19 @@ coordinator_client = CoordinatorClient(
 ) if coordinator_url else None
 catalog_url = os.getenv("TEMPERA_MODEL_CATALOG_BASE_URL", "").strip()
 model_catalog_client = CoordinatorClient(catalog_url, timeout=5) if catalog_url else None
-orchestrator = RemoteOrchestrator(coordinator_client) if coordinator_client else LocalOrchestrator(RUNS, KEYS)
-execution_mode = orchestrator.mode
+if execution_preference == "archive":
+    orchestrator = None
+else:
+    orchestrator = RemoteOrchestrator(coordinator_client) if coordinator_client else LocalOrchestrator(RUNS, KEYS)
+execution_mode = orchestrator.mode if orchestrator else "archive"
 remote_materialize_lock = __import__("threading").RLock()
 
 
 from console.backend.archive_views import ArchiveViews
 
 
-class State(ArchiveViews, EnvironmentAuditMixin, EnvironmentAssetMixin, StoreBase):
-    pass
+class State(AlertCaseMixin, NotificationMixin, RemediationMixin, ArchiveViews, EnvironmentAuditMixin, EnvironmentAssetMixin, StoreBase):
+    channel_cipher = cipher
 
 
 store = State(STATE / "console.db")
@@ -124,7 +136,16 @@ with store._connect() as db:
         id INTEGER PRIMARY KEY AUTOINCREMENT, provider TEXT NOT NULL, model TEXT NOT NULL,
         base_url TEXT, secret BLOB, created_at TEXT NOT NULL)""")
 
-app = FastAPI(title="Tempera Console")
+@asynccontextmanager
+async def lifespan(app):
+    stop = Notifier(store, recent_local_alerts).start()
+    try:
+        yield
+    finally:
+        stop.set()
+
+
+app = FastAPI(title="Tempera Console", lifespan=lifespan)
 allowed_hosts = [
     value.strip()
     for value in os.getenv("TEMPERA_ALLOWED_HOSTS", "127.0.0.1,localhost,testserver").split(",")
@@ -1085,16 +1106,14 @@ def models():
 
 @app.get("/api/product/imports")
 def imports():
-    names = set()
-    for root in (INPUT / "agent", INPUT / "gateway"):
-        if root.is_dir():
-            names.update(p.name for p in root.iterdir() if p.is_dir() and not p.is_symlink() and RUN_ID.fullmatch(p.name))
+    names = agent_run_ids(INPUT / "agent", INPUT / "agent-runs")
+    names.update(gateway_run_ids(INPUT / "gateway"))
     return sorted(names)
 
 
 @app.post("/api/product/imports/{run_id}", status_code=201)
 def ingest(run_id: str):
-    files = import_run(run_id, INPUT / "agent", INPUT / "gateway", RUNS)
+    files = import_run(run_id, INPUT / "agent", INPUT / "gateway", RUNS, INPUT / "agent-runs")
     loader.invalidate_listing()
     return {"run_id": run_id, "files": sum(map(len, files.values()))}
 
@@ -1121,7 +1140,7 @@ def summary(root):
         return {"run_id":root.name, "status":"unknown", "scenario":None, "environment":None,
                 "analysis_limited":True}
     value = loader.load_summary(root).model_dump()
-    if (not (root / "result.json").exists()
+    if (not (root / "result.json").exists() and value.get("attempted_actions") is None
             and not _manifest_paths(root).get("result")
             and value.get("status") not in {"running", "queued", "draft"}):
         value["status"] = "unknown"
@@ -1211,7 +1230,7 @@ def materialize_remote_run(run_id: str, detail: dict | None = None):
         gateway = previous.get("gateway", {})
         check = "unknown"
         try:
-            gateway = cache_gateway_export(run_id, evidence, INPUT / "gateway" / run_id, root, gateway, coordinator_client.gateway_artifact)
+            gateway = cache_gateway_export(run_id, evidence, gateway_source(INPUT / "gateway", run_id), root, gateway, coordinator_client.gateway_artifact)
         except CoordinatorError:
             check = "unknown"
         except ValueError:
@@ -2390,6 +2409,50 @@ def in_period(timestamp, since, until):
     return bool(when and (not floor or when >= floor) and (not ceiling or when <= ceiling))
 
 
+def _with_review_state(found: list[dict]) -> list[dict]:
+    """Attach each alert's stored review state and the Case it was escalated into, if any."""
+    ids = [item["alert_id"] for item in found]
+    states, cases = store.alert_statuses(ids), store.case_of_alerts(ids)
+    for item in found:
+        state = states.get(item["alert_id"])
+        item["status"] = state["status"] if state else "new"
+        item["status_updated_at"] = state["updated_at"] if state else None
+        item["status_updated_by"] = state["updated_by"] if state else None
+        item["verdict"] = state["verdict"] if state else None
+        item["assignee"] = state.get("assignee") if state else None
+        item["case_id"] = cases.get(item["alert_id"])
+    return found
+
+
+def local_alert_rows(paths):
+    rows = []
+    for path in paths:
+        if summary(path).get("analysis_limited"):
+            continue
+        for seq, action in enumerate(loader.load_actions(path), 1):
+            row = action.model_dump()
+            rows.append({**row, "run_id": path.name, "seq": row.get("seq", seq)})
+    return _with_review_state(alerts_from_events(rows))
+
+
+def recent_local_alerts():
+    return local_alert_rows(loader.dirs()[:50])
+
+
+def alerts_by_ids(ids):
+    wanted = set(ids)
+    run_ids = {key.rsplit("#", 1)[0] for key in wanted}
+    paths = [path for path in loader.dirs() if path.name in run_ids]
+    return [row for row in local_alert_rows(paths) if row["alert_id"] in wanted]
+
+
+def run_bundle(run_id):
+    path = directory(run_id)
+    analysis_size(path)
+    config_path = _manifest_paths(path).get("config", path / "config.json")
+    return RunSummary.model_validate(summary(path)), _read(config_path, {}), loader.load_actions(path)
+
+
 @app.get("/api/alerts")
 def alerts(runs: int = Query(200, ge=1, le=200), limit: int = Query(2000, ge=1, le=5000),
            status: str | None = None, scenario: str | None = None, model: str | None = None,
@@ -2397,9 +2460,9 @@ def alerts(runs: int = Query(200, ge=1, le=200), limit: int = Query(2000, ge=1, 
            severity: str | None = None, rule_id: str | None = None):
     history = [r for p in loader.dirs() if (r := summary(p)) and (not scenario or scenario == r["scenario"])
                and (not model or model == r.get("model")) and (not run_id or run_id == r["run_id"])][:runs]
-    found = [{**a,"status":"new"} for a in alerts_from_events(event_rows(history))
+    found = [a for a in _with_review_state(alerts_from_events(event_rows(history)))
              if in_period(a.get("timestamp"), since, until) and (not severity or severity == a["severity"])
-             and (not rule_id or rule_id == a["rule_id"]) and status in (None, "new")]
+             and (not rule_id or rule_id == a["rule_id"]) and (not status or a["status"] == status)]
     return {"runs":len(history),"total":len(found),"truncated":len(found)>limit,"alerts":found[:limit]}
 
 
@@ -2414,7 +2477,7 @@ def overview(since: datetime | None = None, until: datetime | None = None, days:
     history = [r for p in loader.dirs() if p.name not in deleted_ids and (r := summary(p)) and r.get("status") != "draft" and in_period(r.get("started_at"), since, until) and r.get("run_id") not in deleted_ids]
     events = [r for r in event_rows(history) if in_period(r.get("timestamp"), since, until)]
     token_total = sum(int(r.get("tokens_total") or 0) for r in history)
-    found = [{**item, "status":"new"} for item in alerts_from_events(events)]
+    found = _with_review_state(alerts_from_events(events))
     alert = stats.alert_summary(found)
     cases = stats.case_summary(store.list_cases(), datetime.now(timezone.utc))
     attack = stats.attack_summary(events)
@@ -2426,6 +2489,12 @@ def overview(since: datetime | None = None, until: datetime | None = None, days:
             "recent_alerts":found[:8],"recent_runs":history[:8],"running_runs":[]}
 
 
+app.include_router(cases.create_router(store, alerts_by_ids))
+app.include_router(notifications.create_router(store))
+app.include_router(remediations.create_router(store, directory, run_bundle))
+app.include_router(roe.create_router(store))
+app.include_router(defense_replays.router)
+
 from console.backend.page_reads import register_page_reads
 register_page_reads(app, store, STATE, loader, summary, analysis_directory, actions, rows, agent_log, in_period, scenario_catalog)
 
@@ -2434,15 +2503,23 @@ register_page_reads(app, store, STATE, loader, summary, analysis_directory, acti
 @app.get("/start", include_in_schema=False)
 @app.get("/start/", include_in_schema=False)
 def homepage():
-    # Serve the standalone Console bundle unchanged.
     index = (BASE / "frontend/index.html").read_text(encoding="utf-8")
+    index = index.replace("</body>", '<script src="/product/link.js" defer></script></body>')
     return HTMLResponse(index, headers={"Cache-Control":"no-cache"})
 
 
 @app.get("/product", include_in_schema=False)
-@app.get("/product/{path:path}", include_in_schema=False)
-def removed_product_screen(path: str = ""):
-    raise HTTPException(404, "deployment settings are not part of the standalone release")
+@app.get("/product/", include_in_schema=False)
+def deployment_settings():
+    return FileResponse(BASE / "extensions/index.html", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/product/{asset}", include_in_schema=False)
+def deployment_asset(asset: str):
+    if asset not in {"settings.js", "link.js"}:
+        raise HTTPException(404, "Unknown deployment asset")
+    return FileResponse(BASE / "extensions" / asset, media_type="text/javascript",
+                        headers={"Cache-Control": "no-cache"})
 
 
 mount_frontend(app, BASE / "frontend", homepage)

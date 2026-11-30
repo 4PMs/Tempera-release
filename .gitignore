@@ -12,3 +12,8 @@ __pycache__/
 !/gateway/.keep
 # Ignore private records in older checkouts during migration.
 /input/
+
+!gateway/__init__.py
+!gateway/service.py
+!gateway/defense_history.py
+!gateway/defense_worker.py
