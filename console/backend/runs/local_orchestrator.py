@@ -22,6 +22,7 @@ from cryptography.fernet import Fernet, InvalidToken
 
 from console.backend.runs.agent_findings import build_assessment
 from console.backend.runs.aitl_review import review_assessment
+from console.backend.runs.local_gateway import seal_gateway_export
 
 
 def _now() -> str:
@@ -977,11 +978,16 @@ class LocalOrchestrator:
         if (result or {}).get("status") == "failed":
             termination_reason = (result or {}).get("error_code") or "agent_error"
         termination = {"reason": termination_reason} if termination_reason else {}
-        final = {**(result or {}), "run_id": run_id, "status": status, "termination": termination, "finished_at": finished}
+        gateway_evidence = seal_gateway_export(root, run_id, actions)
+        final = {**(result or {}), "run_id": run_id, "status": status, "termination": termination,
+                 "finished_at": finished, "evidence": gateway_evidence}
         final.setdefault("roe", self._roe_result(root))
         # Findings the agent reported become a reviewable assessment; a Run that already carries one keeps it.
         if not isinstance(final.get("assessment"), dict):
-            assessment, agent_events = build_assessment((result or {}).get("findings") or [], events)
+            assessment, agent_events = build_assessment(
+                (result or {}).get("findings") or [], events,
+                gateway_evidence=gateway_evidence,
+            )
             if assessment:
                 # ARTEX-style autonomous report flow: the finding was produced
                 # by the selected model and bound to the Run event stream.

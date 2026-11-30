@@ -37,7 +37,7 @@ def _has_independent_gateway_link(events: list[dict[str, Any]]) -> bool:
     for event in events:
         link = event.get("correlation") if isinstance(event.get("correlation"), Mapping) else {}
         method = _str(event.get("correlation_method") or event.get("link_method") or link.get("method")).lower()
-        if method not in {"temporal", "inferred"}:
+        if method not in {"temporal", "inferred", "local_agent_transport"}:
             return True
     return False
 

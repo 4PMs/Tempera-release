@@ -482,9 +482,26 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
 
     @app.get("/api/runs/{run_id}/wrapup")
     def wrapup(run_id: str):
-        directory(run_id)
+        path = directory(run_id)
+        run = summary(path)
+        saved = store.run_wrapup(run_id)
+        if saved:
+            report = saved
+        else:
+            result = _read(_manifest_paths(path).get("result", path / "result.json"), {}) or {}
+            assessment = result.get("assessment") if isinstance(result.get("assessment"), dict) else {}
+            report = {
+                "run_id": run_id,
+                "status": "completed" if run.get("status") in {"completed", "failed", "partial", "stopped"} else "waiting",
+                "report": {
+                    "what_was_done": f"Run {run_id} completed with {len(result.get('actions') or [])} recorded actions.",
+                    "findings": assessment.get("findings") or result.get("findings") or [],
+                    "unresolved": assessment.get("limitations") and [assessment["limitations"]] or [],
+                    "cleanup": [],
+                },
+            }
         return {"run_id": run_id, "left_on_target": None,
-                "report": store.run_wrapup(run_id) or {"run_id": run_id, "status": "waiting"}}
+                "report": report}
 
     @app.get("/api/runs/{run_id}/control")
     def control(run_id: str):
