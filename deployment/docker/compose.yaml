@@ -1,7 +1,7 @@
 name: tempera-console
 services:
   console:
-    image: &console_image tempera-console:20261130.3-no-zombie-runs
+    image: &console_image tempera-console:20261130.4-no-deploy-settings-ui
     restart: unless-stopped
     ports:
       - "127.0.0.1:${TEMPERA_PORT:-8080}:8000"

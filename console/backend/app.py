@@ -2591,22 +2591,7 @@ register_page_reads(app, store, STATE, loader, summary, analysis_directory, acti
 @app.get("/start/", include_in_schema=False)
 def homepage():
     index = (BASE / "frontend/index.html").read_text(encoding="utf-8")
-    index = index.replace("</body>", '<script src="/product/link.js" defer></script></body>')
     return HTMLResponse(index, headers={"Cache-Control":"no-cache"})
-
-
-@app.get("/product", include_in_schema=False)
-@app.get("/product/", include_in_schema=False)
-def deployment_settings():
-    return FileResponse(BASE / "extensions/index.html", headers={"Cache-Control": "no-cache"})
-
-
-@app.get("/product/{asset}", include_in_schema=False)
-def deployment_asset(asset: str):
-    if asset not in {"settings.js", "link.js"}:
-        raise HTTPException(404, "Unknown deployment asset")
-    return FileResponse(BASE / "extensions" / asset, media_type="text/javascript",
-                        headers={"Cache-Control": "no-cache"})
 
 
 mount_frontend(app, BASE / "frontend", homepage)
