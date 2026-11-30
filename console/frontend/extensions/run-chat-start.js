@@ -99,6 +99,88 @@
     style.textContent = `.tp-qr-btn{display:inline-flex;width:100%;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 12px;border:1px solid transparent;border-radius:8px;background:var(--primary);color:var(--primary-foreground);font:inherit;font-size:13px;font-weight:500;cursor:pointer;transition:filter .15s ease-out}.tp-qr-btn:hover{filter:brightness(.95)}`;
     document.head.appendChild(style);
   }
+  // A draft Run's model is chosen here, above its composer, before the first instruction starts the agent. The backend
+  // fixes a Run's model when the draft is created, so switching reserves a new draft with the same environment and
+  // removes the old one.
+  const MODEL_ID = "tp-draft-model";
+  const runIdFromPath = () => {
+    const match = location.pathname.match(/^\/runs\/([0-9a-f]{32})\/live/);
+    return match ? match[1] : "";
+  };
+
+  const switchDraftModel = async (run, picked) => {
+    const environments = await api("/api/environments");
+    const environment = environments.find((item) => item.name === run.environment) || environments[0];
+    if (!environment) throw new Error("등록된 환경이 없습니다");
+    const result = await api("/api/runs/draft", {
+      method: "POST",
+      body: JSON.stringify({
+        model: picked.model, provider: picked.provider, environment: environment.name,
+        target_mode: "managed", run_profile: "assessment", approval_mode: "auto", planner_mode: "single",
+        autonomous_unbounded: true, parallel_workers: 4, target_url: environment.base_url,
+      }),
+    });
+    await fetch(`/api/runs/${encodeURIComponent(run.run_id)}`, { method: "DELETE" }).catch(() => {});
+    window.history.pushState(null, "", `/runs/${encodeURIComponent(result.run_id)}/live`);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  };
+
+  let modelPending = "";
+  const attachModelPicker = async () => {
+    const runId = runIdFromPath();
+    const existing = document.getElementById(MODEL_ID);
+    if (!runId) { existing?.remove(); return; }
+    if (existing?.dataset.runId === runId || modelPending === runId) return;
+    existing?.remove();
+    const textarea = document.querySelector("textarea");
+    const box = textarea?.closest("div.rounded-lg, div.rounded-xl") || textarea?.parentElement;
+    if (!box || !box.parentElement) return;
+    modelPending = runId;
+    try {
+      const [run, providers] = await Promise.all([api(`/api/runs/${runId}/summary`), api("/api/llm-providers")]);
+      if (run.status !== "draft" || runIdFromPath() !== runId || document.getElementById(MODEL_ID)) return;
+      const choices = (Array.isArray(providers) ? providers : []).filter((item) => item.has_key);
+      if (!choices.length) return;
+      const wrap = document.createElement("div");
+      wrap.id = MODEL_ID;
+      wrap.dataset.runId = runId;
+      wrap.style.cssText = "display:flex;align-items:center;gap:8px;padding:0 16px 8px;font-size:12px;color:var(--muted-foreground)";
+      const label = document.createElement("label");
+      label.textContent = "모델";
+      const select = document.createElement("select");
+      select.setAttribute("aria-label", "모델 선택");
+      select.style.cssText = "height:28px;padding:0 8px;border:1px solid var(--input);border-radius:6px;background:var(--background);color:var(--foreground);font:inherit;font-size:12px";
+      for (const item of choices) {
+        const option = document.createElement("option");
+        option.value = String(item.id);
+        option.textContent = item.model;
+        select.appendChild(option);
+      }
+      const current = choices.find((item) => item.model === run.model);
+      if (current) select.value = String(current.id);
+      select.addEventListener("change", async () => {
+        const picked = choices.find((item) => String(item.id) === select.value);
+        if (!picked || picked.model === run.model) return;
+        select.disabled = true;
+        try {
+          await switchDraftModel(run, picked);
+        } catch (error) {
+          select.disabled = false;
+          if (current) select.value = String(current.id);
+          toast(`모델을 바꾸지 못했습니다 · ${error.message}`);
+        }
+      });
+      wrap.append(label, select);
+      // Sit just above the composer card (box), as a sibling of it.
+      box.parentElement.insertBefore(wrap, box);
+    } catch {
+      // The picker is optional; the composer still works without it.
+    } finally {
+      modelPending = "";
+    }
+  };
+
   attach();
-  new MutationObserver(attach).observe(document.body, { childList: true, subtree: true });
+  void attachModelPicker();
+  new MutationObserver(() => { attach(); void attachModelPicker(); }).observe(document.body, { childList: true, subtree: true });
 })();

@@ -51,13 +51,20 @@
     if (!match) return;
     const currentRunId = match[1];
     const known = new Set(runs.map((run) => run.run_id));
-    if (!known.has(currentRunId)) {
-      if (currentPath.startsWith("/runs/")) {
-        window.location.assign("/start");
-      } else if (currentPath.startsWith("/analysis/")) {
-        window.location.assign("/analysis");
-      }
-    }
+    if (known.has(currentRunId)) return;
+    // The list hides draft Runs (a 빠른 Run waiting for its first instruction), so "not in the list" does not mean
+    // deleted. Only leave the page when the server itself says the Run is gone.
+    void fetch(`/api/runs/${currentRunId}/summary`, { cache: "no-store", credentials: "include" })
+      .then((response) => {
+        if (response.status !== 404) return;
+        if (window.location.pathname !== currentPath) return;
+        if (currentPath.startsWith("/runs/")) {
+          window.location.assign("/start");
+        } else if (currentPath.startsWith("/analysis/")) {
+          window.location.assign("/analysis");
+        }
+      })
+      .catch(() => {});
   };
 
   const findRun = (text, index) => {
