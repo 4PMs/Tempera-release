@@ -9,7 +9,8 @@ from pathlib import Path
 import logging
 
 from console.backend.quiet import warn_every
-from console.backend.runs import agent_history
+from console.backend.runs import agent_history, environment_link
+from console.backend.runs.agent_findings import build_assessment
 from console.backend.runs.run_index import TERMINAL_STATES, RunIndex
 from console.contracts.models import ActionRow, CapabilityOverlay, CapabilityStage, LiveStatus, Overlay, RunSummary
 
@@ -253,6 +254,7 @@ class RunLoader:
         stamp = [_stamp(run_dir / "manifest.json"), *(_stamp(path) for path in files)]
         if (run_dir / "run.json").is_file():
             stamp.extend(_stamp(run_dir / name) for name in agent_history.REPORT_FILES)
+            stamp.append(_stamp(run_dir / environment_link.LINK_FILE))
         if cached and cached[0] == stamp:
             self._summaries[run_dir] = (stamp, cached[1], dir_mtime)
             return cached[1].model_copy(deep=True)
@@ -282,7 +284,15 @@ class RunLoader:
         config = _read(_art(paths, "config", "config.json") or run_dir / "config.json", {}) or {}
         result = _read(_art(paths, "result", "result.json") or run_dir / "result.json", {}) or {}
         if not result and (native := agent_history.report(run_dir)):
-            return agent_history.summary(run_dir.name, native)
+            native_summary = agent_history.summary(run_dir.name, native)
+            changes = {}
+            if link := environment_link.read(run_dir):
+                changes["environment"] = link["environment_id"]
+            # Candidate until a person accepts it: reviewed_summary() adds the stored review, and environment Findings count only accepted ones.
+            assessment, _events = build_assessment(native["findings"], list(agent_history.events(native)))
+            if assessment:
+                changes["assessment"] = assessment
+            return native_summary.model_copy(update=changes) if changes else native_summary
         if not result.get("usage"):
             live_usage = usage_for_run(run_dir)
             if live_usage:

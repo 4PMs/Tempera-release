@@ -14,7 +14,7 @@ from tests import test_product
 def native_export(root: Path, run_id: str, *, with_finding: bool) -> None:
     folder = root / "agent-runs" / run_id
     folder.mkdir(parents=True)
-    report = json.dumps({"task_id": 1, "status": "done", "actions": [], "findings": []}).encode()
+    report = json.dumps({"task_id": 1, "status": "done", "actions": [], "findings": [], "run_dir": run_id}).encode()
     (folder / "report.json").write_bytes(report)
     (folder / "run.json").write_text(json.dumps({"task_id": 1, "artifacts": [
         {"name": "report.json", "sha256": hashlib.sha256(report).hexdigest()}]}))

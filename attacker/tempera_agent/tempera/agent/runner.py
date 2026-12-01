@@ -37,6 +37,7 @@ from tempera.agent.coordination import (
     WorkerContext,
     WorkerResult,
 )
+from tempera.agent.run_identity import run_identity
 from tempera.agent.planner import (
     INITIAL_HTTP_OBSERVATION,
     PLANNER_POLICY_AUDIT,
@@ -292,6 +293,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             "task_id": task_id,
             "verification_mode": verification_mode,
         }
+        metadata.update(run_identity(config))
         if summary.get("template_id") is not None:
             metadata["template_snapshot"] = {
                 "id": summary["template_id"],

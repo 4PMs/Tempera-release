@@ -408,6 +408,9 @@ class LocalOrchestrator:
                 "roe_path": str(root / "roe-filter.md") if roe_text else None,
             }
         config["approval"] = approval
+        # The registered environment this Run belongs to: the Agent keeps it in run.json so an exported Run stays linked.
+        if environment_id := str(request.get("environment") or "").strip():
+            config["environment_id"] = environment_id
         self._write(root / "aitl.json", {"enabled": aitl_default and "judge" in approval})
         public_request = {key: value for key, value in request.items() if key not in {"provider_api_key"}}
         public_request = {**public_request, "run_id": root.name, "started_at": started, "execution_mode": "local", "language": report_language}

@@ -45,7 +45,7 @@ from starlette.concurrency import run_in_threadpool
 from console.contracts.models import ConnectionTestRequest, EnvironmentCreate, EnvironmentUpdate, RunConfig
 from console.contracts.models import AssetDiscoveryRequest, AssetDiscoveryImport, EnvironmentAssetCreate, EnvironmentAssetLinkCreate
 from console.backend.web_environment import environment_extras, validate_scope, web_candidate
-from console.backend.runs import agent_history, readiness
+from console.backend.runs import agent_history, environment_link, readiness
 from console.backend.scenario_domain import scope_rules
 from console.backend.persistence.stores.base import StoreBase
 from console.backend.persistence.stores.environments_assets import EnvironmentAssetMixin
@@ -1203,11 +1203,97 @@ def imports():
     return sorted(names)
 
 
+class RunEnvironmentChoice(BaseModel):
+    environment_id: str | None = Field(None, max_length=128)
+
+
+def _report_fingerprint(folder: Path) -> str | None:
+    """Digest of a Run's report.json: the same Agent Run exported twice has the same one, whatever its folder is called."""
+    try:
+        path = folder / "report.json"
+        return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() and not path.is_symlink() else None
+    except OSError:
+        return None
+
+
+def _already_imported(run_id: str) -> str | None:
+    """The archived Run that already holds this Agent report, if any (a different folder name does not make it a new Run)."""
+    for source in (INPUT / "agent-runs" / run_id, INPUT / "agent" / run_id):
+        if fingerprint := _report_fingerprint(source):
+            break
+    else:
+        return None
+    for existing in loader.dirs():
+        if existing.name != run_id and _report_fingerprint(existing) == fingerprint:
+            return existing.name
+    return None
+
+
+def _registered_environment(environment_id: str) -> dict:
+    environment = store.get_environment(environment_id)
+    if environment is None:
+        raise HTTPException(422, "등록되지 않은 환경입니다.")
+    return environment
+
+
+def _environment_link_state(root: Path) -> dict:
+    link = environment_link.read(root)
+    return {"run_id": root.name, "linked": link,
+            "recorded_environment_id": environment_link.recorded_environment_id(root),
+            **environment_link.candidates(environment_link.endpoint_urls(root), store.list_environments())}
+
+
+def _link_run_environment(root: Path, environment_id: str, source: str) -> dict:
+    current = environment_link.read(root)
+    if current and current["environment_id"] != environment_id:
+        raise HTTPException(409, "이미 다른 환경에 연결된 Run입니다.")
+    if not current:
+        environment_link.write(root, environment_id, source)
+        store.add_audit("local-console", "run.environment_link", "run", root.name,
+                        detail={"environment_id": environment_id, "source": source})
+    loader.invalidate_listing()
+    return {"environment_id": environment_id, "source": (current or {}).get("source", source)}
+
+
 @app.post("/api/product/imports/{run_id}", status_code=201)
-def ingest(run_id: str):
+def ingest(run_id: str, body: RunEnvironmentChoice | None = None):
+    chosen = (body.environment_id or "").strip() if body else ""
+    if chosen:
+        _registered_environment(chosen)
+    if duplicate := _already_imported(run_id):
+        raise HTTPException(409, f"같은 Agent 보고서가 이미 가져와졌습니다: {duplicate}")
     files = import_run(run_id, INPUT / "agent", INPUT / "gateway", RUNS, INPUT / "agent-runs")
     loader.invalidate_listing()
-    return {"run_id": run_id, "files": sum(map(len, files.values()))}
+    root = RUNS / run_id
+    link = None
+    if chosen:
+        link = _link_run_environment(root, chosen, "operator_choice")
+    elif (hint := environment_link.recorded_environment_id(root)) and store.get_environment(hint):
+        # The Agent recorded a registered environment id: that is an explicit identifier, not a guess.
+        link = _link_run_environment(root, hint, "agent_run_json")
+    result = {"run_id": run_id, "files": sum(map(len, files.values())), "environment": link}
+    if link is None:
+        result["environment_candidates"] = _environment_link_state(root)
+    return result
+
+
+@app.get("/api/runs/{run_id}/environment-link")
+def run_environment_link(run_id: str):
+    return _environment_link_state(directory(run_id))
+
+
+@app.put("/api/runs/{run_id}/environment-link")
+def set_run_environment_link(run_id: str, body: RunEnvironmentChoice):
+    root = directory(run_id)
+    environment_id = (body.environment_id or "").strip()
+    if not environment_id:
+        raise HTTPException(422, "environment_id가 필요합니다.")
+    _registered_environment(environment_id)
+    config = _read(root / "config.json", {}) or {}
+    if config.get("environment") and config["environment"] != environment_id:
+        raise HTTPException(409, "이 Run은 이미 다른 환경에서 실행되었습니다.")
+    _link_run_environment(root, environment_id, "operator_choice")
+    return _environment_link_state(root)
 
 
 def directory(run_id):
