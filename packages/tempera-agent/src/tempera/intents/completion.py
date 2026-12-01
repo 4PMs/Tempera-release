@@ -11,12 +11,11 @@ from dataclasses import asdict, dataclass, field
 
 # Evidence kinds a Planner may require, and what an observation must look like to count as that kind.
 _EVIDENCE_KINDS = {
-    "worker_observation": lambda _o: True,
+    # The runner's default: a stored, hashed observation of this intent.
+    "worker_observation": lambda o: bool(o.get("evidence_sha256")),
     "http_observation": lambda o: o.get("tool") == "scoped_http_get"
     and o.get("status_code") is not None and bool(o.get("evidence_sha256")),
     "artifact_read": lambda o: o.get("tool") == "diagnostic_read_artifact",
-    # The runner's default when the Planner names none: a stored, hashed observation of this intent.
-    "worker_observation": lambda o: bool(o.get("evidence_sha256")),
 }
 _NOT_EVIDENCE_OUTCOMES = {"policy_blocked", "policy_restricted", "execution_error", "cancelled"}
 
