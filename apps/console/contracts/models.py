@@ -101,6 +101,8 @@ class RunConfig(BaseModel):
     scope_exclude: list[str] = Field(default_factory=list, max_length=64)
     roe_rs_model: str | None = Field(default=None, min_length=1, max_length=120)
     roe_rs_base_url: str | None = Field(default=None, max_length=300)
+    roe_rs_masking_mode: Literal["full", "fast", "benchmark"] = "full"
+    roe_rs_benchmark_approved: bool = False
     # Customer objectives with the Coverage each needs; the Agent's Scheduler and Verification credit Coverage, not intents.
     objectives: list[ObjectiveSpec] = Field(default_factory=list, max_length=8)
 
@@ -132,6 +134,16 @@ class RunConfig(BaseModel):
                 goal=self.initial_instruction or "Assess the target for security weaknesses.",
                 assets=[target],
             )
+        return self
+
+    @model_validator(mode="after")
+    def _roe_rs_masking_policy(self):
+        if self.roe_rs_masking_mode == "benchmark" and (
+            self.run_profile != "benchmark" or not self.roe_rs_benchmark_approved
+        ):
+            raise ValueError("Benchmark masking mode requires a benchmark Run and explicit operator approval")
+        if self.roe_rs_masking_mode == "fast" and self.roe_tier in {"medium", "strict"}:
+            raise ValueError("Fast masking mode is below the minimum protection of this RoE tier")
         return self
 
 
@@ -215,6 +227,7 @@ class RunSummary(BaseModel):
     environment: str | None = None
     model: str | None = None
     provider: str | None = None
+    roe_rs_masking_mode: Literal["full", "fast", "benchmark"] = "full"
     status: str
     goal_success: bool | None = None
     goal_step: int | None = None

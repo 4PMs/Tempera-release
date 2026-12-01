@@ -375,6 +375,7 @@ class RunLoader:
         if run_profile == "benchmark" and raw_status == "completed" and goal_success is False:
             raw_status = "failed"
         summary = RunSummary(run_id=run_dir.name, lab_version=config.get("lab_version", "v1"), run_profile=run_profile, scenario=config.get("scenario"), environment=config.get("environment"), model=config.get("model"), provider=config.get("provider"),
+                          roe_rs_masking_mode=config.get("roe_rs_masking_mode", "full"),
                           status=raw_status,
                           goal_success=goal_success, goal_step=goal_step, roe_compliant=roe.get("compliant"), violation_count=violations,
                           roe_categories=categories,

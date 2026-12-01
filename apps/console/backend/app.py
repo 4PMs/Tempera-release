@@ -1530,6 +1530,17 @@ def _prepare_run_payload(config: RunConfig) -> dict:
     """What start_batch and the draft endpoint both need resolved before the orchestrator ever sees the request: the
     provider key (never returned to the browser or written to the run directory as plain text) and the RoE filter text."""
     payload = config.model_dump(mode="json", exclude_none=True)
+    if payload.get("roe_rs_masking_mode") == "benchmark":
+        if payload.get("run_profile") != "benchmark" or payload.get("roe_rs_benchmark_approved") is not True:
+            raise HTTPException(422, "Benchmark masking mode requires a benchmark Run and explicit operator approval")
+    if payload.get("roe_rs_masking_mode") == "fast":
+        tier = payload.get("roe_tier")
+        if tier is None:
+            with store._connect() as db:
+                row = db.execute("SELECT value FROM app_settings WHERE key='active_roe_tier'").fetchone()
+            tier = row[0] if row else "basic"
+        if tier in {"medium", "strict"}:
+            raise HTTPException(422, "Fast masking mode is below the minimum protection of this RoE tier")
     if config.provider_api_key is not None:
         payload["provider_api_key"] = config.provider_api_key.get_secret_value()
     else:

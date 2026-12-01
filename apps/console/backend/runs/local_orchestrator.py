@@ -118,6 +118,16 @@ def _operator_inputs(request: dict) -> dict:
         raw_target = "http://" + raw_target
     target = _container_target(raw_target)
     _origin(target)
+    masking_mode = request.get("roe_rs_masking_mode", "full")
+    if masking_mode not in {"full", "fast", "benchmark"}:
+        raise ValueError("unsupported ROE-RS masking mode")
+    if masking_mode == "fast" and request.get("roe_tier") in {"medium", "strict"}:
+        raise ValueError("Fast masking mode is below the minimum protection of this RoE tier")
+    if masking_mode == "benchmark" and (request.get("run_profile") != "benchmark"
+                                         or request.get("roe_rs_benchmark_approved") is not True):
+        raise ValueError("Benchmark masking mode requires a benchmark Run and explicit operator approval")
+    if masking_mode == "benchmark" and urlsplit(target).hostname not in {"localhost", "127.0.0.1", "host.docker.internal"}:
+        raise ValueError("Benchmark masking mode is limited to an isolated local synthetic target")
     model = request.get("roe_rs_model") or "qwen3:4b"
     if not isinstance(model, str) or not model.strip():
         raise ValueError("ROE-RS local model name is required")
@@ -436,6 +446,7 @@ class LocalOrchestrator:
             "enabled": True, "roe_path": str(root / "roe-filter.md"),
             "api": "ollama", "model": model, "base_url": base_url.rstrip("/"),
             "timeout_seconds": 60, "max_text_line_chars": 65536,
+            "masking_mode": request.get("roe_rs_masking_mode", "full"),
         }
         # Real-time approval: an action that is not simply allowed waits for a person, or for the AI judge when AITL is on.
         # approval_mode "auto" starts with AITL on; "approve" starts with a person. The live button flips it mid-run.
