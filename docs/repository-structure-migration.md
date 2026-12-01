@@ -1,0 +1,68 @@
+# Tempera repository structure migration map
+
+Status: inventory and first migration boundary
+
+Snapshot: `6dbe158`
+
+This document records the current implementation paths before moving source
+files. It is intentionally based on imports, Docker COPY instructions, and
+runtime calls; directory names alone are not treated as ownership evidence.
+
+## Current implementation map
+
+| Current path | Actual responsibility | Runtime evidence | Target location | Compatibility rule |
+| --- | --- | --- | --- | --- |
+| `console/backend/app.py` and `console/backend/**` | Console HTTP app, local run lifecycle, persistence, reporting | `deployment/docker/Dockerfile` copies `console`; Compose starts `console.backend.app:app` | `apps/console/src/console` | Keep `console.*` imports during the move; add a launcher/package shim before changing imports |
+| `apps/console/web/**` | Built frontend artifact, not Python/Node source | `console/backend/frontend_static.py` serves packaged assets; no root Node lockfile exists | `apps/console/web` | Treat as generated release input; do not infer frontend source ownership from this directory |
+| `attacker/tempera_agent/tempera/**` | Core Agent library: planner, worker, ActionBoundary, TaskStore, evidence, verification, runtime | `attacker/tempera_agent/pyproject.toml`; Docker sets `PYTHONPATH=/opt/tempera/attacker/tempera_agent` | `packages/tempera-agent/src/tempera/**` | Preserve the import namespace `tempera`; move one package boundary at a time |
+| `attacker/tempera_agent/tempera/agent/coordination.py` | Intent planning/claim/parallel Worker coordination | `tempera.agent.runner` imports `TaskCoordinator`; CLI and defense agent use the same module | `packages/tempera-agent/src/tempera/orchestration/coordinator.py` | Leave `tempera.agent.coordination` as a re-export shim until all callers migrate |
+| `attacker/tempera_agent/tempera/mission/intent_tracker.py` | Intent contract validation and dependency-cycle checks | `tempera.mission` exports `IntentTracker` and `IntentSpec` | `packages/tempera-agent/src/tempera/intents/tracker.py` | Keep `tempera.mission.intent_tracker` as a compatibility shim |
+| `attacker/tempera_agent/tempera/db/tasks.py` | Durable TaskStore, intent state, action/evidence relations | Imported by runner, ActionBoundary, reporting, defense, intercept, notification paths | `packages/tempera-agent/src/tempera/storage/task_store.py` | Keep `tempera.db.tasks` as a compatibility shim; preserve SQLite schema and paths |
+| `attacker/tempera_agent/tempera/agent/action_boundary.py` | Actual execution boundary and ActionScope adapter | `runner.py` and `worker_dispatch.py` construct it; it calls existing ScopeGuard/impact policy | `packages/tempera-agent/src/tempera/execution/action_boundary.py` | Do not duplicate PolicyGate/ScopeGuard; retain old import during migration |
+| `attacker/tempera_agent/tempera/agent/tools.py`, `tools/**`, `executor/**`, `router/**` | Tool contracts, dispatch, transport and execution routing | Worker dispatch and runner imports | `packages/tempera-agent/src/tempera/execution/**` | Move after the ActionBoundary boundary is stable |
+| `attacker/tempera_agent/tempera/agent/methodology.py`, `skills/**` | Methodology and bundled skill context | Runner builds Worker context from these modules | `packages/tempera-agent/src/tempera/methodology/**` | Preserve bundled skill paths and package data |
+| `attacker/tempera_agent/tempera/verification/**`, `evidence/**` | Finding Verification, Intent completion evidence, EvidenceStore/Reader | Runner and post-run verification import these directly | `packages/tempera-agent/src/tempera/verification/**`, `evidence/**` | Already matches target ownership; relocate only with package-data tests |
+| `attacker/tempera_agent/tempera/scope/**`, `restraint/**`, `roe_rs/**` | Scope, Impact-aware RoE, Safe Proof and response filtering | ActionBoundary and runtime policy paths | `packages/tempera-agent/src/tempera/scope/**`, `roe/**`, `runtime/**` | Reuse existing modules; no second policy engine |
+| `attacker/tempera_agent/tempera/agent/provider.py`, `roe_rs/core/model_client.py` | Provider/model adapters and usage accounting | Runner and planner provider construction | `packages/tempera-agent/src/tempera/providers/**`, `tokenomics/**` | Keep provider behavior and UsageLog contracts unchanged |
+| `attacker/tempera_agent/tempera_defense/**` and `tempera_agent_cli/**` | Executable CLI/defense applications around the Agent package | `pyproject.toml` console scripts and CLI imports | `apps/attacker/**` | Keep command names `tempera` and `tempera-agent`; package core stays in `packages/tempera-agent` |
+| `gateway/tempera_gateway/**` | Gateway observer, evidence sealing and observer plugins | Gateway image/package and Console Gateway client use it | `apps/gateway/**` | Preserve `tempera_gateway` namespace and evidence envelope format |
+| `gateway_controller/tempera_gateway_controller/**` | Independent Gateway Controller API and session store | Compose runs `gateway_controller.tempera_gateway_controller.main` | `apps/gateway-controller/**` | Keep as a separate executable; do not merge it into Console or Agent |
+| `console/contracts/defense_replay.py` | Contract imported by both Console and Gateway service | `gateway/service.py` imports `console.contracts.defense_replay` | `packages/tempera-contracts/src/tempera_contracts/defense_replay.py` | Move only this genuinely shared contract first; retain a Console compatibility re-export |
+| `agent-runs/`, `input/`, Gateway evidence and SQLite files | Runtime data, not source | Console loader and Compose volumes read/write these paths | Named volumes / configured state roots | Never move into Python packages or commit generated records |
+
+## Execution path confirmed
+
+1. Console imports `LocalOrchestrator` from `console.backend.runs.local_orchestrator`.
+2. `LocalOrchestrator` builds the Agent runtime configuration and starts the local Agent path unless the explicit Coordinator mode is selected.
+3. `tempera.agent.runner` creates `TaskStore`, `ActionBoundary`, `EvidenceStore`, planner/provider adapters, and `TaskCoordinator`.
+4. `TaskCoordinator` claims Intent nodes from the existing SQLite TaskStore and executes Worker calls in parallel slots.
+5. Action execution remains behind ActionBoundary, which reuses ScopeGuard, impact policy, HITL and response filtering.
+6. Gateway Controller is a separate Compose process. Console starts/finalizes sessions through `GatewayControllerClient` and reads sealed evidence through the existing read-only path.
+7. Console imports finalized Agent/Gateway artifacts from configured input and state roots; those roots are deployment data paths, not package locations.
+
+## Dependency and packaging findings
+
+- There is no root `pyproject.toml` or root Python lockfile. The Agent package owns `attacker/tempera_agent/pyproject.toml` and `uv.lock`.
+- Console owns a standalone `console/requirements.txt`; Gateway Controller has no separate requirements file and is installed from the shared Docker image requirements.
+- The only Node lockfile is inside the API-recon skill script. The checked-in Console frontend is a built static bundle, so a Node workspace cannot be inferred from it.
+- Docker currently builds one shared image from the repository root and copies `console`, `gateway`, `gateway_controller`, and `attacker/tempera_agent` directly. Any source move must update COPY paths and the image `PYTHONPATH` in the same structural commit.
+- `packages/`, `runtime/`, and `services/` currently contain ignored cache artifacts but no tracked implementation source. They are reserved target locations, not current owners.
+
+## Migration order
+
+1. Keep this inventory and the existing test baseline as the rollback point.
+2. Move the orchestration implementation into `tempera.orchestration` with an old-import shim; run the focused orchestration and full regression tests.
+3. Move Intent contracts/tracking into `tempera.intents` with a shim.
+4. Move TaskStore into `tempera.storage` with a shim; verify SQLite schema, generated run paths and teardown.
+5. Add the `packages/tempera-agent` src-layout packaging boundary and update Docker/CLI installation without changing the `tempera` namespace.
+6. Move the genuinely shared defense replay contract into `packages/tempera-contracts` only after both consumers use the compatibility export.
+7. Add `apps/console`, `apps/attacker`, `apps/gateway`, and `apps/gateway-controller` executable wrappers; do not duplicate service logic.
+8. Validate Docker, Windows installer, Intent parallelism, evidence/verification, and report generation.
+9. Remove compatibility shims and unused legacy paths only in a separately authorized cleanup commit after all consumers are migrated.
+
+## Non-goals for the first structural commit
+
+- No new service, agent, database, policy engine, or verification contract.
+- No Proxmox deployment work.
+- No change to Finding Verification Enforced/Shadow behavior.
+- No deletion of `%SystemDrive%/`; its origin is still unverified and the path is outside the current source migration.
