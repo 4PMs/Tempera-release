@@ -165,7 +165,7 @@ class TaskCoordinator:
         self.store.set_terminal(task_id, status)
         return self.store.show(task_id)['status']
 
-    def run(self, task_id: int, *, owner: str = 'worker-1', max_steps: int | None = 100,
+    def run(self, task_id: int, *, owner: str = 'worker-1', max_steps: int | None = None,
             worker_count: int = 1, resident: bool = False,
             adaptive_steps: bool = False, max_steps_ceiling: int = 1000,
             unbounded_steps: bool = False) -> str:
