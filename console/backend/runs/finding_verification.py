@@ -49,6 +49,40 @@ def _finding(item: Any) -> dict[str, Any] | None:
     }
 
 
+POST_RUN_FILE = "verification-gateway.json"
+
+
+def _post_run(root: Path) -> dict[str, Any] | None:
+    """The same Run verified again against the Gateway's sealed export (written by the Agent's post-run step), if there is one.
+
+    ``independent_evidence`` is true only when the manifest the Gateway sealed for this Run checked out. A verdict here is still
+    shadow and still not a confirmation.
+    """
+    path = root / POST_RUN_FILE
+    try:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_BYTES:
+            return None
+        data = json.loads(path.read_bytes())
+    except (OSError, ValueError, UnicodeError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    gateway = data.get("gateway") if isinstance(data.get("gateway"), dict) else {}
+    correlation = data.get("correlation") if isinstance(data.get("correlation"), dict) else {}
+    return {
+        "stage": data.get("stage") if isinstance(data.get("stage"), str) else None,
+        "verified_at": data.get("verified_at") if isinstance(data.get("verified_at"), str) else None,
+        "independent_evidence": gateway.get("manifest_verified") is True,
+        "gateway": {key: gateway.get(key) for key in ("manifest_verified", "manifest_run_id", "event_count", "events_sha256",
+                                                       "session_state")},
+        "correlation": {key: correlation.get(key) for key in ("status", "declared_action_count", "observed_event_count",
+                                                               "matched_count", "unmatched_declared_count",
+                                                               "unexpected_observed_count", "mismatch_count")},
+        "metrics": data.get("metrics") if isinstance(data.get("metrics"), dict) else None,
+        "findings": [row for row in map(_finding, data.get("results") or []) if row is not None],
+    }
+
+
 def read(root: Path) -> dict[str, Any]:
     """The verifier's results for a Run, or an empty view when it recorded none."""
     data = _load(root)
@@ -58,4 +92,5 @@ def read(root: Path) -> dict[str, Any]:
         "counts_as_confirmed": False,
         "metrics": data.get("metrics") if isinstance(data.get("metrics"), dict) else None,
         "findings": findings,
+        "post_run": _post_run(root),
     }

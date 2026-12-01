@@ -45,7 +45,7 @@ from starlette.concurrency import run_in_threadpool
 from console.contracts.models import ConnectionTestRequest, EnvironmentCreate, EnvironmentUpdate, RunConfig
 from console.contracts.models import AssetDiscoveryRequest, AssetDiscoveryImport, EnvironmentAssetCreate, EnvironmentAssetLinkCreate
 from console.backend.web_environment import environment_extras, validate_scope, web_candidate
-from console.backend.runs import agent_history, environment_link, finding_verification, readiness
+from console.backend.runs import agent_history, environment_link, finding_verification, native_coverage, readiness
 from console.backend.scenario_domain import scope_rules
 from console.backend.persistence.stores.base import StoreBase
 from console.backend.persistence.stores.environments_assets import EnvironmentAssetMixin
@@ -2613,7 +2613,7 @@ def report_view(run_id: str):
         if notice := customer_report.simulation_notice(item):
             doc.executive_summary = f"{notice}\n{doc.executive_summary}"
     return {"run_id":run_id, "language": config.get("language") or "en", "doc":doc.model_dump(), "versions":[], "findings":report.scored(doc),
-            "derived":{**report.derive(item, result, weaknesses, activity, doc), "finding_verification": finding_verification.read(path)}, "persisted":True, "read_only":True,
+            "derived":{**report.derive(item, result, weaknesses, activity, doc), "finding_verification": finding_verification.read(path), "coverage": native_coverage.read(path)}, "persisted":True, "read_only":True,
             "customer_sources":{"run":item, "weaknesses":weaknesses.get("weaknesses", []), "targets":doc.scope.targets}}
 
 

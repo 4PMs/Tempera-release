@@ -33,6 +33,10 @@ def parse_args() -> argparse.Namespace:
     serve.add_argument("--observer", help="Observer plugin as module:attribute")
     serve.add_argument("--timeout", type=int)
     serve.add_argument("--max-requests-per-second", type=float, help="Space requests to the target at least this far apart")
+    seal = subparsers.add_parser("seal", help="Seal a finished observer session into a run-scoped export with a manifest")
+    seal.add_argument("--evidence-dir", type=Path, required=True, help="the session's own evidence directory (events.jsonl, status.json)")
+    seal.add_argument("--out", type=Path, required=True, help="export directory to create; an existing one is never overwritten")
+    seal.add_argument("--allow-open-session", action="store_true", help="seal a session that did not stop cleanly; written into the manifest")
     return parser.parse_args()
 
 
@@ -122,6 +126,14 @@ def main() -> None:
     args = parse_args()
     if args.command == "serve":
         serve(args)
+    elif args.command == "seal":
+        from .seal import SealError, seal_export
+
+        try:
+            manifest = seal_export(args.evidence_dir, args.out, allow_open_session=args.allow_open_session)
+        except SealError as exc:
+            raise SystemExit(f"seal refused: {exc}") from exc
+        print(json.dumps({"run_id": manifest["run_id"], "events": manifest["event_count"], "export": str(args.out)}, ensure_ascii=False))
 
 
 if __name__ == "__main__":

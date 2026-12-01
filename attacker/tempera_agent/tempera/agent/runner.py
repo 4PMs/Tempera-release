@@ -44,7 +44,8 @@ from tempera.agent.coordination import (
     WorkerContext,
     WorkerResult,
 )
-from tempera.agent.run_identity import run_identity
+from tempera.agent.gateway_link import wrap_gateway_transport
+from tempera.agent.run_identity import requested_run_id, run_identity
 from tempera.agent.run_usage import (
     MeteredProvider,
     RunClock,
@@ -296,6 +297,8 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         transport = RequestsHttpTransport(
             timeout_seconds=float(runtime.get("request_timeout_seconds", 10)),
         )
+    # With gateway.enabled every request carries its action id and the Gateway control header (see docs/GATEWAY_CORRELATION_CONTRACT.md).
+    transport = wrap_gateway_transport(config, transport)
     if planner_mode == "llm" and model_provider is None:
         load_dotenv()
         model_provider = build_planner_provider(
@@ -316,7 +319,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         PlannerResponseReviewer(metered("response_reviewer"), response_filter.roe_text) if review_response else None
     )
     if resume_dir is None:
-        run_dir = root / "runs" / uuid4().hex
+        run_dir = root / "runs" / (requested_run_id(config) or uuid4().hex)
         run_dir.mkdir(parents=True, exist_ok=False)
         store = TaskStore(run_dir / _DATABASE)
         task_id = store.create(
@@ -422,6 +425,12 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                 "summary": finding.summary,
                 "endpoint_key": finding.endpoint_key,
                 "evidence_refs": [digest for digest, _role in finding.evidence],
+                "fact_ids": list(finding.fact_ids),
+                # The Agent's own claim, kept so the same Run can be re-verified against sealed Gateway evidence afterwards.
+                "claim": ({"claim_type": finding.claim_spec.claim_type,
+                           "evidence_refs": list(finding.claim_spec.evidence_refs),
+                           "parameters": dict(finding.claim_spec.parameters)}
+                          if finding.claim_spec is not None else None),
             },
             "verdict": verdict.to_dict() if verdict is not None else None,
             "error": None if verdict is not None else "shadow verifier failed",
@@ -644,7 +653,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         result["usage"] = {
             **summarize(usage_calls, pricing=pricing_from_config(config),
                         budget=summary.get("run_token_budget"), resumed=resume_dir is not None,
-                        prior_unavailable=earlier_unavailable),
+                        prior_unavailable=earlier_unavailable, avoided=usage_log.avoided),
             "calls": usage_calls,
         }
     result["capability"] = capability_summary(
