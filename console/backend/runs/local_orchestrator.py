@@ -1106,7 +1106,7 @@ class LocalOrchestrator:
         elif status == "completed" and (result or {}).get("goal_met") is False and not termination_reason:
             termination_reason = "goal_unmet"
         if job.get("stop_requested") and status == "stopped":
-            termination_reason = None
+            termination_reason = "operator_stopped"
         termination = {"reason": termination_reason} if termination_reason else {}
         error = (result or {}).get("error")
         if not isinstance(error, str) or not error.strip():

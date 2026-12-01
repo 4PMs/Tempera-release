@@ -5,6 +5,8 @@ open until a Planner can cite evidence that actually proves it.
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 import hashlib
 import json
 import os
@@ -120,7 +122,7 @@ def _persist_run_artifacts(run_dir: Path, result: dict) -> list[dict[str, object
         worker_result["termination_reason"] = result["termination_reason"]
     if "intent_counts" in result:
         worker_result["intent_counts"] = result["intent_counts"]
-    for key in ("intents", "scheduler", "termination_reason"):
+    for key in ("intents", "scheduler", "termination_reason", "worker_count", "usage"):
         if key in result:
             worker_result[key] = result[key]
     if "verification_shadow" in result:
@@ -129,6 +131,8 @@ def _persist_run_artifacts(run_dir: Path, result: dict) -> list[dict[str, object
         worker_result["worker_observations"] = result["worker_observations"]
     if "completion_judgements" in result:
         worker_result["completion_judgements"] = result["completion_judgements"]
+    if "worker_spans" in result:
+        worker_result["worker_spans"] = result["worker_spans"]
     if "capability" in result:
         worker_result["capability"] = result["capability"]
     worker_path = run_dir / "worker-results.json"
@@ -613,11 +617,31 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             ),))
         return WorkerResult(facts=(observation.fact_text(url=url, method=method),))
 
+    worker_spans: list[dict[str, object]] = []
+
+    def timed_work(state: dict, intent: dict, context: WorkerContext | None = None) -> WorkerResult:
+        """Record when each Worker slot really started and ended an intent; nothing is inferred afterwards."""
+        span = {"worker": getattr(context, "owner", None), "intent_id": intent.get("intent_id", intent.get("id")),
+                "task_node_id": intent.get("id"),
+                "started_at": datetime.now(timezone.utc).isoformat(timespec="milliseconds"), "ended_at": None,
+                "result_state": None}
+        with worker_observation_lock:
+            worker_spans.append(span)
+        try:
+            outcome = work(state, intent, context)
+            span["result_state"] = outcome.state
+            return outcome
+        except BaseException:
+            span["result_state"] = "error"
+            raise
+        finally:
+            span["ended_at"] = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+
     failure = None
     failure_code = None
     try:
         status = TaskCoordinator(
-            store, structured_planner, work, planner_coalesce_seconds=coalesce,
+            store, structured_planner, timed_work, planner_coalesce_seconds=coalesce,
             planner_heartbeat_seconds=heartbeat,
             finding_recorder=FindingRecorder(evidence),
             finding_verifier=shadow_verifier,
@@ -698,6 +722,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         "open_goals": [goal["text"] for goal in state["goals"] if goal["state"] == "open"],
         "worker_observations": worker_observations,
         "completion_judgements": completion_judgements,
+        "worker_spans": worker_spans,
         "intents": state["intents"],
         "termination_reason": termination_reason,
         "scheduler": {

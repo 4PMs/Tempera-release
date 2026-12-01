@@ -45,7 +45,7 @@ from starlette.concurrency import run_in_threadpool
 from console.contracts.models import ConnectionTestRequest, EnvironmentCreate, EnvironmentUpdate, RunConfig
 from console.contracts.models import AssetDiscoveryRequest, AssetDiscoveryImport, EnvironmentAssetCreate, EnvironmentAssetLinkCreate
 from console.backend.web_environment import environment_extras, validate_scope, web_candidate
-from console.backend.runs import agent_history, environment_link, finding_verification, native_coverage, readiness
+from console.backend.runs import agent_history, environment_link, finding_verification, native_coverage, orchestration_view, readiness
 from console.backend.scenario_domain import scope_rules
 from console.backend.persistence.stores.base import StoreBase
 from console.backend.persistence.stores.environments_assets import EnvironmentAssetMixin
@@ -1274,6 +1274,12 @@ def ingest(run_id: str, body: RunEnvironmentChoice | None = None):
     if link is None:
         result["environment_candidates"] = _environment_link_state(root)
     return result
+
+
+@app.get("/api/runs/{run_id}/orchestration")
+def run_orchestration(run_id: str):
+    """Workers, intents, dependencies, completion and termination of this Run, as stored (never estimated)."""
+    return orchestration_view.build(directory(run_id))
 
 
 @app.get("/api/runs/{run_id}/environment-link")
