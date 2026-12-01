@@ -7,7 +7,6 @@ __pycache__/
 *.pyc
 /attacker/*
 !/attacker/.keep
-!/attacker/tempera_agent/
 !/attacker/tempera_recon/
 /gateway/*
 !/gateway/.keep
@@ -33,3 +32,9 @@ __pycache__/
 /gateway/**/__pycache__/
 /gateway_controller/**/__pycache__/
 **/*.pyc
+
+# Residue of the pre-src-layout Agent location (venv, .env, egg-info); source lives in packages/tempera-agent.
+/attacker/tempera_agent/
+# Created by a tool that did not expand %SystemDrive%; regenerable Windows cache.
+/%SystemDrive%/
+*.egg-info/
