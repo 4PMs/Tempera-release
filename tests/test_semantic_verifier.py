@@ -23,8 +23,12 @@ def lying(body):                 # claims support, quotes something that is not 
     return {"decision": "supports", "quote": "text that was never in the response"}
 
 
-def honest_yes(body):            # supports, with a real quote
-    return {"decision": "supports", "quote": body.strip().splitlines()[0]}
+def honest_yes(body):            # supports, sufficient, with a real quote
+    return {"decision": "supports", "sufficiency": "sufficient", "rationale": "shows it", "quote": body.strip().splitlines()[0]}
+
+
+def partial_yes(body):           # a real quote, but the response is only part of the evidence
+    return {"decision": "supports", "sufficiency": "partial", "rationale": "resembles it", "quote": body.strip().splitlines()[0]}
 
 
 def says_no(body):
@@ -50,6 +54,11 @@ class Guards(unittest.TestCase):
             self.assertEqual(per[case], "refuted")
         self.assertEqual(per["env-redacted-away"], "inconclusive")      # a rule looked and could not settle it
         self.assertGreater(len(judge.prompts), 0)
+
+    def test_a_real_quote_is_not_enough_without_sufficiency_and_the_reason_is_recorded(self):
+        base, partial = evaluate(), evaluate(provider=Judge(partial_yes))
+        self.assertEqual(partial["verified"], base["verified"])
+        self.assertEqual(partial["false_verified"], 0)
 
     def test_the_model_can_only_add_verified_never_refute(self):
         base, hybrid = evaluate(), evaluate(provider=Judge(says_no))
