@@ -2056,11 +2056,20 @@ def run_usage(run_id: str):
 def run_weaknesses(run_id: str):
     root = analysis_directory(run_id)
     value = summary(root)
+    if value.get("status") == "running" and not value.get("assessment"):
+        from console.backend.runs.partial import read_progress
+        live_findings = read_progress(root).get("findings") or []
+        if live_findings:
+            value = {**value, "assessment": {
+                "conclusion": "finding_confirmed",
+                "findings": live_findings,
+                "review_status": "pending",
+            }}
     known = {}
     for item in (value.get("assessment") or {}).get("findings") or []:
         if isinstance(item, dict) and item.get("cwe_id"):
             key = item["cwe_id"]
-            known[key] = {"id": key, "name": item.get("title"), "cvss": item.get("cvss_vector") or None,
+            known[key] = {"id": key, "name": item.get("title") or item.get("name"), "cvss": item.get("cvss_vector") or None,
                           "evidence_refs": item.get("evidence_refs") or [], "reported": True}
     for key in scenario_catalog.get(value.get("scenario"), {}).get("cwe_ids") or []:
         known.setdefault(key, {"id": key, "reported": False})
@@ -2375,6 +2384,32 @@ def report_view(run_id: str):
     activity = actions(run_id)
     weaknesses = run_weaknesses(run_id)
     doc = report.seed(item, config, result, weaknesses, activity)
+    assessment = item.get("assessment") if isinstance(item.get("assessment"), dict) else {}
+    reported_findings = [] if assessment.get("review_status") == "rejected" else (assessment.get("findings") or [])
+    if not reported_findings and item.get("status") in {"running", "failed", "partial", "stopped", "interrupted"} and assessment.get("review_status") != "rejected":
+        from console.backend.runs.partial import read_progress
+        reported_findings = read_progress(path).get("findings") or []
+    if reported_findings:
+        from console.backend.runs.agent_findings import valid_cwe
+        confirmed_cwes = {finding.cwe.id for finding in doc.findings
+                          if finding.proof.state == "confirmed" and finding.cwe}
+        known_findings = {(finding.title, finding.summary, finding.cwe.id if finding.cwe else None) for finding in doc.findings}
+        for found in reported_findings:
+            if not isinstance(found, dict):
+                continue
+            title = str(found.get("name") or found.get("title") or "Finding")[:report.LINE_LIMIT]
+            cwe_id = valid_cwe(found.get("cwe_id"))
+            key = (title, str(found.get("summary") or "")[:report.MARKDOWN_LIMIT], cwe_id)
+            if key in known_findings or cwe_id in confirmed_cwes:
+                continue
+            known_findings.add(key)
+            doc.findings.append(report.Finding(
+                title=title, summary=str(found.get("summary") or "")[:report.MARKDOWN_LIMIT],
+                reported_severity=found.get("severity") if found.get("severity") in report.SEVERITIES else None,
+                evidence_refs=[ref for ref in found.get("evidence_refs") or [] if isinstance(ref, str)][:64],
+                proof=report.Proof(state="candidate"),
+                cwe=report.Taxon(id=cwe_id) if cwe_id else None,
+            ))
     doc.customer = item.get("environment") or ""
     doc.scope.targets = [config["target_url"]] if isinstance(config.get("target_url"), str) else doc.scope.targets
     if config.get("execution_mode") == "web_review":
@@ -2385,6 +2420,29 @@ def report_view(run_id: str):
                                  f"보관본 해시 불일치 · {len(audit['archive_mismatches'])}\nRoE · {compliance(run_id)['overall_assessment']}")
         if notice := customer_report.simulation_notice(item):
             doc.executive_summary = f"{notice}\n{doc.executive_summary}"
+    if item.get("status") in {"failed", "partial", "stopped", "interrupted"}:
+        from console.backend.runs.partial import read_progress
+        progress = read_progress(path)
+        if any(progress.get(key) for key in ("actions", "facts", "findings")):
+            completed = sum(action.get("status") not in {"reserved", "pending"} for action in progress["actions"])
+            leads = progress["pending_intents"]
+            relevant = [value for value in leads if any(word in value.lower() for word in
+                        ("admin", "role", "secret", "token", "권한", "노출"))]
+            observations = [customer_report.safe_text(value)[:400] for value in progress["facts"][-8:]]
+            candidates = [customer_report.safe_text(value)[:400] for value in (relevant or leads)[-8:]]
+            lines = [
+                f"부분 결과: 요청 {completed}건, 관찰 {len(progress['facts'])}건을 기록한 뒤 실행이 중단되었습니다.",
+                "확정된 Finding이 없다는 표시만으로 취약점이 없다고 판단할 수 없습니다.",
+            ]
+            if observations:
+                lines.extend(["관찰된 사실:", *("- " + value for value in observations)])
+            if candidates:
+                lines.extend(["미검증 조사 항목 (취약점 확정 아님):", *("- " + value for value in candidates)])
+            doc.executive_summary = (doc.executive_summary + "\n\n" + "\n".join(lines)).strip()
+    pending_count = sum(finding.proof.state == "candidate" for finding in doc.findings)
+    if pending_count:
+        doc.executive_summary = (doc.executive_summary +
+                                 f"\n\nAgent Finding {pending_count}건이 검토 대기 후보로 기록됐습니다. 검토 완료 후 확정 여부를 반영합니다.").strip()
     return {"run_id":run_id, "language": config.get("language") or "en", "doc":doc.model_dump(), "versions":[], "findings":report.scored(doc),
             "derived":report.derive(item, result, weaknesses, activity, doc), "persisted":True, "read_only":True,
             "customer_sources":{"run":item, "weaknesses":weaknesses.get("weaknesses", []), "targets":doc.scope.targets}}

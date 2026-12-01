@@ -91,13 +91,13 @@ _TOOL_CAPABILITIES: list[ToolCapability] = [
             "exposed_metrics_endpoint",
             "generic_endpoint",
         ],
-        risk="low",
-        read_only=True,
-        requires_human_approval=False,
+        risk="medium",
+        read_only=False,
+        requires_human_approval=True,
         allowed_by_default=True,
         notes=[
-            "GET 기반 read-only 확인에 우선 사용한다.",
-            "POST/PUT/DELETE는 별도 Restraint Engine(프로젝트 지정 용어) 판단이 필요하다.",
+            "GET/HEAD/OPTIONS 읽기 요청을 지원한다.",
+            "POST/PUT/PATCH/DELETE는 범위 및 ROE 검사와 실행 전 승인을 거친다.",
         ],
     ),
     ToolCapability(

@@ -749,7 +749,7 @@ class TaskStore:
         return not self._has(db, exp, "kind='goal' AND state='open'")
 
     @staticmethod
-    def _record_planner_finding(db, task_id, exploration_id, finding):
+    def _record_planner_finding(db, task_id, exploration_id, finding, *, origin="planner"):
         """Persist one prepared finding and all associations in this transaction."""
         try:
             intent_id = finding.source_intent_id
@@ -810,10 +810,8 @@ class TaskStore:
         existing = None
         if proof_digests:
             placeholders = ','.join('?' for _ in proof_digests)
-            # A model may re-report the same weakness from a different intent
-            # with a different title or CWE.  The response digest is the stable
-            # identity of the observed proof, so collapse those repetitions at
-            # persistence time while keeping distinct endpoint responses apart.
+            # One response can prove several independent weaknesses.
+            # Merge only the same named weakness and CWE on this endpoint.
             existing = db.execute(
                 "SELECT fr.id,fr.node_id,fr.name,fr.severity,fr.cwe_id "
                 "FROM finding_records fr "
@@ -821,14 +819,15 @@ class TaskStore:
                 "JOIN assets a ON a.id=fa.asset_id AND a.kind='endpoint' "
                 "JOIN finding_evidence fe ON fe.finding_id=fr.id "
                 f"WHERE fr.task_id=? AND a.asset_key=? AND fe.sha256 IN ({placeholders}) "
+                "AND lower(trim(fr.name))=lower(trim(?)) AND COALESCE(fr.cwe_id,'')=COALESCE(?,'') "
                 "ORDER BY fr.id LIMIT 1",
-                (task_id, endpoint_key, *proof_digests),
+                (task_id, endpoint_key, *proof_digests, name, cwe_id),
             ).fetchone()
         if existing is None:
             node_id = db.execute(
                 "INSERT INTO nodes(exploration_id,kind,state,text,origin,completed_at) "
-                "VALUES(?, 'finding', 'confirmed', ?, 'planner', CURRENT_TIMESTAMP)",
-                (exploration_id, f'{name}: {summary}'),
+                "VALUES(?, 'finding', 'confirmed', ?, ?, CURRENT_TIMESTAMP)",
+                (exploration_id, f'{name}: {summary}', origin),
             ).lastrowid
             db.execute('INSERT INTO edges VALUES(?,?,?)', (intent_id, 'yields', node_id))
             finding_id = db.execute(
@@ -877,8 +876,8 @@ class TaskStore:
         db.execute(
             "INSERT OR IGNORE INTO task_asset_links "
             "(task_id,asset_id,source,source_summary,source_node_id) "
-            "VALUES(?,?,'planner','Evidence-backed finding endpoint',?)",
-            (task_id, asset_id, node_id),
+            "VALUES(?,?,?,'Evidence-backed finding endpoint',?)",
+            (task_id, asset_id, origin, node_id),
         )
         db.execute('INSERT OR IGNORE INTO node_assets VALUES(?,?)', (node_id, asset_id))
         db.execute('INSERT OR IGNORE INTO finding_assets VALUES(?,?)', (finding_id, asset_id))
@@ -957,6 +956,34 @@ class TaskStore:
             db.execute('UPDATE nodes SET state=?,completed_at=CURRENT_TIMESTAMP WHERE id=?',
                        (state, intent_id))
             db.execute('UPDATE tasks SET worker_revision=worker_revision+1 WHERE id=?', (task_id,))
+            return created
+
+    def apply_worker_findings(self, task_id, intent_id, findings=(),
+                              *, expected_pause_generation=None):
+        """Commit Worker findings after its HTTP fact and intent have settled."""
+        if not findings:
+            return []
+        with self._connect() as db:
+            task = self._task(db, task_id)
+            if task['status'] in _TERMINAL:
+                raise ValueError('task is not open for worker findings')
+            if (expected_pause_generation is not None
+                    and task['pause_generation'] != expected_pause_generation
+                    and task['status'] != 'paused'):
+                raise ValueError('worker finding context has been cancelled')
+            exp = task['exploration_id']
+            if not db.execute(
+                "SELECT 1 FROM nodes WHERE id=? AND exploration_id=? "
+                "AND kind='intent' AND state='done'", (intent_id, exp),
+            ).fetchone():
+                raise ValueError('worker finding source must be completed')
+            created = []
+            for finding in findings:
+                if finding.source_intent_id != intent_id:
+                    raise ValueError('worker finding must cite its own intent')
+                created.append(self._record_planner_finding(
+                    db, task_id, exp, finding, origin='worker',
+                ))
             return created
 
     @staticmethod

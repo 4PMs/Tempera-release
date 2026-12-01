@@ -485,6 +485,31 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
         path = directory(run_id)
         run = summary(path)
         saved = store.run_wrapup(run_id)
+        if not saved and run.get("status") in {"failed", "partial", "stopped", "interrupted"}:
+            from .runs.partial import read_progress
+            from .reporting.customer_report import safe_text
+            progress = read_progress(path)
+            if any(progress.get(key) for key in ("actions", "facts", "findings")):
+                completed = sum(action.get("status") not in {"reserved", "pending"} for action in progress["actions"])
+                observations = [safe_text(value)[:400] for value in progress["facts"][-12:]]
+                leads = progress["pending_intents"]
+                relevant = [value for value in leads if any(word in value.lower() for word in
+                            ("admin", "role", "secret", "token", "권한", "노출"))]
+                unresolved = [safe_text(value)[:400] for value in (relevant or leads)[-12:]]
+                report = {
+                    "run_id": run_id, "status": "partial",
+                    "report": {
+                        "what_was_done": (
+                            f"실행이 중단되었습니다. 저장된 요청 {completed}건과 관찰 {len(progress['facts'])}건을 복구했습니다. "
+                            "확정 취약점이 없다는 표시가 안전 판정을 뜻하지는 않습니다."
+                            + ("\n관찰 기록:\n- " + "\n- ".join(observations) if observations else "")
+                        ),
+                        "findings": progress["findings"],
+                        "unresolved": unresolved,
+                        "cleanup": [],
+                    },
+                }
+                return {"run_id": run_id, "left_on_target": None, "report": report}
         if saved:
             report = saved
         else:
@@ -492,9 +517,9 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
             assessment = result.get("assessment") if isinstance(result.get("assessment"), dict) else {}
             report = {
                 "run_id": run_id,
-                "status": "completed" if run.get("status") in {"completed", "failed", "partial", "stopped"} else "waiting",
+                "status": "completed" if run.get("status") == "completed" else "partial" if run.get("status") in {"failed", "partial", "stopped", "interrupted"} else "waiting",
                 "report": {
-                    "what_was_done": f"Run {run_id} completed with {len(result.get('actions') or [])} recorded actions.",
+                    "what_was_done": f"Run {run_id} ended with status {run.get('status')} and {len(result.get('actions') or [])} recorded actions.",
                     "findings": assessment.get("findings") or result.get("findings") or [],
                     "unresolved": assessment.get("limitations") and [assessment["limitations"]] or [],
                     "cleanup": [],

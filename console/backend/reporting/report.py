@@ -109,7 +109,7 @@ class Technique(Taxon):
 class Proof(BaseModel):
     """What the Run itself proved about this finding. Read from the Run when the report is created; a finding added by hand has none."""
 
-    state: Literal["confirmed", "not_reached", "unmeasured", "manual"] = "manual"
+    state: Literal["candidate", "confirmed", "not_reached", "unmeasured", "manual"] = "manual"
     step: int | None = None
 
 
@@ -119,6 +119,7 @@ class Finding(BaseModel):
     status: Status = "in_progress"
     assigned_to: str = Field("", max_length=LINE_LIMIT)
     cvss_vector: str = Field("", max_length=LINE_LIMIT)
+    reported_severity: Severity | None = None
     cvss_rationale: str = Field("", max_length=2000)
     evidence_refs: list[str] = Field(default_factory=list, max_length=64)
     proof: Proof = Field(default_factory=Proof)
@@ -369,18 +370,26 @@ def seed_methodology(weaknesses: dict) -> list[MethodItem]:
     return items[:LIST_LIMIT]
 
 
+def _report_severity(item: Finding) -> tuple[float | None, Severity]:
+    score, band = finding_severity(item.cvss_vector)
+    if score is None and item.proof.state == "candidate" and item.reported_severity:
+        band = item.reported_severity
+    return score, band
+
+
 def severity_counts(doc: ReportDoc) -> dict[str, int]:
     counts = dict.fromkeys(SEVERITIES, 0)
     for item in doc.findings:
-        counts[finding_severity(item.cvss_vector)[1]] += 1
+        counts[_report_severity(item)[1]] += 1
     return counts
 
 
 def scored(doc: ReportDoc) -> list[dict[str, Any]]:
     """The findings as the report lists them: in the author's order, each with the score and band its vector gives."""
     rows = []
+
     for position, item in enumerate(doc.findings, start=1):
-        score, band = finding_severity(item.cvss_vector)
+        score, band = _report_severity(item)
         rows.append({**item.model_dump(), "position": position, "cvss_score": score, "severity": band})
     return rows
 

@@ -49,12 +49,24 @@ class PlanResult:
 
 
 @dataclass(frozen=True)
+class WorkerFindingProposal:
+    """A Worker claim tied to its own captured HTTP observation."""
+
+    name: str
+    severity: str
+    summary: str
+    cwe_id: str | None = None
+
+
+@dataclass(frozen=True)
 class WorkerResult:
     state: str = 'done'
     facts: tuple[str, ...] = ()
     findings: tuple[str, ...] = ()
+    finding_proposals: tuple[WorkerFindingProposal, ...] = ()
     # Indexes refer to facts followed by findings created by this result.
     proofs: tuple[tuple[int, int], ...] = ()
+
 
 
 @dataclass(frozen=True)
@@ -212,7 +224,7 @@ class TaskCoordinator:
                 result = future.result()
                 if not isinstance(result, WorkerResult):
                     raise TypeError('worker must return WorkerResult')
-                self.store.apply_worker_result(
+                created = self.store.apply_worker_result(
                     task_id, intent_id, slot_owner, state=result.state,
                     facts=result.facts, findings=result.findings, proofs=result.proofs,
                     expected_pause_generation=pause_generation,
@@ -227,6 +239,28 @@ class TaskCoordinator:
                 self.store.apply_worker_result(task_id, intent_id, slot_owner,
                                                state='blocked',
                                                expected_pause_generation=pause_generation)
+            else:
+                if not (result.finding_proposals and result.facts and created
+                        and self.finding_recorder is not None):
+                    return
+                for proposal in result.finding_proposals:
+                    if not isinstance(proposal, WorkerFindingProposal):
+                        continue
+                    request = FindingRequest(
+                        source_intent_id=intent_id, fact_ids=(created[0],),
+                        name=proposal.name, severity=proposal.severity,
+                        summary=proposal.summary, cwe_id=proposal.cwe_id,
+                    )
+                    try:
+                        prepared = self.finding_recorder.prepare(task_id, (request,))
+                        self.store.apply_worker_findings(
+                            task_id, intent_id, prepared,
+                            expected_pause_generation=pause_generation,
+                        )
+                    except Exception as exc:  # noqa: BLE001 - keep the observation if promotion fails.
+                        _logger.warning('Worker finding was not recorded for task %s (%s)',
+                                        task_id, type(exc).__name__)
+
 
         try:
             while True:

@@ -218,7 +218,7 @@ class ActionBoundary:
         from tempera.agent.intercept import review_action
 
         mandatory_approval = (restraint.outcome == DecisionOutcome.REQUIRE_APPROVAL
-                              or action.method == 'POST' or action.may_modify_state
+                              or action.method in {'POST', 'PUT', 'PATCH', 'DELETE'} or action.may_modify_state
                               or action.risk == 'high')
         if mandatory_approval and self.approval_gate is None and self.scope.destructive_actions:
             # ``active_test`` is an explicit operator choice for a managed

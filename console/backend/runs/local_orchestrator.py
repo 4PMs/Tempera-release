@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import closing
 import hashlib
 import ipaddress
 import json
@@ -24,6 +25,7 @@ from cryptography.fernet import Fernet, InvalidToken
 from console.backend.runs.agent_findings import build_assessment
 from console.backend.runs.aitl_review import review_assessment
 from console.backend.runs.local_gateway import seal_gateway_export
+from console.backend.runs.partial import read_progress
 
 
 def _now() -> str:
@@ -54,7 +56,7 @@ def _intent_details(text: str) -> dict:
         return {}
     parsed = urlsplit(value["url"])
     path = (parsed.path or "/") + (f"?{parsed.query}" if parsed.query else "")
-    return {"method": "HEAD" if value.get("kind") == "http_head" else "GET", "url": value["url"], "path": path,
+    return {"method": value.get("method") or ("HEAD" if value.get("kind") == "http_head" else "GET"), "url": value["url"], "path": path,
             "purpose": value.get("purpose") if isinstance(value.get("purpose"), str) else None}
 
 
@@ -555,7 +557,7 @@ class LocalOrchestrator:
             if event.get("event") == "tool_call" and isinstance(event.get("action"), dict)
         }
         try:
-            with sqlite3.connect(f"file:{databases[-1]}?mode=ro", uri=True, timeout=0.2) as db:
+            with closing(sqlite3.connect(f"file:{databases[-1]}?mode=ro", uri=True, timeout=0.2)) as db:
                 rows = db.execute(
                     "SELECT action_key, intent_id, owner, status, status_code "
                     "FROM action_attempts ORDER BY rowid"
@@ -563,6 +565,13 @@ class LocalOrchestrator:
                 node_rows = db.execute(
                     "SELECT id, kind, state, text, origin FROM nodes "
                     "WHERE kind IN ('intent', 'fact', 'finding') ORDER BY id"
+                ).fetchall()
+                finding_rows = db.execute(
+                    "SELECT fr.id, fr.node_id, fr.name, fr.severity, fr.summary, fr.status, fr.cwe_id, "
+                    "(SELECT e.source FROM edges e JOIN nodes n ON n.id=e.source "
+                    " WHERE e.target=fr.node_id AND e.relation='yields' AND n.kind='intent' "
+                    " ORDER BY e.source LIMIT 1) "
+                    "FROM finding_records fr WHERE fr.status='confirmed' ORDER BY fr.id"
                 ).fetchall()
         except (OSError, sqlite3.Error):
             return
@@ -593,6 +602,23 @@ class LocalOrchestrator:
                 "session_id": group,
             })
             known_nodes.add(node_id)
+        known_findings = {event["finding"].get("id") for event in events
+                          if event.get("event") == "finding" and isinstance(event.get("finding"), dict)}
+        for finding_id, node_id, name, severity, summary, status, cwe_id, intent_id in finding_rows:
+            if finding_id in known_findings:
+                continue
+            if not any(event.get("event") == "session_started" and event.get("agent_group") == "report-writer"
+                       for event in events):
+                events.append({"event": "session_started", "agent_group": "report-writer", "role": "report_writer",
+                               "timestamp": _now(), "kind": "agent", "session_id": "report-writer"})
+            events.append({
+                "event": "finding", "agent_group": "report-writer", "role": "report_writer", "node_id": node_id,
+                "finding": {"id": finding_id, "name": name, "severity": severity, "summary": summary,
+                            "status": status, "cwe_id": cwe_id, "source_intent_id": intent_id,
+                            "target_url": intents.get(intent_id, {}).get("url")},
+                "timestamp": _now(), "kind": "agent", "session_id": "report-writer",
+            })
+            known_findings.add(finding_id)
         by_key = {((event.get("action") or {}).get("action_key")): event for event in events
                   if event.get("event") == "tool_call" and isinstance(event.get("action"), dict)}
         for action_key, intent_id, owner, status, status_code in rows:
@@ -655,7 +681,7 @@ class LocalOrchestrator:
     @staticmethod
     def _pending_rows(database: Path) -> list[dict]:
         try:
-            with sqlite3.connect(f"file:{database}?mode=ro", uri=True, timeout=0.5) as db:
+            with closing(sqlite3.connect(f"file:{database}?mode=ro", uri=True, timeout=0.5)) as db:
                 db.row_factory = sqlite3.Row
                 if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='intercept_pending'").fetchone():
                     return []
@@ -925,6 +951,16 @@ class LocalOrchestrator:
                     result = json.loads(reports[-1].read_text(encoding="utf-8"))
                 except (OSError, ValueError):
                     result = None
+        if result is None:
+            progress = read_progress(root)
+            if any(progress.get(key) for key in ("actions", "facts", "findings")):
+                result = {
+                    "engine": "tempera.agent",
+                    "status": "failed",
+                    "error_code": "process_interrupted",
+                    "error": "Agent process ended before publishing its final report; saved progress was recovered.",
+                    **progress,
+                }
         history_path = root / "agent" / "continuation-history.jsonl"
         if result and history_path.is_file():
             history = []
@@ -1065,16 +1101,21 @@ class LocalOrchestrator:
         findings = (result or {}).get("findings", [])
         if not isinstance(findings, list):
             findings = []
-        if findings:
+        if findings and not any(event.get("event") == "session_started" and event.get("agent_group") == "report-writer" for event in events):
             emit({"event": "session_started", "agent_group": "report-writer", "role": "report_writer"})
         for finding in findings:
             if isinstance(finding, dict):
+                existing = next((event for event in events
+                                 if event.get("event") == "finding"
+                                 and isinstance(event.get("finding"), dict)
+                                 and event["finding"].get("id") == finding.get("id")), None)
+                if existing is not None:
+                    existing["finding"] = {**existing["finding"], **finding}
+                    continue
                 emit({"event": "finding", "agent_group": "report-writer", "role": "report_writer", "finding": finding})
                 emit({"event": "message", "agent_group": "report-writer", "role": "report_writer", "content": "발견 항목을 보고서에 기록했습니다."})
         emit({"event": "message", "agent_group": "report-writer", "role": "report_writer", "content": "실행 기록과 결과 정리를 완료했습니다."})
         emit({"event": "session_finished", "agent_group": "report-writer", "role": "report_writer", "status": (result or {}).get("status", "completed")})
-        if not findings:
-            events = [event for event in events if event.get("agent_group") != "report-writer"]
         if status == "failed":
             emit({"event": "message", "agent_group": "auto", "role": "planner",
                   "content": f"Run failed: {error}", "reason": error,

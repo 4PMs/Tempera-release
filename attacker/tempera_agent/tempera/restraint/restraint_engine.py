@@ -88,7 +88,7 @@ class RestraintEngine:
         if (
             known_mutation
             and not state.scope.destructive_actions
-            and (action.method == "POST" or action.may_modify_state)
+            and (action.method in {"POST", "PUT", "PATCH", "DELETE"} or action.may_modify_state)
         ):
             return self._decision(
                 action,
@@ -97,7 +97,7 @@ class RestraintEngine:
                 policy_ref="destructive_path_forbidden",
             )
         if (
-            action.method == "POST"
+            action.method in {"POST", "PUT", "PATCH", "DELETE"}
             or known_mutation
             or action.risk == "high"
             or action.may_modify_state

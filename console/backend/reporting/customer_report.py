@@ -223,6 +223,12 @@ def _matches(doc: dict, agent: dict, *, seeded: bool, match_sources: bool = Fals
         return True
     if left_id and right_id and not seeded and not match_sources:
         return left_id == right_id
+    if (doc.get("proof") or {}).get("state") == "candidate":
+        candidate_refs = _key_set(doc.get("evidence_refs"))
+        agent_refs = _key_set(agent.get("evidence_refs"))
+        same_title = bool(_normal(doc.get("title"))) and _normal(doc.get("title")) == _normal(agent.get("title"))
+        if candidate_refs and candidate_refs == agent_refs and same_title and _cwe(doc) == _cwe(agent):
+            return True
     if not _cwe(doc) or _cwe(doc) != _cwe(agent):
         return False
     left_refs, right_refs = (_key_set(row.get("evidence_refs")) for row in (doc, agent))

@@ -5,6 +5,7 @@ open until a Planner can cite evidence that actually proves it.
 """
 from __future__ import annotations
 
+import logging
 import hashlib
 import json
 import os
@@ -37,6 +38,7 @@ from tempera.agent.coordination import (
     WorkerContext,
     WorkerResult,
 )
+from tempera.agent.http_intents import MUTATING_METHODS, parse_http_action_intent
 from tempera.agent.planner import (
     INITIAL_HTTP_OBSERVATION,
     PLANNER_POLICY_AUDIT,
@@ -44,13 +46,13 @@ from tempera.agent.planner import (
     AssessmentPlannerError,
     http_get_intent,
     parse_artifact_read_intent,
-    parse_http_read_intent,
 )
 from tempera.agent.provider import build_planner_provider
 from tempera.db.assets import AssetStore
 from tempera.db.tasks import TaskStore
 from tempera.evidence.finding_recorder import FindingRecorder
 from tempera.evidence.store import EvidenceStore
+from tempera.agent.worker_review import AssessmentWorkerReviewer
 from tempera.report.report import publish
 from tempera.roe_rs.response_filter import RoeRsResponseFilter, build_response_filter
 from tempera.tools.diagnostic_artifact import (
@@ -344,6 +346,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                                 artifact_directory=run_dir, expected_http_status=expected_http_status,
                                 response_policy=response_policy,
                                 unbounded_tokens=summary.get("unbounded_steps", False))
+    worker_reviewer = AssessmentWorkerReviewer(model_provider, evidence, planner.record_usage)
     constraint_reviewer = WorkerConstraintReviewer(model_provider)
 
     def work(state: dict, intent: dict,
@@ -354,7 +357,8 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             return WorkerResult(state="blocked")
         try:
             try:
-                method, url, purpose = parse_http_read_intent(intent["text"])
+                request = parse_http_action_intent(intent["text"])
+                method, url, purpose = request["method"], request["url"], request["purpose"]
             except ValueError:
                 name, offset = parse_artifact_read_intent(intent["text"])
                 tool_result = dispatcher.dispatch(
@@ -362,7 +366,12 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                 )
             else:
                 tool_result = dispatcher.dispatch(
-                    "scoped_http_get", intent, url=url, purpose=purpose, method=method,
+                    "scoped_http_get" if request["kind"] == "http_get" else "http_request",
+                    intent, url=url, purpose=purpose, method=method,
+                    query=request["query"], headers=request["headers"],
+                    body_kind=request["body_kind"], body=request["body"],
+                    risk="medium" if method in MUTATING_METHODS else "low",
+                    may_modify_state=method in MUTATING_METHODS,
                 )
         except ValueError:
             return WorkerResult(state="blocked")
@@ -370,10 +379,10 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             return WorkerResult(state="stopped")
         if tool_result.status == "cancelled":
             return WorkerResult(state="stopped")
-        if (tool_result.tool == "scoped_http_get" and
+        if (tool_result.tool in {"scoped_http_get", "http_request"} and
                 tool_result.status != "filtered"):
             return WorkerResult(state="blocked", facts=(
-                f"Initial HTTP read could not be used: {tool_result.status}",
+                f"HTTP request could not be used: {tool_result.status}",
             ))
         if tool_result.tool == "diagnostic_read_artifact":
             return WorkerResult(facts=(
@@ -384,10 +393,30 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         body_kind = "raw bypass body" if tool_result.detail else "filtered body"
         bypass = (f"; ROE-RS bypassed={tool_result.detail}"
                   if tool_result.detail else "")
-        return WorkerResult(facts=(
-            f"{method} {url} returned HTTP {tool_result.status_code}; "
-            f"{body_kind} sha256={tool_result.evidence_sha256}{bypass}",
-        ))
+        review_facts, proposals = (), ()
+        if context is None or not context.is_cancelled():
+            try:
+                reviewed = worker_reviewer.review(
+                    state, intent, method=method, url=url,
+                    status_code=tool_result.status_code,
+                    digest=tool_result.evidence_sha256,
+                )
+                review_facts, proposals = reviewed.facts, reviewed.findings
+            except Exception as exc:
+                logging.getLogger(__name__).warning(
+                    "Worker review failed for task %s (%s)",
+                    task_id, type(exc).__name__,
+                )
+        if context is not None and context.is_cancelled():
+            return WorkerResult(state="stopped")
+        return WorkerResult(
+            facts=(
+                f"{method} {url} returned HTTP {tool_result.status_code}; "
+                f"{body_kind} sha256={tool_result.evidence_sha256}{bypass}",
+                *review_facts,
+            ),
+            finding_proposals=proposals,
+        )
 
     failure = None
     failure_code = None
@@ -414,7 +443,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
     for action in state["actions"]:
         if action["status"] not in ("filtered", "filter_bypassed"):
             continue
-        _, url, _ = parse_http_read_intent(intents[action["intent_id"]]["text"])
+        url = parse_http_action_intent(intents[action["intent_id"]]["text"])["url"]
         asset_id = assets.upsert("endpoint", url)
         summary_text = ("ROE-RS bypassed HTTP observation"
                         if action["status"] == "filter_bypassed"
