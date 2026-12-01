@@ -3,7 +3,7 @@ state_db: ../../../.gateway-local/controller.db
 evidence_root: ../../../.gateway-local/runs
 observer:
   # Launch the controller from the repository root.
-  command: [.venv/Scripts/python.exe, -m, gateway.tempera_gateway.runner, serve]
+  command: [.venv/Scripts/python.exe, -m, tempera_gateway.runner, serve]
   config_path: gateway.windows.yaml
 dumpcap:
   executable: 'C:/Program Files/Wireshark/dumpcap.exe'

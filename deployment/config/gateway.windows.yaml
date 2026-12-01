@@ -1,5 +1,5 @@
 gateway: {host: 127.0.0.1, port: 18090}
-observer: {plugin: 'gateway.tempera_gateway.web:WebObserver'}
+observer: {plugin: 'tempera_gateway.web:WebObserver'}
 observers:
   sequence:
     bind_host: 127.0.0.1
