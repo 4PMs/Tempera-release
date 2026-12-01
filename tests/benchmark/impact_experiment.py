@@ -2,7 +2,7 @@
 
 The target lives only inside this process, binds 127.0.0.1 on a free port and holds invented data. Server state is read before and
 after every action through the experiment's own side channel (not through the boundary), so the actual impact is measured, not inferred.
-Run: PYTHONPATH=attacker/tempera_agent:. python -m tests.benchmark.impact_experiment
+Run: PYTHONPATH=packages/tempera-agent/src:. python -m tests.benchmark.impact_experiment
 """
 from __future__ import annotations
 

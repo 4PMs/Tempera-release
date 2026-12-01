@@ -73,7 +73,7 @@ def execute(exports, run_id, body):
     status, detail, code, result = "failed", "Offline Agent process failed", None, None
     try:
         root = Path(__file__).resolve().parents[1]
-        source = root / "attacker/tempera_agent"
+        source = root / "packages/tempera-agent/src"
         env = {"PYTHONPATH": str(source if source.is_dir() else root), "PYTHONUTF8": "1"}
         if os.name == "nt":
             env["SystemRoot"] = os.environ["SystemRoot"]

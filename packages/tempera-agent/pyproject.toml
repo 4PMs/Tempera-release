@@ -18,8 +18,12 @@ tempera-agent = "tempera_agent_cli:main"
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
+[tool.setuptools]
+package-dir = {"" = "src"}
+
 [tool.setuptools.packages.find]
 include = ["tempera*", "tempera_agent_cli*"]
+where = ["src"]
 
 [tool.setuptools.package-data]
 tempera = ["skills/*/SKILL.md", "skills/*/*.md", "skills/*/scripts/*", "skills/*/references/*"]

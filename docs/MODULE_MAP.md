@@ -3,11 +3,11 @@
 Rule: extend the existing package before creating a new one. Create a folder
 only when the first real module for it exists.
 
-| Architecture component | Location (`attacker/tempera_agent/tempera/`) | Status |
+| Architecture component | Location (`packages/tempera-agent/src/tempera/`) | Status |
 |---|---|---|
 | Strategy Agent | `planner/` (wrap the existing Planner behind a Strategy interface, e.g. `planner/strategy.py`) | extend existing |
 | Task Admission | `orchestration/admission.py` (calls `scope/` for asset scope; does not reimplement it) | new package |
-| Task state / dispatch | `agent/coordination.py`, `db/tasks.py` stay; new glue in `orchestration/` | extend existing |
+| Task state / dispatch | `orchestration/coordinator.py`, `storage/task_store.py`; old import shims remain | migrated boundary |
 | PolicyGate | `runtime/policy_gate.py` | existing, no new folder |
 | Candidate generation | `validator/` (rules over evidence -> finding candidates) | existing |
 | Finding judgement | `verification/` (`PreparedFinding` -> `FindingVerdict`) | new package |

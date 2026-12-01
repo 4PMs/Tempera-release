@@ -14,7 +14,8 @@ Console은 실행 시 같은 Run ID로 Gateway 세션을 만들고, Action ID를
 | `console/frontend/` | 제품이 브라우저에 제공하는 빌드된 웹 UI. 파일별 체크섬은 `console/frontend.sha256`에 기록 |
 | `console/contracts/` | API와 백엔드가 공유하는 Pydantic 요청·응답 모델 |
 | `console/scenarios/` | 콘솔의 시나리오 목록을 채우는 웹 시나리오 카탈로그 |
-| `attacker/` | `tempera_agent/`·`tempera_recon/` 소스와 Agent 실행 설정·결과·이벤트를 두는 위치 |
+| `packages/tempera-agent/` | `tempera` Agent 라이브러리와 CLI/Defense 패키지. `src` 레이아웃을 사용하고 기존 `tempera` import namespace를 유지 |
+| `attacker/` | 현재 남아 있는 `tempera_recon/` 소스와 호환용/개발용 경로. Agent core 소스의 새 위치는 `packages/tempera-agent/` |
 | `gateway/` | Gateway가 내보낸 관찰 기록과 무결성 확인용 manifest를 가져오는 위치 |
 | `deployment/docker/` | Dockerfile, 설치본의 실행 설정, 소스 빌드·개발용 Compose 설정 |
 | `deployment/windows/` | Windows 설치 프로그램의 C# 소스 |
@@ -22,7 +23,7 @@ Console은 실행 시 같은 Run ID로 Gateway 세션을 만들고, Action ID를
 | `scripts/` | 개발 서버 실행과 Windows 설치 EXE 빌드 |
 | `docs/` | 사용자 가이드, 실행 모드와 Coordinator 연동 문서 |
 
-실행 기록은 `attacker/<run-id>/`와 `gateway/<run-id>/`에 둡니다. Windows 설치 파일은 빌드 후 `deployment/windows/installers/`에 생성됩니다. 로컬 검증 자료는 `tests/artifacts/`에 보관합니다. 이 세 종류의 산출물은 Git 추적 대상에서 제외합니다.
+실행 기록은 개발 환경의 `agent-runs/<run-id>/`, Console 상태 볼륨, `gateway/<run-id>/`에 둡니다. Windows 설치 파일은 빌드 후 `deployment/windows/installers/`에 생성됩니다. 로컬 검증 자료는 `tests/artifacts/`에 보관합니다. 이 산출물들은 Git 추적 대상에서 제외합니다.
 
 ## 개발 및 검증
 

@@ -1,6 +1,6 @@
 # Run / Action correlation with the independent Gateway (proposal)
 
-Status: **proposal for review by the owner of `attacker/tempera_agent/tempera/agent/action_boundary.py`**.
+Status: **proposal for review by the owner of `packages/tempera-agent/src/tempera/agent/action_boundary.py`**.
 Nothing here changes `action_boundary.py`. It uses the `transport=` seam that `run_assessment` already has.
 
 ## What exists today (checked in code)

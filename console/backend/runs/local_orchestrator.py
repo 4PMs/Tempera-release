@@ -285,7 +285,7 @@ class LocalOrchestrator:
             command.extend(["--resume", str(resume_dir)])
         command.append("--json")
         env = os.environ.copy()
-        env["PYTHONPATH"] = "/opt/tempera/attacker/tempera_agent" + os.pathsep + env.get("PYTHONPATH", "")
+        env["PYTHONPATH"] = "/opt/tempera/packages/tempera-agent/src" + os.pathsep + env.get("PYTHONPATH", "")
         if provider_key:
             config = json.loads(agent_config.read_text(encoding="utf-8"))
             planner_provider = (config.get("planner") or {}).get("provider")

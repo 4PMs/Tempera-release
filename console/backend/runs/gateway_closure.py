@@ -154,7 +154,7 @@ def _agent_run_dir(root: Path) -> Path | None:
 def verify_with_subprocess(agent_run_dir: Path, export_dir: Path) -> dict[str, Any]:
     """The Agent's post-run step, run the way the Agent itself is launched (same interpreter and PYTHONPATH)."""
     env = os.environ.copy()
-    env["PYTHONPATH"] = "/opt/tempera/attacker/tempera_agent" + os.pathsep + env.get("PYTHONPATH", "")
+    env["PYTHONPATH"] = "/opt/tempera/packages/tempera-agent/src" + os.pathsep + env.get("PYTHONPATH", "")
     result = subprocess.run([sys.executable, "-m", "tempera.verification.post_run", str(agent_run_dir), str(export_dir)],
                             capture_output=True, text=True, timeout=120, env=env)
     if result.returncode != 0:

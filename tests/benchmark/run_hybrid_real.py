@@ -1,6 +1,6 @@
 """Rules vs rules+model on the 25-case set, with a real model. Every body is synthetic; the key is read from the environment only.
 
-PYTHONPATH=attacker/tempera_agent:. python -m tests.benchmark.run_hybrid_real
+PYTHONPATH=packages/tempera-agent/src:. python -m tests.benchmark.run_hybrid_real
 """
 import json
 import os

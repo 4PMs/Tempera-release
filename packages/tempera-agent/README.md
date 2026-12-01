@@ -350,7 +350,7 @@ uv run --with pytest pytest -q
 Verification 계약만 빠르게 확인하려면:
 
 ```bash
-set PYTHONPATH=attacker/tempera_agent
+set PYTHONPATH=packages/tempera-agent/src
 python -m pytest -q tests/test_finding_state.py tests/test_finding_verdict.py tests/test_verification_mode.py
 ```
 
