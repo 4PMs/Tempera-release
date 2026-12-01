@@ -213,3 +213,23 @@ class DumpcapAdapter:
         self._stopped[key] = result
         return dict(result)
 
+
+class DisabledCaptureAdapter:
+    """Container-safe capture adapter when packet capture capabilities are unavailable."""
+
+    def health(self) -> dict[str, Any]:
+        return {"configured": False, "executable": False, "ready": True,
+                "detail": "packet capture disabled; Gateway observer evidence remains enabled"}
+
+    def start(self, run_id: str, output_path: Path, interface: str, bpf: str) -> dict[str, Any]:
+        return {"run_id": run_id, "disabled": True, "path": str(output_path),
+                "interface": interface, "bpf": bpf}
+
+    def reconcile(self, ownership: dict[str, Any]) -> dict[str, Any]:
+        return {"identity_verified": True}
+
+    def stop(self, ownership: dict[str, Any], output_path: Path) -> dict[str, Any]:
+        return {"path": str(output_path), "exists": False, "bytes": 0,
+                "identity_verified": True,
+                "warning": "packet capture disabled in the Docker deployment"}
+

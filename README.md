@@ -4,9 +4,9 @@ Windows에서 Docker로 실행하는 Tempera Console 배포판입니다. 콘솔 
 
 ## 실행 흐름과 코드 위치
 
-Proxmox에서는 Console이 Coordinator에 실행을 요청하고, Coordinator가 Attacker Controller를 통해 Agent Runtime을 시작합니다. Gateway는 Coordinator가 별도로 준비하는 관찰 컴포넌트입니다. 콘솔에서 결과를 볼 때는 Agent가 기록한 동작과 Gateway가 관찰한 증적을 같은 실행 ID로 대조합니다.
+고객 배포판은 Windows Docker Desktop에서 Console과 container-local Gateway Controller를 함께 실행합니다. Agent Runtime은 Console 컨테이너 안에서 실행되고, Gateway Controller가 별도 관측 세션과 증적을 관리합니다. 고객이 등록한 승인 대상만 점검하며 Target VM, Proxmox, SSH, Jump Host 또는 별도 Gateway VM은 필요하지 않습니다.
 
-이 배포판에서 Coordinator와 통신하는 코드는 `console/backend/runs/coordinator_client.py`에 있습니다. 서비스 구현은 인접한 `Tempera_proxmox_server` 저장소의 `coordinator/`, `attacker-controller/`, `gateway/`에서 찾을 수 있고, Agent 소스는 `attacker/tempera_agent/`에 있습니다.
+Console은 실행 시 같은 Run ID로 Gateway 세션을 만들고, Action ID를 포함한 요청을 Gateway로 보냅니다. 실행이 끝나면 Controller 증적을 읽기 전용으로 봉인해 Verification Shadow 결과와 연결합니다. Proxmox 연동 코드는 호환 경로로 남아 있지만 기본 Docker 배포 경로에서는 사용하지 않습니다.
 
 | 디렉터리 | 내용 |
 | --- | --- |
@@ -54,7 +54,7 @@ python -m unittest discover -s tests -v
 
 ## Docker 빌드 및 Windows 패키징
 
-루트의 `compose.yaml`은 `deployment/docker/`의 실행 설정과 빌드 설정을 함께 읽습니다. 소스 실행의 기본 포트는 8787입니다. Windows 설치 프로그램에는 실행 설정과 릴리스 태그가 붙은 이미지를 담습니다.
+루트의 `compose.yaml`은 `deployment/docker/`의 실행 설정과 빌드 설정을 함께 읽습니다. 소스 실행의 기본 포트는 `127.0.0.1:8080`입니다. Windows 설치 프로그램에는 실행 설정과 릴리스 태그가 붙은 이미지, 시작·중지·진단 스크립트가 포함됩니다.
 
 ```powershell
 docker compose build

@@ -140,6 +140,15 @@ class RealRun(unittest.TestCase):
             if path.is_file() and path.name != "tasks.sqlite3":
                 self.assertNotIn(TOKEN.encode(), path.read_bytes(), str(path))
 
+    def test_gateway_url_rewrites_wire_origin_but_preserves_logical_path(self):
+        gateway_url = f"http://127.0.0.1:{self.server.server_address[1]}"
+        action = HttpAction(method="GET", url="http://logical-target.invalid/api/check?probe=1",
+                            reason="r", action_id="action-rewrite")
+        with patch.dict(os.environ, {TOKEN_ENV: TOKEN}):
+            GatewayTransport(RequestsHttpTransport(), gateway_url=gateway_url,
+                             control_token_env=TOKEN_ENV)(action)
+        self.assertEqual(Recorder.seen[-1]["path"], "/api/check?probe=1")
+
     def test_without_the_gateway_config_no_identifying_headers_are_sent(self):
         self.run_agent()
         self.assertTrue(Recorder.seen)

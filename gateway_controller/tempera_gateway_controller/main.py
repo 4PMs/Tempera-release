@@ -8,7 +8,7 @@ import uvicorn
 
 from .app import create_app
 from .auth_profiles import AuthProfileStore
-from .capture import DumpcapAdapter
+from .capture import DisabledCaptureAdapter, DumpcapAdapter
 from .config import load_config
 from .observer import SubprocessObserverAdapter
 from .service import GatewayController
@@ -28,7 +28,9 @@ def build_controller(config_path: Path):
     )
     controller = GatewayController(
         store=SessionStore(config.state_db), evidence_root=config.evidence_root,
-        observer=observer, capture=DumpcapAdapter(config.dumpcap_executable),
+        observer=observer,
+        capture=(DisabledCaptureAdapter() if os.environ.get("TEMPERA_GATEWAY_CAPTURE_DISABLED") == "1"
+                 else DumpcapAdapter(config.dumpcap_executable)),
         sources={name: JsonLogSource(name, path) for name, path in config.sources.items()},
         allowed_interfaces=set(config.interfaces), allowed_bpf=set(config.bpf),
         max_active_sessions=config.max_active_sessions,

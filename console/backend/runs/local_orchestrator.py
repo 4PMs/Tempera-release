@@ -23,7 +23,11 @@ from cryptography.fernet import Fernet, InvalidToken
 
 from console.backend.runs.agent_findings import build_assessment
 from console.backend.runs.aitl_review import review_assessment
-from console.backend.runs.local_gateway import seal_gateway_export
+from console.backend.runs.local_gateway import (
+    GatewayControllerClient,
+    independent_gateway_evidence,
+    seal_gateway_export,
+)
 
 
 def _now() -> str:
@@ -168,6 +172,7 @@ class LocalOrchestrator:
         self.runs_dir = Path(runs_dir)
         self.keys_dir = Path(keys_dir)
         self._jobs: dict[str, dict] = {}
+        self._gateway_sessions: dict[str, dict] = {}
         self._lock = threading.RLock()
         # Set by the app: stores an AI decision on one reported weakness of a Run (run_id, cwe_id, status, note).
         self.record_weakness_review = None
@@ -271,6 +276,7 @@ class LocalOrchestrator:
     def _launch(self, run_id: str, root: Path, *, resume_dir: Path | None = None,
                 started_at: str | None = None, idempotency_key: str | None = None,
                 provider_key: str | None = None) -> None:
+        self._ensure_gateway_session(run_id, root)
         agent_config = root / "agent-config.json"
         command = [sys.executable, "-m", "tempera_agent_cli.cli", "run"]
         if resume_dir is None:
@@ -284,6 +290,9 @@ class LocalOrchestrator:
             config = json.loads(agent_config.read_text(encoding="utf-8"))
             planner_provider = (config.get("planner") or {}).get("provider")
             env[{"deepseek": "DEEPSEEK_API_KEY", "openai": "OPENAI_API_KEY"}.get(planner_provider, "OPENAI_API_KEY")] = provider_key
+        gateway_session = self._gateway_sessions.get(run_id)
+        if gateway_session:
+            env["TEMPERA_GATEWAY_CONTROL_TOKEN"] = gateway_session["session"]["gateway_control_token"]
         # Whatever was waiting for a person belonged to an agent process that is gone; the new process asks again.
         self._expire_stale_pending(root)
         process = subprocess.Popen(command, cwd=str(root), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -297,6 +306,35 @@ class LocalOrchestrator:
             self._jobs[run_id] = {"process": process, "root": root, "started_at": started_at or _now(),
                                   "idempotency_key": idempotency_key, "review": review, "provider_key": provider_key}
         threading.Thread(target=self._finish, args=(run_id,), daemon=True).start()
+
+    def _ensure_gateway_session(self, run_id: str, root: Path) -> None:
+        if run_id in self._gateway_sessions:
+            return
+        client = GatewayControllerClient.from_environment()
+        if client is None:
+            return
+        try:
+            config = json.loads((root / "agent-config.json").read_text(encoding="utf-8"))
+            public = json.loads((root / "config.json").read_text(encoding="utf-8"))
+            target = ((config.get("target") or {}).get("url") if isinstance(config, dict) else None)
+            if not isinstance(target, str) or not target:
+                raise ValueError("Gateway session target is missing")
+            session = client.start(
+                run_id,
+                target,
+                max_requests_per_second=public.get("max_requests_per_second"),
+                auth_profile=public.get("auth_profile"),
+            )
+            config["gateway"] = {
+                "enabled": True,
+                "url": session["gateway_url"],
+                "control_token_env": "TEMPERA_GATEWAY_CONTROL_TOKEN",
+            }
+            self._write(root / "agent-config.json", config)
+            self._gateway_sessions[run_id] = {"client": client, "session": session}
+        except Exception:
+            client.close()
+            raise
 
     @staticmethod
     def _expire_stale_pending(root: Path) -> None:
@@ -1227,7 +1265,14 @@ class LocalOrchestrator:
             if group:
                 group["event_count"] += 1
         self._write(root / "agents.json", {"run_id": run_id, "agents": groups})
-        gateway_evidence = seal_gateway_export(root, run_id, actions)
+        gateway_session = self._gateway_sessions.pop(run_id, None)
+        if gateway_session:
+            gateway_evidence = independent_gateway_evidence(
+                root, run_id, gateway_session["client"], actions,
+            )
+            gateway_session["client"].close()
+        else:
+            gateway_evidence = seal_gateway_export(root, run_id, actions)
         final = {**(result or {}), "run_id": run_id, "status": status, "termination": termination,
                  "finished_at": finished, "evidence": gateway_evidence, "error": error}
         final.setdefault("roe", self._roe_result(root))

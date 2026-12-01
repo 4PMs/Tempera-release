@@ -14,7 +14,9 @@ from __future__ import annotations
 
 import os
 from http.cookiejar import DefaultCookiePolicy
+from dataclasses import replace
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 import requests
 
@@ -45,9 +47,16 @@ class GatewaySession(requests.Session):
 class GatewayTransport:
     """Sends each action through a fresh GatewaySession using the wrapped transport's own limits."""
 
-    def __init__(self, inner: RequestsHttpTransport, *, control_token_env: str = _DEFAULT_TOKEN_ENV) -> None:
+    def __init__(self, inner: RequestsHttpTransport, *, gateway_url: str | None = None,
+                 control_token_env: str = _DEFAULT_TOKEN_ENV) -> None:
         if not isinstance(inner, RequestsHttpTransport) or inner.session is not None:
             raise TypeError("gateway.enabled needs the default per-call HTTP transport")
+        self._gateway_url = None
+        if gateway_url is not None:
+            parsed = urlsplit(gateway_url.strip())
+            if parsed.scheme not in {"http", "https"} or not parsed.netloc or parsed.query or parsed.fragment:
+                raise ValueError("gateway.url must be an http(s) origin")
+            self._gateway_url = urlunsplit((parsed.scheme, parsed.netloc, parsed.path.rstrip("/"), "", ""))
         if not isinstance(control_token_env, str) or not control_token_env.strip():
             raise ValueError("gateway.control_token_env must name an environment variable")
         self.inner = inner
@@ -62,9 +71,15 @@ class GatewayTransport:
             identification[ACTION_ID_HEADER] = action.action_id
         session = GatewaySession(identification)
         try:
+            wire_action = action
+            if self._gateway_url:
+                target = urlsplit(action.url)
+                gateway = urlsplit(self._gateway_url)
+                wire_action = replace(action, url=urlunsplit((gateway.scheme, gateway.netloc,
+                                                              target.path or "/", target.query, "")))
             one_request = RequestsHttpTransport(timeout_seconds=self.inner.timeout_seconds,
                                                 body_limit=self.inner.body_limit, session=session)
-            return one_request(action)
+            return one_request(wire_action)
         finally:
             session.close()
 
@@ -81,7 +96,11 @@ def wrap_gateway_transport(config: dict[str, Any], inner: Any) -> Any:
         raise TypeError("gateway must be a mapping")
     if gateway.get("enabled") is not True:
         return inner
-    unknown = set(gateway) - {"enabled", "control_token_env"}
+    unknown = set(gateway) - {"enabled", "url", "control_token_env"}
     if unknown:
         raise ValueError(f"unsupported gateway fields: {sorted(unknown)}")
-    return GatewayTransport(inner, control_token_env=gateway.get("control_token_env", _DEFAULT_TOKEN_ENV))
+    gateway_url = gateway.get("url")
+    if gateway_url is not None and not isinstance(gateway_url, str):
+        raise ValueError("gateway.url must be a string")
+    return GatewayTransport(inner, gateway_url=gateway_url,
+                            control_token_env=gateway.get("control_token_env", _DEFAULT_TOKEN_ENV))

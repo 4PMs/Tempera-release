@@ -1,27 +1,29 @@
 name: tempera-console
 services:
   console:
-    image: &console_image tempera-console:20261201.2-datalink
+    image: &console_image tempera-console:20261129.13-model-catalog
     restart: unless-stopped
     ports:
       - "127.0.0.1:${TEMPERA_PORT:-8080}:8000"
     environment:
-      # Standalone release runs locally and does not require Proxmox/Coordinator.
+      # Standalone Windows release runs the Agent locally and uses the
+      # container-local Gateway Controller for independent observation.
       TEMPERA_EXECUTION_MODE: ${TEMPERA_EXECUTION_MODE:-local}
       TEMPERA_COORDINATOR_URL: ${TEMPERA_COORDINATOR_URL:-}
+      TEMPERA_GATEWAY_CONTROLLER_URL: ${TEMPERA_GATEWAY_CONTROLLER_URL:-http://127.0.0.1:18080}
+      TEMPERA_GATEWAY_EVIDENCE_ROOT: /gateway-evidence
       TEMPERA_MODEL_CATALOG_BASE_URL: ${TEMPERA_MODEL_CATALOG_BASE_URL:-}
       TEMPERA_ALLOWED_HOSTS: ${TEMPERA_ALLOWED_HOSTS:-127.0.0.1,localhost,testserver}
       TEMPERA_STATE: /state
       TEMPERA_KEYS: /keys
       TEMPERA_INPUT: /input
-      TEMPERA_GATEWAY_SOCKET: /gateway-ipc/observer.sock
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       OLLAMA_API_KEY: ${OLLAMA_API_KEY:-}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-https://ollama.com}
     volumes:
-      - gateway-ipc:/gateway-ipc:ro
       - console-data:/state
       - provider-keys:/keys
+      - gateway-evidence:/gateway-evidence:ro
       - ${TEMPERA_AGENT_EXPORTS:-./attacker}:/input/agent:ro
       # Finished Agent reports (run.json/report.json) are read from here.
       - ${TEMPERA_AGENT_RUNS:-./agent-runs}:/input/agent-runs:ro
@@ -35,24 +37,31 @@ services:
       interval: 5s
       timeout: 4s
       retries: 10
-  gateway:
+  gateway-controller:
     image: *console_image
-    command: [python, -m, uvicorn, gateway.service:app, --uds, /gateway-ipc/observer.sock, --no-access-log]
-    # Run as the image's tempera user (10001), which owns /gateway-ipc and
-    # /observations. Root with cap_drop ALL cannot write to those directories
-    # (no DAC_OVERRIDE) and failed to create the unix socket.
-    # Gateway only has the observation volume and no network access.
+    command: [sh, -c, "touch /tmp/tempera-suricata.json /tmp/tempera-caddy.json /tmp/tempera-coraza.json && exec python -m gateway_controller.tempera_gateway_controller.main --config /opt/tempera/deployment/tempera-gateway-controller/config/controller.docker.yaml"]
+    depends_on:
+      console:
+        condition: service_healthy
+    network_mode: service:console
+    environment:
+      TEMPERA_GATEWAY_CAPTURE_DISABLED: "1"
+      TEMPERA_GATEWAY_CONTROLLER_CONFIG: /opt/tempera/deployment/tempera-gateway-controller/config/controller.docker.yaml
     restart: unless-stopped
-    network_mode: none
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     volumes:
-      - gateway-ipc:/gateway-ipc
-      - gateway-observations:/observations
+      - gateway-controller-state:/state
+      - gateway-evidence:/gateway-evidence
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:18080/api/status',timeout=3).close()"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
 volumes:
-  gateway-ipc:
-  gateway-observations:
   console-data:
   provider-keys:
+  gateway-controller-state:
+  gateway-evidence:

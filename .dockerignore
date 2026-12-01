@@ -9,7 +9,9 @@
 **/*.pyc
 
 !gateway/
-!gateway/__init__.py
-!gateway/service.py
-!gateway/defense_history.py
-!gateway/defense_worker.py
+!gateway/**
+!gateway_controller/
+!gateway_controller/**
+!deployment/
+!deployment/tempera-gateway-controller/
+!deployment/tempera-gateway-controller/**

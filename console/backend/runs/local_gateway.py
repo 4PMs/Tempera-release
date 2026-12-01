@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 from typing import Any
+
+import httpx
 
 
 def _sha(path: Path) -> str:
@@ -68,3 +71,70 @@ def seal_gateway_export(root: Path, run_id: str, actions: list[dict[str, Any]]) 
     }
     (export / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
     return {"run_id": run_id, "status": "finalized", "source": "local-agent-transport", "independent": False, "manifest": manifest, "events": events}
+
+
+class GatewayControllerClient:
+    """Small client for the Docker-local Gateway Controller control plane."""
+
+    def __init__(self, base_url: str, evidence_root: Path, *, timeout: float = 20.0):
+        self.base_url = base_url.rstrip("/")
+        self.evidence_root = Path(evidence_root)
+        self.client = httpx.Client(timeout=timeout)
+
+    @classmethod
+    def from_environment(cls) -> "GatewayControllerClient | None":
+        base_url = os.getenv("TEMPERA_GATEWAY_CONTROLLER_URL", "").strip()
+        if not base_url:
+            return None
+        return cls(base_url, Path(os.getenv("TEMPERA_GATEWAY_EVIDENCE_ROOT", "/gateway-evidence")))
+
+    def close(self) -> None:
+        self.client.close()
+
+    def start(self, run_id: str, upstream: str, *, max_requests_per_second: float | None = None,
+              auth_profile: str | None = None) -> dict[str, Any]:
+        payload: dict[str, Any] = {"run_id": run_id, "upstream": upstream}
+        if max_requests_per_second:
+            payload["max_requests_per_second"] = max_requests_per_second
+        if auth_profile:
+            payload["auth_profile"] = auth_profile
+        response = self.client.post(f"{self.base_url}/api/observer/sessions", json=payload)
+        response.raise_for_status()
+        value = response.json()
+        if not isinstance(value, dict) or not value.get("gateway_url") or not value.get("gateway_control_token"):
+            raise RuntimeError("Gateway Controller returned an incomplete observer session")
+        return value
+
+    def finalize(self, run_id: str) -> dict[str, Any]:
+        response = self.client.post(f"{self.base_url}/api/observer/sessions/{run_id}/finalize")
+        response.raise_for_status()
+        value = response.json()
+        return value if isinstance(value, dict) else {}
+
+    def seal_into(self, run_id: str, destination: Path) -> dict[str, Any]:
+        """Seal the read-only Controller evidence into the Console Run archive."""
+        from gateway.tempera_gateway.seal import seal_export
+
+        source = self.evidence_root / run_id
+        if not source.is_dir():
+            raise RuntimeError("Gateway evidence directory is unavailable")
+        return seal_export(source, destination)
+
+
+def independent_gateway_evidence(root: Path, run_id: str, client: GatewayControllerClient | None,
+                                 actions: list[dict[str, Any]]) -> dict[str, Any]:
+    if client is None:
+        return seal_gateway_export(root, run_id, actions)
+    destination = root / "gateway-export"
+    try:
+        client.finalize(run_id)
+        manifest = client.seal_into(run_id, destination)
+        events_path = destination / "events.jsonl"
+        events = [json.loads(line) for line in events_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        return {"run_id": run_id, "status": "finalized", "source": "gateway",
+                "independent": True, "manifest": manifest, "events": events}
+    except Exception as exc:
+        # Never downgrade a failed independent capture to local-agent evidence.
+        return {"run_id": run_id, "status": "failed", "source": "gateway-controller",
+                "independent": False, "manifest": {}, "events": [],
+                "error": str(exc)[:300]}

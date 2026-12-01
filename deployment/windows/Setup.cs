@@ -93,7 +93,7 @@ internal static class Setup {
     static void Extract(string stage) {
         using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("release.zip"))
         using (var zip = new ZipArchive(stream, ZipArchiveMode.Read)) {
-            foreach (string name in new [] {"compose.yaml", "tempera-console.tar"}) {
+            foreach (string name in new [] {"compose.yaml", "tempera-console.tar", "start.bat", "stop.bat", "diagnose.bat", "start.ps1", "stop.ps1", "diagnose.ps1", "README.md"}) {
                 var entry = zip.GetEntry(name);
                 if (entry == null) throw new InvalidDataException(name);
                 entry.ExtractToFile(Path.Combine(stage, name));
@@ -132,6 +132,8 @@ internal static class Setup {
                     PrepareExports(Root, "agent", "attacker");
                     PrepareExports(Root, "gateway", "gateway");
                     File.Copy(Path.Combine(stage,"compose.yaml"),Path.Combine(Root,"compose.yaml"),true);
+                    foreach (string name in new [] {"start.bat", "stop.bat", "diagnose.bat", "start.ps1", "stop.ps1", "diagnose.ps1", "README.md"})
+                        File.Copy(Path.Combine(stage, name), Path.Combine(Root, name), true);
                     if (Run(docker, "compose up -d --no-build --pull never --wait --wait-timeout 90", false, true) != 0)
                         throw new Exception("콘솔 시작 실패. 8080 포트 사용 여부와 Docker 상태를 확인하세요.");
                 } finally { Directory.Delete(stage, true); }
