@@ -26,8 +26,25 @@
     return [...card.querySelectorAll("div")].find((node) => String(node.className || "").includes("border-dashed"));
   }
 
+  // Only what was measured counts: a Run with no goal flag is not a miss, and a finding nobody accepted is not a confirmed one.
+  function measuredReach(runs) {
+    return runs.filter((run) => typeof run.goal_success === "boolean");
+  }
+
+  function reachRate(runs) {
+    const measured = measuredReach(runs);
+    if (!measured.length) return null;
+    return Math.round((measured.filter((run) => run.goal_success === true).length / measured.length) * 100);
+  }
+
+  function confirmedFindingCount(run) {
+    const assessment = run.assessment;
+    if (!assessment || assessment.conclusion !== "finding_confirmed" || assessment.review_status !== "accepted") return 0;
+    return Array.isArray(assessment.findings) ? assessment.findings.length : 0;
+  }
+
   function pointsFor(runs, alerts, kind) {
-    const rows = runs.map((run) => ({
+    const rows = (kind === "reach" ? measuredReach(runs) : runs).map((run) => ({
       day: String(run.started_at || "").slice(0, 10),
       time: Date.parse(run.started_at || ""),
       run,
@@ -41,7 +58,7 @@
       let value = 0;
       if (kind === "reach") value = row.run.goal_success === true ? 100 : 0;
       if (kind === "action") value = alertDays.get(row.day) || 0;
-      if (kind === "finding") value = Array.isArray(row.run.assessment?.findings) ? row.run.assessment.findings.length : 0;
+      if (kind === "finding") value = confirmedFindingCount(row.run);
       return { ...row, value };
     });
   }
@@ -70,10 +87,9 @@
     if (!card) return;
     const value = card.querySelector(".text-3xl");
     if (!value) return;
-    const reached = runs.filter((run) => run.goal_success === true).length;
-    const rate = runs.length ? Math.round((reached / runs.length) * 100) : 0;
-    value.textContent = String(rate);
-    value.dataset.kpiValue = "reach-rate";
+    const rate = reachRate(runs);
+    value.textContent = rate === null ? "—" : String(rate);
+    value.dataset.kpiValue = rate === null ? "reach-unmeasured" : "reach-rate";
   }
 
   async function render() {
@@ -97,4 +113,5 @@
   setTimeout(render, 1000);
   setInterval(render, 5000);
   new MutationObserver(() => requestAnimationFrame(render)).observe(document.body, { childList: true, subtree: true });
+  if (typeof module !== "undefined" && module.exports) module.exports = { pointsFor, reachRate, confirmedFindingCount };
 })();

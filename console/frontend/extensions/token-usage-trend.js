@@ -31,10 +31,15 @@
     });
   }
 
-  function updateCustomerMetric(card, runs) {
-    const tokenRuns = runs.filter((run) => Number.isFinite(Number(run.tokens_total)) && Number(run.tokens_total) > 0);
+  // Runs whose tokens were not measured (null) are left out; with none measured there is no average, not an average of 0.
+  function tokenSummary(runs) {
+    const tokenRuns = runs.filter((run) => run.tokens_total !== null && run.tokens_total !== undefined && run.tokens_total !== "" && Number.isFinite(Number(run.tokens_total)) && Number(run.tokens_total) > 0);
     const total = tokenRuns.reduce((sum, run) => sum + Number(run.tokens_total), 0);
-    const average = tokenRuns.length ? Math.round(total / tokenRuns.length) : 0;
+    return { tokenRuns, average: tokenRuns.length ? Math.round(total / tokenRuns.length) : null };
+  }
+
+  function updateCustomerMetric(card, runs) {
+    const { tokenRuns, average } = tokenSummary(runs);
     const metricKey = `${tokenRuns.length}:${average}`;
     if (card.dataset.tokenMetricKey === metricKey) return;
     card.dataset.tokenMetricKey = metricKey;
@@ -43,11 +48,11 @@
     const labelNode = walker && walker.nextNode();
     if (labelNode) labelNode.nodeValue = "\ud3c9\uade0 \ud1a0\ud070/Run";
     const valueNode = card.querySelector(".text-3xl");
-    if (valueNode) valueNode.textContent = average.toLocaleString();
+    if (valueNode) valueNode.textContent = average === null ? "—" : average.toLocaleString();
     const unitNode = valueNode?.parentElement?.querySelector(".text-xs");
     if (unitNode) unitNode.textContent = "\ud1a0\ud070";
     const footer = [...card.querySelectorAll("span")].find((node) => String(node.className || "").includes("mt-auto"));
-    if (footer) footer.textContent = tokenRuns.length ? `\uae30\uac04 \ub0b4 ${tokenRuns.length}\uac1c Run \ud3c9\uade0` : "\uc0ac\uc6a9\ud55c \ud1a0\ud070\uc774 \uc5c6\uc2b5\ub2c8\ub2e4";
+    if (footer) footer.textContent = tokenRuns.length ? `\uae30\uac04 \ub0b4 ${tokenRuns.length}\uac1c Run \ud3c9\uade0` : "\uce21\uc815\ub41c \ud1a0\ud070\uc774 \uc5c6\uc2b5\ub2c8\ub2e4";
   }
 
   function renderChart(card, runs) {
@@ -99,4 +104,5 @@
   window.addEventListener("load", render, { once: false });
   setInterval(render, 5000);
   new MutationObserver(() => requestAnimationFrame(render)).observe(document.body, { childList: true, subtree: true });
+  if (typeof module !== "undefined" && module.exports) module.exports = { tokenSummary };
 })();
