@@ -53,6 +53,7 @@ from tempera.evidence.finding_recorder import FindingRecorder
 from tempera.evidence.store import EvidenceStore
 from tempera.report.report import publish
 from tempera.roe_rs.response_filter import RoeRsResponseFilter, build_response_filter
+from tempera.runtime.config import resolve_verification_mode
 from tempera.tools.diagnostic_artifact import (
     DiagnosticArtifactReader,
     DiagnosticArtifactStore,
@@ -215,6 +216,11 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
     ) or len(set(goals)) != len(goals)):
         raise ValueError("goal.goals must be a list of distinct nonempty strings")
     runtime = config["runtime"]
+    verification_mode = summary.get("verification_mode") or resolve_verification_mode(config)
+    if verification_mode == "enforced":
+        raise ValueError(
+            "verification.mode=enforced requires the VerificationAgent to be connected"
+        )
     worker_count = runtime.get("worker_count", 1)
     if type(worker_count) is not int or worker_count < 1:
         raise ValueError("runtime.worker_count must be an integer >= 1")
@@ -284,6 +290,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             "config_sha256": sha256(config_path.read_bytes()).hexdigest()
             if config_path.is_file() else None,
             "task_id": task_id,
+            "verification_mode": verification_mode,
         }
         if summary.get("template_id") is not None:
             metadata["template_snapshot"] = {
@@ -435,6 +442,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         "engine": "tempera.agent",
         "task_id": task_id,
         "status": status,
+        "verification_mode": verification_mode,
         "worker_count": worker_count,
         "error": failure,
         "goal_met": bool(state["goals"]) and all(

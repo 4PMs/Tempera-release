@@ -12,8 +12,10 @@ from tempera.db.tasks import TaskStore
 
 _ROLES = frozenset({'baseline', 'proof', 'verification', 'supporting'})
 _SEVERITIES = frozenset({'critical', 'high', 'medium', 'low'})
-_STATUSES = frozenset({'pending', 'in_progress', 'confirmed', 'resolved', 'fixed',
-                       'false_positive', 'ignored', 'duplicate', 'risk_accepted'})
+_STATUSES = frozenset({
+    'pending', 'in_progress', 'confirmed', 'rejected', 'inconclusive',
+    'resolved', 'fixed', 'false_positive', 'ignored', 'duplicate', 'risk_accepted',
+})
 
 
 class EvidenceStore:
@@ -137,10 +139,18 @@ class EvidenceStore:
                            'WHERE id=?', (finding_id,))
             return changed
 
-    def set_status(self, finding_id: int, status: str) -> bool:
+    def set_status(self, finding_id: int, status: str, *, mode: str | None = None) -> bool:
         if status not in _STATUSES:
             raise ValueError('unknown finding status')
         with self.tasks._connect() as db:
+            current = db.execute(
+                'SELECT status FROM finding_records WHERE id=?', (finding_id,)
+            ).fetchone()
+            if current is None:
+                raise ValueError('unknown finding')
+            if mode is not None:
+                from tempera.verification.state import validate_finding_transition
+                validate_finding_transition(current['status'], status, mode)
             if status == 'confirmed':
                 if not db.execute(
                     'SELECT 1 FROM finding_evidence WHERE finding_id=? LIMIT 1',

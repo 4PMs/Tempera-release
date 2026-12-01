@@ -16,6 +16,12 @@ class FindingState(str, Enum):
 
 VERIFICATION_MODES = frozenset({"legacy", "shadow", "enforced"})
 
+_VERDICT_STATES = {
+    "verified": FindingState.CONFIRMED,
+    "rejected": FindingState.REJECTED,
+    "inconclusive": FindingState.INCONCLUSIVE,
+}
+
 # Legacy and shadow preserve the existing direct-confirmation behavior.
 _LEGACY_TRANSITIONS = {
     FindingState.PENDING: frozenset({FindingState.CONFIRMED}),
@@ -57,3 +63,11 @@ def validate_finding_transition(current: str, target: str, mode: str) -> None:
         raise ValueError(
             f"invalid Finding transition: {current_state.value} -> {target_state.value}"
         )
+
+
+def state_for_verdict(verdict: str) -> FindingState:
+    """Map one verification verdict to its enforced Finding state."""
+    try:
+        return _VERDICT_STATES[verdict]
+    except KeyError as exc:
+        raise ValueError("unknown verification verdict") from exc

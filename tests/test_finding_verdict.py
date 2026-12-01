@@ -75,6 +75,14 @@ class FindingVerdictContract(unittest.TestCase):
         with self.assertRaises(ValueError):
             verdict(endpoint_key="")
 
+    def test_requires_valid_identity_fields(self):
+        with self.assertRaises(ValueError):
+            verdict(source_intent_id=0)
+        with self.assertRaises(ValueError):
+            verdict(reasons=("",), verdict="rejected", impact="none")
+        with self.assertRaises(ValueError):
+            verdict(finding_id=0)
+
     def test_strings_are_coerced_and_unknown_values_rejected(self):
         item = verdict()
         self.assertIs(item.verdict, Verdict.VERIFIED)

@@ -192,12 +192,18 @@ class DeepSeekProvider:
                    if timeout_seconds is not None else self.timeout_seconds)
         if timeout <= 0:
             raise PlannerProviderError("planner request deadline elapsed")
-        response = requests.post(
-            DEEPSEEK_CHAT_COMPLETIONS_URL,
-            headers=headers,
-            json=payload,
-            timeout=timeout,
-        )
+        for attempt in range(2):
+            try:
+                response = requests.post(
+                    DEEPSEEK_CHAT_COMPLETIONS_URL,
+                    headers=headers,
+                    json=payload,
+                    timeout=timeout,
+                )
+                break
+            except requests.exceptions.ChunkedEncodingError:
+                if attempt == 1:
+                    raise
         response.raise_for_status()
 
         try:

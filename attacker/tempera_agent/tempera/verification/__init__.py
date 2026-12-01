@@ -10,9 +10,13 @@ from tempera.verification.contracts import (
     VerificationLevel,
     Verifier,
 )
-from tempera.verification.state import FindingState, validate_finding_transition
+from tempera.verification.state import (
+    FindingState,
+    state_for_verdict,
+    validate_finding_transition,
+)
 
 __all__ = [
     "FindingState", "FindingVerdict", "Impact", "Verdict", "VerificationLevel",
-    "Verifier", "validate_finding_transition",
+    "Verifier", "state_for_verdict", "validate_finding_transition",
 ]

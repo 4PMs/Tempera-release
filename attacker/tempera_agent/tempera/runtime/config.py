@@ -13,6 +13,7 @@ from tempera.scope.models import HttpScopeRule
 from tempera.scope.target_scope import derive_target_scope, validate_legacy_http_scope
 from tempera.state.agent_state import AgentState, InventoryTarget, Scope, Target
 from tempera.state.operation import _vm_id
+from tempera.verification.state import VERIFICATION_MODES
 
 RUN_ID_FORMAT = "%Y%m%d-%H%M%S"
 AUTONOMOUS_EXECUTION_PROFILE = "autonomous"
@@ -35,6 +36,17 @@ def resolve_execution_profile(config: dict[str, Any]) -> str:
     if isinstance(scope_config, dict) and scope_config.get("destructive_actions") is False:
         return "read_only_first"
     return AUTONOMOUS_EXECUTION_PROFILE
+
+
+def resolve_verification_mode(config: dict[str, Any]) -> str:
+    """Resolve the finding-verification migration mode without breaking old configs."""
+    verification = config.get("verification", {})
+    if not isinstance(verification, dict):
+        raise TypeError("verification must be a mapping")
+    mode = verification.get("mode", "legacy")
+    if mode not in VERIFICATION_MODES:
+        raise ValueError("verification.mode must be legacy, shadow, or enforced")
+    return str(mode)
 
 
 def generate_run_id() -> str:

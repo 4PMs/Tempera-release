@@ -1,6 +1,6 @@
 import unittest
 
-from tempera.verification import FindingState, validate_finding_transition
+from tempera.verification import FindingState, state_for_verdict, validate_finding_transition
 
 
 class FindingStateTransitions(unittest.TestCase):
@@ -24,6 +24,13 @@ class FindingStateTransitions(unittest.TestCase):
 
     def test_states_are_stable_strings(self):
         self.assertEqual(FindingState.CONFIRMED.value, "confirmed")
+
+    def test_verdict_mapping_is_explicit(self):
+        self.assertEqual(state_for_verdict("verified"), FindingState.CONFIRMED)
+        self.assertEqual(state_for_verdict("rejected"), FindingState.REJECTED)
+        self.assertEqual(state_for_verdict("inconclusive"), FindingState.INCONCLUSIVE)
+        with self.assertRaises(ValueError):
+            state_for_verdict("maybe")
 
 
 if __name__ == "__main__":

@@ -28,6 +28,7 @@ from tempera.db.tasks import TaskStore
 from tempera.evidence.store import EvidenceStore
 from tempera.roe_rs.response_filter import parse_filter_settings, read_filter_config
 from tempera.scope.target_scope import derive_target_scope, validate_legacy_http_scope
+from tempera.runtime.config import resolve_verification_mode
 from tempera_defense.agent import KIND as DEFENSE_AGENT
 from tempera_defense.agent import DefenseAgent, show_agent_task
 from tempera_defense.investigation_agent import KIND as DEFENSE_INVESTIGATION
@@ -512,6 +513,7 @@ def _inspect_loaded(
     if review_planner_response_enabled(config) and (planner_mode != "llm" or response_filter is None):
         raise ValueError("policy.review_planner_response requires an LLM planner and enabled roe_rs")
     execution_profile = resolve_execution_profile(config)
+    verification_mode = resolve_verification_mode(config)
     destructive_actions = bool(
         scope.get("destructive_actions", execution_profile == "autonomous")
     )
@@ -545,6 +547,7 @@ def _inspect_loaded(
         "planner_heartbeat_seconds": heartbeat,
         "resident_planner": resident,
         "execution_profile": execution_profile,
+        "verification_mode": verification_mode,
     }
     continuation = config.get("continuation_instruction")
     if isinstance(continuation, str) and continuation.strip():
@@ -570,6 +573,7 @@ def _print_inspection(summary: dict[str, Any]) -> None:
     print(f"Scope:     {', '.join(scope['protocols'])}://{', '.join(scope['hosts'])}:{', '.join(map(str, scope['ports']))}")
     print(f"Boundary:  {'state-changing actions may be proposed' if scope['destructive_actions'] else 'read-only first; state-changing actions blocked or require approval'}")
     print(f"Run limit: {summary['max_steps']} steps ({summary['execution_profile']})")
+    print(f"Verification: {summary['verification_mode']}")
     print(f"Workers:   {summary['worker_count']}")
 
 

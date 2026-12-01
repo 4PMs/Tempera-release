@@ -15,3 +15,5 @@ planner:
   mode: llm
   provider: deepseek
   model: deepseek-flash
+verification:
+  mode: legacy

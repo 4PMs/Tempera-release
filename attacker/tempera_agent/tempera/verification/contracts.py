@@ -63,13 +63,21 @@ class FindingVerdict:
         object.__setattr__(self, "evidence_refs", tuple(self.evidence_refs))
         object.__setattr__(self, "reasons", tuple(self.reasons))
 
-        if not self.endpoint_key:
+        if type(self.source_intent_id) is not int or self.source_intent_id <= 0:
+            raise ValueError("verdict requires a positive source_intent_id")
+        if not isinstance(self.endpoint_key, str) or not self.endpoint_key.strip():
             raise ValueError("verdict requires an endpoint_key")
         for digest in self.evidence_refs:
-            if not _SHA256.match(digest):
+            if not isinstance(digest, str) or not _SHA256.fullmatch(digest):
                 raise ValueError(f"evidence ref is not a sha256 digest: {digest!r}")
         if len(set(self.evidence_refs)) != len(self.evidence_refs):
             raise ValueError("evidence refs must be unique")
+        if any(not isinstance(reason, str) or not reason.strip() for reason in self.reasons):
+            raise ValueError("verdict reasons must be non-empty strings")
+        if self.finding_id is not None and (
+                type(self.finding_id) is not int or self.finding_id <= 0
+        ):
+            raise ValueError("finding_id must be a positive integer")
 
         if self.verdict is Verdict.VERIFIED:
             if not self.evidence_refs:
