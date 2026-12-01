@@ -10,6 +10,7 @@ from tempera.db.tasks import TaskStore
 from tempera.evidence.store import EvidenceStore
 from tempera.tools.diagnostic_artifact import DiagnosticArtifactReader, DiagnosticArtifactStore
 from tempera.tools.registry import get_tool_capability
+from tempera.verification.safe_proof import SafeProofEngine
 
 
 class WorkerToolDispatchError(ValueError):
@@ -30,6 +31,8 @@ class WorkerToolResult:
     outcome: str = "observation_unavailable"
     observation_status: str = "unknown"
     action_id: str | None = None
+    # Set only when an impact-restricted action was replaced by a policy-listed alternative (see _safe_proof).
+    safe_proof: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -45,6 +48,7 @@ class WorkerToolResult:
             "outcome": self.outcome,
             "observation_status": self.observation_status,
             "action_id": self.action_id,
+            "safe_proof": self.safe_proof,
         }
 
 
@@ -66,7 +70,8 @@ class WorkerToolDispatcher:
                  purpose: str = "", method: str = "GET", name: str | None = None,
                  offset: int = 0, query: dict[str, str] | None = None,
                  headers: dict[str, str] | None = None, body_kind: str = "none",
-                 body: Any = None, risk: str = "low", may_modify_state: bool = False) -> WorkerToolResult:
+                 body: Any = None, risk: str = "low", may_modify_state: bool = False,
+                 safe_proof: dict[str, Any] | None = None) -> WorkerToolResult:
         capability = get_tool_capability(tool_name)
         if capability is None:
             raise WorkerToolDispatchError("등록되지 않은 Worker 도구입니다")
@@ -142,6 +147,10 @@ class WorkerToolDispatcher:
                        query=query or {}, headers=headers or {}, body_kind=body_kind, body=body),
             expected_pause_generation=pause_generation,
         )
+        if (outcome.status == "denied" and outcome.impact_categories and safe_proof
+                and self.boundary.scope.impact_policy is not None):
+            return self._safe_proof(tool_name, intent_id, owner, pause_generation, method, url, outcome,
+                                    safe_proof, methodology_id, methodology_version)
         if outcome.status != "filtered":
             failure_kind, observation_status = classify_tool_outcome(
                 outcome.status, status_code=outcome.status_code,
@@ -188,3 +197,49 @@ class WorkerToolDispatcher:
             observation_status="observed",
             action_id=outcome.action_id,
         )
+
+    def _safe_proof(self, tool_name, intent_id, owner, pause_generation, method, url, denied, request,
+                    methodology_id, methodology_version) -> WorkerToolResult:
+        """The original action was refused for its impact. Try the agent's alternatives, each through the same RoE check.
+
+        Nothing here lets the alternative stand in for the original: the result stays ``policy_restricted`` and the original
+        goal is reported as not achieved. The alternative's response is stored as evidence of what it is, nothing more.
+        """
+        purpose = request.get("purpose", "") if isinstance(request, dict) else ""
+        raw = request.get("alternatives") if isinstance(request, dict) else None
+        record = {"original_action": f"{method} {url}", "original_denied_for": list(denied.impact_categories),
+                  "purpose": purpose, "status": "unavailable", "alternative": None, "alternative_executed": False,
+                  "original_goal_achieved": False, "actual_impact_measured": False,
+                  "evidence_sufficient_for_original_claim": False, "verification_level": "none", "limitations": []}
+        try:
+            candidates = tuple(HttpAction(str(c["method"]), str(c["url"]), str(c.get("reason") or purpose),
+                                          query=dict(c.get("query") or {})) for c in (raw or [])[:5])
+            for candidate in candidates:
+                candidate.validate()
+            result = SafeProofEngine(self.boundary.scope.impact_policy).select(
+                purpose=purpose, original_action=record["original_action"], candidates=candidates,
+                authorize=lambda c: self.boundary.authorize(
+                    self.task_id, intent_id, owner, c, expected_pause_generation=pause_generation))
+        except (KeyError, TypeError, ValueError) as exc:
+            record["limitations"].append(f"alternatives were not usable: {type(exc).__name__}")
+            result = None
+        digest, status_code = None, None
+        if result is not None:
+            record["status"] = result.status
+            record["limitations"] += list(result.limitations)
+            if result.status == "selected":
+                chosen = result.selected_action
+                record["alternative"] = f"{chosen.method} {chosen.url}"
+                # execute() runs the whole boundary again, so the alternative is re-evaluated like any other request.
+                alt = self.boundary.execute(self.task_id, intent_id, owner, chosen,
+                                            expected_pause_generation=pause_generation)
+                record["alternative_executed"] = alt.status == "filtered"
+                record["alternative_status"] = alt.status
+                if alt.status == "filtered":
+                    digest, status_code = self.evidence.put_response(alt), alt.status_code
+                    record["verification_level"] = "safe_proof"
+        return WorkerToolResult(
+            tool=tool_name, status="policy_restricted", evidence_sha256=digest, status_code=status_code,
+            detail=denied.impact_reason, methodology_id=methodology_id, methodology_version=methodology_version,
+            source="action_boundary", outcome="policy_restricted", observation_status="unknown",
+            action_id=denied.action_id, safe_proof=record)
