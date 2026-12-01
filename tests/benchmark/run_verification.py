@@ -7,6 +7,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -14,7 +15,7 @@ from console.backend.runs import finding_identity
 from tempera.evidence.finding_recorder import PreparedFinding
 from tempera.verification import ClaimSpec, EvidenceProvenance, RuleBasedVerifier
 from tempera.verification.reader import EvidenceCapture
-from tests.benchmark.verification_cases import CASES, EP, Case
+from tests.benchmark.verification_cases import CASES, EP, UNDISCOVERED, Case
 
 
 class _Reader:
@@ -60,7 +61,9 @@ def run_case(case: Case) -> dict:
 
 
 def evaluate(cases: list[Case] = CASES) -> dict:
+    started = time.perf_counter()
     results = {case.id: run_case(case) for case in cases}
+    elapsed = time.perf_counter() - started
     # Duplicate observations of one finding (same group) count once, using the same identity the Console uses.
     observations = [results[case.id]["observation"] for case in cases]
     merged = finding_identity.merge(observations)
@@ -76,7 +79,18 @@ def evaluate(cases: list[Case] = CASES) -> dict:
     states = Counter(u["state"] for u in unique)
     wrong = [u["case"].id for u in unique if u["state"] != u["case"].expected]
     refuted_real = [u["case"].id for u in unique if u["state"] == "refuted" and u["case"].real]
+    # Three recalls over the same ground truth (every real exposure of the target, reported or not).
+    truth = real + len(UNDISCOVERED)
+    verifiable_total = verifiable          # the undiscovered ones are not counted as verifiable: no rule was ever asked
+    validity = Counter(results[u["case"].id]["claim_validity"] for u in unique)
     return {
+        "ground_truth_real_exposures": truth,
+        "discovery_recall": round(real / truth, 4),                    # real exposures the agent reported at all
+        "verification_recall": round(tp / real, 4) if real else None,  # of those reported, how many ended VERIFIED
+        "end_to_end_recall": round(tp / truth, 4),                     # of every real exposure, how many ended VERIFIED
+        "claim_validity": dict(validity),   # supported / refuted / inconclusive / unsupported, kept apart
+        "verification_cost": {"model_tokens": 0, "usd": 0.0, "seconds": round(elapsed, 4),
+                              "note": "RuleBasedVerifier is deterministic and calls no model"},
         "observations": len(cases), "unique_findings": len(unique), "merged_observations": len(cases) - len(unique),
         "decision_matches_expected": len(unique) - len(wrong), "decision_mismatches": wrong,
         "verified": states["verified"], "refuted": states["refuted"], "inconclusive": states["inconclusive"],

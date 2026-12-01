@@ -89,3 +89,8 @@ CASES: list[Case] = [
     Case("json-config", "/config.json", JSON_CONFIG, real=True, expected="inconclusive",
          note="real, no signature exists", claim_type="http_body_contains", signature=None, params={}),
 ]
+
+
+# Real exposures of the imaginary target that the agent never reported. They belong in discovery and end-to-end recall only:
+# there is nothing for a verifier to look at. (Synthetic; the same author wrote them as the cases above.)
+UNDISCOVERED = ("/actuator/env", "/debug/vars", "/backup.sql")
