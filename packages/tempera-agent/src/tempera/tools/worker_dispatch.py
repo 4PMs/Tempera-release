@@ -204,7 +204,7 @@ class WorkerToolDispatcher:
     @staticmethod
     def _alternative_text(action) -> str:
         # The stored intent text is parsed back later (coverage, reports), so it has to be an ordinary HTTP read intent.
-        from tempera.agent.planner import http_read_intent
+        from tempera.agents.strategy.planner import http_read_intent
         return http_read_intent(action.url, "approved alternative proof", action.method)
 
     @staticmethod

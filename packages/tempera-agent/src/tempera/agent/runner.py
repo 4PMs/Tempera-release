@@ -66,7 +66,7 @@ from tempera.agent.run_usage import (
 from tempera.agents import ROLE_BY_USAGE_LABEL  # noqa: F401 - roles are reported with the usage summary
 from tempera.agents.pentest import PentestAgent
 from tempera.agents.verification import ExtraVerificationRequest, VerificationAgent  # noqa: F401
-from tempera.agent.planner import (
+from tempera.agents.strategy.planner import (
     INITIAL_HTTP_OBSERVATION,
     PLANNER_POLICY_AUDIT,
     AssessmentPlanner,

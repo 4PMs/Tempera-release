@@ -205,7 +205,7 @@ legacy -> shadow -> enforced
 | --- | --- |
 | Orchestrator | `tempera/agent/coordination.py` |
 | Task State | `tempera/db/tasks.py` |
-| Planner 기반 Strategy | `tempera/agent/planner.py` |
+| Planner 기반 Strategy | `tempera/agents/strategy/planner.py` |
 | 실행 경계 | `tempera/runtime/policy_gate.py`, `tempera/agent/action_boundary.py` |
 | Worker 도구 배정 | `tempera/tools/worker_dispatch.py` |
 | 증적 검증·저장 | `tempera/evidence/finding_recorder.py`, `tempera/evidence/store.py` |
