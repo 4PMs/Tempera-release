@@ -568,7 +568,10 @@ class Product(unittest.TestCase):
             self.assertIn({"id": "deepseek-chat", "provider": "deepseek"}, models)
             self.assertNotIn({"id": "relay-model", "provider": "test"}, models)
             catalog.request.assert_not_called()
-            self.assertEqual(self.client.get("/api/healthz").json()["execution_mode"], "local")
+            health = self.client.get("/api/healthz").json()
+            self.assertEqual(health["execution_mode"], "local")
+            # recon is supplied through the /input/agent mount; the health answer says whether this install has it.
+            self.assertIsInstance(health["capabilities"]["recon"], bool)
 
     def test_archive_mode_rejects_batch_without_creating_a_run(self):
         # The release defaults to local execution; archive mode is the explicit TEMPERA_EXECUTION_MODE=archive choice.

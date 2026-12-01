@@ -177,7 +177,10 @@ async def invalid(request, exc):
 @app.get("/api/healthz")
 def health():
     release = packaged_release.read_text().strip() if packaged_release.is_file() else "workspace"
-    return {"status": "ok", "console_release": release, "execution_mode": execution_mode}
+    # What this installation can actually do. recon is optional: its code is not in the image or the Windows installer, it is
+    # supplied through the /input/agent mount (a development checkout has it; a customer install does not unless it is added).
+    return {"status": "ok", "console_release": release, "execution_mode": execution_mode,
+            "capabilities": {"recon": RECON_ENTRY.is_file()}}
 
 
 @app.get("/api/auth/me")
@@ -259,6 +262,7 @@ def address(value, bare=False):
 
 
 RECON_DIR = STATE / "recon"
+RECON_ENTRY = INPUT / "agent" / "tempera_recon" / "__main__.py"
 _RECON_ENV_KEYS = {
     "ollama": ("OLLAMA_API_KEY",),
     "openai": ("OPENAI_API_KEY",),
@@ -322,8 +326,9 @@ def recon_preflight(body: EnvironmentCreate) -> None:
             raise HTTPException(422, "recon 대상은 IP 또는 HTTP(S) URL이어야 합니다.")
         address(target)
     RECON_DIR.mkdir(parents=True, exist_ok=True)
-    if not (INPUT / "agent" / "tempera_recon" / "__main__.py").is_file():
-        raise HTTPException(503, "tempera_recon 실행 파일을 찾을 수 없습니다.")
+    if not RECON_ENTRY.is_file():
+        raise HTTPException(503, "자동 recon은 이 설치본에 포함되어 있지 않습니다. 환경 등록은 자동 recon 없이 진행하거나, "
+                                 "tempera_recon 폴더를 /input/agent(호스트의 attacker 폴더)에 배치한 뒤 다시 시도하세요.")
     if body.recon_provider == "litellm" and not (os.getenv("LITELLM_PROXY_URL") or os.getenv("LITELLM_API_BASE")):
         raise HTTPException(422, "recon LiteLLM 모델의 LITELLM_PROXY_URL 설정이 필요합니다.")
     if recon_requires_key(body.recon_provider) and not (submitted_key or recon_key(body.recon_provider)):
