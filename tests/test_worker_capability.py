@@ -1,5 +1,7 @@
 import unittest
+from types import SimpleNamespace
 
+from tempera.agent.constraints import WorkerConstraintReviewer
 from tempera.agent.methodology import (
     METHODOLOGIES,
     build_worker_context,
@@ -25,7 +27,8 @@ class WorkerCapabilityTests(unittest.TestCase):
 
     def test_context_does_not_turn_task_asset_links_into_scope_authority(self):
         context = build_worker_context(
-            {"task_id": 7, "goal": "observe", "facts": [{"id": 3}]},
+            {"task_id": 7, "goal": "observe", "facts": [{"id": 3}],
+             "edges": [{"source": 11, "relation": "yields", "target": 3}]},
             {"id": 11, "text": "GET http://example.test/"},
             [{"id": 4, "kind": "endpoint", "asset_key": "http://example.test/",
               "source": "worker", "source_summary": "observed"}],
@@ -59,6 +62,46 @@ class WorkerCapabilityTests(unittest.TestCase):
         self.assertEqual(summary["current_worker"]["observation_status"]["partial"], 1)
         self.assertFalse(summary["coverage"]["unperformed_known"])
         self.assertEqual(summary["coverage"]["unperformed"], [])
+
+        self.assertEqual(summary["tokenomics"]["task_id"], None)
+        self.assertEqual(summary["tokenomics"]["run"]["total_tokens"], 12)
+        self.assertEqual(summary["tokenomics"]["worker_constraint_cache"]["model_calls_skipped"], 0)
+
+    def test_worker_constraint_cache_reuses_only_identical_scoped_context(self):
+        class Model:
+            def __init__(self):
+                self.calls = []
+
+            def generate(self, **kwargs):
+                self.calls.append(kwargs)
+                return SimpleNamespace(content='{"allowed": true, "reason": "read-only"}',
+                                       tool_calls=())
+
+        model = Model()
+        reviewer = WorkerConstraintReviewer(model)
+        state = {
+            "goal": "observe the approved endpoint",
+            "constraints": [{"kind": "allow", "text": "GET only"}],
+        }
+        intent = {"id": 1, "text": "GET http://example.test/"}
+        context = {
+            "objective_scope": {"goal": state["goal"]},
+            "assigned_task": {"id": 1, "text": intent["text"]},
+            "methodology": {"id": "http_surface_observation", "version": "1"},
+            "task_assets": [{"id": 2, "asset_key": "http://example.test/"}],
+            "related_observations": [], "confirmed_facts": [],
+            "scope": {"allowed_hosts": ["example.test"]},
+            "impact_scope": {"data_integrity": "deny"},
+        }
+
+        self.assertTrue(reviewer.allows(state, intent, worker_context=context))
+        self.assertTrue(reviewer.allows(state, intent, worker_context=context))
+        self.assertEqual(len(model.calls), 1)
+        self.assertEqual(reviewer.metrics(), {
+            "cache_hits": 1, "cache_misses": 1, "model_calls_skipped": 1,
+        })
+        self.assertIn("GET only", model.calls[0]["system_prompt"])
+        self.assertNotIn("unrelated execution log", model.calls[0]["user_prompt"])
 
 
 if __name__ == "__main__":

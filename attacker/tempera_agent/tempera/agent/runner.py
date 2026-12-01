@@ -37,6 +37,7 @@ from tempera.agent.methodology import (
     WorkerObservation,
     build_worker_context,
     capability_summary,
+    methodology_for_tool,
 )
 from tempera.agent.coordination import (
     TaskCoordinator,
@@ -396,6 +397,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                                 response_policy=response_policy,
                                 unbounded_tokens=summary.get("unbounded_steps", False))
     constraint_reviewer = WorkerConstraintReviewer(metered("worker_constraints") if metered else model_provider)
+    worker_task_assets = assets.task_assets(task_id)
     shadow_results = []
     shadow_verifier = None
     if verification_mode == "shadow":
@@ -432,7 +434,8 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                                   *, outcome: str | None = None,
                                   observation_status: str | None = None,
                                   source: str | None = None,
-                                  detail: str | None = None) -> WorkerObservation:
+                                  detail: str | None = None,
+                                  target: str | None = None) -> WorkerObservation:
         with worker_observation_lock:
             observation_id = f"obs-{run_dir.name}-{intent.get('id')}-{len(worker_observations) + 1}"
             observation = WorkerObservation(
@@ -440,6 +443,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                 task_id=task_id,
                 intent_id=intent.get("id"),
                 tool=getattr(tool_result, "tool", "worker_constraint"),
+                target=target,
                 methodology_id=getattr(tool_result, "methodology_id", None),
                 methodology_version=getattr(tool_result, "methodology_version", None),
                 source=source or getattr(tool_result, "source", "worker"),
@@ -464,16 +468,6 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
              context: WorkerContext | None = None) -> WorkerResult:
         if context is not None and context.is_cancelled():
             return WorkerResult(state="stopped")
-        worker_context = build_worker_context(
-            {**state, "task_id": task_id}, intent, assets.task_assets(task_id), scope,
-        )
-        if not constraint_reviewer.allows(state, intent):
-            record_worker_observation(
-                intent, object(), worker_context, outcome="policy_blocked",
-                observation_status="not_observed", source="worker_constraint",
-                detail="worker constraint review denied the intent",
-            )
-            return WorkerResult(state="blocked")
         selected_tool = "unclassified"
         method = None
         url = None
@@ -486,6 +480,34 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             except ValueError:
                 artifact_name, artifact_offset = parse_artifact_read_intent(intent["text"])
                 selected_tool = "diagnostic_read_artifact"
+        except ValueError:
+            worker_context = build_worker_context(
+                {**state, "task_id": task_id}, intent, worker_task_assets, scope,
+            )
+            record_worker_observation(
+                intent, object(), worker_context, outcome="execution_error",
+                observation_status="unknown", source="worker_dispatch",
+                detail=f"{selected_tool} input or dispatch was rejected",
+                target=url or artifact_name,
+            )
+            return WorkerResult(state="blocked")
+        with worker_observation_lock:
+            prior_observations = list(worker_observations)
+        worker_context = build_worker_context(
+            {**state, "task_id": task_id}, intent, worker_task_assets, scope,
+            methodology=methodology_for_tool(selected_tool),
+            worker_observations=prior_observations,
+        )
+        if not constraint_reviewer.allows(state, intent, worker_context=worker_context):
+            record_worker_observation(
+                intent, object(), worker_context, outcome="policy_blocked",
+                observation_status="not_observed", source="worker_constraint",
+                detail="worker constraint review denied the intent",
+                target=url or artifact_name,
+            )
+            return WorkerResult(state="blocked")
+        try:
+            if selected_tool == "diagnostic_read_artifact":
                 tool_result = dispatcher.dispatch(
                     selected_tool, intent, name=artifact_name, offset=artifact_offset,
                 )
@@ -498,9 +520,12 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                 intent, object(), worker_context, outcome="execution_error",
                 observation_status="unknown", source="worker_dispatch",
                 detail=f"{selected_tool} input or dispatch was rejected",
+                target=url or artifact_name,
             )
             return WorkerResult(state="blocked")
-        observation = record_worker_observation(intent, tool_result, worker_context)
+        observation = record_worker_observation(
+            intent, tool_result, worker_context, target=url or artifact_name,
+        )
         if context is not None and context.is_cancelled():
             return WorkerResult(state="stopped")
         if tool_result.status == "cancelled":
@@ -623,7 +648,8 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             "calls": usage_calls,
         }
     result["capability"] = capability_summary(
-        worker_observations, result.get("usage"),
+        worker_observations, result.get("usage"), task_id=task_id,
+        review_metrics=constraint_reviewer.metrics(),
     )
     result["timing"] = run_clock.stop()
     if failure_code is not None:

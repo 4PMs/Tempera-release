@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import inspect
 import json
+import hashlib
+import threading
 from dataclasses import dataclass
 
 _WORKER_REVIEW_SYSTEM = (
@@ -140,35 +142,74 @@ class WorkerConstraintReviewer:
 
     def __init__(self, model):
         self.model = model
+        self._cache: dict[str, bool] = {}
+        self._cache_lock = threading.Lock()
+        self.cache_hits = 0
+        self.cache_misses = 0
 
-    def allows(self, state: dict, intent: dict) -> bool:
+    def metrics(self) -> dict[str, int]:
+        with self._cache_lock:
+            return {
+                "cache_hits": self.cache_hits,
+                "cache_misses": self.cache_misses,
+                "model_calls_skipped": self.cache_hits,
+            }
+
+    def allows(self, state: dict, intent: dict, *, worker_context: dict | None = None) -> bool:
         block = constraint_block(state.get("constraints", ()))
         if not block:
             return True
         if self.model is None:
             return False
+        cache_key = hashlib.sha256(json.dumps({
+            "roe": block,
+            "goal": state.get("goal", ""),
+            "intent": {"id": intent.get("id"), "text": intent.get("text", "")},
+            "worker_context": worker_context or {},
+        }, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str).encode()).hexdigest()
+        with self._cache_lock:
+            if cache_key in self._cache:
+                self.cache_hits += 1
+                return self._cache[cache_key]
+            self.cache_misses += 1
         kwargs = {
             "system_prompt": _WORKER_REVIEW_SYSTEM + block,
             "user_prompt": json.dumps({
-                "task_goal": state.get("goal", ""),
-                "intent": {"id": intent.get("id"), "summary": intent.get("text", "")},
+                "objective": (worker_context or {}).get("objective_scope", {
+                    "goal": state.get("goal", ""),
+                }),
+                "assigned_task": (worker_context or {}).get("assigned_task", {
+                    "id": intent.get("id"), "text": intent.get("text", ""),
+                }),
+                "methodology": (worker_context or {}).get("methodology"),
+                "asset_scope": (worker_context or {}).get("task_assets", []),
+                "related_observations": (worker_context or {}).get("related_observations", []),
+                "confirmed_facts": (worker_context or {}).get("confirmed_facts", []),
+                "execution_scope": (worker_context or {}).get("scope", {}),
+                "impact_scope": (worker_context or {}).get("impact_scope"),
             }, ensure_ascii=False),
             "max_tokens": 200,
         }
+        cacheable = False
         try:
             if "tools" in inspect.signature(self.model.generate).parameters:
                 kwargs["tools"] = ()
             response = self.model.generate(**kwargs)
             if getattr(response, "tool_calls", ()):
-                return False
-            answer = json.loads(response.content)
+                decision = False
+            else:
+                answer = json.loads(response.content)
+                cacheable = (
+                    isinstance(answer, dict)
+                    and set(answer) == {"allowed", "reason"}
+                    and type(answer["allowed"]) is bool
+                    and isinstance(answer["reason"], str)
+                    and bool(answer["reason"].strip())
+                )
+                decision = cacheable and answer["allowed"]
         except Exception:  # noqa: BLE001 - constraint review must fail closed.
-            return False
-        return (
-            isinstance(answer, dict)
-            and set(answer) == {"allowed", "reason"}
-            and type(answer["allowed"]) is bool
-            and isinstance(answer["reason"], str)
-            and bool(answer["reason"].strip())
-            and answer["allowed"]
-        )
+            decision = False
+        if cacheable:
+            with self._cache_lock:
+                self._cache[cache_key] = decision
+        return decision

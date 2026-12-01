@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlsplit
 
 
 @dataclass(frozen=True)
@@ -82,31 +83,111 @@ def methodology_for_tool(tool: str) -> Methodology | None:
     return METHODOLOGIES.get(method_id) if method_id else None
 
 
+def _bounded_text(value: Any, limit: int) -> str:
+    text = value if isinstance(value, str) else str(value or "")
+    return text if len(text) <= limit else text[:limit - 1] + "…"
+
+
+def _intent_url(intent: dict[str, Any]) -> str | None:
+    for token in str(intent.get("text", "")).split():
+        if token.startswith(("http://", "https://")):
+            return token.rstrip("),.;")
+    return None
+
+
+def _related_assets(task_assets: list[dict[str, Any]], intent: dict[str, Any]) -> list[dict[str, Any]]:
+    target = _intent_url(intent)
+    target_host = urlsplit(target).hostname.lower() if target and urlsplit(target).hostname else None
+    selected = []
+    for asset in task_assets:
+        if not isinstance(asset, dict):
+            continue
+        asset_key = asset.get("asset_key")
+        asset_host = urlsplit(asset_key).hostname.lower() if isinstance(asset_key, str) else None
+        if target_host is None or asset_host is None or asset_host == target_host:
+            selected.append(asset)
+    return selected[:12]
+
+
 def build_worker_context(state: dict[str, Any], intent: dict[str, Any],
-                         task_assets: list[dict[str, Any]], scope: Any) -> dict[str, Any]:
+                         task_assets: list[dict[str, Any]], scope: Any, *,
+                         methodology: Methodology | None = None,
+                         worker_observations: list[dict[str, Any]] = ()) -> dict[str, Any]:
     """Build bounded, system-owned context; task links are not treated as scope authority."""
+    related_assets = _related_assets(task_assets, intent)
+    related_methodology = methodology.to_dict() if methodology is not None else None
+    target = _intent_url(intent)
+    target_host = urlsplit(target).hostname.lower() if target and urlsplit(target).hostname else None
+    related_observations = [
+        {
+            key: item.get(key)
+            for key in ("observation_id", "tool", "methodology_id", "target", "outcome",
+                        "observation_status", "evidence_sha256", "action_id", "status_code")
+            if item.get(key) is not None
+        }
+        for item in worker_observations[-6:]
+        if not methodology or item.get("methodology_id") == methodology.id
+        if target_host is None or not isinstance(item.get("target"), str)
+        or (urlsplit(item["target"]).hostname or "").lower() == target_host
+    ]
+    related_fact_ids = {
+        edge.get("target") for edge in state.get("edges", ())
+        if isinstance(edge, dict) and edge.get("source") == intent.get("id")
+        and edge.get("relation") == "yields"
+    }
+    confirmed_facts = [
+        {"id": fact.get("id"), "text": _bounded_text(fact.get("text"), 240)}
+        for fact in state.get("facts", ())
+        if isinstance(fact, dict) and fact.get("state") == "confirmed"
+        and isinstance(fact.get("text"), str)
+        and fact.get("id") in related_fact_ids
+    ][-6:]
+    policy = getattr(scope, "impact_policy", None)
     return {
         "task_id": state.get("task_id"),
         "intent_id": intent.get("id"),
-        "goal": state.get("goal", ""),
-        "intent": intent.get("text", ""),
+        "goal": _bounded_text(state.get("goal"), 400),
+        "intent": _bounded_text(intent.get("text"), 400),
+        "objective_scope": {"goal": _bounded_text(state.get("goal"), 400)},
+        "assigned_task": {
+            "id": intent.get("id"),
+            "owner": intent.get("owner"),
+            "text": _bounded_text(intent.get("text"), 400),
+        },
+        "effective_roe": [
+            {
+                "kind": row.get("kind"),
+                "text": _bounded_text(row.get("text"), 300),
+            }
+            for row in state.get("constraints", ())
+            if isinstance(row, dict) and row.get("kind") in ("allow", "deny")
+        ],
+        "methodology": related_methodology,
         "task_assets": [
             {
                 key: asset.get(key)
                 for key in ("id", "kind", "asset_key", "source", "source_summary", "source_node_id")
                 if key in asset
             }
-            for asset in task_assets
-            if isinstance(asset, dict)
+            for asset in related_assets
         ],
+        "related_observations": related_observations,
+        "confirmed_facts": confirmed_facts,
         "scope": {
             "allowed_hosts": list(getattr(scope, "allowed_hosts", ())),
             "allowed_protocols": list(getattr(scope, "allowed_protocols", ())),
             "allowed_ports": list(getattr(scope, "allowed_ports", ())),
         },
+        "impact_scope": ({
+            "data_integrity": policy.data_integrity,
+            "business_side_effects": policy.business_side_effects,
+            "sensitive_data": policy.sensitive_data,
+            "unknown": policy.unknown,
+            "unsupported_categories": list(policy.unsupported_categories),
+        } if policy is not None else None),
         "prior_fact_ids": [
-            fact.get("id") for fact in state.get("facts", ())
-            if isinstance(fact, dict) and fact.get("id") is not None
+            fact_id for fact_id in sorted(related_fact_ids)
+            if fact_id is not None
         ],
     }
 
@@ -122,6 +203,7 @@ class WorkerObservation:
     source: str
     outcome: str
     observation_status: str
+    target: str | None = None
     evidence_sha256: str | None = None
     status_code: int | None = None
     action_id: str | None = None
@@ -135,6 +217,7 @@ class WorkerObservation:
             "task_id": self.task_id,
             "intent_id": self.intent_id,
             "tool": self.tool,
+            "target": self.target,
             "methodology_id": self.methodology_id,
             "methodology_version": self.methodology_version,
             "source": self.source,
@@ -172,7 +255,9 @@ def classify_tool_outcome(status: str, *, status_code: int | None = None) -> tup
     return "observation_unavailable", "unknown"
 
 
-def capability_summary(observations: list[dict[str, Any]], usage: dict[str, Any] | None) -> dict[str, Any]:
+def capability_summary(observations: list[dict[str, Any]], usage: dict[str, Any] | None, *,
+                       task_id: int | None = None,
+                       review_metrics: dict[str, int] | None = None) -> dict[str, Any]:
     outcomes = Counter(item.get("outcome", "unknown") for item in observations)
     states = Counter(item.get("observation_status", "unknown") for item in observations)
     by_methodology = Counter(item.get("methodology_id") or "unclassified" for item in observations)
@@ -204,4 +289,20 @@ def capability_summary(observations: list[dict[str, Any]], usage: dict[str, Any]
         "cost": {
             key: usage.get(key) for key in ("calls_total", "total_tokens", "cost_usd", "cost_complete")
         } if isinstance(usage, dict) else None,
+        "tokenomics": {
+            "task_id": task_id,
+            "measured": bool(isinstance(usage, dict) and usage.get("completeness") == "complete"),
+            "run": ({
+                key: usage.get(key) for key in (
+                    "calls_total", "prompt_tokens", "completion_tokens", "total_tokens",
+                    "cache_read_tokens", "cache_creation_tokens", "cost_usd", "cost_complete",
+                )
+            } if isinstance(usage, dict) else None),
+            "agents": usage.get("by_agent", {}) if isinstance(usage, dict) else {},
+            "models": usage.get("models", []) if isinstance(usage, dict) else [],
+            "budget": usage.get("budget") if isinstance(usage, dict) else None,
+            "worker_constraint_cache": review_metrics or {
+                "cache_hits": 0, "cache_misses": 0, "model_calls_skipped": 0,
+            },
+        },
     }
