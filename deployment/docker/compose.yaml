@@ -23,6 +23,8 @@ services:
       - console-data:/state
       - provider-keys:/keys
       - ${TEMPERA_AGENT_EXPORTS:-./attacker}:/input/agent:ro
+      # Finished Agent reports (run.json/report.json) are read from here.
+      - ${TEMPERA_AGENT_RUNS:-./agent-runs}:/input/agent-runs:ro
       - ${TEMPERA_GATEWAY_EXPORTS:-./gateway}:/input/gateway:ro
     read_only: true
     tmpfs: [/tmp]

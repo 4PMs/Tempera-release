@@ -45,7 +45,7 @@ from starlette.concurrency import run_in_threadpool
 from console.contracts.models import ConnectionTestRequest, EnvironmentCreate, EnvironmentUpdate, RunConfig
 from console.contracts.models import AssetDiscoveryRequest, AssetDiscoveryImport, EnvironmentAssetCreate, EnvironmentAssetLinkCreate
 from console.backend.web_environment import environment_extras, validate_scope, web_candidate
-from console.backend.runs import readiness
+from console.backend.runs import agent_history, readiness
 from console.backend.scenario_domain import scope_rules
 from console.backend.persistence.stores.base import StoreBase
 from console.backend.persistence.stores.environments_assets import EnvironmentAssetMixin
@@ -741,10 +741,19 @@ def environment_topology(name: str):
             "source": "inventory+recon" if recon["assets"] else "inventory"}
 
 
+def _agent_task_databases(root: Path) -> list[Path]:
+    """Task databases of a Run: console-launched (agent/runs/*) or a finished native export (Run root)."""
+    found = sorted((root / "agent" / "runs").glob("*/tasks.sqlite3"))
+    native = root / "tasks.sqlite3"
+    if native.is_file() and not native.is_symlink():
+        found.append(native)
+    return found
+
+
 def _run_finding_provenance(root: Path) -> list[dict]:
     """Recover finding-to-intent-to-endpoint provenance from the Run's local agent graph."""
     records = []
-    for database in sorted((root / "agent" / "runs").glob("*/tasks.sqlite3")):
+    for database in _agent_task_databases(root):
         try:
             with sqlite3.connect(f"file:{database.as_posix()}?mode=ro", uri=True) as db:
                 db.row_factory = sqlite3.Row
@@ -1735,6 +1744,9 @@ def live_agent_events(run_id: str, cursor: int | None = Query(None, ge=0), limit
         try:
             root = directory(run_id)
             events = rows(agent_log(root))
+            if not events and (native := agent_history.report(root)):
+                # Finished Agent exports only carry run.json/report.json, so derive the action stream.
+                events = list(agent_history.events(native))
             failure = loader.load_summary(root).error
             if failure and not any(event.get("reason") == failure for event in events):
                 events.append({"event": "message", "agent_group": "auto", "role": "planner",
@@ -2108,8 +2120,7 @@ def run_weaknesses(run_id: str):
     value = summary(root)
     known = {}
     live_findings = []
-    agent_runs = root / "agent" / "runs"
-    databases = sorted(agent_runs.glob("*/tasks.sqlite3")) if agent_runs.is_dir() else []
+    databases = _agent_task_databases(root)
     for database in databases:
         try:
             with sqlite3.connect(f"file:{database}?mode=ro", uri=True, timeout=0.2) as db:
