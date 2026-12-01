@@ -93,6 +93,19 @@ class PostRunView(TestCase):
                 folder = export(Path(temp), "pr-2", post_run={**POST_RUN, "gateway": gateway})
                 self.assertFalse(finding_verification.read(folder)["post_run"]["independent_evidence"])
 
+    def test_duplicate_observations_are_kept_and_counted_once_in_the_merged_view(self):
+        finding = {"name": "Exposed .env", "endpoint_key": "http://127.0.0.1:18082/.env", "evidence_refs": ["d5" * 32],
+                   "claim": {"claim_type": "exposure_signature", "parameters": {"signature": "dotenv_file"}}}
+        verdict = {"verdict": "verified", "evidence_provenance": "independent_confirmed", "cwe_id": "CWE-538"}
+        results = [{"legacy_status": "confirmed", "finding": {**finding, "name": name}, "verdict": verdict, "error": None}
+                   for name in ("Exposed .env", "Exposed .env with secrets")]
+        with tempfile.TemporaryDirectory() as temp:
+            folder = export(Path(temp), "pr-dup", post_run={**POST_RUN, "results": results})
+            post = finding_verification.read(folder)["post_run"]
+        self.assertEqual(len(post["findings"]), 2)          # both observations are still there
+        self.assertEqual(post["counts"], {"observations": 2, "unique": 1, "by_state": {"verified": 1}})
+        self.assertEqual(post["unique_findings"][0]["observation_indexes"], [0, 1])
+
     def test_the_closure_state_is_shown_exactly_as_stored(self):
         closure = {"run_id": "x", "ending": "failed", "evidence_scope": "partial_run_ended_early",
                    "seal": {"status": "failed", "error": "OSError"},

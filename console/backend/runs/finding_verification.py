@@ -13,7 +13,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from console.backend.runs import gateway_closure
+from console.backend.runs import finding_identity, gateway_closure
 
 FILE = "verification-shadow.json"
 MAX_BYTES = 8 * 1024 * 1024
@@ -45,6 +45,8 @@ def _finding(item: Any) -> dict[str, Any] | None:
         "evidence_refs": refs,
         "evidence_present": bool(refs),
         "legacy_status": item.get("legacy_status"),
+        "claim": finding.get("claim") if isinstance(finding.get("claim"), dict) else None,
+        "cwe_id": verdict.get("cwe_id") if verdict and isinstance(verdict.get("cwe_id"), str) else None,
         "verdict": verdict,
         "verification_state": named if named in STATES else "not_verified",
         "error": item.get("error") if isinstance(item.get("error"), str) else None,
@@ -81,7 +83,9 @@ def _post_run(root: Path) -> dict[str, Any] | None:
                                                                "matched_count", "unmatched_declared_count",
                                                                "unexpected_observed_count", "mismatch_count")},
         "metrics": data.get("metrics") if isinstance(data.get("metrics"), dict) else None,
-        "findings": [row for row in map(_finding, data.get("results") or []) if row is not None],
+        "findings": (observations := [row for row in map(_finding, data.get("results") or []) if row is not None]),
+        "unique_findings": (unique := finding_identity.merge(observations)),
+        "counts": finding_identity.counts(observations, unique),
     }
 
 
@@ -93,7 +97,10 @@ def read(root: Path) -> dict[str, Any]:
         "mode": data.get("mode") if isinstance(data.get("mode"), str) else None,
         "counts_as_confirmed": False,
         "metrics": data.get("metrics") if isinstance(data.get("metrics"), dict) else None,
+        # Every observation, as recorded. "metrics" above counts these; "counts" below counts the findings they add up to.
         "findings": findings,
+        "unique_findings": (unique := finding_identity.merge(findings)),
+        "counts": finding_identity.counts(findings, unique),
         "post_run": _post_run(root),
         # How the Gateway evidence was closed (session, seal, integrity, verification), exactly as far as it got.
         "closure": gateway_closure.read(root),
