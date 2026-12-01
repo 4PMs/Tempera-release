@@ -74,6 +74,8 @@ class NativeAgentUsage(TestCase):
         self.import_run("usage-priced", with_usage=True, rates=rates)
         usage = self.client.get("/api/runs/usage-priced/usage").json()
         self.assertEqual((usage["cost_usd"], usage["cost_basis"], usage["cost_complete"]), (0.002, "operator_rates", False))
+        self.assertEqual(usage["cost_notes"], [])
+        self.assertEqual(usage["avoided_calls"], {})
 
     def test_usage_covers_every_call_path_not_just_the_planner_file(self):
         # The Agent also leaves usage.json with the planner calls only; the Run total lives in report.json.

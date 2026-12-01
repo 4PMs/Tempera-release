@@ -16,7 +16,7 @@ from typing import Any
 
 from console.backend.runs import agent_history
 
-LIFECYCLE = {"done": "finished", "step_limit": "step_limit", "timeout": "timeout", "failed": "failed"}
+LIFECYCLE = {"done": "finished", "step_limit": "step_limit", "waiting": "idle", "timeout": "timeout", "failed": "failed"}
 
 
 def read(root: Path) -> dict[str, Any] | None:
@@ -38,6 +38,9 @@ def read(root: Path) -> dict[str, Any] | None:
     limitations = []
     if lifecycle == "step_limit":
         limitations.append(f"The Run stopped at its step limit after {len(actions)} action(s); it did not run to completion.")
+    elif lifecycle == "idle":
+        limitations.append("The planner had nothing more to propose and no work was open, so the Run ended without proving its "
+                           "objective. A new instruction can resume it.")
     elif lifecycle == "timeout":
         limitations.append("The Run stopped because its time limit ran out.")
     elif lifecycle == "failed":
@@ -52,7 +55,7 @@ def read(root: Path) -> dict[str, Any] | None:
         limitations.append(f"{failed_filter} response(s) could not be safely filtered and were discarded unread.")
     return {
         "lifecycle": lifecycle,
-        "termination_reason": status if lifecycle in ("step_limit", "timeout", "failed") else None,
+        "termination_reason": status if lifecycle in ("step_limit", "idle", "timeout", "failed") else None,
         "goal": {"reached": None, "basis": "not evaluated by the Agent report; a finished or stopped Run is not a reached goal"},
         "actions": {"total": len(actions), "by_status": dict(by_status)},
         "not_checked": not_checked,

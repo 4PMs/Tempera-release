@@ -4,10 +4,11 @@ import json
 from console.contracts.models import ActionRow, RunSummary
 
 
-# step_limit is a bounded, final end (the step budget was reached) and shows as completed with its reason; "waiting" is a
-# resumable pause, not an end, so it is not listed.
-STATUSES = {"done": "completed", "failed": "failed", "timeout": "failed", "step_limit": "completed"}
-TERMINATION_REASONS = {"step_limit": "step_limit", "timeout": "timeout"}
+# A Run that ended without proving its goal still ended, and its findings must be visible: step_limit (the step budget was
+# reached) and waiting (the planner had nothing more to propose and no work was open; a new instruction can resume it) show as
+# completed with their reason. Neither says the goal was reached: goal_success stays unset.
+STATUSES = {"done": "completed", "failed": "failed", "timeout": "failed", "step_limit": "completed", "waiting": "completed"}
+TERMINATION_REASONS = {"step_limit": "step_limit", "timeout": "timeout", "waiting": "waiting"}
 REPORT_FILES = ("run.json", "report.json", "worker-results.json", "scenario.json", "scenario-http.json")
 
 

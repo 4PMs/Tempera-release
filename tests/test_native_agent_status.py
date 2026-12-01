@@ -45,6 +45,10 @@ class NativeAgentStatus(TestCase):
                 summary = self.client.get(f"/api/runs/{run_id}/summary").json()
                 self.assertEqual((summary["status"], summary["termination_reason"]), expected)
 
-    def test_a_waiting_run_is_a_resumable_pause_and_is_not_listed(self):
+    def test_a_run_that_ended_idle_is_listed_with_its_reason_and_is_not_a_reached_goal(self):
         export(Path(self._temp.name), "status-waiting", "waiting")
-        self.assertNotIn("status-waiting", self.client.get("/api/product/imports").json())
+        self.assertIn("status-waiting", self.client.get("/api/product/imports").json())
+        self.client.post("/api/product/imports/status-waiting").raise_for_status()
+        summary = self.client.get("/api/runs/status-waiting/summary").json()
+        self.assertEqual((summary["status"], summary["termination_reason"], summary["goal_success"]),
+                         ("completed", "waiting", None))

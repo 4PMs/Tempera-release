@@ -48,6 +48,12 @@ class Coverage(TestCase):
         self.assertEqual((coverage["lifecycle"], coverage["termination_reason"]), ("finished", None))
         self.assertIsNone(coverage["goal"]["reached"])
 
+    def test_an_idle_run_says_the_planner_ran_out_and_the_objective_was_not_proven(self):
+        coverage = native_coverage.read(export(self.root, "cov-idle", status="waiting"))
+        self.assertEqual((coverage["lifecycle"], coverage["termination_reason"]), ("idle", "waiting"))
+        self.assertIsNone(coverage["goal"]["reached"])
+        self.assertIn("nothing more to propose", " ".join(coverage["limitations"]))
+
     def test_unknown_counts_stay_unknown_not_zero(self):
         coverage = native_coverage.read(export(self.root, "cov-3", extra={"open_goals": None}))
         self.assertEqual(coverage["not_checked"], {"open_goals": None, "open_work": None, "blocked_work": None})
