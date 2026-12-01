@@ -36,9 +36,10 @@ services:
   gateway:
     image: *console_image
     command: [python, -m, uvicorn, gateway.service:app, --uds, /gateway-ipc/observer.sock, --no-access-log]
-    # The observations volume may contain files created by an earlier root-owned
-    # release. Gateway only has the observation volume and no network access.
-    user: "0:0"
+    # Run as the image's tempera user (10001), which owns /gateway-ipc and
+    # /observations. Root with cap_drop ALL cannot write to those directories
+    # (no DAC_OVERRIDE) and failed to create the unix socket.
+    # Gateway only has the observation volume and no network access.
     restart: unless-stopped
     network_mode: none
     read_only: true
