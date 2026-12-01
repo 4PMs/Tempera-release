@@ -9,8 +9,12 @@ import sqlite3
 import time
 import json
 from contextlib import closing, contextmanager
+from dataclasses import replace
 from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
+
+from tempera.intents.scheduling import action_signature, score_intent
+from tempera.storage import objective_ledger as ledger
 
 _TERMINAL = ('done', 'failed', 'timeout')
 _MAX_SOURCE_TASKS = 8
@@ -56,7 +60,44 @@ CREATE TABLE IF NOT EXISTS intent_contracts (
     required_evidence TEXT NOT NULL DEFAULT '[]',
     roe_snapshot TEXT NOT NULL DEFAULT '{}',
     resource_constraints TEXT NOT NULL DEFAULT '[]',
-    plan_version TEXT NOT NULL DEFAULT '1'
+    plan_version TEXT NOT NULL DEFAULT '1',
+    objective_id TEXT,
+    covers TEXT NOT NULL DEFAULT '[]'
+);
+-- An objective is a customer goal. Its open/met state lives on the goal node; these rows add the
+-- approved scope, required coverage and completion conditions, so no second state store exists.
+CREATE TABLE IF NOT EXISTS objectives (
+    node_id INTEGER PRIMARY KEY REFERENCES nodes(id),
+    objective_id TEXT NOT NULL UNIQUE,
+    asset_scope TEXT NOT NULL DEFAULT '[]',
+    completion_conditions TEXT NOT NULL DEFAULT '[]'
+);
+CREATE TABLE IF NOT EXISTS objective_coverage (
+    node_id INTEGER NOT NULL REFERENCES objectives(node_id),
+    item TEXT NOT NULL,
+    state TEXT NOT NULL DEFAULT 'open',
+    intent_node_id INTEGER REFERENCES nodes(id),
+    evidence_refs TEXT NOT NULL DEFAULT '[]',
+    covered_at TEXT,
+    PRIMARY KEY(node_id, item)
+);
+-- A held lease keeps two intents that share a resource from running together.
+-- state 'unknown' = the holder ended with an action in doubt; it is never released automatically.
+CREATE TABLE IF NOT EXISTS resource_leases (
+    task_id INTEGER NOT NULL REFERENCES tasks(id),
+    resource TEXT NOT NULL,
+    node_id INTEGER NOT NULL REFERENCES nodes(id),
+    owner TEXT,
+    state TEXT NOT NULL DEFAULT 'held',
+    acquired_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY(task_id, resource)
+);
+CREATE TABLE IF NOT EXISTS scheduling_decisions (
+    id INTEGER PRIMARY KEY,
+    task_id INTEGER NOT NULL REFERENCES tasks(id),
+    node_id INTEGER NOT NULL REFERENCES nodes(id),
+    owner TEXT, score REAL NOT NULL, detail TEXT NOT NULL,
+    decided_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS edges (
     source INTEGER NOT NULL REFERENCES nodes(id), relation TEXT NOT NULL,
@@ -227,6 +268,10 @@ class TaskStore:
                 db.execute('ALTER TABLE intent_contracts ADD COLUMN methodology_id TEXT')
             if 'methodology_version' not in contract_columns:
                 db.execute('ALTER TABLE intent_contracts ADD COLUMN methodology_version TEXT')
+            if 'objective_id' not in contract_columns:
+                db.execute('ALTER TABLE intent_contracts ADD COLUMN objective_id TEXT')
+            if 'covers' not in contract_columns:
+                db.execute("ALTER TABLE intent_contracts ADD COLUMN covers TEXT NOT NULL DEFAULT '[]'")
             for row in db.execute(
                     'SELECT node_id, methodology FROM intent_contracts '
                     'WHERE methodology_id IS NULL OR methodology_version IS NULL'):
@@ -315,7 +360,11 @@ class TaskStore:
         if not isinstance(roe_snapshot, dict):
             raise ValueError('intent roe_snapshot must be a mapping')
         plan_version = cls._contract_text(getattr(request, 'plan_version', '1'), field='plan_version')
+        objective_id = cls._contract_text(getattr(request, 'objective_id', None), field='objective_id', allow_empty=True)
+        covers = cls._contract_list(getattr(request, 'covers', ()), field='covers')
         return {
+            'objective_id': objective_id,
+            'covers': covers,
             'intent_id': intent_id,
             'depends_on': depends_on,
             'asset_scope': asset_scope,
@@ -333,8 +382,9 @@ class TaskStore:
         db.execute(
             'INSERT INTO intent_contracts '
             '(node_id,intent_id,asset_scope,methodology,methodology_id,methodology_version,'
-            'completion_conditions,required_evidence,roe_snapshot,resource_constraints,plan_version) '
-            'VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+            'completion_conditions,required_evidence,roe_snapshot,resource_constraints,plan_version,'
+            'objective_id,covers) '
+            'VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',
             (node_id, payload['intent_id'], json.dumps(payload['asset_scope'], ensure_ascii=False),
              json.dumps(payload['methodology'], ensure_ascii=False),
              payload['methodology'].get('id'), payload['methodology'].get('version'),
@@ -342,7 +392,8 @@ class TaskStore:
              json.dumps(payload['required_evidence'], ensure_ascii=False),
              json.dumps(payload['roe_snapshot'], ensure_ascii=False),
              json.dumps(payload['resource_constraints'], ensure_ascii=False),
-             payload['plan_version']),
+             payload['plan_version'], payload.get('objective_id'),
+             json.dumps(payload.get('covers', ()), ensure_ascii=False)),
         )
 
     @staticmethod
@@ -371,6 +422,8 @@ class TaskStore:
             'roe_snapshot': decode('roe_snapshot', {}),
             'resource_constraints': decode('resource_constraints', []),
             'plan_version': row['plan_version'],
+            'objective_id': row['objective_id'] if 'objective_id' in row.keys() else None,
+            'covers': decode('covers', []),
         }
 
     def add_template(self, name, description, goal):
@@ -547,6 +600,9 @@ class TaskStore:
                     )
                 ))
             """, (task_id, task['exploration_id']))
+            for row in db.execute("SELECT id FROM nodes WHERE exploration_id=? AND kind='intent' "
+                                  "AND state='running'", (task['exploration_id'],)).fetchall():
+                ledger.release_leases(db, task_id, row[0], settled=True)   # the doubtful actions were just cancelled
             count = db.execute("UPDATE nodes SET state='exhausted',completed_at=CURRENT_TIMESTAMP "
                                "WHERE exploration_id=? AND kind='intent' AND state='running'",
                                (task['exploration_id'],)).rowcount
@@ -555,8 +611,12 @@ class TaskStore:
                            (count, task_id))
             return count
 
-    def bootstrap(self, task_id, *, goals, constraints=()):
-        """Store supplied decomposition output; no model invocation."""
+    def bootstrap(self, task_id, *, goals, constraints=(), objectives=None):
+        """Store supplied decomposition output; no model invocation.
+
+        Each goal becomes an objective. `objectives` optionally gives, per goal and in the same order,
+        {"coverage": [...], "asset_scope": [...], "completion_conditions": [...]}.
+        """
         decomposed = []
         for goal in goals:
             if not isinstance(goal, str):
@@ -573,9 +633,13 @@ class TaskStore:
             goal_origin = 'goals' if decomposed else 'system'
             if not decomposed and fallback:
                 decomposed.append(fallback)
+            specs = ledger.normalize_objective_specs(decomposed, objectives)
+            goal_nodes = []
             for goal in decomposed:
                 goal_id = self._node(db, exp, 'goal', 'open', goal, goal_origin)
                 db.execute('INSERT INTO edges VALUES(?,?,?)', (origin, 'spawns', goal_id))
+                goal_nodes.append((goal_id, goal))
+            ledger.create_objectives(db, task_id, goal_nodes, specs)
             for kind, text in constraints:
                 if kind not in ('allow', 'deny'):
                     raise ValueError('unknown constraint kind')
@@ -647,7 +711,7 @@ class TaskStore:
                 raise ValueError('intent parent must belong to this task')
             intent = self._node(db, exp, 'intent', 'open', _text(summary), 'planner', priority)
             db.execute('INSERT INTO edges VALUES(?,?,?)', (parent_id, 'derived_from', intent))
-            payload = self._contract_payload(request)
+            payload = ledger.resolve_objective(db, exp, self._contract_payload(request))
             payload['intent_id'] = payload['intent_id'] or f'intent-{task_id}-{intent}'
             if db.execute('SELECT 1 FROM intent_contracts c JOIN nodes n ON n.id=c.node_id '
                           'WHERE c.intent_id=? AND n.exploration_id=?',
@@ -684,8 +748,14 @@ class TaskStore:
                 "SELECT * FROM nodes WHERE exploration_id=? AND kind='intent' AND state='open' "
                 'ORDER BY priority DESC,id ASC LIMIT ?', (exp, limit))]
 
-    def claim_next(self, task_id, owner):
-        """Select and claim one frontier intent in a single write transaction."""
+    def claim_next(self, task_id, owner, *, eligible=None, weights=None):
+        """Select and claim one intent in a single write transaction.
+
+        Hard constraints come first and are never scored: dependencies, shared-resource leases and the
+        caller's ROE eligibility check. The remaining candidates are ranked by `score_intent`; the chosen
+        intent, its score components and the reasons others were skipped are stored in
+        `scheduling_decisions`. The intent and its resource leases are taken in this one transaction.
+        """
         owner = _text(owner)
         with self._connect() as db:
             task = self._task(db, task_id)
@@ -694,9 +764,10 @@ class TaskStore:
                     or task['status'] in (*_TERMINAL, 'paused')
                     or task['deadline_at'] is not None and time.time() >= task['deadline_at']):
                 return None
+            exp = task['exploration_id']
             rows = db.execute("SELECT * FROM nodes WHERE exploration_id=? AND kind='intent' "
-                              "AND state='open' ORDER BY priority DESC,id ASC",
-                              (task['exploration_id'],)).fetchall()
+                              "AND state='open' ORDER BY priority DESC,id ASC", (exp,)).fetchall()
+            skipped, candidates = [], []
             for row in rows:
                 blocked = db.execute(
                     "SELECT dependency.state FROM edges e JOIN nodes dependency ON dependency.id=e.source "
@@ -705,25 +776,72 @@ class TaskStore:
                     (row['id'],),
                 ).fetchone()
                 if blocked is not None:
-                    db.execute("UPDATE nodes SET status_reason=? WHERE id=? AND state='open'",
-                               ("dependency_failed" if blocked[0] in ('blocked', 'stopped', 'exhausted')
-                                else "dependency_not_completed", row['id']))
+                    reason = ("dependency_failed" if blocked[0] in ('blocked', 'stopped', 'exhausted')
+                              else "dependency_not_completed")
+                    db.execute("UPDATE nodes SET status_reason=? WHERE id=? AND state='open'", (reason, row['id']))
+                    skipped.append({'node_id': row['id'], 'reason': reason})
+                    continue
+                contract = db.execute('SELECT * FROM intent_contracts WHERE node_id=?', (row['id'],)).fetchone()
+                view = self._contract_view(contract) if contract is not None else {}
+                intent = {**dict(row), **view}
+                if eligible is not None:
+                    refusal = eligible(intent)
+                    if refusal:
+                        db.execute("UPDATE nodes SET state='blocked',status_reason=?,completed_at=CURRENT_TIMESTAMP "
+                                   "WHERE id=? AND state='open'", (f'roe_blocked:{refusal}', row['id']))
+                        db.execute('UPDATE tasks SET worker_revision=worker_revision+1 WHERE id=?', (task_id,))
+                        skipped.append({'node_id': row['id'], 'reason': f'roe_blocked:{refusal}'})
+                        continue
+                conflict = ledger.lease_conflict(db, task_id, view.get('resource_constraints') or (), row['id'])
+                if conflict is not None:
+                    reason = f'resource_conflict:{conflict[0]}:{conflict[1]}'
+                    db.execute("UPDATE nodes SET status_reason=? WHERE id=? AND state='open'", (reason, row['id']))
+                    skipped.append({'node_id': row['id'], 'reason': reason})
+                    continue
+                candidates.append(intent)
+            if not candidates:
+                return None
+            objectives = ledger.scheduling_index(db, exp)
+            seen, failed = set(), {}
+            for other in db.execute("SELECT text,state FROM nodes WHERE exploration_id=? AND kind='intent' "
+                                    "AND state IN ('done','running','blocked','exhausted','stopped')", (exp,)):
+                signature = action_signature(other['text'])
+                if signature is None:
+                    continue
+                if other['state'] in ('done', 'running'):
+                    seen.add(signature)
+                else:
+                    failed[signature] = failed.get(signature, 0) + 1
+            scored = sorted(((score_intent(item, objectives=objectives, seen_signatures=seen,
+                                           failed_attempts=failed, weights=weights), item)
+                             for item in candidates), key=lambda pair: (-pair[0].total, pair[1]['id']))
+            claimed_resources = set()
+            for score, intent in scored:
+                resources = tuple(intent.get('resource_constraints') or ())
+                if claimed_resources.intersection(resources):
                     continue
                 changed = db.execute("UPDATE nodes SET state='running',owner=?,status_reason=NULL "
-                                     "WHERE id=? AND state='open'",
-                                     (owner, row['id'])).rowcount
+                                     "WHERE id=? AND state='open'", (owner, intent['id'])).rowcount
                 if not changed:
                     continue
-                claimed = dict(db.execute('SELECT * FROM nodes WHERE id=?', (row['id'],)).fetchone())
+                ledger.acquire_leases(db, task_id, resources, intent['id'], owner)
+                db.execute('INSERT INTO scheduling_decisions(task_id,node_id,owner,score,detail) VALUES(?,?,?,?,?)',
+                           (task_id, intent['id'], owner, score.total, json.dumps({
+                               'intent_id': intent.get('intent_id'), 'score': score.to_dict(),
+                               'considered': [{'node_id': other['id'], 'total': round(other_score.total, 4)}
+                                              for other_score, other in scored],
+                               'skipped': skipped, 'leases': list(resources)}, ensure_ascii=False)))
+                claimed = dict(db.execute('SELECT * FROM nodes WHERE id=?', (intent['id'],)).fetchone())
                 claimed['pause_generation'] = task['pause_generation']
-                contract = db.execute('SELECT * FROM intent_contracts WHERE node_id=?', (row['id'],)).fetchone()
+                contract = db.execute('SELECT * FROM intent_contracts WHERE node_id=?', (intent['id'],)).fetchone()
                 if contract is not None:
                     claimed.update(self._contract_view(contract))
                     claimed['depends_on'] = [dependency['intent_id'] for dependency in db.execute(
                         "SELECT c.intent_id FROM edges e JOIN intent_contracts c ON c.node_id=e.source "
                         "WHERE e.relation='depends_on' AND e.target=? ORDER BY c.intent_id",
-                        (row['id'],),
+                        (intent['id'],),
                     )]
+                claimed['schedule'] = {'score': round(score.total, 4), 'rationale': score.rationale}
                 return claimed
             return None
 
@@ -731,6 +849,11 @@ class TaskStore:
         """Reopen work left running by a stopped coordinator, as ARTEX does on restart."""
         with self._connect() as db:
             exp = self._task(db, task_id)['exploration_id']
+            running = [row[0] for row in db.execute(
+                "SELECT id FROM nodes WHERE exploration_id=? AND kind='intent' AND state='running'", (exp,))]
+            for node_id in running:
+                # A reserved action may have reached the target before the crash: keep its leases as 'unknown'.
+                ledger.release_leases(db, task_id, node_id)
             return db.execute("UPDATE nodes SET state='open',owner=NULL,status_reason=NULL,completed_at=NULL "
                               "WHERE exploration_id=? AND kind='intent' AND state='running'",
                               (exp,)).rowcount
@@ -780,9 +903,22 @@ class TaskStore:
                 (intent_id, task['exploration_id']),
             ).rowcount)
             if changed:
+                ledger.release_leases(db, task_id, intent_id)
                 db.execute('UPDATE tasks SET worker_revision=worker_revision+1 WHERE id=?',
                            (task_id,))
             return changed
+
+    def release_unknown_resources(self, task_id, *, resource=None, reason):
+        """Operator decision: release leases held in doubt after a Worker ended with an action unfinished."""
+        _text(reason)
+        with self._connect() as db:
+            self._task(db, task_id)
+            query = "DELETE FROM resource_leases WHERE task_id=? AND state='unknown'"
+            args = [task_id]
+            if resource is not None:
+                query += ' AND resource=?'
+                args.append(resource)
+            return db.execute(query, args).rowcount
 
     def abandon_goal(self, task_id, goal_id):
         with self._connect() as db:
@@ -922,6 +1058,7 @@ class TaskStore:
                                       "WHERE id=? AND exploration_id=? AND kind='intent' AND state='running'",
                                       (state, intent_id, exp)).rowcount)
             if changed:
+                ledger.release_leases(db, task_id, intent_id)
                 db.execute('UPDATE tasks SET worker_revision=worker_revision+1 WHERE id=?', (task_id,))
             return changed
 
@@ -931,6 +1068,9 @@ class TaskStore:
 
     def _mark_goal_met(self, db, task_id, goal_id, evidence_id):
         exp = self._task(db, task_id)['exploration_id']
+        if ledger.has_gaps(db, goal_id):
+            # A goal with required coverage is not met by one intent's proof while items are uncovered.
+            return False
         evidence = db.execute("""
             SELECT 1 FROM nodes n JOIN tasks t ON t.exploration_id=n.exploration_id
             WHERE n.id=? AND n.kind IN ('fact','finding')
@@ -1080,6 +1220,92 @@ class TaskStore:
         db.execute('INSERT OR IGNORE INTO finding_assets VALUES(?,?)', (finding_id, asset_id))
         return node_id
 
+    def _insert_intents(self, db, task, requests, *, origin):
+        """Admit intent requests: contract shape, objective link, duplicate ids, dependencies, cycles."""
+        exp = task['exploration_id']
+        task_id = task['id']
+        created = []
+        pending_contracts = []
+        local_ids = {}
+        for index, request in enumerate(requests, 1):
+            if hasattr(request, 'summary'):
+                summary = request.summary
+                priority = request.priority
+                parent_id = request.parent_id
+                payload = ledger.resolve_objective(db, exp, self._contract_payload(request))
+            else:
+                try:
+                    summary, priority, parent_id = request
+                except (TypeError, ValueError):
+                    raise ValueError('invalid intent request') from None
+                payload = ledger.resolve_objective(
+                    db, exp, self._contract_payload(type('IntentContract', (), {})()))
+            if type(priority) is not int:
+                raise ValueError('intent priority must be an integer')
+            if parent_id is None:
+                parent_id = self._origin(db, exp)
+            elif not db.execute('SELECT 1 FROM nodes WHERE id=? AND exploration_id=?',
+                                (parent_id, exp)).fetchone():
+                raise ValueError('intent parent must belong to this task')
+            node_id = self._node(db, exp, 'intent', 'open', _text(summary), origin, priority)
+            contract_id = payload['intent_id'] or f'intent-{task_id}-{task["worker_revision"] + 1}-{index}'
+            if contract_id in local_ids or self._intent_node_id(db, exp, contract_id) is not None:
+                raise ValueError(f'duplicate intent_id: {contract_id}')
+            payload['intent_id'] = contract_id
+            self._insert_contract(db, node_id, payload)
+            db.execute('INSERT INTO edges VALUES(?,?,?)', (parent_id, 'derived_from', node_id))
+            local_ids[contract_id] = node_id
+            pending_contracts.append((node_id, payload))
+            created.append(node_id)
+        dependency_graph = {}
+        for node_id, payload in pending_contracts:
+            resolved = []
+            for dependency in payload['depends_on']:
+                dependency_node = dependency if type(dependency) is int else (
+                    local_ids.get(dependency) or self._intent_node_id(db, exp, dependency)
+                )
+                if dependency_node is None or not db.execute(
+                        "SELECT 1 FROM nodes WHERE id=? AND exploration_id=? AND kind='intent'",
+                        (dependency_node, exp)).fetchone():
+                    raise ValueError('intent dependency does not belong to this task')
+                if dependency_node == node_id:
+                    raise ValueError('intent cannot depend on itself')
+                resolved.append(dependency_node)
+            dependency_graph[node_id] = set(resolved)
+        try:
+            TopologicalSorter(dependency_graph).prepare()
+        except CycleError:
+            raise ValueError('cyclic intent dependencies') from None
+        for node_id, dependencies in dependency_graph.items():
+            for dependency_node in dependencies:
+                db.execute('INSERT INTO edges VALUES(?,?,?)',
+                           (dependency_node, 'depends_on', node_id))
+        return created
+
+    def add_verification_followups(self, task_id, source_intent_id, requests, *, limit=1):
+        """Admit follow-up intents a Verification Agent asked for, through the same admission as a plan.
+
+        At most `limit` follow-ups per source intent, and only while the task is open. The follow-up is an
+        ordinary open intent: it still needs a Worker slot, the ROE eligibility check and ActionBoundary.
+        It does not move `planner_revision`, so the Strategy Agent still re-plans on the refusal.
+        """
+        with self._connect() as db:
+            task = self._task(db, task_id)
+            if (not task['bootstrapped'] or task['settling'] or task['status'] in (*_TERMINAL, 'paused')):
+                raise ValueError('task is not open for a follow-up')
+            exp = task['exploration_id']
+            if not db.execute("SELECT 1 FROM nodes WHERE id=? AND exploration_id=? AND kind='intent'",
+                              (source_intent_id, exp)).fetchone():
+                raise ValueError('follow-up source must be an intent of this task')
+            used = db.execute("SELECT COUNT(*) FROM edges e JOIN nodes n ON n.id=e.target "
+                              "WHERE e.source=? AND e.relation='derived_from' AND n.origin='verification'",
+                              (source_intent_id,)).fetchone()[0]
+            requests = tuple(requests)[:max(0, limit - used)]
+            if not requests:
+                return []
+            rooted = [replace(request, parent_id=source_intent_id) for request in requests]
+            return self._insert_intents(db, task, tuple(rooted), origin='verification')
+
     def apply_plan(self, task_id, *, observed_worker_revision, intents=(), proofs=(),
                    findings=(), expected_pause_generation=None):
         """Commit one round without consuming Worker results the Planner never saw."""
@@ -1096,62 +1322,7 @@ class TaskStore:
                     or observed_worker_revision > task['worker_revision']):
                 raise ValueError('invalid planner observation revision')
             exp = task['exploration_id']
-            created = []
-            pending_contracts = []
-            local_ids = {}
-            requests = tuple(intents)
-            for index, request in enumerate(requests, 1):
-                if hasattr(request, 'summary'):
-                    summary = request.summary
-                    priority = request.priority
-                    parent_id = request.parent_id
-                    payload = self._contract_payload(request)
-                else:
-                    try:
-                        summary, priority, parent_id = request
-                    except (TypeError, ValueError):
-                        raise ValueError('invalid intent request') from None
-                    payload = self._contract_payload(type('IntentContract', (), {})())
-                if type(priority) is not int:
-                    raise ValueError('intent priority must be an integer')
-                if parent_id is None:
-                    parent_id = self._origin(db, exp)
-                elif not db.execute('SELECT 1 FROM nodes WHERE id=? AND exploration_id=?',
-                                    (parent_id, exp)).fetchone():
-                    raise ValueError('intent parent must belong to this task')
-                node_id = self._node(db, exp, 'intent', 'open', _text(summary), 'planner', priority)
-                contract_id = payload['intent_id'] or f'intent-{task_id}-{task["worker_revision"] + 1}-{index}'
-                if contract_id in local_ids or self._intent_node_id(db, exp, contract_id) is not None:
-                    raise ValueError(f'duplicate intent_id: {contract_id}')
-                payload['intent_id'] = contract_id
-                self._insert_contract(db, node_id, payload)
-                db.execute('INSERT INTO edges VALUES(?,?,?)', (parent_id, 'derived_from', node_id))
-                local_ids[contract_id] = node_id
-                pending_contracts.append((node_id, payload))
-                created.append(node_id)
-            dependency_graph = {}
-            for node_id, payload in pending_contracts:
-                resolved = []
-                for dependency in payload['depends_on']:
-                    dependency_node = dependency if type(dependency) is int else (
-                        local_ids.get(dependency) or self._intent_node_id(db, exp, dependency)
-                    )
-                    if dependency_node is None or not db.execute(
-                            "SELECT 1 FROM nodes WHERE id=? AND exploration_id=? AND kind='intent'",
-                            (dependency_node, exp)).fetchone():
-                        raise ValueError('intent dependency does not belong to this task')
-                    if dependency_node == node_id:
-                        raise ValueError('intent cannot depend on itself')
-                    resolved.append(dependency_node)
-                dependency_graph[node_id] = set(resolved)
-            try:
-                TopologicalSorter(dependency_graph).prepare()
-            except CycleError:
-                raise ValueError('cyclic intent dependencies') from None
-            for node_id, dependencies in dependency_graph.items():
-                for dependency_node in dependencies:
-                    db.execute('INSERT INTO edges VALUES(?,?,?)',
-                               (dependency_node, 'depends_on', node_id))
+            created = self._insert_intents(db, task, tuple(intents), origin='planner')
             for finding in findings:
                 self._record_planner_finding(db, task_id, exp, finding)
             for goal_id, evidence_id in proofs:
@@ -1162,7 +1333,7 @@ class TaskStore:
 
     def apply_worker_result(self, task_id, intent_id, owner, *, state='done',
                             facts=(), findings=(), proofs=(), expected_pause_generation=None,
-                            reason=None):
+                            reason=None, evidence_refs=()):
         """Commit one Worker result, its evidence and goal proofs atomically."""
         if state not in ('done', 'blocked', 'stopped', 'exhausted'):
             raise ValueError('unknown intent settlement')
@@ -1196,6 +1367,15 @@ class TaskStore:
                 self._mark_goal_met(db, task_id, goal_id, created[evidence_index])
             db.execute('UPDATE nodes SET state=?,status_reason=?,completed_at=CURRENT_TIMESTAMP WHERE id=?',
                        (state, reason, intent_id))
+            ledger.release_leases(db, task_id, intent_id)
+            if state == 'done':
+                # Intent completion is not objective completion: only a verified intent covers items, and an
+                # objective with no further completion conditions is met once every required item is covered.
+                for objective in ledger.record_coverage(db, exp, intent_id, evidence_refs):
+                    if (created and not json.loads(objective['completion_conditions'] or '[]')
+                            and db.execute("SELECT state FROM nodes WHERE id=?",
+                                           (objective['node_id'],)).fetchone()[0] == 'open'):
+                        self._mark_goal_met(db, task_id, objective['node_id'], created[0])
             db.execute('UPDATE tasks SET worker_revision=worker_revision+1 WHERE id=?', (task_id,))
             return created
 
@@ -1218,6 +1398,7 @@ class TaskStore:
             (state, task_id),
         ).rowcount)
         if changed:
+            db.execute('DELETE FROM resource_leases WHERE task_id=?', (task_id,))
             db.execute(
                 "UPDATE nodes SET state='stopped',completed_at=CURRENT_TIMESTAMP "
                 "WHERE exploration_id=(SELECT exploration_id FROM tasks WHERE id=?) "
@@ -1260,6 +1441,11 @@ class TaskStore:
                         "SELECT c.intent_id FROM edges e JOIN intent_contracts c ON c.node_id=e.source "
                         "WHERE e.relation='depends_on' AND e.target=? ORDER BY c.intent_id",
                         (intent['id'],))]
+            result['objectives'] = ledger.objective_rows(db, exp)
+            result['resource_leases'] = ledger.lease_rows(db, task_id)
+            result['scheduling'] = [{**dict(row), 'detail': json.loads(row['detail'])} for row in db.execute(
+                'SELECT id,node_id,owner,score,detail,decided_at FROM scheduling_decisions '
+                'WHERE task_id=? ORDER BY id DESC LIMIT 50', (task_id,))][::-1]
             result['open_goal_ids'] = [g['id'] for g in result['goals'] if g['state'] == 'open']
             result['constraints'] = [dict(row) for row in db.execute(
                 "SELECT * FROM constraints WHERE exploration_id=? ORDER BY (kind='deny'),id",

@@ -36,6 +36,9 @@ class IntentRequest:
     roe_snapshot: dict | None = None
     resource_constraints: tuple[str, ...] = ()
     plan_version: str = "1"
+    # The customer objective this intent serves, and the coverage items it claims to cover once verified.
+    objective_id: str | None = None
+    covers: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
