@@ -68,6 +68,8 @@ class NativeAgentUsage(TestCase):
         self.assertEqual((usage["completeness"], usage["partial_reasons"]), ("partial", ["failed_calls_cost_unknown"]))
         self.assertEqual(usage["by_agent"]["planner"]["calls"], 2)
         self.assertEqual([c["latency_ms"] for c in usage["calls"]], [1500, 200])
+        # The same calls grouped by Agent role are part of the contract: the planner is the Strategy Agent.
+        self.assertEqual(usage["by_role"]["strategy"]["calls"], 2)
 
     def test_cost_appears_only_when_rates_were_configured(self):
         rates = {"m1": {"input_per_million": 1.0, "output_per_million": 2.0}}

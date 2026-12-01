@@ -1,0 +1,94 @@
+"""Console request -> Agent config: objectives, Coverage and budgets reach the TaskStore and the Scheduler.
+
+The LocalOrchestrator builds the config exactly as a started Run does; the Run itself uses the scripted model and a local
+throw-away target, so this proves the connection, not model quality."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import yaml
+
+from console.backend.runs import coverage_config
+from console.backend.runs.local_orchestrator import LocalOrchestrator
+from tests.test_planner_intent_contracts import PlannerContracts, get
+from tests.test_three_agents_in_a_run import Recording
+
+
+def console_config(**extra):
+    """The config LocalOrchestrator writes for a started Run with these request fields."""
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp) / "run"
+        root.mkdir()
+        orchestrator = LocalOrchestrator(Path(tmp) / "runs", Path(tmp) / "keys")
+        saved, _key = orchestrator._build_config(root, {
+            "target_url": "http://127.0.0.1:9", "provider": "ollama", "model": "m", "initial_instruction": "review",
+            **extra})
+        return saved["_config"]
+
+
+class Config(unittest.TestCase):
+    def build(self, **extra):
+        return console_config(**extra)
+
+    def test_objectives_budget_and_workers_reach_the_agent_config(self):
+        config = self.build(run_token_budget=50000, max_tokens=2000, temperature=0.2, seed=7, parallel_workers=3,
+                            objectives=[{"goal": "exposed files reviewed", "coverage": ["a", "b"],
+                                         "completion_conditions": ["findings recorded"]},
+                                        {"goal": "landing reviewed", "preset": "exposure-review"}])
+        self.assertEqual(config["goal"]["goals"], ["exposed files reviewed", "landing reviewed"])
+        first, second = config["goal"]["objectives"]
+        self.assertEqual((first["coverage"], first["asset_scope"]), (["a", "b"], [config["target"]["url"]]))
+        self.assertEqual(first["completion_conditions"], ["findings recorded"])
+        self.assertIn("config-and-backup-files", second["coverage"])
+        self.assertEqual((config["run_token_budget"], config["max_tokens"], config["seed"]), (50000, 2000, 7))
+        self.assertEqual(config["runtime"]["worker_count"], 3)
+
+    def test_a_request_without_objectives_is_unchanged(self):
+        config = self.build()
+        self.assertNotIn("objectives", config["goal"])
+        self.assertNotIn("run_token_budget", config)
+
+    def test_invalid_requests_are_refused_and_scope_cannot_widen(self):
+        for bad in ([{"goal": ""}], [{"goal": "g", "coverage": ["x", "x"]}], [{"goal": "g", "preset": "nope"}],
+                    [{"goal": "g", "asset_scope": ["http://elsewhere.example/"]}],
+                    [{"goal": "g"}, {"goal": "g"}]):
+            with self.assertRaises(ValueError, msg=str(bad)):
+                coverage_config.goal_fields({"objectives": bad}, "http://127.0.0.1:9")
+
+    def test_the_request_model_accepts_the_new_fields(self):
+        from console.contracts.models import RunConfig
+        model = RunConfig(model="m", target_url="http://127.0.0.1:9", objectives=[{"goal": "g", "coverage": ["a"]}])
+        self.assertEqual(model.objectives[0].coverage, ["a"])
+
+
+class _Quiet(PlannerContracts):
+    for _name in [n for n in dir(PlannerContracts) if n.startswith("test_")]:
+        locals()[_name] = None
+    del _name
+
+
+class ReachesTheScheduler(_Quiet):
+    def test_console_coverage_changes_which_intent_is_chosen_and_why(self):
+        orchestrator_config = console_config(objectives=[{"goal": "pages mapped", "coverage": ["a", "b", "c"]}])
+        goal = orchestrator_config["goal"]
+
+        def model(base):
+            return Recording([[
+                get(base, "/metrics", intent_id="p", objective_id="obj-1-1", covers=["a", "b"]),
+                get(base, "/fixtures/probe", intent_id="q", objective_id="obj-1-1", covers=["c"]),
+                get(base, "/metrics?r=1", intent_id="r", objective_id="obj-1-1", covers=["a"]),
+            ]])
+        result = self.scenario(None, runtime={"worker_count": 1}, extra={"goal": {
+            "description": goal["description"], "goals": goal["goals"], "objectives": goal["objectives"]}}, model=model)
+        self.assertNotIn("crash", result, result.get("crash"))
+        decisions = {d["detail"]["intent_id"]: d["detail"]["score"]["rationale"] for d in result["scheduling"]}
+        self.assertIn("coverage_gain=2", decisions["p"])          # claims two open gaps: chosen first
+        self.assertIn("coverage_gain=1", decisions["q"])          # after p, only c is still open
+        self.assertNotEqual(decisions["p"], decisions["q"])
+        self.assertEqual(result["objectives"][0]["status"], "met")
+        self.assertNotIn("r", decisions)                           # its gap was already covered: never needed
+
+
+if __name__ == "__main__":
+    unittest.main()

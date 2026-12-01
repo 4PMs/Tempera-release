@@ -10,6 +10,16 @@ class AdhocSpec(BaseModel):
     forbidden: list[str] = Field(default_factory=list, max_length=32)
 
 
+class ObjectiveSpec(BaseModel):
+    """One customer objective: what it is, the Coverage it needs, and when it counts as complete."""
+
+    goal: str = Field(min_length=1, max_length=400)
+    coverage: list[str] = Field(default_factory=list, max_length=32)
+    preset: Literal["exposure-review"] | None = None
+    completion_conditions: list[str] = Field(default_factory=list, max_length=16)
+    asset_scope: list[str] = Field(default_factory=list, max_length=16)
+
+
 class RunConfig(BaseModel):
     lab_version: Literal["v1", "v2", "v3"] = "v1"
     # A predefined scenario is optional. ARTEX-style runs can be started from
@@ -91,6 +101,8 @@ class RunConfig(BaseModel):
     scope_exclude: list[str] = Field(default_factory=list, max_length=64)
     roe_rs_model: str | None = Field(default=None, min_length=1, max_length=120)
     roe_rs_base_url: str | None = Field(default=None, max_length=300)
+    # Customer objectives with the Coverage each needs; the Agent's Scheduler and Verification credit Coverage, not intents.
+    objectives: list[ObjectiveSpec] = Field(default_factory=list, max_length=8)
 
     @model_validator(mode="before")
     @classmethod

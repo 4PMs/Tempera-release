@@ -2198,7 +2198,7 @@ def run_usage(run_id: str):
         if totals[key] is None and calls and all(isinstance(c.get(key), int) for c in calls):
             totals[key] = sum(c[key] for c in calls)
     # Aggregates the Agent measured itself (cost only when the operator gave rates), passed through as they are.
-    measured = {key: usage[key] for key in ("cost_usd", "cost_complete", "cost_basis", "by_agent", "calls_total",
+    measured = {key: usage[key] for key in ("cost_usd", "cost_complete", "cost_basis", "by_agent", "by_role", "calls_total",
                                             "failed_calls", "retries", "models", "scope", "completeness", "partial_reasons",
                                             "unmeasured_calls", "sessions", "cost_notes", "avoided_calls") if key in usage}
     measured.setdefault("calls_total", usage.get("calls") if isinstance(usage.get("calls"), int) else None)
