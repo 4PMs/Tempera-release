@@ -503,6 +503,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                 status_code=getattr(tool_result, "status_code", None),
                 action_id=getattr(tool_result, "action_id", None),
                 detail=detail if detail is not None else getattr(tool_result, "detail", None),
+                safe_proof=getattr(tool_result, "safe_proof", None),
                 context={
                     "task_assets": context.get("task_assets", []),
                     "scope": context.get("scope", {}),

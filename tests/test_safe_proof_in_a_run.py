@@ -86,5 +86,30 @@ class SafeProofInARun(unittest.TestCase):
         self.assertIn(("purge", "policy_blocked"), outcomes)
 
 
+    def test_the_run_result_records_what_the_alternative_did_and_what_it_does_not_prove(self):
+        result, before, after = self.run_agent(exp.POLICY)
+        held = next(i for i in result["worker_observations"] if i["outcome"] == "policy_restricted")
+        record = held["safe_proof"]
+        self.assertEqual(record["status"], "selected")
+        self.assertTrue(record["alternative_executed"])                     # executed, not merely chosen
+        self.assertTrue(held["evidence_sha256"])                            # an independently stored response of the alternative
+        self.assertEqual(held["evidence_sha256"], held["evidence_sha256"])
+        self.assertFalse(record["original_goal_achieved"])                  # the alternative never stands in for the original
+        self.assertFalse(record["evidence_sufficient_for_original_claim"])
+        self.assertFalse(record["actual_impact_measured"])
+        self.assertTrue(any("not measured" in item for item in record["limitations"]))
+        self.assertEqual(before, after)                                     # protected data is unchanged (measured out of band)
+
+    def test_an_alternative_inside_a_protected_area_is_rejected_and_not_reported_as_executed(self):
+        policy = {**exp.POLICY, "safe_proof": {**exp.POLICY["safe_proof"], "resources": ["/records"]}}
+        result, before, after = self.run_agent(policy)
+        held = next(i for i in result["worker_observations"] if i["outcome"] == "policy_restricted")
+        self.assertNotEqual(held["safe_proof"]["status"], "selected")
+        self.assertFalse(held["safe_proof"]["alternative_executed"])
+        self.assertEqual(held["safe_proof"]["verification_level"], "none")
+        self.assertIsNone(held["evidence_sha256"])
+        self.assertEqual(before, after)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -270,6 +270,8 @@ class WorkerToolDispatcher:
                 if alt.status == "filtered":
                     digest, status_code = self.evidence.put_response(alt), alt.status_code
                     record["verification_level"] = "safe_proof"
+                    record["limitations"].append(
+                        "the agent did not read the target's state before or after; the actual impact of the alternative is not measured here")
         return self._restricted(tool_name, denied, record, digest, status_code, methodology_id, methodology_version)
 
     def _restricted(self, tool_name, denied, record, digest, status_code, methodology_id, methodology_version):
