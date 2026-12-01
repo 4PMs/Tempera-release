@@ -46,6 +46,7 @@ from tempera.decision.models import DecisionOutcome
 from tempera.evidence.store import EvidenceStore
 from tempera.scope.scope_guard import ScopeGuard
 from tempera.verification.claims import ClaimSpec
+from tempera.verification.signatures import SIGNATURES
 
 _DIGEST = re.compile(r"sha256=([0-9a-f]{64})")
 _MAX_ACTION_TOOL_CALLS = 4
@@ -176,7 +177,11 @@ _TOOLS = [
             "cwe_id": {"type": "string", "pattern": "^CWE-[1-9][0-9]{0,5}$",
                        "description": "The most specific MITRE CWE the cited evidence demonstrates, "
                                       "for example CWE-79. Omit it when no CWE clearly fits."},
-            "claim_type": {"type": "string", "enum": ["http_status", "http_body_contains"]},
+            "claim_type": {"type": "string", "enum": ["http_status", "http_body_contains", "exposure_signature"],
+                           "description": "State what the cited response shows so the system can check it against the stored "
+                                          "response. Prefer exposure_signature with claim_parameters "
+                                          '{"signature": "prometheus_metrics" | "dotenv_file"} when it fits. The system '
+                                          "decides whether the stored response matches; a claim never verifies a finding."},
             "claim_parameters": {"type": "object", "additionalProperties": {"type": "string"}},
         }, "required": ["intent_id", "fact_ids", "name", "severity", "summary"]}}},
 ]
@@ -559,12 +564,14 @@ class AssessmentPlanner:
             claim_type = args.get("claim_type")
             claim_parameters = args.get("claim_parameters", {})
             if claim_type is not None:
-                if claim_type not in {"http_status", "http_body_contains"}:
+                if claim_type not in {"http_status", "http_body_contains", "exposure_signature"}:
                     raise _ToolArgumentsError(message, call, {"claim_type": "unsupported claim type"})
                 if (not isinstance(claim_parameters, dict)
                         or any(not isinstance(key, str) or not isinstance(value, str)
                                for key, value in claim_parameters.items())):
                     raise _ToolArgumentsError(message, call, {"claim_parameters": "must be a string mapping"})
+                if claim_type == "exposure_signature" and claim_parameters.get("signature") not in SIGNATURES:
+                    raise _ToolArgumentsError(message, call, {"claim_parameters": "signature must be a known exposure signature"})
                 fact_texts = [fact.get("text", "") for fact in state.get("facts", ())
                               if fact.get("id") in fact_ids]
                 claim_spec = ClaimSpec(

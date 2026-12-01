@@ -21,6 +21,7 @@ from tempera.verification.contracts import (
     VerificationLevel,
 )
 from tempera.verification.reader import EvidenceReader
+from tempera.verification.signatures import SIGNATURES
 
 
 DEFAULT_VERIFICATION_RULES = {
@@ -41,6 +42,15 @@ DEFAULT_VERIFICATION_RULES = {
         required_evidence=("proof",),
         decision_criteria=("filtered body contains claimed marker",),
         limitations=("does not establish exploitability or impact",),
+    ),
+    "exposure_signature": VerificationRule(
+        rule_id="http.exposure_signature.v1",
+        version="1",
+        claim_type="exposure_signature",
+        apply_conditions=("captured successful HTTP response", "readable stored response body"),
+        required_evidence=("proof",),
+        decision_criteria=("status is 2xx", "stored body has the named system-owned exposure signature"),
+        limitations=("shape of the exposure only; does not establish exploitability or impact",),
     ),
 }
 
@@ -92,6 +102,28 @@ class RuleBasedVerifier:
                 if marker.encode("utf-8") in body:
                     return ClaimValidity.SUPPORTED, ()
             return ClaimValidity.REFUTED, ("observed filtered body does not contain the claimed marker",)
+        if rule.claim_type == "exposure_signature":
+            matcher = SIGNATURES.get(params.get("signature", ""))
+            if matcher is None:
+                return ClaimValidity.INCONCLUSIVE, ("exposure_signature claim names no known signature",)
+            if not any(200 <= capture.status_code < 300 for capture in captures):
+                return ClaimValidity.REFUTED, ("the observed response was not a success status",)
+            readable = redacted = False
+            for digest, _role in finding.evidence:
+                try:
+                    body = self.evidence.read(digest)
+                except ValueError:
+                    continue
+                readable = True
+                redacted = redacted or b"[REDACTED" in body
+                if matcher(body.decode("utf-8", errors="replace")):
+                    return ClaimValidity.SUPPORTED, ()
+            if not readable:
+                return ClaimValidity.INCONCLUSIVE, ("no readable stored response body",)
+            if redacted:
+                # Parts were removed to protect sensitive values, so a missing shape may be what was removed: not a refutation.
+                return ClaimValidity.INCONCLUSIVE, ("the stored response was redacted for protection; its shape cannot be fully checked",)
+            return ClaimValidity.REFUTED, ("the stored response does not have the claimed exposure signature",)
         return ClaimValidity.UNSUPPORTED, ("VerificationRule evaluator is not implemented",)
 
     def verify(self, finding: PreparedFinding) -> FindingVerdict:
