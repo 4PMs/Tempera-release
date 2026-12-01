@@ -63,3 +63,17 @@ planted finding). In LLM tool mode the Planner has no tool that proves a goal, s
 an objective is met. A **closing round** was added: when objectives with Coverage are all met, the Strategy Agent gets one
 more bounded round in which only `report_finding` is accepted (intents are dropped), and findings go through the same
 preparation, grounding and shadow verification as in any round. Runs without Coverage are unchanged.
+
+## 5. Development checkout versus customer install
+
+Measured with the same image (`release-dca7f18`), changing only the host folder mounted at `/input/agent`:
+
+| | Development checkout (`./attacker` has `tempera_recon`) | Customer install (Windows installer, empty `attacker/`) |
+|---|---|---|
+| `GET /api/healthz` → `capabilities.recon` | `true` | `false` |
+| Register an environment | works | works (HTTP 201) |
+| Register with automatic recon | starts the recon job | HTTP 503, message says recon is not in this install and how to supply it |
+| Runs, Agent, Gateway, reports | identical | identical |
+
+`tempera_recon` is in neither the Docker image nor the installer; it reaches a Console only through the `/input/agent` mount. So a
+customer install does not have automatic recon unless the folder is placed there. The mount contract, scope and run policy are unchanged.
