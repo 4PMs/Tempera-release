@@ -92,11 +92,35 @@ def _summary_tokens(result: dict, raw_status: str) -> int | None:
     return None
 
 
+def _native_run_metrics(run_dir: Path) -> dict:
+    """Model, tokens and timing the Agent recorded in run.json; a value it did not record stays unset."""
+    metadata = agent_history.read_object(run_dir / "run.json")
+    usage, timing = metadata.get("usage"), metadata.get("timing")
+    found = {}
+    if isinstance(usage, dict):
+        for key, field in (("model", "model"), ("provider", "provider")):
+            if isinstance(usage.get(key), str) and usage[key]:
+                found[field] = usage[key]
+        if type(usage.get("total_tokens")) is int and usage["total_tokens"] >= 0:
+            found["tokens_total"] = usage["total_tokens"]
+    if isinstance(timing, dict):
+        if isinstance(timing.get("started_at"), str) and timing["started_at"]:
+            found["started_at"] = timing["started_at"]
+        duration = timing.get("duration_sec")
+        if isinstance(duration, (int, float)) and not isinstance(duration, bool) and duration >= 0:
+            found["duration_sec"] = float(duration)
+    return found
+
+
 def usage_for_run(run_dir: Path) -> dict:
     """Read usage from the parent Run or from the agent child Run records."""
     root_usage = _read(run_dir / "usage.json", {}) or {}
     if root_usage.get("calls") or root_usage.get("total_tokens") is not None:
         return root_usage
+    # A finished native Agent export keeps its usage in report.json (per call) and run.json (aggregate).
+    native = agent_history.read_object(run_dir / "report.json").get("usage")
+    if isinstance(native, dict) and (native.get("calls") or native.get("total_tokens") is not None):
+        return native
     calls = []
     for path in sorted((run_dir / "agent" / "runs").glob("*/usage.json")):
         usage = _read(path, {}) or {}
@@ -292,6 +316,7 @@ class RunLoader:
             assessment, _events = build_assessment(native["findings"], list(agent_history.events(native)))
             if assessment:
                 changes["assessment"] = assessment
+            changes.update(_native_run_metrics(run_dir))
             return native_summary.model_copy(update=changes) if changes else native_summary
         if not result.get("usage"):
             live_usage = usage_for_run(run_dir)

@@ -2192,7 +2192,11 @@ def run_usage(run_id: str):
     for key in fields:
         if totals[key] is None and calls and all(isinstance(c.get(key), int) for c in calls):
             totals[key] = sum(c[key] for c in calls)
-    return {**totals, "budget": config.get("run_token_budget"), "calls": [
+    # Aggregates the Agent measured itself (cost only when the operator gave rates), passed through as they are.
+    measured = {key: usage[key] for key in ("cost_usd", "cost_complete", "cost_basis", "by_agent", "calls_total",
+                                            "failed_calls", "retries", "models", "scope") if key in usage}
+    measured.setdefault("calls_total", usage.get("calls") if isinstance(usage.get("calls"), int) else None)
+    return {**totals, **measured, "budget": config.get("run_token_budget") or usage.get("budget"), "calls": [
         {"index": call.get("index", i), "prompt": call.get("prompt_tokens"), "completion": call.get("completion_tokens"),
          "cache_read": call.get("cache_read_tokens"), "cache_creation": call.get("cache_creation_tokens"),
          "latency_ms": call.get("latency_ms"), "model": call.get("model", config.get("model")),

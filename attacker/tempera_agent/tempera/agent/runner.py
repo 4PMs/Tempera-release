@@ -38,6 +38,7 @@ from tempera.agent.coordination import (
     WorkerResult,
 )
 from tempera.agent.run_identity import run_identity
+from tempera.agent.run_usage import RunClock, pricing_from_config, summarize
 from tempera.agent.planner import (
     INITIAL_HTTP_OBSERVATION,
     PLANNER_POLICY_AUDIT,
@@ -120,6 +121,11 @@ def _persist_run_artifacts(run_dir: Path, result: dict) -> list[dict[str, object
     metadata["artifacts"] = [item for item in existing
                               if not isinstance(item, dict)
                               or item.get("name") not in final_names] + refs
+    if isinstance(result.get("usage"), dict):
+        # Aggregates only: the per-call list stays in report.json.
+        metadata["usage"] = {key: value for key, value in result["usage"].items() if key != "calls"}
+    if isinstance(result.get("timing"), dict):
+        metadata["timing"] = result["timing"]
     _replace_text(metadata_path, json.dumps(metadata, ensure_ascii=False, indent=2))
     reader = DiagnosticArtifactReader(run_dir)
     for ref in refs:
@@ -198,6 +204,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                    resume_dir: Path | None = None,
                    http_status_checkpoint: Path | None = None) -> dict:
     """Execute a new task and persist its graph, actions and filtered evidence."""
+    run_clock = RunClock()
     if isinstance(summary["target"], dict):
         raise TypeError("HTTP assessment requires a URL target")
     constraints = goal_constraints(config)
@@ -461,12 +468,12 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
     }
     usage_calls = list(getattr(planner, "usage_calls", ()))
     if usage_calls:
-        totals = {}
-        for key in ("prompt_tokens", "completion_tokens", "total_tokens",
-                    "cache_read_tokens", "cache_creation_tokens"):
-            values = [call.get(key) for call in usage_calls if isinstance(call.get(key), int)]
-            totals[key] = sum(values) if values else None
-        result["usage"] = {**totals, "budget": summary.get("run_token_budget"), "calls": usage_calls}
+        result["usage"] = {
+            **summarize(usage_calls, pricing=pricing_from_config(config),
+                        budget=summary.get("run_token_budget"), resumed=resume_dir is not None),
+            "calls": usage_calls,
+        }
+    result["timing"] = run_clock.stop()
     if failure_code is not None:
         result["error_code"] = failure_code
     if (run_dir / PLANNER_POLICY_AUDIT).is_file():

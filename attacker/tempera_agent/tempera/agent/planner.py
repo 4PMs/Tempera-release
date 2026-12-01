@@ -33,6 +33,7 @@ from tempera.agent.coordination import (
     IntentRequest,
     PlanResult,
 )
+from tempera.agent.run_usage import call_record, failed_call_record
 from tempera.agent.provider import (
     DeepSeekProvider,
     OllamaProvider,
@@ -285,25 +286,20 @@ class AssessmentPlanner:
                         raise TimeoutError("planner deadline elapsed")
                     if isinstance(self.model, (DeepSeekProvider, OllamaProvider, OpenAIProvider)):
                         kwargs["timeout_seconds"] = remaining
-                response = self.model.generate(**kwargs)
-                usage = getattr(response, "usage", None)
-                if isinstance(usage, dict):
-                    call = {
-                        "index": len(self.usage_calls),
-                        "provider": getattr(response, "provider", None),
-                        "model": getattr(response, "model", None),
-                        "prompt_tokens": usage.get("prompt_tokens"),
-                        "completion_tokens": usage.get("completion_tokens"),
-                        "total_tokens": usage.get("total_tokens"),
-                        "cache_read_tokens": usage.get("cache_read_tokens"),
-                        "cache_creation_tokens": usage.get("cache_creation_tokens"),
-                        "finish_reason": getattr(response, "finish_reason", None),
-                    }
-                    if (call["total_tokens"] is None
-                            and isinstance(call["prompt_tokens"], int)
-                            and isinstance(call["completion_tokens"], int)):
-                        call["total_tokens"] = call["prompt_tokens"] + call["completion_tokens"]
-                    self.usage_calls.append(call)
+                call_started = time()
+                try:
+                    response = self.model.generate(**kwargs)
+                except Exception as exc:
+                    # A failed call is still a call (and a retry): keep it, without the exception text.
+                    self.usage_calls.append(failed_call_record(
+                        self.model, agent="planner", index=len(self.usage_calls),
+                        attempt=attempt, duration_sec=time() - call_started, error=exc))
+                    self._persist_usage()
+                    raise
+                if isinstance(getattr(response, "usage", None), dict):
+                    self.usage_calls.append(call_record(
+                        response, agent="planner", index=len(self.usage_calls),
+                        attempt=attempt, duration_sec=time() - call_started))
                     self._persist_usage()
                 if response.tool_calls:
                     break
