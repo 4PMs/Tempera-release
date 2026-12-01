@@ -29,6 +29,7 @@ from tempera.verification.state import (
     state_for_verdict,
     validate_finding_transition,
 )
+from tempera.verification.safe_proof import SafeProofEngine, SafeProofResult
 
 __all__ = [
     "ClaimSpec", "ClaimValidity", "EvidenceCorrelation", "EvidenceIntegrity",
@@ -37,6 +38,7 @@ __all__ = [
     "Impact", "ObservedTestImpact", "PotentialImpact", "Reachability",
     "RoECompliance", "RuleBasedVerifier", "TaskEvidenceReader", "Verdict",
     "VerificationLevel", "VerificationRule", "Verifier",
+    "SafeProofEngine", "SafeProofResult",
     "can_promote_to_confirmed", "state_for_verdict",
     "validate_finding_transition",
 ]

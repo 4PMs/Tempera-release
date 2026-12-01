@@ -17,6 +17,7 @@ from tempera.agent.runner import _MetadataOnlyFilter
 from tempera.db.tasks import TaskStore
 from tempera.evidence.store import EvidenceStore
 from tempera.roe_rs.response_filter import build_response_filter
+from tempera.runtime.config import resolve_impact_policy
 
 
 def _steps(manifest: dict) -> list[dict]:
@@ -45,7 +46,8 @@ def run_readonly_scenario(config_path: Path, config: dict, summary: dict, manife
     scope_fields = summary["scope"]
     scope = ActionScope(tuple(scope_fields["hosts"]), tuple(scope_fields["protocols"]),
                         tuple(scope_fields["ports"]),
-                        http_rules=rules, allow_read_query_value_variants=variants)
+                        http_rules=rules, allow_read_query_value_variants=variants,
+                        impact_policy=resolve_impact_policy(config))
     if response_filter is None:
         response_filter = build_response_filter(
             config.get("roe_rs"), base_dir=Path(config_path).resolve().parent,
@@ -180,7 +182,8 @@ def resume_http_scenario(run_dir: Path, config_path: Path, config: dict, summary
     scope_fields = summary["scope"]
     scope = ActionScope(tuple(scope_fields["hosts"]), tuple(scope_fields["protocols"]),
                         tuple(scope_fields["ports"]), http_rules=rules,
-                        allow_read_query_value_variants=variants)
+                        allow_read_query_value_variants=variants,
+                        impact_policy=resolve_impact_policy(config))
     if response_filter is None:
         response_filter = build_response_filter(
             config.get("roe_rs"), base_dir=Path(config_path).resolve().parent,

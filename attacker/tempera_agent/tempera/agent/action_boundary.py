@@ -18,8 +18,9 @@ import requests
 
 from tempera.db.tasks import TaskStore
 from tempera.db.assets import AssetStore
-from tempera.decision.models import DecisionOutcome
+from tempera.decision.models import DecisionOutcome, DecisionRecord, DecisionStage
 from tempera.restraint.restraint_engine import RestraintEngine
+from tempera.restraint.impact_policy import ImpactPolicy, assess_action
 from tempera.roe_rs.response_filter import (
     FILTER_INTERNAL_ERROR,
     ResponseFilterError,
@@ -42,6 +43,7 @@ class ActionScope:
     operator_include_urls: tuple[str, ...] = ()
     operator_exclude_urls: tuple[str, ...] = ()
     operator_forbidden: tuple[str, ...] = ()
+    impact_policy: ImpactPolicy | None = None
 
 
 @dataclass(frozen=True)
@@ -102,6 +104,8 @@ class ActionOutcome:
     pending_id: int | None = None
     filter_error: str | None = None
     action_id: str | None = None
+    impact_categories: tuple[str, ...] = ()
+    impact_reason: str | None = None
 
 
 class _DecisionState:
@@ -200,29 +204,67 @@ class ActionBoundary:
         # Optional: AI first, then a person in real time, for an action that is not simply allowed.
         self.approval_gate = approval_gate
 
-    def execute(self, task_id: int, intent_id: int, owner: str,
-                action: HttpAction, *, expected_pause_generation: int | None = None) -> ActionOutcome:
-        action = deepcopy(action)  # Scope review and transport use one immutable snapshot.
+    def authorize(self, task_id: int, intent_id: int, owner: str,
+                  action: HttpAction, *, expected_pause_generation: int | None = None) -> DecisionRecord:
+        """Evaluate a candidate without reserving or sending it."""
+        action = deepcopy(action)
         action.validate()
         if not self.store.worker_still_active(
                 task_id, intent_id, owner,
                 expected_pause_generation=expected_pause_generation):
-            return ActionOutcome('task_unavailable', DecisionOutcome.DENY.value)
+            return DecisionRecord(
+                stage=DecisionStage.RESTRAINT, outcome=DecisionOutcome.DENY,
+                actor="action_boundary", reason="task is unavailable",
+                action_id=action.action_id, policy_ref="task_unavailable",
+            )
         scope_decision = self.scope_guard.evaluate(self.scope, action)
         if scope_decision.outcome != DecisionOutcome.ALLOW:
-            return ActionOutcome('denied', scope_decision.outcome.value)
+            return scope_decision
         if not AssetStore(self.store).action_in_scope(task_id, action.url):
-            return ActionOutcome('denied', DecisionOutcome.DENY.value)
+            return DecisionRecord(
+                stage=DecisionStage.SCOPE, outcome=DecisionOutcome.DENY,
+                actor="action_boundary", reason="action is not linked to an in-scope asset",
+                action_id=action.action_id, policy_ref="asset_scope",
+            )
         restraint = self.restraint.decide(_DecisionState(self.store, task_id, self.scope), action)
         if restraint.outcome == DecisionOutcome.DENY:
-            return ActionOutcome('denied', restraint.outcome.value)
+            return restraint
+        impact = assess_action(self.scope.impact_policy, action)
+        if impact is not None and impact.decision != DecisionOutcome.ALLOW.value:
+            return DecisionRecord(
+                stage=DecisionStage.RESTRAINT,
+                outcome=DecisionOutcome(impact.decision),
+                actor="impact_policy",
+                reason=impact.reason,
+                action_id=action.action_id,
+                policy_ref="impact_aware_roe",
+            )
+        return restraint
+
+    def execute(self, task_id: int, intent_id: int, owner: str,
+                action: HttpAction, *, expected_pause_generation: int | None = None) -> ActionOutcome:
+        action = deepcopy(action)  # Scope review and transport use one immutable snapshot.
+        action.validate()
+        decision = self.authorize(
+            task_id, intent_id, owner, action,
+            expected_pause_generation=expected_pause_generation,
+        )
+        impact = assess_action(self.scope.impact_policy, action)
+        if decision.outcome == DecisionOutcome.DENY:
+            return ActionOutcome(
+                'task_unavailable' if decision.policy_ref == 'task_unavailable' else 'denied',
+                decision.outcome.value,
+                impact_categories=impact.categories if impact else (),
+                impact_reason=decision.reason if decision.policy_ref == 'impact_aware_roe' else None,
+            )
 
         from tempera.agent.intercept import review_action
 
-        mandatory_approval = (restraint.outcome == DecisionOutcome.REQUIRE_APPROVAL
+        mandatory_approval = (decision.outcome == DecisionOutcome.REQUIRE_APPROVAL
                               or action.method == 'POST' or action.may_modify_state
                               or action.risk == 'high')
-        if mandatory_approval and self.approval_gate is None and self.scope.destructive_actions:
+        if (mandatory_approval and self.approval_gate is None and self.scope.destructive_actions
+                and (impact is None or impact.decision != DecisionOutcome.REQUIRE_APPROVAL.value)):
             # ``active_test`` is an explicit operator choice for a managed
             # local lab.  There is no live approval card in this autonomous
             # mode, so do not turn the permitted probe into a blocked intent.
@@ -234,9 +276,13 @@ class ActionBoundary:
             intercept_action, pending_id = self.approval_gate.resolve(
                 self.store, task_id, intent_id, owner, action, intercept_action, pending_id, mandatory_approval)
         if intercept_action == "ask":
-            return ActionOutcome("approval_required", "ask", pending_id=pending_id)
+            return ActionOutcome("approval_required", "ask", pending_id=pending_id,
+                                 impact_categories=impact.categories if impact else (),
+                                 impact_reason=impact.reason if impact else None)
         if intercept_action == "deny":
-            return ActionOutcome("denied", "deny", pending_id=pending_id)
+            return ActionOutcome("denied", "deny", pending_id=pending_id,
+                                 impact_categories=impact.categories if impact else (),
+                                 impact_reason=impact.reason if impact else None)
 
         key = _attempt_key(action, self.scope)
         if not self.store.reserve_action(task_id, intent_id, owner, key,
@@ -327,4 +373,6 @@ class ActionBoundary:
             return cancelled_outcome()
         return ActionOutcome('filtered', DecisionOutcome.ALLOW.value,
                              status_code=raw.status_code, body=filtered,
-                             filter_error=filter_error, action_id=action.action_id)
+                             filter_error=filter_error, action_id=action.action_id,
+                             impact_categories=impact.categories if impact else (),
+                             impact_reason=impact.reason if impact else None)

@@ -63,7 +63,7 @@ from tempera.evidence.finding_recorder import FindingRecorder
 from tempera.evidence.store import EvidenceStore
 from tempera.report.report import publish
 from tempera.roe_rs.response_filter import RoeRsResponseFilter, build_response_filter
-from tempera.runtime.config import resolve_verification_mode
+from tempera.runtime.config import resolve_impact_policy, resolve_verification_mode
 from tempera.tools.diagnostic_artifact import (
     DiagnosticArtifactReader,
     DiagnosticArtifactStore,
@@ -272,6 +272,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         operator_include_urls=tuple(config.get("scope", {}).get("operator_include_urls", [])),
         operator_exclude_urls=tuple(config.get("scope", {}).get("operator_exclude_urls", [])),
         operator_forbidden=tuple(config.get("scope", {}).get("operator_forbidden", [])),
+        impact_policy=resolve_impact_policy(config),
     )
     if response_filter is None:
         response_filter = build_response_filter(

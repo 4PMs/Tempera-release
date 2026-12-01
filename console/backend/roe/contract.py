@@ -19,6 +19,51 @@ class PolicyContractError(ValueError):
     """A policy cannot be safely admitted as an immutable Run snapshot."""
 
 
+_IMPACT_DECISIONS = {"allow", "deny", "require_approval"}
+_IMPACT_CATEGORIES = (
+    "data_integrity", "service_availability", "sensitive_data",
+    "business_side_effects", "residual_changes", "system_changes",
+)
+
+
+def _validate_impact_policy(value: Any) -> None:
+    """Validate the small impact-aware extension without changing legacy ROE fields."""
+    if value is None:
+        return
+    if not isinstance(value, Mapping):
+        raise PolicyContractError("compiled_policy.impact_policy must be a mapping")
+    for category in (*_IMPACT_CATEGORIES, "unknown"):
+        item = value.get(category)
+        if item is None:
+            continue
+        decision = item.get("decision") if isinstance(item, Mapping) else item
+        if decision not in _IMPACT_DECISIONS:
+            raise PolicyContractError(
+                f"compiled_policy.impact_policy.{category} has an unsupported decision"
+            )
+        if isinstance(item, Mapping):
+            for field in ("paths", "fields"):
+                if field in item and (
+                    not isinstance(item[field], list)
+                    or any(not isinstance(entry, str) or not entry.strip() for entry in item[field])
+                ):
+                    raise PolicyContractError(
+                        f"compiled_policy.impact_policy.{category}.{field} must be a string list"
+                    )
+    safe_proof = value.get("safe_proof")
+    if safe_proof is not None:
+        if not isinstance(safe_proof, Mapping):
+            raise PolicyContractError("compiled_policy.impact_policy.safe_proof must be a mapping")
+        for field in ("methods", "resources", "techniques"):
+            if field in safe_proof and (
+                not isinstance(safe_proof[field], list)
+                or any(not isinstance(entry, str) or not entry.strip() for entry in safe_proof[field])
+            ):
+                raise PolicyContractError(
+                    f"compiled_policy.impact_policy.safe_proof.{field} must be a string list"
+                )
+
+
 def canonical_json(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
@@ -162,6 +207,7 @@ def build_roe_snapshot(roe: Mapping[str, Any], layers: list[tuple[str, Mapping[s
     if not isinstance(compiled, Mapping) or compiled.get("schema_version") != "1.0":
         raise PolicyContractError("approved RoE has no supported compiled policy")
     _reject_if_expired(compiled.get("validity") or {}, now)
+    _validate_impact_policy(compiled.get("impact_policy"))
     registry = rules.get("clause_registry")
     if registry is None and compiled.get("clause_tracking_required"):
         # This document opted into clause tracking at draft time (see roe_clauses.py) but was

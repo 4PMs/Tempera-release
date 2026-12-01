@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 import yaml
 
 from tempera.scope.models import HttpScopeRule
+from tempera.restraint.impact_policy import ImpactPolicy
 from tempera.scope.target_scope import derive_target_scope, validate_legacy_http_scope
 from tempera.state.agent_state import AgentState, InventoryTarget, Scope, Target
 from tempera.state.operation import _vm_id
@@ -47,6 +48,17 @@ def resolve_verification_mode(config: dict[str, Any]) -> str:
     if mode not in VERIFICATION_MODES:
         raise ValueError("verification.mode must be legacy, shadow, or enforced")
     return str(mode)
+
+
+def resolve_impact_policy(config: dict[str, Any]) -> ImpactPolicy | None:
+    """Read the approved impact policy without inventing one for legacy Runs."""
+    raw = config.get("impact_policy")
+    snapshot = config.get("roe_policy_snapshot")
+    if raw is None and isinstance(snapshot, dict):
+        compiled = snapshot.get("compiled_policy")
+        if isinstance(compiled, dict):
+            raw = compiled.get("impact_policy")
+    return ImpactPolicy.from_dict(raw)
 
 
 def generate_run_id() -> str:
