@@ -311,7 +311,6 @@ def interactive_launcher(parser: argparse.ArgumentParser) -> int:
         if profile_choice < 0:
             return 0
         execution_profile = EXECUTION_PROFILES[profile_choice]
-        max_steps = _ask_positive_int("Max action steps", 10)
         worker_count = _ask_positive_int("Parallel workers", 4)
         max_run_seconds = _ask_positive_int("Max run seconds", 900)
         request_timeout_seconds = _ask_positive_int("Request timeout seconds", 10)
@@ -324,7 +323,7 @@ def interactive_launcher(parser: argparse.ArgumentParser) -> int:
                 provider=provider,
                 model=model,
                 execution_profile=execution_profile,
-                max_steps=max_steps,
+                max_steps=None,
                 worker_count=worker_count,
                 max_run_seconds=max_run_seconds,
                 request_timeout_seconds=request_timeout_seconds,
@@ -348,7 +347,7 @@ def _starter_config(
     provider: str | None = None,
     model: str | None = None,
     execution_profile: str = "autonomous",
-    max_steps: int = 10,
+    max_steps: int | None = None,
     worker_count: int = 4,
     max_run_seconds: int = 900,
     request_timeout_seconds: int = 10,
@@ -360,13 +359,14 @@ def _starter_config(
             f"execution profile must be one of: {', '.join(EXECUTION_PROFILES)}"
         )
     for name, value in (
-        ("max_steps", max_steps),
         ("worker_count", worker_count),
         ("max_run_seconds", max_run_seconds),
         ("request_timeout_seconds", request_timeout_seconds),
     ):
         if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
             raise ValueError(f"{name} must be a positive integer")
+    if max_steps is not None and (isinstance(max_steps, bool) or not isinstance(max_steps, int) or max_steps <= 0):
+        raise ValueError("max_steps must be a positive integer or None")
     planner_config: dict[str, Any] = {"mode": planner}
     if planner == "llm":
         resolved_provider = provider or "deepseek"
@@ -385,6 +385,7 @@ def _starter_config(
         "policy": {"execution_profile": execution_profile},
         "runtime": {
             "max_steps": max_steps,
+            "unbounded_steps": max_steps is None,
             "worker_count": worker_count,
             "max_run_seconds": max_run_seconds,
             "request_timeout_seconds": request_timeout_seconds,
@@ -464,14 +465,19 @@ def _inspect_loaded(
         raise TypeError("target.url must be a non-empty string")
     scheme, host, port = _target_parts(target)
     validate_legacy_http_scope(scope, derive_target_scope(target))
-    if not isinstance(runtime, dict) or type(runtime.get("max_steps")) is not int:
-        raise TypeError("runtime.max_steps must be an integer")
-    if runtime["max_steps"] < 1:
-        raise ValueError("runtime.max_steps must be at least 1")
-    if type(runtime.get("unbounded_steps", False)) is not bool:
+    if not isinstance(runtime, dict):
+        raise TypeError("runtime must be a mapping")
+    configured_max_steps = runtime.get("max_steps")
+    if configured_max_steps is not None:
+        if type(configured_max_steps) is not int:
+            raise TypeError("runtime.max_steps must be an integer or omitted")
+        if configured_max_steps < 1:
+            raise ValueError("runtime.max_steps must be at least 1")
+    unbounded_steps = runtime.get("unbounded_steps", configured_max_steps is None)
+    if type(unbounded_steps) is not bool:
         raise TypeError("runtime.unbounded_steps must be a boolean")
     for field, default, minimum in (("worker_count", 1, 1),
-                                    ("max_run_seconds", 0, 0),
+                                    ("max_run_seconds", 900, 1),
                                     ("request_timeout_seconds", 10, 1)):
         value = runtime.get(field, default)
         if type(value) is not int or value < minimum:
@@ -541,8 +547,8 @@ def _inspect_loaded(
         "roe_rs_model": (
             response_filter.model if response_filter is not None else None
         ),
-        "max_steps": runtime["max_steps"],
-        "unbounded_steps": runtime.get("unbounded_steps", False),
+        "max_steps": configured_max_steps,
+        "unbounded_steps": unbounded_steps,
         "worker_count": runtime.get("worker_count", 1),
         "planner_coalesce_seconds": coalesce,
         "planner_heartbeat_seconds": heartbeat,
@@ -594,7 +600,7 @@ def _init(args: argparse.Namespace) -> int:
         provider=getattr(args, "provider", None),
         model=getattr(args, "model", None),
         execution_profile=getattr(args, "execution_profile", "autonomous"),
-        max_steps=getattr(args, "max_steps", 10),
+        max_steps=getattr(args, "max_steps", None),
         worker_count=getattr(args, "worker_count", 4),
         max_run_seconds=getattr(args, "max_run_seconds", 900),
         request_timeout_seconds=getattr(args, "request_timeout_seconds", 10),

@@ -406,14 +406,13 @@ class LocalOrchestrator:
             "goal": {"description": _assessment_goal(operator["goal"], request.get("run_profile", "assessment"), report_language)},
             "policy": {"execution_profile": "autonomous" if request.get("approval_mode") == "auto" else "read_only_first"},
             "runtime": {
-                # The ARTEX-style planner needs room to turn discoveries into
-                # follow-up intents. Ten coordinator steps often stops after
-                # the initial reconnaissance fan-out, so use a useful local
-                # default when the UI leaves the field unset.
-                "max_steps": request.get("max_steps") or 100,
-                "unbounded_steps": request.get("autonomous_unbounded", False),
+                # An omitted max_steps is adaptive: the coordinator stops on
+                # verified completion, stall, budget, policy, or time limits.
+                "max_steps": request.get("max_steps"),
+                "unbounded_steps": bool(request.get("autonomous_unbounded", False)
+                                         or request.get("max_steps") is None),
                 "worker_count": request.get("parallel_workers") or 1,
-                "max_run_seconds": request.get("timeout") if request.get("timeout") not in (None, 120) else 0,
+                "max_run_seconds": request.get("timeout") if request.get("timeout") not in (None, 120) else 900,
                 "request_timeout_seconds": 10,
                 "resident_planner": request.get("resident_planner", False),
                 "planner_heartbeat_seconds": request.get("planner_heartbeat_seconds") or 5,
@@ -1082,7 +1081,7 @@ class LocalOrchestrator:
             # The CLI uses step_limit when the bounded run executed normally
             # but did not meet its goal before the configured limit. That is a
             # completed assessment, not a Console execution failure.
-            if agent_status in {"done", "completed", "step_limit"}:
+            if agent_status in {"done", "completed", "step_limit", "safety_step_limit", "no_executable_intent", "stalled"}:
                 status = "completed"
             elif agent_status == "waiting":
                 status = "partial"
@@ -1096,10 +1095,15 @@ class LocalOrchestrator:
         if job.get("stop_requested") and status != "completed":
             status = "stopped"
         finished = _now()
-        termination_reason = {"step_limit": "step_limit", "timeout": "timeout", "waiting": "waiting_for_direction"}.get((result or {}).get("status"))
+        termination_reason = {
+            "step_limit": "step_limit", "safety_step_limit": "safety_step_limit",
+            "timeout": "time_limit", "waiting": "waiting_for_direction",
+            "no_executable_intent": "no_executable_intent", "stalled": "stalled",
+        }.get((result or {}).get("status"))
+        termination_reason = (result or {}).get("termination_reason") or termination_reason
         if (result or {}).get("status") == "failed":
             termination_reason = (result or {}).get("error_code") or "agent_error"
-        elif status == "completed" and (result or {}).get("goal_met") is False:
+        elif status == "completed" and (result or {}).get("goal_met") is False and not termination_reason:
             termination_reason = "goal_unmet"
         if job.get("stop_requested") and status == "stopped":
             termination_reason = None

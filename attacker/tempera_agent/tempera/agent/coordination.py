@@ -26,6 +26,16 @@ class IntentRequest:
     summary: str
     priority: int = 0
     parent_id: int | None = None
+    intent_id: str | None = None
+    depends_on: tuple[str | int, ...] = ()
+    asset_scope: tuple[str, ...] = ()
+    methodology_id: str | None = None
+    methodology_version: str | None = None
+    completion_conditions: tuple[str, ...] = ()
+    required_evidence: tuple[str, ...] = ()
+    roe_snapshot: dict | None = None
+    resource_constraints: tuple[str, ...] = ()
+    plan_version: str = "1"
 
 
 @dataclass(frozen=True)
@@ -58,6 +68,7 @@ class WorkerResult:
     findings: tuple[str, ...] = ()
     # Indexes refer to facts followed by findings created by this result.
     proofs: tuple[tuple[int, int], ...] = ()
+    completion_reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -107,7 +118,7 @@ class TaskCoordinator:
                  planner_coalesce_seconds: float = 0.0,
                  planner_heartbeat_seconds: float = 0.0,
                  finding_recorder=None, finding_verifier=None,
-                 verification_observer=None):
+                 verification_observer=None, intent_completion_verifier=None):
         if (type(planner_coalesce_seconds) not in (int, float)
                 or not isfinite(planner_coalesce_seconds)
                 or not 0 <= planner_coalesce_seconds <= 1):
@@ -131,6 +142,7 @@ class TaskCoordinator:
         self.finding_recorder = finding_recorder
         self.finding_verifier = finding_verifier
         self.verification_observer = verification_observer
+        self.intent_completion_verifier = intent_completion_verifier
 
     def _settle_timeout(self, task_id: int, settle_by: float) -> str:
         self.store.expire_running(task_id)
@@ -153,12 +165,12 @@ class TaskCoordinator:
         self.store.set_terminal(task_id, status)
         return self.store.show(task_id)['status']
 
-    def run(self, task_id: int, *, owner: str = 'worker-1', max_steps: int = 100,
+    def run(self, task_id: int, *, owner: str = 'worker-1', max_steps: int | None = 100,
             worker_count: int = 1, resident: bool = False,
             adaptive_steps: bool = False, max_steps_ceiling: int = 1000,
             unbounded_steps: bool = False) -> str:
-        if type(max_steps) is not int or max_steps < 1:
-            raise ValueError('max_steps must be positive')
+        if max_steps is not None and (type(max_steps) is not int or max_steps < 1):
+            raise ValueError('max_steps must be positive or None')
         if not isinstance(owner, str) or not owner.strip():
             raise ValueError('worker owner must be nonempty')
         if type(worker_count) is not int or worker_count < 1:
@@ -171,8 +183,13 @@ class TaskCoordinator:
             raise ValueError('adaptive_steps must be a boolean')
         if type(unbounded_steps) is not bool:
             raise ValueError('unbounded_steps must be a boolean')
-        if type(max_steps_ceiling) is not int or max_steps_ceiling < max_steps:
+        if type(max_steps_ceiling) is not int or max_steps_ceiling < 1:
+            raise ValueError('max_steps_ceiling must be a positive integer')
+        if max_steps is not None and max_steps_ceiling < max_steps:
             raise ValueError('max_steps_ceiling must be an integer >= max_steps')
+        if max_steps is None:
+            unbounded_steps = True
+            max_steps = max_steps_ceiling
         return self._run_pool(task_id, owner, max_steps, worker_count, resident,
                               adaptive_steps, max_steps_ceiling, unbounded_steps)
 
@@ -218,10 +235,25 @@ class TaskCoordinator:
                 result = future.result()
                 if not isinstance(result, WorkerResult):
                     raise TypeError('worker must return WorkerResult')
+                result_state = result.state
+                completion_reason = result.completion_reason
+                if result_state == 'done' and self.intent_completion_verifier is not None:
+                    try:
+                        verified = self.intent_completion_verifier(current, intent, result)
+                    except Exception:  # noqa: BLE001 - completion verification fails closed.
+                        verified = False
+                        completion_reason = 'completion_verifier_error'
+                    if not verified:
+                        result_state = 'blocked'
+                        completion_reason = completion_reason or 'completion_unverified'
+                persisted_facts = result.facts if result_state == 'done' else ()
+                persisted_findings = result.findings if result_state == 'done' else ()
+                persisted_proofs = result.proofs if result_state == 'done' else ()
                 self.store.apply_worker_result(
-                    task_id, intent_id, slot_owner, state=result.state,
-                    facts=result.facts, findings=result.findings, proofs=result.proofs,
+                    task_id, intent_id, slot_owner, state=result_state,
+                    facts=persisted_facts, findings=persisted_findings, proofs=persisted_proofs,
                     expected_pause_generation=pause_generation,
+                    reason=completion_reason,
                 )
             except Exception:  # noqa: BLE001 - isolate a failed Worker.
                 current = self.store.show(task_id)
@@ -232,7 +264,8 @@ class TaskCoordinator:
                     return
                 self.store.apply_worker_result(task_id, intent_id, slot_owner,
                                                state='blocked',
-                                               expected_pause_generation=pause_generation)
+                                               expected_pause_generation=pause_generation,
+                                               reason='worker_failed')
 
         try:
             while True:
@@ -292,8 +325,7 @@ class TaskCoordinator:
                                             self.verification_observer(finding, verdict)
                                 self.store.apply_plan(
                                     task_id,
-                                    intents=((i.summary, i.priority, i.parent_id)
-                                             for i in plan.intents),
+                                    intents=plan.intents,
                                     proofs=plan.proofs,
                                     findings=prepared_findings,
                                     observed_worker_revision=observed_revision,
@@ -315,7 +347,7 @@ class TaskCoordinator:
                             if (current['worker_revision'] <= current['planner_revision']
                                     and not any(i['state'] in ('open', 'running')
                                                 for i in current['intents'])):
-                                return 'waiting'
+                                return 'no_executable_intent' if unbounded_steps else 'waiting'
 
                 state = self.store.show(task_id)
                 deadline = state['deadline_at']
@@ -364,6 +396,12 @@ class TaskCoordinator:
                              timeout=0.1, return_when=FIRST_COMPLETED)
                         continue
                     return 'step_limit'
+                if unbounded_steps and steps >= max_steps_ceiling:
+                    if pending or planning is not None:
+                        wait((*pending, *((planning[0],) if planning else ())),
+                             timeout=0.1, return_when=FIRST_COMPLETED)
+                        continue
+                    return 'safety_step_limit'
 
                 active = any(i['state'] in ('open', 'running')
                              for i in state['intents'])
@@ -454,6 +492,10 @@ class TaskCoordinator:
                 status = self.store.show(task_id)['status']
                 if status in ('paused', 'done', 'failed', 'timeout'):
                     continue
+                if unbounded_steps and state['open_goal_ids'] and not active:
+                    if failed_planner_state == (state['worker_revision'], state['pause_generation']):
+                        return 'stalled'
+                    return 'no_executable_intent'
                 return 'waiting'
         finally:
             calls = in_flight()

@@ -155,11 +155,27 @@ _TOOLS = [
         "parameters": {"type": "object", "properties": {
             "url": {"type": "string"}, "purpose": {"type": "string"},
             "method": {"type": "string", "enum": ["GET", "HEAD"]},
+            "intent_id": {"type": "string"},
+            "depends_on": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
+            "asset_scope": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
+            "methodology_id": {"type": "string"}, "methodology_version": {"type": "string"},
+            "completion_conditions": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
+            "required_evidence": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
+            "resource_constraints": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
+            "plan_version": {"type": "string"},
         }, "required": ["url", "purpose"]}}},
     {"type": "function", "function": {"name": "diagnostic_read_artifact",
         "description": "검증된 진단 아티팩트를 페이지 단위로 읽습니다.",
         "parameters": {"type": "object", "properties": {
             "name": {"type": "string"}, "offset": {"type": "integer", "minimum": 0},
+            "intent_id": {"type": "string"},
+            "depends_on": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
+            "asset_scope": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
+            "methodology_id": {"type": "string"}, "methodology_version": {"type": "string"},
+            "completion_conditions": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
+            "required_evidence": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
+            "resource_constraints": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
+            "plan_version": {"type": "string"},
         }, "required": ["name"]}}},
     {"type": "function", "function": {"name": "report_finding",
         "description": (
@@ -652,7 +668,12 @@ class AssessmentPlanner:
                 )
             if call.name == "scoped_http_get":
                 message = "HTTP 진단 도구 인자가 올바르지 않습니다"
-                _require_tool_fields(call, args, message, required={"url", "purpose"}, optional=("method",))
+                _require_tool_fields(
+                    call, args, message, required={"url", "purpose"},
+                    optional=("method", "intent_id", "depends_on", "asset_scope",
+                              "methodology_id", "methodology_version", "completion_conditions",
+                              "required_evidence", "resource_constraints", "plan_version"),
+                )
                 url, purpose = args["url"], args["purpose"]
                 field_errors = {}
                 if not isinstance(url, str):
@@ -678,7 +699,12 @@ class AssessmentPlanner:
                 summary = http_read_intent(url, purpose, method)
             elif call.name == "diagnostic_read_artifact":
                 message = "아티팩트 읽기 도구 인자가 올바르지 않습니다"
-                _require_tool_fields(call, args, message, required={"name"}, optional=("offset",))
+                _require_tool_fields(
+                    call, args, message, required={"name"},
+                    optional=("offset", "intent_id", "depends_on", "asset_scope",
+                              "methodology_id", "methodology_version", "completion_conditions",
+                              "required_evidence", "resource_constraints", "plan_version"),
+                )
                 name, offset = args["name"], args.get("offset", 0)
                 field_errors = {}
                 if not isinstance(name, str):
@@ -699,7 +725,44 @@ class AssessmentPlanner:
             if summary in seen:
                 continue
             seen.add(summary)
-            intents.append(IntentRequest(summary))
+            def text_list(name):
+                value = args.get(name, ())
+                if not isinstance(value, list) or any(not isinstance(item, str) or not item.strip() for item in value):
+                    raise _ToolArgumentsError(message, call, {name: "must be a list of nonempty strings"})
+                if len(value) != len(set(value)):
+                    raise _ToolArgumentsError(message, call, {name: "must not contain duplicates"})
+                return tuple(item.strip() for item in value)
+
+            requested_id = args.get("intent_id")
+            if requested_id is not None and (
+                    not isinstance(requested_id, str) or not requested_id.strip() or len(requested_id.strip()) > 128):
+                raise _ToolArgumentsError(message, call, {"intent_id": "must be nonempty text of at most 128 characters"})
+            dependencies = text_list("depends_on") if "depends_on" in args else ()
+            if requested_id is not None and requested_id.strip() in dependencies:
+                raise _ToolArgumentsError(message, call, {"depends_on": "cannot contain intent_id"})
+            for field in ("methodology_id", "methodology_version", "plan_version"):
+                if field in args and (not isinstance(args[field], str) or not args[field].strip()):
+                    raise _ToolArgumentsError(message, call, {field: "must be nonempty text"})
+            asset_scope = text_list("asset_scope") if "asset_scope" in args else ()
+            completion = text_list("completion_conditions") if "completion_conditions" in args else ()
+            evidence = text_list("required_evidence") if "required_evidence" in args else ()
+            resources = text_list("resource_constraints") if "resource_constraints" in args else ()
+            if asset_scope:
+                for asset in asset_scope:
+                    if asset.startswith(("http://", "https://")):
+                        self._check_url(asset)
+            intents.append(IntentRequest(
+                summary,
+                intent_id=requested_id.strip() if isinstance(requested_id, str) else None,
+                depends_on=dependencies,
+                asset_scope=asset_scope,
+                methodology_id=args.get("methodology_id"),
+                methodology_version=args.get("methodology_version"),
+                completion_conditions=completion,
+                required_evidence=evidence,
+                resource_constraints=resources,
+                plan_version=args.get("plan_version", "1"),
+            ))
         return PlanResult(intents=tuple(intents))
 
     def _context(self, state: dict) -> dict:

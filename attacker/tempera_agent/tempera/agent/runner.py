@@ -11,6 +11,7 @@ import os
 import sqlite3
 from collections import Counter
 from contextlib import closing
+from dataclasses import replace
 from hashlib import sha256
 from ipaddress import ip_address
 from math import isfinite
@@ -40,6 +41,7 @@ from tempera.agent.methodology import (
     methodology_for_tool,
 )
 from tempera.agent.coordination import (
+    PlanResult,
     TaskCoordinator,
     WorkerContext,
     WorkerResult,
@@ -117,6 +119,9 @@ def _persist_run_artifacts(run_dir: Path, result: dict) -> list[dict[str, object
         worker_result["termination_reason"] = result["termination_reason"]
     if "intent_counts" in result:
         worker_result["intent_counts"] = result["intent_counts"]
+    for key in ("intents", "scheduler", "termination_reason"):
+        if key in result:
+            worker_result[key] = result[key]
     if "verification_shadow" in result:
         worker_result["verification_shadow"] = result["verification_shadow"]
     if "worker_observations" in result:
@@ -336,7 +341,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         task_id = store.create(
             summary.get("task_description") or f"HTTP assessment of {summary['target']}",
             summary["goal"],
-            timeout_seconds=int(runtime.get("max_run_seconds", 0)),
+            timeout_seconds=int(runtime.get("max_run_seconds", 900) or 900),
         )
         store.admit(task_id, ready=True)
         store.bootstrap(task_id, goals=goals, constraints=constraints)
@@ -369,7 +374,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             task_id = store.create(
                 summary.get("task_description") or f"HTTP assessment of {summary['target']}",
                 summary["goal"],
-                timeout_seconds=int(runtime.get("max_run_seconds", 0)),
+                timeout_seconds=int(runtime.get("max_run_seconds", 900) or 900),
             )
             store.admit(task_id, ready=True, limit_enabled=False)
             store.bootstrap(task_id, goals=goals, constraints=constraints)
@@ -410,6 +415,26 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                                 artifact_directory=run_dir, expected_http_status=expected_http_status,
                                 response_policy=response_policy,
                                 unbounded_tokens=summary.get("unbounded_steps", False))
+    roe_snapshot = config.get("roe_policy_snapshot")
+    if not isinstance(roe_snapshot, dict):
+        roe_snapshot = {}
+    planner_inner = planner
+
+    def structured_planner(state):
+        plan = planner_inner(state)
+        if not isinstance(plan, PlanResult) or not plan.intents:
+            return plan
+        intents = tuple(
+            replace(
+                intent,
+                asset_scope=intent.asset_scope or (summary["target"],),
+                required_evidence=intent.required_evidence or ("worker_observation",),
+                completion_conditions=intent.completion_conditions or ("independent observation persisted",),
+                roe_snapshot=intent.roe_snapshot or roe_snapshot,
+            )
+            for intent in plan.intents
+        )
+        return replace(plan, intents=intents)
     constraint_reviewer = WorkerConstraintReviewer(metered("worker_constraints") if metered else model_provider)
     worker_task_assets = assets.task_assets(task_id)
     shadow_results = []
@@ -484,10 +509,29 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             worker_observations.append(observation.to_dict())
             return observation
 
+    def completion_verified(state: dict, intent: dict, worker_result: WorkerResult) -> bool:
+        """A Worker result is complete only when it carries a stored observation and output."""
+        if worker_result.state != "done":
+            return True
+        if not (worker_result.facts or worker_result.findings or worker_result.proofs):
+            return False
+        stored_observation = any(
+            action.get("intent_id") == intent.get("id")
+            and action.get("status") in {"filtered", "filter_bypassed"}
+            for action in state.get("actions", ())
+        )
+        with worker_observation_lock:
+            observations = [item for item in worker_observations
+                            if item.get("intent_id") == intent.get("id")]
+        worker_observed = any(item.get("observation_status") == "observed"
+                              and item.get("outcome") not in {"policy_blocked", "execution_error"}
+                              for item in observations)
+        return stored_observation or worker_observed
+
     def work(state: dict, intent: dict,
              context: WorkerContext | None = None) -> WorkerResult:
         if context is not None and context.is_cancelled():
-            return WorkerResult(state="stopped")
+            return WorkerResult(state="stopped", completion_reason="operator_stopped")
         selected_tool = "unclassified"
         method = None
         url = None
@@ -510,7 +554,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                 detail=f"{selected_tool} input or dispatch was rejected",
                 target=url or artifact_name,
             )
-            return WorkerResult(state="blocked")
+            return WorkerResult(state="blocked", completion_reason="execution_error")
         with worker_observation_lock:
             prior_observations = list(worker_observations)
         worker_context = build_worker_context(
@@ -525,7 +569,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                 detail="worker constraint review denied the intent",
                 target=url or artifact_name,
             )
-            return WorkerResult(state="blocked")
+            return WorkerResult(state="blocked", completion_reason="policy_blocked")
         try:
             if selected_tool == "diagnostic_read_artifact":
                 tool_result = dispatcher.dispatch(
@@ -542,20 +586,20 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                 detail=f"{selected_tool} input or dispatch was rejected",
                 target=url or artifact_name,
             )
-            return WorkerResult(state="blocked")
+            return WorkerResult(state="blocked", completion_reason="execution_error")
         observation = record_worker_observation(
             intent, tool_result, worker_context, target=url or artifact_name,
         )
         if context is not None and context.is_cancelled():
-            return WorkerResult(state="stopped")
+            return WorkerResult(state="stopped", completion_reason="operator_stopped")
         if tool_result.status == "cancelled":
-            return WorkerResult(state="stopped")
+            return WorkerResult(state="stopped", completion_reason="action_cancelled")
         if (tool_result.tool == "scoped_http_get" and
                 tool_result.status != "filtered"):
-            return WorkerResult(state="blocked")
+            return WorkerResult(state="blocked", completion_reason="observation_unavailable")
         if tool_result.tool == "diagnostic_read_artifact":
             if tool_result.status != "observed" or not tool_result.artifact:
-                return WorkerResult(state="blocked")
+                return WorkerResult(state="blocked", completion_reason="observation_unavailable")
             return WorkerResult(facts=(observation.fact_text(
                 artifact_name=tool_result.artifact["name"],
                 offset=tool_result.artifact["offset"],
@@ -566,13 +610,14 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
     failure_code = None
     try:
         status = TaskCoordinator(
-            store, planner, work, planner_coalesce_seconds=coalesce,
+            store, structured_planner, work, planner_coalesce_seconds=coalesce,
             planner_heartbeat_seconds=heartbeat,
             finding_recorder=FindingRecorder(evidence),
             finding_verifier=shadow_verifier,
             verification_observer=record_shadow if shadow_verifier is not None else None,
+            intent_completion_verifier=completion_verified,
         ).run(
-            task_id, max_steps=summary["max_steps"], worker_count=worker_count,
+            task_id, max_steps=summary.get("max_steps"), worker_count=worker_count,
             resident=resident,
             adaptive_steps=summary.get("execution_profile") == "autonomous",
             max_steps_ceiling=1000,
@@ -609,6 +654,19 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         for edge in state["edges"]:
             if edge["source"] == intent["id"] and edge["relation"] == "yields":
                 assets.anchor(task_id, edge["target"], target_asset)
+    goal_met = bool(state["goals"]) and all(
+        goal["state"] == "met" for goal in state["goals"]
+    )
+    termination_reason = {
+        "done": "goal_completed" if goal_met else "no_executable_intent",
+        "waiting": "no_executable_intent",
+        "no_executable_intent": "no_executable_intent",
+        "stalled": "stalled",
+        "step_limit": "step_limit",
+        "safety_step_limit": "safety_step_limit",
+        "timeout": "time_limit",
+        "paused": "operator_paused",
+    }.get(status)
     result = {
         "engine": "tempera.agent",
         "task_id": task_id,
@@ -616,9 +674,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         "verification_mode": verification_mode,
         "worker_count": worker_count,
         "error": failure,
-        "goal_met": bool(state["goals"]) and all(
-            goal["state"] == "met" for goal in state["goals"]
-        ),
+        "goal_met": goal_met,
         "run_dir": str(run_dir),
         "report": str(publish(run_dir, task_id)),
         "state": str(run_dir / "report.json"),
@@ -628,6 +684,14 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         "findings": evidence.list_findings(task_id),
         "open_goals": [goal["text"] for goal in state["goals"] if goal["state"] == "open"],
         "worker_observations": worker_observations,
+        "intents": state["intents"],
+        "termination_reason": termination_reason,
+        "scheduler": {
+            "worker_count": worker_count,
+            "active_intents": [intent["id"] for intent in state["intents"] if intent["state"] == "running"],
+            "dependency_blocked_intents": [intent.get("intent_id", intent["id"]) for intent in state["intents"]
+                                            if str(intent.get("status_reason") or "").startswith("dependency")],
+        },
     }
     if failure_code == "token_budget_exhausted":
         result["termination_reason"] = "token_budget_exhausted"

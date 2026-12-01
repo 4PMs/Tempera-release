@@ -8,6 +8,7 @@ IntentCoordinator remains responsible for invoking the normal Core safety path.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from graphlib import CycleError, TopologicalSorter
 from typing import Any, Iterable
 
 
@@ -25,6 +26,14 @@ class IntentSpec:
     priority: int = 0
     depends_on: tuple[str, ...] = ()
     max_action_steps: int | None = None
+    asset_scope: tuple[str, ...] = ()
+    methodology_id: str | None = None
+    methodology_version: str | None = None
+    completion_conditions: tuple[str, ...] = ()
+    required_evidence: tuple[str, ...] = ()
+    roe_snapshot: dict[str, Any] = field(default_factory=dict)
+    resource_constraints: tuple[str, ...] = ()
+    plan_version: str = "1"
 
 
 @dataclass
@@ -47,6 +56,14 @@ class IntentRecord:
             "priority": self.spec.priority,
             "depends_on": list(self.spec.depends_on),
             "max_action_steps": self.spec.max_action_steps,
+            "asset_scope": list(self.spec.asset_scope),
+            "methodology_id": self.spec.methodology_id,
+            "methodology_version": self.spec.methodology_version,
+            "completion_conditions": list(self.spec.completion_conditions),
+            "required_evidence": list(self.spec.required_evidence),
+            "roe_snapshot": dict(self.spec.roe_snapshot),
+            "resource_constraints": list(self.spec.resource_constraints),
+            "plan_version": self.spec.plan_version,
             "status": self.status,
             "action_count": self.action_count,
             "model_turns": self.model_turns,
@@ -67,6 +84,21 @@ class IntentTracker:
 
     def __init__(self, specs: Iterable[IntentSpec]) -> None:
         specs = tuple(specs)
+        ids = {spec.intent_id for spec in specs}
+        if len(ids) != len(specs) or any(not isinstance(item, str) or not item.strip() for item in ids):
+            raise ValueError("intent IDs must be distinct nonempty strings")
+        for spec in specs:
+            if len(set(spec.depends_on)) != len(spec.depends_on):
+                raise ValueError(f"intent {spec.intent_id!r} has duplicate dependencies")
+            unknown = set(spec.depends_on) - ids
+            if unknown:
+                raise ValueError(f"intent {spec.intent_id!r} has unknown dependencies: {sorted(unknown)}")
+            if spec.intent_id in spec.depends_on:
+                raise ValueError(f"intent {spec.intent_id!r} cannot depend on itself")
+        try:
+            TopologicalSorter({spec.intent_id: spec.depends_on for spec in specs}).prepare()
+        except CycleError:
+            raise ValueError("cyclic intent dependencies") from None
         self.records = {spec.intent_id: IntentRecord(spec) for spec in specs}
         self.events: list[dict[str, Any]] = []
 
