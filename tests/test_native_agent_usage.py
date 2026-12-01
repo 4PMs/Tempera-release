@@ -75,6 +75,27 @@ class NativeAgentUsage(TestCase):
         usage = self.client.get("/api/runs/usage-priced/usage").json()
         self.assertEqual((usage["cost_usd"], usage["cost_basis"], usage["cost_complete"]), (0.002, "operator_rates", False))
 
+    def test_usage_covers_every_call_path_not_just_the_planner_file(self):
+        # The Agent also leaves usage.json with the planner calls only; the Run total lives in report.json.
+        export(Path(self._temp.name), "usage-all-paths", with_usage=True)
+        planner_only = {"total_tokens": 1500, "calls": [CALLS[0]]}
+        screener = {**CALLS[0], "index": 2, "agent": "response_screener", "total_tokens": 900, "prompt_tokens": 600,
+                    "completion_tokens": 300}
+        report_path = Path(self._temp.name) / "agent-runs" / "usage-all-paths" / "report.json"
+        report = json.loads(report_path.read_text())
+        report["usage"] = summarize([*CALLS, screener]) | {"calls": [*CALLS, screener]}
+        data = json.dumps(report).encode()
+        report_path.write_bytes(data)
+        run_path = report_path.with_name("run.json")
+        run = json.loads(run_path.read_text())
+        run["artifacts"] = [{"name": "report.json", "sha256": hashlib.sha256(data).hexdigest()}]
+        run_path.write_text(json.dumps(run))
+        (report_path.with_name("usage.json")).write_text(json.dumps(planner_only))
+        self.client.post("/api/product/imports/usage-all-paths").raise_for_status()
+        usage = self.client.get("/api/runs/usage-all-paths/usage").json()
+        self.assertEqual(usage["total_tokens"], 1500 + 900)
+        self.assertEqual(sorted(usage["by_agent"]), ["planner", "response_screener"])
+
     def test_run_exported_before_this_change_still_loads_with_unset_values(self):
         self.import_run("usage-old", with_usage=False)
         summary = self.client.get("/api/runs/usage-old/summary").json()

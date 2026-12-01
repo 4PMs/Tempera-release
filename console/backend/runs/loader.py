@@ -114,13 +114,15 @@ def _native_run_metrics(run_dir: Path) -> dict:
 
 def usage_for_run(run_dir: Path) -> dict:
     """Read usage from the parent Run or from the agent child Run records."""
+    # A finished native Agent export keeps the usage of every model call path in report.json. Its usage.json is the planner's
+    # alone, so it comes second: reading it first would leave out the reviewers, the judge and the response screener.
+    if (run_dir / "run.json").is_file():
+        native = agent_history.read_object(run_dir / "report.json").get("usage")
+        if isinstance(native, dict) and (native.get("calls") or native.get("total_tokens") is not None):
+            return native
     root_usage = _read(run_dir / "usage.json", {}) or {}
     if root_usage.get("calls") or root_usage.get("total_tokens") is not None:
         return root_usage
-    # A finished native Agent export keeps its usage in report.json (per call) and run.json (aggregate).
-    native = agent_history.read_object(run_dir / "report.json").get("usage")
-    if isinstance(native, dict) and (native.get("calls") or native.get("total_tokens") is not None):
-        return native
     calls = []
     for path in sorted((run_dir / "agent" / "runs").glob("*/usage.json")):
         usage = _read(path, {}) or {}

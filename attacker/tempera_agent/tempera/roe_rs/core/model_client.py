@@ -179,7 +179,7 @@ class ModelClient:
         self.api_key_env = api_key_env
         self.usage_log = None  # set by the runner: a UsageLog that collects the response screener's model calls
 
-    def _meter(self, provider, started_at, usage=None, *, error=None):
+    def _meter(self, provider, started_at, usage=None, *, error=None, answered_by=None):
         log = self.usage_log
         if log is None:
             return
@@ -187,8 +187,10 @@ class ModelClient:
         if error is not None:
             log.record_failure(self, agent="response_screener", error=error, duration_sec=duration)
         else:
-            log.record_raw(agent="response_screener", provider=provider, model=self.model, usage=usage,
-                           duration_sec=duration)
+            # The provider's own model name (an alias such as deepseek-chat may be served by another model) wins over the config.
+            log.record_raw(agent="response_screener", provider=provider,
+                           model=answered_by if isinstance(answered_by, str) and answered_by else self.model,
+                           usage=usage, duration_sec=duration)
 
     def generate(self, roe_text: str, units: tuple[DecisionUnit, ...]) -> str:
         """Return the model's raw JSON text; interpretation belongs to judge.py."""
@@ -376,7 +378,8 @@ class ModelClient:
             write_timing("model_batch_end", index=index, total=total, outcome=type(exc).__name__,
                          elapsed_ms=round((time.perf_counter() - started_at) * 1000, 1))
             raise ModelClientError("judge model request failed") from exc
-        self._meter("openai-compatible", started_at, envelope.get("usage") if isinstance(envelope, dict) else None)
+        self._meter("openai-compatible", started_at, envelope.get("usage") if isinstance(envelope, dict) else None,
+                    answered_by=envelope.get("model") if isinstance(envelope, dict) else None)
         write_timing("model_batch_end", index=index, total=total, outcome="complete",
                      elapsed_ms=round((time.perf_counter() - started_at) * 1000, 1))
         choices = envelope.get("choices") if isinstance(envelope, dict) else None
@@ -413,7 +416,8 @@ class ModelClient:
             raise ModelClientError("local model request failed") from exc
         metrics = envelope if isinstance(envelope, dict) else {}
         self._meter("ollama", started_at, {"prompt_tokens": metrics.get("prompt_eval_count"),
-                                           "completion_tokens": metrics.get("eval_count")})
+                                           "completion_tokens": metrics.get("eval_count")},
+                    answered_by=metrics.get("model"))
         write_timing(
             "model_batch_end", index=index, total=total, outcome="complete",
             elapsed_ms=round((time.perf_counter() - started_at) * 1000, 1),

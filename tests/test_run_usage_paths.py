@@ -160,6 +160,17 @@ class OtherCallPaths(unittest.TestCase):
         self.assertEqual((call["agent"], call["provider"], call["model"], call["total_tokens"]),
                          ("response_screener", "ollama", "qwen3:4b", 150))
 
+    def test_screener_records_the_model_the_provider_says_answered(self):
+        client = ModelClient(model="deepseek-chat", api="openai", api_key_env="TEST_SCREENER_KEY")
+        client.usage_log = UsageLog()
+        envelope = {"model": "deepseek-flash", "choices": [{"message": {"content": "{}"}}],
+                    "usage": {"prompt_tokens": 9, "completion_tokens": 1, "prompt_cache_hit_tokens": 4}}
+        with patch.dict(os.environ, {"TEST_SCREENER_KEY": "k"}), \
+                patch.object(model_client, "urlopen", return_value=Response(envelope)):
+            client._generate_openai({"system": "s", "prompt": "p", "format": {}}, 0, 1)
+        (call,) = client.usage_log.calls
+        self.assertEqual((call["model"], call["total_tokens"], call["cache_read_tokens"]), ("deepseek-flash", 10, 4))
+
     def test_response_screener_failure_is_recorded_not_dropped(self):
         client = ModelClient(model="qwen3:4b")
         client.usage_log = UsageLog()
