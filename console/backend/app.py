@@ -45,7 +45,7 @@ from starlette.concurrency import run_in_threadpool
 from console.contracts.models import ConnectionTestRequest, EnvironmentCreate, EnvironmentUpdate, RunConfig
 from console.contracts.models import AssetDiscoveryRequest, AssetDiscoveryImport, EnvironmentAssetCreate, EnvironmentAssetLinkCreate
 from console.backend.web_environment import environment_extras, validate_scope, web_candidate
-from console.backend.runs import agent_history, environment_link, readiness
+from console.backend.runs import agent_history, environment_link, finding_verification, readiness
 from console.backend.scenario_domain import scope_rules
 from console.backend.persistence.stores.base import StoreBase
 from console.backend.persistence.stores.environments_assets import EnvironmentAssetMixin
@@ -2556,6 +2556,14 @@ def integrity(run_id: str):
     return {"run_id":run_id, "archive_mismatches":mismatches, "gateway_manifest":verified_gateway(root, catalog.get("gateway", {}))}
 
 
+@app.get("/api/runs/{run_id}/finding-verification")
+def run_finding_verification(run_id: str):
+    """The Agent verifier's verdict per finding next to the Run's real Gateway manifest status. Shadow verdicts are advisory."""
+    root = directory(run_id)
+    return {"run_id": run_id, **finding_verification.read(root),
+            "gateway_manifest": integrity(run_id)["gateway_manifest"]}
+
+
 @app.get("/api/runs/{run_id}/report")
 def report_view(run_id: str):
     item = run(run_id)
@@ -2577,7 +2585,7 @@ def report_view(run_id: str):
         if notice := customer_report.simulation_notice(item):
             doc.executive_summary = f"{notice}\n{doc.executive_summary}"
     return {"run_id":run_id, "language": config.get("language") or "en", "doc":doc.model_dump(), "versions":[], "findings":report.scored(doc),
-            "derived":report.derive(item, result, weaknesses, activity, doc), "persisted":True, "read_only":True,
+            "derived":{**report.derive(item, result, weaknesses, activity, doc), "finding_verification": finding_verification.read(path)}, "persisted":True, "read_only":True,
             "customer_sources":{"run":item, "weaknesses":weaknesses.get("weaknesses", []), "targets":doc.scope.targets}}
 
 
