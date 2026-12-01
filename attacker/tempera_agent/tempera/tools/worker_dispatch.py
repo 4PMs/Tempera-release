@@ -202,6 +202,12 @@ class WorkerToolDispatcher:
         )
 
     @staticmethod
+    def _alternative_text(action) -> str:
+        # The stored intent text is parsed back later (coverage, reports), so it has to be an ordinary HTTP read intent.
+        from tempera.agent.planner import http_read_intent
+        return http_read_intent(action.url, "approved alternative proof", action.method)
+
+    @staticmethod
     def _policy_alternatives(policy, url) -> dict[str, Any]:
         """Alternatives the customer approved in advance, taken from the policy itself.
 
@@ -251,7 +257,7 @@ class WorkerToolDispatcher:
                 record["alternative"] = f"{chosen.method} {chosen.url}"
                 # execute() runs the whole boundary again, so the alternative is re-evaluated like any other request.
                 # A separate intent: the original stays what it was (blocked), the alternative is its own recorded step.
-                alt_intent = self.store.add_intent(self.task_id, f"Approved alternative proof for {record['original_action']}")
+                alt_intent = self.store.add_intent(self.task_id, self._alternative_text(chosen))
                 alt_owner = f"{owner}-safe-proof"
                 if not self.store.claim_intent(self.task_id, alt_intent, alt_owner):
                     record["limitations"].append("the alternative could not be registered as its own intent")
