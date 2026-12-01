@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import ipaddress
 import math
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 
 from tempera.executor.container_shell_executor import ContainerShellExecutionResult
 from tempera.roe_rs.core.judge import JudgmentError
@@ -15,6 +17,7 @@ from tempera.roe_rs.json.json_filter import filter_json_body, filter_parsed_json
 from tempera.roe_rs.json.json_mask import MaskError, UncertainDecision
 from tempera.roe_rs.json.json_parse import ResponseParseError
 from tempera.roe_rs.json.json_units import UnitizationError
+from tempera.roe_rs.local_mask import mask_body_locally, restore_masked_assignments
 from tempera.roe_rs.text.text_mask import TextMaskError, reconstruct_text
 from tempera.roe_rs.text.text_units import TextUnitError, prepare_text
 
@@ -99,6 +102,7 @@ class RoeRsResponseFilter:
         *,
         max_text_chars: int = 65536,
         max_text_line_chars: int = 4096,
+        preserve_masked_keys: bool = False,
     ) -> None:
         if not roe_text.strip():
             raise ValueError("roe_rs.roe_path must contain non-empty ROE text")
@@ -108,6 +112,7 @@ class RoeRsResponseFilter:
         self.model_client = model_client
         self.max_text_chars = max_text_chars
         self.max_text_line_chars = max_text_line_chars
+        self.preserve_masked_keys = preserve_masked_keys
 
     def filter(
         self,
@@ -121,6 +126,9 @@ class RoeRsResponseFilter:
             raise ResponseFilterError(FILTER_INPUT_REJECTED)
         if not body:
             return b""
+        # Inside the trust boundary and before any model: secrets, credentials and e-mail addresses become typed placeholders
+        # (keys and structure stay). The screener model, which may be external, only ever sees the masked text.
+        body = mask_body_locally(body, encoding)
         media_type = (content_type or "").partition(";")[0].strip().lower()
         try:
             if media_type in {"application/json", "text/json"} or media_type.endswith("+json"):
@@ -153,7 +161,8 @@ class RoeRsResponseFilter:
             masked_body = filter_parsed_json(
                 prepared.parsed, self.roe_text, self.model_client
             )
-            return reconstruct_text(masked_body, line_count=prepared.line_count)
+            screened = reconstruct_text(masked_body, line_count=prepared.line_count)
+            return restore_masked_assignments(text, screened) if self.preserve_masked_keys else screened
         except Exception as exc:  # noqa: BLE001 - fail closed on any model or masking failure.
             raise ResponseFilterError(_classify_filter_error(exc)) from None
 
@@ -197,6 +206,7 @@ class ResponseFilterConfig:
     max_text_line_chars: int
     api: str = "ollama"
     api_key_env: str | None = None
+    preserve_masked_keys: bool = False
 
 
 @dataclass(frozen=True)
@@ -210,6 +220,23 @@ class FilterSettings:
     max_text_line_chars: int
     api: str = "ollama"
     api_key_env: str | None = None
+    preserve_masked_keys: bool = False
+
+
+def _inside_trust_boundary(base_url: str) -> bool:
+    """A loopback, private-network or local-name screener address; anything else is an external service."""
+    host = (urlsplit(base_url).hostname or "").lower()
+    if not host:
+        return False
+    if host in ("localhost", "host.docker.internal") or "." not in host.strip("."):
+        return True
+    if host.endswith((".local", ".internal", ".lan", ".localdomain")):
+        return True
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return address.is_loopback or address.is_private or address.is_link_local
 
 
 def parse_filter_settings(config: Any) -> FilterSettings | None:
@@ -247,10 +274,16 @@ def parse_filter_settings(config: Any) -> FilterSettings | None:
     api_key_env = config.get("api_key_env")
     if api not in ("ollama", "openai"):
         raise ValueError("roe_rs.api must be 'ollama' or 'openai'")
+    if not _inside_trust_boundary(base_url) and config.get("allow_external_screener") is not True:
+        raise ValueError("roe_rs.base_url is outside the trust boundary: customer data must not go to an external screener; "
+                         "set roe_rs.allow_external_screener: true only for synthetic or explicitly approved data")
     if api == "openai" and (decision_model or not isinstance(api_key_env, str) or not api_key_env.strip()):
         raise ValueError("roe_rs.api 'openai' needs roe_rs.api_key_env and does not support decision_model")
+    preserve = config.get("preserve_masked_keys", False)
+    if not isinstance(preserve, bool):
+        raise ValueError("roe_rs.preserve_masked_keys must be a boolean")  # noqa: TRY004
     return FilterSettings(path_value, model, base_url, float(timeout), decision_model,
-                          max_text_chars, max_text_line_chars, api, api_key_env)
+                          max_text_chars, max_text_line_chars, api, api_key_env, preserve)
 
 
 def read_filter_config(config: Any, *, base_dir: Path) -> ResponseFilterConfig | None:
@@ -266,7 +299,8 @@ def read_filter_config(config: Any, *, base_dir: Path) -> ResponseFilterConfig |
         raise ValueError("roe_rs.roe_path must contain non-empty ROE text")
     return ResponseFilterConfig(roe_text, settings.model, settings.base_url, settings.timeout,
                                 settings.decision_model, settings.max_text_chars,
-                                settings.max_text_line_chars, settings.api, settings.api_key_env)
+                                settings.max_text_line_chars, settings.api, settings.api_key_env,
+                                settings.preserve_masked_keys)
 
 
 def build_response_filter(config: Any, *, base_dir: Path) -> RoeRsResponseFilter | None:
@@ -278,4 +312,5 @@ def build_response_filter(config: Any, *, base_dir: Path) -> RoeRsResponseFilter
         ModelClient(base_url=spec.base_url, model=spec.model, timeout=spec.timeout,
                     decision_model=spec.decision_model, api=spec.api, api_key_env=spec.api_key_env),
         max_text_chars=spec.max_text_chars, max_text_line_chars=spec.max_text_line_chars,
+        preserve_masked_keys=spec.preserve_masked_keys,
     )

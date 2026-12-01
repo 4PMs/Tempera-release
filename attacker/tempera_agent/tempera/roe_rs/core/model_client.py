@@ -1,7 +1,9 @@
 """Compose ROE decisions and send them to a local Ollama model."""
 
+import hashlib
 import json
 import os
+import threading
 import time
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -178,6 +180,8 @@ class ModelClient:
         self.api = api
         self.api_key_env = api_key_env
         self.usage_log = None  # set by the runner: a UsageLog that collects the response screener's model calls
+        self._decision_cache: dict[str, str] = {}
+        self._decision_cache_lock = threading.Lock()
 
     def _meter(self, provider, started_at, usage=None, *, error=None, answered_by=None):
         log = self.usage_log
@@ -193,7 +197,29 @@ class ModelClient:
                            usage=usage, duration_sec=duration)
 
     def generate(self, roe_text: str, units: tuple[DecisionUnit, ...]) -> str:
-        """Return the model's raw JSON text; interpretation belongs to judge.py."""
+        """Return the model's raw JSON text; interpretation belongs to judge.py.
+
+        An identical request (same ROE, same units) within this client's life is answered from memory instead of asking the model
+        again: the same masked text under the same ROE gets the same decision, and repeated bodies (a 404 page, a health check)
+        are common. Failures are never remembered.
+        """
+        if not roe_text.strip() or not units:
+            raise ValueError("ROE and decision units must be non-empty")
+        key = hashlib.sha256(json.dumps([self.decision_model, build_request(roe_text, units, self.model)],
+                                        sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+        with self._decision_cache_lock:
+            remembered = self._decision_cache.get(key)
+        if remembered is not None:
+            if self.usage_log is not None:
+                self.usage_log.note_avoided("response_screener")
+            return remembered
+        result = self._generate_uncached(roe_text, units)
+        with self._decision_cache_lock:
+            if len(self._decision_cache) < 512:
+                self._decision_cache[key] = result
+        return result
+
+    def _generate_uncached(self, roe_text: str, units: tuple[DecisionUnit, ...]) -> str:
         if not roe_text.strip() or not units:
             raise ValueError("ROE and decision units must be non-empty")
         if self.decision_model:

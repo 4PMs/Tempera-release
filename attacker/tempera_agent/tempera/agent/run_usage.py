@@ -66,6 +66,7 @@ def call_record(response: Any, *, agent: str, index: int, attempt: int, duration
         **{key: usage[key] for key in TOKEN_KEYS},
         "finish_reason": getattr(response, "finish_reason", None),
         "duration_sec": round(duration_sec, 3), "latency_ms": round(duration_sec * 1000),
+        "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
     if record["total_tokens"] is None and record["prompt_tokens"] is not None \
             and record["completion_tokens"] is not None:
@@ -81,30 +82,79 @@ def failed_call_record(model: Any, *, agent: str, index: int, attempt: int, dura
         "provider": None, "model": getattr(model, "model", None),
         **{key: None for key in TOKEN_KEYS},
         "finish_reason": None, "duration_sec": round(duration_sec, 3), "latency_ms": round(duration_sec * 1000),
+        "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "error": type(error).__name__,
     }
 
 
-def pricing_from_config(config: Any) -> dict[str, dict[str, float]]:
-    """Operator-supplied rates per model. Anything malformed is ignored rather than guessed at."""
+def _rates(entry: Any) -> dict[str, float] | None:
+    if not isinstance(entry, dict):
+        return None
+    clean = {key: float(entry[key]) for key in _RATE_KEYS
+             if isinstance(entry.get(key), (int, float)) and not isinstance(entry.get(key), bool) and entry[key] >= 0}
+    return clean if "input_per_million" in clean and "output_per_million" in clean else None
+
+
+def _peak_windows(raw: Any) -> tuple[tuple[int, int], ...] | None:
+    if not isinstance(raw, list) or not raw:
+        return None
+    windows = []
+    for item in raw:
+        if (not isinstance(item, (list, tuple)) or len(item) != 2
+                or any(type(x) is not int for x in item) or not 0 <= item[0] < item[1] <= 24):
+            return None
+        windows.append((item[0], item[1]))
+    return tuple(windows)
+
+
+def pricing_from_config(config: Any) -> dict[str, dict[str, Any]]:
+    """Operator-supplied rates per model (the name the provider reports). Anything malformed is ignored, never guessed at.
+
+    A flat entry has ``input_per_million``, ``output_per_million`` and optionally ``cache_read_per_million``. A scheduled entry has
+    ``peak`` and ``off_peak`` rate sets plus ``peak_hours_utc`` (a list of [start, end) hours) and ``peak_weekdays_only``: the
+    provider's own published schedule, copied by the operator. Public-holiday calendars are not applied.
+    """
     raw = config.get("pricing") if isinstance(config, dict) else None
     if not isinstance(raw, dict):
         return {}
-    rates: dict[str, dict[str, float]] = {}
+    rates: dict[str, dict[str, Any]] = {}
     for model, entry in raw.items():
         if not isinstance(model, str) or not isinstance(entry, dict):
             continue
-        clean = {key: float(entry[key]) for key in _RATE_KEYS
-                 if isinstance(entry.get(key), (int, float)) and not isinstance(entry.get(key), bool)
-                 and entry[key] >= 0}
-        if "input_per_million" in clean and "output_per_million" in clean:
-            rates[model] = clean
+        if "peak" in entry or "off_peak" in entry:
+            peak, off_peak = _rates(entry.get("peak")), _rates(entry.get("off_peak"))
+            windows = _peak_windows(entry.get("peak_hours_utc"))
+            if peak and off_peak and windows:
+                rates[model] = {"schedule": {"peak": peak, "off_peak": off_peak, "peak_hours_utc": windows,
+                                             "weekdays_only": entry.get("peak_weekdays_only") is True}}
+            continue
+        flat = _rates(entry)
+        if flat:
+            rates[model] = flat
     return rates
 
 
-def _cost(call: dict[str, Any], rates: dict[str, float]) -> float | None:
+def _rates_at(rates: dict[str, Any], at: Any) -> dict[str, float] | None:
+    """The rate set that applied when the call was made, or None when that cannot be told (never guessed)."""
+    schedule = rates.get("schedule")
+    if schedule is None:
+        return rates
+    try:
+        moment = datetime.fromisoformat(at).astimezone(timezone.utc)
+    except (TypeError, ValueError):
+        return None
+    weekday = moment.weekday() < 5
+    in_window = any(start <= moment.hour < end for start, end in schedule["peak_hours_utc"])
+    peak = in_window and (weekday or not schedule["weekdays_only"])
+    return schedule["peak" if peak else "off_peak"]
+
+
+def _cost(call: dict[str, Any], rates: dict[str, Any]) -> float | None:
     prompt, completion = call.get("prompt_tokens"), call.get("completion_tokens")
     if prompt is None or completion is None:
+        return None
+    rates = _rates_at(rates, call.get("at"))
+    if rates is None:
         return None
     cached = call.get("cache_read_tokens") or 0
     cache_rate = rates.get("cache_read_per_million")
@@ -133,12 +183,19 @@ def _totals(calls: list[dict[str, Any]], pricing: dict[str, dict[str, float]]) -
     known = [cost for cost in costs if cost is not None]
     totals["cost_usd"] = round(sum(known), 6) if known else None
     totals["cost_complete"] = bool(calls) and len(known) == len(calls)
-    totals["cost_basis"] = "operator_rates" if known else None
+    scheduled = any("schedule" in pricing[call["model"]] for call in calls if call.get("model") in pricing)
+    totals["cost_basis"] = ("operator_rate_schedule" if scheduled else "operator_rates") if known else None
+    # Public-holiday calendars are not applied to a peak/off-peak schedule, so a call made on a holiday may be priced too high.
+    totals["cost_notes"] = (["public_holidays_not_applied"]
+                            if known and any(s.get("weekdays_only") for s in
+                                             (pricing[c["model"]].get("schedule", {}) for c in calls if c.get("model") in pricing))
+                            else [])
     return totals
 
 
 def summarize(calls: list[dict[str, Any]], *, pricing: dict[str, dict[str, float]] | None = None,
-              budget: Any = None, resumed: bool = False, prior_unavailable: bool = False) -> dict[str, Any]:
+              budget: Any = None, resumed: bool = False, prior_unavailable: bool = False,
+              avoided: dict[str, int] | None = None) -> dict[str, Any]:
     """Run-wide totals, the same totals per agent, and the models that actually answered.
 
     ``completeness`` is "partial" (with the reasons) when a total may be short: calls without token counts, failed calls (what
@@ -156,6 +213,7 @@ def summarize(calls: list[dict[str, Any]], *, pricing: dict[str, dict[str, float
     ) if present]
     return {
         **totals,
+        "avoided_calls": dict(avoided or {}),
         "completeness": "partial" if reasons else "complete",
         "partial_reasons": reasons,
         "sessions": len({call.get("session") or 1 for call in calls}) if calls else 0,
@@ -195,7 +253,13 @@ class UsageLog:
 
     def __init__(self) -> None:
         self.calls: list[dict[str, Any]] = []
+        self.avoided: dict[str, int] = {}
         self._lock = threading.Lock()
+
+    def note_avoided(self, agent: str) -> None:
+        """A model call that was not made because the identical request had already been answered in this Run."""
+        with self._lock:
+            self.avoided[agent] = self.avoided.get(agent, 0) + 1
 
     def _add(self, record: dict[str, Any]) -> None:
         with self._lock:
