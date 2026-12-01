@@ -15,8 +15,8 @@ from uuid import uuid4
 import yaml
 from fastapi.testclient import TestClient
 
-from gateway_controller.tempera_gateway_controller.app import create_app
-from gateway_controller.tempera_gateway_controller.main import build_controller
+from tempera_gateway_controller.app import create_app
+from tempera_gateway_controller.main import build_controller
 
 
 @unittest.skipUnless(os.name == "nt" and os.getenv("TEMPERA_TEST_NPCAP") == "1",

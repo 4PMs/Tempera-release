@@ -3,6 +3,6 @@ services:
     environment:
       TEMPERA_COORDINATOR_URL: ""
       TEMPERA_COORDINATOR_TOKEN: ""
-    command: [python, -m, uvicorn, "console.backend.app:app", --host, "0.0.0.0", --port, "8000", --reload, --reload-dir, console]
+    command: [python, -m, uvicorn, "console.backend.app:app", --host, "0.0.0.0", --port, "8000", --reload, --reload-dir, apps/console]
     volumes:
-      - ./console:/opt/tempera/console:ro
+      - ./apps/console:/opt/tempera/apps/console:ro

@@ -39,14 +39,14 @@ services:
       retries: 10
   gateway-controller:
     image: *console_image
-    command: [sh, -c, "touch /tmp/tempera-suricata.json /tmp/tempera-caddy.json /tmp/tempera-coraza.json && exec python -m gateway_controller.tempera_gateway_controller.main --config /opt/tempera/deployment/tempera-gateway-controller/config/controller.docker.yaml"]
+    command: [sh, -c, "touch /tmp/tempera-suricata.json /tmp/tempera-caddy.json /tmp/tempera-coraza.json && exec python -m tempera_gateway_controller.main --config /opt/tempera/deployment/config/controller.docker.yaml"]
     depends_on:
       console:
         condition: service_healthy
     network_mode: service:console
     environment:
       TEMPERA_GATEWAY_CAPTURE_DISABLED: "1"
-      TEMPERA_GATEWAY_CONTROLLER_CONFIG: /opt/tempera/deployment/tempera-gateway-controller/config/controller.docker.yaml
+      TEMPERA_GATEWAY_CONTROLLER_CONFIG: /opt/tempera/deployment/config/controller.docker.yaml
     restart: unless-stopped
     read_only: true
     tmpfs: [/tmp]

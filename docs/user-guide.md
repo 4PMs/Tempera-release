@@ -10,8 +10,8 @@ Windows x64에서 배포 EXE를 실행한 뒤 환경에 웹 앱 IP 또는 URL을
 
 ## 콘솔과 원본
 
-- React 원본은 인접한 `Tempera_proxmox_server/console/frontend`에 있습니다. 이 제품은 `console/frontend/`에 담긴 HTML, 번들, 스타일, 이미지와 폰트를 그대로 제공하며, 파일별 SHA-256은 `console/frontend.sha256`에서 확인할 수 있습니다.
-- 같은 VM의 Python 패키지에서 환경 저장소와 스키마, RunLoader, Findings·대시보드 계산, RoE contract/compliance, 보고서 모델과 초안 프롬프트를 가져왔습니다. Word 출력 코드와 양식은 작업 저장소의 console/backend/reporting 버전을 사용합니다. 증적 조립에는 저장소 Coordinator의 evidence_assembly.py를 사용합니다.
+- React 원본은 인접한 `Tempera_proxmox_server/console/frontend`에 있습니다. 이 제품은 `apps/console/frontend/`에 담긴 HTML, 번들, 스타일, 이미지와 폰트를 그대로 제공하며, 파일별 SHA-256은 `apps/console/frontend.sha256`에서 확인할 수 있습니다.
+- 같은 VM의 Python 패키지에서 환경 저장소와 스키마, RunLoader, Findings·대시보드 계산, RoE contract/compliance, 보고서 모델과 초안 프롬프트를 가져왔습니다. Word 출력 코드와 양식은 작업 저장소의 apps/console/backend/reporting 버전을 사용합니다. 증적 조립에는 저장소 Coordinator의 evidence_assembly.py를 사용합니다.
 - 설치본의 웹 주소 확인과 보고서는 고객 PC에서 처리합니다. AI 요약 초안과 공개 위협 정보 갱신은 선택한 기능에서만 외부 연결을 사용합니다.
 
 ## 환경·AI 설정
@@ -43,4 +43,4 @@ Windows 설치본에서는 설치 작업 폴더를 기준으로 위 경로를 �
 
 ## 소스에서 재현
 
-프로젝트 루트에서 `docker compose build` 후 PowerShell로 `.\scripts\build-installer.ps1`을 실행하면 Windows .NET Framework 컴파일러가 이미지가 들어 있는 `deployment/windows/installers/TemperaSetup-<릴리스>.exe`를 생성합니다. `console/requirements.txt`의 의존성을 설치한 뒤 `python -m unittest discover -s tests -v`를 실행하면 임시 상태 디렉터리에서 원본 UI 체크섬, 환경 등록, 증적, RoE, DOCX, 로컬 모의 AI Endpoint를 검증합니다.
+프로젝트 루트에서 `docker compose build` 후 PowerShell로 `.\scripts\build-installer.ps1`을 실행하면 Windows .NET Framework 컴파일러가 이미지가 들어 있는 `deployment/windows/installers/TemperaSetup-<릴리스>.exe`를 생성합니다. `apps/console/requirements.txt`의 의존성을 설치한 뒤 `python -m unittest discover -s tests -v`를 실행하면 임시 상태 디렉터리에서 원본 UI 체크섬, 환경 등록, 증적, RoE, DOCX, 로컬 모의 AI Endpoint를 검증합니다.

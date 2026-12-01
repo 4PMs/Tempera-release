@@ -7,7 +7,7 @@ Nothing here changes `action_boundary.py`. It uses the `transport=` seam that `r
 
 | Piece | Where | Behaviour |
 |---|---|---|
-| Gateway observer | `gateway/tempera_gateway` | Reverse proxy. Records one event per request with `run_id`, `seq`, `actor`, `source: gateway`, `attributes.action_id` (when the request carries `X-Tempera-Action-Id`), method, path, status, response size. Needs `X-Tempera-Gateway-Control` on every request. No manifest, no response hash. |
+| Gateway observer | `apps/gateway/observer/tempera_gateway` | Reverse proxy. Records one event per request with `run_id`, `seq`, `actor`, `source: gateway`, `attributes.action_id` (when the request carries `X-Tempera-Action-Id`), method, path, status, response size. Needs `X-Tempera-Gateway-Control` on every request. No manifest, no response hash. |
 | Agent transport | `RequestsHttpTransport` (`action_boundary.py`) | Sends `action.headers` only. No action id, no Gateway control header. |
 | Agent run id | `runner.py` | `uuid4().hex`, unknown before the run starts. |
 | Verifier input | `verification/reader.py` `GatewayEvidenceReader` | Trusts Gateway evidence only with a manifest next to `events.jsonl`: `run_id` equal to the agent run dir name, `files[events.jsonl]` with `sha256` and `bytes`, `independent: true`, `source` not `local-agent-transport`, `access.read: true`; each event needs `independent: true`, an `observed_by` that is not agent/worker, and a matching `action_id` (or response hash). |

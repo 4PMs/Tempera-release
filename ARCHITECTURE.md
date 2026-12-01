@@ -9,10 +9,10 @@ paths are in [component-map.md](docs/architecture/component-map.md); the run pat
 
 | Process | Source | Responsibility |
 |---|---|---|
-| Console | `console/backend` (+ built UI in `console/frontend`, `apps/console/web`) | Run lifecycle, RoE/approval, persistence, reports. Launches the Agent locally and reads its results |
+| Console | `apps/console/backend` (+ built UI in `apps/console/frontend`, `apps/console/web`) | Run lifecycle, RoE/approval, persistence, reports. Launches the Agent locally and reads its results |
 | Agent | `packages/tempera-agent/src/tempera` | Planner (LLM), deterministic coordinator, ActionBoundary, evidence, verification |
 | Gateway | `gateway/` | Observer, evidence sealing |
-| Gateway Controller | `gateway_controller/` | Independent session and evidence store. Console only reads sealed evidence |
+| Gateway Controller | `apps/gateway/controller/` | Independent session and evidence store. Console only reads sealed evidence |
 
 All four ship in one Docker image (`deployment/docker/Dockerfile`) and run as two Compose services
 (console, gateway-controller). Execution and evidence authority stay split between the Agent and the Controller.

@@ -6,14 +6,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "gateway"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "apps" / "gateway" / "observer"))
 
 from tempera.db.tasks import TaskStore  # noqa: E402
 from tempera.verification.post_run import PostRunError, RESULT_FILE, SOURCE_FILE, verify_run_with_gateway  # noqa: E402
 import importlib.util  # noqa: E402
 
 # seal.py needs only the standard library; load it by path so the Gateway's web dependencies are not required here.
-_spec = importlib.util.spec_from_file_location("tempera_gateway_seal", Path(__file__).resolve().parents[1] / "gateway" / "tempera_gateway" / "seal.py")
+_spec = importlib.util.spec_from_file_location("tempera_gateway_seal", Path(__file__).resolve().parents[1] / "apps" / "gateway" / "observer" / "tempera_gateway" / "seal.py")
 _seal = importlib.util.module_from_spec(_spec)
 sys.modules["tempera_gateway_seal"] = _seal
 _spec.loader.exec_module(_seal)

@@ -8,6 +8,28 @@ This document records the current implementation paths before moving source
 files. It is intentionally based on imports, Docker COPY instructions, and
 runtime calls; directory names alone are not treated as ownership evidence.
 
+## Applied layout (apps/ restructure)
+
+The Console and Gateway now live under `apps/`. Import namespaces are unchanged except where noted.
+
+| Before | After | Import / run change |
+| --- | --- | --- |
+| `console/**` | `apps/console/{backend,frontend,contracts,scenarios,...}` | none: `console.*` resolves with `apps/` on `PYTHONPATH` |
+| `gateway/tempera_gateway`, `gateway/observer_plugins` | `apps/gateway/observer/` | none: `tempera_gateway`, `observer_plugins` resolve with `apps/gateway/observer` on `PYTHONPATH` |
+| `gateway/service.py`, `defense_history.py`, `defense_worker.py` (package `gateway`) | `apps/gateway/observer/tempera_gateway/` | `gateway.service` -> `tempera_gateway.service`; worker runs as `-m tempera_gateway.defense_worker` |
+| `gateway_controller/**` | `apps/gateway/controller/` | `gateway_controller.tempera_gateway_controller.main` -> `tempera_gateway_controller.main` |
+| `deployment/tempera-gateway-controller/config` | `deployment/config` | Compose/Dockerfile/yaml paths updated |
+
+Image `PYTHONPATH`: `/opt/tempera/apps:/opt/tempera/apps/gateway/observer:/opt/tempera/apps/gateway/controller:/opt/tempera/packages/tempera-agent/src`.
+Tests get the same roots from `tests/conftest.py`.
+
+Root `attacker/`, `gateway/`, `agent-runs/` and `input/` remain only as runtime data folders (Compose bind-mount defaults and the Windows installer's
+`PrepareExports`); they hold no source and stay ignored. `attacker/tempera_recon` is not moved yet (see below).
+
+Not done: `packages/tempera-recon` (the Console runs it from the `/input/agent` export mount, so moving it changes the mount contract),
+per-app Dockerfiles (Console and Gateway Controller share one image/tar in the installer), `apps/gateway/storage`
+(no separate storage code exists), and `apps/console/web` (untracked-by-Console stray chunks, excluded from the image).
+
 ## Current implementation map
 
 | Current path | Actual responsibility | Runtime evidence | Target location | Compatibility rule |

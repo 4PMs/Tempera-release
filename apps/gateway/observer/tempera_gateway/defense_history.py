@@ -72,13 +72,14 @@ def execute(exports, run_id, body):
 
     status, detail, code, result = "failed", "Offline Agent process failed", None, None
     try:
-        root = Path(__file__).resolve().parents[1]
-        source = root / "packages/tempera-agent/src"
-        env = {"PYTHONPATH": str(source if source.is_dir() else root), "PYTHONUTF8": "1"}
+        observer_root = Path(__file__).resolve().parents[1]
+        source = Path(__file__).resolve().parents[4] / "packages/tempera-agent/src"
+        paths = [observer_root] + ([source] if source.is_dir() else [])
+        env = {"PYTHONPATH": os.pathsep.join(map(str, paths)), "PYTHONUTF8": "1"}
         if os.name == "nt":
             env["SystemRoot"] = os.environ["SystemRoot"]
-        child = subprocess.run([sys.executable, "-B", "-m", "gateway.defense_worker"],
-                               cwd=root, env=env, input=json.dumps(inputs).encode(),
+        child = subprocess.run([sys.executable, "-B", "-m", "tempera_gateway.defense_worker"],
+                               cwd=observer_root, env=env, input=json.dumps(inputs).encode(),
                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                timeout=30, check=False)
         code = child.returncode

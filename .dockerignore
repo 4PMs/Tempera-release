@@ -1,6 +1,9 @@
 **
-!console/
-!console/**
+!apps/
+!apps/console/
+!apps/console/**
+!apps/gateway/
+!apps/gateway/**
 !packages/
 !packages/tempera-agent/
 !packages/tempera-agent/**
@@ -8,10 +11,8 @@
 **/__pycache__/
 **/*.pyc
 
-!gateway/
-!gateway/**
-!gateway_controller/
-!gateway_controller/**
 !deployment/
-!deployment/tempera-gateway-controller/
-!deployment/tempera-gateway-controller/**
+!deployment/config/
+!deployment/config/**
+# Unreferenced stray chunks; Console serves apps/console/frontend.
+apps/console/web/

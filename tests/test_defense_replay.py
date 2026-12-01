@@ -9,7 +9,7 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 
 from console.contracts.defense_replay import ReplayInput
-from gateway import defense_history as history
+from tempera_gateway import defense_history as history
 
 
 class OfflineReplayTest(unittest.TestCase):

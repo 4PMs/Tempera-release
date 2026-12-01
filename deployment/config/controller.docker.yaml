@@ -4,7 +4,7 @@ evidence_root: /gateway-evidence
 max_active_sessions: 1
 observer:
   command: [python, -m, gateway.tempera_gateway.runner, serve]
-  config_path: /opt/tempera/deployment/tempera-gateway-controller/config/gateway.docker.yaml
+  config_path: /opt/tempera/deployment/config/gateway.docker.yaml
   public_gateway_url: http://127.0.0.1:8080
 dumpcap:
   executable: /bin/false

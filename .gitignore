@@ -9,28 +9,9 @@ __pycache__/
 !/attacker/.keep
 !/attacker/tempera_recon/
 /gateway/*
-!/gateway/.keep
 # Ignore private records in older checkouts during migration.
 /input/
 
-!gateway/__init__.py
-!gateway/service.py
-!gateway/defense_history.py
-!gateway/defense_worker.py
-!/gateway/README.md
-!/gateway/deploy/
-!/gateway/deploy/**
-!/gateway/tempera_gateway/
-!/gateway/tempera_gateway/**
-!/gateway/observer_plugins/
-!/gateway/observer_plugins/**
-!/gateway/config/
-!/gateway/config/**
-!/gateway/docs/
-!/gateway/docs/**
-!/gateway/pyproject.toml
-/gateway/**/__pycache__/
-/gateway_controller/**/__pycache__/
 **/*.pyc
 
 # Residue of the pre-src-layout Agent location (venv, .env, egg-info); source lives in packages/tempera-agent.

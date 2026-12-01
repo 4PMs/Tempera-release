@@ -12,8 +12,8 @@ touched). The proposed hook is at the end.
 | Start observer session, get gateway URL + control token | Gateway Controller (separate service) | `GatewayControllerClient.start` |
 | Agent sends its requests through the Gateway with action-id + control headers | Agent | `agent/gateway_link.py` |
 | Finalize the session | Gateway Controller | `GatewayControllerClient.finalize` |
-| Seal (manifest, hashes, independence statement) | Gateway side code, run by the Console | `gateway/tempera_gateway/seal.py` |
-| Closure policy, idempotence, exact states, integrity check | this change | `console/backend/runs/gateway_closure.py` |
+| Seal (manifest, hashes, independence statement) | Gateway side code, run by the Console | `apps/gateway/observer/tempera_gateway/seal.py` |
+| Closure policy, idempotence, exact states, integrity check | this change | `apps/console/backend/runs/gateway_closure.py` |
 | Re-verify the same Run against the sealed export | Agent post-run step | `verification/post_run.py` |
 | Show it | Console | `/api/runs/{id}/finding-verification` (`post_run`, `closure`) and the report |
 

@@ -1,11 +1,11 @@
 # Execution flow
 
-Traced from `console/backend/runs/local_orchestrator.py` and `agent/runner.py`. Only steps present in
+Traced from `apps/console/backend/runs/local_orchestrator.py` and `agent/runner.py`. Only steps present in
 code are drawn; unconnected parts are marked.
 
 ```mermaid
 flowchart TD
-    UI[Console UI / API] --> LO[LocalOrchestrator.start<br/>console/backend/runs/local_orchestrator.py]
+    UI[Console UI / API] --> LO[LocalOrchestrator.start<br/>apps/console/backend/runs/local_orchestrator.py]
     LO -->|ensure session| GCC[GatewayControllerClient<br/>separate process]
     LO -->|launch| RUN[tempera.agent.runner<br/>run task]
     RUN --> TS[(TaskStore SQLite<br/>goals, intents, edges, actions, evidence)]
@@ -61,5 +61,5 @@ token budget, provider failure, policy block, `safety_step_limit` (ceiling 1000)
 `stalled` (Planner failed with no new observation).
 
 Two parallel launch paths exist: the local subprocess path above, and a remote Coordinator mode
-(`console/backend/runs/coordinator_client.py`), selected by `TEMPERA_EXECUTION_MODE`. Only the local path
+(`apps/console/backend/runs/coordinator_client.py`), selected by `TEMPERA_EXECUTION_MODE`. Only the local path
 was traced.

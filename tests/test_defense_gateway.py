@@ -33,7 +33,7 @@ class ReplayGatewayIntegration(unittest.TestCase):
         uds = str(self.path / "gateway.sock")
         child = subprocess.Popen([
             sys.executable, "-B", "-c",
-            "import sys, uvicorn; from pathlib import Path; from gateway import service; "
+            "import sys, uvicorn; from pathlib import Path; from tempera_gateway import service; "
             "service.EXPORTS = Path(sys.argv[1]); "
             "uvicorn.run(service.app, uds=sys.argv[2], log_level='warning')",
             str(exports), uds,

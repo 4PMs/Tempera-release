@@ -1,6 +1,6 @@
 # Tempera Console
 
-Windows에서 Docker로 실행하는 Tempera Console 배포판입니다. 콘솔 코드는 [console](console/)에 모여 있으며, FastAPI 진입점은 [app.py](console/backend/app.py)입니다.
+Windows에서 Docker로 실행하는 Tempera Console 배포판입니다. 콘솔 코드는 [console](apps/console/)에 모여 있으며, FastAPI 진입점은 [app.py](apps/console/backend/app.py)입니다.
 
 ## 실행 흐름과 코드 위치
 
@@ -10,10 +10,10 @@ Console은 실행 시 같은 Run ID로 Gateway 세션을 만들고, Action ID를
 
 | 디렉터리 | 내용 |
 | --- | --- |
-| `console/backend/` | FastAPI 앱, 환경 저장소, 실행 이력, 증적 분석, RoE 평가, 보고서 생성 |
-| `console/frontend/` | 제품이 브라우저에 제공하는 빌드된 웹 UI. 파일별 체크섬은 `console/frontend.sha256`에 기록 |
-| `console/contracts/` | API와 백엔드가 공유하는 Pydantic 요청·응답 모델 |
-| `console/scenarios/` | 콘솔의 시나리오 목록을 채우는 웹 시나리오 카탈로그 |
+| `apps/console/backend/` | FastAPI 앱, 환경 저장소, 실행 이력, 증적 분석, RoE 평가, 보고서 생성 |
+| `apps/console/frontend/` | 제품이 브라우저에 제공하는 빌드된 웹 UI. 파일별 체크섬은 `apps/console/frontend.sha256`에 기록 |
+| `apps/console/contracts/` | API와 백엔드가 공유하는 Pydantic 요청·응답 모델 |
+| `apps/console/scenarios/` | 콘솔의 시나리오 목록을 채우는 웹 시나리오 카탈로그 |
 | `packages/tempera-agent/` | `tempera` Agent 라이브러리와 CLI/Defense 패키지. `src` 레이아웃을 사용하고 기존 `tempera` import namespace를 유지 |
 | `attacker/` | 현재 남아 있는 `tempera_recon/` 소스와 호환용/개발용 경로. Agent core 소스의 새 위치는 `packages/tempera-agent/` |
 | `gateway/` | Gateway가 내보낸 관찰 기록과 무결성 확인용 manifest를 가져오는 위치 |
@@ -40,7 +40,7 @@ docker compose build console
 
 ### 모델 선택
 
-독립 실행 콘솔의 모델 선택창은 배포 시 확인한 Relay 모델 목록(`console/model-catalog.json`)과 로컬 Provider 설정을 표시합니다. 실시간 목록을 사용하려면 `TEMPERA_MODEL_CATALOG_BASE_URL`에 컨테이너에서 접근할 수 있는 콘솔 또는 Coordinator의 기본 주소를 설정하고 컨테이너를 다시 시작하세요. 목록 조회는 `GET /api/meta/models`를 사용합니다.
+독립 실행 콘솔의 모델 선택창은 배포 시 확인한 Relay 모델 목록(`apps/console/model-catalog.json`)과 로컬 Provider 설정을 표시합니다. 실시간 목록을 사용하려면 `TEMPERA_MODEL_CATALOG_BASE_URL`에 컨테이너에서 접근할 수 있는 콘솔 또는 Coordinator의 기본 주소를 설정하고 컨테이너를 다시 시작하세요. 목록 조회는 `GET /api/meta/models`를 사용합니다.
 
 
 
@@ -49,7 +49,7 @@ docker compose build console
 프로젝트 루트에서 실행합니다.
 
 ```powershell
-python -m pip install -r console/requirements.txt
+python -m pip install -r apps/console/requirements.txt
 python -m unittest discover -s tests -v
 ```
 

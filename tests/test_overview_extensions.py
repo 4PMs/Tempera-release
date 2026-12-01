@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-EXTENSIONS = Path(__file__).resolve().parents[1] / "console" / "frontend" / "extensions"
+EXTENSIONS = Path(__file__).resolve().parents[1] / "apps" / "console" / "frontend" / "extensions"
 NODE = shutil.which("node")
 
 # Loads an extension the way a browser would (plain script) with just enough stubs for its top level to run.

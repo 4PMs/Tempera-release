@@ -63,7 +63,7 @@ def _sha256(path: Path) -> str:
 
 def _seal_module(gateway_dir: Path | None = None):
     """seal.py loaded by path: it needs only the standard library, not the Gateway's web dependencies."""
-    candidates = [Path(__file__).resolve().parents[3] / "gateway" / "tempera_gateway" / "seal.py"]
+    candidates = [Path(__file__).resolve().parents[3] / "gateway" / "observer" / "tempera_gateway" / "seal.py"]
     if gateway_dir is not None:
         candidates.insert(0, Path(gateway_dir) / "tempera_gateway" / "seal.py")
     for path in candidates:

@@ -14,7 +14,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-GATEWAY_DIR = Path(__file__).resolve().parents[1] / "gateway"
+GATEWAY_DIR = Path(__file__).resolve().parents[1] / "apps" / "gateway" / "observer"
 HAS_FLASK = importlib.util.find_spec("flask") is not None and importlib.util.find_spec("yaml") is not None
 
 

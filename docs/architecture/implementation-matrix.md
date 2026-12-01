@@ -1,7 +1,7 @@
 # Implementation matrix
 
 Audit of the Tempera orchestrator design against the code at `98e93ef` (working tree
-with one other session's uncommitted edit to `console/backend/runs/local_orchestrator.py`).
+with one other session's uncommitted edit to `apps/console/backend/runs/local_orchestrator.py`).
 
 Judgement rule: a class or file existing is not "implemented". A row is **구현 완료** only when
 the code is called on the real run path and a test exercises it. Paths below are relative to
@@ -16,7 +16,7 @@ Docker images or call a real model, so `docker` and `model` are "not verified he
 
 | # | Design item | Verdict | Where (file : symbol) | Called by → calls | Input → output | State | Tests | In a real run? |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Goal coverage ledger and approval-condition link | **부분 구현** | `storage/task_store.py` : `bootstrap`, `mark_goal_met`, `_goals_proved`; goals are `nodes(kind='goal')` | `agent/runner.py` → `TaskStore.bootstrap`; Planner returns `proofs=(goal_id, evidence_id)` → `apply_plan` | goal strings → open/met goals with the proving evidence id | SQLite `nodes`/`edges` in the run's task DB | `test_intent_orchestration`, `test_planner_intent_contracts` | Yes. **No `objective_id` exists in the Agent code**, and there is no per-objective ledger of what coverage is still missing. A goal is a text row that is open or met. The approval conditions live in `console/backend/roe/*`, not in the ledger. |
+| 1 | Goal coverage ledger and approval-condition link | **부분 구현** | `storage/task_store.py` : `bootstrap`, `mark_goal_met`, `_goals_proved`; goals are `nodes(kind='goal')` | `agent/runner.py` → `TaskStore.bootstrap`; Planner returns `proofs=(goal_id, evidence_id)` → `apply_plan` | goal strings → open/met goals with the proving evidence id | SQLite `nodes`/`edges` in the run's task DB | `test_intent_orchestration`, `test_planner_intent_contracts` | Yes. **No `objective_id` exists in the Agent code**, and there is no per-objective ledger of what coverage is still missing. A goal is a text row that is open or met. The approval conditions live in `apps/console/backend/roe/*`, not in the ledger. |
 | 2 | Task Admission / registrability check | **부분 구현** | `storage/task_store.py` : `_contract_payload`, `apply_plan`, `add_intent`; `intents/tracker.py` : `IntentTracker`; `agent/planner.py` : lines ~784-800 | Coordinator `apply_plan` → rejects with `ValueError` | planner intent request → stored node or rejection | `intent_contracts` table | `test_planner_intent_contracts`, `test_intent_orchestration` | Yes. Checks: shape, duplicate `intent_id`, unknown dependency, cycle, scope (out-of-scope action is a task failure). `TaskStore.admit` is **task-level** queue admission at bootstrap, not intent admission. No cost, risk or "is this already covered" check at admission. |
 | 3 | Dependency-based automatic parallel scheduler | **부분 구현** | `orchestration/coordinator.py` : `TaskCoordinator._run_pool`; `storage/task_store.py` : `claim_next` | `agent/runner.py` → `TaskCoordinator.run(worker_count=N)` | open intents → claimed intent per slot | `nodes.state/owner/priority`, `edges(depends_on)` | `test_parallel_and_termination`, `test_intent_orchestration` | Yes. `claim_next` orders by `priority DESC, id ASC`, skips intents whose `depends_on` is not done, and each slot claims atomically. **Priority is an integer the Planner LLM writes**; code does not compute it from goals, evidence, cost or risk. **`resource_constraints` is stored and shown but never enforced**, so two intents on the same shared resource can run together. |
 | 4 | Result and independent verification applied | **구현 완료** (intent) / **부분 구현** (finding) | `intents/completion.py` : `judge_completion`; `orchestration/coordinator.py` : `settle`; `agent/runner.py` : `completion_verified` | Coordinator `settle` → verifier → `apply_worker_result(state='blocked', reason=…)` | worker result + stored observations → complete / refused with reason | `status_reason`, observation records | `test_intent_completion`, `test_intent_completion_in_a_run` | Intent completion: a Worker's "done" is demoted to `blocked` unless stored observations meet the intent's contract; the refusal reason reaches the next planning round. Finding verification: only `RuleBasedVerifier` in **shadow** mode is wired. `verification.mode=enforced` raises `requires the VerificationAgent to be connected`. |
@@ -68,16 +68,16 @@ Coordinator mode) that was not audited.
 | Scope-aware RoE | `scope/*`, `runtime/policy_gate.py` | yes, via ActionBoundary | yes | not verified here | not verified here |
 | Impact-aware RoE | `runtime/config.py : resolve_impact_policy`, `policy/` | yes | `test_impact_policy_contract`, `test_impact_experiment` | — | — |
 | ActionBoundary | `agent/action_boundary.py` | yes (runner, worker_dispatch) | yes | — | — |
-| HITL / AITL | `hitl/*`, `agent/aitl.py`, `console/backend/runs/aitl_review.py` | yes | partial | — | — |
+| HITL / AITL | `hitl/*`, `agent/aitl.py`, `apps/console/backend/runs/aitl_review.py` | yes | partial | — | — |
 | Safe Proof | `verification/safe_proof.py` | yes; record reaches worker observations | `test_safe_proof`, `test_safe_proof_in_a_run` | — | — |
 | Response Filter | `roe_rs/response_filter.py` | yes | `test_response_filter_safety`, `test_filter_failure_model_boundary` | — | — |
 | Token Budget | `agent/run_usage.py`, `BudgetedProvider` in runner | yes (`token_budget_exhausted`) | `test_run_usage*` | — | — |
 | Worker context isolation | `WorkerContext`; `tools/registry.py` capabilities | yes | `test_worker_capability` | — | — |
 | EvidenceStore | `evidence/store.py`, `evidence_store.py` | yes | yes | — | — |
-| Independent Gateway | `gateway/`, `gateway_controller/`, `console/backend/runs/gateway_closure.py` | yes (Console finalizes and seals) | `test_gateway_*` | not verified here | — |
+| Independent Gateway | `gateway/`, `apps/gateway/controller/`, `apps/console/backend/runs/gateway_closure.py` | yes (Console finalizes and seals) | `test_gateway_*` | not verified here | — |
 | Intent completion verification | `intents/completion.py` | yes | yes | — | — |
 | Finding verification (shadow) | `verification/verifier.py` | yes, shadow only | `test_verification_mode`, `test_rule_based_verifier` | — | — |
-| Console and reports | `console/backend/**` | yes | `test_orchestration_view`, `test_native_*` | not verified here | — |
+| Console and reports | `apps/console/backend/**` | yes | `test_orchestration_view`, `test_native_*` | not verified here | — |
 
 Identifier correlation: `task_id`, `intent_id`, owner (`worker-1#N`), `action_key`, `evidence_id`, finding id
 exist in the store. `run_id` is added by Console and `run_identity`. **`objective_id` and a stable

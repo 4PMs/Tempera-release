@@ -113,7 +113,7 @@ class GatewayControllerClient:
 
     def seal_into(self, run_id: str, destination: Path) -> dict[str, Any]:
         """Seal the read-only Controller evidence into the Console Run archive."""
-        from gateway.tempera_gateway.seal import seal_export
+        from tempera_gateway.seal import seal_export
 
         source = self.evidence_root / run_id
         if not source.is_dir():

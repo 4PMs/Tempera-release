@@ -3,7 +3,8 @@
 저장소 루트에서 프로젝트 가상환경을 사용한다. 이 설정은 Windows 호스트의 Wireshark 4.6과 Npcap 루프백 인터페이스를 사용한다.
 
 ```powershell
-.\.venv\Scripts\python.exe -m gateway_controller.tempera_gateway_controller.main --config deployment/tempera-gateway-controller/config/controller.windows.yaml
+$env:PYTHONPATH = 'apps/gateway/controller;apps;packages/tempera-agent/src'
+.\.venv\Scripts\python.exe -m tempera_gateway_controller.main --config deployment/config/controller.windows.yaml
 ```
 
 Controller는 `127.0.0.1:18080`에서 실행된다. 기본 캡처 범위는 Windows 호스트의 `127.0.0.1:3000` TCP 트래픽이다. 로컬 서비스가 다른 포트를 사용하면 시작 전에 설정의 `dumpcap.bpf`를 해당 포트로 변경한다. 이 필터는 같은 포트의 다른 연결도 포함한다.
