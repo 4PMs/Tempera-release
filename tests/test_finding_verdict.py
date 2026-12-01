@@ -1,0 +1,149 @@
+import unittest
+
+from tempera.evidence.finding_recorder import PreparedFinding
+from tempera.verification import (
+    FindingVerdict,
+    Impact,
+    Verdict,
+    VerificationLevel,
+    Verifier,
+)
+
+DIGEST_A = "a" * 64
+DIGEST_B = "b" * 64
+
+
+def prepared(**overrides) -> PreparedFinding:
+    base = dict(
+        source_intent_id=1,
+        fact_ids=(10,),
+        name="Exposed metrics endpoint",
+        severity="medium",
+        summary="/metrics is readable without auth",
+        evidence=((DIGEST_A, "proof"),),
+        endpoint_key="endpoint:http://target/metrics",
+        cwe_id="CWE-200",
+    )
+    base.update(overrides)
+    return PreparedFinding(**base)
+
+
+def verdict(**overrides) -> FindingVerdict:
+    base = dict(
+        source_intent_id=1,
+        endpoint_key="endpoint:http://target/metrics",
+        verdict="verified",
+        verification_level="traffic_backed",
+        impact="limited",
+        evidence_refs=(DIGEST_A,),
+    )
+    base.update(overrides)
+    return FindingVerdict(**base)
+
+
+class FindingVerdictContract(unittest.TestCase):
+    def test_verified_requires_evidence(self):
+        with self.assertRaises(ValueError):
+            verdict(evidence_refs=())
+
+    def test_verified_requires_a_verification_level(self):
+        with self.assertRaises(ValueError):
+            verdict(verification_level="none")
+
+    def test_rejected_and_inconclusive_require_reasons(self):
+        for value in ("rejected", "inconclusive"):
+            with self.subTest(value):
+                with self.assertRaises(ValueError):
+                    verdict(verdict=value, verification_level="none",
+                            impact="none", evidence_refs=())
+                ok = verdict(verdict=value, verification_level="none",
+                             impact="none", evidence_refs=(), reasons=("why",))
+                self.assertFalse(ok.is_confirmed)
+
+    def test_only_verified_can_confirm_impact(self):
+        with self.assertRaises(ValueError):
+            verdict(verdict="inconclusive", impact="confirmed",
+                    reasons=("unclear",))
+
+    def test_evidence_refs_must_be_unique_sha256(self):
+        with self.assertRaises(ValueError):
+            verdict(evidence_refs=("not-a-digest",))
+        with self.assertRaises(ValueError):
+            verdict(evidence_refs=(DIGEST_A, DIGEST_A))
+
+    def test_requires_endpoint_key(self):
+        with self.assertRaises(ValueError):
+            verdict(endpoint_key="")
+
+    def test_strings_are_coerced_and_unknown_values_rejected(self):
+        item = verdict()
+        self.assertIs(item.verdict, Verdict.VERIFIED)
+        self.assertIs(item.verification_level, VerificationLevel.TRAFFIC_BACKED)
+        self.assertIs(item.impact, Impact.LIMITED)
+        with self.assertRaises(ValueError):
+            verdict(verdict="maybe")
+
+    def test_only_verified_is_confirmed(self):
+        self.assertTrue(verdict().is_confirmed)
+
+    def test_verdict_is_immutable(self):
+        with self.assertRaises(Exception):
+            verdict().verdict = Verdict.REJECTED
+
+    def test_to_dict_is_json_ready_and_keeps_evidence_ids(self):
+        data = verdict(finding_id=7, evidence_refs=(DIGEST_A, DIGEST_B)).to_dict()
+        self.assertEqual(data["verdict"], "verified")
+        self.assertEqual(data["evidence_refs"], [DIGEST_A, DIGEST_B])
+        self.assertEqual(data["finding_id"], 7)
+
+
+class FakeVerifier:
+    """Stand-in for the orchestration side to integrate against."""
+
+    def verify(self, finding: PreparedFinding) -> FindingVerdict:
+        return FindingVerdict(
+            source_intent_id=finding.source_intent_id,
+            endpoint_key=finding.endpoint_key,
+            cwe_id=finding.cwe_id,
+            verdict="verified",
+            verification_level="traffic_backed",
+            impact="limited",
+            evidence_refs=tuple(digest for digest, _ in finding.evidence),
+        )
+
+
+class VerifierProtocol(unittest.TestCase):
+    def test_fake_satisfies_protocol_and_keeps_evidence_ids(self):
+        verifier = FakeVerifier()
+        self.assertIsInstance(verifier, Verifier)
+        result = verifier.verify(prepared())
+        self.assertEqual(result.evidence_refs, (DIGEST_A,))
+        self.assertEqual(result.source_intent_id, 1)
+
+
+class DeterministicVerifierCases(unittest.TestCase):
+    """Skeleton for the rule-based verifier (next step). Unskip as it lands."""
+
+    @unittest.skip("rule-based verifier not implemented yet")
+    def test_clear_evidence_is_verified(self):
+        ...
+
+    @unittest.skip("rule-based verifier not implemented yet")
+    def test_missing_or_unreadable_evidence_is_inconclusive(self):
+        ...
+
+    @unittest.skip("rule-based verifier not implemented yet")
+    def test_normal_behavior_is_rejected_as_false_positive(self):
+        ...
+
+    @unittest.skip("rule-based verifier not implemented yet")
+    def test_verifier_never_writes_to_evidence_store(self):
+        ...
+
+    @unittest.skip("rule-based verifier not implemented yet")
+    def test_evidence_ids_survive_into_report(self):
+        ...
+
+
+if __name__ == "__main__":
+    unittest.main()
