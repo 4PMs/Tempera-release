@@ -5,6 +5,7 @@ Each row is an image built from a **clean `git worktree` of the named commit** (
 
 | Source commit | Image tag | Image id (digest of the local image config) | E2E result |
 |---|---|---|---|
+| `65b503c` | `tempera-console:release-65b503c` | `sha256:6a35631ec6e58ff799da7a013f37b2ab6a3343d71a519b07ab9b1384eb922435` | Console and Gateway Controller both healthy; Run completed on the first attempt, 5 intents, 2 Workers overlapping in the target's own log, 5 verification judgements (1 refused); scan of the image found no `.env`/key files and not the operator's real secret value |
 | `935e0b1` | `tempera-console:release-935e0b1` | `sha256:0e5233a207e357f7ef4e5c57916eaea0cb59a4cbfd850dae31a4776d9fb76f4e` | 1st attempt: Run failed at the planner call (`ConnectionError`, mock service unreachable from the container); 2nd attempt: completed, 5 intents, 2 Workers overlapping in the target's own log, 5 verification judgements (1 refused), independent Gateway evidence sealed |
 | `874ea8d` | (removed) | `sha256:6c358c50c2cf…` | **Failed**: every Run returned HTTP 500 because the Gateway observer could not start (config named `gateway.tempera_gateway.*`). Fixed in `17cc61c` |
 
