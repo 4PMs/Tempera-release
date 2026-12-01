@@ -4,6 +4,9 @@
 !attacker/
 !attacker/tempera_agent/
 !attacker/tempera_agent/**
+!packages/
+!packages/tempera-agent/
+!packages/tempera-agent/**
 !RELEASE
 **/__pycache__/
 **/*.pyc
