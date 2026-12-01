@@ -157,7 +157,6 @@ class TaskCoordinator:
         self.budget_gate = budget_gate
         self.schedule_weights = schedule_weights
         self.progress = ProgressTracker(stall_rounds)
-        self.verification_feedback: dict[int, dict] = {}
         self.followup_log: list[dict] = []
 
     def _settle_timeout(self, task_id: int, settle_by: float) -> str:
@@ -184,8 +183,8 @@ class TaskCoordinator:
     def _handle_refusal(self, task_id, state, intent, report) -> None:
         """A refused completion feeds back: the Strategy Agent sees why, and any extra verification the
         Verification Agent asked for goes through admission (never straight to the target)."""
-        self.verification_feedback[intent['id']] = {
-            'intent_id': intent.get('intent_id', intent['id']), **report.feedback()}
+        self.store.save_verification_feedback(
+            task_id, intent['id'], {'intent_id': intent.get('intent_id', intent['id']), **report.feedback()})
         entry = {'intent_id': intent.get('intent_id', intent['id']), 'requested': [r.to_dict() for r in report.request_more],
                  'admitted': [], 'rejected': None}
         if self.followup_admitter is not None and any(r.kind != 'replan' for r in report.request_more):
@@ -200,9 +199,7 @@ class TaskCoordinator:
         self.followup_log.append(entry)
 
     def _planning_state(self, task_id, stall=None) -> dict:
-        state = self.store.show(task_id)
-        blocked = {i['id'] for i in state['intents'] if i['state'] == 'blocked'}
-        state['verification_feedback'] = [v for k, v in self.verification_feedback.items() if k in blocked][-8:]
+        state = self.store.show(task_id)     # verification_feedback comes from the store, so it survives a restart
         if stall is not None:
             state['stall'] = stall
         return state

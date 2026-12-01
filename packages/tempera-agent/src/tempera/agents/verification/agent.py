@@ -11,6 +11,7 @@ default run makes no verification model call.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 from dataclasses import dataclass, field
 
@@ -84,7 +85,7 @@ class VerificationAgent:
 
     # ---- intent completion -------------------------------------------------------------------------------------
     def verify_intent(self, intent: dict, observations: list[dict], *, worker_done: bool,
-                      worker_produced_output: bool, stored_action: bool) -> VerificationReport:
+                      worker_produced_output: bool, stored_action: bool, semantic_cache=None) -> VerificationReport:
         judgement = judge_completion(intent, observations, worker_done=worker_done,
                                      worker_produced_output=worker_produced_output, stored_action=stored_action)
         own = [o for o in observations if o.get("intent_id") == intent.get("id")]
@@ -98,7 +99,7 @@ class VerificationAgent:
         semantic = None
         if judgement.unjudged_conditions:
             if self.semantic_conditions:
-                semantic = self._semantic(intent, own, judgement)
+                semantic = self._semantic(intent, own, judgement, semantic_cache)
                 if semantic["verdict"] == "satisfied":
                     limits.append("free-text conditions were judged by a model from stored observations")
                     return VerificationReport(intent.get("intent_id", intent.get("id")), "verified", "conditions_met",
@@ -132,7 +133,23 @@ class VerificationAgent:
         return VerificationReport(intent.get("intent_id", intent.get("id")), "refused", judgement.reason, refs,
                                   tuple(missing), tuple(limits), tuple(requests), judgement.to_dict())
 
-    def _semantic(self, intent, own, judgement) -> dict:
+    def _semantic(self, intent, own, judgement, cache=None) -> dict:
+        # The same conditions judged against the same stored observations are never sent to a model again.
+        basis = hashlib.sha256(json.dumps({
+            "conditions": list(judgement.unjudged_conditions),
+            "observations": sorted((o.get("observation_id"), o.get("evidence_sha256"), o.get("status_code"),
+                                    o.get("outcome")) for o in own),
+        }, default=str, sort_keys=True).encode()).hexdigest()
+        if cache is not None:
+            known = cache.get(basis)
+            if known is not None:
+                return {**known, "cached": True}
+        verdict = self._ask(intent, own, judgement)
+        if cache is not None and verdict["verdict"] != "uncertain":
+            cache.put(basis, verdict)       # an unavailable or uncertain judgement may be retried; a decided one may not
+        return verdict
+
+    def _ask(self, intent, own, judgement) -> dict:
         prompt = json.dumps({
             "intent_id": intent.get("intent_id", intent.get("id")),
             "conditions": list(judgement.unjudged_conditions),

@@ -99,6 +99,13 @@ CREATE TABLE IF NOT EXISTS scheduling_decisions (
     owner TEXT, score REAL NOT NULL, detail TEXT NOT NULL,
     decided_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+-- The Verification Agent's last report per intent: what the Strategy Agent is shown after a refusal, and the
+-- semantic verdict keyed by the observations it was based on, so the same evidence is never judged by a model twice.
+CREATE TABLE IF NOT EXISTS verification_reports (
+    node_id INTEGER PRIMARY KEY REFERENCES nodes(id),
+    basis TEXT, semantic TEXT, feedback TEXT,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS edges (
     source INTEGER NOT NULL REFERENCES nodes(id), relation TEXT NOT NULL,
     target INTEGER NOT NULL REFERENCES nodes(id), PRIMARY KEY(source, relation, target)
@@ -908,6 +915,29 @@ class TaskStore:
                            (task_id,))
             return changed
 
+    def save_verification_feedback(self, task_id, intent_node_id, feedback):
+        """Keep what a refusal told the Strategy Agent, so a pause, stop, resume or restart does not lose it."""
+        with self._connect() as db:
+            self._task(db, task_id)
+            db.execute('INSERT INTO verification_reports(node_id,feedback) VALUES(?,?) '
+                       'ON CONFLICT(node_id) DO UPDATE SET feedback=excluded.feedback, updated_at=CURRENT_TIMESTAMP',
+                       (intent_node_id, json.dumps(feedback, ensure_ascii=False)))
+
+    def get_semantic_verdict(self, task_id, intent_node_id, basis):
+        with self._connect(write=False) as db:
+            self._task(db, task_id)
+            row = db.execute('SELECT semantic FROM verification_reports WHERE node_id=? AND basis=? '
+                             'AND semantic IS NOT NULL', (intent_node_id, basis)).fetchone()
+            return json.loads(row[0]) if row else None
+
+    def put_semantic_verdict(self, task_id, intent_node_id, basis, semantic):
+        with self._connect() as db:
+            self._task(db, task_id)
+            db.execute('INSERT INTO verification_reports(node_id,basis,semantic) VALUES(?,?,?) '
+                       'ON CONFLICT(node_id) DO UPDATE SET basis=excluded.basis, semantic=excluded.semantic, '
+                       'updated_at=CURRENT_TIMESTAMP',
+                       (intent_node_id, basis, json.dumps(semantic, ensure_ascii=False)))
+
     def release_unknown_resources(self, task_id, *, resource=None, reason):
         """Operator decision: release leases held in doubt after a Worker ended with an action unfinished."""
         _text(reason)
@@ -1443,6 +1473,11 @@ class TaskStore:
                         (intent['id'],))]
             result['objectives'] = ledger.objective_rows(db, exp)
             result['resource_leases'] = ledger.lease_rows(db, task_id)
+            result['verification_feedback'] = [
+                {**json.loads(row['feedback'])} for row in db.execute(
+                    "SELECT r.feedback FROM verification_reports r JOIN nodes n ON n.id=r.node_id "
+                    "WHERE n.exploration_id=? AND n.state='blocked' AND r.feedback IS NOT NULL "
+                    "ORDER BY r.updated_at DESC, r.node_id DESC LIMIT 8", (exp,))][::-1]
             result['evidence_count'] = db.execute('SELECT COUNT(*) FROM evidence_objects').fetchone()[0]
             result['scheduling'] = [{**dict(row), 'detail': json.loads(row['detail'])} for row in db.execute(
                 'SELECT id,node_id,owner,score,detail,decided_at FROM scheduling_decisions '

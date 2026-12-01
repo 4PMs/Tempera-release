@@ -90,8 +90,22 @@ from tempera.tools.diagnostic_artifact import (
 )
 from tempera.tools.worker_dispatch import WorkerToolDispatcher
 from tempera.verification import GatewayEvidenceReader, RuleBasedVerifier, TaskEvidenceReader
+from tempera.verification.semantic import HybridVerifier, SemanticUsage
 
 _DATABASE = "tasks.sqlite3"
+
+
+class _SemanticCache:
+    """Semantic verification verdicts live in the run's TaskStore, keyed by the observations they were based on."""
+
+    def __init__(self, store, task_id: int, node_id: int):
+        self.store, self.task_id, self.node_id = store, task_id, node_id
+
+    def get(self, basis: str):
+        return self.store.get_semantic_verdict(self.task_id, self.node_id, basis)
+
+    def put(self, basis: str, verdict: dict) -> None:
+        self.store.put_semantic_verdict(self.task_id, self.node_id, basis, verdict)
 
 
 def _snapshot(items: list, lock) -> list:
@@ -474,6 +488,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
     worker_task_assets = assets.task_assets(task_id)
     shadow_results = []
     shadow_verifier = None
+    semantic_usage = SemanticUsage()
     verification_config = config.get("verification") or {}
     verification_agent = VerificationAgent(
         provider=metered("verification") if metered else None,
@@ -489,6 +504,11 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         else:
             reader = TaskEvidenceReader(evidence)
         shadow_verifier = RuleBasedVerifier(reader)
+        if verification_config.get("finding_semantic") is True and metered is not None:
+            # Semantic stage for findings the rules leave inconclusive. It runs only after the evidence gates
+            # (integrity, independent provenance, correlation) pass, can only add VERIFIED to a shadow record, and
+            # never changes a Finding's stored status: shadow results are reports, not decisions.
+            shadow_verifier = HybridVerifier(shadow_verifier, reader, metered("verification"), semantic_usage)
         verification_agent.finding_verifier = shadow_verifier
 
     def record_shadow(finding, verdict):
@@ -575,6 +595,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             intent, observations, worker_done=True,
             worker_produced_output=bool(worker_result.facts or worker_result.findings or worker_result.proofs),
             stored_action=stored_action,
+            semantic_cache=_SemanticCache(store, task_id, intent["id"]),
         )
         with worker_observation_lock:
             completion_judgements.append({**report.to_dict(), "run_id": run_dir.name,
@@ -783,7 +804,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             ),
             "precision": None,
             "recall": None,
-            "llm_calls": 0,
+            "llm_calls": semantic_usage.calls,
             "additional_target_requests": 0,
         }
         shadow_path = run_dir / "verification-shadow.json"
