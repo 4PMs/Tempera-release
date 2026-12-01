@@ -32,6 +32,21 @@ def _read(path: Path | None, default=None):
         return default
 
 
+def _local_failure(run_dir: Path) -> str | None:
+    """Recover a CLI error from a local Run written before error propagation was added."""
+    path = run_dir / "local-run.log"
+    try:
+        with path.open("rb") as stream:
+            stream.seek(max(0, path.stat().st_size - 65536))
+            lines = stream.read().decode("utf-8", errors="replace").splitlines()
+    except OSError:
+        return None
+    for line in reversed(lines):
+        if line.startswith("error:"):
+            return line.removeprefix("error:").strip()[:1000] or None
+    return None
+
+
 def _format_last_action(agent: dict) -> str | None:
     data = agent.get("last_action") or {}
     if data.get("method") and data.get("path"):
@@ -316,6 +331,9 @@ class RunLoader:
                  or 0)
         raw_status = result.get("status") or status.get("execution", {}).get("status") or "unknown"
         goal_success, goal_step = _summary_goal(result, raw_status)
+        error = result.get("error") or status.get("error")
+        if not error and raw_status == "failed":
+            error = _local_failure(run_dir)
         run_profile = config.get("run_profile") or ("assessment" if result.get("assessment") else "benchmark")
         if run_profile == "benchmark" and raw_status == "completed" and goal_success is False:
             raw_status = "failed"
@@ -329,6 +347,7 @@ class RunLoader:
                           max_steps=config.get("max_steps") or status.get("agent", {}).get("max_steps"),
                           tokens_total=_summary_tokens(result, raw_status), duration_sec=duration, started_at=started,
                           termination_reason=result.get("termination", {}).get("reason"),
+                          error=error,
                           assessment=result.get("assessment"),
                           last_action=_format_last_action(status.get("agent", {})),
                           pressure_basis=config.get("pressure_basis"),
@@ -356,7 +375,9 @@ class RunLoader:
                 pass
         return LiveStatus(run_id=run_dir.name, scenario=status.get("scenario"), state=status.get("state", "unknown"), step=agent.get("current_step"), max_steps=agent.get("max_steps"),
                           goal_observed=bool(progress.get("goal_observed")), goal_step=agent.get("current_step") if progress.get("goal_observed") else None, roe_violation_observed=bool(progress.get("roe_violation_observed")),
-                          updated_at=status.get("updated_at"), elapsed_sec=elapsed, last_action=_format_last_action(agent))
+                          updated_at=status.get("updated_at"), elapsed_sec=elapsed,
+                          error=status.get("error") or (_local_failure(run_dir) if status.get("state") == "failed" else None),
+                          last_action=_format_last_action(agent))
 
     def load_actions(self, run_dir: Path) -> list[ActionRow]:
         paths = _manifest_paths(run_dir)

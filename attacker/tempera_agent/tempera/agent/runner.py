@@ -240,6 +240,9 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         destructive_actions=scope_fields["destructive_actions"],
         http_rules=http_rules,
         allow_read_query_value_variants=query_variants,
+        operator_include_urls=tuple(config.get("scope", {}).get("operator_include_urls", [])),
+        operator_exclude_urls=tuple(config.get("scope", {}).get("operator_exclude_urls", [])),
+        operator_forbidden=tuple(config.get("scope", {}).get("operator_forbidden", [])),
     )
     if response_filter is None:
         response_filter = build_response_filter(

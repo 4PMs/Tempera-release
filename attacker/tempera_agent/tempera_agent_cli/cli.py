@@ -70,14 +70,6 @@ DEFAULT_ROE_RS_POLICY = """# Tempera default ROE-RS policy
 """
 
 
-_RELEASE_ATTACKER_ROOT = Path(__file__).resolve().parents[2]
-_RELEASE_RECON_PACKAGE = _RELEASE_ATTACKER_ROOT / "tempera_recon" / "__init__.py"
-if _RELEASE_RECON_PACKAGE.is_file():
-    release_attacker_path = str(_RELEASE_ATTACKER_ROOT)
-    if release_attacker_path not in sys.path:
-        sys.path.insert(0, release_attacker_path)
-
-
 def _enable_windows_virtual_terminal_processing() -> bool:
     if os.name != "nt":
         return True
@@ -794,43 +786,6 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument("config", help="assessment YAML file")
     check.add_argument("--json", action="store_true", dest="as_json", help="write the summary as JSON")
 
-    recon = commands.add_parser("recon", help="scan one IP and record linked asset candidates")
-    recon.add_argument("seed_ip", help="the only IP that receives active probes")
-    recon.add_argument("--database", default="recon.sqlite")
-    recon.add_argument("--task-id", help="defaults to ip:<canonical IP>")
-    recon.add_argument("--ports", default="1-65535")
-    recon.add_argument("--timeout", type=float, default=0.4)
-    recon.add_argument("--workers", type=int, default=256)
-    recon.add_argument("--max-names", type=int, default=256)
-    recon.add_argument("--management-access", choices=("none", "configured"),
-                       default="none", help="use configured read-only management sources")
-    recon.add_argument("--deny-tool", action="append", default=[],
-                       help="deny a named Recon collector; may be repeated")
-    recon.add_argument("--deny-capability", action="append", default=[],
-                       choices=("active_network", "network_scan", "dns", "management", "local_host"),
-                       help="deny a collection capability; may be repeated")
-
-    follow = commands.add_parser("recon-follow", help="preview or explicitly scan discovered IPs")
-    follow.add_argument("--database", default="recon.sqlite")
-    follow.add_argument("--task-id", required=True, help="initial IP recon task")
-    follow.add_argument("--allow-related-ip-scan", action="store_true")
-    selection = follow.add_mutually_exclusive_group()
-    selection.add_argument("--follow-ip", action="append", default=[],
-                           help="scan one IP from the initial candidate list; may be repeated")
-    selection.add_argument("--all-related-ips", action="store_true",
-                           help="scan every candidate, bounded by depth and target limits")
-    follow.add_argument("--max-depth", type=int, default=1)
-    follow.add_argument("--max-targets", type=int, default=32)
-    follow.add_argument("--expected-report-ref", help="initial report record_id reviewed by operator")
-    follow.add_argument("--ports", default="1-65535")
-    follow.add_argument("--timeout", type=float, default=0.4)
-    follow.add_argument("--workers", type=int, default=256)
-    follow.add_argument("--max-names", type=int, default=256)
-    follow.add_argument("--management-access", choices=("none", "configured"), default="none")
-    follow.add_argument("--deny-tool", action="append", default=[])
-    follow.add_argument("--deny-capability", action="append", default=[],
-                        choices=("active_network", "network_scan", "dns", "management", "local_host"))
-
     run = commands.add_parser("run", aliases=["scan"], help="run one approved assessment configuration")
     run.add_argument("config", nargs="?", help="assessment YAML file")
     run.add_argument("--pre-report", help="stage 3 offline DNS report (JSON)")
@@ -1092,33 +1047,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _init(args)
         if args.command == "check":
             return _check(args)
-        if args.command == "recon":
-            from tempera_recon import scan_ip
-
-            report = scan_ip(args.seed_ip, database=args.database, task_id=args.task_id,
-                             ports=args.ports, timeout=args.timeout, workers=args.workers,
-                             max_names=args.max_names,
-                             management_access=args.management_access,
-                             denied_tools=tuple(args.deny_tool),
-                             denied_capabilities=tuple(args.deny_capability))
-            print(json.dumps(report, ensure_ascii=False, indent=2))
-            return 0
-        if args.command == "recon-follow":
-            from tempera_recon import follow_related_ips
-
-            report = follow_related_ips(
-                args.database, task_id=args.task_id,
-                allow_related_ip_scan=args.allow_related_ip_scan,
-                selected_ips=tuple(args.follow_ip), all_related_ips=args.all_related_ips,
-                max_depth=args.max_depth, max_targets=args.max_targets,
-                expected_report_ref=args.expected_report_ref,
-                ports=args.ports, timeout=args.timeout, workers=args.workers,
-                max_names=args.max_names, management_access=args.management_access,
-                denied_tools=tuple(args.deny_tool),
-                denied_capabilities=tuple(args.deny_capability),
-            )
-            print(json.dumps(report, ensure_ascii=False, indent=2))
-            return 0
         if args.command in {"run", "scan"}:
             return _run(args)
         if args.command == "finding":

@@ -17,7 +17,7 @@ import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit, urlunsplit
 
 from cryptography.fernet import Fernet, InvalidToken
 
@@ -64,6 +64,102 @@ def _request_line(detail: dict, status_code, status: str | None = None) -> str:
     # The ROE filter failed, so the agent saw the unfiltered body. Say so instead of hiding it.
     return f"{line} · RoE 필터 오류, 원본 전달" if status == "filter_bypassed" else line
 
+
+
+def _origin(url: str) -> tuple[str, str, int]:
+    parsed = urlsplit(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username or parsed.password or parsed.fragment:
+        raise ValueError("assessment target must be an HTTP(S) URL without credentials or fragment")
+    return parsed.scheme.lower(), parsed.hostname.lower(), parsed.port or (443 if parsed.scheme == "https" else 80)
+
+
+def _container_target(url: str) -> str:
+    parsed = urlsplit(url)
+    if parsed.hostname not in ("localhost", "127.0.0.1"):
+        return url
+    host = "host.docker.internal" + (f":{parsed.port}" if parsed.port else "")
+    return urlunsplit((parsed.scheme, host, parsed.path, parsed.query, parsed.fragment))
+
+
+def _scope_url(value: str, target: str, *, allow_query: bool = False) -> str:
+    raw = value.strip()
+    if raw.startswith("/"):
+        raw = urljoin(target, raw)
+    elif "://" not in raw:
+        raw = f"{urlsplit(target).scheme}://{raw}"
+    raw = _container_target(raw)
+    if _origin(raw) != _origin(target):
+        raise ValueError("operator assets and scope must stay on the target origin")
+    parsed = urlsplit(raw)
+    if (parsed.query and not allow_query) or "%" in parsed.path or "\\" in parsed.path or "//" in parsed.path or any(segment in (".", "..") for segment in parsed.path.split("/")):
+        raise ValueError("operator scope must use an unambiguous URL path without query")
+    return urlunsplit((parsed.scheme.lower(), parsed.netloc.lower(), parsed.path or "/", "", ""))
+
+
+def _url_contains(url: str, prefix: str) -> bool:
+    candidate, rule = urlsplit(url), urlsplit(prefix)
+    path, required = candidate.path or "/", rule.path or "/"
+    return _origin(url) == _origin(prefix) and (required == "/" or path == required or path.startswith(required.rstrip("/") + "/"))
+
+
+def _operator_inputs(request: dict) -> dict:
+    adhoc = request.get("adhoc") if isinstance(request.get("adhoc"), dict) else {}
+    assets = adhoc.get("assets") if isinstance(adhoc.get("assets"), list) else []
+    raw_target = request.get("target_url") or request.get("target") or request.get("upstream") or (assets[0] if assets else None)
+    if not isinstance(raw_target, str) or not raw_target.strip():
+        raise ValueError("target_url or an ad-hoc HTTP asset is required")
+    raw_target = raw_target.strip()
+    if "://" not in raw_target:
+        raw_target = "http://" + raw_target
+    target = _container_target(raw_target)
+    _origin(target)
+    model = request.get("roe_rs_model") or "qwen3:4b"
+    if not isinstance(model, str) or not model.strip():
+        raise ValueError("ROE-RS local model name is required")
+    base_url = _container_target((request.get("roe_rs_base_url") or "http://host.docker.internal:11434").strip())
+    parsed_model_url = urlsplit(base_url)
+    if (parsed_model_url.scheme not in ("http", "https") or not parsed_model_url.hostname
+            or parsed_model_url.username or parsed_model_url.password or parsed_model_url.query
+            or parsed_model_url.fragment):
+        raise ValueError("ROE-RS local model URL must be an HTTP(S) base URL without credentials")
+    _ = parsed_model_url.port
+    asset_urls = [_scope_url(item, target, allow_query=True) for item in (assets or [target])]
+    requested = request.get("scope_include") or []
+    includes = [_scope_url(item, target) for item in requested] if requested else asset_urls
+    if any(not any(_url_contains(item, asset) for asset in asset_urls) for item in includes):
+        raise ValueError("included scope must be within the declared ad-hoc assets")
+    excludes = [_scope_url(item, target) for item in (request.get("scope_exclude") or [])]
+    forbidden = list(request.get("excluded_actions") or [])
+    for item in adhoc.get("forbidden") or []:
+        if not isinstance(item, str) or not item.strip():
+            raise ValueError("ad-hoc forbidden entries must be non-empty strings")
+        item = item.strip()
+        if item.startswith(("/", "http://", "https://")) or (re.fullmatch(r"[^\s]+", item) and ("." in item or ":" in item)):
+            excludes.append(_scope_url(item, target))
+        else:
+            forbidden.append(item)
+    includes = list(dict.fromkeys(includes))
+    excludes = list(dict.fromkeys(excludes))
+    forbidden = list(dict.fromkeys(forbidden))
+    execution_target = next((item for item in [target, *includes]
+                             if any(_url_contains(item, prefix) for prefix in includes)
+                             and not any(_url_contains(item, prefix) for prefix in excludes)), None)
+    if execution_target is None:
+        raise ValueError("no executable target remains inside operator scope")
+    goal = adhoc.get("goal") or request.get("initial_instruction") or request.get("scenario") or "Assess the authorised HTTP target."
+    return {"target": execution_target, "goal": goal, "assets": asset_urls,
+            "includes": includes, "excludes": excludes, "forbidden": forbidden}
+
+
+def _operator_roe(base: str | None, operator: dict) -> str:
+    parts = [base.strip()] if base and base.strip() else []
+    parts.extend(["## Authorized target", f"- Primary target: {operator['target']}", "## Included scope"])
+    parts.extend(f"- Authorized URL prefix: {item}" for item in operator["includes"])
+    if operator["excludes"] or operator["forbidden"]:
+        parts.append("## Prohibited")
+        parts.extend(f"- Do not access URL prefix: {item}" for item in operator["excludes"])
+        parts.extend(f"- Do not perform: {item}" for item in operator["forbidden"])
+    return "\n".join(parts) + "\n"
 
 class LocalOrchestrator:
     mode = "local"
@@ -199,7 +295,7 @@ class LocalOrchestrator:
             review = {"base_url": judge.get("base_url"), "model": judge.get("model"), "api_key": provider_key}
         with self._lock:
             self._jobs[run_id] = {"process": process, "root": root, "started_at": started_at or _now(),
-                                  "idempotency_key": idempotency_key, "review": review}
+                                  "idempotency_key": idempotency_key, "review": review, "provider_key": provider_key}
         threading.Thread(target=self._finish, args=(run_id,), daemon=True).start()
 
     @staticmethod
@@ -223,13 +319,22 @@ class LocalOrchestrator:
     def _build_config(self, root: Path, request: dict) -> tuple[dict, str | None]:
         """Everything start() and start_draft() share: the agent config, written to disk, and the raw provider key
         (never written to disk itself; the caller decides when to save or use it)."""
+        operator = _operator_inputs(request)
+        provider_key = request.get("provider_api_key")
+        provider = (request.get("provider") or "").strip().lower()
+        base_url = request.get("provider_base_url")
+        if provider == "openai-compatible":
+            if not base_url:
+                raise ValueError("OpenAI-compatible models require a Base URL")
+            provider = "openai"
+        if provider == "openai" and base_url and "deepseek.com" in base_url:
+            provider = "deepseek"
+        if provider not in {"deepseek", "openai", "ollama"}:
+            raise ValueError(f"Tempera Agent does not support provider '{provider or 'unspecified'}'; choose DeepSeek, OpenAI, or Ollama")
+        if provider in {"deepseek", "openai"} and not provider_key:
+            raise ValueError(f"{provider} API key is required for the selected model")
         started = _now()
-        target = request.get("target_url") or request.get("target") or request.get("upstream")
-        if not target:
-            raise ValueError("target_url is required for local execution")
-        parsed = urlsplit(target)
-        if parsed.hostname in {"localhost", "127.0.0.1"}:
-            target = target.replace(f"://{parsed.hostname}", "://host.docker.internal", 1)
+        target = operator["target"]
 
         agents_root = root / "agents"
         # Auto is the planner. Worker/report groups are created only when
@@ -242,18 +347,6 @@ class LocalOrchestrator:
             "agents": [{"id": agent_id, "name": name, "status": "ready", "event_count": 0}
                        for agent_id, name in agent_groups],
         })
-        planner = {"mode": "state_based"}
-        if provider_key := request.get("provider_api_key"):
-            provider = request.get("provider") or "openai"
-            base_url = request.get("provider_base_url")
-            # Saved custom OpenAI-compatible DeepSeek profiles use the
-            # OpenAI-shaped catalog entry but the agent has a native DeepSeek
-            # transport (chat/completions), so select that transport locally.
-            if provider == "openai" and base_url and "deepseek.com" in base_url:
-                provider = "deepseek"
-            planner = {"mode": "llm", "provider": provider, "model": request.get("model") or "deepseek-chat"}
-            if provider == "openai" and base_url:
-                planner["base_url"] = base_url
         requested_language = str(request.get("language") or request.get("locale") or "").lower()
         if requested_language.startswith("ko"):
             report_language = "ko"
@@ -261,12 +354,18 @@ class LocalOrchestrator:
             report_language = "en"
         else:
             source_text = " ".join(str(request.get(key) or "") for key in ("initial_instruction", "scenario"))
-            report_language = "ko" if re.search(r"[가-힣]", source_text) else "en"
+            report_language = "ko" if re.search(r"[\uac00-\ud7a3]", source_text) else "en"
+        planner = {"mode": "llm", "provider": provider, "model": request.get("model") or "deepseek-chat"}
+        if base_url and provider in {"openai", "ollama"}:
+            planner["base_url"] = _container_target(base_url)
         config = {
             "target": {"url": target},
-            "scope": {"destructive_actions": False},
+            "scope": {"destructive_actions": False,
+                      "operator_include_urls": operator["includes"],
+                      "operator_exclude_urls": operator["excludes"],
+                      "operator_forbidden": operator["forbidden"]},
             "language": report_language,
-            "goal": {"description": _assessment_goal(request.get("initial_instruction") or request.get("scenario") or "Assess the authorised HTTP target.", request.get("run_profile", "assessment"), report_language)},
+            "goal": {"description": _assessment_goal(operator["goal"], request.get("run_profile", "assessment"), report_language)},
             "policy": {"execution_profile": "autonomous" if request.get("approval_mode") == "auto" else "read_only_first"},
             "runtime": {
                 # The ARTEX-style planner needs room to turn discoveries into
@@ -276,10 +375,7 @@ class LocalOrchestrator:
                 "max_steps": request.get("max_steps") or 100,
                 "unbounded_steps": request.get("autonomous_unbounded", False),
                 "worker_count": request.get("parallel_workers") or 1,
-                # Match the agent CLI's 15-minute default. A two-minute Console cap
-                # made ordinary reconnaissance runs look broken before the planner
-                # could finish following its own leads.
-                "max_run_seconds": (0 if request.get("autonomous_unbounded") else request.get("timeout") or 900),
+                "max_run_seconds": request.get("timeout") if request.get("timeout") not in (None, 120) else 0,
                 "request_timeout_seconds": 10,
                 "resident_planner": request.get("resident_planner", False),
                 "planner_heartbeat_seconds": request.get("planner_heartbeat_seconds") or 5,
@@ -287,31 +383,19 @@ class LocalOrchestrator:
             },
             "planner": planner,
         }
-        # The ROE text is kept with the Run: the AITL judge reads it, and so does the optional response filter.
-        roe_text = request.get("roe_filter_text")
+        if planner["mode"] == "llm" and operator["forbidden"]:
+            config["goal"]["constraints"] = [{"kind": "deny", "text": item} for item in operator["forbidden"]]
+        # The same operator policy feeds the action boundary, AITL, and local ROE-RS.
+        roe_text = _operator_roe(request.get("roe_filter_text"), operator)
+        (root / "roe-filter.md").write_text(roe_text, encoding="utf-8")
         planner_provider = planner.get("provider")
-        if roe_text and planner_provider in {"deepseek", "openai"}:
-            (root / "roe-filter.md").write_text(roe_text, encoding="utf-8")
-        # The ROE is enforced on the action (AITL judge, then a person), as ARTEX does, so the agent sees the response.
-        # Masking every response with a model is opt-in (TEMPERA_ROE_RESPONSE_FILTER=llm): it costs a model call per
-        # response, about 40 seconds each against a hosted model, and fails open when the model answers off schema.
-        config["response_filter"] = "passthrough"
-        if (os.environ.get("TEMPERA_ROE_RESPONSE_FILTER") == "llm" and roe_text and provider_key
-                and planner_provider in {"deepseek", "openai"}):
-            key_env = {"deepseek": "DEEPSEEK_API_KEY", "openai": "OPENAI_API_KEY"}[planner_provider]
-            config.pop("response_filter")
-            config["roe_rs"] = {
-                "enabled": True,
-                "roe_path": str(root / "roe-filter.md"),
-                "api": "openai",
-                "api_key_env": key_env,
-                "model": planner["model"],
-                "base_url": (request.get("provider_base_url") or ("https://api.deepseek.com/v1" if planner_provider == "deepseek" else "https://api.openai.com/v1")).rstrip("/"),
-                "timeout_seconds": 60,
-                # Real pages (a single-page app's index.html) put thousands of characters on one line; the filter
-                # rejects a longer line and the agent would then see the page unfiltered.
-                "max_text_line_chars": 65536,
-            }
+        model = (request.get("roe_rs_model") or "qwen3:4b").strip()
+        base_url = _container_target((request.get("roe_rs_base_url") or "http://host.docker.internal:11434").strip())
+        config["roe_rs"] = {
+            "enabled": True, "roe_path": str(root / "roe-filter.md"),
+            "api": "ollama", "model": model, "base_url": base_url.rstrip("/"),
+            "timeout_seconds": 60, "max_text_line_chars": 65536,
+        }
         # Real-time approval: an action that is not simply allowed waits for a person, or for the AI judge when AITL is on.
         # approval_mode "auto" starts with AITL on; "approve" starts with a person. The live button flips it mid-run.
         aitl_default = request.get("approval_mode", "auto") == "auto"
@@ -951,6 +1035,48 @@ class LocalOrchestrator:
                 if calls:
                     usage["calls"] = [{**call, "index": index} for index, call in enumerate(calls)]
                 result["usage"] = usage
+        status = "completed" if process.returncode == 0 else "failed"
+        if result:
+            agent_status = result.get("status")
+            # The CLI uses step_limit when the bounded run executed normally
+            # but did not meet its goal before the configured limit. That is a
+            # completed assessment, not a Console execution failure.
+            if agent_status in {"done", "completed", "step_limit"}:
+                status = "completed"
+            elif agent_status == "waiting":
+                status = "partial"
+            elif agent_status == "failed" and any((result or {}).get(key) for key in ("actions", "facts", "findings")):
+                status = "partial"
+            elif agent_status in {"failed", "stopped", "interrupted"}:
+                status = agent_status
+            elif agent_status == "timeout":
+                status = "partial" if any((result or {}).get(key) for key in ("actions", "facts", "findings")) else "failed"
+        # A person pressed stop: the process was ended on purpose, so this is "stopped", not a failure.
+        if job.get("stop_requested") and status != "completed":
+            status = "stopped"
+        finished = _now()
+        termination_reason = {"step_limit": "step_limit", "timeout": "timeout", "waiting": "waiting_for_direction"}.get((result or {}).get("status"))
+        if (result or {}).get("status") == "failed":
+            termination_reason = (result or {}).get("error_code") or "agent_error"
+        elif status == "completed" and (result or {}).get("goal_met") is False:
+            termination_reason = "goal_unmet"
+        if job.get("stop_requested") and status == "stopped":
+            termination_reason = None
+        termination = {"reason": termination_reason} if termination_reason else {}
+        error = (result or {}).get("error")
+        if not isinstance(error, str) or not error.strip():
+            error = next((line.removeprefix("error:").strip() for line in reversed((output or "").splitlines())
+                          if line.startswith("error:")), None)
+        if status == "failed" and not error:
+            error = f"Agent exited with code {process.returncode} without a diagnostic result"
+        try:
+            provider_key = job.get("provider_key") or self._load_provider_key(root)
+        except (OSError, ValueError, InvalidToken):
+            provider_key = None
+        if error and provider_key:
+            error = error.replace(provider_key, "[redacted]")
+        if error:
+            error = error[:1000]
         # Keep one durable event stream per Run. The UI can then present the
         # Run as a folder with ARTEX-style agent groups without requiring a
         # coordinator or relay service.
@@ -1021,6 +1147,16 @@ class LocalOrchestrator:
         emit({"event": "session_finished", "agent_group": "report-writer", "role": "report_writer", "status": (result or {}).get("status", "completed")})
         if not findings:
             events = [event for event in events if event.get("agent_group") != "report-writer"]
+        if status == "failed":
+            emit({"event": "message", "agent_group": "auto", "role": "planner",
+                  "content": f"Run failed: {error}", "reason": error,
+                  "error_type": (result or {}).get("error_code") or "agent_failed"})
+        elif termination.get("reason") == "goal_unmet":
+            emit({"event": "message", "agent_group": "auto", "role": "planner",
+                  "content": "Run finished without meeting its goal; review the remaining goals in the agent report.",
+                  "reason": "goal_unmet"})
+        emit({"event": "session_finished", "agent_group": "auto", "role": "planner",
+              "status": status, "reason": termination.get("reason")})
         events_path.write_text("".join(json.dumps(event, ensure_ascii=False) + "\n" for event in events), encoding="utf-8")
         # The Console action view reads the runner's native root event streams.
         # Keep the ARTEX-style agent stream above, but also materialize the
@@ -1088,35 +1224,9 @@ class LocalOrchestrator:
             if group:
                 group["event_count"] += 1
         self._write(root / "agents.json", {"run_id": run_id, "agents": groups})
-        status = "completed" if process.returncode == 0 else "failed"
-        if result:
-            agent_status = result.get("status")
-            # The CLI uses step_limit when the bounded run executed normally
-            # but did not meet its goal before the configured limit. That is a
-            # completed assessment, not a Console execution failure.
-            if agent_status in {"done", "completed", "step_limit"}:
-                status = "completed"
-            elif agent_status == "waiting":
-                status = "partial"
-            elif agent_status == "failed" and any((result or {}).get(key) for key in ("actions", "facts", "findings")):
-                status = "partial"
-            elif agent_status in {"failed", "stopped", "interrupted"}:
-                status = agent_status
-            elif agent_status == "timeout":
-                status = "partial" if any((result or {}).get(key) for key in ("actions", "facts", "findings")) else "failed"
-        # A person pressed stop: the process was ended on purpose, so this is "stopped", not a failure.
-        if job.get("stop_requested") and status != "completed":
-            status = "stopped"
-        finished = _now()
-        termination_reason = {"step_limit": "step_limit", "timeout": "timeout", "waiting": "waiting_for_direction"}.get((result or {}).get("status"))
-        if (result or {}).get("status") == "failed":
-            termination_reason = (result or {}).get("error_code") or "agent_error"
-        if job.get("stop_requested") and status == "stopped":
-            termination_reason = None
-        termination = {"reason": termination_reason} if termination_reason else {}
         gateway_evidence = seal_gateway_export(root, run_id, actions)
         final = {**(result or {}), "run_id": run_id, "status": status, "termination": termination,
-                 "finished_at": finished, "evidence": gateway_evidence}
+                 "finished_at": finished, "evidence": gateway_evidence, "error": error}
         final.setdefault("roe", self._roe_result(root))
         # Findings the agent reported become a reviewable assessment; a Run that already carries one keeps it.
         if not isinstance(final.get("assessment"), dict):
@@ -1143,7 +1253,7 @@ class LocalOrchestrator:
         self._write(root / "result.json", final)
         self._review_weaknesses(run_id, final.get("assessment"), job.get("review"))
         unbounded_steps = (agent_config.get("runtime") or {}).get("unbounded_steps", False)
-        self._write(root / "status.json", {"run_id": run_id, "started_at": job["started_at"], "updated_at": finished, "state": status, "execution": {"status": status}, "agent": {"current_step": len(final.get("actions") or []), "max_steps": None if unbounded_steps else (result or {}).get("max_steps")}, "termination": termination})
+        self._write(root / "status.json", {"run_id": run_id, "started_at": job["started_at"], "updated_at": finished, "state": status, "execution": {"status": status}, "agent": {"current_step": len(final.get("actions") or []), "max_steps": None if unbounded_steps else (result or {}).get("max_steps")}, "termination": termination, "error": error})
 
     def active_job_ids(self) -> list[str]:
         with self._lock:
@@ -1151,8 +1261,21 @@ class LocalOrchestrator:
 
     def status(self, job_id: str) -> dict:
         root = self.runs_dir / job_id
-        status = json.loads((root / "status.json").read_text(encoding="utf-8")) if (root / "status.json").is_file() else {"status": "queued"}
-        return {"job_id": job_id, "run_id": job_id, "status": status.get("state", "queued"), "execution_mode": self.mode}
+        if not root.is_dir():
+            raise KeyError(job_id)
+        status = json.loads((root / "status.json").read_text(encoding="utf-8")) if (root / "status.json").is_file() else {}
+        config = json.loads((root / "config.json").read_text(encoding="utf-8")) if (root / "config.json").is_file() else {}
+        state = status.get("state", "queued")
+        agent = status.get("agent") or {}
+        row = {"run_id": job_id, "scenario": config.get("scenario"), "model": config.get("model"),
+               "provider": config.get("provider"), "state": state, "status": state,
+               "step": agent.get("current_step"), "max_steps": agent.get("max_steps"),
+               "updated_at": status.get("updated_at"), "error": status.get("error")}
+        terminal = state in {"completed", "failed", "stopped", "invalid", "partial", "interrupted"}
+        return {"job_id": job_id, "run_id": job_id, "status": state,
+                "execution_mode": self.mode, "error": status.get("error"),
+                "total": 1, "running": int(state in {"running", "stopping"}),
+                "queued": int(state == "queued"), "completed": int(terminal), "runs": [row]}
 
     def stop(self, job_id: str) -> dict:
         with self._lock:
