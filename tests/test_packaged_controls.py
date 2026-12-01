@@ -27,7 +27,8 @@ class PackagedControls(TestCase):
         (agent/"agent_events.jsonl").write_text('{"event":"model_usage","role":"worker","session_id":"w1"}\n')
         self.client.post("/api/product/imports/"+rid).raise_for_status()
         run = "/api/runs/"+rid
-        event = self.client.get(run+"/agent-events").json()["events"][0]
+        # Unpaged agent-events is the plain array the Live Run screen reads (the envelope belongs to the offset contract).
+        event = self.client.get(run+"/agent-events").json()[0]
         self.assertEqual((event["role"],event["session_id"]),("worker","w1"))
         r = self.client.post(run+"/weaknesses/CWE-552/review",json={"status":"accepted"})
         self.assertEqual(r.json()["state"],"confirmed",r.text)

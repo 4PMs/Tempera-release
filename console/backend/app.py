@@ -63,7 +63,7 @@ from console.backend.runs.local_orchestrator import LocalOrchestrator
 from console.backend.runs.agent_findings import valid_cwe
 from console.backend.runs.proof import verify_proof_bundle
 from console.backend.security import overview as stats
-from console.backend.security import findings
+from console.backend.security import cvss, findings
 from console.backend.evidence_assembly import build_run_evidence_assembly
 
 BASE = Path(__file__).resolve().parents[1]
@@ -821,8 +821,7 @@ def findings_for(name: str, since: datetime | None = None, until: datetime | Non
             cwes = {key: {"id": key} for key in scenario_catalog.get(item.get("scenario"), {}).get("cwe_ids", [])}
             provenance = _run_finding_provenance(root)
             for finding in (item.get("assessment") or {}).get("findings") or []:
-                if isinstance(finding, dict) and finding.get("cwe_id"):
-                    key = finding["cwe_id"]
+                if isinstance(finding, dict) and (key := valid_cwe(finding.get("cwe_id"))):
                     entry = cwes.setdefault(key, {"id": key})
                     entry["name"] = finding.get("title") or entry.get("name")
                     title = str(finding.get("title") or "").strip().casefold()
@@ -2205,6 +2204,32 @@ def run_usage(run_id: str):
         for i, call in enumerate(calls, 1)]}
 
 
+def _valid_cvss_vector(value) -> bool:
+    try:
+        return isinstance(value, str) and cvss.base_score(value) is not None
+    except ValueError:
+        return False
+
+
+def _merge_observation(entry: dict, item: dict) -> None:
+    """Fold one reported observation into the weakness it names. Several observations can name the same weakness: their evidence,
+    components and recommendations are kept together, and the rating is the first well-formed CVSS vector with its rationale."""
+    def listed(value) -> list:
+        return [value] if isinstance(value, str) and value else [v for v in value or [] if isinstance(v, str) and v]
+
+    entry["evidence_refs"] = list(dict.fromkeys([*entry["evidence_refs"], *(item.get("evidence_refs") or [])]))
+    if isinstance(item.get("owasp_id"), str) and item["owasp_id"].strip() and not entry.get("owasp"):
+        entry["owasp"] = {"id": item["owasp_id"].strip()}
+    if not _valid_cvss_vector(entry.get("cvss")) and _valid_cvss_vector(item.get("cvss_vector")):
+        entry["cvss"] = item["cvss_vector"]
+        if item.get("cvss_rationale"):
+            entry["cvss_rationale"] = item["cvss_rationale"]
+    for field, source in (("affected_components", "affected_components"), ("mitigation", "recommendation")):
+        merged = list(dict.fromkeys([*(entry.get(field) or []), *listed(item.get(source))]))
+        if merged:
+            entry[field] = merged
+
+
 @app.get("/api/runs/{run_id}/weaknesses")
 def run_weaknesses(run_id: str):
     root = analysis_directory(run_id)
@@ -2237,10 +2262,10 @@ def run_weaknesses(run_id: str):
         except (OSError, sqlite3.Error):
             continue
     for item in (value.get("assessment") or {}).get("findings") or []:
-        if isinstance(item, dict) and item.get("cwe_id"):
-            key = item["cwe_id"]
-            known[key] = {"id": key, "name": item.get("title"), "cvss": item.get("cvss_vector") or None,
-                          "evidence_refs": item.get("evidence_refs") or [], "reported": True}
+        # An id the Console's CWE catalog does not know is not a weakness: it stays on the Run as an observation only.
+        if isinstance(item, dict) and (key := valid_cwe(item.get("cwe_id"))):
+            _merge_observation(known.setdefault(key, {"id": key, "name": item.get("title"), "evidence_refs": [],
+                                                      "reported": True}), item)
     for item in live_findings:
         key = item["id"]
         known.setdefault(key, {"id": key, "name": item["name"], "reported": True})

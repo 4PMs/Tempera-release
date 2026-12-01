@@ -65,7 +65,8 @@ class Product(unittest.TestCase):
             summary = self.client.get("/api/runs/" + run_id + "/summary").json()
             self.assertEqual((summary["status"], summary["attempted_actions"]), ("completed", 1))
             mapping = self.client.get("/api/runs/" + run_id + "/weaknesses").json()
-            self.assertEqual(mapping["reported_findings"], [finding])
+            # The reported observation stays on the Run (assessment.findings is what the UI reads); the weakness is a candidate.
+            self.assertEqual([f["title"] for f in summary["assessment"]["findings"]], [finding["name"]])
             self.assertEqual(mapping["weaknesses"][0]["state"], "candidate")
             archive = self.app.RUNS / run_id
             self.assertEqual((archive / "report.json").read_bytes(), data)
@@ -229,8 +230,10 @@ class Product(unittest.TestCase):
         (agent / "config.json").write_text(json.dumps({"environment": env_name}))
         self.assertNotIn(env_name, self.client.get("/api/findings/environments").json())
         self.client.post("/api/product/imports/history-only-env").raise_for_status()
-        self.assertIn(env_name, self.client.get("/api/findings/environments").json())
+        # Archived Run records are evidence, not live environments: importing one must not resurrect a deleted environment.
+        self.assertNotIn(env_name, self.client.get("/api/findings/environments").json())
         self.assertNotIn(env_name, [row["name"] for row in self.client.get("/api/environments").json()])
+        self.assertEqual(self.client.get("/api/runs/history-only-env/summary").json()["environment"], env_name)
         base = "/api/environments/" + env_name
         self.assertEqual(self.client.get(base + "/topology").json(), {
             "environment": env_name, "assets": [], "links": [], "source": "run_history",
@@ -304,7 +307,9 @@ class Product(unittest.TestCase):
         response = self.client.get("/api/runs/" + rid + "/weaknesses")
         response.raise_for_status()
         data = response.json()
-        self.assertEqual([f["title"] for f in data["reported_findings"]], [f["title"] for f in observations])
+        # Observations without a usable CWE are not weaknesses, but they must not disappear: they stay on the Run's assessment.
+        summary = self.client.get("/api/runs/" + rid + "/summary").json()
+        self.assertEqual([f["title"] for f in summary["assessment"]["findings"]], [f["title"] for f in observations])
         items = {w["id"]: w for w in data["weaknesses"]}
         self.assertEqual(set(items), {"CWE-79", "CWE-200"})
         self.assertEqual(items["CWE-200"]["state"], "not_reached")
@@ -319,7 +324,14 @@ class Product(unittest.TestCase):
         self.assertEqual(item["mitigation"], ["Review the output encoding"])
 
     def test_connection_dialog(self):
-        with socket.socket() as target:
+        real_connect = socket.create_connection
+
+        def via_host_gateway(address, *args, **kwargs):
+            # The Console container reaches a loopback target as host.docker.internal; on a test host that is the host itself.
+            host, port = address
+            return real_connect(("127.0.0.1" if host == "host.docker.internal" else host, port), *args, **kwargs)
+
+        with socket.socket() as target, patch.object(self.app.socket, "create_connection", via_host_gateway):
             target.bind(("127.0.0.1", 0))
             address = {"base_url": "127.0.0.1:%d" % target.getsockname()[1]}
             path = "/api/environments/test-connection"
@@ -549,15 +561,21 @@ class Product(unittest.TestCase):
     def test_standalone_model_catalog(self):
         with patch.object(self.app, "profile_row", return_value=None):
             self.assertIn({"id": "deepseek-chat", "provider": "deepseek"}, self.client.get("/api/meta/models").json())
-        with patch.object(self.app, "model_catalog_client") as catalog:
+        # The release has no Model Relay: even with a catalog client configured, discovery stays local and never asks it.
+        with patch.object(self.app, "model_catalog_client") as catalog, patch.object(self.app, "profile_row", return_value=None):
             catalog.request.return_value = [{"id": "relay-model", "provider": "test"}]
-            self.assertEqual(self.client.get("/api/meta/models").json(), catalog.request.return_value)
-            catalog.request.assert_called_once_with("GET", "/api/meta/models")
-            self.assertEqual(self.client.get("/api/healthz").json()["execution_mode"], "archive")
-            catalog.request.return_value = []
-            self.assertEqual(self.client.get("/api/meta/models").json(), [])
+            models = self.client.get("/api/meta/models").json()
+            self.assertIn({"id": "deepseek-chat", "provider": "deepseek"}, models)
+            self.assertNotIn({"id": "relay-model", "provider": "test"}, models)
+            catalog.request.assert_not_called()
+            self.assertEqual(self.client.get("/api/healthz").json()["execution_mode"], "local")
 
     def test_archive_mode_rejects_batch_without_creating_a_run(self):
+        # The release defaults to local execution; archive mode is the explicit TEMPERA_EXECUTION_MODE=archive choice.
+        with patch.object(self.app, "orchestrator", None), patch.object(self.app, "execution_mode", "archive"):
+            self._archive_mode_rejects_batch()
+
+    def _archive_mode_rejects_batch(self):
         before = set(self.app.RUNS.iterdir())
         result = self.client.post("/api/runs/batch", json={"scenario": "example", "model": "example"})
         self.assertEqual(result.status_code, 409)

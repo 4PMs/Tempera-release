@@ -54,7 +54,9 @@ class ReplayGatewayIntegration(unittest.TestCase):
                     self.fail("Gateway socket was not ready")
 
             self.assertEqual(self.client.get("/api/healthz").json()["execution_mode"], "archive")
-            self.assertIn('id="replay"', self.client.get("/product/").text)
+            # The static replay form was removed from the product page (d4cdd92); the Console shell is served and the
+            # replay contract below is exercised through its API.
+            self.assertIn('<div id="root">', self.client.get("/product/").text)
             path = "/api/product/defense-replays"
             run_id = str(uuid4())
             url = path + "/" + run_id

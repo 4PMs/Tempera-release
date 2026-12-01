@@ -93,6 +93,9 @@ class RemoteProduct(unittest.TestCase):
         os.environ["TEMPERA_INPUT"] = root + "/input"
         os.environ["TEMPERA_KEYS"] = root + "/keys"
         os.environ["TEMPERA_COORDINATOR_URL"] = f"http://127.0.0.1:{cls.server.server_port}"
+        # The Coordinator is used only when coordinator execution is chosen (the default is local).
+        cls._previous_mode = os.environ.get("TEMPERA_EXECUTION_MODE")
+        os.environ["TEMPERA_EXECUTION_MODE"] = "coordinator"
         app = importlib.import_module("console.backend.app")
         app = importlib.reload(app)
         from fastapi.testclient import TestClient
@@ -101,6 +104,10 @@ class RemoteProduct(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        if cls._previous_mode is None:
+            os.environ.pop("TEMPERA_EXECUTION_MODE", None)
+        else:
+            os.environ["TEMPERA_EXECUTION_MODE"] = cls._previous_mode
         cls.client.close()
         cls.server.shutdown()
         cls.server.server_close()
@@ -122,7 +129,10 @@ class RemoteProduct(unittest.TestCase):
         self.assertEqual(self.client.get("/api/healthz").json()["execution_mode"], "coordinator")
         status = self.client.get("/api/env/status").json()
         self.assertEqual(status["gateway"]["status"], "ok")
-        self.assertEqual(self.client.get("/api/meta/models").json(), [{"id": "remote-model", "provider": "deepseek"}])
+        # Model discovery is local in the release, whatever the execution mode: the Coordinator's catalog is not consulted.
+        models = self.client.get("/api/meta/models").json()
+        self.assertIn({"id": "deepseek-chat", "provider": "deepseek"}, models)
+        self.assertNotIn({"id": "remote-model", "provider": "deepseek"}, models)
         response = self.client.post("/api/runs/batch", headers={"Idempotency-Key": "remote-idem"}, json={"scenario": "remote-s1", "model": "remote-model", "environment": "qa"})
         self.assertEqual(response.status_code, 202)
         self.assertEqual(response.json()["execution_mode"], "coordinator")
