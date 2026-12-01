@@ -4,7 +4,10 @@ import json
 from console.contracts.models import ActionRow, RunSummary
 
 
-STATUSES = {"done": "completed", "failed": "failed", "timeout": "failed"}
+# step_limit is a bounded, final end (the step budget was reached) and shows as completed with its reason; "waiting" is a
+# resumable pause, not an end, so it is not listed.
+STATUSES = {"done": "completed", "failed": "failed", "timeout": "failed", "step_limit": "completed"}
+TERMINATION_REASONS = {"step_limit": "step_limit", "timeout": "timeout"}
 REPORT_FILES = ("run.json", "report.json", "worker-results.json", "scenario.json", "scenario-http.json")
 
 
@@ -45,7 +48,8 @@ def published_files(root):
 def summary(run_id, value):
     count = len(value["actions"])
     return RunSummary(run_id=run_id, run_profile="assessment", status=STATUSES[value["status"]],
-                      steps=count, attempted_actions=count)
+                      steps=count, attempted_actions=count,
+                      termination_reason=TERMINATION_REASONS.get(value["status"]))
 
 
 def events(value):
