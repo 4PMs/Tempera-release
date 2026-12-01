@@ -40,7 +40,7 @@ def _digest(case: Case) -> str:
     return hashlib.sha256((case.body or case.id).encode("utf-8")).hexdigest()
 
 
-def run_case(case: Case) -> dict:
+def run_case(case: Case, provider=None, usage=None) -> dict:
     claim = None
     if case.claim_type:
         params = dict(case.params)
@@ -49,7 +49,11 @@ def run_case(case: Case) -> dict:
         claim = ClaimSpec(claim_type=case.claim_type, parameters=tuple(sorted(params.items())))
     finding = PreparedFinding(source_intent_id=1, fact_ids=(1,), name=case.id, severity="medium", summary="s",
                               evidence=((_digest(case), "proof"),), endpoint_key=EP + case.path, task_id=1, claim_spec=claim)
-    verdict = RuleBasedVerifier(_Reader(case)).verify(finding)
+    verifier = RuleBasedVerifier(_Reader(case))
+    if provider is not None:
+        from tempera.verification.semantic import HybridVerifier
+        verifier = HybridVerifier(verifier, _Reader(case), provider, usage)
+    verdict = verifier.verify(finding)
     return {"id": case.id, "verdict": verdict.verdict.value, "claim_validity": verdict.claim_validity.value,
             "observation": {"name": case.id, "severity": "medium", "endpoint_key": EP + case.path,
                             "evidence_refs": [_digest(case)],
@@ -60,9 +64,11 @@ def run_case(case: Case) -> dict:
                                                                                          verdict.verdict.value)}}
 
 
-def evaluate(cases: list[Case] = CASES) -> dict:
+def evaluate(cases: list[Case] = CASES, provider=None) -> dict:
+    from tempera.verification.semantic import SemanticUsage
+    usage = SemanticUsage()
     started = time.perf_counter()
-    results = {case.id: run_case(case) for case in cases}
+    results = {case.id: run_case(case, provider, usage) for case in cases}
     elapsed = time.perf_counter() - started
     # Duplicate observations of one finding (same group) count once, using the same identity the Console uses.
     observations = [results[case.id]["observation"] for case in cases]
@@ -89,8 +95,11 @@ def evaluate(cases: list[Case] = CASES) -> dict:
         "verification_recall": round(tp / real, 4) if real else None,  # of those reported, how many ended VERIFIED
         "end_to_end_recall": round(tp / truth, 4),                     # of every real exposure, how many ended VERIFIED
         "claim_validity": dict(validity),   # supported / refuted / inconclusive / unsupported, kept apart
-        "verification_cost": {"model_tokens": 0, "usd": 0.0, "seconds": round(elapsed, 4),
-                              "note": "RuleBasedVerifier is deterministic and calls no model"},
+        "verification_cost": {"model_calls": usage.calls, "model_tokens": usage.input_tokens + usage.output_tokens,
+                              "input_tokens": usage.input_tokens, "output_tokens": usage.output_tokens,
+                              "seconds": round(elapsed, 4),
+                              "note": "rules only: no model" if provider is None else "hybrid: model asked only after every trust gate held"},
+        "per_case": {r["id"]: r["verdict"] for r in results.values()},
         "observations": len(cases), "unique_findings": len(unique), "merged_observations": len(cases) - len(unique),
         "decision_matches_expected": len(unique) - len(wrong), "decision_mismatches": wrong,
         "verified": states["verified"], "refuted": states["refuted"], "inconclusive": states["inconclusive"],
