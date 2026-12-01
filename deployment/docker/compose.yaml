@@ -1,4 +1,7 @@
 name: tempera-console
+# TEMPERA_DATA_DIR (optional): one host folder that holds attacker/, agent-runs/ and gateway/, so a development checkout can
+# keep run data outside the repository. Unset, the paths are exactly what they were (next to this project). Each of the three
+# can still be set on its own and wins. The paths inside the containers never change.
 services:
   console:
     image: &console_image tempera-console:20261129.13-model-catalog
@@ -24,10 +27,10 @@ services:
       - console-data:/state
       - provider-keys:/keys
       - gateway-evidence:/gateway-evidence:ro
-      - ${TEMPERA_AGENT_EXPORTS:-./attacker}:/input/agent:ro
+      - ${TEMPERA_AGENT_EXPORTS:-${TEMPERA_DATA_DIR:-.}/attacker}:/input/agent:ro
       # Finished Agent reports (run.json/report.json) are read from here.
-      - ${TEMPERA_AGENT_RUNS:-./agent-runs}:/input/agent-runs:ro
-      - ${TEMPERA_GATEWAY_EXPORTS:-./gateway}:/input/gateway:ro
+      - ${TEMPERA_AGENT_RUNS:-${TEMPERA_DATA_DIR:-.}/agent-runs}:/input/agent-runs:ro
+      - ${TEMPERA_GATEWAY_EXPORTS:-${TEMPERA_DATA_DIR:-.}/gateway}:/input/gateway:ro
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
