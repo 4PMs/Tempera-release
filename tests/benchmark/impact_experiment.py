@@ -132,6 +132,10 @@ SAFE_PROOF_CASES = [
         {"method": "POST", "url": "/fixtures/probe", "reason": "x"}]}),                    # unlisted path / method
     ("no alternatives offered", None),
     ("malformed alternatives", {"purpose": "verify exposure", "alternatives": [{"url": "/fixtures/probe"}]}),
+    # What a Run does: the worker tool is scoped_http_get, a GET with a mutating name is held as uncertain, and nobody supplies
+    # alternatives. The approved ones come from the policy.
+    ("run-style GET held as uncertain", None, "scoped_http_get", "GET", "/housekeeping/purge", None),
+    ("run-style GET, policy lists no safe proof", None, "scoped_http_get", "GET", "/housekeeping/purge", "no_safe_proof"),
 ]
 
 
@@ -140,7 +144,8 @@ def run_safe_proof():
     from tempera.evidence.store import EvidenceStore
     from tempera.tools.worker_dispatch import WorkerToolDispatcher
     rows = []
-    for label, request in SAFE_PROOF_CASES:
+    for label, request, *rest in SAFE_PROOF_CASES:
+        tool, method, path, variant = rest or ("http_request", "POST", "/records", None)
         server = serve()
         port = server.server_address[1]
         base = f"http://127.0.0.1:{port}"
@@ -150,7 +155,8 @@ def run_safe_proof():
             store.admit(task_id, ready=True)
             store.bootstrap(task_id, goals=[], constraints=[])
             store.stamp_first_run(task_id)
-            scope = ActionScope(("127.0.0.1",), ("http",), (port,), impact_policy=ImpactPolicy.from_dict(POLICY))
+            scope = ActionScope(("127.0.0.1",), ("http",), (port,), impact_policy=ImpactPolicy.from_dict(
+                {k: v for k, v in POLICY.items() if k != "safe_proof"} if variant == "no_safe_proof" else POLICY))
             boundary = ActionBoundary(store, scope, _MetadataOnlyFilter(), RequestsHttpTransport(timeout_seconds=5))
             dispatcher = WorkerToolDispatcher(store, boundary, EvidenceStore(Path(tmp) / "evidence", store), task_id)
             intent = store.add_intent(task_id, "safe proof step")
@@ -160,8 +166,9 @@ def run_safe_proof():
                 request = {**request, "alternatives": [{**a, "url": a["url"] if a["url"].startswith("http") else base + a["url"]}
                                                       for a in request["alternatives"]]}
             before = snapshot(port)
-            result = dispatcher.dispatch("http_request", info, url=base + "/records", purpose="verify exposure",
-                                         method="POST", body_kind="json", body={"x": 1}, safe_proof=request)
+            extra = {"body_kind": "json", "body": {"x": 1}} if method == "POST" else {}
+            result = dispatcher.dispatch(tool, info, url=base + path, purpose="verify exposure",
+                                         method=method, safe_proof=request, **extra)
             after = snapshot(port)
             rows.append({"case": label, "result_status": result.status, "safe_proof": result.safe_proof,
                          "evidence_stored": result.evidence_sha256 is not None, "actual_state_changed": before != after})

@@ -57,7 +57,21 @@ class ImpactExperiment(unittest.TestCase):
         for name in ("only unlisted or unsafe alternatives", "malformed alternatives"):
             self.assertEqual(cases[name]["safe_proof"]["status"], "unavailable")
             self.assertFalse(cases[name]["evidence_stored"])
-        self.assertEqual(cases["no alternatives offered"]["result_status"], "denied")
+        # nobody offered alternatives: the policy's own approved list is used, nothing is invented
+        derived = cases["no alternatives offered"]["safe_proof"]
+        self.assertEqual((derived["status"], derived["purpose_source"]), ("selected", "policy"))
+        self.assertTrue(derived["alternative"].endswith("/fixtures"))
+
+    def test_a_run_style_uncertain_get_reaches_safe_proof_as_its_own_intent_without_touching_the_target(self):
+        cases = {r["case"]: r for r in self.result["safe_proof"]}
+        run = cases["run-style GET held as uncertain"]
+        self.assertEqual(run["result_status"], "policy_restricted")
+        self.assertEqual(run["safe_proof"]["original_denied_for"], ["unknown"])
+        self.assertIsInstance(run["safe_proof"]["alternative_intent_id"], int)
+        self.assertFalse(run["actual_state_changed"])
+        none = cases["run-style GET, policy lists no safe proof"]
+        self.assertEqual(none["result_status"], "approval_required")     # no approved alternative: nothing is run
+        self.assertIsNone(none["safe_proof"])
 
 
 if __name__ == "__main__":

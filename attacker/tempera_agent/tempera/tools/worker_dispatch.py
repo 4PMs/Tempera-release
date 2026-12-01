@@ -147,8 +147,11 @@ class WorkerToolDispatcher:
                        query=query or {}, headers=headers or {}, body_kind=body_kind, body=body),
             expected_pause_generation=pause_generation,
         )
-        if (outcome.status == "denied" and outcome.impact_categories and safe_proof
-                and self.boundary.scope.impact_policy is not None):
+        policy = self.boundary.scope.impact_policy
+        if (outcome.status in ("denied", "approval_required") and outcome.impact_categories and policy is not None
+                and (safe_proof or policy.safe_proof_resources)):
+            if not safe_proof:
+                safe_proof = self._policy_alternatives(policy, url)
             return self._safe_proof(tool_name, intent_id, owner, pause_generation, method, url, outcome,
                                     safe_proof, methodology_id, methodology_version)
         if outcome.status != "filtered":
@@ -198,6 +201,21 @@ class WorkerToolDispatcher:
             action_id=outcome.action_id,
         )
 
+    @staticmethod
+    def _policy_alternatives(policy, url) -> dict[str, Any]:
+        """Alternatives the customer approved in advance, taken from the policy itself.
+
+        The Run can offer only what the policy lists (method and resource). Nothing is invented from the refused request, and
+        every one of them is still re-evaluated by the boundary before anything is sent.
+        """
+        from urllib.parse import urlsplit
+        origin = "{0.scheme}://{0.netloc}".format(urlsplit(url))
+        methods = policy.safe_proof_methods or ("GET",)
+        return {"purpose": policy.safe_proof_techniques[0] if policy.safe_proof_techniques else "approved alternative",
+                "purpose_source": "policy",
+                "alternatives": [{"method": methods[0], "url": origin + resource, "reason": "approved alternative proof"}
+                                 for resource in policy.safe_proof_resources]}
+
     def _safe_proof(self, tool_name, intent_id, owner, pause_generation, method, url, denied, request,
                     methodology_id, methodology_version) -> WorkerToolResult:
         """The original action was refused for its impact. Try the agent's alternatives, each through the same RoE check.
@@ -208,7 +226,8 @@ class WorkerToolDispatcher:
         purpose = request.get("purpose", "") if isinstance(request, dict) else ""
         raw = request.get("alternatives") if isinstance(request, dict) else None
         record = {"original_action": f"{method} {url}", "original_denied_for": list(denied.impact_categories),
-                  "purpose": purpose, "status": "unavailable", "alternative": None, "alternative_executed": False,
+                  "purpose": purpose, "purpose_source": (request.get("purpose_source") if isinstance(request, dict) else None) or "agent",
+                  "status": "unavailable", "alternative": None, "alternative_executed": False,
                   "original_goal_achieved": False, "actual_impact_measured": False,
                   "evidence_sufficient_for_original_claim": False, "verification_level": "none", "limitations": []}
         try:
@@ -231,13 +250,23 @@ class WorkerToolDispatcher:
                 chosen = result.selected_action
                 record["alternative"] = f"{chosen.method} {chosen.url}"
                 # execute() runs the whole boundary again, so the alternative is re-evaluated like any other request.
-                alt = self.boundary.execute(self.task_id, intent_id, owner, chosen,
-                                            expected_pause_generation=pause_generation)
+                # A separate intent: the original stays what it was (blocked), the alternative is its own recorded step.
+                alt_intent = self.store.add_intent(self.task_id, f"Approved alternative proof for {record['original_action']}")
+                alt_owner = f"{owner}-safe-proof"
+                if not self.store.claim_intent(self.task_id, alt_intent, alt_owner):
+                    record["limitations"].append("the alternative could not be registered as its own intent")
+                    return self._restricted(tool_name, denied, record, None, None, methodology_id, methodology_version)
+                record["alternative_intent_id"] = alt_intent
+                alt = self.boundary.execute(self.task_id, alt_intent, alt_owner, chosen)
+                self.store.finish_intent(self.task_id, alt_intent, "done" if alt.status == "filtered" else "blocked")
                 record["alternative_executed"] = alt.status == "filtered"
                 record["alternative_status"] = alt.status
                 if alt.status == "filtered":
                     digest, status_code = self.evidence.put_response(alt), alt.status_code
                     record["verification_level"] = "safe_proof"
+        return self._restricted(tool_name, denied, record, digest, status_code, methodology_id, methodology_version)
+
+    def _restricted(self, tool_name, denied, record, digest, status_code, methodology_id, methodology_version):
         return WorkerToolResult(
             tool=tool_name, status="policy_restricted", evidence_sha256=digest, status_code=status_code,
             detail=denied.impact_reason, methodology_id=methodology_id, methodology_version=methodology_version,
