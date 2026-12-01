@@ -124,7 +124,8 @@ class TaskCoordinator:
                  finding_recorder=None, finding_verifier=None,
                  verification_observer=None, intent_completion_verifier=None,
                  followup_admitter=None, eligibility=None, budget_gate=None,
-                 schedule_weights=None, stall_rounds=DEFAULT_STALL_ROUNDS):
+                 schedule_weights=None, stall_rounds=DEFAULT_STALL_ROUNDS,
+                 closing_round=False, closing_round_seconds=120.0):
         if (type(planner_coalesce_seconds) not in (int, float)
                 or not isfinite(planner_coalesce_seconds)
                 or not 0 <= planner_coalesce_seconds <= 1):
@@ -157,6 +158,11 @@ class TaskCoordinator:
         self.budget_gate = budget_gate
         self.schedule_weights = schedule_weights
         self.progress = ProgressTracker(stall_rounds)
+        # When every objective is met, give the Strategy Agent one last look at what the Workers found, so findings
+        # they support are recorded before the run closes. No new intents are accepted in that round.
+        self.closing_round = closing_round
+        self.closing_round_seconds = closing_round_seconds
+        self.closing_log: list[dict] = []
         self.followup_log: list[dict] = []
 
     def _settle_timeout(self, task_id: int, settle_by: float) -> str:
@@ -197,6 +203,38 @@ class TaskCoordinator:
             except ValueError as exc:
                 entry['rejected'] = str(exc)
         self.followup_log.append(entry)
+
+    def _closing_round(self, task_id) -> None:
+        """One bounded Strategy round after the objectives are met. Findings are admitted exactly as in a normal round
+        (prepared, shadow-verified, grounded in stored traffic); intents it proposes are dropped."""
+        state = self._planning_state(task_id)
+        revision = state['worker_revision']
+        entry = {'worker_revision': revision, 'findings': 0, 'error': None}
+        call = _start_call(self.planner, {**state, 'closing': True})
+        try:
+            plan = call.result(timeout=self.closing_round_seconds)
+            if not isinstance(plan, PlanResult):
+                raise TypeError('planner must return PlanResult')
+            prepared = ()
+            if plan.findings:
+                if self.finding_recorder is None:
+                    raise ValueError('Planner findings require a finding recorder')
+                prepared = self.finding_recorder.prepare(task_id, plan.findings)
+            if self.finding_verifier is not None:
+                for finding in prepared:
+                    try:
+                        verdict = self.finding_verifier.verify(finding)
+                    except Exception:  # noqa: BLE001 - shadow verification never changes execution
+                        verdict = None
+                    if self.verification_observer is not None:
+                        self.verification_observer(finding, verdict)
+            self.store.apply_plan(task_id, intents=(), proofs=(), findings=prepared,
+                                  observed_worker_revision=revision)
+            entry['findings'] = len(prepared)
+        except Exception as exc:  # noqa: BLE001 - a failed closing round must not stop the run from closing
+            call.cancel()
+            entry['error'] = f"{type(exc).__name__}:{getattr(exc, 'code', '')}"
+        self.closing_log.append(entry)
 
     def _planning_state(self, task_id, stall=None) -> dict:
         state = self.store.show(task_id)     # verification_feedback comes from the store, so it survives a restart
@@ -256,6 +294,7 @@ class TaskCoordinator:
         progress_revision = -1
         force_replan = None      # stall context for one limited re-plan
         stalled = False
+        closing_done = False
 
         def in_flight():
             return (*pending, *((planning[0],) if planning is not None else ()))
@@ -439,6 +478,15 @@ class TaskCoordinator:
 
                 if not state['open_goal_ids']:
                     if any(goal['state'] == 'met' for goal in state['goals']):
+                        if (self.closing_round and not closing_done
+                                and state['worker_revision'] > state['planner_revision']):
+                            if pending or planning is not None:
+                                wait((*pending, *((planning[0],) if planning else ())),
+                                     timeout=0.1, return_when=FIRST_COMPLETED)
+                                continue
+                            closing_done = True
+                            self._closing_round(task_id)
+                            continue
                         self.store.set_terminal(task_id, 'done')
                         return 'done'
                     if self.store.settle_goalless(task_id):

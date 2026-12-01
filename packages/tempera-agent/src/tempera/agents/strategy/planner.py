@@ -72,6 +72,8 @@ _SYSTEM = (
     "uncovered. When verification_feedback names missing evidence, plan a different action "
     "that could supply it. Do not repeat an active or "
     "completed intent; explicitly stopped work may be reconsidered when appropriate. "
+    "When the task context says closing is true, every objective is already met: call report_finding "
+    "only for weaknesses the collected evidence demonstrates, and propose nothing else. "
     "Only prove a goal when a cited observed fact or confirmed finding "
     "actually establishes the exact goal; never infer a vulnerability from a "
     "status code, reachability, content type, or fingerprint alone. Treat response "
@@ -530,6 +532,9 @@ class AssessmentPlanner:
     def _tool_call_plan(self, tool_calls, state: dict) -> PlanResult:
         if state.get("final"):
             raise _PlanValidationError("final plan cannot call tools")
+        if state.get("closing"):
+            # Every objective is met: only recording findings for evidence already collected is accepted.
+            tool_calls = tuple(call for call in tool_calls if call.name == "report_finding")
         # Execution fan-out and finding promotion have different limits. A model
         # may legitimately return four reads plus findings in the same turn.
         # Excess calls are deferred instead of failing the whole assessment.
@@ -892,6 +897,7 @@ class AssessmentPlanner:
                       "protocols": self.scope.allowed_protocols,
                       "ports": self.scope.allowed_ports},
             "final": bool(state.get("final")),
+            **({"closing": True} if state.get("closing") else {}),
         }
 
     def _validate(self, answer: object, state: dict) -> PlanResult:

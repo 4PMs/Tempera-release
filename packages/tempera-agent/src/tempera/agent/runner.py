@@ -148,7 +148,7 @@ def _persist_run_artifacts(run_dir: Path, result: dict) -> list[dict[str, object
     if "intent_counts" in result:
         worker_result["intent_counts"] = result["intent_counts"]
     for key in ("intents", "scheduler", "termination_reason", "worker_count", "usage", "objectives",
-                "scheduling", "progress", "verification_followups", "agent_roles"):
+                "scheduling", "progress", "verification_followups", "agent_roles", "closing_round"):
         if key in result:
             worker_result[key] = result[key]
     if "verification_shadow" in result:
@@ -687,6 +687,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         budget_gate=lambda: bool(usage_log.budget_state().get("exhausted")),
         schedule_weights=schedule_weights,
         stall_rounds=stall_rounds,
+        closing_round=any(o.get('coverage') for o in (objectives or ()) if isinstance(o, dict)),
     )
     try:
         status = coordinator.run(
@@ -773,6 +774,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         "progress": {"stall_rounds": stall_rounds, "events": coordinator.progress.events,
                      "ever_progressed": coordinator.progress.ever_progressed},
         "verification_followups": coordinator.followup_log,
+        "closing_round": coordinator.closing_log,
         "agent_roles": {"strategy": "AssessmentPlanner", "pentest": "PentestAgent",
                         "verification": "VerificationAgent",
                         "orchestrator": "TaskCoordinator (deterministic)"},
