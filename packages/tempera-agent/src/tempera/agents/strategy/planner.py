@@ -405,6 +405,12 @@ class AssessmentPlanner:
                     "and valid values. Omit uncertain operations if needed."
                 )
                 return self(retry_state)
+            if (isinstance(exc, _ToolArgumentsError) and validation_attempt >= 1
+                    and not ({"url", "asset_scope"} & set(exc.field_errors or {}))):
+                # The model was told what was wrong and repeated a malformed argument (an extra or misnamed field). Nothing
+                # was approved or executed, so the call is dropped and the assessment goes on. A URL or scope problem is
+                # never softened: that stays a failure.
+                return PlanResult()
             detail = str(exc) if isinstance(exc, _PlanValidationError) else type(exc).__name__
             raise AssessmentPlannerError(
                 "planner_response_invalid", f"assessment planner response validation failed ({detail})",

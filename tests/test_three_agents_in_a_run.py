@@ -249,5 +249,17 @@ class ThreeAgents(_Quiet):
         self.assertEqual(len(ids), len(set(ids)))
 
 
+    def test_a_repeated_malformed_argument_drops_the_call_but_a_scope_problem_still_fails(self):
+        """Seen with a real model: an extra field on diagnostic_read_artifact, repeated after feedback."""
+        bad = ("diagnostic_read_artifact", {"name": "diagnostic-1.json", "purpose": "extra field"})
+        result = self.scenario(None, extra={"goal": GOAL}, model=lambda base: Recording(
+            [[get(base, "/metrics", intent_id="m")], [bad], [bad], [get(base, "/fixtures/probe", intent_id="p")]]))
+        self.assertNotIn("crash", result, result.get("crash"))
+        self.assertNotEqual(result["status"], "failed", result.get("error"))
+        outside = self.scenario(None, extra={"goal": GOAL}, model=lambda base: Recording(
+            [[("scoped_http_get", {"url": "http://elsewhere.invalid/x", "purpose": "out of scope"})]] * 3))
+        self.assertTrue(outside.get("crash") or outside["status"] == "failed")
+
+
 if __name__ == "__main__":
     unittest.main()
