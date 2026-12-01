@@ -1,0 +1,12 @@
+# Overrides for an isolated E2E project (own volumes, own port, a locally built image). Never reuses the customer stack's names.
+services:
+  console:
+    image: ${E2E_IMAGE}
+    restart: "no"
+    ports: !override
+      - "127.0.0.1:${E2E_PORT:-18090}:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+  gateway-controller:
+    image: ${E2E_IMAGE}
+    restart: "no"

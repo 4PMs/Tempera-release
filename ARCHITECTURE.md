@@ -1,55 +1,55 @@
 # Tempera architecture
 
-This document separates **what the code does today** from **the target structure**. Evidence for every
-claim is in [docs/architecture/implementation-matrix.md](docs/architecture/implementation-matrix.md);
-paths are in [component-map.md](docs/architecture/component-map.md); the run path is in
-[execution-flow.md](docs/architecture/execution-flow.md).
+This is a current-state implementation audit. The attached architecture PDF is the
+requirements baseline. A feature is runtime-connected only when the current run path
+reaches it; tests and class existence are recorded separately.
 
-## Current structure (as implemented)
+## Validation snapshot
 
-| Process | Source | Responsibility |
+- Requested validation baseline: `0d43472`; current repository HEAD is `874ea8d` with later Console objective/coverage and usage changes from another session.
+- Working tree: not clean; other-team changes were not modified.
+- Test command: `PYTHONPATH=packages/tempera-agent/src;. pytest -q`.
+- Pinned baseline result: `484 passed, 8 skipped, 870 subtests passed`.
+- Current HEAD (`874ea8d`) result: `502 passed, 8 skipped, 870 subtests passed`.
+- Compose configuration: valid; pinned clean image built and manually started with Compose.
+- Docker build and Mock Compose E2E: verified against `0d43472`.
+- Real-model E2E: blocked because approved provider credentials are absent.
+
+## Current runtime structure
+
+| Process | Source | Runtime responsibility |
 |---|---|---|
-| Console | `apps/console/backend` (+ built UI in `apps/console/frontend`, `apps/console/web`) | Run lifecycle, RoE/approval, persistence, reports. Launches the Agent locally and reads its results |
-| Agent | `packages/tempera-agent/src/tempera` | Planner (LLM), deterministic coordinator, ActionBoundary, evidence, verification |
-| Gateway | `gateway/` | Observer, evidence sealing |
-| Gateway Controller | `apps/gateway/controller/` | Independent session and evidence store. Console only reads sealed evidence |
+| Console | `apps/console/backend` | Run lifecycle, RoE/approval, persistence, orchestration views, reports |
+| Agent | `packages/tempera-agent/src/tempera` | Strategy/Planner, Coordinator, Pentest Worker, Verification, ActionBoundary |
+| Gateway | `apps/gateway/observer` | Observation and evidence sealing |
+| Gateway Controller | `apps/gateway/controller/` | Independent session/evidence store |
 
-All four ship in one Docker image (`deployment/docker/Dockerfile`) and run as two Compose services
-(console, gateway-controller). Execution and evidence authority stay split between the Agent and the Controller.
+The run path is Console -> Agent runner -> TaskStore/TaskCoordinator -> PentestAgent ->
+ActionBoundary/PolicyGate -> Gateway/evidence -> VerificationAgent and Shadow finding
+verifier -> persisted report.
 
-### Orchestrator in one paragraph
+## Requirement status
 
-An LLM Planner proposes intents with contracts (dependencies, completion conditions, required evidence).
-A deterministic `TaskCoordinator` validates and stores them, claims the highest-priority intent whose
-dependencies are done into up to N parallel Worker slots, runs actions through `ActionBoundary`, and
-refuses to accept "done" unless `judge_completion` finds matching stored observations. The Planner is
-called again when results arrive. The run ends when no goal is open or a limit or stop applies.
+| Area | Current status | Runtime evidence | Remaining gap |
+|---|---|---|---|
+| Capability / methodology | Partial | Methodology context and bounded PentestAgent are wired | Real-target capability measurement |
+| Orchestration | Connected | Objective ledger, admission, computed scheduling, leases and stall handling are in runner path | Calibration experiment |
+| Tokenomics | Partial | Usage log, budget gate and pricing summary are connected | Model selection/caching/context KPI |
+| Scope / Impact RoE | Connected | Scope checks, ActionBoundary and Safe Proof are exercised | Operational PoC |
+| Agent role separation | Connected | Strategy, Pentest and Verification have separate contracts and permissions | Real-model quality |
+| Verification | Intent completion connected; Finding verification Shadow | Feedback persists/restores; Shadow result and limits/requests are exposed | Enforced mode and real HybridVerifier |
+| Product integration | Mock E2E connected | Console and Gateway Controller run in Compose; existing views read runtime data | Real-model Console-to-Report E2E |
 
-### Gaps against the intended design
+## Safety limits
 
-The design called for a coverage ledger keyed by objective, goal/cost/risk-aware scheduling, shared-resource
-conflict control, progress-based stall detection, and an independent Verification Agent. Today:
+- `verification.mode=enforced` remains intentionally disabled.
+- Shadow verification never silently deletes, confirms, or promotes a Finding.
+- Intent completion, Finding validity, and actual impact are separate results.
+- No ARTEX or version-comparison KPI is reported without same-condition execution.
 
-- No `objective_id`; goals are flat. Priority is written by the Planner LLM.
-- `resource_constraints` is stored but never enforced.
-- No progress-based stall detection; no verification-driven extra-evidence request.
-- Finding verification is shadow only; `verification.mode=enforced` refuses to start.
-- Docker image build and real-model behaviour were not re-verified in this audit.
+The pinned image `tempera-console:validation-0d43472` passed the isolated Mock E2E.
+The scripted `/pages/b` condition was intentionally unmet, so the run reported
+`goal_met=false` and `no_executable_intent`; this is a conservative product result.
 
-## Target structure (not yet built)
-
-```
-apps/{console,gateway,gateway-controller}/   executables, thin
-packages/tempera-agent/src/tempera/
-    agents/ orchestration/ intents/ roe/ execution/ verification/
-    evidence/ tokenomics/ methodology/ providers/ storage/ runtime/
-deployment/  docs/  scripts/  tests/  benchmarks/
-```
-
-Already matching: `orchestration`, `intents`, `storage`, `verification`, `evidence`. Not yet created
-because nothing would live in them: `agents`, `roe`, `execution`, `tokenomics`, `methodology`, `providers`
-(their code sits in `agent/`, `scope/`, `roe_rs/`, `tools/`, `executor/`, `router/`). The migration order and
-compatibility rules are in [docs/repository-structure-migration.md](docs/repository-structure-migration.md).
-
-Blockers before moving more: `tempera.db.tasks` has 20+ importers; Console imports are `console.*` and
-Compose runs `gateway_controller.tempera_gateway_controller.main`; Console files are under concurrent edit.
+See [docs/architecture/implementation-matrix.md](docs/architecture/implementation-matrix.md)
+for evidence and blockers.

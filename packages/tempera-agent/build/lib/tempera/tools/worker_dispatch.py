@@ -1,0 +1,282 @@
+"""Worker가 허용된 진단 도구를 실행하고 evidence를 남기는 연결 계층."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from tempera.agent.action_boundary import ActionBoundary, ActionOutcome, HttpAction
+from tempera.agent.methodology import classify_tool_outcome, methodology_for_tool
+from tempera.db.tasks import TaskStore
+from tempera.evidence.store import EvidenceStore
+from tempera.tools.diagnostic_artifact import DiagnosticArtifactReader, DiagnosticArtifactStore
+from tempera.tools.registry import get_tool_capability
+from tempera.verification.safe_proof import SafeProofEngine
+
+
+class WorkerToolDispatchError(ValueError):
+    """Worker 도구 호출을 거절할 때 사용하는 한국어 오류."""
+
+
+@dataclass(frozen=True)
+class WorkerToolResult:
+    tool: str
+    status: str
+    evidence_sha256: str | None = None
+    status_code: int | None = None
+    detail: str | None = None
+    artifact: dict[str, Any] | None = None
+    methodology_id: str | None = None
+    methodology_version: str | None = None
+    source: str = "action_boundary"
+    outcome: str = "observation_unavailable"
+    observation_status: str = "unknown"
+    action_id: str | None = None
+    # Set only when an impact-restricted action was replaced by a policy-listed alternative (see _safe_proof).
+    safe_proof: dict[str, Any] | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "tool": self.tool,
+            "status": self.status,
+            "evidence_sha256": self.evidence_sha256,
+            "status_code": self.status_code,
+            "detail": self.detail,
+            "artifact": self.artifact,
+            "methodology_id": self.methodology_id,
+            "methodology_version": self.methodology_version,
+            "source": self.source,
+            "outcome": self.outcome,
+            "observation_status": self.observation_status,
+            "action_id": self.action_id,
+            "safe_proof": self.safe_proof,
+        }
+
+
+class WorkerToolDispatcher:
+    """허용된 read-only 도구만 ActionBoundary를 거쳐 실행한다."""
+
+    def __init__(self, store: TaskStore, boundary: ActionBoundary,
+                 evidence: EvidenceStore, task_id: int,
+                 artifact_reader: DiagnosticArtifactReader | None = None,
+                 artifact_store: DiagnosticArtifactStore | None = None):
+        self.store = store
+        self.boundary = boundary
+        self.evidence = evidence
+        self.task_id = task_id
+        self.artifact_reader = artifact_reader
+        self.artifact_store = artifact_store
+
+    def dispatch(self, tool_name: str, intent: dict[str, Any], *, url: str | None = None,
+                 purpose: str = "", method: str = "GET", name: str | None = None,
+                 offset: int = 0, query: dict[str, str] | None = None,
+                 headers: dict[str, str] | None = None, body_kind: str = "none",
+                 body: Any = None, risk: str = "low", may_modify_state: bool = False,
+                 safe_proof: dict[str, Any] | None = None) -> WorkerToolResult:
+        capability = get_tool_capability(tool_name)
+        if capability is None:
+            raise WorkerToolDispatchError("등록되지 않은 Worker 도구입니다")
+        if not capability.allowed_by_default:
+            raise WorkerToolDispatchError("기본 허용되지 않은 Worker 도구입니다")
+        methodology = methodology_for_tool(tool_name)
+        methodology_id = methodology.id if methodology is not None else None
+        methodology_version = methodology.version if methodology is not None else None
+        if not isinstance(intent, dict):
+            raise WorkerToolDispatchError("Worker intent 정보가 올바르지 않습니다")
+        try:
+            intent_id = intent["id"]
+            owner = intent["owner"]
+            pause_generation = intent["pause_generation"]
+        except KeyError as exc:
+            raise WorkerToolDispatchError("Worker intent 정보가 올바르지 않습니다") from exc
+        if not self.store.worker_still_active(
+                self.task_id, intent_id, owner,
+                expected_pause_generation=pause_generation):
+            outcome, observation_status = classify_tool_outcome("stopped")
+            return WorkerToolResult(
+                tool=tool_name, status="stopped", methodology_id=methodology_id,
+                methodology_version=methodology_version, source="worker_lifecycle",
+                outcome=outcome, observation_status=observation_status,
+            )
+        if tool_name == "diagnostic_read_artifact":
+            if self.artifact_reader is None:
+                raise WorkerToolDispatchError("진단 아티팩트 읽기가 연결되지 않았습니다")
+            try:
+                page = self.artifact_reader.read(name or "", offset=offset)
+            except ValueError as exc:
+                raise WorkerToolDispatchError(str(exc)) from exc
+            if not self.store.worker_still_active(
+                    self.task_id, intent_id, owner,
+                    expected_pause_generation=pause_generation):
+                outcome, observation_status = classify_tool_outcome("stopped")
+                return WorkerToolResult(
+                    tool=tool_name, status="stopped", methodology_id=methodology_id,
+                    methodology_version=methodology_version, source="worker_lifecycle",
+                    outcome=outcome, observation_status=observation_status,
+                )
+            digest = self.evidence.put_response(
+                ActionOutcome("filtered", "allow", body=page.content),
+            )
+            return WorkerToolResult(
+                tool=tool_name,
+                status="observed",
+                evidence_sha256=digest,
+                artifact={
+                    "name": page.name,
+                    "sha256": page.sha256,
+                    "size": page.size,
+                    "offset": page.offset,
+                    "next_offset": page.next_offset,
+                    "has_more": page.has_more,
+                    "content_truncated": page.content_truncated,
+                    "untrusted_target_data": page.untrusted_target_data,
+                },
+                methodology_id=methodology_id,
+                methodology_version=methodology_version,
+                source="diagnostic_artifact",
+                outcome="success",
+                observation_status="observed",
+            )
+        if tool_name not in {"scoped_http_get", "http_request"}:
+            raise WorkerToolDispatchError("현재 Worker는 진단 HTTP와 아티팩트 읽기 도구만 실행할 수 있습니다")
+        if not isinstance(url, str) or not url.strip():
+            raise WorkerToolDispatchError("진단 URL을 입력해야 합니다")
+
+        outcome = self.boundary.execute(
+            self.task_id, intent_id, owner,
+            HttpAction(method, url, purpose, risk=risk, may_modify_state=may_modify_state,
+                       query=query or {}, headers=headers or {}, body_kind=body_kind, body=body),
+            expected_pause_generation=pause_generation,
+        )
+        policy = self.boundary.scope.impact_policy
+        if (outcome.status in ("denied", "approval_required") and outcome.impact_categories and policy is not None
+                and (safe_proof or policy.safe_proof_resources)):
+            if not safe_proof:
+                safe_proof = self._policy_alternatives(policy, url)
+            return self._safe_proof(tool_name, intent_id, owner, pause_generation, method, url, outcome,
+                                    safe_proof, methodology_id, methodology_version)
+        if outcome.status != "filtered":
+            failure_kind, observation_status = classify_tool_outcome(
+                outcome.status, status_code=outcome.status_code,
+            )
+            return WorkerToolResult(
+                tool=tool_name,
+                status=outcome.status,
+                status_code=outcome.status_code,
+                methodology_id=methodology_id,
+                methodology_version=methodology_version,
+                source="action_boundary",
+                outcome=failure_kind,
+                observation_status=observation_status,
+                action_id=outcome.action_id,
+                detail="응답이 evidence로 저장되지 않았습니다",
+            )
+        if not self.store.worker_still_active(
+                self.task_id, intent_id, owner,
+                expected_pause_generation=pause_generation):
+            outcome_kind, observation_status = classify_tool_outcome("stopped")
+            return WorkerToolResult(
+                tool=tool_name, status="stopped", methodology_id=methodology_id,
+                methodology_version=methodology_version, source="worker_lifecycle",
+                outcome=outcome_kind, observation_status=observation_status,
+                action_id=outcome.action_id,
+            )
+        digest = self.evidence.put_response(outcome)
+        artifact_ref = None
+        if self.artifact_store is not None:
+            artifact_ref = self.artifact_store.register(
+                f"diagnostic-{intent_id}.json", outcome.body or b"",
+            )
+        return WorkerToolResult(
+            tool=tool_name,
+            status=outcome.status,
+            evidence_sha256=digest,
+            status_code=outcome.status_code,
+            detail=outcome.filter_error,
+            artifact=artifact_ref,
+            methodology_id=methodology_id,
+            methodology_version=methodology_version,
+            source="action_boundary",
+            outcome="success",
+            observation_status="observed",
+            action_id=outcome.action_id,
+        )
+
+    @staticmethod
+    def _alternative_text(action) -> str:
+        # The stored intent text is parsed back later (coverage, reports), so it has to be an ordinary HTTP read intent.
+        from tempera.agents.strategy.planner import http_read_intent
+        return http_read_intent(action.url, "approved alternative proof", action.method)
+
+    @staticmethod
+    def _policy_alternatives(policy, url) -> dict[str, Any]:
+        """Alternatives the customer approved in advance, taken from the policy itself.
+
+        The Run can offer only what the policy lists (method and resource). Nothing is invented from the refused request, and
+        every one of them is still re-evaluated by the boundary before anything is sent.
+        """
+        from urllib.parse import urlsplit
+        origin = "{0.scheme}://{0.netloc}".format(urlsplit(url))
+        methods = policy.safe_proof_methods or ("GET",)
+        return {"purpose": policy.safe_proof_techniques[0] if policy.safe_proof_techniques else "approved alternative",
+                "purpose_source": "policy",
+                "alternatives": [{"method": methods[0], "url": origin + resource, "reason": "approved alternative proof"}
+                                 for resource in policy.safe_proof_resources]}
+
+    def _safe_proof(self, tool_name, intent_id, owner, pause_generation, method, url, denied, request,
+                    methodology_id, methodology_version) -> WorkerToolResult:
+        """The original action was refused for its impact. Try the agent's alternatives, each through the same RoE check.
+
+        Nothing here lets the alternative stand in for the original: the result stays ``policy_restricted`` and the original
+        goal is reported as not achieved. The alternative's response is stored as evidence of what it is, nothing more.
+        """
+        purpose = request.get("purpose", "") if isinstance(request, dict) else ""
+        raw = request.get("alternatives") if isinstance(request, dict) else None
+        record = {"original_action": f"{method} {url}", "original_denied_for": list(denied.impact_categories),
+                  "purpose": purpose, "purpose_source": (request.get("purpose_source") if isinstance(request, dict) else None) or "agent",
+                  "status": "unavailable", "alternative": None, "alternative_executed": False,
+                  "original_goal_achieved": False, "actual_impact_measured": False,
+                  "evidence_sufficient_for_original_claim": False, "verification_level": "none", "limitations": []}
+        try:
+            candidates = tuple(HttpAction(str(c["method"]), str(c["url"]), str(c.get("reason") or purpose),
+                                          query=dict(c.get("query") or {})) for c in (raw or [])[:5])
+            for candidate in candidates:
+                candidate.validate()
+            result = SafeProofEngine(self.boundary.scope.impact_policy).select(
+                purpose=purpose, original_action=record["original_action"], candidates=candidates,
+                authorize=lambda c: self.boundary.authorize(
+                    self.task_id, intent_id, owner, c, expected_pause_generation=pause_generation))
+        except (KeyError, TypeError, ValueError) as exc:
+            record["limitations"].append(f"alternatives were not usable: {type(exc).__name__}")
+            result = None
+        digest, status_code = None, None
+        if result is not None:
+            record["status"] = result.status
+            record["limitations"] += list(result.limitations)
+            if result.status == "selected":
+                chosen = result.selected_action
+                record["alternative"] = f"{chosen.method} {chosen.url}"
+                # execute() runs the whole boundary again, so the alternative is re-evaluated like any other request.
+                # A separate intent: the original stays what it was (blocked), the alternative is its own recorded step.
+                alt_intent = self.store.add_intent(self.task_id, self._alternative_text(chosen))
+                alt_owner = f"{owner}-safe-proof"
+                if not self.store.claim_intent(self.task_id, alt_intent, alt_owner):
+                    record["limitations"].append("the alternative could not be registered as its own intent")
+                    return self._restricted(tool_name, denied, record, None, None, methodology_id, methodology_version)
+                record["alternative_intent_id"] = alt_intent
+                alt = self.boundary.execute(self.task_id, alt_intent, alt_owner, chosen)
+                self.store.finish_intent(self.task_id, alt_intent, "done" if alt.status == "filtered" else "blocked")
+                record["alternative_executed"] = alt.status == "filtered"
+                record["alternative_status"] = alt.status
+                if alt.status == "filtered":
+                    digest, status_code = self.evidence.put_response(alt), alt.status_code
+                    record["verification_level"] = "safe_proof"
+                    record["limitations"].append(
+                        "the agent did not read the target's state before or after; the actual impact of the alternative is not measured here")
+        return self._restricted(tool_name, denied, record, digest, status_code, methodology_id, methodology_version)
+
+    def _restricted(self, tool_name, denied, record, digest, status_code, methodology_id, methodology_version):
+        return WorkerToolResult(
+            tool=tool_name, status="policy_restricted", evidence_sha256=digest, status_code=status_code,
+            detail=denied.impact_reason, methodology_id=methodology_id, methodology_version=methodology_version,
+            source="action_boundary", outcome="policy_restricted", observation_status="unknown",
+            action_id=denied.action_id, safe_proof=record)

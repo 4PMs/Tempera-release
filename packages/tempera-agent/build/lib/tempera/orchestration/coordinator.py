@@ -1,0 +1,622 @@
+"""Task-owned Planner/Worker cycle based on ARTEX engine and exploration state.
+
+This module coordinates graph writes. Concrete model and tool adapters are supplied
+by the caller; no old Tempera planner, executor, or PolicyGate runtime is imported.
+
+Source: artex_kor@556495c52ce724f02858b02d0efd61af93dcac1b,
+server/engine.go and server/engine_timeout.go (GNU AGPL v3).
+"""
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from concurrent.futures import FIRST_COMPLETED, Future, wait
+from dataclasses import dataclass
+from inspect import signature
+from math import isfinite
+from threading import Thread
+from time import monotonic, time
+
+from tempera.db.tasks import TaskStore
+from tempera.orchestration.progress import DEFAULT_STALL_ROUNDS, ProgressTracker
+from tempera.verification.claims import ClaimSpec
+
+
+@dataclass(frozen=True)
+class IntentRequest:
+    summary: str
+    priority: int = 0
+    parent_id: int | None = None
+    intent_id: str | None = None
+    depends_on: tuple[str | int, ...] = ()
+    asset_scope: tuple[str, ...] = ()
+    methodology_id: str | None = None
+    methodology_version: str | None = None
+    completion_conditions: tuple[str, ...] = ()
+    required_evidence: tuple[str, ...] = ()
+    roe_snapshot: dict | None = None
+    resource_constraints: tuple[str, ...] = ()
+    plan_version: str = "1"
+    # The customer objective this intent serves, and the coverage items it claims to cover once verified.
+    objective_id: str | None = None
+    covers: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class FindingRequest:
+    """A Planner proposal that must be grounded before it is persisted."""
+
+    source_intent_id: int
+    fact_ids: tuple[int, ...]
+    name: str
+    severity: str
+    summary: str
+    # MITRE CWE the Planner judged this evidence to show; the console validates it against its reference.
+    cwe_id: str | None = None
+    # Optional structured claim. The system selects the VerificationRule.
+    claim_spec: ClaimSpec | None = None
+
+
+@dataclass(frozen=True)
+class PlanResult:
+    intents: tuple[IntentRequest, ...] = ()
+    # Existing fact/finding ID proves an open goal; direct source tasks are allowed.
+    proofs: tuple[tuple[int, int], ...] = ()
+    findings: tuple[FindingRequest, ...] = ()
+
+
+@dataclass(frozen=True)
+class WorkerResult:
+    state: str = 'done'
+    facts: tuple[str, ...] = ()
+    findings: tuple[str, ...] = ()
+    # Indexes refer to facts followed by findings created by this result.
+    proofs: tuple[tuple[int, int], ...] = ()
+    completion_reason: str | None = None
+
+
+@dataclass(frozen=True)
+class WorkerContext:
+    """Cooperative cancellation boundary for one claimed intent."""
+
+    task_id: int
+    intent_id: int
+    owner: str
+    pause_generation: int
+    _active: Callable[[], bool]
+
+    def is_cancelled(self) -> bool:
+        """Return true after an operator or task transition retires this work."""
+        return not self._active()
+
+
+Planner = Callable[[dict], PlanResult]
+Worker = Callable[..., WorkerResult]
+_logger = logging.getLogger(__name__)
+TIMEOUT_SETTLEMENT_GRACE_SECONDS = 90
+
+
+def _start_call(call, *args) -> Future:
+    """A stalled call must not keep the CLI process alive after settlement."""
+    future = Future()
+
+    def invoke():
+        if not future.set_running_or_notify_cancel():
+            return
+        try:
+            result = call(*args)
+        except BaseException as exc:  # noqa: BLE001 - a Future must finish even if its call exits.
+            future.set_exception(exc)
+        else:
+            future.set_result(result)
+
+    Thread(target=invoke, daemon=True).start()
+    return future
+
+
+class TaskCoordinator:
+    """Advance one task, returning when it is done, paused, waiting or step-limited."""
+
+    def __init__(self, store: TaskStore, planner: Planner, worker: Worker,
+                 *, clock: Callable[[], float] = time,
+                 planner_coalesce_seconds: float = 0.0,
+                 planner_heartbeat_seconds: float = 0.0,
+                 finding_recorder=None, finding_verifier=None,
+                 verification_observer=None, intent_completion_verifier=None,
+                 followup_admitter=None, eligibility=None, budget_gate=None,
+                 schedule_weights=None, stall_rounds=DEFAULT_STALL_ROUNDS,
+                 closing_round=False, closing_round_seconds=120.0):
+        if (type(planner_coalesce_seconds) not in (int, float)
+                or not isfinite(planner_coalesce_seconds)
+                or not 0 <= planner_coalesce_seconds <= 1):
+            raise ValueError('planner_coalesce_seconds must be between 0 and 1')
+        if (type(planner_heartbeat_seconds) not in (int, float)
+                or not isfinite(planner_heartbeat_seconds)
+                or planner_heartbeat_seconds < 0):
+            raise ValueError('Planner heartbeat 간격은 0 이상 유한한 숫자여야 합니다')
+        self.store = store
+        self.planner = planner
+        self.worker = worker
+        try:
+            signature(worker).bind({}, {}, None)
+        except (TypeError, ValueError):
+            self.worker_accepts_context = False
+        else:
+            self.worker_accepts_context = True
+        self.clock = clock
+        self.planner_coalesce_seconds = float(planner_coalesce_seconds)
+        self.planner_heartbeat_seconds = float(planner_heartbeat_seconds)
+        self.finding_recorder = finding_recorder
+        self.finding_verifier = finding_verifier
+        self.verification_observer = verification_observer
+        self.intent_completion_verifier = intent_completion_verifier
+        # followup_admitter(state, intent, report) -> IntentRequests a refusal asked for; the store admits them.
+        self.followup_admitter = followup_admitter
+        # eligibility(intent) -> reason | None: ROE check applied before scoring; a reason blocks the intent.
+        self.eligibility = eligibility
+        # budget_gate() -> True when no more model-backed work may start.
+        self.budget_gate = budget_gate
+        self.schedule_weights = schedule_weights
+        self.progress = ProgressTracker(stall_rounds)
+        # When every objective is met, give the Strategy Agent one last look at what the Workers found, so findings
+        # they support are recorded before the run closes. No new intents are accepted in that round.
+        self.closing_round = closing_round
+        self.closing_round_seconds = closing_round_seconds
+        self.closing_log: list[dict] = []
+        self.followup_log: list[dict] = []
+
+    def _settle_timeout(self, task_id: int, settle_by: float) -> str:
+        self.store.expire_running(task_id)
+        state = self.store.show(task_id)
+        if state['status'] in ('done', 'failed', 'timeout'):
+            return state['status']
+        if not state['open_goal_ids']:
+            self.store.set_terminal(task_id, 'done')
+            return self.store.show(task_id)['status']
+        met = False
+        if self.clock() < settle_by:
+            final_call = _start_call(self.planner, {**state, 'final': True})
+            try:
+                plan = final_call.result(timeout=max(0, settle_by - self.clock()))
+                if isinstance(plan, PlanResult) and self.clock() < settle_by:
+                    met = self.store.apply_final_plan(task_id, proofs=plan.proofs)
+            except Exception:  # noqa: BLE001 - failed final judgment must settle the task.
+                final_call.cancel()
+        status = 'done' if met else 'timeout'
+        self.store.set_terminal(task_id, status)
+        return self.store.show(task_id)['status']
+
+    def _handle_refusal(self, task_id, state, intent, report) -> None:
+        """A refused completion feeds back: the Strategy Agent sees why, and any extra verification the
+        Verification Agent asked for goes through admission (never straight to the target)."""
+        self.store.save_verification_feedback(
+            task_id, intent['id'], {'intent_id': intent.get('intent_id', intent['id']), **report.feedback()})
+        entry = {'intent_id': intent.get('intent_id', intent['id']), 'requested': [r.to_dict() for r in report.request_more],
+                 'admitted': [], 'rejected': None}
+        if self.followup_admitter is not None and any(r.kind != 'replan' for r in report.request_more):
+            try:
+                requests = tuple(self.followup_admitter(state, intent, report))
+                if requests:
+                    entry['admitted'] = self.store.add_verification_followups(task_id, intent['id'], requests)
+                else:
+                    entry['rejected'] = 'not_admissible'
+            except ValueError as exc:
+                entry['rejected'] = str(exc)
+        self.followup_log.append(entry)
+
+    def _closing_round(self, task_id) -> None:
+        """One bounded Strategy round after the objectives are met. Findings are admitted exactly as in a normal round
+        (prepared, shadow-verified, grounded in stored traffic); intents it proposes are dropped."""
+        state = self._planning_state(task_id)
+        revision = state['worker_revision']
+        entry = {'worker_revision': revision, 'findings': 0, 'error': None}
+        call = _start_call(self.planner, {**state, 'closing': True})
+        try:
+            plan = call.result(timeout=self.closing_round_seconds)
+            if not isinstance(plan, PlanResult):
+                raise TypeError('planner must return PlanResult')
+            prepared = ()
+            if plan.findings:
+                if self.finding_recorder is None:
+                    raise ValueError('Planner findings require a finding recorder')
+                prepared = self.finding_recorder.prepare(task_id, plan.findings)
+            if self.finding_verifier is not None:
+                for finding in prepared:
+                    try:
+                        verdict = self.finding_verifier.verify(finding)
+                    except Exception:  # noqa: BLE001 - shadow verification never changes execution
+                        verdict = None
+                    if self.verification_observer is not None:
+                        self.verification_observer(finding, verdict)
+            self.store.apply_plan(task_id, intents=(), proofs=(), findings=prepared,
+                                  observed_worker_revision=revision)
+            entry['findings'] = len(prepared)
+        except Exception as exc:  # noqa: BLE001 - a failed closing round must not stop the run from closing
+            call.cancel()
+            entry['error'] = f"{type(exc).__name__}:{getattr(exc, 'code', '')}"
+        self.closing_log.append(entry)
+
+    def _planning_state(self, task_id, stall=None) -> dict:
+        state = self.store.show(task_id)     # verification_feedback comes from the store, so it survives a restart
+        if stall is not None:
+            state['stall'] = stall
+        return state
+
+    def run(self, task_id: int, *, owner: str = 'worker-1', max_steps: int | None = None,
+            worker_count: int = 1, resident: bool = False,
+            adaptive_steps: bool = False, max_steps_ceiling: int = 1000,
+            unbounded_steps: bool = False) -> str:
+        if max_steps is not None and (type(max_steps) is not int or max_steps < 1):
+            raise ValueError('max_steps must be positive or None')
+        if not isinstance(owner, str) or not owner.strip():
+            raise ValueError('worker owner must be nonempty')
+        if type(worker_count) is not int or worker_count < 1:
+            raise ValueError('worker_count must be positive')
+        if type(resident) is not bool:
+            raise ValueError('상주 Planner 설정은 참/거짓이어야 합니다')
+        if resident and self.planner_heartbeat_seconds <= 0:
+            raise ValueError('상주 Planner에는 양수 heartbeat 간격이 필요합니다')
+        if type(adaptive_steps) is not bool:
+            raise ValueError('adaptive_steps must be a boolean')
+        if type(unbounded_steps) is not bool:
+            raise ValueError('unbounded_steps must be a boolean')
+        if type(max_steps_ceiling) is not int or max_steps_ceiling < 1:
+            raise ValueError('max_steps_ceiling must be a positive integer')
+        if max_steps is not None and max_steps_ceiling < max_steps:
+            raise ValueError('max_steps_ceiling must be an integer >= max_steps')
+        if max_steps is None:
+            unbounded_steps = True
+            max_steps = max_steps_ceiling
+        return self._run_pool(task_id, owner, max_steps, worker_count, resident,
+                              adaptive_steps, max_steps_ceiling, unbounded_steps)
+
+    def _run_pool(self, task_id: int, owner: str, max_steps: int,
+                  worker_count: int, resident: bool, adaptive_steps: bool,
+                  max_steps_ceiling: int, unbounded_steps: bool) -> str:
+        """Run one Planner and distinct claimed intents in separate bounded slots.
+
+        The coordinator alone commits Planner and Worker results. A slow Planner
+        does not prevent an idle Worker slot from claiming an existing intent.
+        Already started calls cannot be interrupted; terminal state discards late
+        results, while pause permits started Worker observations to settle.
+        """
+        steps = 0
+        effective_max_steps = max_steps
+        pending = {}  # future -> (intent id, slot owner, pause generation)
+        planning = None  # (future, worker revision, pause generation seen by the Planner)
+        deadline = None
+        failed_planner_state = None  # (worker revision, pause generation)
+        slot_owners = ([owner] if worker_count == 1 else
+                       [f'{owner}#{index}' for index in range(1, worker_count + 1)])
+        coalesce_revision = -1
+        coalesce_until = 0.0
+        last_planner_at = self.clock()
+        progress_revision = -1
+        force_replan = None      # stall context for one limited re-plan
+        stalled = False
+        closing_done = False
+
+        def in_flight():
+            return (*pending, *((planning[0],) if planning is not None else ()))
+
+        def invoke_worker(state, intent, context):
+            if self.worker_accepts_context:
+                return self.worker(state, intent, context)
+            return self.worker(state, intent)
+
+        def settle(future):
+            intent_id, slot_owner, pause_generation = pending.pop(future)
+            current = self.store.show(task_id)
+            if not any(intent['id'] == intent_id and intent['state'] == 'running'
+                       and intent['owner'] == slot_owner for intent in current['intents']):
+                # An operator or Planner stopped this exact work while it ran.
+                # The callable may finish later, but its result is not accepted.
+                return
+            try:
+                result = future.result()
+                if not isinstance(result, WorkerResult):
+                    raise TypeError('worker must return WorkerResult')
+                result_state = result.state
+                completion_reason = result.completion_reason
+                report = None
+                if result_state == 'done' and self.intent_completion_verifier is not None:
+                    # The intent this future was started for, not whatever the scheduling loop last claimed.
+                    settled_intent = next(item for item in current['intents'] if item['id'] == intent_id)
+                    try:
+                        verified = self.intent_completion_verifier(current, settled_intent, result)
+                    except Exception:  # noqa: BLE001 - completion verification fails closed.
+                        verified = False
+                        completion_reason = 'completion_verifier_error'
+                    # A verifier may return a bool or a judgement object with .complete and .reason.
+                    judged_complete = getattr(verified, 'complete', verified)
+                    if hasattr(verified, 'request_more'):
+                        report = verified
+                    if not judged_complete:
+                        result_state = 'blocked'
+                        completion_reason = (completion_reason or getattr(verified, 'reason', None)
+                                             or 'completion_unverified')
+                persisted_facts = result.facts if result_state == 'done' else ()
+                persisted_findings = result.findings if result_state == 'done' else ()
+                persisted_proofs = result.proofs if result_state == 'done' else ()
+                self.store.apply_worker_result(
+                    task_id, intent_id, slot_owner, state=result_state,
+                    facts=persisted_facts, findings=persisted_findings, proofs=persisted_proofs,
+                    expected_pause_generation=pause_generation,
+                    reason=completion_reason,
+                    evidence_refs=(tuple(getattr(report, 'evidence_refs', ()))
+                                   if result_state == 'done' else ()),
+                )
+                if report is not None and result_state == 'blocked':
+                    self._handle_refusal(task_id, current, settled_intent, report)
+            except Exception:  # noqa: BLE001 - isolate a failed Worker.
+                current = self.store.show(task_id)
+                if (current['status'] in ('done', 'failed', 'timeout')
+                        or not any(intent['id'] == intent_id and intent['state'] == 'running'
+                                   and intent['owner'] == slot_owner
+                                   for intent in current['intents'])):
+                    return
+                self.store.apply_worker_result(task_id, intent_id, slot_owner,
+                                               state='blocked',
+                                               expected_pause_generation=pause_generation,
+                                               reason='worker_failed')
+
+        try:
+            while True:
+                for future in tuple(pending):
+                    if future.done():
+                        settle(future)
+
+                if planning is not None and planning[0].done():
+                    future, observed_revision, observed_generation = planning
+                    planning = None
+                    current = self.store.show(task_id)
+                    current_context = (
+                        current['pause_generation'] == observed_generation
+                        and current['status'] not in ('paused', 'done', 'failed', 'timeout')
+                        and not current['settling']
+                        and (current['deadline_at'] is None
+                             or self.clock() < current['deadline_at'])
+                    )
+                    try:
+                        plan = future.result()
+                    except ValueError:
+                        # Invalid proposals, including out-of-scope actions, are
+                        # task failures only while their execution context is
+                        # current. A paused run cannot fail after it is resumed.
+                        if current_context:
+                            raise
+                    except Exception as exc:  # noqa: BLE001 - keep Workers alive after a Planner error.
+                        if current_context:
+                            failed_planner_state = (observed_revision, observed_generation)
+                            _logger.warning('Planner call failed for task %s (%s); awaiting a new observation',
+                                            task_id, type(exc).__name__)
+                    else:
+                        committed_plan = False
+                        if not isinstance(plan, PlanResult):
+                            if current_context:
+                                raise TypeError('planner must return PlanResult')
+                        elif current_context:
+                            try:
+                                prepared_findings = ()
+                                if plan.findings:
+                                    if self.finding_recorder is None:
+                                        raise ValueError('Planner findings require a finding recorder')
+                                    prepared_findings = self.finding_recorder.prepare(
+                                        task_id, plan.findings,
+                                    )
+                                if self.finding_verifier is not None:
+                                    for finding in prepared_findings:
+                                        try:
+                                            verdict = self.finding_verifier.verify(finding)
+                                        except Exception as exc:  # noqa: BLE001 - Shadow must not change legacy execution.
+                                            _logger.warning(
+                                                'Shadow verification failed for task %s: %s',
+                                                task_id, type(exc).__name__,
+                                            )
+                                            verdict = None
+                                        if self.verification_observer is not None:
+                                            self.verification_observer(finding, verdict)
+                                self.store.apply_plan(
+                                    task_id,
+                                    intents=plan.intents,
+                                    proofs=plan.proofs,
+                                    findings=prepared_findings,
+                                    observed_worker_revision=observed_revision,
+                                    expected_pause_generation=observed_generation,
+                                )
+                                committed_plan = True
+                            except ValueError:
+                                latest = self.store.show(task_id)
+                                if (latest['pause_generation'] == observed_generation
+                                        and latest['status'] not in (
+                                            'paused', 'done', 'failed', 'timeout')
+                                        and not latest['settling']
+                                        and (latest['deadline_at'] is None
+                                             or self.clock() < latest['deadline_at'])):
+                                    raise
+                        if (committed_plan and not plan.intents and not plan.proofs
+                                and not plan.findings and not pending):
+                            current = self.store.show(task_id)
+                            if (current['worker_revision'] <= current['planner_revision']
+                                    and not any(i['state'] in ('open', 'running')
+                                                for i in current['intents'])):
+                                return 'no_executable_intent' if unbounded_steps else 'waiting'
+
+                state = self.store.show(task_id)
+                deadline = state['deadline_at']
+                if state['status'] in ('done', 'failed', 'timeout'):
+                    return state['status']
+                now = self.clock()
+                if deadline is not None and (state['settling'] or now >= deadline):
+                    if not state['settling'] and not self.store.begin_timeout_settlement(task_id, now=now):
+                        return self.store.show(task_id)['status']
+                    settle_by = deadline + TIMEOUT_SETTLEMENT_GRACE_SECONDS
+                    remaining = settle_by - self.clock()
+                    calls = in_flight()
+                    if calls and remaining > 0:
+                        wait(calls, timeout=min(0.1, remaining), return_when=FIRST_COMPLETED)
+                        continue
+                    return self._settle_timeout(task_id, settle_by)
+                if state['status'] == 'paused':
+                    if pending:
+                        wait(pending, timeout=0.1, return_when=FIRST_COMPLETED)
+                        continue
+                    if self.store.show(task_id)['status'] != 'paused':
+                        continue
+                    return 'paused'
+                if not state['bootstrapped'] or state['queued']:
+                    return 'waiting'
+                if state['worker_revision'] != progress_revision:
+                    progress_revision = state['worker_revision']
+                    verdict = self.progress.observe(state)
+                    if verdict == 'replan':
+                        force_replan = self.progress.context(state)
+                    elif verdict == 'stalled':
+                        stalled = True
+                if stalled and not pending and planning is None:
+                    return 'stalled'
+
+                if not state['open_goal_ids']:
+                    if any(goal['state'] == 'met' for goal in state['goals']):
+                        if (self.closing_round and not closing_done
+                                and state['worker_revision'] > state['planner_revision']):
+                            if pending or planning is not None:
+                                wait((*pending, *((planning[0],) if planning else ())),
+                                     timeout=0.1, return_when=FIRST_COMPLETED)
+                                continue
+                            closing_done = True
+                            self._closing_round(task_id)
+                            continue
+                        self.store.set_terminal(task_id, 'done')
+                        return 'done'
+                    if self.store.settle_goalless(task_id):
+                        return 'done'
+
+                if not unbounded_steps and steps >= effective_max_steps:
+                    if (adaptive_steps and effective_max_steps < max_steps_ceiling
+                            and state['open_goal_ids']):
+                        # Autonomous runs may buy another bounded tranche when
+                        # useful work remains; the ceiling prevents an infinite loop.
+                        effective_max_steps = min(
+                            max_steps_ceiling,
+                            max(effective_max_steps + 100, effective_max_steps * 2),
+                        )
+                        continue
+                    if pending or planning is not None:
+                        wait((*pending, *((planning[0],) if planning else ())),
+                             timeout=0.1, return_when=FIRST_COMPLETED)
+                        continue
+                    return 'step_limit'
+                if unbounded_steps and steps >= max_steps_ceiling:
+                    if pending or planning is not None:
+                        wait((*pending, *((planning[0],) if planning else ())),
+                             timeout=0.1, return_when=FIRST_COMPLETED)
+                        continue
+                    return 'safety_step_limit'
+
+                active = any(i['state'] in ('open', 'running')
+                             for i in state['intents'])
+                unplanned = state['worker_revision'] > state['planner_revision']
+                heartbeat_due = (
+                    self.planner_heartbeat_seconds > 0
+                    and (active or resident)
+                    and state['open_goal_ids']
+                    and self.clock() - last_planner_at >= self.planner_heartbeat_seconds
+                )
+                if (planning is None and unplanned and pending
+                        and self.planner_coalesce_seconds):
+                    if state['worker_revision'] != coalesce_revision:
+                        coalesce_revision = state['worker_revision']
+                        coalesce_until = monotonic() + self.planner_coalesce_seconds
+                    remaining = coalesce_until - monotonic()
+                    if remaining > 0:
+                        wait(pending, timeout=min(remaining, 0.05),
+                             return_when=FIRST_COMPLETED)
+                        continue
+                if (planning is None and state['open_goal_ids']
+                        and (state['worker_revision'], state['pause_generation']) != failed_planner_state
+                        and (unplanned or (not active and state['planner_revision'] == 0)
+                             or heartbeat_due or force_replan is not None)):
+                    try:
+                        deadline = self.store.stamp_first_run(task_id, now=self.clock())
+                    except ValueError:
+                        current = self.store.show(task_id)
+                        if (current['status'] in ('paused', 'done', 'failed', 'timeout')
+                                or current['pause_generation'] != state['pause_generation']):
+                            continue
+                        raise
+                    if deadline is not None and self.clock() >= deadline:
+                        continue
+                    planning_state = self._planning_state(task_id, force_replan)
+                    force_replan = None
+                    planning = (_start_call(self.planner, planning_state),
+                                planning_state['worker_revision'],
+                                planning_state['pause_generation'])
+                    last_planner_at = self.clock()
+                    steps += 1
+                    continue
+
+                for slot_owner in slot_owners:
+                    if not unbounded_steps and steps >= effective_max_steps:
+                        break
+                    if any(assigned == slot_owner for _, assigned, _ in pending.values()):
+                        continue
+                    try:
+                        deadline = self.store.stamp_first_run(task_id, now=self.clock())
+                    except ValueError:
+                        current = self.store.show(task_id)
+                        if (current['status'] in ('paused', 'done', 'failed', 'timeout')
+                                or current['pause_generation'] != state['pause_generation']):
+                            break
+                        raise
+                    if deadline is not None and self.clock() >= deadline:
+                        break
+                    if stalled or (self.budget_gate is not None and self.budget_gate()):
+                        break
+                    intent = self.store.claim_next(task_id, slot_owner, eligible=self.eligibility,
+                                                   weights=self.schedule_weights)
+                    if intent is None:
+                        break
+                    context = WorkerContext(
+                        task_id=task_id,
+                        intent_id=intent['id'],
+                        owner=slot_owner,
+                        pause_generation=intent['pause_generation'],
+                        _active=lambda intent_id=intent['id'], owner=slot_owner,
+                        generation=intent['pause_generation']: self.store.worker_still_active(
+                            task_id, intent_id, owner,
+                            expected_pause_generation=generation,
+                        ),
+                    )
+                    pending[_start_call(
+                        invoke_worker, self.store.show(task_id), intent, context,
+                    )] = (
+                        intent['id'], slot_owner, intent['pause_generation'],
+                    )
+                    steps += 1
+
+                if pending or planning is not None:
+                    wait((*pending, *((planning[0],) if planning else ())),
+                         timeout=0.1, return_when=FIRST_COMPLETED)
+                    continue
+                if resident:
+                    wait((), timeout=min(0.1, self.planner_heartbeat_seconds))
+                    continue
+                if (deadline := self.store.show(task_id)['deadline_at']) is not None and self.clock() >= deadline:
+                    continue
+                status = self.store.show(task_id)['status']
+                if status in ('paused', 'done', 'failed', 'timeout'):
+                    continue
+                if unbounded_steps and state['open_goal_ids'] and not active:
+                    if failed_planner_state == (state['worker_revision'], state['pause_generation']):
+                        return 'stalled'
+                    return 'no_executable_intent'
+                return 'waiting'
+        finally:
+            calls = in_flight()
+            if calls:
+                remaining = (None if deadline is None else
+                             max(0, deadline + TIMEOUT_SETTLEMENT_GRACE_SECONDS - self.clock()))
+                _, unfinished = wait(calls, timeout=remaining)
+                for future in unfinished:
+                    future.cancel()

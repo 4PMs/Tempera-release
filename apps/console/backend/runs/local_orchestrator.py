@@ -1304,7 +1304,9 @@ class LocalOrchestrator:
                 }
                 final["agent_events"] = agent_events
         # An assessment Run reached its goal when the agent reported a finding it could back with evidence.
-        if (final.get("assessment") or {}).get("findings") and not isinstance(final.get("goal"), dict):
+        # An agent that says its required goal is unmet (goal_met is False) is not turned into a success by a finding.
+        if ((final.get("assessment") or {}).get("findings") and not isinstance(final.get("goal"), dict)
+                and (result or {}).get("goal_met") is not False):
             final["goal"] = {"success": True, "achieved_step": len(final.get("actions") or [])}
         self._write(root / "result.json", final)
         self._review_weaknesses(run_id, final.get("assessment"), job.get("review"))
