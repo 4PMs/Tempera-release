@@ -4,10 +4,14 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from tempera.agent.coordination import FindingRequest
 from tempera.db.assets import asset_key
 from tempera.evidence.store import EvidenceStore
+
+if TYPE_CHECKING:
+    from tempera.verification.claims import ClaimSpec
 
 _DIGEST = re.compile(r"sha256=([0-9a-f]{64})")
 
@@ -24,6 +28,8 @@ class PreparedFinding:
     evidence: tuple[tuple[str, str], ...]
     endpoint_key: str
     cwe_id: str | None = None
+    task_id: int | None = None
+    claim_spec: "ClaimSpec | None" = None
 
 
 class FindingRecorder:
@@ -111,4 +117,6 @@ class FindingRecorder:
             evidence=tuple((digest, "proof") for digest in evidence_digests),
             endpoint_key=asset_key("endpoint", encoded_intent["url"]),
             cwe_id=request.cwe_id,
+            task_id=task_id,
+            claim_spec=request.claim_spec,
         )

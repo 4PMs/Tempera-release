@@ -88,6 +88,13 @@ class GatewayEvent:
     source_line_number: int = 0
     raw: dict[str, Any] = field(default_factory=dict)
     matched: bool = False
+    run_id: str | None = None
+    request_id: str | None = None
+    source: str | None = None
+    independent: bool | None = None
+    observed_by: str | None = None
+    correlation_method: str | None = None
+    observation_status: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """report/final_state 저장을 위한 dict 변환(raw는 제외).
@@ -105,6 +112,13 @@ class GatewayEvent:
             "timestamp": self.timestamp,
             "source_line_number": self.source_line_number,
             "matched": self.matched,
+            "run_id": self.run_id,
+            "request_id": self.request_id,
+            "source": self.source,
+            "independent": self.independent,
+            "observed_by": self.observed_by,
+            "correlation_method": self.correlation_method,
+            "observation_status": self.observation_status,
         }
 
 
@@ -280,6 +294,13 @@ def _gateway_event_from_json_line(
         timestamp=entry.get("timestamp") or entry.get("time"),
         source_line_number=line_number,
         raw=entry,
+        run_id=entry.get("run_id"),
+        request_id=entry.get("request_id"),
+        source=entry.get("source"),
+        independent=entry.get("independent") if isinstance(entry.get("independent"), bool) else None,
+        observed_by=entry.get("observed_by"),
+        correlation_method=entry.get("correlation_method"),
+        observation_status=entry.get("observation_status"),
     )
 
 

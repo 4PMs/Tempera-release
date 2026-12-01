@@ -21,9 +21,8 @@ _STATUSES = frozenset({
 class EvidenceStore:
     """Retain response bodies released by the action boundary.
 
-    A released body is normally ROE-RS-filtered. Operator policy explicitly
-    permits the original body when the filter is unavailable; the action row
-    records that case as ``filter_bypassed``.
+    A released body is always ROE-RS-filtered. Filter failures are recorded as
+    action metadata only; the original response never enters this store.
     """
 
     def __init__(self, directory: Path, tasks: TaskStore):
@@ -87,6 +86,24 @@ class EvidenceStore:
         if row is None:
             raise ValueError('unknown evidence object')
         return self._verify(self._path(digest), digest, row[0])
+
+    def read_traffic_captures(self, *, task_id: int, intent_id: int,
+                              digest: str) -> tuple[dict, ...]:
+        """Return persisted capture metadata without writing or inferring fields."""
+        with self.tasks._connect(write=False) as db:
+            if not db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='traffic_captures'"
+            ).fetchone():
+                return ()
+            columns = {row[1] for row in db.execute("PRAGMA table_info(traffic_captures)")}
+            action_id = "action_id" if "action_id" in columns else "NULL AS action_id"
+            rows = db.execute(
+                f"SELECT id AS capture_id,task_id,intent_id,{action_id},request_digest,status_code,"
+                "response_sha256,captured_at FROM traffic_captures "
+                "WHERE task_id=? AND intent_id=? AND response_sha256=? ORDER BY id",
+                (task_id, intent_id, digest),
+            ).fetchall()
+            return tuple(dict(row) for row in rows)
 
     def record_finding(self, task_id: int, node_id: int, *, name: str, severity: str,
                        summary: str, evidence: tuple[tuple[str, str], ...],

@@ -61,6 +61,7 @@ from tempera.tools.diagnostic_artifact import (
     DiagnosticArtifactStore,
 )
 from tempera.tools.worker_dispatch import WorkerToolDispatcher
+from tempera.verification import GatewayEvidenceReader, RuleBasedVerifier, TaskEvidenceReader
 
 _DATABASE = "tasks.sqlite3"
 
@@ -97,16 +98,22 @@ def _persist_run_artifacts(run_dir: Path, result: dict) -> list[dict[str, object
         worker_result["error_code"] = result["error_code"]
     if "intent_counts" in result:
         worker_result["intent_counts"] = result["intent_counts"]
+    if "verification_shadow" in result:
+        worker_result["verification_shadow"] = result["verification_shadow"]
     worker_path = run_dir / "worker-results.json"
     worker_path.write_text(
         json.dumps(worker_result, ensure_ascii=False, indent=2), encoding="utf-8",
     )
     worker_ref = _artifact_ref(run_dir, "worker-results.json")
-    result["artifacts"] = [worker_ref]
+    shadow_ref = (_artifact_ref(run_dir, "verification-shadow.json")
+                  if (run_dir / "verification-shadow.json").is_file() else None)
+    result["artifacts"] = [worker_ref, *([] if shadow_ref is None else [shadow_ref])]
     (run_dir / "report.json").write_text(
         json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8",
     )
     refs = [worker_ref, _artifact_ref(run_dir, "report.json")]
+    if shadow_ref is not None:
+        refs.append(shadow_ref)
     metadata_path = run_dir / "run.json"
     try:
         metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
@@ -361,6 +368,34 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                                 response_policy=response_policy,
                                 unbounded_tokens=summary.get("unbounded_steps", False))
     constraint_reviewer = WorkerConstraintReviewer(model_provider)
+    shadow_results = []
+    shadow_verifier = None
+    if verification_mode == "shadow":
+        gateway_events_file = config.get("verification", {}).get("gateway_events_file")
+        if gateway_events_file:
+            gateway_events_file = Path(gateway_events_file)
+            if not gateway_events_file.is_absolute():
+                gateway_events_file = config_path.resolve().parent / gateway_events_file
+            reader = GatewayEvidenceReader(evidence, gateway_events_file, run_id=run_dir.name)
+        else:
+            reader = TaskEvidenceReader(evidence)
+        shadow_verifier = RuleBasedVerifier(reader)
+
+    def record_shadow(finding, verdict):
+        shadow_results.append({
+            "legacy_status": "confirmed",
+            "finding": {
+                "source_intent_id": finding.source_intent_id,
+                "task_id": finding.task_id,
+                "name": finding.name,
+                "severity": finding.severity,
+                "summary": finding.summary,
+                "endpoint_key": finding.endpoint_key,
+                "evidence_refs": [digest for digest, _role in finding.evidence],
+            },
+            "verdict": verdict.to_dict() if verdict is not None else None,
+            "error": None if verdict is not None else "shadow verifier failed",
+        })
 
     def work(state: dict, intent: dict,
              context: WorkerContext | None = None) -> WorkerResult:
@@ -412,6 +447,8 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             store, planner, work, planner_coalesce_seconds=coalesce,
             planner_heartbeat_seconds=heartbeat,
             finding_recorder=FindingRecorder(evidence),
+            finding_verifier=shadow_verifier,
+            verification_observer=record_shadow if shadow_verifier is not None else None,
         ).run(
             task_id, max_steps=summary["max_steps"], worker_count=worker_count,
             resident=resident,
@@ -466,6 +503,37 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         "findings": evidence.list_findings(task_id),
         "open_goals": [goal["text"] for goal in state["goals"] if goal["state"] == "open"],
     }
+    if verification_mode == "shadow":
+        verdict_counts = Counter(
+            (item.get("verdict") or {}).get("verdict", "error")
+            for item in shadow_results
+        )
+        shadow_metrics = {
+            "total": len(shadow_results),
+            "verified": verdict_counts.get("verified", 0),
+            "refuted": verdict_counts.get("refuted", 0),
+            "inconclusive": verdict_counts.get("inconclusive", 0),
+            "inconclusive_rate": (
+                verdict_counts.get("inconclusive", 0) / len(shadow_results)
+                if shadow_results else None
+            ),
+            "precision": None,
+            "recall": None,
+            "llm_calls": 0,
+            "additional_target_requests": 0,
+        }
+        shadow_path = run_dir / "verification-shadow.json"
+        _replace_text(shadow_path, json.dumps({
+            "mode": "shadow",
+            "metrics": shadow_metrics,
+            "results": shadow_results,
+        }, ensure_ascii=False, indent=2))
+        result["verification_shadow"] = {
+            "mode": "shadow",
+            "artifact": "verification-shadow.json",
+            "metrics": shadow_metrics,
+            "results": shadow_results,
+        }
     usage_calls = list(getattr(planner, "usage_calls", ()))
     if usage_calls:
         result["usage"] = {

@@ -45,6 +45,7 @@ from tempera.agent.provider import (
 from tempera.decision.models import DecisionOutcome
 from tempera.evidence.store import EvidenceStore
 from tempera.scope.scope_guard import ScopeGuard
+from tempera.verification.claims import ClaimSpec
 
 _DIGEST = re.compile(r"sha256=([0-9a-f]{64})")
 _MAX_ACTION_TOOL_CALLS = 4
@@ -175,6 +176,8 @@ _TOOLS = [
             "cwe_id": {"type": "string", "pattern": "^CWE-[1-9][0-9]{0,5}$",
                        "description": "The most specific MITRE CWE the cited evidence demonstrates, "
                                       "for example CWE-79. Omit it when no CWE clearly fits."},
+            "claim_type": {"type": "string", "enum": ["http_status", "http_body_contains"]},
+            "claim_parameters": {"type": "object", "additionalProperties": {"type": "string"}},
         }, "required": ["intent_id", "fact_ids", "name", "severity", "summary"]}}},
 ]
 
@@ -523,7 +526,7 @@ class AssessmentPlanner:
                 raise _ToolArgumentsError(message, call, {"arguments": "must be a JSON object"})
             _require_tool_fields(
                 call, args, message, required={"intent_id", "fact_ids", "name", "severity", "summary"},
-                optional=("cwe_id",),
+                optional=("cwe_id", "claim_type", "claim_parameters"),
             )
             field_errors = {}
             if type(args["intent_id"]) is not int:
@@ -552,6 +555,25 @@ class AssessmentPlanner:
                 field_errors["severity"] = "unrecognized severity"
             if field_errors:
                 raise _ToolArgumentsError(message, call, field_errors)
+            claim_spec = None
+            claim_type = args.get("claim_type")
+            claim_parameters = args.get("claim_parameters", {})
+            if claim_type is not None:
+                if claim_type not in {"http_status", "http_body_contains"}:
+                    raise _ToolArgumentsError(message, call, {"claim_type": "unsupported claim type"})
+                if (not isinstance(claim_parameters, dict)
+                        or any(not isinstance(key, str) or not isinstance(value, str)
+                               for key, value in claim_parameters.items())):
+                    raise _ToolArgumentsError(message, call, {"claim_parameters": "must be a string mapping"})
+                fact_texts = [fact.get("text", "") for fact in state.get("facts", ())
+                              if fact.get("id") in fact_ids]
+                claim_spec = ClaimSpec(
+                    claim_type=claim_type,
+                    evidence_refs=tuple(dict.fromkeys(
+                        digest for text in fact_texts for digest in _DIGEST.findall(text)
+                    )),
+                    parameters=tuple(sorted(claim_parameters.items())),
+                )
             source_intent = next((intent for intent in state.get("intents", ())
                                   if intent["id"] == args["intent_id"]), None)
             confirmed_facts = {
@@ -597,6 +619,7 @@ class AssessmentPlanner:
                 severity=args["severity"],
                 summary=args["summary"].strip(),
                 cwe_id=_finding_cwe(args.get("cwe_id")),
+                claim_spec=claim_spec,
             ))
         return tuple(findings)
 

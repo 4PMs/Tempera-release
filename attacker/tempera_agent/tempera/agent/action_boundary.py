@@ -12,6 +12,7 @@ from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from urllib.parse import parse_qsl, urlsplit
+from uuid import uuid4
 
 import requests
 
@@ -97,9 +98,10 @@ class ActionOutcome:
     status: str
     decision: str
     status_code: int | None = None
-    body: bytes | None = None  # Filtered, or the original response after an ROE-RS bypass.
+    body: bytes | None = None  # Only bytes explicitly released by the response filter.
     pending_id: int | None = None
     filter_error: str | None = None
+    action_id: str | None = None
 
 
 class _DecisionState:
@@ -245,7 +247,11 @@ class ActionBoundary:
         def cancelled():
             return not self.store.action_still_active(task_id, intent_id, owner, key)
 
-        action = replace(action, cancel_check=cancelled)
+        action = replace(
+            action,
+            action_id=action.action_id or f"action-{uuid4().hex}",
+            cancel_check=cancelled,
+        )
 
         def cancelled_outcome():
             self.store.finish_action(task_id, key, status='cancelled')
@@ -285,19 +291,30 @@ class ActionBoundary:
             if cancelled():
                 return cancelled_outcome()
             filter_error = exc.code
-            filtered = response_body
-        except Exception:  # noqa: BLE001 - an unavailable filter must not replace target output.
+        except Exception:  # noqa: BLE001 - an unavailable filter must fail closed.
             if cancelled():
                 return cancelled_outcome()
             filter_error = FILTER_INTERNAL_ERROR
-            filtered = response_body
+        if filter_error is not None:
+            # Never turn an unfiltered response into model-visible evidence.  The
+            # raw bytes remain local to this call and are deliberately discarded.
+            self.store.finish_action(
+                task_id, key, status='filter_failed', status_code=raw.status_code,
+            )
+            return ActionOutcome(
+                'filter_failed', DecisionOutcome.ALLOW.value,
+                status_code=raw.status_code, filter_error=filter_error,
+                action_id=action.action_id,
+            )
         if cancelled():
             return cancelled_outcome()
         try:
             from tempera.agent.traffic import record_filtered_traffic
 
-            record_filtered_traffic(self.store, task_id, intent_id, action.fingerprint(),
-                                    raw.status_code, filtered)
+            record_filtered_traffic(
+                self.store, task_id, intent_id, action.fingerprint(),
+                raw.status_code, filtered, action_id=action.action_id,
+            )
         except Exception:  # noqa: BLE001 - failed capture must not release unrecorded traffic.
             if cancelled():
                 return cancelled_outcome()
@@ -305,10 +322,9 @@ class ActionBoundary:
             return ActionOutcome('filter_capture_failed', DecisionOutcome.ALLOW.value)
         if cancelled():
             return cancelled_outcome()
-        action_status = 'filter_bypassed' if filter_error else 'filtered'
-        self.store.finish_action(task_id, key, status=action_status, status_code=raw.status_code)
+        self.store.finish_action(task_id, key, status='filtered', status_code=raw.status_code)
         if cancelled():
             return cancelled_outcome()
         return ActionOutcome('filtered', DecisionOutcome.ALLOW.value,
                              status_code=raw.status_code, body=filtered,
-                             filter_error=filter_error)
+                             filter_error=filter_error, action_id=action.action_id)

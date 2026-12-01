@@ -18,6 +18,7 @@ from threading import Thread
 from time import monotonic, time
 
 from tempera.db.tasks import TaskStore
+from tempera.verification.claims import ClaimSpec
 
 
 @dataclass(frozen=True)
@@ -38,6 +39,8 @@ class FindingRequest:
     summary: str
     # MITRE CWE the Planner judged this evidence to show; the console validates it against its reference.
     cwe_id: str | None = None
+    # Optional structured claim. The system selects the VerificationRule.
+    claim_spec: ClaimSpec | None = None
 
 
 @dataclass(frozen=True)
@@ -103,7 +106,8 @@ class TaskCoordinator:
                  *, clock: Callable[[], float] = time,
                  planner_coalesce_seconds: float = 0.0,
                  planner_heartbeat_seconds: float = 0.0,
-                 finding_recorder=None):
+                 finding_recorder=None, finding_verifier=None,
+                 verification_observer=None):
         if (type(planner_coalesce_seconds) not in (int, float)
                 or not isfinite(planner_coalesce_seconds)
                 or not 0 <= planner_coalesce_seconds <= 1):
@@ -125,6 +129,8 @@ class TaskCoordinator:
         self.planner_coalesce_seconds = float(planner_coalesce_seconds)
         self.planner_heartbeat_seconds = float(planner_heartbeat_seconds)
         self.finding_recorder = finding_recorder
+        self.finding_verifier = finding_verifier
+        self.verification_observer = verification_observer
 
     def _settle_timeout(self, task_id: int, settle_by: float) -> str:
         self.store.expire_running(task_id)
@@ -272,6 +278,18 @@ class TaskCoordinator:
                                     prepared_findings = self.finding_recorder.prepare(
                                         task_id, plan.findings,
                                     )
+                                if self.finding_verifier is not None:
+                                    for finding in prepared_findings:
+                                        try:
+                                            verdict = self.finding_verifier.verify(finding)
+                                        except Exception as exc:  # noqa: BLE001 - Shadow must not change legacy execution.
+                                            _logger.warning(
+                                                'Shadow verification failed for task %s: %s',
+                                                task_id, type(exc).__name__,
+                                            )
+                                            verdict = None
+                                        if self.verification_observer is not None:
+                                            self.verification_observer(finding, verdict)
                                 self.store.apply_plan(
                                     task_id,
                                     intents=((i.summary, i.priority, i.parent_id)

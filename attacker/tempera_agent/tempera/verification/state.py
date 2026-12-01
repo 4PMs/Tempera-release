@@ -18,6 +18,7 @@ VERIFICATION_MODES = frozenset({"legacy", "shadow", "enforced"})
 
 _VERDICT_STATES = {
     "verified": FindingState.CONFIRMED,
+    "refuted": FindingState.REJECTED,
     "rejected": FindingState.REJECTED,
     "inconclusive": FindingState.INCONCLUSIVE,
 }

@@ -2254,6 +2254,8 @@ def run_weaknesses(run_id: str):
         if action.technique_id:
             observed.setdefault(action.technique_id, []).append(action.seq)
     result = findings.run_weaknesses(value, list(known.values()), [], observed, value.get("goal_step"), store.weakness_reviews(run_id))
+    if isinstance(value.get("verification_shadow"), dict):
+        result["verification_shadow"] = value["verification_shadow"]
     live_by_cwe = {item["id"]: item for item in live_findings}
     for weakness in result["weaknesses"]:
         live = live_by_cwe.get(weakness["id"])
@@ -2289,7 +2291,7 @@ def artifacts(run_id: str):
             row = {"name": label, "path": label, "source": source, "size": entry["bytes"],
                    "type": "file", "media_type": "application/octet-stream", "viewable": False,
                    "downloadable": True, **entry}
-            if (source == "agent" and name in {"events.jsonl", "agent/events.jsonl", "source.json", "result.json", "web-review.json"}
+            if (source == "agent" and name in {"events.jsonl", "agent/events.jsonl", "source.json", "result.json", "web-review.json", "verification-shadow.json"}
                     and entry["bytes"] <= min(remaining, 64 * 1024)):
                 path = file_path(root, name)
                 if path.is_file() and path.stat().st_size == entry["bytes"] and sha(path) == entry["sha256"]:

@@ -363,9 +363,7 @@ class HttpExecutor:
         filter_bypass_reason = None
         if self.response_filter is not None:
             original_body = body_bytes
-            original_headers = response_headers
             original_status = status_code
-            original_truncated = body_truncated
             content_type = next(
                 (value for key, value in response_headers.items() if key.lower() == "content-type"),
                 None,
@@ -418,10 +416,18 @@ class HttpExecutor:
                 body_truncated = False
             except ResponseFilterError as exc:
                 filter_bypass_reason = exc.code
-                body_bytes = original_body
+                # Keep only response metadata after a filter failure.  The raw
+                # body must not enter State, EvidenceStore, or any model prompt.
+                body_bytes = b""
                 status_code = original_status
-                response_headers = original_headers
-                body_truncated = original_truncated
+                response_headers = {"Content-Length": "0"}
+                body_truncated = False
+            except Exception:  # noqa: BLE001 - filter failures fail closed.
+                filter_bypass_reason = "filter_internal_error"
+                body_bytes = b""
+                status_code = original_status
+                response_headers = {"Content-Length": "0"}
+                body_truncated = False
         elapsed_ms = (time.monotonic() - start_time) * 1000
         encoding = (
             "utf-8" if self.response_filter is not None and filter_bypass_reason is None
@@ -430,7 +436,7 @@ class HttpExecutor:
         body_text = _decode_body(body_bytes, encoding)
         captured_secret_refs: dict[str, str] = {}
         extraction_error = None
-        if response_secret_extraction is not None:
+        if response_secret_extraction is not None and filter_bypass_reason is None:
             try:
                 if not 200 <= status_code < 300:
                     raise ValueError("auth response status is not successful")

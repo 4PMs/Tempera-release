@@ -1,8 +1,8 @@
 """Released HTTP traffic metadata for approved task actions.
 
 This is the first local capture path for traffic/traffic.go. It records only
-the request digest and the response blob released by ActionBoundary. That blob
-is normally filtered and is the original body when ROE-RS is bypassed.
+the request digest, execution action ID, and the response blob released by
+ActionBoundary. Only filtered bytes are persisted.
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from tempera.evidence.store import EvidenceStore
 
 def record_filtered_traffic(store: TaskStore, task_id: int, intent_id: int,
                             request_digest: str, status_code: int,
-                            body: bytes) -> str:
+                            body: bytes, *, action_id: str | None = None) -> str:
     if (len(request_digest) != 64 or any(c not in "0123456789abcdef" for c in request_digest)
             or type(status_code) is not int or not 100 <= status_code <= 599):
         raise ValueError("invalid filtered traffic metadata")
@@ -30,13 +30,17 @@ def record_filtered_traffic(store: TaskStore, task_id: int, intent_id: int,
         db.execute("""CREATE TABLE IF NOT EXISTS traffic_captures (
             id INTEGER PRIMARY KEY, task_id INTEGER NOT NULL REFERENCES tasks(id),
             intent_id INTEGER NOT NULL REFERENCES nodes(id),
+            action_id TEXT,
             request_digest TEXT NOT NULL, status_code INTEGER NOT NULL,
             response_sha256 TEXT NOT NULL REFERENCES evidence_objects(sha256),
             captured_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )""")
-        db.execute("INSERT INTO traffic_captures(task_id,intent_id,request_digest,"
-                   "status_code,response_sha256) VALUES(?,?,?,?,?)",
-                   (task_id, intent_id, request_digest, status_code, digest))
+        columns = {row[1] for row in db.execute("PRAGMA table_info(traffic_captures)")}
+        if "action_id" not in columns:
+            db.execute("ALTER TABLE traffic_captures ADD COLUMN action_id TEXT")
+        db.execute("INSERT INTO traffic_captures(task_id,intent_id,action_id,request_digest,"
+                   "status_code,response_sha256) VALUES(?,?,?,?,?,?)",
+                   (task_id, intent_id, action_id, request_digest, status_code, digest))
     return digest
 
 
@@ -47,5 +51,5 @@ def list_traffic(run_dir: Path) -> list[dict]:
                           "AND name='traffic_captures'").fetchone():
             return []
         return [dict(row) for row in db.execute(
-            "SELECT id,task_id,intent_id,request_digest,status_code,response_sha256,"
+            "SELECT id,task_id,intent_id,action_id,request_digest,status_code,response_sha256,"
             "captured_at FROM traffic_captures ORDER BY id")]

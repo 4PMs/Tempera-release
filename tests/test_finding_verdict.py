@@ -2,11 +2,21 @@ import unittest
 
 from tempera.evidence.finding_recorder import PreparedFinding
 from tempera.verification import (
+    ClaimValidity,
+    EvidenceCorrelation,
+    EvidenceIntegrity,
+    EvidenceProvenance,
+    Exploitability,
     FindingVerdict,
     Impact,
+    ObservedTestImpact,
+    PotentialImpact,
+    Reachability,
+    RoECompliance,
     Verdict,
     VerificationLevel,
     Verifier,
+    can_promote_to_confirmed,
 )
 
 DIGEST_A = "a" * 64
@@ -33,8 +43,17 @@ def verdict(**overrides) -> FindingVerdict:
         source_intent_id=1,
         endpoint_key="endpoint:http://target/metrics",
         verdict="verified",
+        evidence_integrity="valid",
+        evidence_provenance="independent_confirmed",
+        evidence_correlation="matched",
+        claim_validity="supported",
+        reachability="observed",
+        exploitability="unknown",
+        potential_impact="unknown",
+        observed_test_impact="unknown",
         verification_level="traffic_backed",
-        impact="limited",
+        impact="none",
+        roe_compliance="compliant",
         evidence_refs=(DIGEST_A,),
     )
     base.update(overrides)
@@ -55,15 +74,36 @@ class FindingVerdictContract(unittest.TestCase):
             with self.subTest(value):
                 with self.assertRaises(ValueError):
                     verdict(verdict=value, verification_level="none",
-                            impact="none", evidence_refs=())
+                            impact="none", evidence_refs=(),
+                            evidence_integrity="missing", evidence_provenance="unavailable",
+                            evidence_correlation="missing", claim_validity="inconclusive",
+                            reachability="unknown", exploitability="unknown",
+                            potential_impact="unknown", observed_test_impact="unknown",
+                            roe_compliance="unknown")
                 ok = verdict(verdict=value, verification_level="none",
-                             impact="none", evidence_refs=(), reasons=("why",))
-                self.assertFalse(ok.is_confirmed)
+                             impact="none", evidence_refs=(), reasons=("why",),
+                             evidence_integrity="missing", evidence_provenance="unavailable",
+                             evidence_correlation="missing", claim_validity="inconclusive",
+                             reachability="unknown", exploitability="unknown",
+                             potential_impact="unknown", observed_test_impact="unknown",
+                             roe_compliance="unknown")
+                self.assertFalse(ok.is_verified)
 
     def test_only_verified_can_confirm_impact(self):
         with self.assertRaises(ValueError):
             verdict(verdict="inconclusive", impact="confirmed",
+                    observed_test_impact="unknown", reasons=("unclear",))
+
+    def test_refuted_requires_explicit_claim_refutation(self):
+        with self.assertRaises(ValueError):
+            verdict(verdict="refuted", claim_validity="inconclusive",
                     reasons=("unclear",))
+        item = verdict(verdict="refuted", claim_validity="refuted",
+                       evidence_provenance="agent_only",
+                       evidence_correlation="matched",
+                       verification_level="none",
+                       reasons=("observed response contradicts the claim",))
+        self.assertFalse(item.is_verified)
 
     def test_evidence_refs_must_be_unique_sha256(self):
         with self.assertRaises(ValueError):
@@ -86,13 +126,26 @@ class FindingVerdictContract(unittest.TestCase):
     def test_strings_are_coerced_and_unknown_values_rejected(self):
         item = verdict()
         self.assertIs(item.verdict, Verdict.VERIFIED)
+        self.assertIs(item.evidence_integrity, EvidenceIntegrity.VALID)
+        self.assertIs(item.evidence_provenance, EvidenceProvenance.INDEPENDENT_CONFIRMED)
+        self.assertIs(item.evidence_correlation, EvidenceCorrelation.MATCHED)
+        self.assertIs(item.claim_validity, ClaimValidity.SUPPORTED)
+        self.assertIs(item.reachability, Reachability.OBSERVED)
+        self.assertIs(item.exploitability, Exploitability.UNKNOWN)
+        self.assertIs(item.potential_impact, PotentialImpact.UNKNOWN)
+        self.assertIs(item.observed_test_impact, ObservedTestImpact.UNKNOWN)
         self.assertIs(item.verification_level, VerificationLevel.TRAFFIC_BACKED)
-        self.assertIs(item.impact, Impact.LIMITED)
+        self.assertIs(item.impact, Impact.NONE)
+        self.assertIs(item.roe_compliance, RoECompliance.COMPLIANT)
         with self.assertRaises(ValueError):
             verdict(verdict="maybe")
 
-    def test_only_verified_is_confirmed(self):
-        self.assertTrue(verdict().is_confirmed)
+    def test_report_promotion_is_separate_from_verification(self):
+        self.assertTrue(verdict().is_verified)
+        self.assertTrue(can_promote_to_confirmed(verdict()))
+        self.assertFalse(can_promote_to_confirmed(
+            verdict(reachability="unknown"), require_reachability=True,
+        ))
 
     def test_verdict_is_immutable(self):
         with self.assertRaises(Exception):
@@ -114,8 +167,17 @@ class FakeVerifier:
             endpoint_key=finding.endpoint_key,
             cwe_id=finding.cwe_id,
             verdict="verified",
+            evidence_integrity="valid",
+            evidence_provenance="independent_confirmed",
+            evidence_correlation="matched",
+            claim_validity="supported",
+            reachability="observed",
+            exploitability="unknown",
+            potential_impact="unknown",
+            observed_test_impact="unknown",
             verification_level="traffic_backed",
-            impact="limited",
+            impact="none",
+            roe_compliance="compliant",
             evidence_refs=tuple(digest for digest, _ in finding.evidence),
         )
 
