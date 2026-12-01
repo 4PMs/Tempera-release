@@ -24,9 +24,11 @@ from uuid import uuid4
 
 from dotenv import load_dotenv
 
+from tempera.agent.action_boundary import _attempt_key
 from tempera.agent.action_boundary import (
     ActionBoundary,
     ActionScope,
+    HttpAction,
     RequestsHttpTransport,
 )
 from tempera.agent.config import (
@@ -43,6 +45,7 @@ from tempera.agent.methodology import (
     methodology_for_tool,
 )
 from tempera.agent.coordination import (
+    IntentRequest,
     PlanResult,
     TaskCoordinator,
     WorkerContext,
@@ -60,13 +63,16 @@ from tempera.agent.run_usage import (
     prior_calls,
     summarize,
 )
-from tempera.intents.completion import judge_completion
+from tempera.agents import ROLE_BY_USAGE_LABEL  # noqa: F401 - roles are reported with the usage summary
+from tempera.agents.pentest import PentestAgent
+from tempera.agents.verification import ExtraVerificationRequest, VerificationAgent  # noqa: F401
 from tempera.agent.planner import (
     INITIAL_HTTP_OBSERVATION,
     PLANNER_POLICY_AUDIT,
     AssessmentPlanner,
     AssessmentPlannerError,
     http_get_intent,
+    http_read_intent,
     parse_artifact_read_intent,
     parse_http_read_intent,
 )
@@ -86,6 +92,11 @@ from tempera.tools.worker_dispatch import WorkerToolDispatcher
 from tempera.verification import GatewayEvidenceReader, RuleBasedVerifier, TaskEvidenceReader
 
 _DATABASE = "tasks.sqlite3"
+
+
+def _snapshot(items: list, lock) -> list:
+    with lock:
+        return list(items)
 
 
 def _replace_text(path: Path, content: str) -> None:
@@ -122,7 +133,8 @@ def _persist_run_artifacts(run_dir: Path, result: dict) -> list[dict[str, object
         worker_result["termination_reason"] = result["termination_reason"]
     if "intent_counts" in result:
         worker_result["intent_counts"] = result["intent_counts"]
-    for key in ("intents", "scheduler", "termination_reason", "worker_count", "usage"):
+    for key in ("intents", "scheduler", "termination_reason", "worker_count", "usage", "objectives",
+                "scheduling", "progress", "verification_followups", "agent_roles"):
         if key in result:
             worker_result[key] = result[key]
     if "verification_shadow" in result:
@@ -265,12 +277,28 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             not isinstance(goal, str) or not goal.strip() for goal in goals
     ) or len(set(goals)) != len(goals)):
         raise ValueError("goal.goals must be a list of distinct nonempty strings")
+    objectives = config.get("goal", {}).get("objectives")
+    if objectives is not None and (not isinstance(objectives, list)
+                                   or any(not isinstance(item, dict) for item in objectives)):
+        raise ValueError("goal.objectives must be a list of objects aligned with goal.goals")
     runtime = config["runtime"]
     verification_mode = summary.get("verification_mode") or resolve_verification_mode(config)
     if verification_mode == "enforced":
         raise ValueError(
             "verification.mode=enforced requires the VerificationAgent to be connected"
         )
+    stall_rounds = runtime.get("stall_rounds", 4)
+    if type(stall_rounds) is not int or stall_rounds < 1:
+        raise ValueError("runtime.stall_rounds must be an integer >= 1")
+    # Emergency ceiling for runs without a step count. It is a safety setting, reported as safety_step_limit,
+    # and never the normal way a run ends.
+    safety_step_ceiling = runtime.get("safety_step_ceiling", 1000)
+    if type(safety_step_ceiling) is not int or safety_step_ceiling < 1:
+        raise ValueError("runtime.safety_step_ceiling must be an integer >= 1")
+    schedule_weights = runtime.get("schedule_weights")
+    if schedule_weights is not None and (not isinstance(schedule_weights, dict) or any(
+            type(value) not in (int, float) for value in schedule_weights.values())):
+        raise ValueError("runtime.schedule_weights must map weight names to numbers")
     worker_count = runtime.get("worker_count", 1)
     if type(worker_count) is not int or worker_count < 1:
         raise ValueError("runtime.worker_count must be an integer >= 1")
@@ -351,7 +379,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             timeout_seconds=int(runtime.get("max_run_seconds", 900) or 900),
         )
         store.admit(task_id, ready=True)
-        store.bootstrap(task_id, goals=goals, constraints=constraints)
+        store.bootstrap(task_id, goals=goals, constraints=constraints, objectives=objectives)
         metadata = {
             "config_path": str(config_path.resolve()),
             "config_sha256": sha256(config_path.read_bytes()).hexdigest()
@@ -384,7 +412,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                 timeout_seconds=int(runtime.get("max_run_seconds", 900) or 900),
             )
             store.admit(task_id, ready=True, limit_enabled=False)
-            store.bootstrap(task_id, goals=goals, constraints=constraints)
+            store.bootstrap(task_id, goals=goals, constraints=constraints, objectives=objectives)
             metadata["task_id"] = task_id
             _replace_text(run_dir / "run.json", json.dumps(metadata, indent=2))
         else:
@@ -446,6 +474,11 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
     worker_task_assets = assets.task_assets(task_id)
     shadow_results = []
     shadow_verifier = None
+    verification_config = config.get("verification") or {}
+    verification_agent = VerificationAgent(
+        provider=metered("verification") if metered else None,
+        semantic_conditions=verification_config.get("intent_semantic") is True,
+    )
     if verification_mode == "shadow":
         gateway_events_file = config.get("verification", {}).get("gateway_events_file")
         if gateway_events_file:
@@ -456,6 +489,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         else:
             reader = TaskEvidenceReader(evidence)
         shadow_verifier = RuleBasedVerifier(reader)
+        verification_agent.finding_verifier = shadow_verifier
 
     def record_shadow(finding, verdict):
         shadow_results.append({
@@ -483,13 +517,15 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
     worker_observation_lock = Lock()
 
     def record_worker_observation(intent: dict, tool_result, context: dict,
-                                  *, outcome: str | None = None,
+                                  *, worker_id: str | None = None, outcome: str | None = None,
                                   observation_status: str | None = None,
                                   source: str | None = None,
                                   detail: str | None = None,
                                   target: str | None = None) -> WorkerObservation:
         with worker_observation_lock:
             observation_id = f"obs-{run_dir.name}-{intent.get('id')}-{len(worker_observations) + 1}"
+            attempt = sum(1 for item in worker_observations if item.get("intent_id") == intent.get("id")) + 1
+            intent_ref = intent.get("intent_id")
             observation = WorkerObservation(
                 observation_id=observation_id,
                 task_id=task_id,
@@ -508,6 +544,11 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                 action_id=getattr(tool_result, "action_id", None),
                 detail=detail if detail is not None else getattr(tool_result, "detail", None),
                 safe_proof=getattr(tool_result, "safe_proof", None),
+                run_id=run_dir.name,
+                objective_id=intent.get("objective_id"),
+                intent_ref=intent_ref,
+                worker_id=worker_id,
+                attempt_id=f"{intent_ref or intent.get('id')}#a{attempt}",
                 context={
                     "task_assets": context.get("task_assets", []),
                     "scope": context.get("scope", {}),
@@ -520,7 +561,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
     completion_judgements: list[dict[str, object]] = []
 
     def completion_verified(state: dict, intent: dict, worker_result: WorkerResult):
-        """Judge the intent's own stored observations against its contract; the Worker's "done" is only an input."""
+        """The Verification Agent judges the intent's own stored observations; the Worker's "done" is only an input."""
         if worker_result.state != "done":
             return True
         stored_action = any(
@@ -530,92 +571,66 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         )
         with worker_observation_lock:
             observations = [dict(item) for item in worker_observations]
-        judgement = judge_completion(
+        report = verification_agent.verify_intent(
             intent, observations, worker_done=True,
             worker_produced_output=bool(worker_result.facts or worker_result.findings or worker_result.proofs),
             stored_action=stored_action,
         )
         with worker_observation_lock:
-            completion_judgements.append(judgement.to_dict())
-        return judgement
+            completion_judgements.append({**report.to_dict(), "run_id": run_dir.name,
+                                          "objective_id": intent.get("objective_id"),
+                                          "intent_ref": intent.get("intent_id")})
+        return report
 
-    def work(state: dict, intent: dict,
-             context: WorkerContext | None = None) -> WorkerResult:
-        if context is not None and context.is_cancelled():
-            return WorkerResult(state="stopped", completion_reason="operator_stopped")
-        selected_tool = "unclassified"
-        method = None
-        url = None
-        artifact_name = None
-        artifact_offset = None
+    def roe_eligibility(intent: dict) -> str | None:
+        """ROE is a hard constraint on assignment: an intent outside the declared scope is blocked, never scored."""
         try:
+            method, url, _purpose = parse_http_read_intent(intent["text"])
+        except (KeyError, ValueError):
+            return None            # an artifact read touches no target
+        try:
+            planner_inner._check_url(url, method=method)
+        except Exception:  # noqa: BLE001 - any scope refusal blocks the assignment
+            return "outside_declared_scope"
+        return None
+
+    def admit_followups(state: dict, intent: dict, report) -> tuple:
+        """Orchestrator admission of the extra verification a refusal asked for. It still needs a Worker slot,
+        the eligibility check and ActionBoundary, so the Verification Agent gains no way to reach the target."""
+        admitted = []
+        for request in report.request_more:
+            if request.kind != "http_get" or not request.url:
+                continue
             try:
-                method, url, purpose = parse_http_read_intent(intent["text"])
-                selected_tool = "scoped_http_get"
-            except ValueError:
-                artifact_name, artifact_offset = parse_artifact_read_intent(intent["text"])
-                selected_tool = "diagnostic_read_artifact"
-        except ValueError:
-            worker_context = build_worker_context(
-                {**state, "task_id": task_id}, intent, worker_task_assets, scope,
-            )
-            record_worker_observation(
-                intent, object(), worker_context, outcome="execution_error",
-                observation_status="unknown", source="worker_dispatch",
-                detail=f"{selected_tool} input or dispatch was rejected",
-                target=url or artifact_name,
-            )
-            return WorkerResult(state="blocked", completion_reason="execution_error")
-        with worker_observation_lock:
-            prior_observations = list(worker_observations)
-        worker_context = build_worker_context(
-            {**state, "task_id": task_id}, intent, worker_task_assets, scope,
-            methodology=methodology_for_tool(selected_tool),
-            worker_observations=prior_observations,
-        )
-        if not constraint_reviewer.allows(state, intent, worker_context=worker_context):
-            record_worker_observation(
-                intent, object(), worker_context, outcome="policy_blocked",
-                observation_status="not_observed", source="worker_constraint",
-                detail="worker constraint review denied the intent",
-                target=url or artifact_name,
-            )
-            return WorkerResult(state="blocked", completion_reason="policy_blocked")
-        try:
-            if selected_tool == "diagnostic_read_artifact":
-                tool_result = dispatcher.dispatch(
-                    selected_tool, intent, name=artifact_name, offset=artifact_offset,
-                )
-            else:
-                tool_result = dispatcher.dispatch(
-                    selected_tool, intent, url=url, purpose=purpose, method=method,
-                )
-        except ValueError:
-            record_worker_observation(
-                intent, object(), worker_context, outcome="execution_error",
-                observation_status="unknown", source="worker_dispatch",
-                detail=f"{selected_tool} input or dispatch was rejected",
-                target=url or artifact_name,
-            )
-            return WorkerResult(state="blocked", completion_reason="execution_error")
-        observation = record_worker_observation(
-            intent, tool_result, worker_context, target=url or artifact_name,
-        )
-        if context is not None and context.is_cancelled():
-            return WorkerResult(state="stopped", completion_reason="operator_stopped")
-        if tool_result.status == "cancelled":
-            return WorkerResult(state="stopped", completion_reason="action_cancelled")
-        if (tool_result.tool == "scoped_http_get" and
-                tool_result.status != "filtered"):
-            return WorkerResult(state="blocked", completion_reason="observation_unavailable")
-        if tool_result.tool == "diagnostic_read_artifact":
-            if tool_result.status != "observed" or not tool_result.artifact:
-                return WorkerResult(state="blocked", completion_reason="observation_unavailable")
-            return WorkerResult(facts=(observation.fact_text(
-                artifact_name=tool_result.artifact["name"],
-                offset=tool_result.artifact["offset"],
-            ),))
-        return WorkerResult(facts=(observation.fact_text(url=url, method=method),))
+                planner_inner._check_url(request.url, method=request.method)
+            except Exception:  # noqa: BLE001
+                continue
+            action = HttpAction(request.method, request.url, "Verification follow-up")
+            if store.has_action_attempt(task_id, _attempt_key(action, scope)):
+                continue           # an identical action is never repeated
+            contract_id = intent.get("intent_id") or str(intent.get("id"))
+            admitted.append(IntentRequest(
+                http_read_intent(request.url, "Verification follow-up: " + request.reason[:120], request.method),
+                intent_id=f"{contract_id}-verify",
+                asset_scope=tuple(intent.get("asset_scope") or (request.url,)),
+                methodology_id=intent.get("methodology_id"),
+                methodology_version=intent.get("methodology_version"),
+                completion_conditions=tuple(intent.get("completion_conditions") or ()),
+                required_evidence=tuple(intent.get("required_evidence") or ()),
+                roe_snapshot=intent.get("roe_snapshot") or None,
+                resource_constraints=tuple(intent.get("resource_constraints") or ()),
+                plan_version=intent.get("plan_version") or "1",
+                objective_id=intent.get("objective_id"),
+                covers=tuple(intent.get("covers") or ()),
+            ))
+        return tuple(admitted)
+
+    pentest = PentestAgent(
+        task_id=task_id, dispatcher=dispatcher, constraint_reviewer=constraint_reviewer, scope=scope,
+        task_assets=worker_task_assets, record_observation=record_worker_observation,
+        prior_observations=lambda: _snapshot(worker_observations, worker_observation_lock),
+    )
+    work = pentest.execute
 
     worker_spans: list[dict[str, object]] = []
 
@@ -639,19 +654,25 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
 
     failure = None
     failure_code = None
+    coordinator = TaskCoordinator(
+        store, structured_planner, timed_work, planner_coalesce_seconds=coalesce,
+        planner_heartbeat_seconds=heartbeat,
+        finding_recorder=FindingRecorder(evidence),
+        finding_verifier=verification_agent if shadow_verifier is not None else None,
+        verification_observer=record_shadow if shadow_verifier is not None else None,
+        intent_completion_verifier=completion_verified,
+        followup_admitter=admit_followups,
+        eligibility=roe_eligibility,
+        budget_gate=lambda: bool(usage_log.budget_state().get("exhausted")),
+        schedule_weights=schedule_weights,
+        stall_rounds=stall_rounds,
+    )
     try:
-        status = TaskCoordinator(
-            store, structured_planner, timed_work, planner_coalesce_seconds=coalesce,
-            planner_heartbeat_seconds=heartbeat,
-            finding_recorder=FindingRecorder(evidence),
-            finding_verifier=shadow_verifier,
-            verification_observer=record_shadow if shadow_verifier is not None else None,
-            intent_completion_verifier=completion_verified,
-        ).run(
+        status = coordinator.run(
             task_id, max_steps=summary.get("max_steps"), worker_count=worker_count,
             resident=resident,
             adaptive_steps=summary.get("execution_profile") == "autonomous",
-            max_steps_ceiling=1000,
+            max_steps_ceiling=safety_step_ceiling,
             unbounded_steps=summary.get("unbounded_steps", False),
         )
     except ValueError as exc:
@@ -700,6 +721,9 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         # A failed run always says why: the planner/provider error code, else a generic execution failure.
         "failed": failure_code or "execution_failed",
     }.get(status)
+    if termination_reason == "stalled" and coordinator.progress.ever_progressed and not goal_met:
+        # Real work was done and then stopped producing anything new: report it as partial, not as a failure.
+        termination_reason = "partial_complete"
     if (termination_reason in {"no_executable_intent", "stalled"}
             and any(item.get("outcome") in {"policy_blocked", "policy_restricted"}
                     for item in worker_observations)):
@@ -722,6 +746,15 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         "open_goals": [goal["text"] for goal in state["goals"] if goal["state"] == "open"],
         "worker_observations": worker_observations,
         "completion_judgements": completion_judgements,
+        "objectives": state.get("objectives", []),
+        "scheduling": state.get("scheduling", []),
+        "resource_leases": state.get("resource_leases", []),
+        "progress": {"stall_rounds": stall_rounds, "events": coordinator.progress.events,
+                     "ever_progressed": coordinator.progress.ever_progressed},
+        "verification_followups": coordinator.followup_log,
+        "agent_roles": {"strategy": "AssessmentPlanner", "pentest": "PentestAgent",
+                        "verification": "VerificationAgent",
+                        "orchestrator": "TaskCoordinator (deterministic)"},
         "worker_spans": worker_spans,
         "intents": state["intents"],
         "termination_reason": termination_reason,

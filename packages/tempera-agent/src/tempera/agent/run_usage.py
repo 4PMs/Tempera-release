@@ -19,6 +19,8 @@ from time import monotonic
 from types import SimpleNamespace
 from typing import Any
 
+from tempera.agents import ROLE_BY_USAGE_LABEL
+
 TOKEN_KEYS = ("prompt_tokens", "completion_tokens", "total_tokens",
               "cache_read_tokens", "cache_creation_tokens")
 _RATE_KEYS = ("input_per_million", "output_per_million", "cache_read_per_million")
@@ -239,6 +241,10 @@ def summarize(calls: list[dict[str, Any]], *, pricing: dict[str, dict[str, float
         "provider": providers[0] if len(providers) == 1 else None,
         "by_agent": {agent: _totals([call for call in calls if str(call.get("agent") or "planner") == agent], pricing)
                      for agent in agents},
+        # The same calls grouped by Agent role (strategy / pentest / verification); guard components stay out.
+        "by_role": {role: _totals([call for call in calls
+                                   if ROLE_BY_USAGE_LABEL.get(str(call.get("agent") or "planner")) == role], pricing)
+                    for role in sorted({ROLE_BY_USAGE_LABEL[a] for a in agents if a in ROLE_BY_USAGE_LABEL})},
         "budget": budget,
         "budget_state": dict(budget_state or {}),
         # "session": only the final session is known (resumed, and the earlier ones could not be read).

@@ -67,7 +67,10 @@ _SYSTEM = (
     "priority. Before every proposal, check them and do not propose a conflicting "
     "action. A newly discovered target does not extend authorization. Propose up to "
     "four independent in-scope "
-    "HTTP GET or HEAD directions that advance an open goal. Do not repeat an active or "
+    "HTTP GET or HEAD directions that advance an open goal. Link each intent to its "
+    "objective_id and list the coverage_gaps it covers in covers; prefer gaps that remain "
+    "uncovered. When verification_feedback names missing evidence, plan a different action "
+    "that could supply it. Do not repeat an active or "
     "completed intent; explicitly stopped work may be reconsidered when appropriate. "
     "Only prove a goal when a cited observed fact or confirmed finding "
     "actually establishes the exact goal; never infer a vulnerability from a "
@@ -163,6 +166,8 @@ _TOOLS = [
             "required_evidence": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
             "resource_constraints": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
             "plan_version": {"type": "string"},
+            "objective_id": {"type": "string"},
+            "covers": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
         }, "required": ["url", "purpose"]}}},
     {"type": "function", "function": {"name": "diagnostic_read_artifact",
         "description": "검증된 진단 아티팩트를 페이지 단위로 읽습니다.",
@@ -176,6 +181,8 @@ _TOOLS = [
             "required_evidence": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
             "resource_constraints": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
             "plan_version": {"type": "string"},
+            "objective_id": {"type": "string"},
+            "covers": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
         }, "required": ["name"]}}},
     {"type": "function", "function": {"name": "report_finding",
         "description": (
@@ -675,7 +682,8 @@ class AssessmentPlanner:
                     call, args, message, required={"url", "purpose"},
                     optional=("method", "intent_id", "depends_on", "asset_scope",
                               "methodology_id", "methodology_version", "completion_conditions",
-                              "required_evidence", "resource_constraints", "plan_version"),
+                              "required_evidence", "resource_constraints", "plan_version",
+                              "objective_id", "covers"),
                 )
                 url, purpose = args["url"], args["purpose"]
                 field_errors = {}
@@ -706,7 +714,8 @@ class AssessmentPlanner:
                     call, args, message, required={"name"},
                     optional=("offset", "intent_id", "depends_on", "asset_scope",
                               "methodology_id", "methodology_version", "completion_conditions",
-                              "required_evidence", "resource_constraints", "plan_version"),
+                              "required_evidence", "resource_constraints", "plan_version",
+                              "objective_id", "covers"),
                 )
                 name, offset = args["name"], args.get("offset", 0)
                 field_errors = {}
@@ -753,6 +762,10 @@ class AssessmentPlanner:
             completion = text_list("completion_conditions") if "completion_conditions" in args else ()
             evidence = text_list("required_evidence") if "required_evidence" in args else ()
             resources = text_list("resource_constraints") if "resource_constraints" in args else ()
+            objective_id = args.get("objective_id")
+            if objective_id is not None and (not isinstance(objective_id, str) or not objective_id.strip()):
+                raise _ToolArgumentsError(message, call, {"objective_id": "must be nonempty text"})
+            covers = text_list("covers") if "covers" in args else ()
             if asset_scope:
                 for asset in asset_scope:
                     if asset.startswith(("http://", "https://")):
@@ -768,6 +781,8 @@ class AssessmentPlanner:
                 required_evidence=evidence,
                 resource_constraints=resources,
                 plan_version=args.get("plan_version", "1"),
+                objective_id=objective_id.strip() if isinstance(objective_id, str) else None,
+                covers=covers,
             )
             calls_by_intent[id(request)] = call
             intents.append(request)
@@ -857,8 +872,18 @@ class AssessmentPlanner:
                          **({"intent_id": i["intent_id"]} if i.get("intent_id") else {}),
                          **({"depends_on": i["depends_on"]} if i.get("depends_on") else {}),
                          **({"completion_conditions": i["completion_conditions"]} if i.get("completion_conditions") else {}),
+                         **({"objective_id": i["objective_id"]} if i.get("objective_id") else {}),
+                         **({"covers": i["covers"]} if i.get("covers") else {}),
                          **({"status_reason": i["status_reason"]} if i.get("status_reason") else {})}
                         for i in state["intents"]],
+            # Customer objectives: what is covered, what is still a gap, and what evidence backs the coverage.
+            "objectives": [{"objective_id": o["objective_id"], "goal_id": o["goal_id"], "text": o["text"],
+                            "status": o["status"], "coverage_gaps": o["gaps"],
+                            "asset_scope": o["asset_scope"], "evidence_refs": o["evidence_refs"]}
+                           for o in state.get("objectives", ())],
+            # Why the independent verifier refused a completion, what evidence is missing, and what it could not check.
+            **({"verification_feedback": state["verification_feedback"]} if state.get("verification_feedback") else {}),
+            **({"stall": state["stall"]} if state.get("stall") else {}),
             "facts": facts,
             "findings": [{"id": f["id"], "summary": f["text"]}
                          for f in state["findings"] if f["state"] == "confirmed"],

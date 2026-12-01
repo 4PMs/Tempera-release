@@ -212,9 +212,18 @@ class WorkerObservation:
     inference: bool = False
     # Set when an impact-restricted action was replaced by an approved alternative: what ran, and what it does not prove.
     safe_proof: dict[str, Any] | None = None
+    # Correlation: references only. intent_id above is the TaskStore node id; intent_ref is the contract id.
+    run_id: str | None = None
+    objective_id: str | None = None
+    intent_ref: str | None = None
+    worker_id: str | None = None
+    attempt_id: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         record = self._base_dict()
+        for key in ("run_id", "objective_id", "intent_ref", "worker_id", "attempt_id"):
+            if getattr(self, key) is not None:
+                record[key] = getattr(self, key)
         if self.safe_proof is not None:
             record["safe_proof"] = self.safe_proof
         return record

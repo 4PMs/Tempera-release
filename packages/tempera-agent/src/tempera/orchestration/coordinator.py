@@ -18,6 +18,7 @@ from threading import Thread
 from time import monotonic, time
 
 from tempera.db.tasks import TaskStore
+from tempera.orchestration.progress import DEFAULT_STALL_ROUNDS, ProgressTracker
 from tempera.verification.claims import ClaimSpec
 
 
@@ -121,7 +122,9 @@ class TaskCoordinator:
                  planner_coalesce_seconds: float = 0.0,
                  planner_heartbeat_seconds: float = 0.0,
                  finding_recorder=None, finding_verifier=None,
-                 verification_observer=None, intent_completion_verifier=None):
+                 verification_observer=None, intent_completion_verifier=None,
+                 followup_admitter=None, eligibility=None, budget_gate=None,
+                 schedule_weights=None, stall_rounds=DEFAULT_STALL_ROUNDS):
         if (type(planner_coalesce_seconds) not in (int, float)
                 or not isfinite(planner_coalesce_seconds)
                 or not 0 <= planner_coalesce_seconds <= 1):
@@ -146,6 +149,16 @@ class TaskCoordinator:
         self.finding_verifier = finding_verifier
         self.verification_observer = verification_observer
         self.intent_completion_verifier = intent_completion_verifier
+        # followup_admitter(state, intent, report) -> IntentRequests a refusal asked for; the store admits them.
+        self.followup_admitter = followup_admitter
+        # eligibility(intent) -> reason | None: ROE check applied before scoring; a reason blocks the intent.
+        self.eligibility = eligibility
+        # budget_gate() -> True when no more model-backed work may start.
+        self.budget_gate = budget_gate
+        self.schedule_weights = schedule_weights
+        self.progress = ProgressTracker(stall_rounds)
+        self.verification_feedback: dict[int, dict] = {}
+        self.followup_log: list[dict] = []
 
     def _settle_timeout(self, task_id: int, settle_by: float) -> str:
         self.store.expire_running(task_id)
@@ -167,6 +180,32 @@ class TaskCoordinator:
         status = 'done' if met else 'timeout'
         self.store.set_terminal(task_id, status)
         return self.store.show(task_id)['status']
+
+    def _handle_refusal(self, task_id, state, intent, report) -> None:
+        """A refused completion feeds back: the Strategy Agent sees why, and any extra verification the
+        Verification Agent asked for goes through admission (never straight to the target)."""
+        self.verification_feedback[intent['id']] = {
+            'intent_id': intent.get('intent_id', intent['id']), **report.feedback()}
+        entry = {'intent_id': intent.get('intent_id', intent['id']), 'requested': [r.to_dict() for r in report.request_more],
+                 'admitted': [], 'rejected': None}
+        if self.followup_admitter is not None and any(r.kind != 'replan' for r in report.request_more):
+            try:
+                requests = tuple(self.followup_admitter(state, intent, report))
+                if requests:
+                    entry['admitted'] = self.store.add_verification_followups(task_id, intent['id'], requests)
+                else:
+                    entry['rejected'] = 'not_admissible'
+            except ValueError as exc:
+                entry['rejected'] = str(exc)
+        self.followup_log.append(entry)
+
+    def _planning_state(self, task_id, stall=None) -> dict:
+        state = self.store.show(task_id)
+        blocked = {i['id'] for i in state['intents'] if i['state'] == 'blocked'}
+        state['verification_feedback'] = [v for k, v in self.verification_feedback.items() if k in blocked][-8:]
+        if stall is not None:
+            state['stall'] = stall
+        return state
 
     def run(self, task_id: int, *, owner: str = 'worker-1', max_steps: int | None = None,
             worker_count: int = 1, resident: bool = False,
@@ -217,6 +256,9 @@ class TaskCoordinator:
         coalesce_revision = -1
         coalesce_until = 0.0
         last_planner_at = self.clock()
+        progress_revision = -1
+        force_replan = None      # stall context for one limited re-plan
+        stalled = False
 
         def in_flight():
             return (*pending, *((planning[0],) if planning is not None else ()))
@@ -240,6 +282,7 @@ class TaskCoordinator:
                     raise TypeError('worker must return WorkerResult')
                 result_state = result.state
                 completion_reason = result.completion_reason
+                report = None
                 if result_state == 'done' and self.intent_completion_verifier is not None:
                     # The intent this future was started for, not whatever the scheduling loop last claimed.
                     settled_intent = next(item for item in current['intents'] if item['id'] == intent_id)
@@ -250,6 +293,8 @@ class TaskCoordinator:
                         completion_reason = 'completion_verifier_error'
                     # A verifier may return a bool or a judgement object with .complete and .reason.
                     judged_complete = getattr(verified, 'complete', verified)
+                    if hasattr(verified, 'request_more'):
+                        report = verified
                     if not judged_complete:
                         result_state = 'blocked'
                         completion_reason = (completion_reason or getattr(verified, 'reason', None)
@@ -262,7 +307,11 @@ class TaskCoordinator:
                     facts=persisted_facts, findings=persisted_findings, proofs=persisted_proofs,
                     expected_pause_generation=pause_generation,
                     reason=completion_reason,
+                    evidence_refs=(tuple(getattr(report, 'evidence_refs', ()))
+                                   if result_state == 'done' else ()),
                 )
+                if report is not None and result_state == 'blocked':
+                    self._handle_refusal(task_id, current, settled_intent, report)
             except Exception:  # noqa: BLE001 - isolate a failed Worker.
                 current = self.store.show(task_id)
                 if (current['status'] in ('done', 'failed', 'timeout')
@@ -381,6 +430,15 @@ class TaskCoordinator:
                     return 'paused'
                 if not state['bootstrapped'] or state['queued']:
                     return 'waiting'
+                if state['worker_revision'] != progress_revision:
+                    progress_revision = state['worker_revision']
+                    verdict = self.progress.observe(state)
+                    if verdict == 'replan':
+                        force_replan = self.progress.context(state)
+                    elif verdict == 'stalled':
+                        stalled = True
+                if stalled and not pending and planning is None:
+                    return 'stalled'
 
                 if not state['open_goal_ids']:
                     if any(goal['state'] == 'met' for goal in state['goals']):
@@ -433,7 +491,7 @@ class TaskCoordinator:
                 if (planning is None and state['open_goal_ids']
                         and (state['worker_revision'], state['pause_generation']) != failed_planner_state
                         and (unplanned or (not active and state['planner_revision'] == 0)
-                             or heartbeat_due)):
+                             or heartbeat_due or force_replan is not None)):
                     try:
                         deadline = self.store.stamp_first_run(task_id, now=self.clock())
                     except ValueError:
@@ -444,7 +502,8 @@ class TaskCoordinator:
                         raise
                     if deadline is not None and self.clock() >= deadline:
                         continue
-                    planning_state = self.store.show(task_id)
+                    planning_state = self._planning_state(task_id, force_replan)
+                    force_replan = None
                     planning = (_start_call(self.planner, planning_state),
                                 planning_state['worker_revision'],
                                 planning_state['pause_generation'])
@@ -467,7 +526,10 @@ class TaskCoordinator:
                         raise
                     if deadline is not None and self.clock() >= deadline:
                         break
-                    intent = self.store.claim_next(task_id, slot_owner)
+                    if stalled or (self.budget_gate is not None and self.budget_gate()):
+                        break
+                    intent = self.store.claim_next(task_id, slot_owner, eligible=self.eligibility,
+                                                   weights=self.schedule_weights)
                     if intent is None:
                         break
                     context = WorkerContext(
