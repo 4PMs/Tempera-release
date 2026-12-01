@@ -28,14 +28,13 @@ Root `attacker/`, `gateway/`, `agent-runs/` and `input/` remain only as runtime 
 
 Not done: `packages/tempera-recon` (the Console runs it from the `/input/agent` export mount, so moving it changes the mount contract),
 per-app Dockerfiles (Console and Gateway Controller share one image/tar in the installer), `apps/gateway/storage`
-(no separate storage code exists), and `apps/console/web` (untracked-by-Console stray chunks, excluded from the image).
+(no separate storage code exists). Removed: `apps/console/web` (unreferenced stray chunks). Moved: the defense replay contract to `packages/tempera-contracts` (`tempera_contracts.defense_replay`); `console.contracts.defense_replay` re-exports it.
 
 ## Current implementation map
 
 | Current path | Actual responsibility | Runtime evidence | Target location | Compatibility rule |
 | --- | --- | --- | --- | --- |
 | `console/backend/app.py` and `console/backend/**` | Console HTTP app, local run lifecycle, persistence, reporting | `deployment/docker/Dockerfile` copies `console`; Compose starts `console.backend.app:app` | `apps/console/src/console` | Keep `console.*` imports during the move; add a launcher/package shim before changing imports |
-| `apps/console/web/**` | Built frontend artifact, not Python/Node source | `console/backend/frontend_static.py` serves packaged assets; no root Node lockfile exists | `apps/console/web` | Treat as generated release input; do not infer frontend source ownership from this directory |
 | `packages/tempera-agent/src/tempera/**` | Core Agent library: planner, worker, ActionBoundary, TaskStore, evidence, verification, runtime | `packages/tempera-agent/pyproject.toml`; Docker sets `PYTHONPATH=/opt/tempera/packages/tempera-agent/src` | `packages/tempera-agent/src/tempera/**` | Import namespace `tempera` is preserved |
 | `packages/tempera-agent/src/tempera/orchestration/coordinator.py` | Intent planning/claim/parallel Worker coordination | `tempera.agent.runner` imports the compatibility path; CLI and defense agent use the same module | `packages/tempera-agent/src/tempera/orchestration/coordinator.py` | `tempera.agent.coordination` remains a re-export shim |
 | `packages/tempera-agent/src/tempera/intents/tracker.py` | Intent contract validation and dependency-cycle checks | `tempera.mission` exports through the compatibility path | `packages/tempera-agent/src/tempera/intents/tracker.py` | `tempera.mission.intent_tracker` remains a shim |

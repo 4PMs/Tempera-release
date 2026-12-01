@@ -12,6 +12,7 @@ IMPORT_ROOTS = [
     ROOT / "apps",  # console.*
     ROOT / "apps" / "gateway" / "observer",  # tempera_gateway, observer_plugins
     ROOT / "apps" / "gateway" / "controller",  # tempera_gateway_controller
+    ROOT / "packages" / "tempera-contracts" / "src",  # tempera_contracts
     ROOT / "packages" / "tempera-agent" / "src",  # tempera, tempera_defense, tempera_agent_cli
     ROOT,  # tests.*
 ]

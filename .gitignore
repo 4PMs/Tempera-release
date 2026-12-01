@@ -17,5 +17,5 @@ __pycache__/
 # Residue of the pre-src-layout Agent location (venv, .env, egg-info); source lives in packages/tempera-agent.
 /attacker/tempera_agent/
 # Created by a tool that did not expand %SystemDrive%; regenerable Windows cache.
-/%SystemDrive%/
+%SystemDrive%/
 *.egg-info/

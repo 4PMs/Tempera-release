@@ -1,1 +1,0 @@
-function e(e,t,n){let r=e.environment;return r&&n.has(r)?r:t.get(e.scenario??``)??r??null}export{e as t};

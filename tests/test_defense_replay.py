@@ -8,7 +8,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 from pydantic import ValidationError
 
-from console.contracts.defense_replay import ReplayInput
+from tempera_contracts.defense_replay import ReplayInput
 from tempera_gateway import defense_history as history
 
 

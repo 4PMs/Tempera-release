@@ -8,7 +8,7 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import FastAPI
-from console.contracts.defense_replay import ReplayInput
+from tempera_contracts.defense_replay import ReplayInput
 from . import defense_history
 
 EXPORTS = Path("/observations")

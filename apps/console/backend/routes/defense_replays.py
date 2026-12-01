@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException
 import httpx
 
-from console.contracts.defense_replay import ReplayInput
+from tempera_contracts.defense_replay import ReplayInput
 
 router = APIRouter(prefix="/api/product/defense-replays")
 

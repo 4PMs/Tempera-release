@@ -1,9 +1,10 @@
 FROM python:3.12-slim
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/opt/tempera/apps:/opt/tempera/apps/gateway/observer:/opt/tempera/apps/gateway/controller:/opt/tempera/packages/tempera-agent/src
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/opt/tempera/apps:/opt/tempera/apps/gateway/observer:/opt/tempera/apps/gateway/controller:/opt/tempera/packages/tempera-agent/src:/opt/tempera/packages/tempera-contracts/src
 WORKDIR /opt/tempera
 COPY apps/console/requirements.txt .
 COPY packages/tempera-agent/requirements.txt attacker-requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt -r attacker-requirements.txt 'flask>=3.0,<4.0' 'werkzeug>=3.0,<4.0' && useradd -u 10001 -M tempera && install -d -o tempera -g tempera /state /keys /gateway-ipc /gateway-evidence /observations && install -d /input/agent /input/gateway
+COPY packages/tempera-contracts ./packages/tempera-contracts
 COPY apps/gateway ./apps/gateway
 COPY apps/console ./apps/console
 COPY deployment/config ./deployment/config
