@@ -29,6 +29,7 @@ from tempera.evidence.gateway_correlation import correlate_gateway_events
 from tempera.evidence.store import EvidenceStore
 from tempera.verification.claims import ClaimSpec
 from tempera.verification.reader import GatewayEvidenceReader
+from tempera.verification.semantic import HybridVerifier, SemanticUsage
 from tempera.verification.verifier import RuleBasedVerifier
 
 SOURCE_FILE = "verification-shadow.json"
@@ -88,7 +89,9 @@ def _declared_actions(store: TaskStore) -> list[dict[str, Any]]:
     return declared
 
 
-def verify_run_with_gateway(run_dir: Path, export_dir: Path) -> dict[str, Any]:
+def verify_run_with_gateway(run_dir: Path, export_dir: Path, *, provider=None) -> dict[str, Any]:
+    """`provider` (optional) enables the semantic stage: asked only for findings the rules leave inconclusive after every
+    evidence gate passed. Pass a provider that is metered against the Run's token budget."""
     run_dir, export_dir = Path(run_dir), Path(export_dir)
     try:
         shadow = json.loads((run_dir / SOURCE_FILE).read_text(encoding="utf-8"))
@@ -103,6 +106,9 @@ def verify_run_with_gateway(run_dir: Path, export_dir: Path) -> dict[str, Any]:
     events_file = export_dir / "events.jsonl"
     reader = GatewayEvidenceReader(evidence, events_file, run_id=run_dir.name)
     verifier = RuleBasedVerifier(reader)
+    semantic_usage = SemanticUsage()
+    if provider is not None:
+        verifier = HybridVerifier(verifier, reader, provider, semantic_usage)
     manifest_verified = reader._manifest_ok()  # same check the reader applies before it trusts any event
 
     rows, counts = [], Counter()
@@ -140,7 +146,8 @@ def verify_run_with_gateway(run_dir: Path, export_dir: Path) -> dict[str, Any]:
         # Correlation is only reported as such when the manifest itself checked out; otherwise it was not attempted.
         "correlation": correlation.to_dict(),
         "metrics": {"total": len(rows), "verified": counts["verified"], "refuted": counts["refuted"],
-                    "inconclusive": counts["inconclusive"], "error": counts["error"]},
+                    "inconclusive": counts["inconclusive"], "error": counts["error"],
+                    **({"llm_calls": semantic_usage.calls} if provider is not None else {})},
         "results": rows,
     }
     staging = tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=run_dir, suffix=".tmp", delete=False)

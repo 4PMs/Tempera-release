@@ -98,6 +98,8 @@ class _Quiet(PlannerContracts):
 class Reporter(Scripted):
     """Scripted planner: observe /metrics, then report a finding that cites what was observed."""
 
+    claim = True
+
     def __init__(self, base):
         super().__init__([[get(base, "/metrics", intent_id="m")]])
         self.reported = False
@@ -115,7 +117,7 @@ class Reporter(Scripted):
             call = PlannerToolCall("report_finding", {
                 "intent_id": fact["source_intent_ids"][0], "fact_ids": [fact["id"]], "name": "Metrics exposed",
                 "severity": "low", "summary": "The metrics page answered 200 without authentication.",
-                "claim_type": "http_status", "claim_parameters": {"status_code": "200"}}, "f1")
+                **({"claim_type": "http_status", "claim_parameters": {"status_code": "200"}} if self.claim else {})}, "f1")
             return SimpleNamespace(provider="scripted", model=self.model, content="{}", tool_calls=(call,),
                                    finish_reason="stop", raw_response=None, usage={"prompt_tokens": 5, "completion_tokens": 1})
         return super().generate(system_prompt, user_prompt, max_tokens=max_tokens, tools=tools, **kw)
