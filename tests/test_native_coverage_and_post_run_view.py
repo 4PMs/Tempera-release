@@ -93,6 +93,16 @@ class PostRunView(TestCase):
                 folder = export(Path(temp), "pr-2", post_run={**POST_RUN, "gateway": gateway})
                 self.assertFalse(finding_verification.read(folder)["post_run"]["independent_evidence"])
 
+    def test_the_closure_state_is_shown_exactly_as_stored(self):
+        closure = {"run_id": "x", "ending": "failed", "evidence_scope": "partial_run_ended_early",
+                   "seal": {"status": "failed", "error": "OSError"},
+                   "verification": {"status": "not_attempted", "reason": "seal_failed"}}
+        with tempfile.TemporaryDirectory() as temp:
+            folder = export(Path(temp), "pr-closure")
+            (folder / "gateway-closure.json").write_text(json.dumps(closure))
+            self.assertEqual(finding_verification.read(folder)["closure"], closure)
+            self.assertIsNone(finding_verification.read(export(Path(temp), "pr-no-closure"))["closure"])
+
     def test_no_post_run_file_means_none(self):
         with tempfile.TemporaryDirectory() as temp:
             self.assertIsNone(finding_verification.read(export(Path(temp), "pr-3"))["post_run"])

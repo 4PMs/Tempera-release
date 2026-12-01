@@ -13,6 +13,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from console.backend.runs import gateway_closure
+
 FILE = "verification-shadow.json"
 MAX_BYTES = 8 * 1024 * 1024
 STATES = ("verified", "refuted", "inconclusive")
@@ -93,4 +95,6 @@ def read(root: Path) -> dict[str, Any]:
         "metrics": data.get("metrics") if isinstance(data.get("metrics"), dict) else None,
         "findings": findings,
         "post_run": _post_run(root),
+        # How the Gateway evidence was closed (session, seal, integrity, verification), exactly as far as it got.
+        "closure": gateway_closure.read(root),
     }
