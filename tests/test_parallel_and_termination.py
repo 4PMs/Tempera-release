@@ -1,0 +1,150 @@
+"""Real TaskCoordinator + TaskStore with scripted workers (no model, no network).
+
+Measures what the coordinator actually does: wall-clock overlap of independent intents,
+dependency gating, single assignment, and the reason a run ended.
+"""
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+
+from tempera.agent.coordination import IntentRequest, PlanResult, TaskCoordinator, WorkerResult
+from tempera.db.tasks import TaskStore
+
+HOLD = 0.4
+
+
+def _store(goal="assessment complete"):
+    temp = tempfile.TemporaryDirectory()
+    store = TaskStore(Path(temp.name) / "tasks.sqlite3")
+    task_id = store.create("assessment", "complete the assessment")
+    store.admit(task_id, ready=True)
+    store.bootstrap(task_id, goals=[goal])
+    return temp, store, task_id
+
+
+class _Recorder:
+    def __init__(self, hold=HOLD):
+        self.hold = hold
+        self.lock = threading.Lock()
+        self.spans = {}      # intent_id -> (start, end)
+        self.claims = []     # intent_id per call
+        self.owners = {}
+
+    def worker(self, state, intent, context):
+        start = time.monotonic()
+        with self.lock:
+            self.claims.append(intent["intent_id"])
+            self.owners[intent["intent_id"]] = context.owner
+        time.sleep(self.hold)
+        with self.lock:
+            self.spans[intent["intent_id"]] = (start, time.monotonic())
+        return WorkerResult(state="done", facts=(f"observed {intent['intent_id']}",))
+
+
+def _fan_out_planner(names, depends=None):
+    depends = depends or {}
+
+    def planner(state):
+        if state["intents"]:
+            return PlanResult()
+        return PlanResult(intents=tuple(
+            IntentRequest(n, intent_id=n, depends_on=tuple(depends.get(n, ())),
+                          required_evidence=("http_observation",)) for n in names))
+    return planner
+
+
+def _max_overlap(spans):
+    events = sorted([(s, 1) for s, _ in spans.values()] + [(e, -1) for _, e in spans.values()])
+    current = best = 0
+    for _, delta in events:
+        current += delta
+        best = max(best, current)
+    return best
+
+
+class ParallelExecutionTests(unittest.TestCase):
+    def _run(self, workers, names=("a", "b", "c", "d"), depends=None):
+        temp, store, task_id = _store()
+        self.addCleanup(temp.cleanup)
+        rec = _Recorder()
+        started = time.monotonic()
+        status = TaskCoordinator(store, _fan_out_planner(names, depends), rec.worker).run(
+            task_id, max_steps=40, worker_count=workers)
+        return status, rec, time.monotonic() - started, store, task_id
+
+    def test_worker_counts_1_2_4_overlap_as_configured(self):
+        measured = {}
+        for workers in (1, 2, 4):
+            _, rec, elapsed, _, _ = self._run(workers)
+            measured[workers] = (_max_overlap(rec.spans), round(elapsed, 2))
+            self.assertEqual(sorted(rec.claims), ["a", "b", "c", "d"])
+        print("worker_count -> (max concurrent intents, seconds):", measured)
+        self.assertEqual(measured[1][0], 1)
+        self.assertEqual(measured[2][0], 2)
+        self.assertEqual(measured[4][0], 4)
+        self.assertLess(measured[4][1], measured[1][1])
+
+    def test_each_intent_is_assigned_once(self):
+        _, rec, _, _, _ = self._run(4, names=tuple(f"i{n}" for n in range(12)))
+        self.assertEqual(len(rec.claims), len(set(rec.claims)))
+
+    def test_successor_never_starts_before_predecessor_ends(self):
+        _, rec, _, _, _ = self._run(4, names=("a", "b", "c"), depends={"b": ["a"], "c": ["b"]})
+        self.assertLessEqual(rec.spans["a"][1], rec.spans["b"][0])
+        self.assertLessEqual(rec.spans["b"][1], rec.spans["c"][0])
+
+
+class TerminationPathTests(unittest.TestCase):
+    def test_finished_intent_alone_does_not_meet_the_goal(self):
+        temp, store, task_id = _store()
+        self.addCleanup(temp.cleanup)
+        def planner(s):
+            if not s["intents"]:
+                return PlanResult(intents=(IntentRequest("work", intent_id="work"),))
+            return PlanResult()
+
+        def worker(_s, _i, _c):
+            return WorkerResult(state="done", facts=("observed",))
+
+        status = TaskCoordinator(store, planner, worker).run(task_id, max_steps=None)
+        # A finished intent alone does not satisfy the required goal.
+        self.assertNotEqual(status, "done")
+        self.assertIn(status, {"no_executable_intent", "stalled", "waiting"})
+
+    def test_no_executable_intent_is_not_success_while_goal_is_open(self):
+        temp, store, task_id = _store()
+        self.addCleanup(temp.cleanup)
+        status = TaskCoordinator(store, lambda s: PlanResult(), lambda *a: WorkerResult()).run(
+            task_id, max_steps=None)
+        self.assertIn(status, {"no_executable_intent", "stalled"})
+        self.assertNotEqual(status, "done")
+        self.assertTrue(store.show(task_id)["open_goal_ids"])
+
+    def test_planner_failure_is_reported_as_stalled(self):
+        temp, store, task_id = _store()
+        self.addCleanup(temp.cleanup)
+
+        def planner(_s):
+            raise RuntimeError("model unavailable")
+
+        status = TaskCoordinator(store, planner, lambda *a: WorkerResult()).run(task_id, max_steps=None)
+        self.assertEqual(status, "stalled")
+
+    def test_step_limit_when_bounded(self):
+        temp, store, task_id = _store()
+        self.addCleanup(temp.cleanup)
+        counter = {"n": 0}
+
+        def planner(s):
+            counter["n"] += 1
+            return PlanResult(intents=(IntentRequest(f"w{counter['n']}", intent_id=f"w{counter['n']}"),))
+
+        status = TaskCoordinator(store, planner, lambda *a: WorkerResult(state="done", facts=("x",))).run(
+            task_id, max_steps=3)
+        self.assertEqual(status, "step_limit")
+
+
+if __name__ == "__main__":
+    unittest.main()
