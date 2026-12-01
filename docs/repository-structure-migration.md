@@ -2,7 +2,7 @@
 
 Status: inventory and first migration boundary
 
-Snapshot: `6dbe158` (inventory); structural commits: `19f945b`, `626eb71`, `0955d03`
+Snapshot: `6dbe158` (inventory); structural commits: `19f945b`, `626eb71`, `0955d03`, `2523fbe`, `2f04652`
 
 This document records the current implementation paths before moving source
 files. It is intentionally based on imports, Docker COPY instructions, and
@@ -54,7 +54,7 @@ runtime calls; directory names alone are not treated as ownership evidence.
 2. Move the orchestration implementation into `tempera.orchestration` with an old-import shim; run the focused orchestration and full regression tests. **Done: `19f945b`.**
 3. Move Intent contracts/tracking into `tempera.intents` with a shim. **Done: `626eb71`.**
 4. Move TaskStore into `tempera.storage` with a shim; verify SQLite schema, generated run paths and teardown. **Done: `0955d03`.**
-5. Add the `packages/tempera-agent` src-layout packaging boundary and update Docker/CLI installation without changing the `tempera` namespace. **In progress.**
+5. Add the `packages/tempera-agent` src-layout packaging boundary and update Docker/CLI installation without changing the `tempera` namespace. **Done: `2523fbe`, `2f04652`.**
 6. Move the genuinely shared defense replay contract into `packages/tempera-contracts` only after both consumers use the compatibility export.
 7. Add `apps/console`, `apps/attacker`, `apps/gateway`, and `apps/gateway-controller` executable wrappers; do not duplicate service logic.
 8. Validate Docker, Windows installer, Intent parallelism, evidence/verification, and report generation.
