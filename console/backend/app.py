@@ -2781,12 +2781,14 @@ def overview(since: datetime | None = None, until: datetime | None = None, days:
         pass
     history = [r for p in loader.dirs() if p.name not in deleted_ids and (r := summary(p)) and r.get("status") != "draft" and in_period(r.get("started_at"), since, until) and r.get("run_id") not in deleted_ids]
     events = [r for r in event_rows(history) if in_period(r.get("timestamp"), since, until)]
-    token_total = sum(int(r.get("tokens_total") or 0) for r in history)
+    # Only Runs that reported tokens count; with none reported the total is unknown (None), not 0.
+    measured_tokens = [r["tokens_total"] for r in history if type(r.get("tokens_total")) is int]
+    token_total = sum(measured_tokens) if measured_tokens else None
     found = _with_review_state(alerts_from_events(events))
     alert = stats.alert_summary(found)
     cases = stats.case_summary(store.list_cases(), datetime.now(timezone.utc))
     attack = stats.attack_summary(events)
-    return {"generated_at":store._now(),"runs":len(history),"token_usage":{"total_tokens":token_total},"freshness":stats.freshness(history),"alerts":alert,
+    return {"generated_at":store._now(),"runs":len(history),"token_usage":{"total_tokens":token_total,"measured_runs":len(measured_tokens)},"freshness":stats.freshness(history),"alerts":alert,
             "cases":cases,"attack":attack,"prevention":stats.prevention(events),"detection":stats.detection(),
             "assessment":assessment_summary(events,found),"validation":stats.validation(events),
             "daily_alerts":stats.daily_alerts(found,days),"top_rules":stats.top_rules(found),"top_techniques":stats.top_techniques(events),
