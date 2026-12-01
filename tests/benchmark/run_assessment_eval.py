@@ -169,7 +169,15 @@ def main(argv=None):
     parser.add_argument("--token-budget", type=int, default=0)
     parser.add_argument("--max-seconds", type=int, default=300)
     parser.add_argument("--out", default=str(ROOT / "tests" / "artifacts" / "assessment-eval.json"))
+    parser.add_argument("--serve", type=int, metavar="PORT",
+                        help="only serve the approved fixture target on 0.0.0.0:PORT (for a Console Run from Docker via "
+                             "http://host.docker.internal:PORT) and print its ground truth")
     args = parser.parse_args(argv)
+    if args.serve:
+        server = ThreadingHTTPServer(("0.0.0.0", args.serve), Handler)
+        print(json.dumps({"serving": f"http://host.docker.internal:{args.serve}", "planted_weaknesses": PLANTED,
+                          "decoys": sorted(p for p in FIXTURE if p not in PLANTED and p != "/")}))
+        server.serve_forever()
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     dirty = bool(subprocess.run(["git", "status", "--porcelain", "--", "packages"], cwd=ROOT, capture_output=True,
                                 text=True).stdout.strip())
