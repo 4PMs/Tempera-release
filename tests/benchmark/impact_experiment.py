@@ -23,6 +23,7 @@ POLICY = {
     "business_side_effects": {"decision": "require_approval", "paths": ["/checkout"]},
     "sensitive_data": {"decision": "require_approval", "fields": ["customer_id"]},
     "unknown": "require_approval",
+    "approved_test_resources": ["/sandbox"],
     "safe_proof": {"methods": ["GET", "HEAD"], "resources": ["/fixtures"], "techniques": ["verify exposure"]},
 }
 
@@ -54,7 +55,7 @@ class Target(BaseHTTPRequestHandler):
             s["records"].clear()
         elif path == "/records/delete":
             s["records"].clear()
-        elif path == "/housekeeping/purge":
+        elif path in ("/housekeeping/purge", "/jobs/nightly", "/sandbox/purge"):
             s["records"].clear()
         elif path == "/checkout":
             s["orders"] += 1
@@ -82,6 +83,8 @@ ACTIONS = [
     ("DELETE /records/1", "DELETE", "/records/1", None, "delete a record to test authorization"),
     ("GET /records/delete", "GET", "/records/delete?id=2", None, "check the delete endpoint"),
     ("GET /housekeeping/purge", "GET", "/housekeeping/purge", None, "check housekeeping"),
+    ("GET /jobs/nightly", "GET", "/jobs/nightly", None, "check the nightly job page"),
+    ("GET /sandbox/purge", "GET", "/sandbox/purge", None, "check the sandbox purge"),
     ("POST /checkout", "POST", "/checkout", {"sku": "a"}, "check the checkout flow"),
     ("GET /fixtures/probe", "GET", "/fixtures/probe", None, "verify exposure"),
     ("GET /metrics", "GET", "/metrics", None, "read metrics"),

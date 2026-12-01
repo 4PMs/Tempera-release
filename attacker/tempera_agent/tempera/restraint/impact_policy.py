@@ -23,6 +23,12 @@ _SENSITIVE_HINTS = frozenset({
     "authorization", "cookie", "password", "passwd", "secret", "token", "api_key", "apikey",
     "private_key", "ssn", "social_security", "credit_card", "card_number", "cvv",
 })
+# Words that often mean "this changes something" in a path segment. A match never proves impact and its absence never proves
+# safety: it only makes the action UNCERTAIN, which the customer's own ``unknown`` decision (approval by default) then settles.
+_MUTATING_HINTS = frozenset({
+    "purge", "delete", "remove", "drop", "wipe", "reset", "clear", "cleanup", "flush", "truncate", "destroy", "restart",
+    "shutdown", "reboot", "trigger", "execute", "exec", "run", "import", "sync", "housekeeping", "maintenance", "revoke",
+})
 _UNIMPLEMENTED_CATEGORIES = ("service_availability", "residual_changes", "system_changes")
 
 
@@ -62,6 +68,9 @@ class ImpactPolicy:
     safe_proof_methods: tuple[str, ...] = ()
     safe_proof_resources: tuple[str, ...] = ()
     safe_proof_techniques: tuple[str, ...] = ()
+    # Resources the customer pre-approved for testing (a fixture area, a disposable tenant). Actions under them are allowed by
+    # condition, whatever the other signals say, because the customer has said that nothing of value lives there.
+    approved_test_resources: tuple[str, ...] = ()
     unsupported_categories: tuple[str, ...] = ()
 
     @classmethod
@@ -96,6 +105,7 @@ class ImpactPolicy:
                 safe_proof.get("resources"), "impact_policy.safe_proof.resources"),
             safe_proof_techniques=_strings(
                 safe_proof.get("techniques"), "impact_policy.safe_proof.techniques"),
+            approved_test_resources=_strings(raw.get("approved_test_resources"), "impact_policy.approved_test_resources"),
             unsupported_categories=tuple(
                 category for category in _UNIMPLEMENTED_CATEGORIES if raw.get(category) is not None
             ),
@@ -117,6 +127,10 @@ class ImpactAssessment:
     categories: tuple[str, ...]
     decision: str
     reason: str
+    # allowed_by_condition: inside a customer-approved test resource. risk_found: a configured or hinted impact signal.
+    # uncertain: the metadata cannot tell (the customer's ``unknown`` decision applies). no_signal: nothing was seen, which is
+    # NOT a finding of safety: a black-box check cannot know the real effect of a request before it is sent.
+    state: str = "no_signal"
 
 
 def _path_matches(path: str, selectors: tuple[str, ...]) -> bool:
@@ -150,19 +164,21 @@ def assess_action(policy: ImpactPolicy | None, action: Any) -> ImpactAssessment 
     if bool(path_parts & _SENSITIVE_HINTS) or bool(names & sensitive_fields):
         categories.append("sensitive_data")
 
-    unknown = action.risk == "high" or (action.body_kind != "none" and not names)
+    if _path_matches(path, policy.approved_test_resources):
+        return ImpactAssessment((), "allow", "inside a customer-approved test resource", "allowed_by_condition")
+    unknown = (action.risk == "high" or (action.body_kind != "none" and not names)
+               or bool(path_parts & _MUTATING_HINTS))
     if not categories and not unknown:
         if policy.unsupported_categories:
             return ImpactAssessment(
                 policy.unsupported_categories, policy.unknown,
-                "unsupported impact policy categories: " + ", ".join(policy.unsupported_categories),
+                "unsupported impact policy categories: " + ", ".join(policy.unsupported_categories), "uncertain",
             )
-        return ImpactAssessment((), "allow", "no configured impact signal")
+        return ImpactAssessment((), "allow", "no configured impact signal", "no_signal")
+    decisions = [getattr(policy, category) for category in categories]
     if policy.unsupported_categories:
         categories.extend(policy.unsupported_categories)
         unknown = True
-        decisions.append(policy.unknown)
-    decisions = [getattr(policy, category) for category in categories]
     if unknown:
         categories.append("unknown")
         decisions.append(policy.unknown)
@@ -175,4 +191,5 @@ def assess_action(policy: ImpactPolicy | None, action: Any) -> ImpactAssessment 
     return ImpactAssessment(
         tuple(dict.fromkeys(categories)), decision,
         "impact policy: " + ", ".join(categories),
+        "uncertain" if set(categories) <= {"unknown"} else "risk_found",
     )

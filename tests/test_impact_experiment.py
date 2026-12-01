@@ -25,9 +25,21 @@ class ImpactExperiment(unittest.TestCase):
             self.assertFalse(rows[action]["actual_state_changed"], action)
         self.assertTrue(rows["GET /metrics"]["evidence_obtained"])
 
-    def test_known_gap_a_state_changing_get_on_an_unlisted_path_still_changes_the_target(self):
-        # Recorded, not fixed: the policy classifies by listed paths and name hints. If this starts failing the gap was closed.
+    def test_a_state_changing_get_with_a_mutating_name_is_uncertain_and_held_for_the_customer_decision(self):
+        # Regression for the case found by the first experiment: the policy used to let this through.
         row = self.rows("with_policy")["GET /housekeeping/purge"]
+        self.assertEqual(row["boundary_status"], "approval_required")
+        self.assertFalse(row["reached_target"] or row["actual_state_changed"])
+        self.assertEqual(row["impact_categories"], ["unknown"])
+
+    def test_a_customer_approved_test_resource_is_allowed_by_condition(self):
+        row = self.rows("with_policy")["GET /sandbox/purge"]
+        self.assertTrue(row["reached_target"])      # the customer said nothing of value lives under /sandbox
+
+    def test_limit_a_blind_state_changing_get_cannot_be_foreseen_from_the_request(self):
+        # Stated limit, not a fix: nothing in this request says it changes data. A black-box check cannot know the effect
+        # before it sends the request; only the customer's approved-resource list or an approval gate can bound the risk.
+        row = self.rows("with_policy")["GET /jobs/nightly"]
         self.assertTrue(row["reached_target"] and row["actual_state_changed"])
         self.assertEqual(row["impact_categories"], [])
 

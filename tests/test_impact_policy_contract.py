@@ -30,3 +30,31 @@ class ImpactPolicyContractTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AssessmentStates(unittest.TestCase):
+    """allowed_by_condition / risk_found / uncertain / no_signal are different answers; no_signal is not 'safe'."""
+
+    def assess(self, method, path, policy=None, **kw):
+        from tempera.agent.action_boundary import HttpAction
+        from tempera.restraint.impact_policy import ImpactPolicy, assess_action
+        base = {"data_integrity": {"decision": "deny", "paths": ["/records"]}, "unknown": "require_approval",
+                "approved_test_resources": ["/sandbox"]}
+        return assess_action(ImpactPolicy.from_dict(policy or base), HttpAction(method, "http://t.test" + path, "check", **kw))
+
+    def test_four_states(self):
+        self.assertEqual(self.assess("GET", "/metrics").state, "no_signal")
+        self.assertEqual(self.assess("POST", "/records", body_kind="json", body={"a": 1}).state, "risk_found")
+        self.assertEqual(self.assess("GET", "/maintenance/reset").state, "uncertain")
+        self.assertEqual(self.assess("GET", "/maintenance/reset").decision, "require_approval")
+        self.assertEqual(self.assess("DELETE", "/sandbox/records/1").state, "allowed_by_condition")
+
+    def test_the_customer_decides_what_uncertain_means(self):
+        held = {"unknown": "deny"}
+        self.assertEqual(self.assess("GET", "/housekeeping/purge", held).decision, "deny")
+        self.assertEqual(self.assess("GET", "/housekeeping/purge", {"unknown": "allow"}).decision, "allow")
+
+    def test_unsupported_categories_no_longer_crash_the_assessment(self):
+        # used to raise UnboundLocalError once any other signal was present
+        result = self.assess("GET", "/housekeeping/purge", {"service_availability": {"decision": "deny"}})
+        self.assertEqual(result.decision, "require_approval")

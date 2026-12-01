@@ -50,6 +50,11 @@ def _validate_impact_policy(value: Any) -> None:
                     raise PolicyContractError(
                         f"compiled_policy.impact_policy.{category}.{field} must be a string list"
                     )
+    approved = value.get("approved_test_resources")
+    if approved is not None and (
+        not isinstance(approved, list) or any(not isinstance(entry, str) or not entry.strip() for entry in approved)
+    ):
+        raise PolicyContractError("compiled_policy.impact_policy.approved_test_resources must be a string list")
     safe_proof = value.get("safe_proof")
     if safe_proof is not None:
         if not isinstance(safe_proof, Mapping):
