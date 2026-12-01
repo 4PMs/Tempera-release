@@ -672,6 +672,8 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         "safety_step_limit": "safety_step_limit",
         "timeout": "time_limit",
         "paused": "operator_paused",
+        # A failed run always says why: the planner/provider error code, else a generic execution failure.
+        "failed": failure_code or "execution_failed",
     }.get(status)
     if (termination_reason in {"no_executable_intent", "stalled"}
             and any(item.get("outcome") in {"policy_blocked", "policy_restricted"}

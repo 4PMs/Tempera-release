@@ -302,7 +302,8 @@ class AssessmentPlanner:
                 kwargs["max_tokens"] = 10000
             if "tools" in inspect.signature(self.model.generate).parameters:
                 kwargs["tools"] = _TOOLS
-            for attempt in range(2):
+            # The deadline's final judgement is one model call: no feedback retries after the time is up.
+            for attempt in range(1 if state.get("final") else 2):
                 if state.get("deadline_at") is not None:
                     allowance = TIMEOUT_SETTLEMENT_GRACE_SECONDS if state.get("final") else 0
                     remaining = state["deadline_at"] + allowance - time()
@@ -381,7 +382,8 @@ class AssessmentPlanner:
                     raw_response if isinstance(raw_response, str) else (response.content or ""),
                 )
             validation_attempt = int(state.get("_planner_validation_attempt", 0))
-            if isinstance(exc, (_PlanValidationError, json.JSONDecodeError)) and validation_attempt < 1:
+            if (isinstance(exc, (_PlanValidationError, json.JSONDecodeError)) and validation_attempt < 1
+                    and not state.get("final")):
                 retry_state = dict(state)
                 retry_state["_planner_validation_attempt"] = validation_attempt + 1
                 retry_state["_planner_validation_feedback"] = (
@@ -407,7 +409,7 @@ class AssessmentPlanner:
             )
             self._record_policy_decision(decision, inspection_attempt)
             if decision.effective_verdict != "IN_SCOPE":
-                if inspection_attempt < _MAX_PLANNER_POLICY_INSPECTIONS:
+                if inspection_attempt < _MAX_PLANNER_POLICY_INSPECTIONS and not state.get("final"):
                     retry_state = dict(state)
                     retry_state["_planner_policy_inspection_attempt"] = (
                         inspection_attempt + 1

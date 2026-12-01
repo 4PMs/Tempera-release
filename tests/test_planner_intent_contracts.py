@@ -57,7 +57,7 @@ def get(base, path, **extra):
 
 
 class PlannerContracts(unittest.TestCase):
-    def scenario(self, make_turns):
+    def scenario(self, make_turns, *, runtime=None, extra=None, model=None):
         from tempera.agent.runner import run_assessment
         from tempera_agent_cli.cli import _inspect_loaded
         server = exp.serve()
@@ -72,11 +72,13 @@ class PlannerContracts(unittest.TestCase):
                   "runtime": {"max_steps": 12, "worker_count": 2, "max_run_seconds": 60, "request_timeout_seconds": 5,
                               "artifact_dir": str(self.root / "out")},
                   "planner": {"mode": "llm", "provider": "deepseek", "model": "scripted-1"}}
+        config["runtime"].update(runtime or {})
+        config.update(extra or {})
         path = self.root / "agent.yaml"
         path.write_text(yaml.safe_dump(config), encoding="utf-8")
         summary = _inspect_loaded(path, config, check_roe_file=False)
         try:
-            return run_assessment(path, config, summary, model_provider=Scripted(make_turns(base)),
+            return run_assessment(path, config, summary, model_provider=(model(base) if callable(model) else model) or Scripted(make_turns(base)),
                                   response_filter=Healthy())
         except Exception as exc:  # a bad model reply must not end the run as a crash
             return {"crash": f"{type(exc).__name__}: {exc}"}

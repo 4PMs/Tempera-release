@@ -146,5 +146,52 @@ class TerminationPathTests(unittest.TestCase):
         self.assertEqual(status, "step_limit")
 
 
+class OperatorAndRecoveryTests(unittest.TestCase):
+    def test_pause_during_parallel_work_settles_started_workers_and_claims_nothing_new(self):
+        temp, store, task_id = _store()
+        self.addCleanup(temp.cleanup)
+        rec = _Recorder(hold=0.5)
+        names = tuple(f"i{n}" for n in range(8))
+        threading.Timer(0.2, store.pause, args=(task_id,)).start()
+        status = TaskCoordinator(store, _fan_out_planner(names), rec.worker).run(
+            task_id, max_steps=None, worker_count=2)
+        self.assertEqual(status, "paused")
+        self.assertEqual(len(rec.claims), 2)          # only the two already started; nothing claimed after the pause
+        states = [i["state"] for i in store.show(task_id)["intents"]]
+        self.assertEqual(states.count("done"), 2)     # started work was allowed to settle, not lost
+        self.assertEqual(states.count("open"), 6)
+        # after resume the remaining work continues and no intent runs twice
+        store.resume(task_id)
+        TaskCoordinator(store, _fan_out_planner(names), rec.worker).run(task_id, max_steps=None, worker_count=2)
+        self.assertEqual(len(rec.claims), len(set(rec.claims)))
+
+    def test_stopping_one_running_intent_discards_its_late_result_and_leaves_siblings(self):
+        temp, store, task_id = _store()
+        self.addCleanup(temp.cleanup)
+        rec = _Recorder(hold=0.5)
+
+        def stop_first():
+            running = [i for i in store.show(task_id)["intents"] if i["state"] == "running"]
+            if running:
+                store.stop_running_intent(task_id, running[0]["id"])
+
+        threading.Timer(0.2, stop_first).start()
+        TaskCoordinator(store, _fan_out_planner(("a", "b")), rec.worker).run(task_id, max_steps=None, worker_count=2)
+        states = sorted(i["state"] for i in store.show(task_id)["intents"])
+        self.assertEqual(states, ["done", "stopped"])
+        facts = [f["text"] for f in store.show(task_id)["facts"] if f["state"] == "confirmed"]
+        self.assertEqual(facts, ["observed b"])               # the stopped intent's late fact was not accepted
+
+    def test_work_left_running_by_a_crashed_run_is_reopened_once_and_not_lost(self):
+        temp, store, task_id = _store()
+        self.addCleanup(temp.cleanup)
+        store.apply_plan(task_id, observed_worker_revision=0, intents=(IntentRequest("w", intent_id="w"),))
+        claimed = store.claim_next(task_id, "worker-1")        # the process dies here: running, no result
+        self.assertEqual(store.claim_next(task_id, "worker-2"), None)
+        self.assertEqual(store.recover_running(task_id), 1)
+        again = store.claim_next(task_id, "worker-1")
+        self.assertEqual(again["id"], claimed["id"])
+
+
 if __name__ == "__main__":
     unittest.main()
