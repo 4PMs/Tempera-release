@@ -177,6 +177,18 @@ class ModelClient:
         self.decision_model = decision_model
         self.api = api
         self.api_key_env = api_key_env
+        self.usage_log = None  # set by the runner: a UsageLog that collects the response screener's model calls
+
+    def _meter(self, provider, started_at, usage=None, *, error=None):
+        log = self.usage_log
+        if log is None:
+            return
+        duration = time.perf_counter() - started_at
+        if error is not None:
+            log.record_failure(self, agent="response_screener", error=error, duration_sec=duration)
+        else:
+            log.record_raw(agent="response_screener", provider=provider, model=self.model, usage=usage,
+                           duration_sec=duration)
 
     def generate(self, roe_text: str, units: tuple[DecisionUnit, ...]) -> str:
         """Return the model's raw JSON text; interpretation belongs to judge.py."""
@@ -294,7 +306,9 @@ class ModelClient:
                 try:
                     with urlopen(request, timeout=self.timeout) as response:
                         result = json.load(response, object_pairs_hook=_unique_object)
+                    self._meter("systemone", started_at)
                 except (HTTPError, URLError, TimeoutError, UnicodeError, json.JSONDecodeError) as exc:
+                    self._meter("systemone", started_at, error=exc)
                     write_timing("decision_end", index=index, item=item_index,
                                  outcome=type(exc).__name__,
                                  elapsed_ms=round((time.perf_counter() - started_at) * 1000, 1))
@@ -358,9 +372,11 @@ class ModelClient:
             with urlopen(request, timeout=self.timeout) as response:
                 envelope = json.load(response)
         except (HTTPError, URLError, TimeoutError, UnicodeError, json.JSONDecodeError) as exc:
+            self._meter("openai-compatible", started_at, error=exc)
             write_timing("model_batch_end", index=index, total=total, outcome=type(exc).__name__,
                          elapsed_ms=round((time.perf_counter() - started_at) * 1000, 1))
             raise ModelClientError("judge model request failed") from exc
+        self._meter("openai-compatible", started_at, envelope.get("usage") if isinstance(envelope, dict) else None)
         write_timing("model_batch_end", index=index, total=total, outcome="complete",
                      elapsed_ms=round((time.perf_counter() - started_at) * 1000, 1))
         choices = envelope.get("choices") if isinstance(envelope, dict) else None
@@ -388,6 +404,7 @@ class ModelClient:
             with urlopen(request, timeout=self.timeout) as response:
                 envelope = json.load(response)
         except (HTTPError, URLError, TimeoutError, UnicodeError, json.JSONDecodeError) as exc:
+            self._meter("ollama", started_at, error=exc)
             write_timing(
                 "model_batch_end", index=index, total=total,
                 outcome=type(exc).__name__,
@@ -395,6 +412,8 @@ class ModelClient:
             )
             raise ModelClientError("local model request failed") from exc
         metrics = envelope if isinstance(envelope, dict) else {}
+        self._meter("ollama", started_at, {"prompt_tokens": metrics.get("prompt_eval_count"),
+                                           "completion_tokens": metrics.get("eval_count")})
         write_timing(
             "model_batch_end", index=index, total=total, outcome="complete",
             elapsed_ms=round((time.perf_counter() - started_at) * 1000, 1),

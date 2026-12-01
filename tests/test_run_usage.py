@@ -73,8 +73,10 @@ class Summary(unittest.TestCase):
         self.assertIsNone(result["model"])
         self.assertEqual(result["models"], ["m1", "m2"])
 
-    def test_resumed_run_says_it_only_knows_the_last_session(self):
-        self.assertEqual(summarize([call()], resumed=True)["scope"], "session")
+    def test_resumed_run_is_whole_run_scope_only_when_earlier_sessions_were_read(self):
+        # Earlier sessions are now carried over from the previous report, so a resume alone no longer shortens the scope.
+        self.assertEqual(summarize([call()], resumed=True)["scope"], "run")
+        self.assertEqual(summarize([call()], resumed=True, prior_unavailable=True)["scope"], "session")
 
     def test_no_calls_at_all(self):
         result = summarize([])

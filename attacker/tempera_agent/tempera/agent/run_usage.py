@@ -9,8 +9,13 @@ Records hold ids, counts and timings only: no prompt, response, header or key.
 """
 from __future__ import annotations
 
+import functools
+import json
+import threading
 from datetime import datetime, timezone
+from pathlib import Path
 from time import monotonic
+from types import SimpleNamespace
 from typing import Any
 
 TOKEN_KEYS = ("prompt_tokens", "completion_tokens", "total_tokens",
@@ -22,14 +27,43 @@ def _int(value: Any) -> int | None:
     return value if type(value) is int and value >= 0 else None
 
 
+def normalize_usage(usage: Any) -> dict[str, int | None]:
+    """Token counts under one set of names. Only documented provider fields are read; a missing one stays None.
+
+    Chat Completions style: prompt_tokens / completion_tokens, DeepSeek cache hits in prompt_cache_hit_tokens, OpenAI cache hits
+    in prompt_tokens_details.cached_tokens. Responses style: input_tokens / output_tokens with input_tokens_details.cached_tokens.
+    Cached tokens are part of the prompt/input count in all of them.
+    """
+    usage = usage if isinstance(usage, dict) else {}
+
+    def first(*values: Any) -> int | None:
+        for value in values:
+            if _int(value) is not None:
+                return value
+        return None
+
+    def nested(key: str, inner: str) -> Any:
+        value = usage.get(key)
+        return value.get(inner) if isinstance(value, dict) else None
+
+    return {
+        "prompt_tokens": first(usage.get("prompt_tokens"), usage.get("input_tokens")),
+        "completion_tokens": first(usage.get("completion_tokens"), usage.get("output_tokens")),
+        "total_tokens": _int(usage.get("total_tokens")),
+        "cache_read_tokens": first(usage.get("cache_read_tokens"), usage.get("prompt_cache_hit_tokens"),
+                                   nested("prompt_tokens_details", "cached_tokens"),
+                                   nested("input_tokens_details", "cached_tokens")),
+        "cache_creation_tokens": first(usage.get("cache_creation_tokens"), usage.get("cache_creation_input_tokens")),
+    }
+
+
 def call_record(response: Any, *, agent: str, index: int, attempt: int, duration_sec: float) -> dict[str, Any]:
     """One successful provider call. ``response.usage`` is read as the provider reported it."""
-    usage = getattr(response, "usage", None)
-    usage = usage if isinstance(usage, dict) else {}
+    usage = normalize_usage(getattr(response, "usage", None))
     record: dict[str, Any] = {
         "index": index, "agent": agent, "attempt": attempt, "ok": True,
         "provider": getattr(response, "provider", None), "model": getattr(response, "model", None),
-        **{key: _int(usage.get(key)) for key in TOKEN_KEYS},
+        **{key: usage[key] for key in TOKEN_KEYS},
         "finish_reason": getattr(response, "finish_reason", None),
         "duration_sec": round(duration_sec, 3), "latency_ms": round(duration_sec * 1000),
     }
@@ -91,6 +125,9 @@ def _totals(calls: list[dict[str, Any]], pricing: dict[str, dict[str, float]]) -
     totals: dict[str, Any] = {key: _sum([call.get(key) for call in calls]) for key in TOKEN_KEYS}
     totals["calls"] = len(calls)
     totals["failed_calls"] = sum(1 for call in calls if call.get("ok") is False)
+    # A call that succeeded but reported no token counts: it happened, its size is unknown.
+    totals["unmeasured_calls"] = sum(1 for call in calls
+                                     if call.get("ok") is not False and call.get("total_tokens") is None)
     totals["retries"] = sum(1 for call in calls if (call.get("attempt") or 0) > 0)
     costs = [(_cost(call, pricing[call["model"]]) if call.get("model") in pricing else None) for call in calls]
     known = [cost for cost in costs if cost is not None]
@@ -101,14 +138,27 @@ def _totals(calls: list[dict[str, Any]], pricing: dict[str, dict[str, float]]) -
 
 
 def summarize(calls: list[dict[str, Any]], *, pricing: dict[str, dict[str, float]] | None = None,
-              budget: Any = None, resumed: bool = False) -> dict[str, Any]:
-    """Run-wide totals, the same totals per agent, and the models that actually answered."""
+              budget: Any = None, resumed: bool = False, prior_unavailable: bool = False) -> dict[str, Any]:
+    """Run-wide totals, the same totals per agent, and the models that actually answered.
+
+    ``completeness`` is "partial" (with the reasons) when a total may be short: calls without token counts, failed calls (what
+    they cost is unknown), or a resumed Run whose earlier sessions could not be read. A partial total is a lower bound.
+    """
     pricing = pricing or {}
     models = sorted({call["model"] for call in calls if isinstance(call.get("model"), str)})
     providers = sorted({call["provider"] for call in calls if isinstance(call.get("provider"), str)})
     agents = sorted({str(call.get("agent") or "planner") for call in calls})
+    totals = _totals(calls, pricing)
+    reasons = [name for name, present in (
+        ("calls_without_token_counts", totals["unmeasured_calls"] > 0),
+        ("failed_calls_cost_unknown", totals["failed_calls"] > 0),
+        ("earlier_sessions_unavailable", prior_unavailable),
+    ) if present]
     return {
-        **_totals(calls, pricing),
+        **totals,
+        "completeness": "partial" if reasons else "complete",
+        "partial_reasons": reasons,
+        "sessions": len({call.get("session") or 1 for call in calls}) if calls else 0,
         # run.json keeps the aggregate without the per-call list, so the count needs a key of its own.
         "calls_total": len(calls),
         "models": models,
@@ -117,8 +167,8 @@ def summarize(calls: list[dict[str, Any]], *, pricing: dict[str, dict[str, float
         "by_agent": {agent: _totals([call for call in calls if str(call.get("agent") or "planner") == agent], pricing)
                      for agent in agents},
         "budget": budget,
-        # After a resume only the calls of the final session are known.
-        "scope": "session" if resumed else "run",
+        # "session": only the final session is known (resumed, and the earlier ones could not be read).
+        "scope": "session" if (resumed and prior_unavailable) else "run",
     }
 
 
@@ -135,3 +185,96 @@ class RunClock:
             "ended_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "duration_sec": round(monotonic() - self._start, 3),
         }
+
+
+class UsageLog:
+    """Model calls made outside the planner (reviewers, the approval judge, the response screener) for one Run.
+
+    Same call records the planner writes, so one aggregate covers every path. Thread-safe: workers run concurrently.
+    """
+
+    def __init__(self) -> None:
+        self.calls: list[dict[str, Any]] = []
+        self._lock = threading.Lock()
+
+    def _add(self, record: dict[str, Any]) -> None:
+        with self._lock:
+            record["index"] = len(self.calls)
+            self.calls.append(record)
+
+    def record_response(self, response: Any, *, agent: str, attempt: int = 0, duration_sec: float = 0.0) -> None:
+        self._add(call_record(response, agent=agent, index=0, attempt=attempt, duration_sec=duration_sec))
+
+    def record_failure(self, model: Any, *, agent: str, error: BaseException, attempt: int = 0,
+                       duration_sec: float = 0.0) -> None:
+        self._add(failed_call_record(model, agent=agent, index=0, attempt=attempt, duration_sec=duration_sec,
+                                     error=error))
+
+    def record_raw(self, *, agent: str, provider: str | None, model: str | None, usage: Any,
+                   duration_sec: float = 0.0, attempt: int = 0) -> None:
+        """A call made over plain HTTP: ``usage`` is the usage object the provider sent (None when it sent none)."""
+        self._add(call_record(SimpleNamespace(usage=usage, provider=provider, model=model, finish_reason=None),
+                              agent=agent, index=0, attempt=attempt, duration_sec=duration_sec))
+
+
+class MeteredProvider:
+    """Wraps a provider so every generate()/generate_messages() call lands in a UsageLog under one agent name.
+
+    generate keeps the wrapped signature, so callers that inspect it (thinking, timeout_seconds, tools) behave as before.
+    """
+
+    def __init__(self, provider: Any, log: UsageLog, agent: str) -> None:
+        self._provider, self._log, self._agent = provider, log, agent
+        for name in ("generate", "generate_messages"):
+            method = getattr(provider, name, None)
+            if method is not None:
+                setattr(self, name, self._metered(method))
+
+    def _metered(self, method: Any) -> Any:
+        @functools.wraps(method)
+        def call(*args: Any, **kwargs: Any) -> Any:
+            started = monotonic()
+            try:
+                response = method(*args, **kwargs)
+            except Exception as exc:
+                self._log.record_failure(self._provider, agent=self._agent, error=exc,
+                                         duration_sec=monotonic() - started)
+                raise
+            self._log.record_response(response, agent=self._agent, duration_sec=monotonic() - started)
+            return response
+        return call
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._provider, name)
+
+
+def combine_sessions(earlier: list[dict[str, Any]], *current_groups: Any) -> list[dict[str, Any]]:
+    """Earlier sessions' calls followed by this session's (planner and the other paths), numbered once for the whole Run.
+
+    Each call keeps the session it was made in; this session is the one after the latest earlier one.
+    """
+    session = max((call.get("session") or 1 for call in earlier), default=0) + 1
+    now = [{**call, "session": session} for group in current_groups for call in group]
+    return [{**call, "index": index} for index, call in enumerate((*earlier, *now))]
+
+
+def prior_calls(run_dir: Path) -> tuple[list[dict[str, Any]], bool]:
+    """(calls from earlier sessions of this Run, whether they were unavailable).
+
+    Earlier sessions are read from the Run's report.json. A readable report with no usage means those sessions made no model
+    calls; a report that cannot be read means we do not know.
+    """
+    path = Path(run_dir) / "report.json"
+    try:
+        report = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return [], True
+    if not isinstance(report, dict):
+        return [], True
+    usage = report.get("usage")
+    if usage is None:
+        return [], False
+    calls = usage.get("calls") if isinstance(usage, dict) else None
+    if not isinstance(calls, list) or not all(isinstance(call, dict) for call in calls):
+        return [], True
+    return calls, False

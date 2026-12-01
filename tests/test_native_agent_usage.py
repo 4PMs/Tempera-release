@@ -64,6 +64,8 @@ class NativeAgentUsage(TestCase):
         self.assertEqual((usage["total_tokens"], usage["calls_total"], usage["failed_calls"], usage["retries"]),
                          (1500, 2, 1, 1))
         self.assertIsNone(usage["cost_usd"])
+        # One failed call: its cost is unknown, so the total is a lower bound and says so.
+        self.assertEqual((usage["completeness"], usage["partial_reasons"]), ("partial", ["failed_calls_cost_unknown"]))
         self.assertEqual(usage["by_agent"]["planner"]["calls"], 2)
         self.assertEqual([c["latency_ms"] for c in usage["calls"]], [1500, 200])
 

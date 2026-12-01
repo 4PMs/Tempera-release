@@ -2194,7 +2194,8 @@ def run_usage(run_id: str):
             totals[key] = sum(c[key] for c in calls)
     # Aggregates the Agent measured itself (cost only when the operator gave rates), passed through as they are.
     measured = {key: usage[key] for key in ("cost_usd", "cost_complete", "cost_basis", "by_agent", "calls_total",
-                                            "failed_calls", "retries", "models", "scope") if key in usage}
+                                            "failed_calls", "retries", "models", "scope", "completeness", "partial_reasons",
+                                            "unmeasured_calls", "sessions") if key in usage}
     measured.setdefault("calls_total", usage.get("calls") if isinstance(usage.get("calls"), int) else None)
     return {**totals, **measured, "budget": config.get("run_token_budget") or usage.get("budget"), "calls": [
         {"index": call.get("index", i), "prompt": call.get("prompt_tokens"), "completion": call.get("completion_tokens"),

@@ -38,7 +38,15 @@ from tempera.agent.coordination import (
     WorkerResult,
 )
 from tempera.agent.run_identity import run_identity
-from tempera.agent.run_usage import RunClock, pricing_from_config, summarize
+from tempera.agent.run_usage import (
+    MeteredProvider,
+    RunClock,
+    UsageLog,
+    pricing_from_config,
+    combine_sessions,
+    prior_calls,
+    summarize,
+)
 from tempera.agent.planner import (
     INITIAL_HTTP_OBSERVATION,
     PLANNER_POLICY_AUDIT,
@@ -286,8 +294,14 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             }.get(summary["provider"]),
             base_url=config.get("planner", {}).get("base_url"),
         )
+    # Every model call outside the planner (reviewers, approval judge, response screener) is metered into one log.
+    usage_log = UsageLog()
+    metered = (lambda agent: MeteredProvider(model_provider, usage_log, agent)) if model_provider is not None else None
+    screener = getattr(response_filter, "model_client", None)
+    if screener is not None:
+        screener.usage_log = usage_log
     response_policy = (
-        PlannerResponseReviewer(model_provider, response_filter.roe_text) if review_response else None
+        PlannerResponseReviewer(metered("response_reviewer"), response_filter.roe_text) if review_response else None
     )
     if resume_dir is None:
         run_dir = root / "runs" / uuid4().hex
@@ -354,8 +368,11 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
     assets.add_auto_scope(
         task_id, "endpoint", raw_url=summary["target"], ip=target_ip,
     )
+    approval_gate = _build_approval_gate(config, run_dir)
+    if approval_gate is not None and getattr(approval_gate, "judge", None) is not None:
+        approval_gate.judge.usage_log = usage_log
     boundary = ActionBoundary(store, scope, response_filter, transport,
-                              approval_gate=_build_approval_gate(config, run_dir))
+                              approval_gate=approval_gate)
     evidence = EvidenceStore(run_dir / "evidence", store)
     dispatcher = WorkerToolDispatcher(
         store, boundary, evidence, task_id,
@@ -367,7 +384,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                                 artifact_directory=run_dir, expected_http_status=expected_http_status,
                                 response_policy=response_policy,
                                 unbounded_tokens=summary.get("unbounded_steps", False))
-    constraint_reviewer = WorkerConstraintReviewer(model_provider)
+    constraint_reviewer = WorkerConstraintReviewer(metered("worker_constraints") if metered else model_provider)
     shadow_results = []
     shadow_verifier = None
     if verification_mode == "shadow":
@@ -534,11 +551,14 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             "metrics": shadow_metrics,
             "results": shadow_results,
         }
-    usage_calls = list(getattr(planner, "usage_calls", ()))
+    # Earlier sessions of a resumed Run come from its previous report.json; this session's calls get the next session number.
+    earlier, earlier_unavailable = prior_calls(run_dir) if resume_dir is not None else ([], False)
+    usage_calls = combine_sessions(earlier, getattr(planner, "usage_calls", ()), usage_log.calls)
     if usage_calls:
         result["usage"] = {
             **summarize(usage_calls, pricing=pricing_from_config(config),
-                        budget=summary.get("run_token_budget"), resumed=resume_dir is not None),
+                        budget=summary.get("run_token_budget"), resumed=resume_dir is not None,
+                        prior_unavailable=earlier_unavailable),
             "calls": usage_calls,
         }
     result["timing"] = run_clock.stop()

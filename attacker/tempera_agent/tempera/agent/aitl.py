@@ -127,6 +127,7 @@ class AitlJudge:
 
     def __init__(self, *, base_url: str, model: str, api_key_env: str, roe_path: str | None = None, timeout: float = 45):
         self.base_url, self.model, self.api_key_env, self.timeout = base_url.rstrip("/"), model, api_key_env, timeout
+        self.usage_log = None  # set by the runner: a UsageLog that collects this judge's model calls
         try:
             self.roe_text = Path(roe_path).read_text(encoding="utf-8") if roe_path else ""
         except OSError:
@@ -143,13 +144,17 @@ class AitlJudge:
                           headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"}, method="POST")
         answers, last = None, "ask judge_failed: the judge could not be reached"
         # A hosted model now and then returns an empty or off-schema reply. One more try is cheap; after that it is a person's call.
-        for _ in range(2):
+        for attempt in range(2):
+            started = time.monotonic()
             try:
                 with urlopen(request, timeout=self.timeout) as response:
-                    text = json.load(response)["choices"][0]["message"]["content"]
-            except (HTTPError, URLError, TimeoutError, OSError, ValueError, KeyError, IndexError, TypeError):
+                    envelope = json.load(response)
+                    text = envelope["choices"][0]["message"]["content"]
+            except (HTTPError, URLError, TimeoutError, OSError, ValueError, KeyError, IndexError, TypeError) as exc:
+                self._meter(None, started, attempt, error=exc)
                 last = "ask judge_failed: the judge could not be reached"
                 continue
+            self._meter(envelope.get("usage") if isinstance(envelope, dict) else None, started, attempt)
             try:
                 answers = parse_answers(text)
                 break
@@ -159,6 +164,17 @@ class AitlJudge:
             return Verdict("ask", last)
         action_name, reason = decide(answers)
         return Verdict(action_name, reason, tuple((key, *answers[key]) for key in _IDS))
+
+    def _meter(self, usage, started, attempt, *, error=None):
+        log = self.usage_log
+        if log is None:
+            return
+        duration = time.monotonic() - started
+        if error is not None:
+            log.record_failure(self, agent="approval_judge", error=error, attempt=attempt, duration_sec=duration)
+        else:
+            log.record_raw(agent="approval_judge", provider=None, model=self.model, usage=usage,
+                           duration_sec=duration, attempt=attempt)
 
 
 class ApprovalGate:
