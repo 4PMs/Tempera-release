@@ -70,6 +70,65 @@ def _stored_intents(database: Path) -> list[dict[str, Any]]:
     return result
 
 
+def _stored_ledger(database: Path) -> dict[str, Any]:
+    """Objectives, coverage, resource leases, scheduling decisions and verification reports, read live from the task
+    database, so a running Run shows them too. Missing tables (an older Run) simply yield empty lists."""
+    uri = f"file:{database.as_posix()}?mode=ro"
+    out: dict[str, Any] = {"objectives": [], "resource_leases": [], "scheduling": [], "verification_feedback": []}
+    try:
+        with closing(sqlite3.connect(uri, uri=True, timeout=1)) as db:
+            db.row_factory = sqlite3.Row
+            for row in db.execute("SELECT o.node_id, o.objective_id, o.asset_scope, o.completion_conditions, "
+                                  "n.state, n.text FROM objectives o JOIN nodes n ON n.id=o.node_id ORDER BY o.node_id"):
+                coverage = [{"item": c["item"], "state": c["state"], "evidence_refs": _decode(c["evidence_refs"], []),
+                             "intent_id": c["intent_id"]} for c in db.execute(
+                    "SELECT c.item, c.state, c.evidence_refs, k.intent_id FROM objective_coverage c "
+                    "LEFT JOIN intent_contracts k ON k.node_id=c.intent_node_id WHERE c.node_id=? ORDER BY c.rowid",
+                    (row["node_id"],))]
+                gaps = [c["item"] for c in coverage if c["state"] != "covered"]
+                if row["state"] == "met":
+                    status = "met"
+                elif row["state"] != "open":
+                    status = row["state"]
+                elif coverage and not gaps:
+                    status = "covered"
+                elif coverage and len(gaps) < len(coverage):
+                    status = "partially_covered"
+                else:
+                    status = "open"
+                out["objectives"].append({
+                    "objective_id": row["objective_id"], "text": row["text"], "status": status,
+                    "asset_scope": _decode(row["asset_scope"], []),
+                    "completion_conditions": _decode(row["completion_conditions"], []),
+                    "coverage": coverage, "gaps": gaps,
+                    "intents": [r[0] for r in db.execute(
+                        "SELECT intent_id FROM intent_contracts WHERE objective_id=? ORDER BY node_id",
+                        (row["objective_id"],))],
+                    "evidence_refs": sorted({ref for c in coverage for ref in c["evidence_refs"]})})
+            out["resource_leases"] = [dict(r) for r in db.execute(
+                "SELECT l.resource, l.state, l.owner, k.intent_id FROM resource_leases l "
+                "LEFT JOIN intent_contracts k ON k.node_id=l.node_id ORDER BY l.resource")]
+            for row in db.execute("SELECT id, owner, score, detail, decided_at FROM scheduling_decisions "
+                                  "ORDER BY id DESC LIMIT 100"):
+                detail = _decode(row["detail"], {})
+                out["scheduling"].append({
+                    "intent_id": detail.get("intent_id"), "worker": row["owner"], "score": row["score"],
+                    "decided_at": row["decided_at"], "rationale": (detail.get("score") or {}).get("rationale"),
+                    "components": (detail.get("score") or {}).get("components"),
+                    "considered": len(detail.get("considered") or []), "skipped": detail.get("skipped") or [],
+                    "leases": detail.get("leases") or []})
+            out["scheduling"].reverse()
+            out["verification_feedback"] = [_decode(r[0], {}) for r in db.execute(
+                "SELECT r.feedback FROM verification_reports r JOIN nodes n ON n.id=r.node_id "
+                "WHERE r.feedback IS NOT NULL AND n.state='blocked' ORDER BY r.updated_at")]
+    except sqlite3.Error:
+        pass
+    return out
+
+
+_ROLES = ("strategy", "pentest", "verification")
+
+
 def build(root: Path) -> dict[str, Any]:
     run_dirs = _run_dirs(root)
     if not run_dirs:
@@ -119,7 +178,30 @@ def build(root: Path) -> dict[str, Any]:
 
     usage = result.get("usage") or {}
     by_agent = usage.get("by_agent") or {}
+    by_role = usage.get("by_role") or {}
     shadow = result.get("verification_shadow") or {}
+    ledger = _stored_ledger(run_dir / "tasks.sqlite3")
+    progress = result.get("progress") or {}
+    verification_judgements = [item for item in result.get("completion_judgements") or [] if isinstance(item, dict)]
+    followups = result.get("verification_followups") or []
+    reason = result.get("termination_reason")
+    roles = result.get("agent_roles") or {}
+    agent_records = {
+        "strategy": {"component": roles.get("strategy"), "model": True,
+                     "calls": (by_role.get("strategy") or {}).get("calls"),
+                     "total_tokens": (by_role.get("strategy") or {}).get("total_tokens"),
+                     "cost_usd": (by_role.get("strategy") or {}).get("cost_usd")},
+        "pentest": {"component": roles.get("pentest"), "model": "constraint self-check only",
+                    "executions": len(spans), "calls": (by_role.get("pentest") or {}).get("calls", 0),
+                    "total_tokens": (by_role.get("pentest") or {}).get("total_tokens"),
+                    "cost_usd": (by_role.get("pentest") or {}).get("cost_usd")},
+        "verification": {"component": roles.get("verification"), "model": "only for free-text conditions, when enabled",
+                         "judgements": len(verification_judgements),
+                         "calls": (by_role.get("verification") or {}).get("calls", 0),
+                         "total_tokens": (by_role.get("verification") or {}).get("total_tokens"),
+                         "cost_usd": (by_role.get("verification") or {}).get("cost_usd")},
+        "orchestrator": {"component": roles.get("orchestrator"), "model": False},
+    } if finished else None
     return {
         "available": True,
         "finished": finished,
@@ -130,7 +212,21 @@ def build(root: Path) -> dict[str, Any]:
             "observation_id", "intent_id", "tool", "target", "outcome", "observation_status", "status_code",
             "evidence_sha256", "source", "safe_proof")} for item in observations],
         # Workers here make no model calls; the model use that exists is attributed to the agent that made it.
-        "model_usage": {"by_agent": by_agent, "total_tokens": usage.get("total_tokens"), "cost_usd": usage.get("cost_usd"),
+        "agents": agent_records,
+        "objectives": ledger["objectives"] or result.get("objectives") or [],
+        "scheduling": ledger["scheduling"],
+        # Waiting because of a shared resource is read from the intent's stored reason, never inferred.
+        "resources": {"leases": ledger["resource_leases"] or result.get("resource_leases") or [],
+                      "waiting": [{"intent_id": i["intent_id"], "reason": i["status_reason"]} for i in intents
+                                  if i["state"] == "open" and str(i.get("status_reason") or "").startswith("resource_conflict")]},
+        "verification": {
+            "judgements": [{key: item.get(key) for key in (
+                "intent_id", "intent_ref", "objective_id", "verdict", "reason", "evidence_refs", "missing_evidence",
+                "verification_limits", "request_more", "semantic")} for item in verification_judgements],
+            "feedback": ledger["verification_feedback"], "followups": followups},
+        "progress": {"stall_rounds": progress.get("stall_rounds"), "events": progress.get("events") or [],
+                     "ever_progressed": progress.get("ever_progressed")} if finished else None,
+        "model_usage": {"by_agent": by_agent, "by_role": by_role, "total_tokens": usage.get("total_tokens"), "cost_usd": usage.get("cost_usd"),
                         "cost_complete": usage.get("cost_complete"),
                         "per_worker": None,
                         "per_worker_note": "Workers call tools, not a model; token and cost are attributed per agent role."},
@@ -138,7 +234,11 @@ def build(root: Path) -> dict[str, Any]:
                                  "results": [{"verdict": (r.get("verdict") or {}).get("verdict"),
                                               "error": r.get("error")} for r in shadow.get("results") or []]}
         if shadow else None,
-        "termination": {"status": result.get("status"), "reason": result.get("termination_reason"),
+        "termination": {"status": result.get("status"), "reason": reason,
+                        # goal_completed and partial_complete are different outcomes and are never merged.
+                        "outcome": ("goal_completed" if reason == "goal_completed" else
+                                    "partial_complete" if reason == "partial_complete" else
+                                    "safety_ceiling" if reason == "safety_step_limit" else "incomplete"),
                         "error": result.get("error"), "error_code": result.get("error_code"),
                         "goal_met": result.get("goal_met"), "open_goals": result.get("open_goals")} if finished else None,
         "scheduler": result.get("scheduler") if finished else None,
