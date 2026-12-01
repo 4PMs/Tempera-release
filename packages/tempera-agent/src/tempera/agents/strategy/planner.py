@@ -11,7 +11,7 @@ import json
 import logging
 import os
 import re
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -21,6 +21,7 @@ from uuid import uuid4
 
 from requests.exceptions import HTTPError
 
+from tempera.intents.scheduling import action_signature
 from tempera.agent.action_boundary import ActionScope, HttpAction
 from tempera.agent.constraints import (
     PlannerPolicyDecision,
@@ -791,8 +792,33 @@ class AssessmentPlanner:
             )
             calls_by_intent[id(request)] = call
             intents.append(request)
+        intents = self._reconcile_existing_ids(intents, calls_by_intent, state)
         self._check_intent_graph(intents, calls_by_intent, state)
         return PlanResult(intents=tuple(intents))
+
+    @staticmethod
+    def _reconcile_existing_ids(intents, calls_by_intent, state: dict) -> list:
+        """A real model sees existing intent ids in its context and tends to reuse them. Reusing an id for the same read is
+        a repeat of known work (dropped); reusing it for a new read is a harmless naming slip (a fresh id is assigned).
+        Neither should end the whole assessment. Ids that other intents in the same reply depend on are left to the check."""
+        existing = {item["intent_id"] for item in state.get("intents", ()) if item.get("intent_id")}
+        if not existing:
+            return list(intents)
+        known = {action_signature(item.get("text")) for item in state.get("intents", ())
+                 if item.get("state") != "stopped"} - {None}
+        referenced = {dependency for request in intents for dependency in request.depends_on}
+        kept = []
+        for request in intents:
+            if request.intent_id in existing:
+                signature = action_signature(request.summary)
+                if signature is not None and signature in known:
+                    continue
+                if request.intent_id not in referenced:
+                    renamed = replace(request, intent_id=None)
+                    calls_by_intent[id(renamed)] = calls_by_intent[id(request)]
+                    request = renamed
+            kept.append(request)
+        return kept
 
     @staticmethod
     def _check_intent_graph(intents, calls_by_intent, state: dict) -> None:

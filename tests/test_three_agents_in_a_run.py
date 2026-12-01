@@ -233,5 +233,21 @@ class ThreeAgents(_Quiet):
         self.assertEqual(result["termination_reason"], "goal_completed")   # a fixed step count never ends a run normally
 
 
+    def test_a_model_reusing_an_existing_intent_id_does_not_end_the_assessment(self):
+        """Seen with a real model: it copies ids from its context. Same read again is dropped; a new read gets a fresh id."""
+        def turns(base):
+            return [[get(base, "/metrics", intent_id="first")],
+                    [get(base, "/metrics", intent_id="first", purpose="again"),          # known read, reused id
+                     ("scoped_http_get", {"url": base + "/fixtures/probe", "purpose": "new read", "intent_id": "first"})]]
+        result = self.scenario(None, extra={"goal": GOAL}, model=lambda base: Recording(turns(base)))
+        self.assertNotIn("crash", result, result.get("crash"))
+        self.assertNotEqual(result["status"], "failed", result.get("error"))
+        reads = [i["text"] for i in result["intents"]]
+        self.assertEqual(sum("/metrics" in t for t in reads), 1)                         # not repeated
+        self.assertEqual(sum("/fixtures/probe" in t for t in reads), 1)                  # kept, under a fresh id
+        ids = [i.get("intent_id") for i in result["intents"]]
+        self.assertEqual(len(ids), len(set(ids)))
+
+
 if __name__ == "__main__":
     unittest.main()
