@@ -660,6 +660,7 @@ class AssessmentPlanner:
             if intent.get("state") != "stopped"
         }
         intents = []
+        calls_by_intent = {}
         for call in tool_calls:
             args = _parse_tool_arguments(call, "진단 도구 인자가 올바른 JSON이 아닙니다")
             if not isinstance(args, dict):
@@ -744,6 +745,9 @@ class AssessmentPlanner:
                 if field in args and (not isinstance(args[field], str) or not args[field].strip()):
                     raise _ToolArgumentsError(message, call, {field: "must be nonempty text"})
             asset_scope = text_list("asset_scope") if "asset_scope" in args else ()
+            if call.name == "scoped_http_get" and not asset_scope:
+                # The requested URL is the minimum asset scope for this Intent.
+                asset_scope = (url,)
             completion = text_list("completion_conditions") if "completion_conditions" in args else ()
             evidence = text_list("required_evidence") if "required_evidence" in args else ()
             resources = text_list("resource_constraints") if "resource_constraints" in args else ()
@@ -751,7 +755,7 @@ class AssessmentPlanner:
                 for asset in asset_scope:
                     if asset.startswith(("http://", "https://")):
                         self._check_url(asset)
-            intents.append(IntentRequest(
+            request = IntentRequest(
                 summary,
                 intent_id=requested_id.strip() if isinstance(requested_id, str) else None,
                 depends_on=dependencies,
@@ -762,8 +766,50 @@ class AssessmentPlanner:
                 required_evidence=evidence,
                 resource_constraints=resources,
                 plan_version=args.get("plan_version", "1"),
-            ))
+            )
+            calls_by_intent[id(request)] = call
+            intents.append(request)
+        self._check_intent_graph(intents, calls_by_intent, state)
         return PlanResult(intents=tuple(intents))
+
+    @staticmethod
+    def _check_intent_graph(intents, calls_by_intent, state: dict) -> None:
+        """Reject ids and dependencies the store would refuse, so the model is told and may correct them once.
+
+        The store rejects them too, but only after the Planner returned, where a mistake ends the whole task.
+        """
+        message = "Intent 계약이 올바르지 않습니다"
+        existing = {item.get("intent_id") for item in state.get("intents", ()) if item.get("intent_id")}
+        batch = {}
+        for request in intents:
+            if request.intent_id is None:
+                continue
+            call = calls_by_intent[id(request)]
+            if request.intent_id in existing or request.intent_id in batch:
+                raise _ToolArgumentsError(message, call, {"intent_id": "is already used by another intent"})
+            batch[request.intent_id] = request
+        for request in intents:
+            call = calls_by_intent[id(request)]
+            for dependency in request.depends_on:
+                if dependency not in existing and dependency not in batch:
+                    raise _ToolArgumentsError(
+                        message, call, {"depends_on": f"{dependency!r} is not an intent of this task"})
+        visiting = set()
+
+        def walk(identifier):
+            if identifier not in batch:
+                return
+            if identifier in visiting:
+                raise _ToolArgumentsError(
+                    message, calls_by_intent[id(batch[identifier])],
+                    {"depends_on": "dependencies must not form a cycle"})
+            visiting.add(identifier)
+            for dependency in batch[identifier].depends_on:
+                walk(dependency)
+            visiting.discard(identifier)
+
+        for identifier in batch:
+            walk(identifier)
 
     def _context(self, state: dict) -> dict:
         facts = []
