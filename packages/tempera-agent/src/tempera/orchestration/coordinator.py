@@ -238,14 +238,19 @@ class TaskCoordinator:
                 result_state = result.state
                 completion_reason = result.completion_reason
                 if result_state == 'done' and self.intent_completion_verifier is not None:
+                    # The intent this future was started for, not whatever the scheduling loop last claimed.
+                    settled_intent = next(item for item in current['intents'] if item['id'] == intent_id)
                     try:
-                        verified = self.intent_completion_verifier(current, intent, result)
+                        verified = self.intent_completion_verifier(current, settled_intent, result)
                     except Exception:  # noqa: BLE001 - completion verification fails closed.
                         verified = False
                         completion_reason = 'completion_verifier_error'
-                    if not verified:
+                    # A verifier may return a bool or a judgement object with .complete and .reason.
+                    judged_complete = getattr(verified, 'complete', verified)
+                    if not judged_complete:
                         result_state = 'blocked'
-                        completion_reason = completion_reason or 'completion_unverified'
+                        completion_reason = (completion_reason or getattr(verified, 'reason', None)
+                                             or 'completion_unverified')
                 persisted_facts = result.facts if result_state == 'done' else ()
                 persisted_findings = result.findings if result_state == 'done' else ()
                 persisted_proofs = result.proofs if result_state == 'done' else ()

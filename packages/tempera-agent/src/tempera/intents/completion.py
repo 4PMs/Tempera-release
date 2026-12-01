@@ -1,0 +1,117 @@
+"""Independent completion judgement for one intent.
+
+This is not Finding Verification. It answers only: did the stored observations of *this* intent meet the contract the
+Planner registered for it (required evidence, machine-checkable completion conditions)? A Worker saying "done" is an input
+here, never the answer. The judgement keeps its basis so a later reader can see what was and was not checked.
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass, field
+
+# Evidence kinds a Planner may require, and what an observation must look like to count as that kind.
+_EVIDENCE_KINDS = {
+    "worker_observation": lambda _o: True,
+    "http_observation": lambda o: o.get("tool") == "scoped_http_get"
+    and o.get("status_code") is not None and bool(o.get("evidence_sha256")),
+    "artifact_read": lambda o: o.get("tool") == "diagnostic_read_artifact",
+    # The runner's default when the Planner names none: a stored, hashed observation of this intent.
+    "worker_observation": lambda o: bool(o.get("evidence_sha256")),
+}
+_NOT_EVIDENCE_OUTCOMES = {"policy_blocked", "policy_restricted", "execution_error", "cancelled"}
+
+
+@dataclass(frozen=True)
+class CompletionJudgement:
+    intent_id: object
+    complete: bool
+    reason: str
+    basis: str
+    evidence_observation_ids: tuple[str, ...] = ()
+    trust: str = "none"            # none | observed (a stored, independently captured observation)
+    unmet: tuple[str, ...] = ()
+    unjudged_conditions: tuple[str, ...] = ()   # free-text conditions no rule can check
+    partial_observation_ids: tuple[str, ...] = ()  # valid observations kept even when completion is refused
+    extras: dict = field(default_factory=dict)
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+def _status_condition(condition: str, observations: list[dict]) -> bool | None:
+    """`status_code:200` or `status_code_in:200,301`. Returns None for a condition no rule understands."""
+    if condition.strip() == "independent observation persisted":    # the runner's default condition
+        return any(o.get("evidence_sha256") for o in observations)
+    head, _, tail = condition.partition(":")
+    head = head.strip()
+    if head not in {"status_code", "status_code_in"}:
+        return None
+    try:
+        allowed = {int(part) for part in tail.split(",") if part.strip()}
+    except ValueError:
+        return False
+    if not allowed:
+        return False
+    return any(o.get("status_code") in allowed for o in observations)
+
+
+def _intent_target(intent: dict) -> tuple[str, str] | None:
+    try:
+        payload = json.loads(intent.get("text") or "")
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    if payload.get("kind") == "http_get" and isinstance(payload.get("url"), str):
+        return "http", payload["url"]
+    if payload.get("kind") == "artifact_read" and isinstance(payload.get("name"), str):
+        return "artifact", payload["name"]
+    return None
+
+
+def judge_completion(intent: dict, observations: list[dict], *, worker_done: bool,
+                     worker_produced_output: bool, stored_action: bool) -> CompletionJudgement:
+    """`observations` may contain other intents' items; only this intent's own count."""
+    identifier = intent.get("intent_id", intent.get("id"))
+    own = [o for o in observations if o.get("intent_id") == intent.get("id")]
+    target = _intent_target(intent)
+    if target is not None:
+        kind, expected = target
+        own = [o for o in own if (
+            kind == "http" and o.get("target") == expected
+        ) or (
+            kind == "artifact" and o.get("target") == expected
+        )]
+    valid = [o for o in own if o.get("observation_status") == "observed"
+             and o.get("outcome") not in _NOT_EVIDENCE_OUTCOMES]
+    valid_ids = tuple(o["observation_id"] for o in valid)
+    basis = "stored observation of this intent"
+    if not worker_done:
+        return CompletionJudgement(identifier, False, "worker_not_done", basis, partial_observation_ids=valid_ids)
+    if not worker_produced_output:
+        # A claim of completion with nothing behind it.
+        return CompletionJudgement(identifier, False, "worker_claim_without_output", basis,
+                                   partial_observation_ids=valid_ids)
+    if not valid:
+        return CompletionJudgement(identifier, False, "no_observation_for_this_intent", basis)
+    unmet, unjudged = [], []
+    for kind in intent.get("required_evidence") or ():
+        rule = _EVIDENCE_KINDS.get(kind)
+        if rule is None:
+            unmet.append(f"required_evidence:{kind}:unsupported_kind")
+        elif not any(rule(o) for o in valid):
+            unmet.append(f"required_evidence:{kind}")
+    for condition in intent.get("completion_conditions") or ():
+        verdict = _status_condition(condition, valid)
+        if verdict is None:
+            unjudged.append(condition)
+        elif not verdict:
+            unmet.append(f"completion_condition:{condition}")
+    if unmet:
+        return CompletionJudgement(identifier, False, "completion_conditions_not_met", basis,
+                                   unmet=tuple(unmet), unjudged_conditions=tuple(unjudged),
+                                   partial_observation_ids=valid_ids)
+    if unjudged:
+        basis += "; free-text conditions were recorded but not machine-checked"
+    return CompletionJudgement(identifier, True, "conditions_met", basis, evidence_observation_ids=valid_ids,
+                               trust="observed", unjudged_conditions=tuple(unjudged))

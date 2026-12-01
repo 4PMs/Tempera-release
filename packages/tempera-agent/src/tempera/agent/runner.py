@@ -58,6 +58,7 @@ from tempera.agent.run_usage import (
     prior_calls,
     summarize,
 )
+from tempera.intents.completion import judge_completion
 from tempera.agent.planner import (
     INITIAL_HTTP_OBSERVATION,
     PLANNER_POLICY_AUDIT,
@@ -126,6 +127,8 @@ def _persist_run_artifacts(run_dir: Path, result: dict) -> list[dict[str, object
         worker_result["verification_shadow"] = result["verification_shadow"]
     if "worker_observations" in result:
         worker_result["worker_observations"] = result["worker_observations"]
+    if "completion_judgements" in result:
+        worker_result["completion_judgements"] = result["completion_judgements"]
     if "capability" in result:
         worker_result["capability"] = result["capability"]
     worker_path = run_dir / "worker-results.json"
@@ -509,24 +512,27 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             worker_observations.append(observation.to_dict())
             return observation
 
-    def completion_verified(state: dict, intent: dict, worker_result: WorkerResult) -> bool:
-        """A Worker result is complete only when it carries a stored observation and output."""
+    completion_judgements: list[dict[str, object]] = []
+
+    def completion_verified(state: dict, intent: dict, worker_result: WorkerResult):
+        """Judge the intent's own stored observations against its contract; the Worker's "done" is only an input."""
         if worker_result.state != "done":
             return True
-        if not (worker_result.facts or worker_result.findings or worker_result.proofs):
-            return False
-        stored_observation = any(
+        stored_action = any(
             action.get("intent_id") == intent.get("id")
             and action.get("status") in {"filtered", "filter_bypassed"}
             for action in state.get("actions", ())
         )
         with worker_observation_lock:
-            observations = [item for item in worker_observations
-                            if item.get("intent_id") == intent.get("id")]
-        worker_observed = any(item.get("observation_status") == "observed"
-                              and item.get("outcome") not in {"policy_blocked", "execution_error"}
-                              for item in observations)
-        return stored_observation or worker_observed
+            observations = [dict(item) for item in worker_observations]
+        judgement = judge_completion(
+            intent, observations, worker_done=True,
+            worker_produced_output=bool(worker_result.facts or worker_result.findings or worker_result.proofs),
+            stored_action=stored_action,
+        )
+        with worker_observation_lock:
+            completion_judgements.append(judgement.to_dict())
+        return judgement
 
     def work(state: dict, intent: dict,
              context: WorkerContext | None = None) -> WorkerResult:
@@ -667,6 +673,10 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         "timeout": "time_limit",
         "paused": "operator_paused",
     }.get(status)
+    if (termination_reason in {"no_executable_intent", "stalled"}
+            and any(item.get("outcome") in {"policy_blocked", "policy_restricted"}
+                    for item in worker_observations)):
+        termination_reason = "policy_blocked"
     result = {
         "engine": "tempera.agent",
         "task_id": task_id,
@@ -684,6 +694,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         "findings": evidence.list_findings(task_id),
         "open_goals": [goal["text"] for goal in state["goals"] if goal["state"] == "open"],
         "worker_observations": worker_observations,
+        "completion_judgements": completion_judgements,
         "intents": state["intents"],
         "termination_reason": termination_reason,
         "scheduler": {

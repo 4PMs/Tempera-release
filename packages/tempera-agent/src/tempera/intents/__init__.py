@@ -1,5 +1,6 @@
 """Intent contracts and lifecycle tracking."""
 
+from .completion import CompletionJudgement, judge_completion
 from .tracker import (
     DEPENDENCY_SATISFIED_STATUSES,
     TERMINAL_INTENT_STATUSES,
@@ -14,4 +15,6 @@ __all__ = [
     "IntentRecord",
     "IntentSpec",
     "IntentTracker",
+    "CompletionJudgement",
+    "judge_completion",
 ]
