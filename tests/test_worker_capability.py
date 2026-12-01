@@ -1,0 +1,65 @@
+import unittest
+
+from tempera.agent.methodology import (
+    METHODOLOGIES,
+    build_worker_context,
+    capability_summary,
+    classify_tool_outcome,
+    methodology_for_tool,
+)
+
+
+class WorkerCapabilityTests(unittest.TestCase):
+    def test_registry_is_system_owned_and_maps_existing_tools(self):
+        http = methodology_for_tool("scoped_http_get")
+        artifact = methodology_for_tool("diagnostic_read_artifact")
+
+        self.assertEqual(http.id, "http_surface_observation")
+        self.assertEqual(artifact.id, "diagnostic_artifact_observation")
+        self.assertIn("filtered_evidence_sha256", http.required_observations)
+        self.assertIn("does not establish exploitability or impact", http.limitations)
+        self.assertIsNone(methodology_for_tool("sqlmap"))
+        self.assertEqual(set(METHODOLOGIES), {
+            "http_surface_observation", "diagnostic_artifact_observation",
+        })
+
+    def test_context_does_not_turn_task_asset_links_into_scope_authority(self):
+        context = build_worker_context(
+            {"task_id": 7, "goal": "observe", "facts": [{"id": 3}]},
+            {"id": 11, "text": "GET http://example.test/"},
+            [{"id": 4, "kind": "endpoint", "asset_key": "http://example.test/",
+              "source": "worker", "source_summary": "observed"}],
+            type("Scope", (), {"allowed_hosts": ("example.test",),
+                                "allowed_protocols": ("http",),
+                                "allowed_ports": (80,)})(),
+        )
+
+        self.assertEqual(context["task_id"], 7)
+        self.assertEqual(context["task_assets"][0]["source"], "worker")
+        self.assertEqual(context["scope"]["allowed_hosts"], ["example.test"])
+        self.assertEqual(context["prior_fact_ids"], [3])
+
+    def test_failure_is_not_absence_and_success_requires_observation(self):
+        self.assertEqual(classify_tool_outcome("filter_failed", status_code=200),
+                         ("response_error", "partial"))
+        self.assertEqual(classify_tool_outcome("denied"),
+                         ("policy_blocked", "not_observed"))
+        self.assertEqual(classify_tool_outcome("transport_failed"),
+                         ("execution_error", "unknown"))
+        self.assertEqual(classify_tool_outcome("filtered"), ("success", "observed"))
+
+        summary = capability_summary([
+            {"outcome": "response_error", "observation_status": "partial"},
+            {"outcome": "success", "observation_status": "observed",
+             "evidence_sha256": "a" * 64, "methodology_id": "http_surface_observation"},
+        ], {"calls_total": 1, "total_tokens": 12, "cost_usd": None, "cost_complete": False})
+        self.assertEqual(summary["baseline_commit"], "9451fd0")
+        self.assertFalse(summary["baseline_measured"])
+        self.assertEqual(summary["current_worker"]["evidence_linked"], 1)
+        self.assertEqual(summary["current_worker"]["observation_status"]["partial"], 1)
+        self.assertFalse(summary["coverage"]["unperformed_known"])
+        self.assertEqual(summary["coverage"]["unperformed"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()

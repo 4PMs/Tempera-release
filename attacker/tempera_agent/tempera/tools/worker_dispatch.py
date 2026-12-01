@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from tempera.agent.action_boundary import ActionBoundary, ActionOutcome, HttpAction
+from tempera.agent.methodology import classify_tool_outcome, methodology_for_tool
 from tempera.db.tasks import TaskStore
 from tempera.evidence.store import EvidenceStore
 from tempera.tools.diagnostic_artifact import DiagnosticArtifactReader, DiagnosticArtifactStore
@@ -23,6 +24,12 @@ class WorkerToolResult:
     status_code: int | None = None
     detail: str | None = None
     artifact: dict[str, Any] | None = None
+    methodology_id: str | None = None
+    methodology_version: str | None = None
+    source: str = "action_boundary"
+    outcome: str = "observation_unavailable"
+    observation_status: str = "unknown"
+    action_id: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -32,6 +39,12 @@ class WorkerToolResult:
             "status_code": self.status_code,
             "detail": self.detail,
             "artifact": self.artifact,
+            "methodology_id": self.methodology_id,
+            "methodology_version": self.methodology_version,
+            "source": self.source,
+            "outcome": self.outcome,
+            "observation_status": self.observation_status,
+            "action_id": self.action_id,
         }
 
 
@@ -59,6 +72,9 @@ class WorkerToolDispatcher:
             raise WorkerToolDispatchError("등록되지 않은 Worker 도구입니다")
         if not capability.allowed_by_default:
             raise WorkerToolDispatchError("기본 허용되지 않은 Worker 도구입니다")
+        methodology = methodology_for_tool(tool_name)
+        methodology_id = methodology.id if methodology is not None else None
+        methodology_version = methodology.version if methodology is not None else None
         if not isinstance(intent, dict):
             raise WorkerToolDispatchError("Worker intent 정보가 올바르지 않습니다")
         try:
@@ -70,7 +86,12 @@ class WorkerToolDispatcher:
         if not self.store.worker_still_active(
                 self.task_id, intent_id, owner,
                 expected_pause_generation=pause_generation):
-            return WorkerToolResult(tool=tool_name, status="stopped")
+            outcome, observation_status = classify_tool_outcome("stopped")
+            return WorkerToolResult(
+                tool=tool_name, status="stopped", methodology_id=methodology_id,
+                methodology_version=methodology_version, source="worker_lifecycle",
+                outcome=outcome, observation_status=observation_status,
+            )
         if tool_name == "diagnostic_read_artifact":
             if self.artifact_reader is None:
                 raise WorkerToolDispatchError("진단 아티팩트 읽기가 연결되지 않았습니다")
@@ -81,7 +102,12 @@ class WorkerToolDispatcher:
             if not self.store.worker_still_active(
                     self.task_id, intent_id, owner,
                     expected_pause_generation=pause_generation):
-                return WorkerToolResult(tool=tool_name, status="stopped")
+                outcome, observation_status = classify_tool_outcome("stopped")
+                return WorkerToolResult(
+                    tool=tool_name, status="stopped", methodology_id=methodology_id,
+                    methodology_version=methodology_version, source="worker_lifecycle",
+                    outcome=outcome, observation_status=observation_status,
+                )
             digest = self.evidence.put_response(
                 ActionOutcome("filtered", "allow", body=page.content),
             )
@@ -99,6 +125,11 @@ class WorkerToolDispatcher:
                     "content_truncated": page.content_truncated,
                     "untrusted_target_data": page.untrusted_target_data,
                 },
+                methodology_id=methodology_id,
+                methodology_version=methodology_version,
+                source="diagnostic_artifact",
+                outcome="success",
+                observation_status="observed",
             )
         if tool_name not in {"scoped_http_get", "http_request"}:
             raise WorkerToolDispatchError("현재 Worker는 진단 HTTP와 아티팩트 읽기 도구만 실행할 수 있습니다")
@@ -112,16 +143,31 @@ class WorkerToolDispatcher:
             expected_pause_generation=pause_generation,
         )
         if outcome.status != "filtered":
+            failure_kind, observation_status = classify_tool_outcome(
+                outcome.status, status_code=outcome.status_code,
+            )
             return WorkerToolResult(
                 tool=tool_name,
                 status=outcome.status,
                 status_code=outcome.status_code,
+                methodology_id=methodology_id,
+                methodology_version=methodology_version,
+                source="action_boundary",
+                outcome=failure_kind,
+                observation_status=observation_status,
+                action_id=outcome.action_id,
                 detail="응답이 evidence로 저장되지 않았습니다",
             )
         if not self.store.worker_still_active(
                 self.task_id, intent_id, owner,
                 expected_pause_generation=pause_generation):
-            return WorkerToolResult(tool=tool_name, status="stopped")
+            outcome_kind, observation_status = classify_tool_outcome("stopped")
+            return WorkerToolResult(
+                tool=tool_name, status="stopped", methodology_id=methodology_id,
+                methodology_version=methodology_version, source="worker_lifecycle",
+                outcome=outcome_kind, observation_status=observation_status,
+                action_id=outcome.action_id,
+            )
         digest = self.evidence.put_response(outcome)
         artifact_ref = None
         if self.artifact_store is not None:
@@ -135,4 +181,10 @@ class WorkerToolDispatcher:
             status_code=outcome.status_code,
             detail=outcome.filter_error,
             artifact=artifact_ref,
+            methodology_id=methodology_id,
+            methodology_version=methodology_version,
+            source="action_boundary",
+            outcome="success",
+            observation_status="observed",
+            action_id=outcome.action_id,
         )

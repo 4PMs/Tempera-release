@@ -15,6 +15,7 @@ from hashlib import sha256
 from ipaddress import ip_address
 from math import isfinite
 from pathlib import Path
+from threading import Lock
 from urllib.parse import urlsplit
 from uuid import uuid4
 
@@ -32,6 +33,11 @@ from tempera.agent.config import (
     review_planner_response_enabled,
 )
 from tempera.agent.constraints import PlannerResponseReviewer, WorkerConstraintReviewer
+from tempera.agent.methodology import (
+    WorkerObservation,
+    build_worker_context,
+    capability_summary,
+)
 from tempera.agent.coordination import (
     TaskCoordinator,
     WorkerContext,
@@ -108,6 +114,10 @@ def _persist_run_artifacts(run_dir: Path, result: dict) -> list[dict[str, object
         worker_result["intent_counts"] = result["intent_counts"]
     if "verification_shadow" in result:
         worker_result["verification_shadow"] = result["verification_shadow"]
+    if "worker_observations" in result:
+        worker_result["worker_observations"] = result["worker_observations"]
+    if "capability" in result:
+        worker_result["capability"] = result["capability"]
     worker_path = run_dir / "worker-results.json"
     worker_path.write_text(
         json.dumps(worker_result, ensure_ascii=False, indent=2), encoding="utf-8",
@@ -415,48 +425,97 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             "error": None if verdict is not None else "shadow verifier failed",
         })
 
+    worker_observations: list[dict[str, object]] = []
+    worker_observation_lock = Lock()
+
+    def record_worker_observation(intent: dict, tool_result, context: dict,
+                                  *, outcome: str | None = None,
+                                  observation_status: str | None = None,
+                                  source: str | None = None,
+                                  detail: str | None = None) -> WorkerObservation:
+        with worker_observation_lock:
+            observation_id = f"obs-{run_dir.name}-{intent.get('id')}-{len(worker_observations) + 1}"
+            observation = WorkerObservation(
+                observation_id=observation_id,
+                task_id=task_id,
+                intent_id=intent.get("id"),
+                tool=getattr(tool_result, "tool", "worker_constraint"),
+                methodology_id=getattr(tool_result, "methodology_id", None),
+                methodology_version=getattr(tool_result, "methodology_version", None),
+                source=source or getattr(tool_result, "source", "worker"),
+                outcome=outcome or getattr(tool_result, "outcome", "unknown"),
+                observation_status=observation_status or getattr(
+                    tool_result, "observation_status", "unknown"
+                ),
+                evidence_sha256=getattr(tool_result, "evidence_sha256", None),
+                status_code=getattr(tool_result, "status_code", None),
+                action_id=getattr(tool_result, "action_id", None),
+                detail=detail if detail is not None else getattr(tool_result, "detail", None),
+                context={
+                    "task_assets": context.get("task_assets", []),
+                    "scope": context.get("scope", {}),
+                    "prior_fact_ids": context.get("prior_fact_ids", []),
+                },
+            )
+            worker_observations.append(observation.to_dict())
+            return observation
+
     def work(state: dict, intent: dict,
              context: WorkerContext | None = None) -> WorkerResult:
         if context is not None and context.is_cancelled():
             return WorkerResult(state="stopped")
+        worker_context = build_worker_context(
+            {**state, "task_id": task_id}, intent, assets.task_assets(task_id), scope,
+        )
         if not constraint_reviewer.allows(state, intent):
+            record_worker_observation(
+                intent, object(), worker_context, outcome="policy_blocked",
+                observation_status="not_observed", source="worker_constraint",
+                detail="worker constraint review denied the intent",
+            )
             return WorkerResult(state="blocked")
+        selected_tool = "unclassified"
+        method = None
+        url = None
+        artifact_name = None
+        artifact_offset = None
         try:
             try:
                 method, url, purpose = parse_http_read_intent(intent["text"])
+                selected_tool = "scoped_http_get"
             except ValueError:
-                name, offset = parse_artifact_read_intent(intent["text"])
+                artifact_name, artifact_offset = parse_artifact_read_intent(intent["text"])
+                selected_tool = "diagnostic_read_artifact"
                 tool_result = dispatcher.dispatch(
-                    "diagnostic_read_artifact", intent, name=name, offset=offset,
+                    selected_tool, intent, name=artifact_name, offset=artifact_offset,
                 )
             else:
                 tool_result = dispatcher.dispatch(
-                    "scoped_http_get", intent, url=url, purpose=purpose, method=method,
+                    selected_tool, intent, url=url, purpose=purpose, method=method,
                 )
         except ValueError:
+            record_worker_observation(
+                intent, object(), worker_context, outcome="execution_error",
+                observation_status="unknown", source="worker_dispatch",
+                detail=f"{selected_tool} input or dispatch was rejected",
+            )
             return WorkerResult(state="blocked")
+        observation = record_worker_observation(intent, tool_result, worker_context)
         if context is not None and context.is_cancelled():
             return WorkerResult(state="stopped")
         if tool_result.status == "cancelled":
             return WorkerResult(state="stopped")
         if (tool_result.tool == "scoped_http_get" and
                 tool_result.status != "filtered"):
-            return WorkerResult(state="blocked", facts=(
-                f"Initial HTTP read could not be used: {tool_result.status}",
-            ))
+            return WorkerResult(state="blocked")
         if tool_result.tool == "diagnostic_read_artifact":
-            return WorkerResult(facts=(
-                f"Artifact {tool_result.artifact['name']} page "
-                f"offset={tool_result.artifact['offset']} "
-                f"sha256={tool_result.evidence_sha256}",
-            ))
-        body_kind = "raw bypass body" if tool_result.detail else "filtered body"
-        bypass = (f"; ROE-RS bypassed={tool_result.detail}"
-                  if tool_result.detail else "")
-        return WorkerResult(facts=(
-            f"{method} {url} returned HTTP {tool_result.status_code}; "
-            f"{body_kind} sha256={tool_result.evidence_sha256}{bypass}",
-        ))
+            if tool_result.status != "observed" or not tool_result.artifact:
+                return WorkerResult(state="blocked")
+            return WorkerResult(facts=(observation.fact_text(
+                artifact_name=tool_result.artifact["name"],
+                offset=tool_result.artifact["offset"],
+            ),))
+        return WorkerResult(facts=(observation.fact_text(url=url, method=method),))
 
     failure = None
     failure_code = None
@@ -520,6 +579,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         "facts": [fact["text"] for fact in state["facts"] if fact["state"] == "confirmed"],
         "findings": evidence.list_findings(task_id),
         "open_goals": [goal["text"] for goal in state["goals"] if goal["state"] == "open"],
+        "worker_observations": worker_observations,
     }
     if verification_mode == "shadow":
         verdict_counts = Counter(
@@ -562,6 +622,9 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                         prior_unavailable=earlier_unavailable),
             "calls": usage_calls,
         }
+    result["capability"] = capability_summary(
+        worker_observations, result.get("usage"),
+    )
     result["timing"] = run_clock.stop()
     if failure_code is not None:
         result["error_code"] = failure_code

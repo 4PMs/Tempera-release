@@ -55,7 +55,7 @@ class FilterFailure(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.root = Path(self._tmp.name)
 
-    def run_agent(self):
+    def run_agent(self, response_filter=None):
         from tempera.agent.runner import run_assessment
         from tempera_agent_cli.cli import _inspect_loaded
 
@@ -78,8 +78,25 @@ class FilterFailure(unittest.TestCase):
         config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
         summary = _inspect_loaded(config_path, config, check_roe_file=False)
         model = RecordingModel()
-        result = run_assessment(config_path, config, summary, model_provider=model)
+        result = run_assessment(config_path, config, summary, model_provider=model,
+                                response_filter=response_filter)
         return result, model
+
+    def test_successful_observation_is_recorded_with_methodology_and_evidence(self):
+        class HealthyFilter:
+            def filter(self, body, content_type, *, truncated, encoding=None):
+                return body
+
+        result, _model = self.run_agent(HealthyFilter())
+        successful = [item for item in result["worker_observations"]
+                      if item["outcome"] == "success"]
+        self.assertTrue(successful)
+        self.assertTrue(all(item["observation_status"] == "observed" for item in successful))
+        self.assertTrue(all(item["methodology_id"] == "http_surface_observation"
+                             for item in successful))
+        self.assertTrue(all(item["evidence_sha256"] for item in successful))
+        self.assertIn("http_surface_observation",
+                      result["capability"]["current_worker"]["methodologies"])
 
     def test_response_bodies_never_reach_the_model_or_disk(self):
         result, model = self.run_agent()
@@ -95,8 +112,15 @@ class FilterFailure(unittest.TestCase):
             if path.is_file() and path.name != "tasks.sqlite3":
                 self.assertNotIn(MARKER.encode(), path.read_bytes(), str(path))
         self.assertNotIn(MARKER, json.dumps(result, default=str))
-        # The only "fact" is the system's own notice that the read could not be used; it carries no body text.
-        self.assertTrue(all("filter_failed" in fact and MARKER not in fact for fact in result["facts"]), result["facts"])
+        observations = result["worker_observations"]
+        self.assertTrue(observations)
+        self.assertTrue(all(item["outcome"] == "response_error" for item in observations))
+        self.assertTrue(all(item["observation_status"] == "partial" for item in observations))
+        self.assertTrue(all(item["evidence_sha256"] is None for item in observations))
+        self.assertEqual(result["capability"]["baseline_commit"], "9451fd0")
+        self.assertFalse(result["capability"]["baseline_measured"])
+        # A failed read is structured execution state, never a confirmed fact.
+        self.assertFalse(any("filter_failed" in fact for fact in result["facts"]))
 
     def test_tokens_are_recorded_for_the_planner_and_the_dead_screener(self):
         result, model = self.run_agent()
