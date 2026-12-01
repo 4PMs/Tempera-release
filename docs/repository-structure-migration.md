@@ -30,6 +30,29 @@ Not done: `packages/tempera-recon` (the Console runs it from the `/input/agent` 
 per-app Dockerfiles (Console and Gateway Controller share one image/tar in the installer), `apps/gateway/storage`
 (no separate storage code exists). Removed: `apps/console/web` (unreferenced stray chunks). Moved: the defense replay contract to `packages/tempera-contracts` (`tempera_contracts.defense_replay`); `console.contracts.defense_replay` re-exports it.
 
+## Final structure decisions
+
+- **Dockerfile**: one `deployment/docker/Dockerfile`, one image and one installer tar shared by Console and Gateway Controller. The two
+  services stay separate Compose services with their own volumes and users; the Controller alone writes Gateway evidence and the Console
+  mounts it read-only. Not split per app.
+- **Recon**: `attacker/tempera_recon` is tracked source that the Console runs *from the `/input/agent` mount*
+  (`apps/console/backend/app.py` checks `/input/agent/tempera_recon/__main__.py` and puts `/input/agent` on `PYTHONPATH`). The same host folder also
+  holds run exports, so source and data share one mount by contract. It is not moved: moving it would change what a customer's existing
+  `attacker/` folder must contain. The Windows installer does not ship it, and the image does not contain it.
+- **Runtime data**: root `attacker/`, `gateway/`, `agent-runs/` and `input/` are run data (ignored by Git, bind-mounted read-only). Compose already
+  let each be overridden (`TEMPERA_AGENT_EXPORTS`, `TEMPERA_AGENT_RUNS`, `TEMPERA_GATEWAY_EXPORTS`). `TEMPERA_DATA_DIR` is now a single optional root
+  for all three; unset, the resolved paths are byte-for-byte what they were. Container paths are unchanged. **No data is moved, copied, backed up or
+  migrated**; changing where an existing install keeps its data would need detection, backup and recovery checks that were not built.
+- **`apps/console/web`**: 212 tracked chunk files removed in `5cafe3c`. Nothing serves, copies or lists them: the Console serves `apps/console/frontend`
+  (`frontend_static.py`), the Dockerfile copies `apps/console`, `index.html` and `frontend.sha256` name only `frontend/`, the installer takes the
+  built image tar, and there is no build script that writes there. They are recoverable from Git history.
+- **Contracts**: `apps/console/contracts/models.py` is Console-only and stays. The one contract Console and Gateway share
+  (`defense_replay`) already lives in `packages/tempera-contracts`; Gateway no longer imports anything from `console`.
+- **Not created**: `apps/gateway/storage` (no storage code exists), `packages/tempera-recon`, per-app Dockerfiles, any new service.
+- **`%SystemDrive%` folders**: an empty-looking folder named `%SystemDrive%` holding Windows cache files appears in the working directory of some
+  test run (seen at the repository root and under `apps/gateway/observer`). It is ignored by Git. Its creator was **not identified**: starting Python,
+  a subprocess and the gateway tests individually did not reproduce it.
+
 ## Current implementation map
 
 | Current path | Actual responsibility | Runtime evidence | Target location | Compatibility rule |
