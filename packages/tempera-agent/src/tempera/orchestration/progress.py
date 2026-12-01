@@ -1,7 +1,7 @@
 """Progress detection for a run: is the work still producing anything new?
 
-Counted as progress: a new confirmed fact, a newly covered coverage item, a newly stored filtered
-response, or a newly met goal. Repeating an action, retrying under the same conditions, or finishing
+Counted as progress: a valid observation of an action not seen before, a newly covered coverage item, a new
+stored response body, or a newly met goal. Repeating an action, retrying under the same conditions, or finishing
 an intent that observed nothing new is not. After `stall_rounds` consecutive Worker results without
 progress the tracker asks for one limited re-plan; if that also yields nothing for another
 `stall_rounds` results it reports a stall, and the run ends as partial or stalled instead of spending
@@ -18,12 +18,15 @@ MAX_REPLANS_PER_STALL = 1
 
 
 def progress_marks(state: dict) -> dict[str, int]:
+    """Counters that only move when something genuinely new was learned."""
     return {
-        "facts": sum(1 for fact in state.get("facts", ()) if fact.get("state") == "confirmed"),
+        # a valid observation of an action not observed before (repeating an action adds nothing)
+        "observations": len({signature for intent in state.get("intents", ()) if intent.get("state") == "done"
+                             for signature in (action_signature(intent.get("text")),) if signature}),
         "covered": sum(1 for objective in state.get("objectives", ())
                        for item in objective.get("coverage", ()) if item.get("state") == "covered"),
-        "evidence": sum(1 for action in state.get("actions", ())
-                        if action.get("status") in {"filtered", "filter_bypassed"}),
+        # distinct stored response bodies, not number of requests
+        "evidence": int(state.get("evidence_count", 0)),
         "goals_met": sum(1 for goal in state.get("goals", ()) if goal.get("state") == "met"),
     }
 

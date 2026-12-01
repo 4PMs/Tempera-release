@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 # Explicit, reviewable weights. `value = raw * weight`; a negative weight is a penalty.
 DEFAULT_WEIGHTS: dict[str, float] = {
@@ -62,7 +62,9 @@ def action_signature(text: str | None) -> str | None:
         return None
     if payload.get("kind") == "http_get" and isinstance(payload.get("url"), str):
         parts = urlsplit(payload["url"])
-        url = urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path or "/", parts.query, ""))
+        # Query parameter values are dropped: a value variant of the same read is the same action family.
+        names = urlencode([(name, "") for name in sorted({n for n, _ in parse_qsl(parts.query, keep_blank_values=True)})])
+        url = urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path or "/", names, ""))
         return f"{payload.get('method', 'GET')} {url}"
     if payload.get("kind") == "artifact_read" and isinstance(payload.get("name"), str):
         return f"ARTIFACT {payload['name']}:{payload.get('offset', 0)}"

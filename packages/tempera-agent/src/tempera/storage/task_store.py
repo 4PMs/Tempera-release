@@ -1443,6 +1443,7 @@ class TaskStore:
                         (intent['id'],))]
             result['objectives'] = ledger.objective_rows(db, exp)
             result['resource_leases'] = ledger.lease_rows(db, task_id)
+            result['evidence_count'] = db.execute('SELECT COUNT(*) FROM evidence_objects').fetchone()[0]
             result['scheduling'] = [{**dict(row), 'detail': json.loads(row['detail'])} for row in db.execute(
                 'SELECT id,node_id,owner,score,detail,decided_at FROM scheduling_decisions '
                 'WHERE task_id=? ORDER BY id DESC LIMIT 50', (task_id,))][::-1]

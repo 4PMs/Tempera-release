@@ -1,0 +1,237 @@
+"""Strategy, Pentest and Verification roles plus the adaptive orchestrator, through the real runner.
+
+The model is scripted (these tests prove the wiring, not model quality) and the target is a local throw-away
+server. Nothing here says anything about how a real model behaves.
+"""
+import json
+import unittest
+from datetime import datetime
+from types import SimpleNamespace
+
+from tests.test_planner_intent_contracts import PlannerContracts, Scripted, contracts, get
+
+
+class _Quiet(PlannerContracts):
+    for _name in [n for n in dir(PlannerContracts) if n.startswith("test_")]:
+        locals()[_name] = None
+    del _name
+
+
+class Recording(Scripted):
+    """Scripted planner that also answers the Verification Agent's prompt and keeps what the planner was shown."""
+
+    def __init__(self, turns, verdict=None):
+        super().__init__(turns)
+        self.prompts, self.verdict, self.verification_calls = [], verdict, 0
+
+    def generate(self, system_prompt, user_prompt, max_tokens=None, tools=None, **kw):
+        if "independent verification agent" in system_prompt:
+            self.verification_calls += 1
+            body = json.dumps(self.verdict or {"verdict": "satisfied", "reason": "page was fetched", "missing": []})
+            return SimpleNamespace(provider="scripted", model=self.model, content=body, tool_calls=(),
+                                   finish_reason="stop", raw_response=None,
+                                   usage={"prompt_tokens": 7, "completion_tokens": 3})
+        if any(t.get("function", {}).get("name") == "scoped_http_get" for t in (tools or ())):
+            self.prompts.append(json.loads(user_prompt))
+        return super().generate(system_prompt, user_prompt, max_tokens=max_tokens, tools=tools, **kw)
+
+
+GOAL = {"description": "Map the public pages.", "goals": ["public pages mapped"],
+        "objectives": [{"coverage": ["metrics", "probe"]}]}
+
+
+class ThreeAgents(_Quiet):
+    # ---- roles ---------------------------------------------------------------------------------------------------
+    def test_each_role_runs_and_is_reported_separately(self):
+        result, provider = self._objective_run(("metrics", "probe"))
+        self.assertEqual(result["agent_roles"]["pentest"], "PentestAgent")
+        judged = [j for j in result["completion_judgements"] if j.get("intent_ref") in {"metrics", "probe"}]
+        self.assertEqual(len(judged), 2)
+        self.assertTrue(all(j["agent"] == "verification" for j in result["completion_judgements"]))
+        self.assertTrue(all(j["verdict"] == "verified" and j["evidence_refs"] for j in judged))
+        self.assertIn("verification read stored observations only; it did not contact the target",
+                      judged[0]["verification_limits"])
+        self.assertEqual(provider.verification_calls, 0)             # deterministic conditions: no model call
+        self.assertIn("strategy", result["usage"]["by_role"])
+        self.assertNotIn("verification", result["usage"]["by_role"])
+
+    def test_verification_agent_holds_no_way_to_reach_the_target(self):
+        from tempera.agents.verification import VerificationAgent
+        names = set(vars(VerificationAgent(provider=None)))
+        self.assertFalse({"dispatcher", "boundary", "transport", "scope", "store"} & names)
+
+    def _objective_run(self, covered, *, runtime=None, goal=None, verdict=None, conditions=None):
+        def turns(base):
+            task_objective = "obj-1-1"
+            return [[get(base, "/" + ("metrics" if item == "metrics" else "fixtures/probe"),
+                         intent_id=item, objective_id=task_objective, covers=[item],
+                         **({"completion_conditions": conditions} if conditions else {}))
+                     for item in covered]]
+        provider = {}
+
+        def make(base):
+            provider["p"] = Recording(turns(base), verdict)
+            return provider["p"]
+        result = self.scenario(None, runtime=runtime, extra={"goal": goal or GOAL}, model=make)
+        self.assertNotIn("crash", result, result.get("crash"))
+        return result, provider["p"]
+
+    # ---- objective ledger ----------------------------------------------------------------------------------------
+    def test_objective_is_met_only_when_every_required_item_is_covered_with_verified_evidence(self):
+        result, _ = self._objective_run(("metrics", "probe"))
+        objective = result["objectives"][0]
+        self.assertEqual((objective["status"], objective["gaps"]), ("met", []))
+        self.assertTrue(objective["evidence_refs"])
+        self.assertTrue(all(item["evidence_refs"] and item["intent_id"] for item in objective["coverage"]))
+        self.assertTrue(result["goal_met"])
+        self.assertEqual(result["termination_reason"], "goal_completed")
+
+    def test_finishing_one_intent_does_not_meet_the_objective(self):
+        result, _ = self._objective_run(("metrics",))
+        objective = result["objectives"][0]
+        self.assertEqual((objective["status"], objective["gaps"]), ("partially_covered", ["probe"]))
+        self.assertFalse(result["goal_met"])
+        self.assertEqual(result["open_goals"], ["public pages mapped"])
+
+    def test_strategy_context_shows_the_coverage_gap_it_still_has_to_close(self):
+        result, provider = self._objective_run(("metrics",))
+        later = [p for p in provider.prompts if p.get("objectives") and p["objectives"][0]["coverage_gaps"] == ["probe"]]
+        self.assertTrue(later, "the re-plan after the first intent should list `probe` as a gap")
+
+    # ---- scheduling ----------------------------------------------------------------------------------------------
+    def test_assignment_is_chosen_by_code_and_the_reason_is_recorded(self):
+        def make(base):
+            return Recording([[
+                get(base, "/fixtures/probe", intent_id="plain"),
+                get(base, "/metrics", intent_id="gap", objective_id="obj-1-1", covers=["metrics", "probe"]),
+            ]])
+        result = self.scenario(None, runtime={"worker_count": 1}, extra={"goal": GOAL}, model=make)
+        order = [d["detail"] for d in result["scheduling"]]
+        ids = [d["intent_id"] for d in order]
+        self.assertEqual(ids[1], "gap")                              # planned second, assigned first
+        self.assertNotIn("plain", ids)                               # the objective was met before it was needed
+        chosen = order[ids.index("gap")]
+        self.assertIn("coverage_gain=2", chosen["score"]["rationale"])
+        self.assertEqual(len(chosen["considered"]), 2)
+
+    def test_intents_sharing_a_resource_never_overlap_in_time(self):
+        def make(base):
+            return Recording([[
+                get(base, "/metrics", intent_id="a", resource_constraints=["session:admin"]),
+                get(base, "/fixtures/probe", intent_id="b", resource_constraints=["session:admin"]),
+            ]])
+        result = self.scenario(None, runtime={"worker_count": 2}, extra={"goal": GOAL}, model=make)
+        spans = [s for s in result["worker_spans"] if s["intent_id"] in {"a", "b"}]
+        self.assertEqual(len(spans), 2)
+        a, b = sorted(spans, key=lambda s: s["started_at"])
+        self.assertLessEqual(datetime.fromisoformat(a["ended_at"]), datetime.fromisoformat(b["started_at"]))
+        self.assertEqual(result["resource_leases"], [])
+
+    # ---- identifiers ---------------------------------------------------------------------------------------------
+    def test_identifiers_resolve_by_reference_across_the_run(self):
+        result, _ = self._objective_run(("metrics", "probe"))
+        by_intent = {o["intent_ref"]: o for o in result["worker_observations"]}
+        observation = by_intent["metrics"]
+        self.assertEqual(observation["objective_id"], "obj-1-1")
+        self.assertEqual(observation["attempt_id"], "metrics#a1")
+        self.assertTrue(observation["worker_id"].startswith("worker-1"))
+        self.assertTrue(observation["run_id"])
+        self.assertTrue(observation["action_id"])
+        self.assertEqual(len(observation["evidence_sha256"]), 64)
+        judgement = next(j for j in result["completion_judgements"] if j["intent_ref"] == "metrics")
+        self.assertEqual(judgement["objective_id"], "obj-1-1")
+        self.assertIn(observation["evidence_sha256"], judgement["evidence_refs"])
+        objective = result["objectives"][0]
+        self.assertIn(observation["evidence_sha256"], objective["evidence_refs"])
+        self.assertTrue({"metrics", "probe"} <= set(objective["intents"]))
+
+    # ---- verification feedback -----------------------------------------------------------------------------------
+    def test_a_refusal_reaches_the_strategy_agent_with_what_is_missing(self):
+        def make(base):
+            return Recording([
+                [get(base, "/metrics", intent_id="m", objective_id="obj-1-1", covers=["metrics"],
+                     completion_conditions=["status_code:404"])],
+                [get(base, "/fixtures/probe", intent_id="p", objective_id="obj-1-1", covers=["probe"])],
+            ])
+        holder = {}
+
+        def model(base):
+            holder["p"] = make(base)
+            return holder["p"]
+        result = self.scenario(None, extra={"goal": GOAL}, model=model)
+        feedback = [p["verification_feedback"] for p in holder["p"].prompts if p.get("verification_feedback")]
+        self.assertTrue(feedback, "Strategy was never told why the intent was refused")
+        self.assertEqual(feedback[0][0]["verdict"], "refused")
+        self.assertIn("completion_condition:status_code:404", feedback[0][0]["missing_evidence"])
+        self.assertTrue(feedback[0][0]["verification_limits"])
+        rows, _ = contracts(self.root)
+        self.assertTrue({"m", "p"} <= {r["intent_id"] for r in rows})
+        m = next(i for i in result["intents"] if i.get("intent_id") == "m")
+        self.assertEqual(m["state"], "blocked")
+        self.assertEqual(result["objectives"][0]["gaps"], ["metrics"])   # a refused intent covers nothing
+
+    def test_free_text_condition_uses_a_model_only_when_semantic_checking_is_on(self):
+        text = ["the page lists service metrics"]
+        result, provider = self._objective_run(("metrics",), conditions=text)
+        self.assertEqual(provider.verification_calls, 0)
+        result, provider = self._objective_run(
+            ("metrics",), conditions=text, goal=GOAL,
+            verdict={"verdict": "satisfied", "reason": "metrics text present", "missing": []})
+        self.assertEqual(provider.verification_calls, 0)             # still off: not enabled in config
+
+    def test_semantic_verification_is_metered_in_the_shared_run_budget(self):
+        text = ["the page lists service metrics"]
+        result = self.scenario(
+            None, extra={"goal": GOAL, "verification": {"mode": "legacy", "intent_semantic": True}},
+            model=lambda base: Recording([[get(base, "/metrics", intent_id="m", objective_id="obj-1-1",
+                                               covers=["metrics"], completion_conditions=text)]],
+                                         {"verdict": "satisfied", "reason": "metrics text present", "missing": []}))
+        self.assertNotIn("crash", result, result.get("crash"))
+        by_role = result["usage"]["by_role"]
+        self.assertEqual(by_role["verification"]["calls"], 1)
+        self.assertEqual(result["objectives"][0]["gaps"], ["probe"])
+        judged = next(j for j in result["completion_judgements"] if j["intent_ref"] == "m")
+        self.assertEqual(judged["semantic"]["verdict"], "satisfied")
+        self.assertTrue(judged["complete"])
+
+    def test_uncertain_semantic_verdict_is_not_a_pass_and_asks_for_a_replan(self):
+        text = ["the page lists service metrics"]
+        result = self.scenario(
+            None, extra={"goal": GOAL, "verification": {"mode": "legacy", "intent_semantic": True}},
+            model=lambda base: Recording([[get(base, "/metrics", intent_id="m", objective_id="obj-1-1",
+                                               covers=["metrics"], completion_conditions=text)]],
+                                         {"verdict": "uncertain", "reason": "cannot tell", "missing": ["metrics list"]}))
+        judged = next(j for j in result["completion_judgements"] if j["intent_ref"] == "m")
+        self.assertEqual((judged["verdict"], judged["complete"]), ("uncertain", False))
+        self.assertEqual(judged["request_more"][0]["kind"], "replan")
+        self.assertEqual(result["objectives"][0]["gaps"], ["metrics", "probe"])
+
+    # ---- progress ------------------------------------------------------------------------------------------------
+    def test_repeating_work_is_detected_replanned_once_then_ends_as_partial(self):
+        def turns(base):
+            return [[get(base, "/metrics", intent_id="first", objective_id="obj-1-1", covers=["metrics"])]] + [
+                [get(base, f"/metrics?n={n}", intent_id=f"again-{n}")] for n in range(1, 13)]
+        holder = {}
+
+        def model(base):
+            holder["p"] = Recording(turns(base))
+            return holder["p"]
+        result = self.scenario(None, runtime={"stall_rounds": 2, "max_steps": 200}, extra={"goal": GOAL}, model=model)
+        events = [e["event"] for e in result["progress"]["events"]]
+        self.assertEqual(events, ["replan_requested", "stalled"])
+        self.assertEqual(result["status"], "stalled")
+        self.assertEqual(result["termination_reason"], "partial_complete")
+        self.assertTrue(any(p.get("stall") for p in holder["p"].prompts))          # the limited re-plan was told why
+        self.assertLess(holder["p"].n, 12)                                           # and the run stopped spending calls
+        self.assertEqual(result["objectives"][0]["gaps"], ["probe"])
+
+    def test_the_step_ceiling_is_an_explicit_validated_safety_setting(self):
+        result = self.scenario(None, runtime={"safety_step_ceiling": 0}, extra={"goal": GOAL},
+                               model=lambda base: Recording([]))
+        self.assertIn("safety_step_ceiling", result.get("crash", ""))
+        result, _ = self._objective_run(("metrics", "probe"), runtime={"safety_step_ceiling": 500})
+        self.assertEqual(result["termination_reason"], "goal_completed")   # a fixed step count never ends a run normally
+
+
+if __name__ == "__main__":
+    unittest.main()
