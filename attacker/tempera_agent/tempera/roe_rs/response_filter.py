@@ -17,7 +17,7 @@ from tempera.roe_rs.json.json_filter import filter_json_body, filter_parsed_json
 from tempera.roe_rs.json.json_mask import MaskError, UncertainDecision
 from tempera.roe_rs.json.json_parse import ResponseParseError
 from tempera.roe_rs.json.json_units import UnitizationError
-from tempera.roe_rs.local_mask import mask_body_locally, restore_masked_assignments
+from tempera.roe_rs.local_mask import is_masked_assignment, mask_body_locally
 from tempera.roe_rs.text.text_mask import TextMaskError, reconstruct_text
 from tempera.roe_rs.text.text_units import TextUnitError, prepare_text
 
@@ -148,9 +148,30 @@ class RoeRsResponseFilter:
             raise ResponseFilterError(_classify_filter_error(exc)) from None
 
     def filter_text(self, text: str, *, source: str) -> str:
-        """Judge complete lines; never split a sensitive value across units."""
+        """Judge complete lines; never split a sensitive value across units.
+
+        With ``preserve_masked_keys`` the lines that are only ``KEY=[REDACTED:...]`` (their values already removed locally) are not
+        sent to the screener and stay as they are, in place; the stretches between them are screened as usual. An operator turns
+        this on to keep the evidence that a secret-named key was exposed without keeping what it held.
+        """
         if not text:
             return ""
+        if not self.preserve_masked_keys:
+            return self._screen_text(text, source=source)
+        segments: list[tuple[bool, list[str]]] = []
+        for line in text.split(chr(10)):
+            kept = is_masked_assignment(line)
+            if segments and segments[-1][0] == kept:
+                segments[-1][1].append(line)
+            else:
+                segments.append((kept, [line]))
+        parts = []
+        for kept, lines in segments:
+            block = chr(10).join(lines)
+            parts.append(block if kept or not block.strip() else self._screen_text(block, source=source))
+        return chr(10).join(parts)
+
+    def _screen_text(self, text: str, *, source: str) -> str:
         try:
             prepared = prepare_text(
                 text,
@@ -161,8 +182,7 @@ class RoeRsResponseFilter:
             masked_body = filter_parsed_json(
                 prepared.parsed, self.roe_text, self.model_client
             )
-            screened = reconstruct_text(masked_body, line_count=prepared.line_count)
-            return restore_masked_assignments(text, screened) if self.preserve_masked_keys else screened
+            return reconstruct_text(masked_body, line_count=prepared.line_count)
         except Exception as exc:  # noqa: BLE001 - fail closed on any model or masking failure.
             raise ResponseFilterError(_classify_filter_error(exc)) from None
 

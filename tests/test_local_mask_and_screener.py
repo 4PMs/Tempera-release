@@ -75,32 +75,45 @@ class Masking(unittest.TestCase):
 
 
 class PreservedKeys(unittest.TestCase):
-    """roe_rs.preserve_masked_keys: key names survive only where the value was already removed locally."""
+    """roe_rs.preserve_masked_keys: lines that are only KEY=[REDACTED:...] stay, in place, and are never sent to the screener."""
 
-    INPUT = "APP_ENV=production" + chr(10) + "DB_PASSWORD=[REDACTED:secret]" + chr(10) + "note: ann [REDACTED:email]"
-    SCREENED = "APP_ENV=production" + chr(10) + "[REDACTED]" + chr(10) + "[REDACTED]"
+    def lines(self, *items):
+        return chr(10).join(items)
 
-    def test_only_fully_masked_assignment_lines_are_restored(self):
-        from tempera.roe_rs.local_mask import restore_masked_assignments
-        restored = restore_masked_assignments(self.INPUT, self.SCREENED)
-        self.assertEqual(restored.split(chr(10)), ["APP_ENV=production", "DB_PASSWORD=[REDACTED:secret]", "[REDACTED]"])
+    def test_the_predicate_only_accepts_a_key_and_a_typed_placeholder(self):
+        from tempera.roe_rs.local_mask import is_masked_assignment
+        for line in ("DB_PASSWORD=[REDACTED:secret]", "export API_TOKEN=[REDACTED:secret]", "token: [REDACTED:secret]"):
+            self.assertTrue(is_masked_assignment(line), line)
+        for line in ("DB_PASSWORD=hunter2", "note: ann [REDACTED:email]", "[REDACTED]", "APP_ENV=production",
+                     "KEY=[REDACTED:secret] and more", ""):
+            self.assertFalse(is_masked_assignment(line), line)
 
-    def test_a_line_the_screener_kept_is_left_alone(self):
-        from tempera.roe_rs.local_mask import restore_masked_assignments
-        kept = "APP_ENV=production" + chr(10) + "DB_PASSWORD=[REDACTED:secret]" + chr(10) + "[REDACTED]"
-        self.assertEqual(restore_masked_assignments(self.INPUT, kept), kept)
+    def test_a_text_of_only_masked_assignments_never_reaches_the_screener_and_keeps_its_keys(self):
+        masked = mask_text(self.lines("DB_PASSWORD=hunter2", "SECRET_KEY=abc123", "API_TOKEN=t-9"))
+        screener = FakeScreener()
+        result = RoeRsResponseFilter(ROE, screener, preserve_masked_keys=True).filter_text(masked, source="http_body")
+        self.assertEqual(screener.sent, [])
+        self.assertEqual(result, masked)
+        for value in ("hunter2", "abc123", "t-9"):
+            self.assertNotIn(value, result)
+        self.assertTrue(dotenv_file(result))
 
-    def test_nothing_is_restored_when_the_lines_no_longer_line_up(self):
-        from tempera.roe_rs.local_mask import restore_masked_assignments
-        shorter = "APP_ENV=production" + chr(10) + "[REDACTED]"
-        self.assertEqual(restore_masked_assignments(self.INPUT, shorter), shorter)
+    def test_the_screener_only_sees_the_other_lines_and_a_refusal_still_fails_closed(self):
+        masked = mask_text(self.lines("APP_ENV=production", "DB_PASSWORD=hunter2", "SECRET_KEY=abc123", "DB_HOST=10.0.0.12"))
+        screener = FakeScreener()
+        with self.assertRaises(ResponseFilterError):
+            RoeRsResponseFilter(ROE, screener, preserve_masked_keys=True).filter_text(masked, source="http_body")
+        self.assertTrue(screener.sent)
+        for sent in screener.sent:
+            self.assertNotIn("DB_PASSWORD", sent)   # kept lines are not sent
+            self.assertNotIn("hunter2", sent)
 
-    def test_a_secret_value_can_never_come_back_through_restoration(self):
-        from tempera.roe_rs.local_mask import mask_text, restore_masked_assignments
-        masked = mask_text(DOTENV)
-        screened = chr(10).join("[REDACTED]" for _ in masked.split(chr(10)))
-        for secret in SECRETS:
-            self.assertNotIn(secret, restore_masked_assignments(masked, screened))
+    def test_without_the_setting_every_line_goes_to_the_screener(self):
+        masked = mask_text(self.lines("APP_ENV=production", "DB_PASSWORD=hunter2"))
+        screener = FakeScreener()
+        with self.assertRaises(ResponseFilterError):
+            RoeRsResponseFilter(ROE, screener).filter_text(masked, source="http_body")
+        self.assertIn("DB_PASSWORD", " ".join(screener.sent))
 
     def test_the_setting_is_off_by_default_and_must_be_a_boolean(self):
         base = {"enabled": True, "roe_path": "roe.txt", "base_url": "http://127.0.0.1:11434"}
@@ -108,12 +121,6 @@ class PreservedKeys(unittest.TestCase):
         self.assertTrue(parse_filter_settings({**base, "preserve_masked_keys": True}).preserve_masked_keys)
         with self.assertRaises(ValueError):
             parse_filter_settings({**base, "preserve_masked_keys": "yes"})
-
-    def test_the_filter_does_not_restore_unless_asked(self):
-        for flag, expected in ((False, False), (True, True)):
-            with self.subTest(flag):
-                response_filter = RoeRsResponseFilter(ROE, FakeScreener(), preserve_masked_keys=flag)
-                self.assertIs(response_filter.preserve_masked_keys, expected)
 
 
 class FakeScreener:

@@ -80,15 +80,6 @@ def mask_body_locally(body: bytes, encoding: str | None = None) -> bytes:
 _MASKED_ASSIGNMENT = re.compile("^[ ]*(export[ ]+)?[A-Za-z0-9_.-]+[ ]*[=:][ ]*" + re.escape("[REDACTED:") + "[a-z_]+" + re.escape("]") + "$")
 
 
-def restore_masked_assignments(masked_input: str, screened_output: str) -> str:
-    """Put back, line for line, the ``KEY=[REDACTED:...]`` lines that the screener replaced wholesale.
-
-    Only for an operator who decided key names may be kept (``roe_rs.preserve_masked_keys``). Only lines whose values mask_text had
-    already removed are restored, so no sensitive value can come back. If the screener changed the number of lines nothing is
-    restored: the alignment cannot be trusted.
-    """
-    before, after = masked_input.split(chr(10)), screened_output.split(chr(10))
-    if len(before) != len(after):
-        return screened_output
-    return chr(10).join(original if _MASKED_ASSIGNMENT.match(original) and screened.strip().startswith("[REDACTED") else screened
-                     for original, screened in zip(before, after))
+def is_masked_assignment(line: str) -> bool:
+    """True for a line that is only a key and a typed placeholder, i.e. a line mask_text already emptied of its value."""
+    return _MASKED_ASSIGNMENT.match(line) is not None
