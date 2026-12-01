@@ -33,8 +33,20 @@ _PEM_BEGIN = re.compile("-----BEGIN [A-Z ]*PRIVATE KEY-----")
 _PEM_END = re.compile("-----END [A-Z ]*PRIVATE KEY-----")
 
 
+# Only a value that is exactly a typed placeholder counts as already masked. A value that merely starts like one ("[REDACTED:secret]
+# password=x") still carries whatever follows it.
+_PLACEHOLDER = re.compile(re.escape("[REDACTED:") + "[a-z_]+" + re.escape("]"))
+# key=value / key: value anywhere in a line (after a space, a "?" or "&", inside a label set, ...): the value is one token or a quoted string.
+_INLINE = re.compile("(?P<head>(?<![A-Za-z0-9_.-])" + _KEY + "[ ]*[=:][ ]*)(?P<value>" + '"[^"]*"' + "|" + "'[^']*'" + "|[^ ,;&" + '"' + "'<>})]+)",
+                     re.IGNORECASE)
+
+
 def _already_masked(value: str) -> bool:
-    return value.strip().strip('"').startswith("[REDACTED")
+    return _PLACEHOLDER.fullmatch(value.strip().strip('"').strip("'")) is not None
+
+
+def _mask_inline(match: "re.Match[str]") -> str:
+    return match.group(0) if _already_masked(match.group("value")) else match.group("head") + SECRET
 
 
 def mask_line(line: str) -> str:
@@ -43,7 +55,9 @@ def mask_line(line: str) -> str:
         line = match.group("head") + SECRET
     line = _JSON_PAIR.sub(lambda m: m.group("head") + ('"' + SECRET + '"' if not _already_masked(m.group("value")) else m.group("value")),
                           line)
+    # Bearer/Basic first: the generic pair rule would otherwise swallow the scheme word and leave the token behind.
     line = _BEARER.sub(lambda m: m.group("scheme") + " " + SECRET, line)
+    line = _INLINE.sub(_mask_inline, line)
     line = _JWT.sub("[REDACTED:token]", line)
     line = _AWS_KEY_ID.sub(SECRET, line)
     line = _URL_CREDENTIALS.sub(lambda m: m.group("scheme") + "[REDACTED:credentials]@", line)

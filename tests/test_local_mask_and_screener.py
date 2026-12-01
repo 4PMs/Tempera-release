@@ -123,6 +123,86 @@ class PreservedKeys(unittest.TestCase):
             parse_filter_settings({**base, "preserve_masked_keys": "yes"})
 
 
+class MaskingBypasses(unittest.TestCase):
+    """Shapes that used to get a secret past the local mask (found by attacking it); each is a regression."""
+
+    CASES = {
+        "a placeholder followed by a real secret": "KEY=[REDACTED:secret] password=hunter2",
+        "a value that only starts like a placeholder": "PASSWORD=[REDACTEDx]hunter2",
+        "a pair in the middle of a line": "user=ann password=hunter2 mode=fast",
+        "a secret in a query string": "GET /cb?token=hunter2&x=1",
+        "a JSON value that starts like a placeholder": '{"password":"[REDACTED:secret]hunter2"}',
+        "a colon pair in the middle of a line": "login ok; api_key: hunter2 trace=1",
+        "a quoted value": "client_secret='hunter2' next",
+        "a label in a metric line": 'auth_attempts_total{token="hunter2"} 3',
+        "a header-like pair after text": "retry later; Authorization: Bearer hunter2hunter2",
+    }
+
+    def test_no_known_bypass_lets_the_secret_through(self):
+        for name, text in self.CASES.items():
+            with self.subTest(name):
+                self.assertNotIn("hunter2", mask_text(text))
+
+    def test_a_secret_never_survives_masking_whatever_surrounds_it(self):
+        prefixes = ("", "x ", "[REDACTED:secret] ", "[REDACTED", "?", "&", "{", "a=1;", chr(9))
+        keys = ("password", "PASSWORD", "api_key", "db.token", "client-secret", "X_AUTH_TOKEN")
+        for prefix in prefixes:
+            for key in keys:
+                for separator in ("=", ": ", " = "):
+                    text = f"{prefix}{key}{separator}hunter2"
+                    with self.subTest(text):
+                        self.assertNotIn("hunter2", mask_text(text))
+
+    def test_masking_stays_idempotent_and_leaves_ordinary_text_alone(self):
+        for text in ("status: ok", "http_requests_total{route=\"/x\"} 18211", "user=ann mode=fast", "tokens are great",
+                     "# HELP up Up"):
+            with self.subTest(text):
+                self.assertEqual(mask_text(text), text)
+        for text in self.CASES.values():
+            once = mask_text(text)
+            self.assertEqual(mask_text(once), once)
+
+
+class MaskingBypasses(unittest.TestCase):
+    """Shapes that used to get a secret past the local mask (found by attacking it); each is a regression."""
+
+    CASES = {
+        "a placeholder followed by a real secret": "KEY=[REDACTED:secret] password=hunter2",
+        "a value that only starts like a placeholder": "PASSWORD=[REDACTEDx]hunter2",
+        "a pair in the middle of a line": "user=ann password=hunter2 mode=fast",
+        "a secret in a query string": "GET /cb?token=hunter2&x=1",
+        "a JSON value that starts like a placeholder": '{"password":"[REDACTED:secret]hunter2"}',
+        "a colon pair in the middle of a line": "login ok; api_key: hunter2 trace=1",
+        "a quoted value": "client_secret='hunter2' next",
+        "a label in a metric line": 'auth_attempts_total{token="hunter2"} 3',
+        "a header-like pair after text": "retry later; Authorization: Bearer hunter2hunter2",
+    }
+
+    def test_no_known_bypass_lets_the_secret_through(self):
+        for name, text in self.CASES.items():
+            with self.subTest(name):
+                self.assertNotIn("hunter2", mask_text(text))
+
+    def test_a_secret_never_survives_masking_whatever_surrounds_it(self):
+        prefixes = ("", "x ", "[REDACTED:secret] ", "[REDACTED", "?", "&", "{", "a=1;", chr(9))
+        keys = ("password", "PASSWORD", "api_key", "db.token", "client-secret", "X_AUTH_TOKEN")
+        for prefix in prefixes:
+            for key in keys:
+                for separator in ("=", ": ", " = "):
+                    text = f"{prefix}{key}{separator}hunter2"
+                    with self.subTest(text):
+                        self.assertNotIn("hunter2", mask_text(text))
+
+    def test_masking_stays_idempotent_and_leaves_ordinary_text_alone(self):
+        for text in ("status: ok", "http_requests_total{route=\"/x\"} 18211", "user=ann mode=fast", "tokens are great",
+                     "# HELP up Up"):
+            with self.subTest(text):
+                self.assertEqual(mask_text(text), text)
+        for text in self.CASES.values():
+            once = mask_text(text)
+            self.assertEqual(mask_text(once), once)
+
+
 class FakeScreener:
     """Stands in for an external screener model: records everything it is sent, then refuses to answer."""
 
