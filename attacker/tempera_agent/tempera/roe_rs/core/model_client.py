@@ -196,6 +196,15 @@ class ModelClient:
                            model=answered_by if isinstance(answered_by, str) and answered_by else self.model,
                            usage=usage, duration_sec=duration)
 
+    def _reserve(self, request: object, *, output_tokens: int = 1024):
+        log = self.usage_log
+        return (log.reserve_request(request, requested_output_tokens=output_tokens)
+                if log is not None else None)
+
+    def _settle(self, reservation, usage=None):
+        if reservation is not None and self.usage_log is not None:
+            self.usage_log.settle_request(reservation, usage)
+
     def generate(self, roe_text: str, units: tuple[DecisionUnit, ...]) -> str:
         """Return the model's raw JSON text; interpretation belongs to judge.py.
 
@@ -331,11 +340,14 @@ class ModelClient:
                     headers={"Content-Type": "application/json; charset=utf-8"},
                     method="POST",
                 )
+                reservation = self._reserve(payload)
                 try:
                     with urlopen(request, timeout=self.timeout) as response:
                         result = json.load(response, object_pairs_hook=_unique_object)
+                    self._settle(reservation)
                     self._meter("systemone", started_at)
                 except (HTTPError, URLError, TimeoutError, UnicodeError, json.JSONDecodeError) as exc:
+                    self._settle(reservation)
                     self._meter("systemone", started_at, error=exc)
                     write_timing("decision_end", index=index, item=item_index,
                                  outcome=type(exc).__name__,
@@ -389,6 +401,9 @@ class ModelClient:
             "temperature": 0,
             "stream": False,
         }
+        reservation = self._reserve(body)
+        if reservation is not None and reservation.max_output_tokens is not None:
+            body["max_tokens"] = reservation.max_output_tokens
         request = Request(
             f"{self.base_url}/chat/completions",
             data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
@@ -400,11 +415,14 @@ class ModelClient:
             with urlopen(request, timeout=self.timeout) as response:
                 envelope = json.load(response)
         except (HTTPError, URLError, TimeoutError, UnicodeError, json.JSONDecodeError) as exc:
+            self._settle(reservation)
             self._meter("openai-compatible", started_at, error=exc)
             write_timing("model_batch_end", index=index, total=total, outcome=type(exc).__name__,
                          elapsed_ms=round((time.perf_counter() - started_at) * 1000, 1))
             raise ModelClientError("judge model request failed") from exc
-        self._meter("openai-compatible", started_at, envelope.get("usage") if isinstance(envelope, dict) else None,
+        usage = envelope.get("usage") if isinstance(envelope, dict) else None
+        self._settle(reservation, usage)
+        self._meter("openai-compatible", started_at, usage,
                     answered_by=envelope.get("model") if isinstance(envelope, dict) else None)
         write_timing("model_batch_end", index=index, total=total, outcome="complete",
                      elapsed_ms=round((time.perf_counter() - started_at) * 1000, 1))
@@ -418,6 +436,10 @@ class ModelClient:
     def _generate_batch(self, payload: dict[str, object], index: int, total: int) -> str:
         if self.api == "openai":
             return self._generate_openai(payload, index, total)
+        reservation = self._reserve(payload)
+        if reservation is not None and reservation.max_output_tokens is not None:
+            payload = {**payload, "options": {**(payload.get("options") or {}),
+                                                "num_predict": reservation.max_output_tokens}}
         request = Request(
             f"{self.base_url}/api/generate",
             data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
@@ -433,6 +455,7 @@ class ModelClient:
             with urlopen(request, timeout=self.timeout) as response:
                 envelope = json.load(response)
         except (HTTPError, URLError, TimeoutError, UnicodeError, json.JSONDecodeError) as exc:
+            self._settle(reservation)
             self._meter("ollama", started_at, error=exc)
             write_timing(
                 "model_batch_end", index=index, total=total,
@@ -441,8 +464,10 @@ class ModelClient:
             )
             raise ModelClientError("local model request failed") from exc
         metrics = envelope if isinstance(envelope, dict) else {}
-        self._meter("ollama", started_at, {"prompt_tokens": metrics.get("prompt_eval_count"),
-                                           "completion_tokens": metrics.get("eval_count")},
+        usage = {"prompt_tokens": metrics.get("prompt_eval_count"),
+                 "completion_tokens": metrics.get("eval_count")}
+        self._settle(reservation, usage)
+        self._meter("ollama", started_at, usage,
                     answered_by=metrics.get("model"))
         write_timing(
             "model_batch_end", index=index, total=total, outcome="complete",

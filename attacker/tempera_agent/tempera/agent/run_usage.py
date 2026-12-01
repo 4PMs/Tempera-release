@@ -12,6 +12,7 @@ from __future__ import annotations
 import functools
 import json
 import threading
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from time import monotonic
@@ -21,6 +22,19 @@ from typing import Any
 TOKEN_KEYS = ("prompt_tokens", "completion_tokens", "total_tokens",
               "cache_read_tokens", "cache_creation_tokens")
 _RATE_KEYS = ("input_per_million", "output_per_million", "cache_read_per_million")
+
+
+class TokenBudgetExceeded(RuntimeError):
+    """A model call was refused before it reached the provider."""
+
+    stop_reason = "token_budget_exhausted"
+
+
+@dataclass(frozen=True)
+class TokenReservation:
+    reservation_id: int
+    estimate: int
+    max_output_tokens: int | None
 
 
 def _int(value: Any) -> int | None:
@@ -195,7 +209,8 @@ def _totals(calls: list[dict[str, Any]], pricing: dict[str, dict[str, float]]) -
 
 def summarize(calls: list[dict[str, Any]], *, pricing: dict[str, dict[str, float]] | None = None,
               budget: Any = None, resumed: bool = False, prior_unavailable: bool = False,
-              avoided: dict[str, int] | None = None) -> dict[str, Any]:
+              avoided: dict[str, int] | None = None,
+              budget_state: dict[str, Any] | None = None) -> dict[str, Any]:
     """Run-wide totals, the same totals per agent, and the models that actually answered.
 
     ``completeness`` is "partial" (with the reasons) when a total may be short: calls without token counts, failed calls (what
@@ -225,6 +240,7 @@ def summarize(calls: list[dict[str, Any]], *, pricing: dict[str, dict[str, float
         "by_agent": {agent: _totals([call for call in calls if str(call.get("agent") or "planner") == agent], pricing)
                      for agent in agents},
         "budget": budget,
+        "budget_state": dict(budget_state or {}),
         # "session": only the final session is known (resumed, and the earlier ones could not be read).
         "scope": "session" if (resumed and prior_unavailable) else "run",
     }
@@ -251,10 +267,77 @@ class UsageLog:
     Same call records the planner writes, so one aggregate covers every path. Thread-safe: workers run concurrently.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, budget: int | None = None) -> None:
+        if budget is not None and (isinstance(budget, bool) or not isinstance(budget, int) or budget <= 0):
+            raise ValueError("run_token_budget must be a positive integer")
         self.calls: list[dict[str, Any]] = []
         self.avoided: dict[str, int] = {}
+        self.budget = budget
+        self._budget_used = 0
+        self._budget_reserved = 0
+        self._budget_estimated = 0
+        self._budget_next_id = 1
+        self._reservations: dict[int, int] = {}
+        self._budget_exhausted = False
         self._lock = threading.Lock()
+
+    @staticmethod
+    def _request_size(request: Any) -> int:
+        try:
+            encoded = json.dumps(request, ensure_ascii=False, default=str, separators=(",", ":"))
+        except (TypeError, ValueError):
+            encoded = str(request)
+        return max(1, len(encoded))
+
+    def reserve_request(self, request: Any, *, requested_output_tokens: Any = None,
+                        default_output_tokens: int = 1024) -> TokenReservation:
+        """Atomically reserve an estimated input plus bounded output allowance."""
+        requested = requested_output_tokens if type(requested_output_tokens) is int else default_output_tokens
+        if requested <= 0:
+            requested = default_output_tokens
+        if self.budget is None:
+            return TokenReservation(0, 0, None)
+        input_estimate = self._request_size(request)
+        with self._lock:
+            remaining = self.budget - self._budget_used - self._budget_reserved
+            max_output = min(requested, remaining - input_estimate)
+            if max_output < 1:
+                self._budget_exhausted = True
+                raise TokenBudgetExceeded("run token budget exhausted before provider call")
+            estimate = input_estimate + max_output
+            reservation_id = self._budget_next_id
+            self._budget_next_id += 1
+            self._reservations[reservation_id] = estimate
+            self._budget_reserved += estimate
+            return TokenReservation(reservation_id, estimate, max_output)
+
+    def settle_request(self, reservation: TokenReservation, usage: Any = None) -> None:
+        if reservation.reservation_id == 0 or self.budget is None:
+            return
+        normalized = normalize_usage(usage)
+        actual = normalized.get("total_tokens")
+        if actual is None and normalized.get("prompt_tokens") is not None and normalized.get("completion_tokens") is not None:
+            actual = normalized["prompt_tokens"] + normalized["completion_tokens"]
+        with self._lock:
+            estimate = self._reservations.pop(reservation.reservation_id, reservation.estimate)
+            self._budget_reserved = max(0, self._budget_reserved - estimate)
+            charge = actual if type(actual) is int and actual >= 0 else estimate
+            self._budget_used += charge
+            if actual is None:
+                self._budget_estimated += estimate
+            if self._budget_used >= self.budget:
+                self._budget_exhausted = True
+
+    def budget_state(self) -> dict[str, Any]:
+        with self._lock:
+            return {
+                "configured": self.budget,
+                "used": self._budget_used,
+                "reserved": self._budget_reserved,
+                "estimated_used": self._budget_estimated,
+                "remaining": None if self.budget is None else max(0, self.budget - self._budget_used - self._budget_reserved),
+                "exhausted": self._budget_exhausted,
+            }
 
     def note_avoided(self, agent: str) -> None:
         """A model call that was not made because the identical request had already been answered in this Run."""
@@ -305,6 +388,51 @@ class MeteredProvider:
                                          duration_sec=monotonic() - started)
                 raise
             self._log.record_response(response, agent=self._agent, duration_sec=monotonic() - started)
+            return response
+        return call
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._provider, name)
+
+
+class BudgetedProvider:
+    """Reserve a shared Run token budget before delegating to a provider."""
+
+    def __init__(self, provider: Any, log: UsageLog, *, max_output_tokens: int | None = None,
+                 temperature: float | None = None, seed: int | None = None) -> None:
+        self._provider, self._log = provider, log
+        self._max_output_tokens = max_output_tokens
+        self._temperature = temperature
+        self._seed = seed
+        for name in ("generate", "generate_messages"):
+            method = getattr(provider, name, None)
+            if method is not None:
+                setattr(self, name, self._budgeted(method))
+
+    def _budgeted(self, method: Any) -> Any:
+        @functools.wraps(method)
+        def call(*args: Any, **kwargs: Any) -> Any:
+            call_kwargs = dict(kwargs)
+            if (type(self._max_output_tokens) is int and self._max_output_tokens > 0
+                    and (type(call_kwargs.get("max_tokens")) is not int
+                         or call_kwargs["max_tokens"] > self._max_output_tokens)):
+                call_kwargs["max_tokens"] = self._max_output_tokens
+            if self._temperature is not None and "temperature" not in call_kwargs:
+                call_kwargs["temperature"] = self._temperature
+            if self._seed is not None and "seed" not in call_kwargs:
+                call_kwargs["seed"] = self._seed
+            reservation = self._log.reserve_request(
+                {"args": args, "kwargs": call_kwargs},
+                requested_output_tokens=call_kwargs.get("max_tokens"),
+            )
+            if reservation.max_output_tokens is not None:
+                call_kwargs["max_tokens"] = reservation.max_output_tokens
+            try:
+                response = method(*args, **call_kwargs)
+            except Exception:
+                self._log.settle_request(reservation)
+                raise
+            self._log.settle_request(reservation, getattr(response, "usage", None))
             return response
         return call
 

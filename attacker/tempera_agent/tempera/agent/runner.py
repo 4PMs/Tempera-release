@@ -47,6 +47,7 @@ from tempera.agent.coordination import (
 from tempera.agent.gateway_link import wrap_gateway_transport
 from tempera.agent.run_identity import requested_run_id, run_identity
 from tempera.agent.run_usage import (
+    BudgetedProvider,
     MeteredProvider,
     RunClock,
     UsageLog,
@@ -112,6 +113,8 @@ def _persist_run_artifacts(run_dir: Path, result: dict) -> list[dict[str, object
     }
     if "error_code" in result:
         worker_result["error_code"] = result["error_code"]
+    if "termination_reason" in result:
+        worker_result["termination_reason"] = result["termination_reason"]
     if "intent_counts" in result:
         worker_result["intent_counts"] = result["intent_counts"]
     if "verification_shadow" in result:
@@ -310,8 +313,16 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             base_url=config.get("planner", {}).get("base_url"),
         )
     # Every model call outside the planner (reviewers, approval judge, response screener) is metered into one log.
-    usage_log = UsageLog()
-    metered = (lambda agent: MeteredProvider(model_provider, usage_log, agent)) if model_provider is not None else None
+    usage_log = UsageLog(budget=summary.get("run_token_budget"))
+    budgeted_provider = (BudgetedProvider(
+                            model_provider, usage_log,
+                            max_output_tokens=summary.get("max_tokens"),
+                            temperature=summary.get("temperature"),
+                            seed=summary.get("seed"),
+                        )
+                         if model_provider is not None else None)
+    metered = (lambda agent: MeteredProvider(budgeted_provider, usage_log, agent)) \
+        if budgeted_provider is not None else None
     screener = getattr(response_filter, "model_client", None)
     if screener is not None:
         screener.usage_log = usage_log
@@ -395,7 +406,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         artifact_store=DiagnosticArtifactStore(run_dir),
     )
 
-    planner = AssessmentPlanner(summary["target"], scope, evidence, model_provider,
+    planner = AssessmentPlanner(summary["target"], scope, evidence, budgeted_provider,
                                 artifact_directory=run_dir, expected_http_status=expected_http_status,
                                 response_policy=response_policy,
                                 unbounded_tokens=summary.get("unbounded_steps", False))
@@ -571,6 +582,9 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         failure = str(exc)
         if isinstance(exc, AssessmentPlannerError):
             failure_code = exc.code
+        if usage_log.budget_state().get("exhausted"):
+            failure = "run token budget exhausted"
+            failure_code = "token_budget_exhausted"
         store.set_terminal(task_id, "failed")
         status = "failed"
     state = store.show(task_id)
@@ -615,6 +629,8 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         "open_goals": [goal["text"] for goal in state["goals"] if goal["state"] == "open"],
         "worker_observations": worker_observations,
     }
+    if failure_code == "token_budget_exhausted":
+        result["termination_reason"] = "token_budget_exhausted"
     if verification_mode == "shadow":
         verdict_counts = Counter(
             (item.get("verdict") or {}).get("verdict", "error")
@@ -653,7 +669,8 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         result["usage"] = {
             **summarize(usage_calls, pricing=pricing_from_config(config),
                         budget=summary.get("run_token_budget"), resumed=resume_dir is not None,
-                        prior_unavailable=earlier_unavailable, avoided=usage_log.avoided),
+                        prior_unavailable=earlier_unavailable, avoided=usage_log.avoided,
+                        budget_state=usage_log.budget_state()),
             "calls": usage_calls,
         }
     result["capability"] = capability_summary(

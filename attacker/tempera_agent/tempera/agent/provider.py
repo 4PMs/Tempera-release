@@ -96,6 +96,8 @@ class PlannerProvider(Protocol):
         system_prompt: str,
         user_prompt: str,
         max_tokens: int | None = None,
+        temperature: float | None = None,
+        seed: int | None = None,
         thinking: bool | None = None,
         tools: list[dict[str, Any]] | None = None,
         messages: list[dict[str, Any]] | None = None,
@@ -162,6 +164,8 @@ class DeepSeekProvider:
         system_prompt: str,
         user_prompt: str,
         max_tokens: int | None = None,
+        temperature: float | None = None,
+        seed: int | None = None,
         thinking: bool | None = None,
         tools: list[dict[str, Any]] | None = None,
         messages: list[dict[str, Any]] | None = None,
@@ -181,6 +185,10 @@ class DeepSeekProvider:
         }
         if max_tokens is not None:
             payload["max_tokens"] = max_tokens
+        if temperature is not None:
+            payload["temperature"] = temperature
+        if seed is not None:
+            payload["seed"] = seed
         if thinking is not None:
             payload["thinking"] = {"type": "enabled" if thinking else "disabled"}
         if tools is None:
@@ -226,6 +234,7 @@ class DeepSeekProvider:
 
     def generate_messages(
         self, *, messages: list[dict[str, Any]], max_tokens: int | None = None,
+        temperature: float | None = None, seed: int | None = None,
         thinking: bool | None = None, tools: list[dict[str, Any]] | None = None,
     ) -> PlannerModelResponse:
         wire_messages = []
@@ -248,7 +257,8 @@ class DeepSeekProvider:
             wire_messages.append(item)
         return self.generate(
             system_prompt="", user_prompt="", messages=wire_messages,
-            max_tokens=max_tokens, thinking=thinking, tools=tools,
+            max_tokens=max_tokens, temperature=temperature, seed=seed,
+            thinking=thinking, tools=tools,
         )
 
 
@@ -333,6 +343,8 @@ class OpenAIProvider:
         system_prompt: str,
         user_prompt: str,
         max_tokens: int | None = None,
+        temperature: float | None = None,
+        seed: int | None = None,
         thinking: bool | None = None,
         tools: list[dict[str, Any]] | None = None,
         messages: list[dict[str, Any]] | None = None,
@@ -349,6 +361,10 @@ class OpenAIProvider:
         }
         if max_tokens is not None:
             payload["max_output_tokens"] = max_tokens
+        if temperature is not None:
+            payload["temperature"] = temperature
+        if seed is not None:
+            payload["seed"] = seed
         if tools is None:
             payload["text"] = {"format": {"type": "json_object"}}
         else:
@@ -442,6 +458,8 @@ class OpenAIProvider:
         *,
         messages: list[dict[str, Any]],
         max_tokens: int | None = None,
+        temperature: float | None = None,
+        seed: int | None = None,
         thinking: bool | None = None,
         tools: list[dict[str, Any]] | None = None,
     ) -> PlannerModelResponse:
@@ -449,7 +467,7 @@ class OpenAIProvider:
             system_prompt="",
             user_prompt="",
             messages=messages,
-            max_tokens=max_tokens,
+            max_tokens=max_tokens, temperature=temperature, seed=seed,
             thinking=thinking,
             tools=tools,
         )
@@ -492,6 +510,8 @@ class OllamaProvider:
         system_prompt: str,
         user_prompt: str,
         max_tokens: int | None = None,
+        temperature: float | None = None,
+        seed: int | None = None,
         thinking: bool | None = None,
         tools: list[dict[str, Any]] | None = None,
         messages: list[dict[str, Any]] | None = None,
@@ -510,8 +530,15 @@ class OllamaProvider:
             ],
             "stream": False,
         }
+        options = {}
         if max_tokens is not None:
-            payload["options"] = {"num_predict": max_tokens}
+            options["num_predict"] = max_tokens
+        if temperature is not None:
+            options["temperature"] = temperature
+        if seed is not None:
+            options["seed"] = seed
+        if options:
+            payload["options"] = options
         if thinking is not None:
             payload["think"] = thinking
         if tools is None:
@@ -590,6 +617,7 @@ class OllamaProvider:
 
     def generate_messages(
         self, *, messages: list[dict[str, Any]], max_tokens: int | None = None,
+        temperature: float | None = None, seed: int | None = None,
         thinking: bool | None = None, tools: list[dict[str, Any]] | None = None,
     ) -> PlannerModelResponse:
         wire_messages = []
@@ -611,7 +639,8 @@ class OllamaProvider:
             wire_messages.append(item)
         return self.generate(
             system_prompt="", user_prompt="", messages=wire_messages,
-            max_tokens=max_tokens, thinking=thinking, tools=tools,
+            max_tokens=max_tokens, temperature=temperature, seed=seed,
+            thinking=thinking, tools=tools,
         )
 
 

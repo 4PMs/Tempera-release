@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+import json
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -19,6 +20,43 @@ from tempera.verification.state import VERIFICATION_MODES
 RUN_ID_FORMAT = "%Y%m%d-%H%M%S"
 AUTONOMOUS_EXECUTION_PROFILE = "autonomous"
 ROE_EXECUTION_PROFILES = frozenset({"roe", "read_only_first"})
+
+
+def merge_console_run_config(config_path: Path, config: dict[str, Any]) -> dict[str, Any]:
+    """Merge only existing, non-secret Console Run settings into Runtime config.
+
+    Local Console Runs keep the public request in ``config.json`` beside the
+    Runtime's ``agent-config.json``.  This bridge avoids changing the
+    Orchestration writer while making settings that Runtime already consumes
+    effective.  Unknown fields and provider credentials are deliberately
+    ignored.
+    """
+    if not isinstance(config, dict) or Path(config_path).name != "agent-config.json":
+        return config
+    public_path = Path(config_path).with_name("config.json")
+    try:
+        public = json.loads(public_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeError):
+        return config
+    if not isinstance(public, dict):
+        return config
+
+    merged = dict(config)
+    for key in (
+        "roe_policy_snapshot", "impact_policy", "gateway", "verification",
+        "run_token_budget", "max_tokens", "temperature", "seed",
+    ):
+        value = public.get(key)
+        if value is not None:
+            merged[key] = value
+    mode = public.get("verification_mode")
+    if isinstance(mode, str) and mode.strip():
+        verification = merged.get("verification")
+        merged["verification"] = {
+            **(verification if isinstance(verification, dict) else {}),
+            "mode": mode.strip(),
+        }
+    return merged
 
 
 def resolve_execution_profile(config: dict[str, Any]) -> str:

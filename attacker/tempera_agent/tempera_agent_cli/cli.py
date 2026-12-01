@@ -28,7 +28,7 @@ from tempera.db.tasks import TaskStore
 from tempera.evidence.store import EvidenceStore
 from tempera.roe_rs.response_filter import parse_filter_settings, read_filter_config
 from tempera.scope.target_scope import derive_target_scope, validate_legacy_http_scope
-from tempera.runtime.config import resolve_verification_mode
+from tempera.runtime.config import merge_console_run_config, resolve_verification_mode
 from tempera_defense.agent import KIND as DEFENSE_AGENT
 from tempera_defense.agent import DefenseAgent, show_agent_task
 from tempera_defense.investigation_agent import KIND as DEFENSE_INVESTIGATION
@@ -416,6 +416,7 @@ def _read_config(path: str | Path) -> tuple[Path, dict[str, Any]]:
         raise ValueError(f"invalid YAML: {exc}") from exc
     if not isinstance(config, dict):
         raise TypeError("config must contain a YAML mapping")
+    config = merge_console_run_config(config_path, config)
     if "_template_snapshot" in config:
         raise ValueError("_template_snapshot is reserved for resume metadata")
     return config_path, config
@@ -548,6 +549,10 @@ def _inspect_loaded(
         "resident_planner": resident,
         "execution_profile": execution_profile,
         "verification_mode": verification_mode,
+        "run_token_budget": config.get("run_token_budget"),
+        "max_tokens": config.get("max_tokens"),
+        "temperature": config.get("temperature"),
+        "seed": config.get("seed"),
     }
     continuation = config.get("continuation_instruction")
     if isinstance(continuation, str) and continuation.strip():
