@@ -852,7 +852,12 @@ class AssessmentPlanner:
                             for c in state.get("constraints", ())],
             "open_goals": [{"id": g["id"], "text": g["text"]}
                            for g in state["goals"] if g["state"] == "open"],
-            "intents": [{"id": i["id"], "state": i["state"], "summary": i["text"]}
+            # The contract fields let a re-plan refer to existing intents (depends_on) and see why one was not completed.
+            "intents": [{"id": i["id"], "state": i["state"], "summary": i["text"],
+                         **({"intent_id": i["intent_id"]} if i.get("intent_id") else {}),
+                         **({"depends_on": i["depends_on"]} if i.get("depends_on") else {}),
+                         **({"completion_conditions": i["completion_conditions"]} if i.get("completion_conditions") else {}),
+                         **({"status_reason": i["status_reason"]} if i.get("status_reason") else {})}
                         for i in state["intents"]],
             "facts": facts,
             "findings": [{"id": f["id"], "summary": f["text"]}

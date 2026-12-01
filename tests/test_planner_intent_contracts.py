@@ -155,5 +155,24 @@ class PlannerContracts(unittest.TestCase):
         self.assertFalse(any(str(other.server_address[1]) in x["text"] for x in rows))
 
 
+    def test_a_replan_can_depend_on_an_earlier_intent_because_the_model_is_shown_its_contract_id(self):
+        seen = []
+
+        class Spy(Scripted):
+            def generate(self_, system_prompt, user_prompt, max_tokens=None, tools=None, timeout_seconds=None, **kw):
+                if tools:
+                    seen.append(user_prompt)
+                return super().generate(system_prompt, user_prompt, max_tokens, tools, timeout_seconds, **kw)
+
+        self.scenario(lambda b: [[get(b, "/metrics", intent_id="m", completion_conditions=["status_code:200"])],
+                                 [get(b, "/fixtures/probe", intent_id="p", depends_on=["m"])]],
+                      model=lambda b: Spy([[get(b, "/metrics", intent_id="m", completion_conditions=["status_code:200"])],
+                                           [get(b, "/fixtures/probe", intent_id="p", depends_on=["m"])]]))
+        self.assertTrue(any('"intent_id": "m"' in text for text in seen[1:]), "the second planner call never saw intent 'm'")
+        rows, deps = contracts(self.root)
+        by = {r["intent_id"]: r["nid"] for r in rows}
+        self.assertIn((by["m"], by["p"]), deps)
+
+
 if __name__ == "__main__":
     unittest.main()
