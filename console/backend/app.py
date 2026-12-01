@@ -14,7 +14,7 @@ import httpx
 import ipaddress
 import subprocess
 import sys
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
@@ -755,7 +755,7 @@ def _run_finding_provenance(root: Path) -> list[dict]:
     records = []
     for database in _agent_task_databases(root):
         try:
-            with sqlite3.connect(f"file:{database.as_posix()}?mode=ro", uri=True) as db:
+            with closing(sqlite3.connect(f"file:{database.as_posix()}?mode=ro", uri=True)) as db:
                 db.row_factory = sqlite3.Row
                 records.extend(dict(row) for row in db.execute(
                     "SELECT fr.cwe_id,fr.name,n.text AS source_intent,a.asset_key AS endpoint_url "
@@ -2239,7 +2239,7 @@ def run_weaknesses(run_id: str):
     databases = _agent_task_databases(root)
     for database in databases:
         try:
-            with sqlite3.connect(f"file:{database}?mode=ro", uri=True, timeout=0.2) as db:
+            with closing(sqlite3.connect(f"file:{database}?mode=ro", uri=True, timeout=0.2)) as db:
                 if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='finding_records'").fetchone():
                     continue
                 db.row_factory = sqlite3.Row
