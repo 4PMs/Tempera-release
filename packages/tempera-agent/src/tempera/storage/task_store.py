@@ -50,6 +50,8 @@ CREATE TABLE IF NOT EXISTS intent_contracts (
     intent_id TEXT NOT NULL,
     asset_scope TEXT NOT NULL DEFAULT '[]',
     methodology TEXT NOT NULL DEFAULT '{}',
+    methodology_id TEXT,
+    methodology_version TEXT,
     completion_conditions TEXT NOT NULL DEFAULT '[]',
     required_evidence TEXT NOT NULL DEFAULT '[]',
     roe_snapshot TEXT NOT NULL DEFAULT '{}',
@@ -220,6 +222,25 @@ class TaskStore:
                 'PRAGMA table_info(asset_enrichment_jobs)')}
             if 'lease_until' not in enrichment_columns:
                 db.execute('ALTER TABLE asset_enrichment_jobs ADD COLUMN lease_until REAL')
+            contract_columns = {row[1] for row in db.execute('PRAGMA table_info(intent_contracts)')}
+            if 'methodology_id' not in contract_columns:
+                db.execute('ALTER TABLE intent_contracts ADD COLUMN methodology_id TEXT')
+            if 'methodology_version' not in contract_columns:
+                db.execute('ALTER TABLE intent_contracts ADD COLUMN methodology_version TEXT')
+            for row in db.execute(
+                    'SELECT node_id, methodology FROM intent_contracts '
+                    'WHERE methodology_id IS NULL OR methodology_version IS NULL'):
+                try:
+                    methodology = json.loads(row['methodology'])
+                except (TypeError, ValueError, KeyError):
+                    methodology = {}
+                if not isinstance(methodology, dict):
+                    methodology = {}
+                db.execute(
+                    'UPDATE intent_contracts SET methodology_id=?,methodology_version=? '
+                    'WHERE node_id=?',
+                    (methodology.get('id'), methodology.get('version'), row['node_id']),
+                )
 
     @contextmanager
     def _connect(self, *, write=True):
@@ -311,10 +332,12 @@ class TaskStore:
     def _insert_contract(db, node_id, payload):
         db.execute(
             'INSERT INTO intent_contracts '
-            '(node_id,intent_id,asset_scope,methodology,completion_conditions,required_evidence,roe_snapshot,resource_constraints,plan_version) '
-            'VALUES(?,?,?,?,?,?,?,?,?)',
+            '(node_id,intent_id,asset_scope,methodology,methodology_id,methodology_version,'
+            'completion_conditions,required_evidence,roe_snapshot,resource_constraints,plan_version) '
+            'VALUES(?,?,?,?,?,?,?,?,?,?,?)',
             (node_id, payload['intent_id'], json.dumps(payload['asset_scope'], ensure_ascii=False),
              json.dumps(payload['methodology'], ensure_ascii=False),
+             payload['methodology'].get('id'), payload['methodology'].get('version'),
              json.dumps(payload['completion_conditions'], ensure_ascii=False),
              json.dumps(payload['required_evidence'], ensure_ascii=False),
              json.dumps(payload['roe_snapshot'], ensure_ascii=False),
@@ -331,12 +354,18 @@ class TaskStore:
                 return fallback
             return value
         methodology = decode('methodology', {})
+        methodology_id = row['methodology_id'] if 'methodology_id' in row.keys() else None
+        methodology_version = row['methodology_version'] if 'methodology_version' in row.keys() else None
+        if methodology_id is None and isinstance(methodology, dict):
+            methodology_id = methodology.get('id')
+        if methodology_version is None and isinstance(methodology, dict):
+            methodology_version = methodology.get('version')
         return {
             'intent_id': row['intent_id'],
             'asset_scope': decode('asset_scope', []),
             'methodology': methodology,
-            'methodology_id': methodology.get('id') if isinstance(methodology, dict) else None,
-            'methodology_version': methodology.get('version') if isinstance(methodology, dict) else None,
+            'methodology_id': methodology_id,
+            'methodology_version': methodology_version,
             'completion_conditions': decode('completion_conditions', []),
             'required_evidence': decode('required_evidence', []),
             'roe_snapshot': decode('roe_snapshot', {}),
