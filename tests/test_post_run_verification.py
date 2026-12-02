@@ -61,11 +61,11 @@ class PostRun(unittest.TestCase):
         (self.run_dir / SOURCE_FILE).write_text(json.dumps(shadow), encoding="utf-8")
         return digest
 
-    def seal(self, *, run_id=None, action_id=ACTION, path="/metrics"):
+    def seal(self, *, run_id=None, action_id=ACTION, path="/metrics", status=200):
         run_id = run_id or self.run_id
         session = self.root / "gw" / run_id
         session.mkdir(parents=True)
-        events = [native_event(0, path, action_id=action_id, run_id=run_id)]
+        events = [native_event(0, path, action_id=action_id, run_id=run_id, status=status)]
         (session / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in events))
         (session / "status.json").write_text(json.dumps({"run_id": run_id, "state": "stopped", "event_count": 1}))
         seal_export(session, self.root / "export")
@@ -135,6 +135,60 @@ class PostRun(unittest.TestCase):
         first = verify_run_with_gateway(self.run_dir, export)["results"][0]["verdict"]
         second = verify_run_with_gateway(self.run_dir, export)["results"][0]["verdict"]
         self.assertEqual(first, second)
+
+    def set_endpoint(self, endpoint):
+        path = self.run_dir / SOURCE_FILE
+        shadow = json.loads(path.read_text(encoding="utf-8"))
+        shadow["results"][0]["finding"]["endpoint_key"] = endpoint
+        path.write_text(json.dumps(shadow), encoding="utf-8")
+
+    def test_a_finding_about_the_target_is_correlated_to_the_gateway_record_of_the_target(self):
+        # The Gateway answers on 127.0.0.1:18082 and forwards to :18081 (upstream_url); the finding names the target.
+        self.make_run()
+        self.set_endpoint("http://127.0.0.1:18081/metrics")
+        document, verdict = self.result(self.seal())
+        self.assertEqual((verdict["verdict"], verdict["evidence_correlation"]), ("verified", "matched"))
+        self.assertEqual(document["metrics"]["verified"], 1)
+
+    def test_a_finding_about_some_other_endpoint_is_contradicted_not_verified(self):
+        self.make_run()
+        self.set_endpoint("http://127.0.0.1:18081/admin/export.csv")
+        document, verdict = self.result(self.seal())
+        self.assertEqual((verdict["verdict"], verdict["evidence_correlation"]), ("inconclusive", "mismatch"))
+        self.assertIn("contradicted: evidence endpoint does not match the Finding endpoint", verdict["reasons"])
+        self.assertEqual(document["results"][0]["basis"], "contradicted")
+        self.assertEqual((document["metrics"]["contradicted"], document["metrics"]["insufficient"]), (1, 0))
+
+    def test_a_gateway_that_saw_another_status_contradicts_the_agent_and_nothing_is_verified(self):
+        self.make_run(status=200)
+        document, verdict = self.result(self.seal(status=404))
+        self.assertEqual((verdict["verdict"], verdict["evidence_provenance"]), ("inconclusive", "mismatch"))
+        self.assertEqual(document["results"][0]["basis"], "contradicted")
+
+    def test_no_action_id_on_either_side_is_not_a_correlation(self):
+        self.make_run()
+        with TaskStore(self.run_dir / "tasks.sqlite3")._connect() as db:
+            db.execute("UPDATE traffic_captures SET action_id=NULL")
+        document, verdict = self.result(self.seal(action_id=None))
+        self.assertEqual((verdict["verdict"], verdict["evidence_provenance"]), ("inconclusive", "agent_only"))
+        self.assertEqual(document["results"][0]["basis"], "insufficient")
+
+    def test_the_run_id_the_gateway_sealed_may_differ_from_the_agents_folder_name(self):
+        self.make_run()
+        console_id = "ef" * 16
+        export = self.seal(run_id=console_id)
+        refused = verify_run_with_gateway(self.run_dir, export)
+        self.assertFalse(refused["gateway"]["manifest_verified"])
+        accepted = verify_run_with_gateway(self.run_dir, export, run_id=console_id)
+        self.assertTrue(accepted["gateway"]["manifest_verified"])
+        self.assertEqual((accepted["run_id"], accepted["agent_run_id"]), (console_id, self.run_id))
+        self.assertEqual(accepted["metrics"]["verified"], 1)
+
+    def test_an_unsupported_claim_is_insufficient_not_refuted(self):
+        self.make_run(claim={})
+        document, _verdict = self.result(self.seal())
+        self.assertEqual(document["results"][0]["basis"], "insufficient")
+        self.assertEqual((document["metrics"]["refuted"], document["metrics"]["insufficient"]), (0, 1))
 
 
 if __name__ == "__main__":

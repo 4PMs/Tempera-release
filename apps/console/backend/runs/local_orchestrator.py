@@ -24,6 +24,7 @@ from cryptography.fernet import Fernet, InvalidToken
 from console.backend.runs.agent_findings import build_assessment
 from console.backend.runs.aitl_review import review_assessment
 from console.backend.runs.coverage_config import budget_fields, goal_fields, verification_fields
+from console.backend.runs.gateway_closure import close_run_evidence
 from console.backend.runs.local_gateway import (
     GatewayControllerClient,
     independent_gateway_evidence,
@@ -1306,6 +1307,14 @@ class LocalOrchestrator:
                 root, run_id, gateway_session["client"], actions,
             )
             gateway_session["client"].close()
+            # The Gateway has sealed what it saw. Check this Run's findings against it now, so the Run page shows how each
+            # finding stands on independent evidence (verified / refuted / contradicted / insufficient), not only the Agent's word.
+            if gateway_evidence.get("status") == "finalized":
+                try:
+                    close_run_evidence(root, run_id, status, finalize=lambda: None,
+                                       seal=lambda destination: gateway_evidence["manifest"], termination_reason=termination.get("reason"))
+                except Exception:  # noqa: BLE001 - the closure records its own failures; a Run is never failed by it
+                    pass
         else:
             gateway_evidence = seal_gateway_export(root, run_id, actions)
         final = {**(result or {}), "run_id": run_id, "status": status, "termination": termination,

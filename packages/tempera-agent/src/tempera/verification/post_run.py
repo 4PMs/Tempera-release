@@ -89,10 +89,26 @@ def _declared_actions(store: TaskStore) -> list[dict[str, Any]]:
     return declared
 
 
-def verify_run_with_gateway(run_dir: Path, export_dir: Path, *, provider=None) -> dict[str, Any]:
+def _basis(verdict: dict[str, Any] | None) -> str:
+    """Why a finding is not verified, in the words that matter: the evidence is missing or thin (`insufficient`), the evidence
+    disagrees with the Agent or the finding (`contradicted`), or the claim itself was checked and does not hold (`refuted`)."""
+    name = (verdict or {}).get("verdict")
+    if name in ("verified", "refuted"):
+        return name
+    if (verdict or {}).get("evidence_provenance") == "mismatch" or (verdict or {}).get("evidence_correlation") == "mismatch":
+        return "contradicted"
+    return "insufficient"
+
+
+def verify_run_with_gateway(run_dir: Path, export_dir: Path, *, provider=None, run_id: str | None = None) -> dict[str, Any]:
     """`provider` (optional) enables the semantic stage: asked only for findings the rules leave inconclusive after every
-    evidence gate passed. Pass a provider that is metered against the Run's token budget."""
+    evidence gate passed. Pass a provider that is metered against the Run's token budget.
+
+    `run_id` is the id the Gateway sealed this Run's export under. The Console names its Runs and the Gateway sessions with one id
+    while the Agent names its own folder differently; the caller states which Run the folder belongs to (the folder lives inside
+    that Run's archive), and the manifest must carry exactly that id. Default: the folder's name."""
     run_dir, export_dir = Path(run_dir), Path(export_dir)
+    run_id = run_id or run_dir.name
     try:
         shadow = json.loads((run_dir / SOURCE_FILE).read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
@@ -104,7 +120,7 @@ def verify_run_with_gateway(run_dir: Path, export_dir: Path, *, provider=None) -
     store = TaskStore(run_dir / "tasks.sqlite3", readonly=True)
     evidence = EvidenceStore(run_dir / "evidence", store)
     events_file = export_dir / "events.jsonl"
-    reader = GatewayEvidenceReader(evidence, events_file, run_id=run_dir.name)
+    reader = GatewayEvidenceReader(evidence, events_file, run_id=run_id)
     verifier = RuleBasedVerifier(reader)
     semantic_usage = SemanticUsage()
     if provider is not None:
@@ -118,6 +134,8 @@ def verify_run_with_gateway(run_dir: Path, export_dir: Path, *, provider=None) -
             verdict = verifier.verify(_prepared(item))
             row["verdict"] = verdict.to_dict()
             counts[verdict.verdict.value] += 1
+            row["basis"] = _basis(row["verdict"])
+            counts["basis_" + row["basis"]] += 1
         except Exception:  # noqa: BLE001 - one unreadable finding must not hide the others; no detail is persisted
             row["error"] = "post-run verification failed for this finding"
             counts["error"] += 1
@@ -133,7 +151,8 @@ def verify_run_with_gateway(run_dir: Path, export_dir: Path, *, provider=None) -
     document = {
         "mode": "shadow",
         "stage": "post_run_gateway",
-        "run_id": run_dir.name,
+        "run_id": run_id,
+        "agent_run_id": run_dir.name,
         "verified_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "gateway": {
             "manifest_verified": manifest_verified,
@@ -147,6 +166,7 @@ def verify_run_with_gateway(run_dir: Path, export_dir: Path, *, provider=None) -
         "correlation": correlation.to_dict(),
         "metrics": {"total": len(rows), "verified": counts["verified"], "refuted": counts["refuted"],
                     "inconclusive": counts["inconclusive"], "error": counts["error"],
+                    "insufficient": counts["basis_insufficient"], "contradicted": counts["basis_contradicted"],
                     **({"llm_calls": semantic_usage.calls} if provider is not None else {})},
         "results": rows,
     }
@@ -162,11 +182,14 @@ def verify_run_with_gateway(run_dir: Path, export_dir: Path, *, provider=None) -
 
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
+    run_id = None
+    if len(args) == 4 and args[2] == "--run-id":
+        run_id, args = args[3], args[:2]
     if len(args) != 2:
-        print("usage: python -m tempera.verification.post_run RUN_DIR GATEWAY_EXPORT_DIR", file=sys.stderr)
+        print("usage: python -m tempera.verification.post_run RUN_DIR GATEWAY_EXPORT_DIR [--run-id RUN_ID]", file=sys.stderr)
         return 2
     try:
-        document = verify_run_with_gateway(Path(args[0]), Path(args[1]))
+        document = verify_run_with_gateway(Path(args[0]), Path(args[1]), run_id=run_id)
     except PostRunError as exc:
         print(f"post-run verification refused: {exc}", file=sys.stderr)
         return 1

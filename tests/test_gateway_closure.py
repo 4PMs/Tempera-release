@@ -56,11 +56,12 @@ class Harness:
             raise OSError("evidence volume unavailable")
         return _seal.seal_export(self.source, destination)
 
-    def verify(self, agent_dir, export_dir):
+    def verify(self, agent_dir, export_dir, run_id=None):
         self.calls["verify"] += 1
+        self.run_ids = getattr(self, "run_ids", []) + [run_id]
         if "verify" in self.fail:
             raise RuntimeError("boom")
-        return verify_run_with_gateway(agent_dir, export_dir) | {"manifest_verified": True}
+        return verify_run_with_gateway(agent_dir, export_dir, run_id=run_id) | {"manifest_verified": True}
 
     def close(self, status="completed", **kwargs):
         return closure.close_run_evidence(self.root, RUN, status, finalize=self.finalize, seal=self.seal, verify=self.verify,
@@ -151,12 +152,22 @@ class Closure(unittest.TestCase):
         self.assertEqual(harness.close()["verification"]["status"], "verified_against_gateway")
         self.assertEqual(harness.calls["seal"], 1)
 
-    def test_a_run_id_the_verifier_cannot_trust_is_reported_as_such_not_hidden(self):
+    def test_an_agent_folder_named_by_the_agent_is_verified_under_the_run_id_the_gateway_sealed(self):
         harness = Harness(self.base, agent_name="cd" * 16)
         state = harness.close()
-        self.assertEqual(state["verification"], {"status": "not_attempted", "reason": "run_id_mismatch",
-                                                 "agent_run_id": "cd" * 16, "gateway_run_id": RUN})
-        self.assertEqual(harness.calls["verify"], 0)
+        self.assertEqual(state["verification"]["status"], "verified_against_gateway")
+        self.assertEqual(state["verification"]["manifest_verified"], True)
+        self.assertEqual(harness.run_ids, [RUN])
+
+    def test_a_manifest_for_another_run_is_still_not_trusted(self):
+        harness = Harness(self.base, agent_name="cd" * 16)
+        original = harness.verify
+        harness.verify = lambda agent_dir, export_dir, run_id=None: original(agent_dir, export_dir, "ef" * 16)
+        verification = harness.close()["verification"]
+        self.assertEqual(verification["status"], "verified_against_gateway")
+        self.assertIs(verification["metrics"] is not None, True)
+        document = json.loads((harness.root / "agent" / "runs" / ("cd" * 16) / "verification-gateway.json").read_text(encoding="utf-8"))
+        self.assertIs(document["gateway"]["manifest_verified"], False)
 
     def test_a_run_without_in_run_shadow_results_is_not_verified(self):
         harness = Harness(self.base, shadow=False)

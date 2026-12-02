@@ -151,12 +151,14 @@ def _agent_run_dir(root: Path) -> Path | None:
     return found[0] if len(found) == 1 else None
 
 
-def verify_with_subprocess(agent_run_dir: Path, export_dir: Path) -> dict[str, Any]:
+def verify_with_subprocess(agent_run_dir: Path, export_dir: Path, run_id: str | None = None) -> dict[str, Any]:
     """The Agent's post-run step, run the way the Agent itself is launched (same interpreter and PYTHONPATH)."""
     env = os.environ.copy()
     env["PYTHONPATH"] = "/opt/tempera/packages/tempera-agent/src" + os.pathsep + env.get("PYTHONPATH", "")
-    result = subprocess.run([sys.executable, "-m", "tempera.verification.post_run", str(agent_run_dir), str(export_dir)],
-                            capture_output=True, text=True, timeout=120, env=env)
+    command = [sys.executable, "-m", "tempera.verification.post_run", str(agent_run_dir), str(export_dir)]
+    if run_id:
+        command += ["--run-id", run_id]
+    result = subprocess.run(command, capture_output=True, text=True, timeout=120, env=env)
     if result.returncode != 0:
         raise RuntimeError("post-run verification refused or failed")
     return json.loads(result.stdout.strip().splitlines()[-1])
@@ -222,15 +224,13 @@ def close_run_evidence(root: Path, run_id: str, status: str | None, *,
             agent_dir = _agent_run_dir(root)
             if agent_dir is None:
                 state["verification"] = {"status": "not_attempted", "reason": "agent_run_not_found"}
-            elif agent_dir.name != run_id:
-                # The verifier only trusts a manifest for the Agent's own run id; say so instead of weakening that.
-                state["verification"] = {"status": "not_attempted", "reason": "run_id_mismatch",
-                                         "agent_run_id": agent_dir.name, "gateway_run_id": run_id}
             elif not (agent_dir / "verification-shadow.json").is_file():
                 state["verification"] = {"status": "not_attempted", "reason": "no_shadow_results"}
             else:
                 try:
-                    summary = verify(agent_dir, export)
+                    # The Agent's folder is named by the Agent, the Gateway's export by this Run's id. The folder lives inside this
+                    # Run's archive, which is what binds it to the Run; the verifier still trusts only a manifest carrying `run_id`.
+                    summary = verify(agent_dir, export, run_id)
                     state["verification"] = {"status": "verified_against_gateway", "at": _now(),
                                              "manifest_verified": summary.get("manifest_verified"),
                                              "metrics": summary.get("metrics")}

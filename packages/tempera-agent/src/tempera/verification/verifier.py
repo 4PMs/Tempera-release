@@ -164,16 +164,19 @@ class RuleBasedVerifier:
             provenance = EvidenceProvenance.AGENT_ONLY
         else:
             provenance = EvidenceProvenance.MISMATCH
+        if provenance is EvidenceProvenance.MISMATCH:
+            reasons.append("contradicted: the Gateway's observation does not agree with the Agent's capture")
 
         endpoint_keys = {capture.endpoint_key for capture in captures}
         if not captures or None in endpoint_keys:
             correlation = EvidenceCorrelation.UNSUPPORTED
             reasons.append("independent Gateway provenance and endpoint correlation are unavailable")
-        elif endpoint_keys == {finding.endpoint_key}:
+        elif all(finding.endpoint_key in {capture.endpoint_key, *getattr(capture, "alt_endpoint_keys", ())}
+                 for capture in captures):
             correlation = EvidenceCorrelation.MATCHED
         else:
             correlation = EvidenceCorrelation.MISMATCH
-            reasons.append("evidence endpoint does not match the Finding endpoint")
+            reasons.append("contradicted: evidence endpoint does not match the Finding endpoint")
 
         rule = None
         if finding.claim_spec is None:
