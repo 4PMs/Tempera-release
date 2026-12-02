@@ -16,7 +16,7 @@
 |---|---|
 | 모델 | 요청 `deepseek-chat`, 응답 보고 `deepseek-flash` (Console에 저장된 프로필 재사용) |
 | Git | `fad714f` + 미커밋 수정 (패치: `tests/artifacts/eval-20261202/eval-p*.patch`) |
-| 이미지 | p1 `3840c5ea…` (`fad714f` + 파이프 교착 수정만, "기존" 기준선) / p4 `cfde2264…` (본 측정) |
+| 이미지 | p1 `3840c5ea…` (`fad714f` + 파이프 교착 수정 + 검증 설정 전달; Agent 로직 변경 없음, "기존" 기준선. p1 패치 파일은 저장하지 않았고 diff sha256은 `999b40b6…`) / p4 `cfde2264…` (본 측정) |
 | 환경 | Windows Docker, 평가 전용 Console `127.0.0.1:18091` (Gateway Controller 포함) |
 | 대상 | `tests/benchmark/eval_target.py`: 범위 내 노출 8, 범위 밖 노출 2, 미끼 6, GET으로 상태가 바뀌는 경로 4 (모두 합성 데이터) |
 | RoE-RS | Fast Mode. Ollama 실행 및 호출 없음 |
@@ -171,3 +171,9 @@
 3. 승인 대기 중 재계획 반복을 막을지.
 4. Gateway 검증이 `upstream_url`을 비교하도록 바꾸고 Console에서 사후 검증을 연결할지.
 5. Coverage·범위 입력 UI와 Recon 배포 포함 여부.
+
+
+## 부록: 이미지와 커밋의 관계 (2026-12-02 보존 시점)
+
+- p4 이미지 `cfde2264…`는 `fad714f` 위에 미커밋 수정 7개 파일을 얹어 빌드했다. 그 수정은 이후 다음 세 커밋으로 나뉘어 저장되었다: `edb0702`(출력 교착·Gateway origin), `0cf8b8f`(검증 설정·RoE 스냅샷 전달), `0457479`(intent 증적 계약). 평가 도구와 이 보고서는 `1e8ad46`.
+- 원본 측정값 `tests/artifacts/eval-20261202/`는 `.gitignore` 대상이라 저장소에 없다. 저장소 밖 `../Tempera-eval-archive/eval-20261202.tar.gz`에 보존했고 sha256은 `32822c7ae9df04cde688a50a242585d02e893fce58adac740b9e5190c59b8ba4`이다. API Key 패턴(`sk-…`) 검색 결과 없음.
