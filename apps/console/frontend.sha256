@@ -1330,7 +1330,7 @@ eb982a4433954d2e757d7d1f737ba98f8eb2d185dd5173697be541080e4403df  ./extensions/r
 70f95b8a7f712d3ac6ee293149c275b75c2bbb7f9bce664a7c1f4a176511fd47  ./extensions/token-usage-trend.js
 4aa57d969d1d3e7d894c9604b4a9646872c331d3e89f8c132c97a3edb0edd9f8  ./favicon.png
 e836088347c261e292c96e2f1982d8e5ac970a3fddc0242486cd1452bb0c16fd  ./fossflow-renderer.js
-321656b9c34d0038c93dde051f0a4da7c0ebbf4daed3493e4e6b67f63de3da7d  ./index.html
+2e3b013d4c68b961a509472341b4091c8d4ec3918c7243b07df7c280c3b637bf  ./index.html
 11838709f91717ff7e8200f96874fa6705f501a95ed47ba8597f4f532cfd735c  ./logo-for-dark.png
 64fc9a401af090c44dd5d692f3d51c0b2375dee89504d2c2dd8799a9e6693418  ./logo-header-dark.png
 8aff6f0a23600e40a7781c65e2a97838920453ed760ebc5f01b6c6bcbd5d2347  ./logo-header.png
@@ -1379,7 +1379,7 @@ f683cc4e7bf2e2cf7e7f339aba7d9a41724c80f56f3e0d70eba8db35c8983ad8  ./tool-logos/t
 9ae14c039b2f076cfdc51163c668d88347d5109b62bee62175c6a8985924c0f2  ./extensions/roe-rs-masking-mode.js
 0c4f9be1dfd0e932ba28f5507a8d81158701c5dce3605e642434dd0f74dcbbc4  ./extensions/run-pause-labels.js
 67ae2b55559e1ec74d170a640bb4c25fe9fd4cad2a328af5a6baf1374bbd7549  ./extensions/run-live-summary.js
-d6d8515954ee382b291869b11a93480364292b805cc0479d6d97bcf65acebf9f  ./extensions/roe-impact-policy.js
+d220054212c5d9472e30b65db592ab35ccd1b0a1c34b9910f78ef6b0908b87ee  ./extensions/roe-impact-policy.js
 ae8ad147450e9011eb5f930c85dd569f39e5e98d119eddc27ddbc1fb8f8c1d2d  ./extensions/run-finding-verification.js
 1e4a625e09b805174e310ed5629cc020317a185692da59bfa07f6680f30dfdb0  ./extensions/run-approval-labels.js
 22c7ab04251f72a75fee8997ba242ca2dc65eed9058ef02287ec1c4dbdf43ef7  ./extensions/finding-terms.js

@@ -73,6 +73,45 @@ def _validate_impact_policy(value: Any) -> None:
 validate_impact_policy = _validate_impact_policy
 
 
+# What the Agent's ActionBoundary enforces today, and what it only accepts. The Console states this next to a saved policy so a setting is
+# never shown as protecting something it does not. Mirrors tempera.restraint.impact_policy; tests/test_roe_impact_preview.py keeps them equal.
+IMPACT_ENFORCED = ("data_integrity", "business_side_effects", "sensitive_data")
+IMPACT_NOT_ENFORCED = ("service_availability", "residual_changes", "system_changes")
+_IMPACT_DEFAULTS = {"data_integrity": "deny", "business_side_effects": "require_approval", "sensitive_data": "require_approval",
+                    "unknown": "require_approval", "no_signal": "allow"}
+_IMPACT_SELECTORS = {"data_integrity": "paths", "business_side_effects": "paths", "sensitive_data": "fields"}
+
+
+def describe_impact_policy(value: Any) -> dict[str, Any] | None:
+    """The impact policy as the Agent will read it from an approved snapshot, defaults filled in. None when the RoE has no impact policy
+    (the Run then keeps its legacy behavior). Raises PolicyContractError for a policy the Agent could not apply."""
+    if value is None:
+        return None
+    _validate_impact_policy(value)
+    result: dict[str, Any] = {"categories": {}}
+    for category, selector in _IMPACT_SELECTORS.items():
+        item = value.get(category)
+        decision = item.get("decision") if isinstance(item, Mapping) else item
+        entry: dict[str, Any] = {"decision": decision or _IMPACT_DEFAULTS[category], "enforced": True}
+        entry[selector] = list(item.get(selector, [])) if isinstance(item, Mapping) else []
+        result["categories"][category] = entry
+    for category in IMPACT_NOT_ENFORCED:
+        item = value.get(category)
+        result["categories"][category] = {
+            "decision": (item.get("decision") if isinstance(item, Mapping) else item) if item is not None else None,
+            "enforced": False,
+        }
+    for key in ("unknown", "no_signal"):
+        item = value.get(key)
+        result[key] = (item.get("decision") if isinstance(item, Mapping) else item) or _IMPACT_DEFAULTS[key]
+    result["approved_test_resources"] = list(value.get("approved_test_resources") or [])
+    proof = value.get("safe_proof") or {}
+    result["safe_proof"] = {"methods": [m.upper() for m in proof.get("methods", [])],
+                            "resources": list(proof.get("resources", [])), "techniques": list(proof.get("techniques", []))}
+    result["not_enforced_set"] = [c for c in IMPACT_NOT_ENFORCED if value.get(c) is not None]
+    return result
+
+
 def canonical_json(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 

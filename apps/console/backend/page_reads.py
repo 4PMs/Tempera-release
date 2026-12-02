@@ -24,6 +24,10 @@ class TierSelection(BaseModel):
 class RoeActiveUpdate(BaseModel):
     active: bool
 
+
+class ImpactPreview(BaseModel):
+    impact_policy: dict | None = None
+
 from .scenario_domain.catalog import ControlCatalog
 from .security.taxonomy import ScenarioTaxonomy
 from .security import alerts, findings
@@ -202,6 +206,12 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
         result["rules"] = rules
         result["rules"]["compiled_policy"] = _compiled_policy(row)
         return result
+
+    @app.post("/api/roe/impact-preview")
+    def impact_preview(body: ImpactPreview):
+        """What the Agent would apply for this Impact policy, read with the same validation a save uses. Nothing is stored."""
+        _checked_impact_policy({"impact_policy": body.impact_policy})
+        return {"impact_policy": roe_contract.describe_impact_policy(body.impact_policy)}
 
     @app.post("/api/roe")
     def create_roe(body: RoeSave):

@@ -9,6 +9,15 @@
   const DEFAULTS = { data_integrity: "deny", business_side_effects: "require_approval", sensitive_data: "require_approval", unknown: "require_approval", no_signal: "allow" };
   // Accepted by the contract, not enforced by the Agent (it reports them as unsupported): never offered as settings.
   const NOT_ENFORCED = { service_availability: "서비스 가용성", residual_changes: "잔여 변경", system_changes: "시스템 변경" };
+  const NOT_ENFORCED_HELP = { service_availability: "서비스 장애·과부하", residual_changes: "테스트 후 남는 계정·파일·데이터", system_changes: "운영 계정·서비스·보안 설정 변경" };
+  const WORD = Object.fromEntries(DECISIONS);
+  // Presets set only the decisions of the impact categories. They never touch the asset scope or the approval path, and none of them
+  // allows a category: a person who wants "허용" for one chooses it by hand (직접 설정).
+  const PRESETS = [
+    ["strict", "보수적", "데이터 무결성·업무 부작용·민감 데이터를 모두 차단합니다", { data: "deny", business: "deny", sensitive: "deny", unknown: "require_approval", noSignal: "allow" }],
+    ["default", "기본", "데이터 무결성은 차단, 업무 부작용·민감 데이터는 승인 후 진행합니다", { data: "deny", business: "require_approval", sensitive: "require_approval", unknown: "require_approval", noSignal: "allow" }],
+  ];
+  const presetOf = (s) => (PRESETS.find(([, , , v]) => Object.entries(v).every(([k, x]) => s[k] === x)) || ["custom"])[0];
   const INPUT = "h-[30px] w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground shadow-none outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
   const AREA = "w-full resize-y rounded-md border border-border bg-card px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
 
@@ -91,10 +100,22 @@
   const area = (key, value, placeholder, rowsN = 3) => `<textarea data-k="${key}" rows="${rowsN}" class="${AREA}" placeholder="${readOnly ? "" : esc(placeholder)}" ${readOnly ? "disabled" : ""}>${esc(value)}</textarea>`;
   const field = (title, control, help) => `<div class="grid gap-1.5" style="align-content:start"><div class="text-sm font-medium">${title}</div>${control}${help ? `<div class="text-xs text-muted-foreground">${help}</div>` : ""}</div>`;
 
+  const presetBar = () => {
+    const current = presetOf(state);
+    const button = (id, label, on) => `<button type="button" data-preset="${id}" aria-pressed="${on}" ${readOnly || id === "custom" ? "disabled" : ""} class="h-7 rounded-md border px-3 text-xs ${on ? "border-foreground/40 bg-secondary text-foreground" : "border-border text-muted-foreground"} disabled:cursor-default">${label}</button>`;
+    const info = (PRESETS.find(([id]) => id === current) || [])[2] || "아래 설정이 어느 프리셋과도 일치하지 않습니다";
+    return `<div class="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="Impact 프리셋">${PRESETS.map(([id, label]) => button(id, label, current === id)).join("")}${button("custom", "직접 설정", current === "custom")}<span class="text-xs text-muted-foreground">${info}</span></div>`;
+  };
+
+  const notEnforcedRows = () => `<div class="mt-3 border-t border-border pt-3"><div class="mb-1 text-sm font-medium">아직 집행되지 않는 범주</div>${Object.entries(NOT_ENFORCED).map(([key, name]) => {
+    const kept = state.extra[key] !== undefined ? ` · 저장된 값 ${esc(WORD[decisionOf(state.extra[key])] || "—")} (적용되지 않음)` : "";
+    return `<div class="flex flex-wrap items-baseline justify-between gap-2 py-1 text-sm text-muted-foreground"><span>${name} <span class="text-xs">${NOT_ENFORCED_HELP[key]}</span></span><span class="text-xs">집행 안 됨${kept}</span></div>`;
+  }).join("")}</div>`;
+
   const body = () => {
     if (!state.enabled) return `<p class="m-0 text-sm text-muted-foreground">사용 안 함 — 영향 판정 없이 대상 범위와 행위 권한만 적용합니다.</p>`;
-    const extras = Object.keys(state.extra).filter((k) => NOT_ENFORCED[k]).map((k) => NOT_ENFORCED[k]);
-    return `<p class="m-0 mb-3 text-sm text-muted-foreground">행동이 대상에 미치는 영향별로 처리를 정합니다. 승인이 필요한 행동은 사람만 승인할 수 있고, AI는 참고 의견만 남깁니다.</p>
+    return `<p class="m-0 mb-3 text-sm text-muted-foreground">고객이 막으려는 피해별로 처리를 정합니다. 위험한 요청은 막되, 허용된 비파괴 방식이 있으면 그것으로 취약점 확인을 이어갑니다. 승인이 필요한 행동은 사람만 승인할 수 있고, AI는 참고 의견만 남깁니다.</p>
+      ${presetBar()}
       <div class="grid gap-3 md:grid-cols-2" style="align-items:start">
         ${field("데이터 무결성", select("data", state.data) + area("dataPaths", state.dataPaths, "/app/records"), "데이터를 바꾸거나 지우는 요청. 경로를 적으면 그 경로의 요청에 적용합니다. 줄마다 하나.")}
         ${field("업무 부작용", select("business", state.business) + area("businessPaths", state.businessPaths, "/app/checkout"), "결제, 주문, 발송처럼 업무에 영향을 주는 요청. 줄마다 하나.")}
@@ -110,13 +131,54 @@
           ${field("Safe Proof 목적", area("techniques", state.techniques, "verify exposure", 2), "비워 두면 목적을 제한하지 않습니다")}
         </div>
       </div>
-      <p class="m-0 mt-3 text-xs text-muted-foreground">${Object.values(NOT_ENFORCED).join(", ")} 범주는 아직 집행되지 않아 설정할 수 없습니다.${extras.length ? ` 이 RoE에 저장된 ${extras.join(", ")} 설정은 그대로 유지되지만 적용되지 않습니다.` : ""}</p>`;
+      ${notEnforcedRows()}
+      <div data-effective class="mt-3 border-t border-border pt-3" aria-live="polite"></div>`;
   };
 
   const toggle = () => `<label class="flex items-center gap-2 text-sm"><input type="checkbox" data-k="enabled" ${state.enabled ? "checked" : ""} ${readOnly ? "disabled" : ""}>사용</label>`;
 
+  // What the Agent will read, as the backend computes it from this card's policy (POST /api/roe/impact-preview). Nothing here is worked out in
+  // the browser, and a failed request is shown as a failure, never as a result.
+  let previewSeq = 0, previewTimer = 0;
+  const effectiveRow = (name, decision, detail, enforced = true) => `<div class="flex flex-wrap items-baseline justify-between gap-2 border-t border-border py-1.5 text-sm first:border-t-0"><span>${name}${detail ? ` <span class="text-xs text-muted-foreground">${detail}</span>` : ""}</span><span class="${enforced ? "" : "text-muted-foreground"}">${enforced ? esc(WORD[decision] || decision) : "집행 안 됨"}</span></div>`;
+  const paintEffective = (section, result) => {
+    const box = section.querySelector("[data-effective]");
+    if (!box) return;
+    const head = `<div class="mb-1 text-sm font-medium">적용될 정책 <span class="text-xs font-normal text-muted-foreground">백엔드가 읽는 값 · 승인된 버전만 새 Run에 적용됩니다</span></div>`;
+    if (result.status === "loading") { box.innerHTML = `${head}<div class="text-sm text-muted-foreground">확인하는 중…</div>`; return; }
+    if (result.status === "error") { box.innerHTML = `${head}<div role="alert" class="text-sm text-destructive">적용될 정책을 확인하지 못했습니다. ${esc(result.message)}</div>`; return; }
+    const p = result.policy, c = p.categories;
+    const list = (items) => (items && items.length ? ` · ${items.map(esc).join(", ")}` : "");
+    const proof = p.safe_proof, hasProof = proof.methods.length || proof.resources.length || proof.techniques.length;
+    box.innerHTML = head
+      + effectiveRow("데이터 무결성", c.data_integrity.decision, list(c.data_integrity.paths) || "모든 경로")
+      + effectiveRow("업무 부작용", c.business_side_effects.decision, list(c.business_side_effects.paths) || "모든 경로")
+      + effectiveRow("민감 데이터", c.sensitive_data.decision, list(c.sensitive_data.fields) || "모든 필드")
+      + effectiveRow("영향을 알 수 없는 행동", p.unknown, "")
+      + effectiveRow("영향 신호가 없는 행동", p.no_signal, "")
+      + effectiveRow("승인된 테스트 리소스", p.approved_test_resources.length ? "allow" : "—", p.approved_test_resources.length ? list(p.approved_test_resources) : "없음")
+      + effectiveRow("Safe Proof", hasProof ? "allow" : "—", hasProof ? ` · ${[proof.methods.join(", "), proof.resources.join(", ")].filter(Boolean).join(" ")}${proof.techniques.length ? ` · 목적 ${proof.techniques.map(esc).join(", ")}` : ""}` : "설정 없음 · 차단된 행동의 대체 검증을 하지 않습니다")
+      + `<div class="mt-1 text-xs text-muted-foreground">Safe Proof는 대체 요청을 같은 RoE로 다시 판정한 뒤에만 보내며, 시도했다는 사실만으로 원래 취약점의 영향이 증명된 것으로 처리하지 않습니다.</div>`;
+  };
+  const refresh = (section) => {
+    clearTimeout(previewTimer);
+    if (!state?.enabled) { const box = section.querySelector("[data-effective]"); if (box) box.innerHTML = ""; return; }
+    const seq = ++previewSeq;
+    paintEffective(section, { status: "loading" });
+    previewTimer = setTimeout(async () => {
+      try {
+        const response = await nativeFetch("/api/roe/impact-preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ impact_policy: build() }) });
+        const data = await response.json().catch(() => ({}));
+        if (seq !== previewSeq) return;
+        if (!response.ok) paintEffective(section, { status: "error", message: response.status === 403 ? "운영자 제어 권한이 없습니다." : typeof data.detail === "string" ? data.detail : `서버가 ${response.status}로 답했습니다.` });
+        else paintEffective(section, { status: "ok", policy: data.impact_policy });
+      } catch { if (seq === previewSeq) paintEffective(section, { status: "error", message: "서버에 연결하지 못했습니다." }); }
+    }, 300);
+  };
+
   const draw = (section) => {
-    section.innerHTML = `<header class="flex min-h-9 flex-wrap items-center justify-between gap-2 px-4 pt-3"><h3 class="m-0 text-sm font-medium">Impact 정책</h3>${toggle()}</header><div class="px-4 pb-4 pt-2">${body()}</div>`;
+    section.innerHTML = `<header class="flex min-h-9 flex-wrap items-center justify-between gap-2 px-4 pt-3"><h3 class="m-0 text-sm font-medium">Impact 범위 <span class="text-xs font-normal text-muted-foreground">어디까지 허용할 것인가</span></h3>${toggle()}</header><div class="px-4 pb-4 pt-2">${body()}</div>`;
+    refresh(section);
   };
 
   const FIELDS = new Set(["data", "dataPaths", "business", "businessPaths", "sensitive", "sensitiveFields", "unknown", "noSignal", "approved", "methods", "resources", "techniques"]);
@@ -125,7 +187,22 @@
     if (!key || !state) return;
     touched = true;
     if (key === "enabled") { state.enabled = event.target.checked; draw(event.currentTarget); return; }
-    if (FIELDS.has(key)) state[key] = event.target.value;
+    // A select redraws (the preset shown follows it); a text field only refreshes the summary, so typing and tabbing keep their focus.
+    if (FIELDS.has(key)) { state[key] = event.target.value; if (event.type === "change" && event.target.tagName === "SELECT") draw(event.currentTarget); else refresh(event.currentTarget); }
+  };
+  const onClick = (event) => {
+    const id = event.target?.closest?.("[data-preset]")?.dataset?.preset;
+    const preset = PRESETS.find(([key]) => key === id);
+    if (!preset || !state || readOnly) return;
+    touched = true;
+    Object.assign(state, preset[3]);
+    draw(event.currentTarget);
+  };
+
+  // The page's own blocks keep their place; these words only say which scope each one belongs to.
+  const label = (title, note) => {
+    const h3 = [...document.querySelectorAll("h3")].find((e) => e.textContent.trim() === title);
+    if (h3 && !h3.querySelector("[data-scope-note]")) h3.insertAdjacentHTML("beforeend", ` <span data-scope-note class="text-xs font-normal text-muted-foreground">${note}</span>`);
   };
 
   const readEditor = () => {
@@ -136,7 +213,9 @@
 
   const apply = (section) => {
     const name = readEditor();
-    const isNew = [...document.querySelectorAll("h2")].some((e) => e.textContent.trim() === "새 RoE");
+    // A RoE not saved yet is "새 RoE", or one started from a template (titled with the template's name): the header carries no "v<version>" until it is saved.
+    const title = [...document.querySelectorAll("h2")].find((e) => e.textContent.trim() === "새 RoE" || (name?.value && e.textContent.trim() === name.value));
+    const isNew = !!title && (title.textContent.trim() === "새 RoE" || !/^v\d+/.test(title.nextElementSibling?.textContent.trim() || ""));
     if (!loaded && !touched) {
       if (isNew) { state = fromPolicy(null); loaded = true; }
       else if (name?.value) {
@@ -152,6 +231,7 @@
 
   const mount = () => {
     const onEditor = location.pathname === "/roe" && [...document.querySelectorAll("h3")].some((e) => e.textContent.trim() === "자격증명 · 데이터");
+    if (onEditor) { label("대상 범위", "Asset Scope · 어디를 점검할 것인가"); label("행위 권한", "기존 방식 · 호환을 위해 유지"); }
     let section = document.getElementById(ID);
     if (!onEditor) {
       if (section) { section.remove(); state = null; loaded = false; touched = false; }
@@ -171,6 +251,7 @@
     section.className = "scroll-mt-4 rounded-lg border border-border bg-card";
     section.addEventListener("input", onChange);
     section.addEventListener("change", onChange);
+    section.addEventListener("click", onClick);
     state = null; loaded = false; touched = false;
     anchor.after(section);
     apply(section);
