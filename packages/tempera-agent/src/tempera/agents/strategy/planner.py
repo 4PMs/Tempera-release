@@ -21,6 +21,7 @@ from uuid import uuid4
 
 from requests.exceptions import HTTPError
 
+from tempera.intents.completion import EVIDENCE_KINDS
 from tempera.intents.scheduling import action_signature
 from tempera.agent.action_boundary import ActionScope, HttpAction
 from tempera.agent.constraints import (
@@ -155,6 +156,11 @@ def parse_artifact_read_intent(text: str) -> tuple[str, int]:
     return value["name"], value["offset"]
 
 
+# Verification can only check these kinds; anything else a model writes here could never be met.
+_REQUIRED_EVIDENCE = {"type": "array", "items": {"type": "string", "enum": list(EVIDENCE_KINDS)}, "uniqueItems": True,
+                      "description": "Machine-checked evidence kinds. Put any other requirement in completion_conditions."}
+
+
 _TOOLS = [
     {"type": "function", "function": {"name": "scoped_http_get",
         "description": "허용된 범위에서 GET 또는 HEAD로 진단합니다.",
@@ -166,7 +172,7 @@ _TOOLS = [
             "asset_scope": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
             "methodology_id": {"type": "string"}, "methodology_version": {"type": "string"},
             "completion_conditions": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
-            "required_evidence": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
+            "required_evidence": _REQUIRED_EVIDENCE,
             "resource_constraints": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
             "plan_version": {"type": "string"},
             "objective_id": {"type": "string"},
@@ -181,7 +187,7 @@ _TOOLS = [
             "asset_scope": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
             "methodology_id": {"type": "string"}, "methodology_version": {"type": "string"},
             "completion_conditions": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
-            "required_evidence": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
+            "required_evidence": _REQUIRED_EVIDENCE,
             "resource_constraints": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
             "plan_version": {"type": "string"},
             "objective_id": {"type": "string"},
@@ -773,11 +779,18 @@ class AssessmentPlanner:
                 asset_scope = (url,)
             completion = text_list("completion_conditions") if "completion_conditions" in args else ()
             evidence = text_list("required_evidence") if "required_evidence" in args else ()
+            # A model that describes evidence in prose would otherwise get every such intent refused. The text is kept as a
+            # completion condition: recorded, and judged by the Verification Agent when semantic checking is on.
+            completion = tuple(dict.fromkeys((*completion, *(item for item in evidence if item not in EVIDENCE_KINDS))))
+            evidence = tuple(item for item in evidence if item in EVIDENCE_KINDS)
             resources = text_list("resource_constraints") if "resource_constraints" in args else ()
             objective_id = args.get("objective_id")
             if objective_id is not None and (not isinstance(objective_id, str) or not objective_id.strip()):
                 raise _ToolArgumentsError(message, call, {"objective_id": "must be nonempty text"})
             covers = text_list("covers") if "covers" in args else ()
+            # A claim on a coverage item no objective has cannot be credited; drop the claim, not the whole assessment.
+            known = {row["item"] for objective in state.get("objectives", ()) for row in objective.get("coverage", ())}
+            covers = tuple(item for item in covers if item in known)
             if asset_scope:
                 for asset in asset_scope:
                     if asset.startswith(("http://", "https://")):

@@ -10,7 +10,7 @@ import json
 from dataclasses import asdict, dataclass, field
 
 # Evidence kinds a Planner may require, and what an observation must look like to count as that kind.
-_EVIDENCE_KINDS = {
+EVIDENCE_KINDS = {
     # The runner's default: a stored, hashed observation of this intent.
     "worker_observation": lambda o: bool(o.get("evidence_sha256")),
     "http_observation": lambda o: o.get("tool") == "scoped_http_get"
@@ -95,7 +95,7 @@ def judge_completion(intent: dict, observations: list[dict], *, worker_done: boo
         return CompletionJudgement(identifier, False, "no_observation_for_this_intent", basis)
     unmet, unjudged = [], []
     for kind in intent.get("required_evidence") or ():
-        rule = _EVIDENCE_KINDS.get(kind)
+        rule = EVIDENCE_KINDS.get(kind)
         if rule is None:
             unmet.append(f"required_evidence:{kind}:unsupported_kind")
         elif not any(rule(o) for o in valid):

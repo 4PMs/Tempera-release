@@ -83,6 +83,21 @@ class PlannerContracts(unittest.TestCase):
         except Exception as exc:  # a bad model reply must not end the run as a crash
             return {"crash": f"{type(exc).__name__}: {exc}"}
 
+    def test_prose_evidence_from_a_model_becomes_a_condition_instead_of_an_unmeetable_requirement(self):
+        self.scenario(lambda b: [[
+            get(b, "/metrics", intent_id="metrics", completion_conditions=["body read"],
+                required_evidence=["HTTP status and response body", "http_observation"]),
+        ]])
+        row = {r["intent_id"]: r for r in contracts(self.root)[0]}["metrics"]
+        self.assertNotIn("HTTP status and response body", row["required_evidence"])
+        self.assertIn("http_observation", row["required_evidence"])
+        self.assertIn("HTTP status and response body", row["completion_conditions"])
+
+    def test_a_claim_on_an_unknown_coverage_item_does_not_end_the_assessment(self):
+        result = self.scenario(lambda b: [[get(b, "/metrics", intent_id="metrics", covers=["invented-item"])]])
+        self.assertNotIn("unknown coverage item", str(result.get("error") or result.get("crash") or ""))
+        self.assertIn("metrics", {r["intent_id"] for r in contracts(self.root)[0]})
+
     def test_planner_output_becomes_structured_contracts_with_dependencies(self):
         self.scenario(lambda b: [[
             get(b, "/metrics", intent_id="metrics", asset_scope=[b + "/metrics"], methodology_id="exposure-check",
