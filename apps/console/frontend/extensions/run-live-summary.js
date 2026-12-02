@@ -4,7 +4,7 @@
   "use strict";
   const ROUTE = /^\/runs\/([0-9a-f]{32})\/live\/?$/;
   const POLL_MS = 3000;
-  let runId = null, row = null, timer = null, lastHtml = "";
+  let runId = null, row = null, timer = null, lastHtml = "", busy = false, last = 0;
 
   const shared = () => window.TemperaOrchestration;
   const now = (view) => {
@@ -71,6 +71,12 @@
   };
 
   const load = async () => {
+    if (busy) return;
+    busy = true;
+    last = Date.now();
+    try { await run(); } finally { busy = false; }
+  };
+  const run = async () => {
     window.clearTimeout(timer);
     const match = ROUTE.exec(location.pathname);
     if (!match || !shared()) { row?.remove(); row = null; runId = null; return; }
@@ -87,7 +93,7 @@
 
   new MutationObserver(() => {
     const match = ROUTE.exec(location.pathname);
-    if (match && (match[1] !== runId || !row?.isConnected)) load();
+    if (match && (match[1] !== runId || !row?.isConnected) && Date.now() - last > 1000) load();
     if (!match && row) { row.remove(); row = null; runId = null; window.clearTimeout(timer); }
   }).observe(document.body, { childList: true, subtree: true });
   window.addEventListener("popstate", load);

@@ -2,7 +2,7 @@
 (() => {
   "use strict";
   const POLL_MS = 2500;
-  let runId = null, panel = null, timer = null, lastHtml = "";
+  let runId = null, panel = null, timer = null, lastHtml = "", busy = false, last = 0;
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const route = () => { const m = /^\/analysis\/([^/]+)\/flow\/?$/.exec(window.location?.pathname ?? ""); return m ? decodeURIComponent(m[1]) : null; };
   const STATE = { open: "대기", running: "실행 중", done: "완료", blocked: "완료 거부/차단", stopped: "중지", exhausted: "시간 소진", handed_off: "이관" };
@@ -153,18 +153,23 @@
     return view;
   };
   const load = async () => {
-    if (timer) window.clearTimeout?.(timer);
-    const next = route();
-    if (!next) { panel?.remove(); panel = null; runId = null; lastHtml = ""; return; }
-    runId = next;
+    if (busy) return;
+    busy = true;
+    last = Date.now();
     try {
-      const view = await fetchView(runId);
-      if (view) mount(render(view));
-    } catch { /* keep the last rendering */ }
-    timer = window.setTimeout(load, POLL_MS);
+      if (timer) window.clearTimeout?.(timer);
+      const next = route();
+      if (!next) { panel?.remove(); panel = null; runId = null; lastHtml = ""; return; }
+      runId = next;
+      try {
+        const view = await fetchView(runId);
+        if (view) mount(render(view));
+      } catch { /* keep the last rendering */ }
+      timer = window.setTimeout(load, POLL_MS);
+    } finally { busy = false; }
   };
   window.TemperaOrchestration = { label, outcomeOf, coverageOf, tokensOf, num, fetchView, summaryLine, esc };
-  new MutationObserver(() => { if (route() && !panel?.isConnected) load(); }).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver(() => { if (route() && !panel?.isConnected && Date.now() - last > 1000) load(); }).observe(document.body, { childList: true, subtree: true });
   window.addEventListener("popstate", load);
   load();
   if (typeof module !== "undefined") module.exports = { render, label, outcomeOf, coverageOf };
