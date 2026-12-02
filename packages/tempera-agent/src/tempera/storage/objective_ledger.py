@@ -10,36 +10,17 @@ from __future__ import annotations
 
 import json
 
+from tempera.orchestration.coverage import CoverageEvaluator
+
+
+_COVERAGE = CoverageEvaluator()
+
 
 def _json(value, fallback):
     try:
         return json.loads(value)
     except (TypeError, ValueError):
         return fallback
-
-
-def _coverage_lifecycle(row: dict, candidates: list[dict]) -> str:
-    """A display/audit lifecycle derived from canonical coverage and intent state.
-
-    `objective_coverage.state` remains the compatibility source of truth.  This
-    richer value makes planned, running, policy-restricted and independently
-    verified coverage distinguishable without creating a second state machine.
-    """
-    if row["state"] == "covered":
-        verdict = _json(row.get("verification_feedback"), {}).get("verdict")
-        return "verified" if verdict == "verified" else "covered"
-    states = {item["state"] for item in candidates}
-    if "running" in states:
-        return "in_progress"
-    if "open" in states:
-        return "planned"
-    reasons = {item.get("status_reason") or "" for item in candidates}
-    if any(reason.startswith(("roe_blocked", "policy_blocked", "policy_restricted", "approval_required"))
-           for reason in reasons):
-        return "restricted"
-    if candidates:
-        return "inconclusive"
-    return "uncovered"
 
 
 def normalize_objective_specs(goals: list[str], specs) -> list[dict]:
@@ -97,9 +78,11 @@ def objective_rows(db, exploration: int) -> list[dict]:
                 "WHERE c.node_id=? ORDER BY c.rowid", (row["node_id"],)):
             item = dict(raw)
             candidates = [candidate for candidate in candidate_rows if item["item"] in candidate["covers"]]
+            verification = _json(item.get("verification_feedback"), {})
             coverage.append({
                 "item": item["item"], "state": item["state"],
-                "lifecycle_state": _coverage_lifecycle(item, candidates),
+                "lifecycle_state": _COVERAGE.evaluate(
+                    item["state"], candidates, verification_verdict=verification.get("verdict")),
                 "intent_id": item["intent_id"], "evidence_refs": _json(item["evidence_refs"], []),
                 "candidate_intents": [{
                     "intent_id": candidate["intent_id"], "state": candidate["state"],

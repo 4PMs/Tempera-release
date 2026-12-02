@@ -19,8 +19,8 @@ from threading import Thread
 from time import monotonic, time
 
 from tempera.db.tasks import TaskStore
-from tempera.orchestration.decision_engine import DecisionEngine
 from tempera.orchestration.progress import DEFAULT_STALL_ROUNDS, ProgressTracker
+from tempera.orchestration.service import OrchestratorService
 from tempera.verification.claims import ClaimSpec
 
 
@@ -128,7 +128,7 @@ class TaskCoordinator:
                  followup_admitter=None, eligibility=None, budget_gate=None,
                  schedule_weights=None, stall_rounds=DEFAULT_STALL_ROUNDS,
                  closing_round=False, closing_round_seconds=120.0,
-                 decision_engine=None, violation_monitor=None):
+                 decision_engine=None, violation_monitor=None, orchestrator_service=None):
         if (type(planner_coalesce_seconds) not in (int, float)
                 or not isfinite(planner_coalesce_seconds)
                 or not 0 <= planner_coalesce_seconds <= 1):
@@ -159,8 +159,8 @@ class TaskCoordinator:
         self.eligibility = eligibility
         # budget_gate() -> True when no more model-backed work may start.
         self.budget_gate = budget_gate
-        self.decision_engine = decision_engine or DecisionEngine()
-        self.violation_monitor = violation_monitor
+        self.orchestrator = orchestrator_service or OrchestratorService(
+            decision_engine=decision_engine, violation_monitor=violation_monitor)
         self.stop_reason = None
         self.actual_policy_violation = None
         self.schedule_weights = schedule_weights
@@ -176,7 +176,7 @@ class TaskCoordinator:
     def _record_route(self, task_id: int, state=None, **context):
         """Journal the deterministic lifecycle route without changing execution authority."""
         state = self.store.show(task_id) if state is None else state
-        decision = self.decision_engine.decide(state, **context)
+        decision = self.orchestrator.decide(state, **context)
         key = (decision.route, decision.reason_code,
                json.dumps(decision.detail, ensure_ascii=False, sort_keys=True, separators=(',', ':')))
         if self._last_route.get(task_id) == key:
@@ -470,16 +470,15 @@ class TaskCoordinator:
                                 return 'no_executable_intent' if unbounded_steps else 'waiting'
 
                 state = self.store.show(task_id)
-                if self.violation_monitor is not None:
-                    violation = self.violation_monitor.poll()
-                    if violation is not None:
-                        self.actual_policy_violation = violation.to_dict()
-                        self.stop_reason = 'gateway_actual_violation'
-                        self._record_route(
-                            task_id, state, actual_policy_violation=self.actual_policy_violation)
-                        hard_stop = True
-                        self.store.set_terminal(task_id, 'failed')
-                        return 'failed'
+                violation = self.orchestrator.poll_violation()
+                if violation is not None:
+                    self.actual_policy_violation = violation.to_dict()
+                    self.stop_reason = 'gateway_actual_violation'
+                    self._record_route(
+                        task_id, state, actual_policy_violation=self.actual_policy_violation)
+                    hard_stop = True
+                    self.store.set_terminal(task_id, 'failed')
+                    return 'failed'
                 self._record_route(task_id, state, stalled=stalled)
                 deadline = state['deadline_at']
                 if state['status'] in ('done', 'failed', 'timeout'):

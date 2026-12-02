@@ -5,7 +5,9 @@ from pathlib import Path
 
 from tempera.agent.coordination import IntentRequest, PlanResult, TaskCoordinator, WorkerResult
 from tempera.db.tasks import TaskStore
+from tempera.orchestration.coverage import CoverageEvaluator
 from tempera.orchestration.decision_engine import DecisionEngine, RouteDecision
+from tempera.orchestration.service import OrchestratorService
 
 
 def http(url):
@@ -49,6 +51,34 @@ class DecisionEngineTests(unittest.TestCase):
     def test_actual_gateway_violation_has_highest_precedence(self):
         decision = self.engine.decide(self.base, budget_exhausted=True, actual_policy_violation=True)
         self.assertEqual(decision.route, "stop_policy_violation")
+
+
+class OrchestratorServiceTests(unittest.TestCase):
+    def test_coverage_evaluator_is_storage_independent(self):
+        evaluator = CoverageEvaluator()
+        self.assertEqual(evaluator.evaluate("open", []), "uncovered")
+        self.assertEqual(evaluator.evaluate("open", [{"state": "open"}]), "planned")
+        self.assertEqual(evaluator.evaluate("open", [{"state": "running"}]), "in_progress")
+        self.assertEqual(evaluator.evaluate(
+            "open", [{"state": "blocked", "status_reason": "policy_restricted"}]), "restricted")
+        self.assertEqual(evaluator.evaluate(
+            "covered", [], verification_verdict="verified"), "verified")
+
+    def test_service_groups_decision_and_violation_sources_without_storage(self):
+        marker = object()
+
+        class Monitor:
+            def poll(self):
+                return marker
+
+        service = OrchestratorService(violation_monitor=Monitor())
+        state = {
+            "status": "created", "bootstrapped": 1, "queued": 0,
+            "open_goal_ids": [1], "objectives": [],
+            "intents": [{"id": 2, "state": "open"}], "verification_feedback": [],
+        }
+        self.assertEqual(service.decide(state).route, "dispatch_next_task")
+        self.assertIs(service.poll_violation(), marker)
 
 
 class OrchestrationJournalAndCoverageTests(unittest.TestCase):

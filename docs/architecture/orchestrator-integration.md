@@ -32,11 +32,13 @@ flowchart TD
 | Architecture responsibility | Runtime implementation | Notes |
 |---|---|---|
 | Customer objective and coverage ledger | `storage/objective_ledger.py` | Coverage exposes `uncovered`, `planned`, `in_progress`, `covered`, `verified`, `restricted`, and `inconclusive` lifecycle states. The existing `open/covered` database field remains the compatibility source of truth. |
+| Coverage judgement | `orchestration/coverage.py` | Pure, storage-independent lifecycle evaluation; the existing ledger supplies persisted inputs and remains authoritative. |
 | Admission and task graph | `storage/task_store.py` | Existing scope, dependency, duplicate, lease and intent-contract checks remain authoritative. |
 | Priority and sequential allocation | `intents/scheduling.py`, `TaskStore.claim_next()` | Deterministic hard constraints run before scoring. |
 | Safe Proof result propagation | `agents/pentest/agent.py` | `policy_restricted` and approval/denial reasons are preserved instead of being collapsed into a transport error. Safe Proof never proves the original action. |
 | Result and verification feedback | `orchestration/coordinator.py`, `verification/agent.py` | Both accepted and refused verification verdicts are persisted; refused verdicts can request an admitted follow-up. |
 | Next route and completion decision | `orchestration/decision_engine.py` | Deterministic, model-free decision with an explicit reason code. |
+| Orchestrator composition | `orchestration/service.py` | Thin grouping of route decisions and the optional Gateway signal source. Existing Coordinator, TaskStore and Runner connections remain unchanged. |
 | Audit journal | `orchestration_decisions` in `TaskStore` | Identical consecutive decisions are deduplicated and included in the Run result. |
 | Live actual-violation stop | `orchestration/violation_monitor.py` | Tails a normalized independent-Gateway event stream. Only an explicit `roe_status=escaped` stops the run; raw method/path/status data is never guessed to be a violation. |
 

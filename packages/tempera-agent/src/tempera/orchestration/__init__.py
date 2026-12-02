@@ -11,6 +11,8 @@ from .coordinator import (
     WorkerResult,
 )
 from .decision_engine import DecisionEngine, RouteDecision
+from .coverage import CoverageEvaluator
+from .service import OrchestratorService
 from .violation_monitor import GatewayViolation, GatewayViolationMonitor
 
 __all__ = [
@@ -24,6 +26,8 @@ __all__ = [
     "WorkerResult",
     "DecisionEngine",
     "RouteDecision",
+    "CoverageEvaluator",
+    "OrchestratorService",
     "GatewayViolation",
     "GatewayViolationMonitor",
 ]
