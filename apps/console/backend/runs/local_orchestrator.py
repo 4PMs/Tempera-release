@@ -306,7 +306,10 @@ class LocalOrchestrator:
             env["TEMPERA_GATEWAY_CONTROL_TOKEN"] = gateway_session["session"]["gateway_control_token"]
         # Whatever was waiting for a person belonged to an agent process that is gone; the new process asks again.
         self._expire_stale_pending(root)
-        process = subprocess.Popen(command, cwd=str(root), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        # A file, not a pipe: nothing reads the output until the agent exits, and a pipe that fills up (a large --json result)
+        # blocks the agent in write() for ever, leaving the Run "running".
+        with (root / "local-run.log").open("w", encoding="utf-8") as log:
+            process = subprocess.Popen(command, cwd=str(root), env=env, stdout=log, stderr=subprocess.STDOUT, text=True)
         config = json.loads(agent_config.read_text(encoding="utf-8"))
         approval = config.get("approval") or {}
         judge = approval.get("judge") if isinstance(approval, dict) else None
@@ -330,9 +333,11 @@ class LocalOrchestrator:
             target = ((config.get("target") or {}).get("url") if isinstance(config, dict) else None)
             if not isinstance(target, str) or not target:
                 raise ValueError("Gateway session target is missing")
+            # The origin only: the Agent sends the full path, and the Gateway appends it to whatever path the upstream has.
+            parts = urlsplit(target)
             session = client.start(
                 run_id,
-                target,
+                urlunsplit((parts.scheme, parts.netloc, "", "", "")),
                 max_requests_per_second=public.get("max_requests_per_second"),
                 auth_profile=public.get("auth_profile"),
             )
@@ -1021,9 +1026,12 @@ class LocalOrchestrator:
             self._sync_live_actions(job["root"])
             time.sleep(0.2)
         self._sync_live_actions(job["root"])
-        output, _ = process.communicate()
+        process.wait()
         root = job["root"]
-        (root / "local-run.log").write_text(output or "", encoding="utf-8")
+        try:
+            output = (root / "local-run.log").read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            output = ""
         result = None
         decoder = json.JSONDecoder()
         for offset, char in enumerate(output or ""):
