@@ -1452,7 +1452,8 @@ class TaskStore:
 
     def apply_worker_result(self, task_id, intent_id, owner, *, state='done',
                             facts=(), findings=(), proofs=(), expected_pause_generation=None,
-                            reason=None, evidence_refs=(), live_observation=True, attempt_outcomes=(), covers_credited=None):
+                            reason=None, evidence_refs=(), live_observation=True, attempt_outcomes=(), covers_credited=None,
+                            coverage_unjudged=False):
         """Commit one Worker result, its evidence and goal proofs atomically."""
         if state not in ('done', 'blocked', 'stopped', 'exhausted'):
             raise ValueError('unknown intent settlement')
@@ -1494,7 +1495,7 @@ class TaskStore:
                 # objective with no further completion conditions is met once every required item is covered.
                 for objective in ledger.record_coverage(db, exp, intent_id, evidence_refs,
                                                         live_observation=live_observation,
-                                                        credited=covers_credited):
+                                                        credited=covers_credited, unjudged=coverage_unjudged):
                     if (created and not json.loads(objective['completion_conditions'] or '[]')
                             and db.execute("SELECT state FROM nodes WHERE id=?",
                                            (objective['node_id'],)).fetchone()[0] == 'open'):

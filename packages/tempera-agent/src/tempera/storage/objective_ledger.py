@@ -120,7 +120,9 @@ def resolve_objective(db, exploration: int, payload: dict) -> dict:
 #   blocked    the Run's own policy (scope, RoE, approval) stopped it
 #   failed     the request or the worker failed
 #   covered    an intent for it was verified AND looked at the target (a live, answered request)
-ITEM_STATES = ("open", "attempted", "blocked", "failed", "covered")
+#   observed   the target was looked at (a live, answered request) but nothing judged whether that inspected the item; it does not
+#              count toward the objective, because an index page answers every request the same way
+ITEM_STATES = ("open", "attempted", "blocked", "failed", "observed", "covered")
 
 
 def attempt_state(state: str, reason: str | None, outcomes=()) -> str | None:
@@ -152,7 +154,7 @@ def record_attempt(db, exploration: int, intent_node: int, state: str, reason: s
 
 
 def record_coverage(db, exploration: int, intent_node: int, evidence_refs, *, live_observation: bool = True,
-                    credited=None) -> list[dict]:
+                    credited=None, unjudged: bool = False) -> list[dict]:
     """Mark the items a verified intent covers. Returns objectives whose required coverage became complete.
 
     `live_observation` is whether the intent looked at the target (an answered request). An intent that only re-read stored data
@@ -171,6 +173,13 @@ def record_coverage(db, exploration: int, intent_node: int, evidence_refs, *, li
         for item in covers:
             db.execute("UPDATE objective_coverage SET state='attempted',intent_node_id=? WHERE node_id=? AND item=? "
                        "AND state<>'covered'", (intent_node, objective["node_id"], item))
+        return []
+    if unjudged:
+        # No independent judge looked at which items these observations inspected: they are recorded as observed, never covered.
+        for item in covers:
+            db.execute("UPDATE objective_coverage SET state='observed',intent_node_id=?,evidence_refs=? WHERE node_id=? AND item=? "
+                       "AND state NOT IN ('covered')", (intent_node, json.dumps(list(evidence_refs), ensure_ascii=False),
+                                                         objective["node_id"], item))
         return []
     if credited is not None:
         for item in [c for c in covers if c not in credited]:

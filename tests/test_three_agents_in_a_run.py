@@ -25,6 +25,12 @@ class Recording(Scripted):
         self.prompts, self.verdict, self.verification_calls = [], verdict, 0
 
     def generate(self, system_prompt, user_prompt, max_tokens=None, tools=None, **kw):
+        if "coverage items" in system_prompt:     # the judge of which claimed Coverage items were inspected: always yes here
+            self.coverage_calls = getattr(self, "coverage_calls", 0) + 1
+            items = json.loads(user_prompt)["items"]
+            return SimpleNamespace(provider="scripted", model=self.model, tool_calls=(), finish_reason="stop", raw_response=None,
+                                   content=json.dumps({i: {"verdict": "satisfied", "reason": "inspected"} for i in items}),
+                                   usage={"prompt_tokens": 7, "completion_tokens": 3})
         if "independent verification agent" in system_prompt:
             self.verification_calls += 1
             body = json.dumps(self.verdict or {"verdict": "satisfied", "reason": "page was fetched", "missing": []})
@@ -41,6 +47,12 @@ GOAL = {"description": "Map the public pages.", "goals": ["public pages mapped"]
 
 
 class ThreeAgents(_Quiet):
+    def scenario(self, make_turns, *, runtime=None, extra=None, model=None):
+        """A Run that names Coverage has the independent judge on, as the Console now configures it; tests that want it off say so."""
+        extra = dict(extra or {})
+        extra.setdefault("verification", {"mode": "legacy", "intent_semantic": True})
+        return super().scenario(make_turns, runtime=runtime, extra=extra, model=model)
+
     # ---- roles ---------------------------------------------------------------------------------------------------
     def test_each_role_runs_and_is_reported_separately(self):
         result, provider = self._objective_run(("metrics", "probe"))
@@ -51,16 +63,18 @@ class ThreeAgents(_Quiet):
         self.assertTrue(all(j["verdict"] == "verified" and j["evidence_refs"] for j in judged))
         self.assertIn("verification read stored observations only; it did not contact the target",
                       judged[0]["verification_limits"])
-        self.assertEqual(provider.verification_calls, 0)             # deterministic conditions: no model call
+        self.assertEqual(provider.verification_calls, 0)             # deterministic conditions: no condition is sent to a model
         self.assertIn("strategy", result["usage"]["by_role"])
-        self.assertNotIn("verification", result["usage"]["by_role"])
+        # the only Verification calls are the judge of the Coverage the two intents claimed, one call each
+        self.assertEqual(result["usage"]["by_role"]["verification"]["calls"], provider.coverage_calls)
+        self.assertEqual(provider.coverage_calls, 2)
 
     def test_verification_agent_holds_no_way_to_reach_the_target(self):
         from tempera.agents.verification import VerificationAgent
         names = set(vars(VerificationAgent(provider=None)))
         self.assertFalse({"dispatcher", "boundary", "transport", "scope", "store"} & names)
 
-    def _objective_run(self, covered, *, runtime=None, goal=None, verdict=None, conditions=None):
+    def _objective_run(self, covered, *, runtime=None, goal=None, verdict=None, conditions=None, judged=True):
         def turns(base):
             task_objective = "obj-1-1"
             return [[get(base, "/" + ("metrics" if item == "metrics" else "fixtures/probe"),
@@ -72,7 +86,8 @@ class ThreeAgents(_Quiet):
         def make(base):
             provider["p"] = Recording(turns(base), verdict)
             return provider["p"]
-        result = self.scenario(None, runtime=runtime, extra={"goal": goal or GOAL}, model=make)
+        result = self.scenario(None, runtime=runtime, extra={"goal": goal or GOAL, "verification": {
+            "mode": "legacy", "intent_semantic": judged}}, model=make)
         self.assertNotIn("crash", result, result.get("crash"))
         return result, provider["p"]
 
@@ -172,12 +187,21 @@ class ThreeAgents(_Quiet):
 
     def test_free_text_condition_uses_a_model_only_when_semantic_checking_is_on(self):
         text = ["the page lists service metrics"]
-        result, provider = self._objective_run(("metrics",), conditions=text)
+        result, provider = self._objective_run(("metrics",), conditions=text, judged=False)
         self.assertEqual(provider.verification_calls, 0)
         result, provider = self._objective_run(
-            ("metrics",), conditions=text, goal=GOAL,
+            ("metrics",), conditions=text, goal=GOAL, judged=False,
             verdict={"verdict": "satisfied", "reason": "metrics text present", "missing": []})
         self.assertEqual(provider.verification_calls, 0)             # still off: not enabled in config
+
+    def test_without_the_judge_coverage_is_only_observed_and_the_objective_is_never_called_met(self):
+        result, provider = self._objective_run(("metrics", "probe"), judged=False)
+        objective = result["objectives"][0]
+        self.assertEqual({item["state"] for item in objective["coverage"]}, {"observed"})
+        self.assertNotEqual(objective["status"], "met")
+        self.assertEqual(sorted(objective["gaps"]), ["metrics", "probe"])
+        self.assertFalse(result["goal_met"])
+        self.assertEqual(getattr(provider, "coverage_calls", 0), 0)
 
     def test_semantic_verification_is_metered_in_the_shared_run_budget(self):
         text = ["the page lists service metrics"]

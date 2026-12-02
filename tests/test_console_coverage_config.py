@@ -60,6 +60,18 @@ class Config(unittest.TestCase):
         self.assertIsNotNone(resolve_impact_policy(config))
         self.assertIsNone(resolve_impact_policy(self.build()))
 
+    def test_the_independent_coverage_judge_is_on_by_default_and_off_only_when_asked(self):
+        named = [{"goal": "g", "coverage": ["a"]}]
+        by_default = coverage_config.verification_fields({"objectives": named})
+        self.assertEqual(by_default, {"verification": {"mode": "legacy", "intent_semantic": True, "finding_semantic": False}})
+        shadow = coverage_config.verification_fields({"objectives": named, "verification_mode": "shadow"})
+        self.assertTrue(shadow["verification"]["intent_semantic"])
+        self.assertEqual(coverage_config.verification_fields({"objectives": named, "verification_intent_semantic": False}), {})
+        self.assertEqual(coverage_config.verification_fields({}), {})                      # no Coverage named: nothing to judge
+        self.assertEqual(coverage_config.verification_fields({"objectives": [{"goal": "g"}]}), {})
+        with self.assertRaises(ValueError):                                                 # asking for it outright still needs shadow
+            coverage_config.verification_fields({"objectives": named, "verification_intent_semantic": True, "verification_mode": "legacy"})
+
     def test_a_request_without_objectives_is_unchanged(self):
         config = self.build()
         self.assertNotIn("objectives", config["goal"])
@@ -96,7 +108,8 @@ class ReachesTheScheduler(_Quiet):
                 get(base, "/metrics?r=1", intent_id="r", objective_id="obj-1-1", covers=["a"]),
             ]])
         result = self.scenario(None, runtime={"worker_count": 1}, extra={"goal": {
-            "description": goal["description"], "goals": goal["goals"], "objectives": goal["objectives"]}}, model=model)
+            "description": goal["description"], "goals": goal["goals"], "objectives": goal["objectives"]},
+            "verification": {"mode": "legacy", "intent_semantic": True}}, model=model)
         self.assertNotIn("crash", result, result.get("crash"))
         decisions = {d["detail"]["intent_id"]: d["detail"]["score"]["rationale"] for d in result["scheduling"]}
         self.assertIn("coverage_gain=2", decisions["p"])          # claims two open gaps: chosen first

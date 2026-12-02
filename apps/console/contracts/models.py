@@ -109,7 +109,8 @@ class RunConfig(BaseModel):
     # verification_semantic judges Findings (advisory); verification_intent_semantic can refuse an intent's completion.
     verification_mode: Literal["legacy", "shadow"] = "legacy"
     verification_semantic: bool = False
-    verification_intent_semantic: bool = False
+    # None: judged by default when the Run names Coverage (see coverage_config.verification_fields); False turns the judge off.
+    verification_intent_semantic: bool | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -143,7 +144,7 @@ class RunConfig(BaseModel):
 
     @model_validator(mode="after")
     def _semantic_needs_shadow(self):
-        if (self.verification_semantic or self.verification_intent_semantic) and self.verification_mode != "shadow":
+        if (self.verification_semantic or self.verification_intent_semantic is True) and self.verification_mode != "shadow":
             raise ValueError("semantic verification requires verification_mode=shadow")
         return self
 

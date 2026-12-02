@@ -78,11 +78,18 @@ def verification_fields(request: dict) -> dict[str, Any]:
     completion conditions decide whether an intent counts as done. Both count against the Run's token budget.
     """
     finding = request.get("verification_semantic") is True
-    intent = request.get("verification_intent_semantic") is True
-    if request.get("verification_mode") != "shadow":
-        if finding or intent:
+    asked = request.get("verification_intent_semantic")
+    has_coverage = any(isinstance(o, dict) and (o.get("coverage") or o.get("preset")) for o in request.get("objectives") or ())
+    # A Run that names Coverage gets the independent judge by default: without it an index page covers every item. Turning it off
+    # is explicit (False), and then Coverage is only ever "observed", never "covered" (the Agent never calls such an objective met).
+    intent = has_coverage if asked is None else asked is True
+    mode = request.get("verification_mode")
+    if mode != "shadow":
+        if finding or asked is True:
             raise ValueError("semantic verification requires verification_mode=shadow")
-        return {}
+        if not intent:
+            return {}
+        return {"verification": {"mode": "legacy", "intent_semantic": True, "finding_semantic": False}}
     return {"verification": {"mode": "shadow", "intent_semantic": intent, "finding_semantic": finding}}
 
 

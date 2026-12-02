@@ -61,6 +61,18 @@ class CoverageStates(unittest.TestCase):
         states, objective = self.states()
         self.assertEqual((states[ITEMS[0]], objective["status"]), ("covered", "met"))
 
+    def test_unjudged_observations_are_observed_never_covered_and_never_meet_the_objective(self):
+        for item in ITEMS:
+            self.run_intent(http("https://t.example/" + item), [item], coverage_unjudged=True)
+        states, objective = self.states()
+        self.assertEqual(set(states.values()), {"observed"})
+        self.assertEqual(objective["gaps"], ITEMS)
+        self.assertNotEqual(objective["status"], "met")
+        self.assertEqual(self.store.show(self.task_id)["goals"][0]["state"], "open")
+        # a judged intent can still cover the item afterwards: observed is not a dead end
+        self.run_intent(http("https://t.example/again"), [ITEMS[0]], covers_credited={ITEMS[0]})
+        self.assertEqual(self.states()[0][ITEMS[0]], "covered")
+
     def test_blocked_failed_and_attempted_are_told_apart(self):
         self.run_intent(http("https://t.example/a"), [ITEMS[0]], state="blocked", reason="completion_conditions_not_met",
                         attempt_outcomes=("policy_blocked",))
