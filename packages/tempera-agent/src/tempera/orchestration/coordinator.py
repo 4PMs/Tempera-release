@@ -335,6 +335,7 @@ class TaskCoordinator:
                         result_state = 'blocked'
                         completion_reason = (completion_reason or getattr(verified, 'reason', None)
                                              or 'completion_unverified')
+                judged = (getattr(report, 'judgement', None) or {}).get('extras') or {}
                 persisted_facts = result.facts if result_state == 'done' else ()
                 persisted_findings = result.findings if result_state == 'done' else ()
                 persisted_proofs = result.proofs if result_state == 'done' else ()
@@ -345,6 +346,9 @@ class TaskCoordinator:
                     reason=completion_reason,
                     evidence_refs=(tuple(getattr(report, 'evidence_refs', ()))
                                    if result_state == 'done' else ()),
+                    # Without a judgement there is nothing to doubt; with one, coverage needs a live look at the target.
+                    live_observation=judged.get('live_http_observations', 1) > 0,
+                    attempt_outcomes=tuple(judged.get('outcomes') or ()),
                 )
                 if report is not None and result_state == 'blocked':
                     self._handle_refusal(task_id, current, settled_intent, report)

@@ -84,6 +84,8 @@ def objective_rows(db, exploration: int) -> list[dict]:
             "asset_scope": _json(row["asset_scope"], []),
             "completion_conditions": _json(row["completion_conditions"], []),
             "coverage": coverage, "gaps": gaps, "intents": intents, "evidence_refs": evidence,
+            "coverage_states": {name: sum(1 for item in coverage if item["state"] == name) for name in ITEM_STATES
+                                if any(item["state"] == name for item in coverage)},
         })
     return result
 
@@ -112,8 +114,48 @@ def resolve_objective(db, exploration: int, payload: dict) -> dict:
     return {**payload, "objective_id": objective_id}
 
 
-def record_coverage(db, exploration: int, intent_node: int, evidence_refs) -> list[dict]:
-    """Mark the items a verified intent covers. Returns objectives whose required coverage became complete."""
+# Where an item stands. Only `covered` counts toward an objective; the others say honestly why it does not:
+#   open       nothing has been tried for it
+#   attempted  an intent for it ran but did not look at the target, or did not meet its conditions
+#   blocked    the Run's own policy (scope, RoE, approval) stopped it
+#   failed     the request or the worker failed
+#   covered    an intent for it was verified AND looked at the target (a live, answered request)
+ITEM_STATES = ("open", "attempted", "blocked", "failed", "covered")
+
+
+def attempt_state(state: str, reason: str | None, outcomes=()) -> str | None:
+    """The item state a settled-but-not-covering intent leaves behind; None when it says nothing (a stop)."""
+    if state == "stopped":
+        return None
+    seen = set(outcomes or ())
+    if seen & {"policy_blocked", "policy_restricted"}:
+        return "blocked"
+    if "execution_error" in seen or (reason or "") == "worker_failed":
+        return "failed"
+    return "attempted"
+
+
+def record_attempt(db, exploration: int, intent_node: int, state: str, reason: str | None = None, outcomes=()) -> None:
+    """An intent covering items ended without covering them: say how, never downgrading an item that is covered."""
+    new = attempt_state(state, reason, outcomes)
+    contract = db.execute("SELECT objective_id, covers FROM intent_contracts WHERE node_id=?", (intent_node,)).fetchone()
+    if new is None or contract is None or not contract["objective_id"]:
+        return
+    objective = db.execute(
+        "SELECT o.node_id FROM objectives o JOIN nodes n ON n.id=o.node_id WHERE n.exploration_id=? AND o.objective_id=?",
+        (exploration, contract["objective_id"])).fetchone()
+    if objective is None:
+        return
+    for item in _json(contract["covers"], []):
+        db.execute("UPDATE objective_coverage SET state=?,intent_node_id=? WHERE node_id=? AND item=? AND state<>'covered'",
+                   (new, intent_node, objective["node_id"], item))
+
+
+def record_coverage(db, exploration: int, intent_node: int, evidence_refs, *, live_observation: bool = True) -> list[dict]:
+    """Mark the items a verified intent covers. Returns objectives whose required coverage became complete.
+
+    `live_observation` is whether the intent looked at the target (an answered request). An intent that only re-read stored data
+    is verified for what it did, but it did not inspect anything new, so its items are `attempted`, not `covered`."""
     contract = db.execute("SELECT objective_id, covers FROM intent_contracts WHERE node_id=?", (intent_node,)).fetchone()
     if contract is None or not contract["objective_id"]:
         return []
@@ -122,6 +164,11 @@ def record_coverage(db, exploration: int, intent_node: int, evidence_refs) -> li
         "SELECT o.* FROM objectives o JOIN nodes n ON n.id=o.node_id WHERE n.exploration_id=? AND o.objective_id=?",
         (exploration, contract["objective_id"])).fetchone()
     if objective is None or not covers:
+        return []
+    if not live_observation:
+        for item in covers:
+            db.execute("UPDATE objective_coverage SET state='attempted',intent_node_id=? WHERE node_id=? AND item=? "
+                       "AND state<>'covered'", (intent_node, objective["node_id"], item))
         return []
     for item in covers:
         db.execute(
