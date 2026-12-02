@@ -68,7 +68,7 @@ class IntentCompletionTests(unittest.TestCase):
             status = TaskCoordinator(
                 store, planner, worker,
                 intent_completion_verifier=lambda _state, _intent, _result: False,
-            ).run(task_id, max_steps=4)
+            ).run(task_id, max_steps=10)   # room for the bounded re-plans an empty plan gets while the goal is open
             self.assertIn(status, {"waiting", "no_executable_intent"})
             intent = store.show(task_id)["intents"][0]
             self.assertEqual(intent["state"], "blocked")

@@ -274,16 +274,38 @@ class ThreeAgents(_Quiet):
         self.assertEqual(len(ids), len(set(ids)))
 
 
-    def test_a_repeated_malformed_argument_drops_the_call_but_a_scope_problem_still_fails(self):
+    def test_a_repeated_malformed_argument_drops_the_call(self):
         """Seen with a real model: an extra field on diagnostic_read_artifact, repeated after feedback."""
         bad = ("diagnostic_read_artifact", {"name": "diagnostic-1.json", "purpose": "extra field"})
         result = self.scenario(None, extra={"goal": GOAL}, model=lambda base: Recording(
             [[get(base, "/metrics", intent_id="m")], [bad], [bad], [get(base, "/fixtures/probe", intent_id="p")]]))
         self.assertNotIn("crash", result, result.get("crash"))
         self.assertNotEqual(result["status"], "failed", result.get("error"))
-        outside = self.scenario(None, extra={"goal": GOAL}, model=lambda base: Recording(
-            [[("scoped_http_get", {"url": "http://elsewhere.invalid/x", "purpose": "out of scope"})]] * 3))
-        self.assertTrue(outside.get("crash") or outside["status"] == "failed")
+
+    def test_an_out_of_scope_proposal_is_dropped_never_run_and_reported_back(self):
+        """One out-of-scope URL used to fail the whole Run. It is refused before anything runs, the in-scope proposal
+        beside it still runs, and Strategy is told on its next turn why the other one was dropped."""
+        holder = {}
+
+        def model(base):
+            holder["p"] = Recording([
+                [get(base, "/metrics", intent_id="m"),
+                 ("scoped_http_get", {"url": "http://elsewhere.invalid/x", "purpose": "out of scope", "intent_id": "x"}),
+                 ("scoped_http_get", {"url": base + "/fixtures/probe", "purpose": "after x", "intent_id": "after-x",
+                                      "depends_on": ["x"]})],
+                [("scoped_http_get", {"url": "http://elsewhere.invalid/y", "purpose": "out of scope again"})],
+            ])
+            return holder["p"]
+        result = self.scenario(None, extra={"goal": GOAL}, model=model)
+        self.assertNotIn("crash", result, result.get("crash"))
+        self.assertNotEqual(result["status"], "failed", result.get("error"))
+        self.assertFalse([a for a in result["actions"] if "elsewhere.invalid" in str(a)])      # never executed
+        reads = [i["text"] for i in result["intents"]]
+        self.assertFalse([t for t in reads if "elsewhere.invalid" in t])                        # never even queued
+        self.assertTrue([t for t in reads if "/metrics" in t])                                  # the in-scope one ran
+        self.assertFalse([t for t in reads if "after x" in t])                                  # its dependent was dropped too
+        told = [p["refused_last_turn"] for p in holder["p"].prompts if p.get("refused_last_turn")]
+        self.assertTrue(told and "outside the declared scope" in told[0][0], told)
 
 
 if __name__ == "__main__":

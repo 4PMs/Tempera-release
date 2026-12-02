@@ -1226,7 +1226,7 @@ class TaskStore:
             raise ValueError('invalid prepared finding')
         if not db.execute(
             "SELECT 1 FROM nodes WHERE id=? AND exploration_id=? "
-            "AND kind='intent' AND state='done'",
+            "AND kind='intent' AND state IN ('done','blocked')",   # blocked: a refused completion keeps its facts
             (intent_id, exploration_id),
         ).fetchone():
             raise ValueError('finding source must be a completed task intent')
