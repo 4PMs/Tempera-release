@@ -2,10 +2,10 @@
 
 이 절차는 **아직 수행하지 않았습니다.** 개발 PC에는 Docker Desktop이 이미 있고, 설치 EXE의 "Docker/WSL 설치" 경로는 이 PC에서 실행할 수 없습니다. 아래를 깨끗한 PC(또는 새 Windows VM)에서 한 번 수행하고 결과를 기록하세요.
 
-배포 파일: `TemperaSetup-20261202.2-steer.exe` (SHA-256은 `docs/release-20261202.2.md`). 먼저 해시를 확인합니다.
+배포 파일: `TemperaSetup-20261202.3-rc1.exe` (SHA-256은 `docs/release-20261202.3.md`). 먼저 해시를 확인합니다.
 
 ```powershell
-Get-FileHash .\TemperaSetup-20261202.2-steer.exe -Algorithm SHA256
+Get-FileHash .\TemperaSetup-20261202.3-rc1.exe -Algorithm SHA256
 ```
 
 ## A. Docker가 없는 PC
@@ -25,7 +25,7 @@ Get-FileHash .\TemperaSetup-20261202.2-steer.exe -Algorithm SHA256
 | 단계 | 기대 결과 | 결과 |
 |---|---|---|
 | 1. EXE 실행 | 브라우저가 열림. 8080 포트 사용 중이면 오류 메시지 | |
-| 2. `http://127.0.0.1:8080/api/healthz` | `console_release: 20261202.2-steer`, `capabilities.recon: true` | |
+| 2. `http://127.0.0.1:8080/api/healthz` | `console_release: 20261202.3-rc1`, `capabilities.recon: true` | |
 
 ## C. 기능 확인 (모델 키와 점검 권한이 있는 대상 필요)
 
@@ -54,4 +54,4 @@ Get-FileHash .\TemperaSetup-20261202.2-steer.exe -Algorithm SHA256
 
 ## 이 PC에서 이미 수행한 것 (참고)
 
-개발 PC에서 격리된 리허설로 설치, 정지와 재시작, 같은 버전 재실행(업데이트)을 확인했고, 직전 빌드로는 **이전 릴리스(20261129.13)에서 새 릴리스로 업데이트**도 확인했습니다. 자세한 결과는 `docs/release-20261202.2.md`.
+이 RC(`20261202.3-rc1`)에서 개발 PC로 확인한 항목과 하지 못한 항목은 `docs/release-20261202.3.md`에 있습니다. 위 표는 **깨끗한 Windows PC에서 아직 수행하지 않았습니다**.
