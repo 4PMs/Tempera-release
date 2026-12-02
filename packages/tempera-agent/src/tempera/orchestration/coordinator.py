@@ -293,6 +293,7 @@ class TaskCoordinator:
         last_planner_at = self.clock()
         progress_revision = -1
         force_replan = None      # stall context for one limited re-plan
+        planning_steer = []      # operator instruction ids the Planner call in flight is working on
         stalled = False
         closing_done = False
 
@@ -376,6 +377,7 @@ class TaskCoordinator:
                 if planning is not None and planning[0].done():
                     future, observed_revision, observed_generation = planning
                     planning = None
+                    steer_ids, planning_steer = planning_steer, []
                     current = self.store.show(task_id)
                     current_context = (
                         current['pause_generation'] == observed_generation
@@ -384,15 +386,24 @@ class TaskCoordinator:
                         and (current['deadline_at'] is None
                              or self.clock() < current['deadline_at'])
                     )
+                    if steer_ids and not current_context:
+                        self.store.requeue_instructions(steer_ids)   # paused or stopped meanwhile: it waits, it is not lost
+                        steer_ids = []
                     try:
                         plan = future.result()
-                    except ValueError:
+                    except ValueError as exc:
                         # Invalid proposals, including out-of-scope actions, are
                         # task failures only while their execution context is
                         # current. A paused run cannot fail after it is resumed.
-                        if current_context:
+                        if steer_ids:
+                            # What the operator asked for led to a plan the policy refuses: that is a rejected instruction,
+                            # not a failed task.
+                            self.store.finish_instructions(steer_ids, 'rejected', str(exc)[:300])
+                        elif current_context:
                             raise
                     except Exception as exc:  # noqa: BLE001 - keep Workers alive after a Planner error.
+                        if steer_ids:
+                            self.store.finish_instructions(steer_ids, 'failed', f'planner_error:{type(exc).__name__}')
                         if current_context:
                             failed_planner_state = (observed_revision, observed_generation)
                             _logger.warning('Planner call failed for task %s (%s); awaiting a new observation',
@@ -432,7 +443,20 @@ class TaskCoordinator:
                                     expected_pause_generation=observed_generation,
                                 )
                                 committed_plan = True
-                            except ValueError:
+                                if steer_ids:
+                                    refused = list(getattr(self.planner, 'refusals', None) or ())
+                                    if refused and not plan.intents and not plan.proofs and not plan.findings:
+                                        # Everything Strategy proposed for it was refused by the validator (out of scope,
+                                        # malformed): nothing of the instruction was planned.
+                                        self.store.finish_instructions(steer_ids, 'rejected', 'plan_refused: ' + refused[0])
+                                    else:
+                                        self.store.finish_instructions(
+                                            steer_ids, 'applied', ('partly_refused: ' + refused[0]) if refused else None,
+                                            [request.intent_id or request.summary[:80] for request in plan.intents])
+                            except ValueError as exc:
+                                if steer_ids:
+                                    self.store.finish_instructions(steer_ids, 'rejected', str(exc)[:300])
+                                    continue
                                 latest = self.store.show(task_id)
                                 if (latest['pause_generation'] == observed_generation
                                         and latest['status'] not in (
@@ -544,9 +568,10 @@ class TaskCoordinator:
                         wait(pending, timeout=min(remaining, 0.05),
                              return_when=FIRST_COMPLETED)
                         continue
+                steering = state['status'] != 'paused' and self.store.queued_instruction_count(task_id) > 0
                 if (planning is None and state['open_goal_ids']
-                        and (state['worker_revision'], state['pause_generation']) != failed_planner_state
-                        and (unplanned or (not active and state['planner_revision'] == 0)
+                        and (steering or (state['worker_revision'], state['pause_generation']) != failed_planner_state)
+                        and (steering or unplanned or (not active and state['planner_revision'] == 0)
                              or heartbeat_due or force_replan is not None)):
                     try:
                         deadline = self.store.stamp_first_run(task_id, now=self.clock())
@@ -558,7 +583,12 @@ class TaskCoordinator:
                         raise
                     if deadline is not None and self.clock() >= deadline:
                         continue
+                    claimed, set_aside = self.store.claim_instructions(task_id)
                     planning_state = self._planning_state(task_id, force_replan)
+                    if claimed:
+                        planning_state['operator_instructions'] = claimed
+                        planning_state['set_aside_intents'] = set_aside
+                        planning_steer = [item['id'] for item in claimed]
                     force_replan = None
                     planning = (_start_call(self.planner, planning_state),
                                 planning_state['worker_revision'],

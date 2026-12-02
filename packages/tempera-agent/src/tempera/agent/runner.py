@@ -471,6 +471,8 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
 
     def structured_planner(state):
         plan = planner_inner(state)
+        # What the validator refused in this call: the Coordinator uses it to tell a steer that was planned from one refused.
+        structured_planner.refusals = list(getattr(planner_inner, "refusals", None) or ())
         if not isinstance(plan, PlanResult) or not plan.intents:
             return plan
         intents = tuple(

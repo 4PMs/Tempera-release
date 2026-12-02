@@ -114,6 +114,14 @@ CREATE TABLE IF NOT EXISTS constraints (
     id INTEGER PRIMARY KEY, exploration_id INTEGER NOT NULL REFERENCES explorations(id),
     kind TEXT NOT NULL CHECK(kind IN ('allow', 'deny')), text TEXT NOT NULL, origin TEXT NOT NULL
 );
+-- What the operator said to a running task, and how far it got: queued (received) -> processing (handed to Strategy) ->
+-- applied (Strategy's plan was committed) | rejected (policy or an invalid plan) | failed (Strategy could not answer).
+CREATE TABLE IF NOT EXISTS operator_instructions (
+    id INTEGER PRIMARY KEY, task_id INTEGER NOT NULL REFERENCES tasks(id), text TEXT NOT NULL,
+    state TEXT NOT NULL DEFAULT 'queued', reason TEXT, source TEXT NOT NULL DEFAULT 'operator',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, processing_at TEXT, finished_at TEXT,
+    intent_ids TEXT NOT NULL DEFAULT '[]', superseded_intent_ids TEXT NOT NULL DEFAULT '[]'
+);
 CREATE TABLE IF NOT EXISTS action_attempts (
     task_id INTEGER NOT NULL REFERENCES tasks(id),
     action_key TEXT NOT NULL,
@@ -972,6 +980,78 @@ class TaskStore:
             return bool(db.execute("UPDATE tasks SET status='created' WHERE id=? AND status='paused'",
                                    (task_id,)).rowcount)
 
+    # ---- operator steering ------------------------------------------------------------------------------------------
+    def add_instruction(self, task_id, text, *, source='operator'):
+        """Record what the operator said. Only a task that can still act on it queues it; the rest is recorded as rejected."""
+        text = _text(text).strip()
+        if not text or len(text) > 4000:
+            raise ValueError('instruction must be 1-4000 characters')
+        if source != 'operator':
+            raise ValueError('only the operator can steer a task')
+        with self._connect() as db:
+            task = self._task(db, task_id)
+            state, reason = 'queued', None
+            if task['status'] in _TERMINAL:
+                state, reason = 'rejected', 'run_not_active'
+            return db.execute('INSERT INTO operator_instructions(task_id,text,state,reason,source,finished_at) VALUES(?,?,?,?,?,?)',
+                              (task_id, text, state, reason, source,
+                               None if state == 'queued' else time.strftime('%Y-%m-%d %H:%M:%S'))).lastrowid
+
+    def queued_instruction_count(self, task_id):
+        with self._connect(write=False) as db:
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='operator_instructions'").fetchone():
+                return 0
+            return db.execute("SELECT COUNT(*) FROM operator_instructions WHERE task_id=? AND state='queued'",
+                              (task_id,)).fetchone()[0]
+
+    def claim_instructions(self, task_id):
+        """Hand every queued instruction to Strategy at once, at a safe boundary (between two Planner calls).
+
+        Work that has not started (open intents) is set aside so the new direction is planned against it, not behind it;
+        Strategy sees what was set aside and re-proposes whatever is still wanted. Running work is never touched."""
+        with self._connect() as db:
+            task = self._task(db, task_id)
+            if task['status'] in _TERMINAL or task['status'] == 'paused':
+                return [], []
+            rows = db.execute("SELECT id,text FROM operator_instructions WHERE task_id=? AND state='queued' ORDER BY id",
+                              (task_id,)).fetchall()
+            if not rows:
+                return [], []
+            open_rows = db.execute(
+                "SELECT n.id,n.text,k.intent_id FROM nodes n LEFT JOIN intent_contracts k ON k.node_id=n.id "
+                "WHERE n.exploration_id=? AND n.kind='intent' AND n.state='open' ORDER BY n.id",
+                (task['exploration_id'],)).fetchall()
+            for row in open_rows:
+                db.execute("UPDATE nodes SET state='stopped',status_reason='superseded_by_steer',"
+                           "completed_at=CURRENT_TIMESTAMP WHERE id=?", (row['id'],))
+            set_aside = [{'id': r['id'], 'intent_id': r['intent_id'], 'summary': r['text']} for r in open_rows]
+            ids = [r['id'] for r in rows]
+            db.execute("UPDATE operator_instructions SET state='processing',processing_at=CURRENT_TIMESTAMP,"
+                       "superseded_intent_ids=? WHERE id IN (%s)" % ','.join('?' * len(ids)),
+                       (json.dumps([r['id'] for r in open_rows]), *ids))
+            if open_rows:
+                db.execute('UPDATE tasks SET worker_revision=worker_revision+1 WHERE id=?', (task_id,))
+            return [{'id': r['id'], 'text': r['text']} for r in rows], set_aside
+
+    def requeue_instructions(self, ids):
+        """Planning was interrupted (a pause, a stop) before the plan was committed: the instruction waits again."""
+        ids = list(ids)
+        if ids:
+            with self._connect() as db:
+                db.execute("UPDATE operator_instructions SET state='queued',processing_at=NULL WHERE state='processing' "
+                           "AND id IN (%s)" % ','.join('?' * len(ids)), ids)
+
+    def finish_instructions(self, ids, state, reason=None, intent_ids=()):
+        if state not in ('applied', 'rejected', 'failed'):
+            raise ValueError('unknown instruction outcome')
+        ids = list(ids)
+        if not ids:
+            return
+        with self._connect() as db:
+            db.execute("UPDATE operator_instructions SET state=?,reason=?,intent_ids=?,finished_at=CURRENT_TIMESTAMP "
+                       "WHERE state='processing' AND id IN (%s)" % ','.join('?' * len(ids)),
+                       (state, reason, json.dumps(list(intent_ids)), *ids))
+
     def has_action_attempt(self, task_id, action_key):
         with self._connect(write=False) as db:
             self._task(db, task_id)
@@ -1495,6 +1575,10 @@ class TaskStore:
             result['scheduling'] = [{**dict(row), 'detail': json.loads(row['detail'])} for row in db.execute(
                 'SELECT id,node_id,owner,score,detail,decided_at FROM scheduling_decisions '
                 'WHERE task_id=? ORDER BY id DESC LIMIT 50', (task_id,))][::-1]
+            result['operator_instructions'] = [dict(row) for row in db.execute(
+                'SELECT id,text,state,reason,created_at,processing_at,finished_at,intent_ids,superseded_intent_ids '
+                'FROM operator_instructions WHERE task_id=? ORDER BY id DESC LIMIT 20', (task_id,))][::-1] \
+                if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='operator_instructions'").fetchone() else []
             result['open_goal_ids'] = [g['id'] for g in result['goals'] if g['state'] == 'open']
             result['constraints'] = [dict(row) for row in db.execute(
                 "SELECT * FROM constraints WHERE exploration_id=? ORDER BY (kind='deny'),id",
