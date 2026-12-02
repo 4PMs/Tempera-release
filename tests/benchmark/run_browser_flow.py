@@ -1,11 +1,11 @@
-"""One real-browser pass over the whole run-control flow on a Console that asks for the operator's password:
-sign in, open a live Run, steer it, pause it, resume it, stop it, then open its result and its report.
+"""One real-browser pass over the whole run-control flow:
+open a live Run, steer it, pause it, resume it, stop it, then open its result and its report.
 
 The Run is STARTED through the API (starting a Run takes a registered environment and the saved model profile; this script does not
 drive that form). Everything after that is the browser: typing into the Run's input box and clicking its buttons. Each step records what
 the page showed and what the API said, separately.
 
-    python tests/benchmark/run_browser_flow.py --out <dir> --password-file <file>
+    python tests/benchmark/run_browser_flow.py --out <dir>
 """
 import argparse
 import base64
@@ -27,13 +27,13 @@ from tests.benchmark.run_control_eval import Args, STEER  # noqa: E402
 CONSOLE = "http://127.0.0.1:18091"
 
 
-def make_call(password):
-    token = "Basic " + base64.b64encode(f"operator:{password}".encode()).decode()
+def make_call(password=None):
+    token = ("Basic " + base64.b64encode(f"operator:{password}".encode()).decode()) if password else None
 
     def call(method, path, body=None, raw=False):
         data = json.dumps(body).encode() if body is not None else None
         request = urllib.request.Request(CONSOLE + path, data=data, method=method,
-                                         headers={"Content-Type": "application/json", "Authorization": token})
+                                         headers={"Content-Type": "application/json", **({"Authorization": token} if token else {})})
         try:
             with urllib.request.urlopen(request, timeout=60) as response:
                 content = response.read()
@@ -46,9 +46,9 @@ def make_call(password):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", required=True)
-    parser.add_argument("--password-file", required=True)
+    parser.add_argument("--password-file", help="only for a Console that is protected by something in front of it")
     args = parser.parse_args()
-    password = Path(args.password_file).read_text(encoding="utf-8").strip()
+    password = Path(args.password_file).read_text(encoding="utf-8").strip() if args.password_file else None
     call = make_call(password)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -68,7 +68,6 @@ def main():
             status_without = 200
         except urllib.error.HTTPError as exc:
             status_without = exc.code
-        step("api: without password", http=status_without)
         code, created = call("POST", "/api/runs/batch", request_body(Args, f"http://127.0.0.1:{target.port}"))
         run_id = record["run_id"] = created["run_id"]
         step("api: run started", http=code, run_id=run_id)
@@ -82,13 +81,8 @@ def main():
 
         with sync_playwright() as p:
             browser = p.chromium.launch(channel="chrome", headless=True)
-            bad = browser.new_context(http_credentials={"username": "operator", "password": "wrong"})
-            page = bad.new_page()
-            response = page.goto(f"{CONSOLE}/runs/{run_id}/live")
-            step("browser: wrong password", http=response.status if response else None)
-            bad.close()
             context = browser.new_context(viewport={"width": 1400, "height": 1000},
-                                          http_credentials={"username": "operator", "password": password})
+                                          **({"http_credentials": {"username": "operator", "password": password}} if password else {}))
             page = context.new_page()
             page.goto(f"{CONSOLE}/runs/{run_id}/live")
             page.wait_for_timeout(3000)

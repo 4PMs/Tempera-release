@@ -1,6 +1,6 @@
 # Tempera Console Windows 배포판
 
-Windows x64에서 배포 EXE를 실행한 뒤 환경에 웹 앱 IP 또는 URL을 등록하세요. **자산 식별 → 웹 앱(HTTP) → 주소 확인**을 누르면 고객 PC의 Docker 엔진이 해당 주소에 요청을 보냅니다. **Run 분석**에서 같은 환경의 웹 응답 확인 기록과 Word 보고서를 조회할 수 있습니다. 사내 서버와 Proxmox VM, AI 키는 필요하지 않습니다. 설치본은 에이전트를 로컬에서 실행하는 `local` 모드로 시작하고, Console은 운영자 비밀번호(사용자 `operator`, 설치할 때 만들어 `.env`에 저장)로 보호됩니다. 사용법은 [빠른 시작](quick-start.md)과 [사용자 설명서](user-manual.md)를 보세요.
+Windows x64에서 배포 EXE를 실행한 뒤 환경에 웹 앱 IP 또는 URL을 등록하세요. **자산 식별 → 웹 앱(HTTP) → 주소 확인**을 누르면 고객 PC의 Docker 엔진이 해당 주소에 요청을 보냅니다. **Run 분석**에서 같은 환경의 웹 응답 확인 기록과 Word 보고서를 조회할 수 있습니다. 사내 서버와 Proxmox VM, AI 키는 필요하지 않습니다. 설치본은 에이전트를 로컬에서 실행하는 `local` 모드로 시작하고, 로그인은 없고 이 PC의 `127.0.0.1`에서만 열립니다. 사용법은 [빠른 시작](quick-start.md)과 [사용자 설명서](user-manual.md)를 보세요.
 
 ## 설치와 데이터
 

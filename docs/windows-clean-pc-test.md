@@ -18,18 +18,14 @@ Get-FileHash .\TemperaSetup-20261202.1-steer.exe -Algorithm SHA256
 | 2. 확인 | WSL 설치(관리자 승인). 재부팅이 필요하면 안내 후 종료, 다음 로그인에 설치가 이어짐 | |
 | 3. 재부팅 후 같은 계정으로 로그인 | 설치가 이어짐. Docker 공식 설치 프로그램을 내려받아 서명(발행자 `Docker, Inc`)을 검증한 뒤 설치 | |
 | 4. Docker 초기 설정(약관 동의) | Linux 엔진이 시작될 때까지 최대 5분 대기 | |
-| 5. 이미지 불러오기와 시작 | **로그인 정보 창**(사용자 `operator`와 비밀번호) 표시, 브라우저가 `http://127.0.0.1:8080/start` 열림 | |
-| 6. 비밀번호 확인 | `%LOCALAPPDATA%\Tempera\Console\.env`에 같은 값 | |
+| 5. 이미지 불러오기와 시작 | 브라우저가 `http://127.0.0.1:8080/start`를 열고 로그인 없이 화면이 보임 | |
 
 ## B. Docker가 이미 있는 PC
 
 | 단계 | 기대 결과 | 결과 |
 |---|---|---|
-| 1. EXE 실행 | 로그인 정보 창과 브라우저가 열림. 8080 포트 사용 중이면 오류 메시지 | |
-| 2. 로그인 없이 `http://127.0.0.1:8080/api/environments` 열기 | 로그인 창, 취소하면 401 | |
-| 3. 틀린 비밀번호 | 다시 묻는다 | |
-| 4. 올바른 비밀번호 | 화면 표시 | |
-| 5. `http://127.0.0.1:8080/api/healthz` | `console_release: 20261202.1-steer`, `capabilities.recon: true` | |
+| 1. EXE 실행 | 브라우저가 열림. 8080 포트 사용 중이면 오류 메시지 | |
+| 2. `http://127.0.0.1:8080/api/healthz` | `console_release: 20261202.1-steer`, `capabilities.recon: true` | |
 
 ## C. 기능 확인 (모델 키와 점검 권한이 있는 대상 필요)
 
@@ -48,14 +44,14 @@ Get-FileHash .\TemperaSetup-20261202.1-steer.exe -Algorithm SHA256
 |---|---|---|
 | 1. 환경을 하나 등록해 둔다 | | |
 | 2. `stop.bat` | 컨테이너 종료 | |
-| 3. `start.bat` | 같은 비밀번호로 로그인, 환경이 그대로 있음 | |
-| 4. (이전 릴리스가 설치된 PC에서) 새 EXE 실행 | 새 로그인 정보 창이 한 번 뜨고, 이전 데이터가 남아 있음. 이후 업데이트에서는 창이 뜨지 않고 비밀번호가 바뀌지 않음 | |
+| 3. `start.bat` | 환경이 그대로 있음 | |
+| 4. (이전 릴리스가 설치된 PC에서) 새 EXE 실행 | 이전 데이터가 남아 있음 | |
 | 5. 제거 | 설치 폴더에서 `docker compose down`(데이터 유지) 또는 `docker compose down -v`(데이터 삭제) | |
 
 ## E. 실패했을 때 수집할 것
 
-`diagnose.bat` 출력, `%LOCALAPPDATA%\Tempera\Console\.env`의 **비밀번호를 지운** 내용, `docker compose logs console`의 마지막 100줄.
+`diagnose.bat` 출력, `docker compose logs console`의 마지막 100줄.
 
 ## 이 PC에서 이미 수행한 것 (참고)
 
-개발 PC에서 격리된 리허설로 설치, 로그인 확인, 정지와 재시작, 같은 버전 재실행(업데이트), **이전 릴리스(20261129.13)에서 새 릴리스로 업데이트**를 확인했습니다. 자세한 결과는 `docs/release-20261202.1.md`.
+개발 PC에서 격리된 리허설로 설치, 정지와 재시작, 같은 버전 재실행(업데이트), **이전 릴리스(20261129.13)에서 새 릴리스로 업데이트**를 확인했습니다. 자세한 결과는 `docs/release-20261202.1.md`.

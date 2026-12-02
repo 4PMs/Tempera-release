@@ -11,11 +11,10 @@
 
 ## 2. 이미 화면에 있고 실제 브라우저로 동작을 확인한 것
 
-릴리스 코드(인증 켠 상태)에서 Chrome으로 확인했습니다. 근거: `tests/artifacts/eval-20261202-r2/flow/`의 스크린샷과 `flow.json`.
+릴리스 코드에서 Chrome으로 확인했습니다. 근거: `tests/artifacts/eval-20261202-r2/flow/`의 스크린샷과 `flow.json`.
 
 | 화면 요소 | 연결된 API | 확인한 내용 |
 |---|---|---|
-| 로그인 | 브라우저 기본 HTTP Basic | 화면 수정 없이 동작. 틀린 비밀번호는 401 |
 | 지시 입력창 "에이전트에게 지시" | `POST /api/runs/{id}/prompts` | 접수, 전달, 반영 메시지가 대화에 표시됨 |
 | 원형 버튼 **중단 (Esc)** | `POST /api/runs/{id}/pause` | 실제로는 **일시정지**입니다. 눌러 상태가 `paused`가 되고 안내가 "중단 요청됨 — … 재개"로 바뀜 |
 | **재개** 버튼 | `POST /api/runs/{id}/resume` | `running`으로 돌아오고 같은 Run ID |
@@ -75,14 +74,7 @@
 
 `GET /api/runs/{id}/orchestration` → `worker_count`, `workers[]`, `intents[]`. 사용량은 `GET /api/runs/{id}/usage`(토큰, 비용 계산값, 역할별·에이전트별)가 이미 화면에 연결되어 있습니다.
 
-## 5. 인증을 켰을 때 프런트엔드가 지켜야 할 것
-
-- 모든 요청은 같은 출처로 보내고 별도 헤더를 붙이지 않습니다. 브라우저가 Basic 자격 증명을 자동으로 붙입니다. `fetch(..., { credentials: "omit" })`처럼 자격 증명을 빼는 호출을 만들지 마세요.
-- `/api/healthz`만 인증 없이 열려 있습니다.
-- `GET /api/auth/me`는 `enabled: false`를 유지합니다(화면에 로그인 폼이 없기 때문). 보호 여부는 `operator_auth: true` 필드입니다.
-- 쓰기 요청(POST/PATCH/DELETE)은 같은 출처 검사도 통과해야 합니다.
-
-## 6. 요청드리는 변경 (우선순위)
+## 5. 요청드리는 변경 (우선순위)
 
 1. 원형 버튼 라벨을 "일시정지"로 변경 (표시만).
 2. 승인 카드에 "사람만 승인 가능" 표시(§4.5).

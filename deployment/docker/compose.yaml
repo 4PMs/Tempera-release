@@ -4,7 +4,7 @@ name: tempera-console
 # can still be set on its own and wins. The paths inside the containers never change.
 services:
   console:
-    image: &console_image tempera-console:20261202.1-steer
+    image: &console_image tempera-console:20261202.2-steer
     restart: unless-stopped
     ports:
       - "127.0.0.1:${TEMPERA_PORT:-8080}:8000"
@@ -20,9 +20,7 @@ services:
       TEMPERA_STATE: /state
       TEMPERA_KEYS: /keys
       TEMPERA_INPUT: /input
-      # The operator's password for the Console (HTTP Basic, user "operator"). The Windows release writes a random one into .env on
-      # first start. Empty means no sign-in, which is only for development and tests.
-      TEMPERA_OPERATOR_PASSWORD: ${TEMPERA_OPERATOR_PASSWORD:-}
+      TEMPERA_CONTROL_TOKEN: ${TEMPERA_CONTROL_TOKEN:-}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       OLLAMA_API_KEY: ${OLLAMA_API_KEY:-}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-https://ollama.com}
