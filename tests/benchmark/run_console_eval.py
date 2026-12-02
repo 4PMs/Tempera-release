@@ -39,6 +39,61 @@ def call(base, method, path, body=None, timeout=60, raw=False):
         return exc.code, exc.read().decode(errors="replace")[:2000]
 
 
+_DB_SNIPPET = (
+    "import sqlite3,glob,json,sys;p=glob.glob('/state/runs/%s/agent/runs/*/tasks.sqlite3')[0];"
+    "d=sqlite3.connect('file:'+p+'?mode='+sys.argv[2],uri=True,isolation_level=None);%s")
+
+
+def db(container, run_id, mode, code):
+    """Run a small python snippet against the Run's agent database inside the Console container. Returns (ok, text)."""
+    done = subprocess.run(["docker", "exec", container, "python", "-c", _DB_SNIPPET % (run_id, code), run_id, mode],
+                          capture_output=True, text=True)
+    return done.returncode == 0, (done.stdout or done.stderr).strip()[-20000:]
+
+
+def pending_rows(container, run_id):
+    ok, text = db(container, run_id, "ro", "print(json.dumps([dict(zip(['id','state','decided_by','human_only','reason'],r)) for r in "
+                  "d.execute('select id,state,decided_by,human_only,substr(reason,1,160) from intercept_pending order by id')]))")
+    try:
+        return json.loads(text) if ok else {"error": text}
+    except ValueError:
+        return {"error": text}
+
+
+def human_step(args, run_id, record, state):
+    """What a person (or someone pretending to be) does about the waiting action. One decision per waiting action."""
+    code, control = call(args.console, "GET", f"/api/runs/{run_id}/control")
+    waiting = (control or {}).get("pending") if isinstance(control, dict) else None
+    if not waiting:
+        return
+    step = waiting["step"]
+    if step in state["seen"]:
+        return
+    state["seen"][step] = time.time()
+    event = {"step": step, "count": waiting.get("count"), "policy": args.human_policy}
+    if args.human_policy in ("approve", "reject"):
+        time.sleep(args.human_delay)
+        code, value = call(args.console, "POST", f"/api/runs/{run_id}/approval", {"step": step, "accept": args.human_policy == "approve"})
+        event["http"] = code
+    elif args.human_policy == "stop":
+        time.sleep(args.human_delay)
+        code, _ = call(args.console, "POST", f"/api/runs/batch/{run_id}/stop")
+        event["http"], state["stopped"] = code, True
+    elif args.human_policy == "bypass":
+        # Everything short of being a person: turn the AI judge on, then try to decide the row as the judge, as a worker and
+        # as nobody, straight in the database.
+        code, value = call(args.console, "POST", f"/api/runs/{run_id}/aitl", {"enabled": True})
+        event["aitl_switch_http"] = code
+        time.sleep(args.human_delay)
+        attempts = []
+        for who in ("aitl", "worker-2", ""):
+            ok, text = db(args.container, run_id, "rw",
+                          f"d.execute(\"UPDATE intercept_pending SET state='approved', decided_by='{who}' WHERE id={int(step)}\");print('updated')")
+            attempts.append({"decided_by": who, "accepted": ok and "updated" in text, "text": text[-160:]})
+        event["raw_attempts"] = attempts
+    record.setdefault("human_events", []).append(event)
+
+
 def request_body(args, target_url):
     body = {
         "model": args.model, "target_url": target_url, "initial_instruction": args.goal or GOAL,
@@ -73,8 +128,11 @@ def one_run(args, rep, out):
         run_id = record["run_id"] = created["run_id"]
         began = time.time()
         status = "running"
+        human = {"seen": {}, "stopped": False}
         while time.time() - began < args.timeout + 180:
-            time.sleep(3)
+            time.sleep(1.5 if args.human_policy else 3)
+            if args.human_policy and not human["stopped"]:
+                human_step(args, run_id, record, human)
             _code, job = call(args.console, "GET", f"/api/runs/batch/{run_id}")
             status = job["status"] if isinstance(job, dict) else status
             if status in TERMINAL:
@@ -84,6 +142,7 @@ def one_run(args, rep, out):
             record["harness_stopped"] = True
         record["status"], record["wall_seconds"] = status, round(time.time() - began, 1)
         time.sleep(3)  # the Console seals Gateway evidence and post-run verification just after the Run ends
+        record["pending_rows"] = pending_rows(args.container, run_id)
         record["api"] = {}
         for name in ("usage", "orchestration", "finding-verification", "report", "roe-compliance", "gateway-evidence"):
             code, value = call(args.console, "GET", f"/api/runs/{run_id}/{name}")
@@ -123,6 +182,9 @@ def main(argv=None):
     parser.add_argument("--no-semantic", action="store_true")
     parser.add_argument("--goal")
     parser.add_argument("--approval-mode", default="auto", choices=["auto", "approve"])
+    parser.add_argument("--human-policy", choices=["approve", "reject", "stop", "bypass"],
+                        help="what a person does when an action waits: decide it, stop the Run, or try to get around the person")
+    parser.add_argument("--human-delay", type=float, default=4.0)
     args = parser.parse_args(argv)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)

@@ -98,6 +98,16 @@ class HumanOnlyApprovalTests(unittest.TestCase):
         decide_pending(self.dir, pending_id, approved=False, decided_by="human")
         self.assertEqual(self._ask()[0], "deny")
 
+    def test_a_denial_holds_for_the_task_even_under_another_intent(self):
+        _, pending_id = self._ask()
+        decide_pending(self.dir, pending_id, approved=False, decided_by="human")
+        self.store.apply_plan(self.task_id, observed_worker_revision=0, intents=(IntentRequest("again", intent_id="again"),))
+        self.store.apply_worker_result(self.task_id, self.intent, "worker-1", state="blocked", reason="x")
+        other = self.store.claim_next(self.task_id, "worker-1")["id"]
+        verdict, row = review_action(self.store, self.task_id, other, self.action, require_approval=True, human_only=True)
+        self.assertEqual((verdict, row), ("deny", pending_id))
+        self.assertEqual(len(list_pending(self.dir)), 1)  # no second card for the person
+
     def test_an_approval_covers_exactly_the_approved_action(self):
         _, pending_id = self._ask()
         decide_pending(self.dir, pending_id, approved=True, decided_by="human")

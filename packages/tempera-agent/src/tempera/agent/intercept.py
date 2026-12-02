@@ -108,6 +108,11 @@ def review_action(store: TaskStore, task_id: int, intent_id: int, action, *,
                 return "deny", row["id"]  # a timed-out request is not asked again, and is never run
             if row["state"] == "pending":
                 return "ask", row["id"]
+        # A denial holds for the whole task: the identical action proposed again under another intent is not asked again.
+        refused = db.execute("SELECT id FROM intercept_pending WHERE task_id=? AND action_digest=? "
+                             "AND state IN ('denied','timed_out') ORDER BY id LIMIT 1", (task_id, digest)).fetchone()
+        if refused is not None:
+            return "deny", refused["id"]
         for rule in db.execute("SELECT * FROM intercept_rules WHERE enabled=1 "
                                "ORDER BY priority DESC,id ASC"):
             pattern = rule["pattern"]
