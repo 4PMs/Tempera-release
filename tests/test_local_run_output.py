@@ -110,6 +110,35 @@ class EndingAPausedRun(unittest.TestCase):
             client.close.assert_called()
 
 
+    def test_the_proof_bundle_of_a_run_ended_from_pause_matches_the_evidence_sealed_at_the_end(self):
+        """The bundle made when the Run was paused was bound to the evidence as it was then. Ending the Run seals the real evidence, so the
+        bundle has to be rebuilt, or the result page reports the Run's evidence bundle as failing its integrity check."""
+        from console.backend.runs.proof import verify_proof_bundle
+        real = {"status": "finalized", "manifest": {"event_count": 7}, "events": [{"seq": 0, "url": "http://t/app/metrics"}]}
+        client = mock.MagicMock()
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(
+                local_orchestrator.GatewayControllerClient, "from_environment", return_value=client), mock.patch.object(
+                local_orchestrator, "independent_gateway_evidence", return_value=real), mock.patch.object(
+                local_orchestrator, "close_run_evidence"):
+            runs = Path(tmp) / "runs"
+            root = runs / ("cd" * 16)
+            (root / "agent" / "runs" / "t1").mkdir(parents=True)
+            finding = {"name": "Metrics exposed", "severity": "medium", "summary": "metrics are public"}
+            events = [{"event": "finding", "finding": finding, "content": "metrics are public", "timestamp": "2026-12-02T00:00:00+00:00"}]
+            (root / "agent" / "events.jsonl").write_text("".join(json.dumps(e) + chr(10) for e in events), encoding="utf-8")
+            (root / "status.json").write_text(json.dumps({"run_id": root.name, "state": "paused"}), encoding="utf-8")
+            placeholder = {"run_id": root.name, "status": "open", "source": "gateway", "independent": False, "manifest": {}, "events": []}
+            assessment, agent_events = local_orchestrator.build_assessment([finding], events, gateway_evidence=placeholder)
+            stale = {"status": "paused", "findings": [finding], "evidence": placeholder, "assessment": assessment, "agent_events": agent_events}
+            (root / "result.json").write_text(json.dumps(stale), encoding="utf-8")
+            self.assertTrue(verify_proof_bundle(assessment["proof_bundle"], stale))        # valid against the placeholder it was made for
+            LocalOrchestrator(runs, Path(tmp) / "keys").stop(root.name)
+            final = json.loads((root / "result.json").read_text(encoding="utf-8"))
+            self.assertEqual(final["evidence"], real)
+            self.assertTrue(verify_proof_bundle(final["assessment"]["proof_bundle"], final))   # and against the real one after the end
+            self.assertFalse(verify_proof_bundle(assessment["proof_bundle"], final))           # the old bundle would not have been
+
+
 class WhichApprovalTheControlOffers(unittest.TestCase):
     def test_with_two_waiting_actions_the_control_offers_the_oldest_the_page_shows(self):
         import sqlite3

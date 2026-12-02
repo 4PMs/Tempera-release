@@ -1574,8 +1574,24 @@ class LocalOrchestrator:
             if client is not None:
                 evidence = independent_gateway_evidence(root, run_id, client, [])
                 client.close()
-        self._write(root / "result.json", {**previous, "run_id": run_id, "status": "stopped", "termination": termination,
-                                           "finished_at": now, "evidence": evidence})
+        final = {**previous, "run_id": run_id, "status": "stopped", "termination": termination, "finished_at": now, "evidence": evidence}
+        # The proof bundle written when the Run was paused was bound to the evidence as it was then (the Gateway session was still open).
+        # Ending the Run seals the real evidence, so the assessment and its proof bundle are rebuilt against it, or the bundle no longer
+        # matches the Run it belongs to and the result page reports its integrity as failed.
+        events = []
+        try:
+            events = [json.loads(line) for line in (root / "agent" / "events.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+        except (OSError, ValueError):
+            pass
+        assessment, agent_events = build_assessment(previous.get("findings") or [], events, gateway_evidence=evidence)
+        final.pop("assessment", None)
+        final.pop("agent_events", None)
+        if assessment:
+            final["assessment"] = {**assessment, "review_status": "accepted",
+                                   "review_note": "AI 자동 판정: Run의 finding 이벤트와 proof bundle을 기준으로 집계했습니다.",
+                                   "reviewed_at": now, "reviewed_by": "ai-auto"}
+            final["agent_events"] = agent_events
+        self._write(root / "result.json", final)
         self._write(status_path, {**status, "state": "stopped", "updated_at": now, "execution": {"status": "stopped"},
                                   "termination": termination})
         if evidence.get("status") == "finalized":
