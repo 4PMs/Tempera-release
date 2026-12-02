@@ -1,0 +1,53 @@
+name: tempera-oss-paperless
+
+# Isolated local research target: paperless-ngx v3.5.1 (latest supported release)
+# - Loopback-only binding (127.0.0.1:18000)
+# - Synthetic data only; no external mail, OIDC, webhook, or AI integrations
+# - Separate Compose project from Tempera Console (compose.yaml)
+
+services:
+  broker:
+    image: docker.io/valkey/valkey:9-alpine
+    restart: unless-stopped
+    volumes:
+      - paperless_redis:/data
+    networks:
+      - paperless_internal
+
+  webserver:
+    image: ghcr.io/paperless-ngx/paperless-ngx:3.5.1@sha256:f477d12a1ff8740d9a32bccc50814cd7740bf00d5e2694c294ae0334bb956539
+    restart: unless-stopped
+    depends_on:
+      - broker
+    ports:
+      - "127.0.0.1:${PAPERLESS_PORT:-18000}:8000"
+    volumes:
+      - paperless_data:/usr/src/paperless/data
+      - paperless_media:/usr/src/paperless/media
+    env_file:
+      - path: ./paperless.env
+        required: false
+    environment:
+      PAPERLESS_REDIS: redis://broker:6379
+      PAPERLESS_DBENGINE: sqlite
+      PAPERLESS_URL: ${PAPERLESS_URL:-http://127.0.0.1:18000}
+      PAPERLESS_ALLOWED_HOSTS: ${PAPERLESS_ALLOWED_HOSTS:-127.0.0.1,localhost,host.docker.internal}
+      PAPERLESS_CSRF_TRUSTED_ORIGINS: ${PAPERLESS_CSRF_TRUSTED_ORIGINS:-http://127.0.0.1:18000,http://host.docker.internal:18000}
+      PAPERLESS_TIME_ZONE: ${PAPERLESS_TIME_ZONE:-UTC}
+      PAPERLESS_SECRET_KEY: ${PAPERLESS_SECRET_KEY:?Set PAPERLESS_SECRET_KEY in paperless.env or environment before starting}
+    networks:
+      - paperless_internal
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  paperless_data:
+  paperless_media:
+  paperless_redis:
+
+networks:
+  paperless_internal:
+    driver: bridge

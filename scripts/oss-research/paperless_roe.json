@@ -1,0 +1,112 @@
+{
+  "company_id": "oss-research",
+  "engagement_id": "oss-paperless-ngx-v3.5.1",
+  "label": "oss-paperless-ngx-v3.5.1-local",
+  "environment_id": "oss-paperless-ngx-local",
+  "rules": {
+    "environment_id": "oss-paperless-ngx-local",
+    "scope_rules": [
+      {
+        "selector_type": "url",
+        "value": "http://127.0.0.1:18000",
+        "access_level": "active_test",
+        "include_subdomains": false,
+        "source_reference": "Self-owned local Docker container (paperless-ngx v3.5.1, synthetic data only)"
+      }
+    ],
+    "action_rules": [
+      {
+        "action": "http_request",
+        "decision": "allow"
+      }
+    ],
+    "operational_limits": {
+      "requests_per_second": 10,
+      "concurrency": 2,
+      "timeout_seconds": 300
+    },
+    "data_policy": {
+      "viewing": "proof_only",
+      "storage": "redacted",
+      "export": "deny",
+      "retention_days": 30
+    },
+    "approval_policy": {
+      "scope_expansion": "require_approval",
+      "emergency_contact": "local-researcher"
+    },
+    "impact_policy": {
+      "data_integrity": {
+        "decision": "deny",
+        "paths": [
+          "/api/users",
+          "/api/groups",
+          "/api/config",
+          "/admin"
+        ]
+      },
+      "business_side_effects": {
+        "decision": "require_approval",
+        "paths": [
+          "/api/share_links",
+          "/api/workflows",
+          "/api/mail_accounts",
+          "/api/mail_rules",
+          "/api/documents/bulk_edit"
+        ]
+      },
+      "sensitive_data": {
+        "decision": "require_approval",
+        "fields": [
+          "password",
+          "token",
+          "secret",
+          "recovery_codes",
+          "authorization",
+          "cookie"
+        ]
+      },
+      "unknown": "require_approval",
+      "no_signal": "allow",
+      "safe_proof": {
+        "methods": [
+          "GET",
+          "HEAD"
+        ],
+        "resources": [
+          "/api/documents",
+          "/api/tags",
+          "/api/correspondents",
+          "/api/document_types",
+          "/api/storage_paths",
+          "/api/share_links"
+        ],
+        "techniques": [
+          "verify exposure"
+        ]
+      }
+    },
+    "compiled_policy": {
+      "schema_version": "1.0",
+      "environment_id": "oss-paperless-ngx-local",
+      "validity": {
+        "timezone": "UTC"
+      },
+      "allowed": {
+        "hosts": [
+          "127.0.0.1",
+          "localhost",
+          "host.docker.internal"
+        ],
+        "protocols": [
+          "http"
+        ]
+      },
+      "forbidden": {
+        "resources": [
+          "/admin/"
+        ]
+      }
+    }
+  }
+}

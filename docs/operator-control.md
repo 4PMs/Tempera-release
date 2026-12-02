@@ -5,9 +5,10 @@ Console에는 로그인이 없습니다. 대신 **변경은 세션이 있는 브
 ## 방식
 
 - `Setup.exe`와 `start.bat`(`start.ps1`)가 시작할 때마다 새 토큰을 만들어 Console에 환경변수로 넘기고, 브라우저를 `/start?control=<토큰>`으로 엽니다. 토큰은 파일이나 `.env`에 저장하지 않습니다.
+- 별도 Compose 프로젝트를 사용할 때는 `TEMPERA_COMPOSE_PROJECT`와 `TEMPERA_PORT`를 지정해도 같은 시작 경로가 토큰 URL을 열어 줍니다. 주소를 직접 입력해 Console을 열지 않습니다.
 - Console은 토큰을 **한 번만, 시작 후 10분 안에** 받아 줍니다. 받으면 임의의 세션을 HttpOnly, SameSite=Strict 쿠키로 주고, 세션은 토큰에서 계산하지 않습니다. 세션은 Console 메모리에만 있습니다.
 - `/api` 아래의 읽기 외 모든 요청(Run 제어, 승인, RoE 저장과 승인, 환경, 모델 키, 알림 채널, Run 시작과 삭제)은 세션이 있어야 합니다. 없으면 403입니다. 기존 동일 출처 검사는 그대로입니다.
-- 토큰이 없으면 거부합니다(fail closed). `TEMPERA_CONTROL_GATE=off`는 개발과 테스트용 명시적 스위치이고 릴리스는 설정하지 않습니다.
+- 로컬 설치 Compose는 loopback 단일 사용자 모드이므로 `TEMPERA_CONTROL_GATE=off`가 기본입니다. 공유/외부 배포에서는 반드시 `TEMPERA_CONTROL_GATE=on`으로 Operator Control을 켭니다.
 
 ## 확인한 것 (실제 컨테이너, 릴리스와 같은 compose 옵션: `cap_drop: ALL`, `read_only`, `no-new-privileges`)
 
@@ -45,4 +46,4 @@ Agent는 Console과 **같은 컨테이너에서 같은 사용자**로 돕니다.
 
 - `start.bat`는 Console을 다시 만들 수 있으므로 진행 중인 Run이 없을 때 실행하세요.
 - 쿠키를 지웠거나 다른 브라우저에서 변경하려면 `start.bat`로 다시 여세요.
-- 개발·평가용 Console을 변경 권한 없이 쓰려면 환경에 `TEMPERA_CONTROL_GATE=off`를 명시해야 합니다. 설치본에는 이 설정이 없습니다.
+- 설치본은 기본적으로 로그인 없이 로컬에서 사용합니다. 공유 환경에서는 `TEMPERA_CONTROL_GATE=on`과 기존 token 시작 경로를 사용합니다.

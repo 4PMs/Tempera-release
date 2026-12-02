@@ -21,6 +21,8 @@ services:
       TEMPERA_KEYS: /keys
       TEMPERA_INPUT: /input
       TEMPERA_CONTROL_TOKEN: ${TEMPERA_CONTROL_TOKEN:-}
+      # The default install is a loopback-only, single-user desktop app. Shared deployments must set this to on.
+      TEMPERA_CONTROL_GATE: ${TEMPERA_CONTROL_GATE:-off}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       OLLAMA_API_KEY: ${OLLAMA_API_KEY:-}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-https://ollama.com}
