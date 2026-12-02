@@ -683,11 +683,7 @@ class LocalOrchestrator:
             instruction_id = steering.record(database, content, state="rejected", reason=refusal)
             return {"run_id": run_id, "instruction_id": instruction_id, "status": "rejected", "reason": refusal}
         instruction_id = steering.record(database, content, state="queued")
-        if state == "paused":
-            # The Run's own input box says "지시를 보내면 재개됩니다" (sending an instruction resumes it): the instruction is recorded first, then
-            # the Run continues, and its first planning step takes the instruction.
-            self.resume(run_id)
-            state = "resumed"
+        # Paused: the instruction waits. The Run's own input box ("지시를 보내면 재개됩니다") resumes the Run itself right after sending.
         return {"run_id": run_id, "instruction_id": instruction_id, "status": "queued", "run_state": state}
 
     def instructions(self, run_id: str) -> list[dict]:
@@ -1085,7 +1081,9 @@ class LocalOrchestrator:
         status = (json.loads((root / "status.json").read_text(encoding="utf-8")).get("state")
                   if (root / "status.json").is_file() else None)
         # A Run that is no longer running has no agent left to act on a decision.
-        first = waiting[-1] if waiting and status in {"running", "queued"} else None
+        # The OLDEST waiting action: the page shows the oldest pending card and enables its buttons only when this is that same one.
+        # With two Workers waiting at once the latest one disabled both buttons, and nobody could decide either.
+        first = waiting[0] if waiting and status in {"running", "queued"} else None
         # The live page matches the waiting action to its "approval_requested" event by `action.approval_id`; without it
         # the page cannot tell they are the same request and leaves the 승인/거부 buttons disabled.
         return {"supported": True, "status": status, "paused": status == "paused",

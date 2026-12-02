@@ -110,6 +110,27 @@ class EndingAPausedRun(unittest.TestCase):
             client.close.assert_called()
 
 
+class WhichApprovalTheControlOffers(unittest.TestCase):
+    def test_with_two_waiting_actions_the_control_offers_the_oldest_the_page_shows(self):
+        import sqlite3
+        from contextlib import closing
+        with tempfile.TemporaryDirectory() as tmp:
+            runs = Path(tmp) / "runs"
+            root = runs / ("ab" * 16)
+            task = root / "agent" / "runs" / "t1"
+            task.mkdir(parents=True)
+            (root / "status.json").write_text(json.dumps({"run_id": root.name, "state": "running"}), encoding="utf-8")
+            with closing(sqlite3.connect(task / "tasks.sqlite3")) as db:
+                db.execute("CREATE TABLE intercept_pending (id INTEGER PRIMARY KEY, intent_id INTEGER, state TEXT, action_summary TEXT, "
+                           "created_at TEXT, decided_at TEXT, reason TEXT, decided_by TEXT, human_only INTEGER)")
+                for row_id in (1, 2):
+                    db.execute("INSERT INTO intercept_pending(id,intent_id,state,human_only) VALUES (?,?, 'pending', 1)", (row_id, row_id))
+                db.commit()
+            control = LocalOrchestrator(runs, Path(tmp) / "keys").control(root.name)
+        # the page shows the oldest pending card and enables its buttons only when the control names that same one
+        self.assertEqual((control["pending"]["step"], control["pending"]["approval_id"], control["pending"]["count"]), (1, "ap-1", 2))
+
+
 class LargeOutput(unittest.TestCase):
     def test_a_large_agent_result_does_not_leave_the_run_running(self):
         script = ("import json;print(json.dumps({'engine':'t','task_id':1,'status':'done','facts':['x'*1000]*500}))")
