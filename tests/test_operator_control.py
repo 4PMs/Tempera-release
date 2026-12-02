@@ -149,5 +149,41 @@ class DevelopmentGate(OperatorControl):
             self.allowed(client)
 
 
+class EveryWriteIsBehindTheSession(OperatorControl):
+    """Not a list somebody has to keep up to date: every route the application registers that changes something."""
+    token = None
+
+    def test_no_write_route_answers_without_a_session(self):
+        import re
+        checked = []
+        for route in self.app.app.routes:
+            methods = set(getattr(route, "methods", None) or ()) - {"GET", "HEAD", "OPTIONS"}
+            path = getattr(route, "path", "")
+            if not methods or not path.startswith("/api/"):
+                continue
+            url = re.sub(r"\{[^}]+\}", "x", path)
+            with self.client() as client:
+                for method in sorted(methods):
+                    with self.subTest(f"{method} {path}"):
+                        self.assertEqual(client.request(method, url, json={}).status_code, 403)
+                        checked.append((method, path))
+        # the table is read, not assumed: a missing or renamed router would otherwise pass this test with nothing in it
+        self.assertGreater(len(checked), 50)
+        for needle in ("/api/roe/{roe_id}/approve", "/api/environments", "/api/llm-providers", "/api/notifications/channels",
+                       "/api/runs/batch", "/api/runs/{run_id}/approval", "/api/remediations/{remediation_id}/apply"):
+            self.assertIn(needle, [path for _, path in checked])
+
+
+@unittest.skipUnless(sys.platform.startswith("linux"), "PR_SET_DUMPABLE is Linux")
+class ConsoleIsHiddenFromItsChildren(OperatorControl):
+    token = None
+
+    def test_the_console_is_not_dumpable(self):
+        import ctypes
+        # what keeps /proc/<pid>/environ and /proc/<pid>/mem of the Console away from the Agent, which runs as the same user
+        self.assertTrue(self.app._CONTROL_HIDDEN)
+        self.assertEqual(ctypes.CDLL(None).prctl(3, 0, 0, 0, 0), 0)  # PR_GET_DUMPABLE
+
+
 if __name__ == "__main__":
     unittest.main()
