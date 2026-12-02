@@ -11,6 +11,8 @@ import yaml
 
 from console.backend.runs import coverage_config
 from console.backend.runs.local_orchestrator import LocalOrchestrator
+from tempera.db.tasks import TaskStore
+from tempera.orchestration.service import OrchestratorService
 from tests.test_planner_intent_contracts import PlannerContracts, get
 from tests.test_three_agents_in_a_run import Recording
 
@@ -76,6 +78,25 @@ class Config(unittest.TestCase):
         from console.contracts.models import RunConfig
         model = RunConfig(model="m", target_url="http://127.0.0.1:9", objectives=[{"goal": "g", "coverage": ["a"]}])
         self.assertEqual(model.objectives[0].coverage, ["a"])
+
+    def test_console_contract_reaches_a_versioned_orchestrator_decision(self):
+        config = self.build(objectives=[{
+            "goal": "authentication reviewed", "coverage": ["login-flow"],
+            "completion_conditions": ["evidence recorded"],
+        }])
+        with tempfile.TemporaryDirectory() as tmp:
+            store = TaskStore(Path(tmp) / "tasks.sqlite3")
+            task_id = store.create("assessment", config["goal"]["description"])
+            store.admit(task_id, ready=True)
+            store.bootstrap(
+                task_id, goals=config["goal"]["goals"],
+                objectives=config["goal"]["objectives"],
+            )
+            state = store.show(task_id)
+            decision = OrchestratorService().decide(state)
+        self.assertEqual(state["orchestration_schema_version"], "1")
+        self.assertEqual((decision.route, decision.reason_code),
+                         ("request_replan", "uncovered_customer_objective"))
 
 
 class _Quiet(PlannerContracts):

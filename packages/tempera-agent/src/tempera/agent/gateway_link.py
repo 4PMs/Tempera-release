@@ -96,7 +96,9 @@ def wrap_gateway_transport(config: dict[str, Any], inner: Any) -> Any:
         raise TypeError("gateway must be a mapping")
     if gateway.get("enabled") is not True:
         return inner
-    unknown = set(gateway) - {"enabled", "url", "control_token_env"}
+    # violation_events_file is consumed by the orchestrator; it does not alter
+    # transport and never contains the Gateway control token.
+    unknown = set(gateway) - {"enabled", "url", "control_token_env", "violation_events_file"}
     if unknown:
         raise ValueError(f"unsupported gateway fields: {sorted(unknown)}")
     gateway_url = gateway.get("url")
