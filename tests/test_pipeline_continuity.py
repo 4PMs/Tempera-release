@@ -14,16 +14,40 @@ from tests.test_planner_intent_contracts import PlannerContracts, get
 GOAL = {"description": "Read the exposed metrics page.", "goals": ["metrics page content confirmed"]}
 
 
+def metrics_judge(prompt):
+    """A stand-in for the independent goal judge: satisfied only when a cited observation shows a metrics exposition.
+    It checks the wiring (what the judge is shown, what its verdict does), not how well a real model judges."""
+    shown = any("# TYPE" in (o.get("excerpt") or "") for o in prompt["observations"])
+    return {"verdict": "satisfied" if shown else "unsatisfied",
+            "reason": "metrics exposition observed" if shown else "the cited page does not show the goal",
+            "missing": [] if shown else ["metrics content"]}
+
+
 class Dynamic:
-    """Each turn is a function (base, context) -> list of (tool, args), so ids can be read from what the planner is shown."""
+    """Each turn is a function (base, context) -> list of (tool, args), so ids can be read from what the planner is shown.
+    `judge(prompt) -> dict` answers the goal judge (raise to simulate a failing verifier); coverage claims are credited."""
     model = "scripted-dynamic"
 
-    def __init__(self, base, turns):
+    def __init__(self, base, turns, judge=metrics_judge, coverage=None):
         self.base, self.turns, self.n, self.prompts = base, turns, 0, []
+        self.judge, self.coverage, self.judge_prompts = judge, coverage, []
 
     def generate(self, system_prompt, user_prompt, max_tokens=None, tools=None, **kw):
         from tempera.agent.provider import PlannerToolCall
         usage = {"prompt_tokens": 10, "completion_tokens": 2}
+
+        def answer(value):
+            return SimpleNamespace(provider="scripted", model=self.model, content=json.dumps(value), tool_calls=(),
+                                   finish_reason="stop", raw_response=None, usage=usage)
+        if "customer's assessment goal" in system_prompt:
+            prompt = json.loads(user_prompt)
+            self.judge_prompts.append(prompt)
+            return answer(self.judge(prompt))
+        if "coverage items" in system_prompt:
+            items = json.loads(user_prompt)["items"]
+            credited = self.coverage if self.coverage is not None else items
+            return answer({i: {"verdict": "satisfied" if i in credited else "unsatisfied", "reason": "judged"}
+                           for i in items})
         calls = ()
         if any(t.get("function", {}).get("name") == "scoped_http_get" for t in (tools or ())):
             context = json.loads(user_prompt)
@@ -50,13 +74,13 @@ class PipelineContinuity(PlannerContracts):
         locals()[_name] = None
     del _name
 
-    def run_with(self, turns):
+    def run_with(self, turns, *, goal=GOAL, extra=None, runtime=None, **model_options):
         holder = {}
 
         def make(base):
-            holder["m"] = Dynamic(base, turns)
+            holder["m"] = Dynamic(base, turns, **model_options)
             return holder["m"]
-        result = self.scenario(None, extra={"goal": GOAL}, model=make)
+        result = self.scenario(None, extra={"goal": goal, **(extra or {})}, runtime=runtime, model=make)
         self.assertNotIn("crash", result, result.get("crash"))
         return result, holder["m"]
 

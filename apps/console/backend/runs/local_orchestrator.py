@@ -47,9 +47,12 @@ def _assessment_goal(instruction: str, run_profile: str, language: str = "en") -
     if run_profile != "assessment":
         return instruction
     language_note = "\n\nWrite agent messages, finding titles, evidence summaries, and the final report in Korean." if language == "ko" else ""
-    return (f"{instruction}{language_note}\n\nThis goal is met only after every concrete weakness the evidence demonstrates has been recorded with "
-            "report_finding, setting cwe_id to the most specific MITRE CWE. Exploring without recording a finding does not meet it; "
-            "if the evidence demonstrates no weakness, say so in a fact and do not invent a finding.")
+    # Planner guidance only. The customer's goal itself is the instruction verbatim (config goal.goals), which is what the
+    # independent goal judge reads; the number of findings is not what completes it.
+    return (f"{instruction}{language_note}\n\nRecord every concrete weakness the evidence demonstrates with report_finding, "
+            "setting cwe_id to the most specific MITRE CWE, and do not invent one the evidence does not show. Finding nothing "
+            "is a valid result: the goal is judged on whether what was agreed was actually checked, so claim it with "
+            "prove_goal only when the cited observations establish it.")
 
 
 def _intent_details(text: str) -> dict:
@@ -471,6 +474,9 @@ class LocalOrchestrator:
         }
         # Objectives with their required Coverage, and the operator's token budget, reach the Agent (see coverage_config).
         config["goal"].update(goal_fields(request, target, _container_target))
+        if not config["goal"].get("goals") and isinstance(operator["goal"], str) and operator["goal"].strip():
+            # Without named objectives the goal is the operator's instruction as written, not the Planner guidance above.
+            config["goal"]["goals"] = [operator["goal"].strip()]
         config.update(budget_fields(request))
         config.update(verification_fields(request))
         # The approved RoE bound to this Run: the Agent reads its Impact-aware policy from this snapshot.
@@ -1492,11 +1498,10 @@ class LocalOrchestrator:
                     "reviewed_by": "ai-auto",
                 }
                 final["agent_events"] = agent_events
-        # An assessment Run reached its goal when the agent reported a finding it could back with evidence.
-        # An agent that says its required goal is unmet (goal_met is False) is not turned into a success by a finding.
-        if ((final.get("assessment") or {}).get("findings") and not isinstance(final.get("goal"), dict)
-                and (result or {}).get("goal_met") is not False):
-            final["goal"] = {"success": True, "achieved_step": len(final.get("actions") or [])}
+        # Findings are observations to review, not a customer-goal verdict.
+        # Only the Agent runtime may emit ``goal_met`` after an explicit
+        # evidence-backed proof; never synthesize success from a non-empty
+        # assessment here.
         self._write(root / "result.json", final)
         self._review_weaknesses(run_id, final.get("assessment"), job.get("review"))
         unbounded_steps = (agent_config.get("runtime") or {}).get("unbounded_steps", False)

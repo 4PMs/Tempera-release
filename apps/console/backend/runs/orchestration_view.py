@@ -70,6 +70,22 @@ def _stored_intents(database: Path) -> list[dict[str, Any]]:
     return result
 
 
+def _concluded_objectives(live: list[dict], result: dict) -> list[dict]:
+    """Live objectives, with a finished Run's concluded assessment (state and reason) taken from the Agent's result: the
+    task database alone cannot tell a Run that ended from one still working, so it is never re-derived here."""
+    final = {o.get("objective_id"): o for o in result.get("objectives") or [] if isinstance(o, dict)}
+    if not live:
+        return list(final.values())
+    merged = []
+    for objective in live:
+        concluded = final.get(objective.get("objective_id"))
+        if concluded is not None:
+            objective = {**objective, "assessment_state": concluded.get("assessment_state", objective.get("assessment_state")),
+                         "assessment_reason": concluded.get("assessment_reason")}
+        merged.append(objective)
+    return merged
+
+
 def _stored_ledger(database: Path) -> dict[str, Any]:
     """Objectives, coverage, resource leases, scheduling decisions and verification reports, read live from the task
     database, so a running Run shows them too. Missing tables (an older Run) simply yield empty lists."""
@@ -96,14 +112,32 @@ def _stored_ledger(database: Path) -> dict[str, Any]:
                     status = "partially_covered"
                 else:
                     status = "open"
+                linked =[(r[0], r[1]) for r in db.execute(
+                    "SELECT k.intent_id, n.state FROM intent_contracts k JOIN nodes n ON n.id=k.node_id "
+                    "WHERE k.objective_id=? ORDER BY k.node_id", (row["objective_id"],))]
+                # The same live rule as the Agent's objective_ledger.assessment_state; a finished Run's concluded state
+                # (inconclusive / policy_limited and its reason) comes from the Agent's result, see orchestration_view().
+                if any(c["state"] in {"attempted", "observed", "failed"} for c in coverage):
+                    assessment_state = "in_progress"
+                elif any(state in {"running", "done", "blocked", "exhausted"} for _, state in linked):
+                    assessment_state = "in_progress"
+                else:
+                    assessment_state = "pending"
+                if row["state"] == "met":
+                    assessment_state = "met"
+                elif row["state"] == "abandoned":
+                    assessment_state = "unmet"
+                elif any(c["state"] == "covered" for c in coverage):
+                    assessment_state = "partially_met"
+                elif any(c["state"] == "blocked" for c in coverage):
+                    assessment_state = "policy_limited"
                 out["objectives"].append({
                     "objective_id": row["objective_id"], "text": row["text"], "status": status,
+                    "assessment_state": assessment_state,
                     "asset_scope": _decode(row["asset_scope"], []),
                     "completion_conditions": _decode(row["completion_conditions"], []),
                     "coverage": coverage, "gaps": gaps,
-                    "intents": [r[0] for r in db.execute(
-                        "SELECT intent_id FROM intent_contracts WHERE objective_id=? ORDER BY node_id",
-                        (row["objective_id"],))],
+                    "intents": [intent_id for intent_id, _ in linked],
                     "evidence_refs": sorted({ref for c in coverage for ref in c["evidence_refs"]})})
             out["resource_leases"] = [dict(r) for r in db.execute(
                 "SELECT l.resource, l.state, l.owner, k.intent_id FROM resource_leases l "
@@ -213,7 +247,11 @@ def build(root: Path) -> dict[str, Any]:
             "evidence_sha256", "source", "safe_proof")} for item in observations],
         # Workers here make no model calls; the model use that exists is attributed to the agent that made it.
         "agents": agent_records,
-        "objectives": ledger["objectives"] or result.get("objectives") or [],
+        "objectives": _concluded_objectives(ledger["objectives"], result if finished else {}),
+        # The customer outcome per goal (met / partially_met / unmet / inconclusive / policy_limited, with the reason) and
+        # every completion claim with its independent judgement, as the Agent recorded them when the Run ended.
+        "goal_states": result.get("goal_states") if finished else None,
+        "goal_claims": result.get("goal_claims") if finished else None,
         "scheduling": ledger["scheduling"],
         # Waiting because of a shared resource is read from the intent's stored reason, never inferred.
         "resources": {"leases": ledger["resource_leases"] or result.get("resource_leases") or [],

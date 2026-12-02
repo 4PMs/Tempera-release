@@ -64,9 +64,10 @@ def objective_rows(db, exploration: int) -> list[dict]:
             "LEFT JOIN intent_contracts k ON k.node_id=c.intent_node_id WHERE c.node_id=? ORDER BY c.rowid",
             (row["node_id"],))]
         gaps = [item["item"] for item in coverage if item["state"] != "covered"]
-        intents = [r[0] for r in db.execute(
-            "SELECT k.intent_id FROM intent_contracts k JOIN nodes n ON n.id=k.node_id "
+        intent_rows = [{"intent_id": r[0], "state": r[1]} for r in db.execute(
+            "SELECT k.intent_id,n.state FROM intent_contracts k JOIN nodes n ON n.id=k.node_id "
             "WHERE n.exploration_id=? AND k.objective_id=? ORDER BY k.node_id", (exploration, row["objective_id"]))]
+        intents = [item["intent_id"] for item in intent_rows]
         evidence = sorted({ref for item in coverage for ref in item["evidence_refs"]})
         if row["goal_state"] == "met":
             status = "met"
@@ -81,6 +82,8 @@ def objective_rows(db, exploration: int) -> list[dict]:
         result.append({
             "objective_id": row["objective_id"], "goal_id": row["node_id"], "text": row["text"],
             "state": row["goal_state"], "status": status,
+            "assessment_state": assessment_state(node_state=row["goal_state"], coverage=coverage,
+                                                   intents=intent_rows),
             "asset_scope": _json(row["asset_scope"], []),
             "completion_conditions": _json(row["completion_conditions"], []),
             "coverage": coverage, "gaps": gaps, "intents": intents, "evidence_refs": evidence,
@@ -123,6 +126,34 @@ def resolve_objective(db, exploration: int, payload: dict) -> dict:
 #   observed   the target was looked at (a live, answered request) but nothing judged whether that inspected the item; it does not
 #              count toward the objective, because an index page answers every request the same way
 ITEM_STATES = ("open", "attempted", "blocked", "failed", "observed", "covered")
+
+# Product-facing assessment states are intentionally separate from the small
+# node lifecycle vocabulary (open/met/abandoned).  An Objective can be partly
+# assessed while it is still operationally open, and a completed Intent is not
+# evidence that either one is met.
+ASSESSMENT_STATES = ("pending", "in_progress", "met", "partially_met", "unmet", "inconclusive", "policy_limited")
+
+
+def assessment_state(*, node_state: str, coverage: list[dict], intents=()) -> str:
+    """Classify the customer outcome without promoting execution to success.
+
+    ``unmet`` is an explicit abandonment.  Lack of a vulnerability or enough
+    evidence remains ``inconclusive``/``in_progress`` rather than a failure.
+    """
+    if node_state == "met":
+        return "met"
+    if node_state == "abandoned":
+        return "unmet"
+    states = {item.get("state") for item in coverage}
+    if "covered" in states:
+        return "partially_met"
+    if "blocked" in states:
+        return "policy_limited"
+    if states & {"attempted", "observed", "failed"}:
+        return "in_progress"
+    if any(item.get("state") in {"running", "done", "blocked", "exhausted"} for item in intents):
+        return "in_progress"
+    return "pending"
 
 
 def attempt_state(state: str, reason: str | None, outcomes=()) -> str | None:

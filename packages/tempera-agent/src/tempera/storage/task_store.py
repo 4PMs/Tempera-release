@@ -8,6 +8,7 @@ from __future__ import annotations
 import sqlite3
 import time
 import json
+from collections import Counter
 from contextlib import closing, contextmanager
 from dataclasses import replace
 from graphlib import CycleError, TopologicalSorter
@@ -216,6 +217,26 @@ AFTER UPDATE OF status ON finding_records WHEN NEW.status<>OLD.status BEGIN
     VALUES(NEW.id,'finding_status_changed',NEW.name,NEW.severity,NEW.status,NEW.summary);
 END;
 '''
+
+
+def _assessment_reason(goal, objective, claim, policy_blocked, failures=None):
+    """Why a goal is in its assessment state, from what is recorded: never inferred from a finding count."""
+    if goal['state'] == 'met':
+        return 'goal_claim_verified' if claim and claim.get('verdict') == 'verified' else 'agreed_coverage_complete'
+    if goal['state'] == 'abandoned':
+        return 'abandoned'
+    gaps = (objective or {}).get('gaps') or []
+    if claim:
+        missing = claim.get('missing') or []
+        return f"claim_{claim.get('verdict')}:{claim.get('reason')}" + (f" (missing: {', '.join(map(str, missing[:4]))})"
+                                                                        if missing else '')
+    if gaps:
+        return 'coverage_gaps: ' + ', '.join(gaps[:8])
+    if goal.get('assessment_state') == 'policy_limited':
+        return f'policy_blocked_actions: {policy_blocked}'
+    if failures:
+        return 'no_completion_claim; blocked: ' + ', '.join(f'{k}={v}' for k, v in failures.items())
+    return 'no_completion_claim'
 
 
 def _text(value):
@@ -1546,9 +1567,13 @@ class TaskStore:
         with self._connect() as db:
             return self._terminal(db, task_id, state)
 
-    def show(self, task_id):
+    def show(self, task_id, *, concluded=None):
+        """`concluded` says the Run session has ended (it may still be resumable, e.g. after a step limit): open goals are
+        then reported as concluded assessments (inconclusive / policy_limited) rather than as work in progress. By default
+        only a terminal task status counts as concluded."""
         with self._connect(write=False) as db:
             result = dict(self._task(db, task_id))
+            concluded = result['status'] in _TERMINAL if concluded is None else bool(concluded)
             exp = result['exploration_id']
             result['origin_id'] = self._origin(db, exp)
             result['source_task_ids'] = [row[0] for row in db.execute(
@@ -1566,6 +1591,53 @@ class TaskStore:
                         "WHERE e.relation='depends_on' AND e.target=? ORDER BY c.intent_id",
                         (intent['id'],))]
             result['objectives'] = ledger.objective_rows(db, exp)
+            # Preserve the historical node ``state`` for callers that use it
+            # to schedule work, while exposing the independent customer-facing
+            # assessment state on both sides of the Goal/Objective link.
+            objective_by_goal = {row['goal_id']: row for row in result['objectives']}
+            for goal in result['goals']:
+                objective = objective_by_goal.get(goal['id'])
+                goal['assessment_state'] = (objective['assessment_state'] if objective is not None else
+                                            ledger.assessment_state(node_state=goal['state'], coverage=[]))
+                if (concluded and goal['state'] == 'open'
+                        and goal['assessment_state'] in {'pending', 'in_progress'}):
+                    # A terminal Run did not prove the customer outcome.  This
+                    # is intentionally not ``unmet``: no finding is a normal
+                    # assessment result, not a failed goal.
+                    goal['assessment_state'] = 'inconclusive'
+                    if objective is not None:
+                        objective['assessment_state'] = 'inconclusive'
+            # The latest judgement of a completion claim on each goal (`prove_goal` is a claim; see goal_completion).
+            claims = {row['node_id']: json.loads(row['feedback']) for row in db.execute(
+                "SELECT r.node_id, r.feedback FROM verification_reports r JOIN nodes n ON n.id=r.node_id "
+                "WHERE n.exploration_id=? AND n.kind='goal' AND r.feedback IS NOT NULL", (exp,))}
+            blocked_reasons = [str(i.get('status_reason') or 'unknown') for i in result['intents'] if i['state'] == 'blocked']
+            policy_blocked = sum(1 for reason in blocked_reasons
+                                 if reason.startswith(('roe_blocked', 'policy_blocked', 'policy_restricted')))
+            other_blocked = len(blocked_reasons) - policy_blocked
+            # policy_limited only when policy was the only thing that stopped the work; otherwise the run is inconclusive
+            # and its reason counts what failed (e.g. ROE-RS failing closed is not a policy decision).
+            failure_summary = dict(sorted(Counter(reason.split(':')[0] if not reason.startswith('observation_unavailable')
+                                                  else reason for reason in blocked_reasons).items()))
+            for goal in result['goals']:
+                objective = objective_by_goal.get(goal['id'])
+                claim = claims.get(goal['id'])
+                coverage = (objective or {}).get('coverage') or []
+                if (concluded and goal['state'] == 'open' and policy_blocked and not other_blocked
+                        and not any(c['state'] == 'covered' for c in coverage)
+                        and goal['assessment_state'] in {'inconclusive', 'pending', 'in_progress'}
+                        and not (claim and claim.get('verdict') == 'verified')):
+                    # What could have established the goal was refused by policy, and nothing else established it.
+                    goal['assessment_state'] = 'policy_limited'
+                    if objective is not None:
+                        objective['assessment_state'] = 'policy_limited'
+                goal['assessment_reason'] = _assessment_reason(goal, objective, claim, policy_blocked,
+                                                               failure_summary if concluded else {})
+                goal['completion_claim'] = claim
+                if objective is not None:
+                    objective['assessment_reason'] = goal['assessment_reason']
+            result['goal_claim_feedback'] = [claims[g['id']] for g in result['goals']
+                                             if g['state'] == 'open' and g['id'] in claims]
             result['resource_leases'] = ledger.lease_rows(db, task_id)
             result['verification_feedback'] = [
                 {**json.loads(row['feedback'])} for row in db.execute(

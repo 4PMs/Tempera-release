@@ -148,7 +148,9 @@ def _persist_run_artifacts(run_dir: Path, result: dict) -> list[dict[str, object
     if "intent_counts" in result:
         worker_result["intent_counts"] = result["intent_counts"]
     for key in ("intents", "scheduler", "termination_reason", "worker_count", "usage", "objectives",
-                "scheduling", "progress", "verification_followups", "agent_roles", "closing_round"):
+                "scheduling", "progress", "verification_followups", "agent_roles", "closing_round",
+                # The customer outcome and how each completion claim was judged; the Console view reads them from here.
+                "goal_states", "goal_claims", "empty_plan_nudges", "finding_rejections"):
         if key in result:
             worker_result[key] = result[key]
     if "verification_shadow" in result:
@@ -608,6 +610,14 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                                           "intent_ref": intent.get("intent_id")})
         return report
 
+    def goal_claim_verified(state: dict, goal_id: int, evidence_id: int) -> dict:
+        """The Verification Agent judges a `prove_goal` claim from stored observations (and their filtered excerpts,
+        which Strategy has already been shown); it never contacts the target."""
+        return verification_agent.verify_goal_claim(
+            state, goal_id, evidence_id,
+            excerpt=lambda digest: evidence.read(digest)[:2048].decode("utf-8", errors="replace"),
+            cache=_SemanticCache(store, task_id, goal_id))
+
     def roe_eligibility(intent: dict) -> str | None:
         """ROE is a hard constraint on assignment: an intent outside the declared scope is blocked, never scored."""
         try:
@@ -693,6 +703,8 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         schedule_weights=schedule_weights,
         stall_rounds=stall_rounds,
         closing_round=any(o.get('coverage') for o in (objectives or ()) if isinstance(o, dict)),
+        # Model-led claims are judged. The model-free HTTP-status mode proves only by its own deterministic match.
+        goal_claim_verifier=goal_claim_verified if planner_inner.model is not None else None,
     )
     try:
         status = coordinator.run(
@@ -711,7 +723,9 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             failure_code = "token_budget_exhausted"
         store.set_terminal(task_id, "failed")
         status = "failed"
-    state = store.show(task_id)
+    # This session is over unless the operator paused it: open goals are reported as concluded (inconclusive /
+    # policy_limited with a reason), not as work in progress. The task itself stays resumable.
+    state = store.show(task_id, concluded=status != "paused")
     intents = {intent["id"]: intent for intent in state["intents"]}
     for action in state["actions"]:
         if action["status"] not in ("filtered", "filter_bypassed"):
@@ -737,7 +751,8 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         goal["state"] == "met" for goal in state["goals"]
     )
     termination_reason = {
-        "done": "goal_completed" if goal_met else "no_executable_intent",
+        # `done` with a goal not met means every goal was closed and at least one was abandoned by the operator.
+        "done": "goal_completed" if goal_met else "goal_abandoned",
         "waiting": "no_executable_intent",
         "no_executable_intent": "no_executable_intent",
         "stalled": "stalled",
@@ -771,6 +786,13 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         "facts": [fact["text"] for fact in state["facts"] if fact["state"] == "confirmed"],
         "findings": evidence.list_findings(task_id),
         "open_goals": [goal["text"] for goal in state["goals"] if goal["state"] == "open"],
+        # Execution status and customer outcome are separate: a Run can end
+        # cleanly with an inconclusive or partially_met Objective.
+        "goal_states": [{"id": goal["id"], "text": goal["text"], "state": goal.get("assessment_state"),
+                         "reason": goal.get("assessment_reason")}
+                        for goal in state["goals"]],
+        # Every completion claim and how it was judged (verified / refused / unverified), accepted or not.
+        "goal_claims": coordinator.goal_claims,
         "worker_observations": worker_observations,
         "completion_judgements": completion_judgements,
         "objectives": state.get("objectives", []),
@@ -779,12 +801,12 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         "progress": {"stall_rounds": stall_rounds, "events": coordinator.progress.events,
                      "ever_progressed": coordinator.progress.ever_progressed},
         "verification_followups": coordinator.followup_log,
+        "empty_plan_nudges": coordinator.empty_plan_log,
+        "finding_rejections": coordinator.finding_rejections,
         "closing_round": coordinator.closing_log,
         "agent_roles": {"strategy": "AssessmentPlanner", "pentest": "PentestAgent",
                         "verification": "VerificationAgent",
                         "orchestrator": "TaskCoordinator (deterministic)"},
-        "empty_plan_nudges": coordinator.empty_plan_log,
-        "finding_rejections": coordinator.finding_rejections,
         "worker_spans": worker_spans,
         "intents": state["intents"],
         "termination_reason": termination_reason,

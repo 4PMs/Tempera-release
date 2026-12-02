@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from concurrent.futures import FIRST_COMPLETED, Future, wait
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from inspect import signature
 from math import isfinite
 from threading import Thread
@@ -127,7 +127,7 @@ class TaskCoordinator:
                  verification_observer=None, intent_completion_verifier=None,
                  followup_admitter=None, eligibility=None, budget_gate=None,
                  schedule_weights=None, stall_rounds=DEFAULT_STALL_ROUNDS,
-                 closing_round=False, closing_round_seconds=120.0):
+                 closing_round=False, closing_round_seconds=120.0, goal_claim_verifier=None):
         if (type(planner_coalesce_seconds) not in (int, float)
                 or not isfinite(planner_coalesce_seconds)
                 or not 0 <= planner_coalesce_seconds <= 1):
@@ -168,6 +168,34 @@ class TaskCoordinator:
         self.followup_log: list[dict] = []
         self.empty_plan_log: list[dict] = []
         self.finding_rejections: list[dict] = []
+        # goal_claim_verifier(state, goal_id, evidence_id) -> report dict; only verdict "verified" marks a goal met.
+        # Without one, a claim is applied as before (unit tests of the orchestration alone).
+        self.goal_claim_verifier = goal_claim_verifier
+        self.goal_claims: list[dict] = []
+
+    def _verified_proofs(self, task_id: int, proofs, *, final: bool = False) -> tuple:
+        """A `prove_goal` is a claim. Each one is judged on its own; only the verified ones reach the store, and the
+        judgement (accepted or not) is kept on the goal so Strategy sees why and the report shows it."""
+        if not proofs or self.goal_claim_verifier is None:
+            return tuple(proofs)
+        state = self.store.show(task_id)
+        accepted = []
+        for goal_id, evidence_id in proofs:
+            try:
+                report = self.goal_claim_verifier(state, goal_id, evidence_id)
+            except Exception as exc:  # noqa: BLE001 - a failed judgement fails closed
+                report = {'verdict': 'unverified', 'reason': f'goal_verifier_error:{type(exc).__name__}'}
+            entry = {'goal_id': goal_id, 'evidence_id': evidence_id, 'final': final, **report}
+            self.goal_claims.append(entry)
+            try:
+                self.store.save_verification_feedback(task_id, goal_id, {
+                    'goal_id': goal_id, 'claim_evidence_id': evidence_id, 'verdict': report.get('verdict'),
+                    'reason': report.get('reason'), 'missing': report.get('missing') or list(report.get('unmet') or ())})
+            except ValueError:
+                pass
+            if report.get('verdict') == 'verified':
+                accepted.append((goal_id, evidence_id))
+        return tuple(accepted)
 
     def _prepare_findings(self, task_id: int, findings) -> tuple:
         """Ground each proposed finding on its own. One that fails grounding is not recorded (and is logged); it no longer
@@ -187,7 +215,7 @@ class TaskCoordinator:
         return {
             'empty_plan': nudge, 'max_empty_plans': MAX_EMPTY_PLAN_NUDGES,
             'open_goals': [{'id': g['id'], 'text': g['text']} for g in state['goals'] if g['state'] == 'open'],
-            'instruction': ('The last plan proposed nothing, but the goals above are still open and no work is running. '
+            'instruction': ('The last plan queued no new work, but the goals above are still open and no work is running. '
                             'If a confirmed fact already establishes a goal, call prove_goal citing it. Otherwise propose '
                             'a different in-scope action toward the goal (repeats of completed reads are dropped). '
                             'Propose nothing only if no further in-scope action could help; the run then ends unmet.'),
@@ -207,7 +235,8 @@ class TaskCoordinator:
             try:
                 plan = final_call.result(timeout=max(0, settle_by - self.clock()))
                 if isinstance(plan, PlanResult) and self.clock() < settle_by:
-                    met = self.store.apply_final_plan(task_id, proofs=plan.proofs)
+                    met = self.store.apply_final_plan(
+                        task_id, proofs=self._verified_proofs(task_id, plan.proofs, final=True))
             except Exception:  # noqa: BLE001 - failed final judgment must settle the task.
                 final_call.cancel()
         status = 'done' if met else 'timeout'
@@ -469,6 +498,9 @@ class TaskCoordinator:
                                             verdict = None
                                         if self.verification_observer is not None:
                                             self.verification_observer(finding, verdict)
+                                # Only judged-verified goal claims are applied; the plan is what was actually accepted,
+                                # so a plan of refused claims alone counts as empty and Strategy is asked again.
+                                plan = replace(plan, proofs=self._verified_proofs(task_id, plan.proofs))
                                 self.store.apply_plan(
                                     task_id,
                                     intents=plan.intents,
@@ -500,10 +532,12 @@ class TaskCoordinator:
                                         and (latest['deadline_at'] is None
                                              or self.clock() < latest['deadline_at'])):
                                     raise
-                        if committed_plan and (plan.intents or plan.proofs or plan.findings):
+                        if committed_plan and plan.intents:
                             empty_plans = 0
-                        if (committed_plan and not plan.intents and not plan.proofs
-                                and not plan.findings and not pending):
+                        # A plan that queues no new work (empty, or only findings/claims) leaves nothing to run and no
+                        # new result to re-plan on: without a nudge the Run would end here, even right after recording a
+                        # finding or having a goal claim refused.
+                        if committed_plan and not plan.intents and not pending:
                             current = self.store.show(task_id)
                             if (current['worker_revision'] <= current['planner_revision']
                                     and not any(i['state'] in ('open', 'running')
@@ -515,9 +549,14 @@ class TaskCoordinator:
                                     empty_plans += 1
                                     force_replan = self._empty_plan_context(current, empty_plans)
                                     self.empty_plan_log.append({'worker_revision': current['worker_revision'],
-                                                                'nudge': empty_plans})
+                                                                'nudge': empty_plans,
+                                                                'plan': {'findings': len(plan.findings),
+                                                                         'proofs': len(plan.proofs)}})
                                     continue
-                                return 'no_executable_intent' if unbounded_steps else 'waiting'
+                                if not current['open_goal_ids'] or plan.findings or plan.proofs:
+                                    pass         # the main loop settles a met goal, or ends the Run as before
+                                else:
+                                    return 'no_executable_intent' if unbounded_steps else 'waiting'
 
                 state = self.store.show(task_id)
                 deadline = state['deadline_at']

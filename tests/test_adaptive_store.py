@@ -75,6 +75,19 @@ class ObjectiveLedgerTests(StoreCase):
         self.assertEqual(objective["status"], "met")               # no extra completion conditions: met by coverage
         self.assertEqual(sorted(objective["evidence_refs"]), ["a" * 64, "b" * 64])
 
+    def test_customer_assessment_state_is_independent_from_intent_execution(self):
+        """One completed intent is a partial assessment, never an automatic goal success."""
+        o1 = f"obj-{self.task_id}-1"
+        self.plan(IntentRequest(http("https://t.example/a"), intent_id="h", objective_id=o1,
+                                covers=("security-headers",)))
+        intent = self.store.claim_next(self.task_id, "w1")
+        self.store.apply_worker_result(self.task_id, intent["id"], "w1", facts=("seen",), evidence_refs=("a" * 64,))
+        state = self.store.show(self.task_id)
+        self.assertEqual(state["intents"][0]["state"], "done")
+        self.assertEqual(state["objectives"][0]["assessment_state"], "partially_met")
+        self.assertEqual(state["goals"][0]["assessment_state"], "partially_met")
+        self.assertFalse(all(goal["state"] == "met" for goal in state["goals"]))
+
     def test_planner_proof_cannot_meet_an_objective_with_gaps(self):
         self.plan(IntentRequest(http("https://t.example/a"), intent_id="h"))
         item = self.store.claim_next(self.task_id, "w1")

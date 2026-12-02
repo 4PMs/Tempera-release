@@ -224,8 +224,10 @@ _TOOLS = [
         }, "required": ["intent_id", "fact_ids", "name", "severity", "summary"]}}},
     {"type": "function", "function": {"name": "prove_goal",
         "description": (
-            "Mark an open goal as met by citing the confirmed fact or finding that establishes it. Use the goal id from "
-            "open_goals and an id from facts or findings. A goal whose objective still has coverage gaps stays open."
+            "Claim that an open goal is met by citing the confirmed fact that establishes it (goal id from open_goals, "
+            "evidence id from facts or findings). This is a claim, not the verdict: an independent verifier checks the "
+            "cited observations against the goal and its agreed criteria, and the goal stays open unless they establish "
+            "it. A cited finding counts only through the observations behind it. Coverage gaps keep the goal open."
         ),
         "parameters": {"type": "object", "properties": {
             "goal_id": {"type": "integer", "minimum": 1},
@@ -1045,6 +1047,8 @@ class AssessmentPlanner:
             # Why the independent verifier refused a completion, what evidence is missing, and what it could not check.
             **({"verification_feedback": state["verification_feedback"]} if state.get("verification_feedback") else {}),
             **({"stall": state["stall"]} if state.get("stall") else {}),
+            # How the independent verifier judged the last completion claim on each open goal, and what is missing.
+            **({"goal_claim_feedback": state["goal_claim_feedback"]} if state.get("goal_claim_feedback") else {}),
             # Proposals the validator dropped last turn (out of scope, unknown goal/evidence) and why: do not repeat them.
             **({"refused_last_turn": self.previous_refusals} if self.previous_refusals else {}),
             **({"operator_instructions": [{"id": i["id"], "instruction": i["text"]} for i in state["operator_instructions"]],
