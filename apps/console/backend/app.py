@@ -1,4 +1,6 @@
 """Docker host for the deployed Console frontend and its local data contracts."""
+import base64
+import hmac
 import json
 import hashlib
 import os
@@ -160,6 +162,48 @@ async def coordinator_error(_request: Request, exc: CoordinatorError):
     return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
 
 
+# The operator's password. Read once and removed from the environment, so no process the Console starts (the Agent, its Workers, a
+# recon job) inherits it. Unset means no authentication: the development and E2E setups. The Windows release always sets it.
+_OPERATOR_PASSWORD = os.environ.pop("TEMPERA_OPERATOR_PASSWORD", "").strip()
+_AUTH_FAILURES: dict[str, list[float]] = {}
+_AUTH_OPEN_PATHS = {"/api/healthz"}
+
+
+def operator_name() -> str:
+    """Who an audit row names: the authenticated operator, or the unauthenticated development Console."""
+    return "operator" if _OPERATOR_PASSWORD else "local-console"
+
+
+def _operator_ok(request: Request) -> bool:
+    header = request.headers.get("authorization", "")
+    if not header.lower().startswith("basic "):
+        return False
+    try:
+        user, _, password = base64.b64decode(header[6:].strip(), validate=True).decode("utf-8").partition(":")
+    except (ValueError, UnicodeDecodeError):
+        return False
+    # Both are compared, so a wrong user name costs the same time as a wrong password.
+    return hmac.compare_digest(user.encode(), b"operator") & hmac.compare_digest(password.encode(), _OPERATOR_PASSWORD.encode())
+
+
+@app.middleware("http")
+async def operator_auth(request: Request, call_next):
+    """Everything but the health probe needs the operator's password (HTTP Basic: the browser asks once and sends it with every
+    request of the page, so the existing screens need no change). Steer, pause, resume, stop, approvals and the AI-approval switch
+    are all behind it. Repeated failures from one address are slowed down."""
+    if not _OPERATOR_PASSWORD or request.url.path in _AUTH_OPEN_PATHS:
+        return await call_next(request)
+    client = request.client.host if request.client else "?"
+    recent = [t for t in _AUTH_FAILURES.get(client, []) if time.time() - t < 60]
+    if len(recent) >= 10:
+        return JSONResponse({"detail": "인증 실패가 너무 많습니다. 잠시 후 다시 시도하세요."}, 429, headers={"Retry-After": "60"})
+    if _operator_ok(request):
+        return await call_next(request)
+    _AUTH_FAILURES[client] = [*recent, time.time()]
+    return JSONResponse({"detail": "운영자 인증이 필요합니다."}, 401,
+                        headers={"WWW-Authenticate": 'Basic realm="Tempera Console", charset="UTF-8"'})
+
+
 @app.middleware("http")
 async def same_origin(request: Request, call_next):
     if request.method not in ("GET", "HEAD", "OPTIONS"):
@@ -185,7 +229,9 @@ def health():
 
 @app.get("/api/auth/me")
 def auth():
-    return {"enabled": False, "authenticated": False, "providers": [], "user": None}
+    # `enabled` stays False for the screens (they have no sign-in form: the browser handles the Basic challenge itself); whether the
+    # Console is protected is `operator_auth`.
+    return {"enabled": False, "authenticated": False, "providers": [], "user": None, "operator_auth": bool(_OPERATOR_PASSWORD)}
 
 
 @app.get("/api/env/status")
@@ -1617,7 +1663,7 @@ def add_run_prompt(run_id: str, body: RunPrompt):
     try:
         result = local.add_prompt(run_id, body.content)
         if "instruction_id" in result:
-            store.add_audit("local-console", "instruction." + result["status"], "run", run_id,
+            store.add_audit(operator_name(), "instruction." + result["status"], "run", run_id,
                             detail={"instruction_id": result["instruction_id"], "reason": result.get("reason")})
         return result
     except KeyError:
@@ -1671,9 +1717,11 @@ def stop_batch(job_id: str):
     if not orchestrator:
         raise HTTPException(404, "batch not found")
     try:
-        return orchestrator.stop(job_id)
+        result = orchestrator.stop(job_id)
     except KeyError as exc:
         raise HTTPException(404, "batch not found") from exc
+    store.add_audit(operator_name(), "run.stop", "run", job_id, detail={})
+    return result
 
 
 @app.post("/api/runs/{run_id}/stop")
@@ -1684,9 +1732,11 @@ def stop_run(run_id: str):
     if not orchestrator:
         raise HTTPException(404, "run not found")
     try:
-        return orchestrator.stop(run_id)
+        result = orchestrator.stop(run_id)
     except KeyError as exc:
         raise HTTPException(404, "run not found") from exc
+    store.add_audit(operator_name(), "run.stop", "run", run_id, detail={})
+    return result
 
 
 @app.get("/api/benchmarks/workers")
@@ -2162,7 +2212,7 @@ def pause_run(run_id: str):
         raise HTTPException(404, "run not found") from None
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from None
-    store.add_audit("local-console", "run.pause", "run", run_id, detail={})
+    store.add_audit(operator_name(), "run.pause", "run", run_id, detail={})
     return local.control(run_id)
 
 
@@ -2177,7 +2227,7 @@ def resume_run(run_id: str):
         raise HTTPException(404, "run not found") from None
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from None
-    store.add_audit("local-console", "run.resume", "run", run_id, detail={})
+    store.add_audit(operator_name(), "run.resume", "run", run_id, detail={})
     return result
 
 
@@ -2201,7 +2251,7 @@ def decide_run_approval(run_id: str, decision: ApprovalDecision):
         raise HTTPException(404, "run not found") from None
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from None
-    store.add_audit("local-console", "approval." + ("approved" if decision.accept else "rejected"), "run", run_id,
+    store.add_audit(operator_name(), "approval." + ("approved" if decision.accept else "rejected"), "run", run_id,
                     detail={"step": decision.step})
     return result
 
@@ -2218,7 +2268,7 @@ def set_run_aitl(run_id: str, body: AitlSwitch):
         raise HTTPException(404, "run not found") from None
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from None
-    store.add_audit("local-console", "aitl." + ("on" if body.enabled else "off"), "run", run_id, detail={})
+    store.add_audit(operator_name(), "aitl." + ("on" if body.enabled else "off"), "run", run_id, detail={})
     return result
 
 

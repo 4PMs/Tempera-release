@@ -101,6 +101,19 @@ internal static class Setup {
         }
     }
 
+    // The Console asks for an operator password. A random one is made on the first install and kept in .env (Compose reads it from there);
+    // an update keeps the one that is already there. Returns the new password, or null when one existed.
+    static string EnsureOperatorPassword(string root) {
+        string file = Path.Combine(root, ".env");
+        if (File.Exists(file) && System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(file), @"(?m)^TEMPERA_OPERATOR_PASSWORD=\S+"))
+            return null;
+        var bytes = new byte[18];
+        using (var rng = new RNGCryptoServiceProvider()) rng.GetBytes(bytes);
+        string password = Convert.ToBase64String(bytes).Replace('+', '-').Replace('/', '_');
+        File.AppendAllText(file, "TEMPERA_OPERATOR_PASSWORD=" + password + Environment.NewLine);
+        return password;
+    }
+
     static void PrepareExports(string root, string source, string component) {
         string previous = Path.Combine(root, "input", source);
         string destination = Path.Combine(root, component);
@@ -134,8 +147,17 @@ internal static class Setup {
                     File.Copy(Path.Combine(stage,"compose.yaml"),Path.Combine(Root,"compose.yaml"),true);
                     foreach (string name in new [] {"start.bat", "stop.bat", "diagnose.bat", "start.ps1", "stop.ps1", "diagnose.ps1", "README.md"})
                         File.Copy(Path.Combine(stage, name), Path.Combine(Root, name), true);
+                    string newPassword = EnsureOperatorPassword(Root);
                     if (Run(docker, "compose up -d --no-build --pull never --wait --wait-timeout 90", false, true) != 0)
                         throw new Exception("콘솔 시작 실패. 8080 포트 사용 여부와 Docker 상태를 확인하세요.");
+                    if (newPassword != null) {
+                        string note = "Console 로그인 정보입니다. 사용자 이름: operator / 비밀번호: " + newPassword +
+                            "
+
+이 비밀번호는 " + Path.Combine(Root, ".env") + " 파일에도 있습니다. 브라우저가 처음 물어볼 때 입력하세요.";
+                        if (String.Equals(Environment.GetEnvironmentVariable("TEMPERA_SETUP_NO_BROWSER"), "1")) Console.WriteLine(note);
+                        else MessageBox.Show(note, "Tempera");
+                    }
                 } finally { Directory.Delete(stage, true); }
                 if (!String.Equals(Environment.GetEnvironmentVariable("TEMPERA_SETUP_NO_BROWSER"), "1")) {
                     string port = Environment.GetEnvironmentVariable("TEMPERA_PORT") ?? "8080";
