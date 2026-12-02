@@ -1314,7 +1314,7 @@ bddeffc9ecf205f8b6ce03f5f5281db205553b2e9a0bd97bd2348034faf6a8f6  ./extensions/b
 f4585225c8e3c33845e79fd535fc9c622dbfec1b0d4846a1c22e9c94e75fbeb4  ./extensions/environment-component-pager.js
 cde74e241da15967a84fcc8bd4e6594a5d353885bbb2cd845cce4c89834cf8a7  ./extensions/environment-list-cleanup.js
 249fb277355acf7da723d18a907bd3231242e58152923530286fa9801e6a5942  ./extensions/environment-terms.js
-cbaa905f7b0e1e2d9c911e42fe413b1892a07658d12b3a0f74fc0b81d58f6975  ./extensions/kpi-trends.js
+e23b5864eb2a05b4b606e5da1528700867c1f7804a46eb17e19794a9b0ecd82f  ./extensions/kpi-trends.js
 d4083e4d6639535527a7a71dffbe9ead7d14ab2df6207506c17788b3f38c2591  ./extensions/llm-page.js
 f62c49313c7289d8b6e7093502cfd614f656220eb5bea7e3fd2a1525b10dfcd2  ./extensions/persistent-models.js
 19bdfae3c30425fdd0dac35bc87db8af1a71af9aa113cc5c60780c6e473e37c4  ./extensions/roe-list-fix.js
@@ -1330,7 +1330,7 @@ eb982a4433954d2e757d7d1f737ba98f8eb2d185dd5173697be541080e4403df  ./extensions/r
 70f95b8a7f712d3ac6ee293149c275b75c2bbb7f9bce664a7c1f4a176511fd47  ./extensions/token-usage-trend.js
 4aa57d969d1d3e7d894c9604b4a9646872c331d3e89f8c132c97a3edb0edd9f8  ./favicon.png
 e836088347c261e292c96e2f1982d8e5ac970a3fddc0242486cd1452bb0c16fd  ./fossflow-renderer.js
-34c4515dafa936cffafcc5723aa28687323537aa890e97288ff0d966e9a787c0  ./index.html
+80ae368847e279d65d224fa8b65e815e82e5f3bf7220da1ca254c96332c168a6  ./index.html
 11838709f91717ff7e8200f96874fa6705f501a95ed47ba8597f4f532cfd735c  ./logo-for-dark.png
 64fc9a401af090c44dd5d692f3d51c0b2375dee89504d2c2dd8799a9e6693418  ./logo-header-dark.png
 8aff6f0a23600e40a7781c65e2a97838920453ed760ebc5f01b6c6bcbd5d2347  ./logo-header.png
@@ -1383,6 +1383,7 @@ d6d8515954ee382b291869b11a93480364292b805cc0479d6d97bcf65acebf9f  ./extensions/r
 182c544e2641fdf83ebb345f1d99eed82960a06f9849d37e7c5be0214bf431f2  ./extensions/run-finding-verification.js
 1e4a625e09b805174e310ed5629cc020317a185692da59bfa07f6680f30dfdb0  ./extensions/run-approval-labels.js
 fda63e8b763a672fcb410d244a745cee793e13a20621381c086c3b4fea675ee1  ./extensions/finding-terms.js
-43d7dd9842813916ac2e69a72b01b9249563d5c3d94427cc5d478db7a8c4058f  ./extensions/findings-list-verification.js
+8243395a64edfcf1015e9b3643831ffd988494e9d0c3448d862b15a7d8792766  ./extensions/findings-list-verification.js
 56ebd030b3cee6a14ba1600b2c7c869a65def6f999d69c8c29c691a917ba66f4  ./extensions/run-roe-choice.js
 44aeab7cd2790b025fa66352aded7a952a6a618fd5b1ce20fa80a9b227a35a4d  ./extensions/run-form-terms.js
+112a2e6f62a39005936222a25567197f4f3877905ef3a3c351f52f0bbd45fb8c  ./extensions/overview-findings-count.js

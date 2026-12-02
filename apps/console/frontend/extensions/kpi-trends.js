@@ -23,7 +23,7 @@
   }
 
   function chartFor(card) {
-    return [...card.querySelectorAll("div")].find((node) => String(node.className || "").includes("border-dashed"));
+    return card ? [...card.querySelectorAll("div")].find((node) => String(node.className || "").includes("border-dashed")) : undefined;
   }
 
   // Only what was measured counts: a Run with no goal flag is not a miss, and a finding nobody accepted is not a confirmed one.

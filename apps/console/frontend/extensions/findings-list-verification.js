@@ -7,18 +7,18 @@
   let byCwe = new Map();
 
   const nativeFetch = window.fetch;
-  window.fetch = async (input, init) => {
-    const response = await nativeFetch(input, init);
+  window.fetch = (input, init) => {
+    const request = nativeFetch(input, init);
     try {
       const url = String(input instanceof Request ? input.url : input);
       if (/\/api\/environments\/[^/]+\/findings(\?|$)/.test(url)) {
-        response.clone().json().then((data) => {
+        request.then((response) => response.clone().json()).then((data) => {
           byCwe = new Map((data.findings || []).map((f) => [f.id, f.verification || null]));
           schedule();
         }).catch(() => {});
       }
     } catch { /* the page's own request is untouched */ }
-    return response;
+    return request;
   };
 
   const LABEL = [["verified", "독립 검증됨"], ["inconclusive", "증적 부족"], ["refuted", "반박됨"], ["not_verified", "검증 안 됨"]];
