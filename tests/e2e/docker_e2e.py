@@ -46,8 +46,8 @@ def main():
     parser.add_argument("--image", default=None)
     parser.add_argument("--keep", action="store_true")
     args = parser.parse_args()
-    sha = sh("git", "rev-parse", "--short", "HEAD").stdout.strip()
-    image = args.image or f"tempera-console:e2e-{sha}"
+    # One reusable tag (built by scripts/docker-build.ps1) instead of a new e2e-<commit> tag per run.
+    image = args.image or "tempera-console:eval"
     server = mock_services.serve()
     mock_port = server.server_address[1]
     compose = ["docker", "compose", "-p", PROJECT, "-f", "deployment/docker/compose.yaml", "-f", "tests/e2e/compose.e2e.yaml"]
