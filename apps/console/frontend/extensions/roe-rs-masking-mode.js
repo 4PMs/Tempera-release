@@ -5,9 +5,9 @@
   const KEY = "tempera-roe-rs-masking-mode";
   const APPROVAL_KEY = "tempera-roe-rs-benchmark-approved";
   const MODES = [
-    ["full", "Full Protection", "Rules plus the configured local model (default)."],
-    ["fast", "Fast Mode", "Rules only; unknown sensitive prose is not classified by the model."],
-    ["benchmark", "Benchmark Mode", "Synthetic isolated data only; explicit approval required."],
+    ["full", "Full Protection", "규칙과 설정된 로컬 모델로 민감 정보를 가립니다(기본)."],
+    ["fast", "Fast Mode", "규칙만 사용합니다. 규칙으로 알 수 없는 민감한 서술은 모델이 분류하지 않습니다."],
+    ["benchmark", "Benchmark Mode", "격리된 합성 데이터에만 사용합니다. 명시적인 승인이 필요합니다."],
   ];
   const read = (key, fallback) => { try { return localStorage.getItem(key) || fallback; } catch { return fallback; } };
   const write = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
@@ -44,7 +44,7 @@
         ${MODES.map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}
       </select>
       <span data-mode-help style="display:block;margin-top:6px;font-size:12px;color:var(--muted-foreground)"></span>
-      <label data-benchmark-approval style="display:none;margin-top:8px;font-size:12px"><input type="checkbox" /> I confirm synthetic isolated benchmark data and operator approval.</label>`;
+      <label data-benchmark-approval style="display:none;margin-top:8px;font-size:12px"><input type="checkbox" /> 격리된 합성 벤치마크 데이터이며 운영자가 승인했음을 확인합니다.</label>`;
     const select = panel.querySelector("select");
     const help = panel.querySelector("[data-mode-help]");
     const approval = panel.querySelector("[data-benchmark-approval]");

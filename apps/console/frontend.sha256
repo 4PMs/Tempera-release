@@ -1330,7 +1330,7 @@ eb982a4433954d2e757d7d1f737ba98f8eb2d185dd5173697be541080e4403df  ./extensions/r
 70f95b8a7f712d3ac6ee293149c275b75c2bbb7f9bce664a7c1f4a176511fd47  ./extensions/token-usage-trend.js
 4aa57d969d1d3e7d894c9604b4a9646872c331d3e89f8c132c97a3edb0edd9f8  ./favicon.png
 e836088347c261e292c96e2f1982d8e5ac970a3fddc0242486cd1452bb0c16fd  ./fossflow-renderer.js
-02a9cfc466541f25930c9731a4bd3027dc38c6788a3e89088d7a53159d0409a2  ./index.html
+5aeb583a17fc288dd66682d24a406de788d99f70c25fdf099fd0c5cf9cdbcf05  ./index.html
 11838709f91717ff7e8200f96874fa6705f501a95ed47ba8597f4f532cfd735c  ./logo-for-dark.png
 64fc9a401af090c44dd5d692f3d51c0b2375dee89504d2c2dd8799a9e6693418  ./logo-header-dark.png
 8aff6f0a23600e40a7781c65e2a97838920453ed760ebc5f01b6c6bcbd5d2347  ./logo-header.png
@@ -1375,5 +1375,7 @@ f683cc4e7bf2e2cf7e7f339aba7d9a41724c80f56f3e0d70eba8db35c8983ad8  ./tool-logos/t
 6ca4749f5e53f13b121e043b03175ab280601b1031cca4b4578721697206dd1f  ./tool-logos/wfuzz.png
 5c610cafdcc003c0a98a1a3eb21178c5309e7c0bff52ee7eb25fea6de35155c7  ./tool-logos/whatweb.png
 82096149b092b028ce174d15de255fcb53447ccad561b4fb6a2031b5113f3a05  ./tool-logos/wpscan.png
-3646d0b87bfa1c586c0ad50f9fa8d89cb9388f6c9b14105e06e0bf038caaae5e  ./extensions/run-orchestration.js
-b86fb25f46ae1bccbac59c010a57eedb7cc4bd295c612c82b01eaa578be8b830  ./extensions/roe-rs-masking-mode.js
+ed57cfc86a72ebdd4b59f3bd9936c0dc6b7d99abf75a0ed40c7ed2e552d592bf  ./extensions/run-orchestration.js
+d170c67c5fdfa199ce1ea4efa38cbe7571d98d0cdece04e4af0720cfd14a63e0  ./extensions/roe-rs-masking-mode.js
+378d1142e1321f7b034f5c5cc4ec8be24299ef0c3905287db9ca507bdde38dea  ./extensions/run-pause-labels.js
+70ce1a1706473d25aeb7023278d766bf7128e0ddc3a94c4137d03bccdb7d8678  ./extensions/run-live-summary.js
