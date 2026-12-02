@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from contextlib import closing
 import ipaddress
 import json
 import os
@@ -736,7 +737,7 @@ class LocalOrchestrator:
             if event.get("event") == "tool_call" and isinstance(event.get("action"), dict)
         }
         try:
-            with sqlite3.connect(f"file:{databases[-1]}?mode=ro", uri=True, timeout=0.2) as db:
+            with sqlite3.connect(f"file:{databases[-1].as_posix()}?mode=ro", uri=True, timeout=0.2) as db:
                 rows = db.execute(
                     "SELECT action_key, intent_id, owner, status, status_code "
                     "FROM action_attempts ORDER BY rowid"
@@ -877,7 +878,7 @@ class LocalOrchestrator:
     @staticmethod
     def _pending_rows(database: Path) -> list[dict]:
         try:
-            with sqlite3.connect(f"file:{database}?mode=ro", uri=True, timeout=0.5) as db:
+            with closing(sqlite3.connect(f"file:{database.as_posix()}?mode=ro", uri=True, timeout=0.5)) as db:
                 db.row_factory = sqlite3.Row
                 if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='intercept_pending'").fetchone():
                     return []
