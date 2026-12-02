@@ -15,6 +15,11 @@ from collections import defaultdict
 from pathlib import Path
 from urllib.parse import urlsplit
 
+ROOT = Path(__file__).resolve().parents[2]
+import sys
+sys.path.insert(0, str(ROOT / "packages" / "tempera-agent" / "src"))
+sys.path.insert(0, str(ROOT))
+
 from tempera.agent.run_usage import pricing_from_config, summarize
 from tests.benchmark import eval_target
 

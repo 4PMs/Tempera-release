@@ -42,6 +42,30 @@ class Healthy:
         return body
 
 
+class TruncatedThenValid:
+    """A length-truncated reply must not become a plan; the normal retry supplies the only valid plan."""
+    model = "scripted-truncated"
+
+    def __init__(self, base):
+        self.base, self.calls = base, 0
+
+    def generate(self, system_prompt, user_prompt, max_tokens=None, tools=None, **kw):
+        from tempera.agent.provider import PlannerToolCall
+        usage = {"prompt_tokens": 10, "completion_tokens": 2}
+        if self.calls == 0:
+            self.calls += 1
+            return SimpleNamespace(provider="scripted", model=self.model, content="{", tool_calls=(),
+                                   finish_reason="length", raw_response="{", usage=usage)
+        if self.calls > 1:
+            self.calls += 1
+            return SimpleNamespace(provider="scripted", model=self.model, content="{}", tool_calls=(),
+                                   finish_reason="stop", raw_response="{}", usage=usage)
+        self.calls += 1
+        return SimpleNamespace(provider="scripted", model=self.model, content="{}",
+                               tool_calls=(PlannerToolCall(*get(self.base, "/metrics"), "valid-0"),), finish_reason="stop",
+                               raw_response="{}", usage=usage)
+
+
 def contracts(root):
     db = next(Path(root).rglob("tasks.sqlite3"))
     with closing(sqlite3.connect(db)) as con:
@@ -92,6 +116,15 @@ class PlannerContracts(unittest.TestCase):
         self.assertNotIn("HTTP status and response body", row["required_evidence"])
         self.assertIn("http_observation", row["required_evidence"])
         self.assertIn("HTTP status and response body", row["completion_conditions"])
+
+    def test_length_truncated_reply_is_not_registered_as_a_plan(self):
+        result = self.scenario(lambda _b: [], model=TruncatedThenValid)
+        self.assertNotIn("crash", result, result.get("crash"))
+        rows, _ = contracts(self.root)
+        self.assertTrue(rows)
+        self.assertEqual(sum("/metrics" in row["text"] for row in rows), 1)
+        calls = (result.get("usage") or {}).get("calls") or []
+        self.assertEqual([call["finish_reason"] for call in calls[:2]], ["length", "stop"])
 
     def test_a_claim_on_an_unknown_coverage_item_does_not_end_the_assessment(self):
         result = self.scenario(lambda b: [[get(b, "/metrics", intent_id="metrics", covers=["invented-item"])]])

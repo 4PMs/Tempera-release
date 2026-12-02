@@ -73,12 +73,14 @@ def normalize_usage(usage: Any) -> dict[str, int | None]:
     }
 
 
-def call_record(response: Any, *, agent: str, index: int, attempt: int, duration_sec: float) -> dict[str, Any]:
+def call_record(response: Any, *, agent: str, index: int, attempt: int, duration_sec: float,
+                requested_model: str | None = None) -> dict[str, Any]:
     """One successful provider call. ``response.usage`` is read as the provider reported it."""
     usage = normalize_usage(getattr(response, "usage", None))
     record: dict[str, Any] = {
         "index": index, "agent": agent, "attempt": attempt, "ok": True,
         "provider": getattr(response, "provider", None), "model": getattr(response, "model", None),
+        "requested_model": requested_model,
         **{key: usage[key] for key in TOKEN_KEYS},
         "finish_reason": getattr(response, "finish_reason", None),
         "duration_sec": round(duration_sec, 3), "latency_ms": round(duration_sec * 1000),
@@ -95,7 +97,7 @@ def failed_call_record(model: Any, *, agent: str, index: int, attempt: int, dura
     """A provider call that raised. Only the exception class is kept: its message may carry request details."""
     return {
         "index": index, "agent": agent, "attempt": attempt, "ok": False,
-        "provider": None, "model": getattr(model, "model", None),
+        "provider": None, "model": getattr(model, "model", None), "requested_model": getattr(model, "model", None),
         **{key: None for key in TOKEN_KEYS},
         "finish_reason": None, "duration_sec": round(duration_sec, 3), "latency_ms": round(duration_sec * 1000),
         "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -355,8 +357,10 @@ class UsageLog:
             record["index"] = len(self.calls)
             self.calls.append(record)
 
-    def record_response(self, response: Any, *, agent: str, attempt: int = 0, duration_sec: float = 0.0) -> None:
-        self._add(call_record(response, agent=agent, index=0, attempt=attempt, duration_sec=duration_sec))
+    def record_response(self, response: Any, *, agent: str, attempt: int = 0, duration_sec: float = 0.0,
+                        requested_model: str | None = None) -> None:
+        self._add(call_record(response, agent=agent, index=0, attempt=attempt, duration_sec=duration_sec,
+                              requested_model=requested_model))
 
     def record_failure(self, model: Any, *, agent: str, error: BaseException, attempt: int = 0,
                        duration_sec: float = 0.0) -> None:
@@ -393,7 +397,8 @@ class MeteredProvider:
                 self._log.record_failure(self._provider, agent=self._agent, error=exc,
                                          duration_sec=monotonic() - started)
                 raise
-            self._log.record_response(response, agent=self._agent, duration_sec=monotonic() - started)
+            self._log.record_response(response, agent=self._agent, duration_sec=monotonic() - started,
+                                      requested_model=getattr(self._provider, "model", None))
             return response
         return call
 

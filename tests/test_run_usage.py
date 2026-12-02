@@ -30,10 +30,12 @@ def call(**values):
 class CallRecords(unittest.TestCase):
     def test_reports_only_what_the_provider_gave(self):
         record = call_record(response(usage={"prompt_tokens": 10, "completion_tokens": 4}),
-                             agent="planner", index=0, attempt=0, duration_sec=1.23456)
+                             agent="planner", index=0, attempt=0, duration_sec=1.23456,
+                             requested_model="deepseek-chat")
         self.assertEqual((record["prompt_tokens"], record["completion_tokens"], record["total_tokens"]), (10, 4, 14))
         self.assertIsNone(record["cache_read_tokens"])
         self.assertEqual(record["duration_sec"], 1.235)
+        self.assertEqual((record["requested_model"], record["model"]), ("deepseek-chat", "m1"))
 
     def test_missing_or_invalid_counts_stay_none(self):
         record = call_record(response(usage={"prompt_tokens": "9", "completion_tokens": True}),

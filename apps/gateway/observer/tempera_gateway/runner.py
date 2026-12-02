@@ -86,6 +86,7 @@ def serve(args: argparse.Namespace) -> None:
         operator_control_token=os.environ.pop("TEMPERA_OPERATOR_CONTROL_TOKEN", ""),
         observer_ref=config.observer_ref,
         observer_options=config.observer_options,
+        tls=config.tls,
         max_requests_per_second=args.max_requests_per_second,
         auth_headers=_auth_headers_from_environment(),
     ))

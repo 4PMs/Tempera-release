@@ -29,6 +29,7 @@ class ObserverSessionConfig:
     operator_control_token: str = ""
     observer_ref: str = "tempera_gateway.web:WebObserver"
     observer_options: Mapping[str, Any] = field(default_factory=dict)
+    tls: Mapping[str, Any] = field(default_factory=dict)
     max_requests_per_second: float | None = None
     # Credentials for the target, added to forwarded requests. Kept out of the printed form of the config.
     auth_headers: Mapping[str, str] = field(default_factory=dict, repr=False)
@@ -90,6 +91,7 @@ class ObserverSession:
                 event_sink=self.store.append_event,
                 observer=observer,
                 timeout=self.config.timeout,
+                tls=self.config.tls,
 
                 sequence_allocator=self._sequence.allocator,
                 lifecycle_sink=self.store.append_lifecycle,

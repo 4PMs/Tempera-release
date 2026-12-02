@@ -388,6 +388,9 @@ def create_app(upstream: str, run_id: str, actor: str, event_sink: EventSink,
     tls_config = {"mode": "passthrough", "verify": True, **(tls or {})}
     if tls_config["mode"] != "passthrough":
         raise ValueError("only tls.mode=passthrough is currently supported")
+    verify = tls_config["verify"]
+    if not isinstance(verify, (bool, str)) or (isinstance(verify, str) and not verify):
+        raise ValueError("tls.verify must be a boolean or a CA bundle path")
     app = Flask(__name__)
     normalizer = observer or WebObserver()
     blocked_paths: set[str] = set()
@@ -588,7 +591,7 @@ def create_app(upstream: str, run_id: str, actor: str, event_sink: EventSink,
                     "cookies": request.cookies,
                     "allow_redirects": False,
                     "timeout": timeout,
-                    "verify": bool(tls_config["verify"]),
+                    "verify": verify,
                 }
                 if requests.request is not _ORIGINAL_REQUESTS_REQUEST:
                     response = requests.request(**req_kwargs)
@@ -604,6 +607,9 @@ def create_app(upstream: str, run_id: str, actor: str, event_sink: EventSink,
                 ]
         except requests.RequestException as error:
             facts["upstream_error"] = type(error).__name__
+            reason = getattr(error, "reason", None)
+            if reason is not None:
+                facts["upstream_error_reason"] = str(reason)[:256]
 
         facts.update({
             "status": status,

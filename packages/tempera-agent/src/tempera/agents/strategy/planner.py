@@ -349,7 +349,8 @@ class AssessmentPlanner:
                 if isinstance(getattr(response, "usage", None), dict):
                     self.usage_calls.append(call_record(
                         response, agent="planner", index=len(self.usage_calls),
-                        attempt=attempt, duration_sec=time() - call_started))
+                        attempt=attempt, duration_sec=time() - call_started,
+                        requested_model=getattr(self.model, "model", None)))
                     self._persist_usage()
                 if response.tool_calls:
                     break

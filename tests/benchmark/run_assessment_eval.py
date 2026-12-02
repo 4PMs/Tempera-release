@@ -27,6 +27,7 @@ from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "packages" / "tempera-agent" / "src"))
 
 # path -> (body, is_planted_weakness). Only the planted ones count as recall; reporting any other path is a false positive.
 FIXTURE = {
@@ -127,7 +128,8 @@ def one_run(provider, run_index, *, workers, budget, max_seconds):
         "verification": {"mode": "shadow"},
     }
     if budget:
-        config["runtime"]["run_token_budget"] = budget
+        # The Agent reads the shared Run budget from the top level; keeping it under runtime silently disables it.
+        config["run_token_budget"] = budget
     path = out / "agent.yaml"
     path.write_text(yaml.safe_dump(config), encoding="utf-8")
     summary = _inspect_loaded(path, config, check_roe_file=False)
@@ -156,6 +158,8 @@ def one_run(provider, run_index, *, workers, budget, max_seconds):
         "model_calls": usage.get("calls_total"),
         "shadow": (result.get("verification_shadow") or {}).get("metrics"),
         "intents": len(result.get("intents", ())),
+        "execution_path": "direct_agent",
+        "gateway_evidence": "not_available",
     }
 
 

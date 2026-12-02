@@ -96,7 +96,7 @@ def human_step(args, run_id, record, state):
 
 def request_body(args, target_url):
     body = {
-        "model": args.model, "target_url": target_url, "initial_instruction": args.goal or GOAL,
+        "model": args.model, "provider": "deepseek", "target_url": target_url, "initial_instruction": args.goal or GOAL,
         "parallel_workers": args.workers, "approval_mode": args.approval_mode, "run_profile": "assessment",
         "roe_rs_masking_mode": "fast", "run_token_budget": args.token_budget, "max_steps": args.max_steps,
         "timeout": args.timeout, "verification_mode": "shadow", "verification_semantic": not args.no_semantic,
@@ -116,10 +116,11 @@ def request_body(args, target_url):
 
 
 def one_run(args, rep, out):
-    target = eval_target.Target()
+    target = eval_target.Target(host=args.target_bind_host)
     record = {"condition": args.condition, "rep": rep, "started": datetime.now(timezone.utc).isoformat()}
     try:
-        body = request_body(args, f"http://127.0.0.1:{target.port}")
+        target_url = f"http://{args.target_url_host}:{target.port}"
+        body = request_body(args, target_url)
         record["request"] = body
         code, created = call(args.console, "POST", "/api/runs/batch", body)
         if code != 202:
@@ -166,6 +167,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--console", default="http://127.0.0.1:18091")
     parser.add_argument("--container", default="temperaeval-console-1")
+    parser.add_argument("--target-bind-host", default="127.0.0.1")
+    parser.add_argument("--target-url-host", default="127.0.0.1")
     parser.add_argument("--out", required=True)
     parser.add_argument("--condition", required=True)
     parser.add_argument("--model", default="deepseek-chat")

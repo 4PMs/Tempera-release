@@ -2336,6 +2336,7 @@ def run_usage(run_id: str):
         {"index": call.get("index", i), "prompt": call.get("prompt_tokens"), "completion": call.get("completion_tokens"),
          "cache_read": call.get("cache_read_tokens"), "cache_creation": call.get("cache_creation_tokens"),
          "latency_ms": call.get("latency_ms"), "model": call.get("model", config.get("model")),
+         "requested_model": call.get("requested_model"),
          "provider": call.get("provider", config.get("provider")), "finish_reason": call.get("finish_reason")}
         for i, call in enumerate(calls, 1)]}
 

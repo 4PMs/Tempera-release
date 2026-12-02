@@ -22,6 +22,7 @@ class GatewayConfig:
     sequence_advertise_host: str
     observer_ref: str
     observer_options: Mapping[str, Any]
+    tls: Mapping[str, Any]
 
 
 def _port(value: object, name: str) -> int:
@@ -62,6 +63,9 @@ def load_gateway_config(
     observer_options = observer.get("options") or {}
     if not isinstance(observer_options, Mapping):
         raise ValueError("target.observer.options must be a mapping")
+    tls = gateway.get("tls") or {}
+    if not isinstance(tls, Mapping):
+        raise ValueError("gateway.tls must be a mapping")
 
     return GatewayConfig(
         upstream=upstream,
@@ -79,5 +83,6 @@ def load_gateway_config(
         sequence_advertise_host=advertise_host,
         observer_ref=observer_ref,
         observer_options=dict(observer_options),
+        tls=dict(tls),
     )
 
