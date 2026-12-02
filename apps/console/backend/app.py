@@ -1634,6 +1634,10 @@ def start_batch(config: RunConfig, request: Request):
     idempotency_key = request.headers.get("idempotency-key") or str(uuid.uuid4())
     try:
         return orchestrator.start(payload, idempotency_key=idempotency_key)
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code == 429:
+            raise HTTPException(409, "다른 Run이 Gateway 세션을 사용 중입니다(일시정지한 Run 포함). 그 Run을 종료한 뒤 다시 시작하세요.") from None
+        raise
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
 

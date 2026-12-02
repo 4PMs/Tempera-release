@@ -1523,6 +1523,8 @@ class LocalOrchestrator:
         with self._lock:
             job = self._jobs.get(job_id)
         process = job["process"] if job else None
+        if self._is_paused(job_id):
+            return self._end_paused(job_id)
         if process is not None and process.poll() is None:
             job["stop_requested"] = True
             process.terminate()
@@ -1542,6 +1544,48 @@ class LocalOrchestrator:
                 if not result_path.exists():
                     self._write(result_path, {"run_id": job_id, "status": "stopped", "termination": {}, "finished_at": now})
         return {"job_id": job_id, "run_id": job_id, "status": "stopping", "execution_mode": self.mode}
+
+    def _is_paused(self, run_id: str) -> bool:
+        try:
+            return json.loads((self.runs_dir / run_id / "status.json").read_text(encoding="utf-8")).get("state") == "paused"
+        except (OSError, ValueError):
+            return False
+
+    def _end_paused(self, run_id: str) -> dict:
+        """The operator ends a paused Run for good. Nothing is running, so there is no process to stop: the Run is closed here, its
+        waiting approvals are closed (never to be reused), and the Gateway session it kept open is finalized and sealed, which also
+        frees the controller's slot for the next Run."""
+        root = self.runs_dir / run_id
+        status_path = root / "status.json"
+        status = json.loads(status_path.read_text(encoding="utf-8"))
+        now = _now()
+        self._expire_stale_pending(root)
+        try:
+            previous = json.loads((root / "result.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            previous = {}
+        termination = {"reason": "operator_stopped"}
+        session = self._gateway_sessions.pop(run_id, None)
+        evidence = {"run_id": run_id, "status": "failed", "source": "gateway", "independent": False, "manifest": {}, "events": []}
+        if session:
+            evidence = independent_gateway_evidence(root, run_id, session["client"], [])
+            session["client"].close()
+        else:
+            client = GatewayControllerClient.from_environment()
+            if client is not None:
+                evidence = independent_gateway_evidence(root, run_id, client, [])
+                client.close()
+        self._write(root / "result.json", {**previous, "run_id": run_id, "status": "stopped", "termination": termination,
+                                           "finished_at": now, "evidence": evidence})
+        self._write(status_path, {**status, "state": "stopped", "updated_at": now, "execution": {"status": "stopped"},
+                                  "termination": termination})
+        if evidence.get("status") == "finalized":
+            try:
+                close_run_evidence(root, run_id, "stopped", finalize=lambda: None,
+                                   seal=lambda destination: evidence["manifest"], termination_reason="operator_stopped")
+            except Exception:  # noqa: BLE001 - the closure records its own failures
+                pass
+        return {"job_id": run_id, "run_id": run_id, "status": "stopped", "execution_mode": self.mode}
 
     @staticmethod
     def _force_stop(process, grace_seconds: float = 8.0) -> None:

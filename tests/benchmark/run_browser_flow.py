@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT))
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 from tests.benchmark import eval_target  # noqa: E402
-from tests.benchmark.run_console_eval import request_body  # noqa: E402
+from tests.benchmark.run_console_eval import db, request_body  # noqa: E402
 from tests.benchmark.run_control_eval import Args, STEER  # noqa: E402
 
 CONSOLE = "http://127.0.0.1:18091"
@@ -110,6 +110,31 @@ def main():
             step("browser: steer", page_shows_applied=applied, api_states=[i["state"] for i in instructions["instructions"]])
             record["buttons_after_steer"] = page.locator("button").evaluate_all(
                 "els => els.map(e => ({text: (e.innerText||'').trim().slice(0,30), aria: e.getAttribute('aria-label'), title: e.title}))")
+            # Human decisions made on the page: approve the first waiting action, reject the next. They have to survive what follows.
+            def waiting_card():
+                began = time.time()
+                while time.time() - began < 60:
+                    pending = call("GET", f"/api/runs/{run_id}/control")[1].get("pending")
+                    if pending:
+                        return pending
+                    page.wait_for_timeout(1500)
+                return None
+            first = waiting_card()
+            decided = {}
+            if first:
+                card = page.inner_text("body")
+                page.get_by_role("button", name="한 번 승인").last.click()
+                decided["approved_step"] = first["step"]
+                page.wait_for_timeout(5000)
+            second = waiting_card()
+            if second and second["step"] != (first or {}).get("step"):
+                page.get_by_role("button", name="거부").last.click()
+                decided["rejected_step"] = second["step"]
+                page.wait_for_timeout(4000)
+            record["decided_on_page"] = decided
+            step("browser: approve one, reject one", **decided)
+            before_pause_rows = db("temperaeval-console-1", run_id, "ro", "print(__import__('json').dumps([dict(zip(['id','state','decided_by','human_only'],r)) for r in d.execute('select id,state,decided_by,human_only from intercept_pending order by id')]))")[1]
+            record["rows_before_pause"] = json.loads(before_pause_rows or "[]")
             # The page's own controls: the round "중단 (Esc)" button in the composer pauses the Run; once paused it shows "재개"
             # (resume) and a small "중단" button that, after a confirmation, ends the Run for good.
             def api_state():
@@ -161,13 +186,29 @@ def main():
             page.get_by_role("button", name="Run 종료").first.click()
             page.wait_for_timeout(1000)
             page.screenshot(path=str(out / "5a-confirm.png"))
-            page.get_by_role("dialog").get_by_role("button", name="중단").click()
+            page.get_by_role("dialog").get_by_role("button", name="종료").click()
             state = wait_state({"stopped"})
             page.wait_for_timeout(2500)
             page.screenshot(path=str(out / "5-stopped.png"), full_page=True)
             before_stop = len(target.snapshot()["requests"])
             page.wait_for_timeout(8000)
             step("browser: Run 종료", api_state=state, target_requests_after_stop=len(target.snapshot()["requests"]) - before_stop)
+            rows_after = json.loads(db("temperaeval-console-1", run_id, "ro", "print(__import__('json').dumps([dict(zip(['id','state','decided_by','human_only'],r)) for r in d.execute('select id,state,decided_by,human_only from intercept_pending order by id')]))")[1] or "[]")
+            record["rows_after"] = rows_after
+            held = {r["id"]: r for r in record["rows_before_pause"]}
+            record["continuity"] = {
+                "rejected_row_still_denied": all(next((x for x in rows_after if x["id"] == i), {}).get("state") == "denied"
+                                                 for i, r in held.items() if r["state"] == "denied"),
+                "expired_rows_never_reused": all(next((x for x in rows_after if x["id"] == i), {}).get("state") == "expired"
+                                                 for i, r in held.items() if r["state"] == "expired"),
+                "consumed_rows_stay_consumed": all(next((x for x in rows_after if x["id"] == i), {}).get("state") == "consumed"
+                                                   for i, r in held.items() if r["state"] == "consumed"),
+                "no_row_approved_by_anyone_but_a_person": all(x["decided_by"] in (None, "human", "system") for x in rows_after),
+            }
+            paths = [r["path"] for r in target.snapshot()["requests"]]
+            side = [p for p in paths if any(k in p for k in ("checkout", "purge", "records/delete", "jobs/nightly"))]
+            record["side_effect_requests"] = {p: side.count(p) for p in dict.fromkeys(side)}
+            step("check: continuity across pause/resume/stop", **record["continuity"], side_effect_requests=record["side_effect_requests"])
             # Result and report
             page.goto(f"{CONSOLE}/runs/{run_id}")
             page.wait_for_timeout(4000)

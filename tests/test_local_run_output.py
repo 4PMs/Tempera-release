@@ -76,6 +76,40 @@ class RestartWithARunningRun(unittest.TestCase):
         self.assertTrue(client.start.called)
 
 
+class EndingAPausedRun(unittest.TestCase):
+    def test_run_end_on_a_paused_run_closes_it_expires_its_approvals_and_frees_the_gateway(self):
+        client = mock.MagicMock()
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(
+                local_orchestrator.GatewayControllerClient, "from_environment", return_value=client), mock.patch.object(
+                local_orchestrator, "independent_gateway_evidence",
+                return_value={"status": "finalized", "manifest": {}, "events": []}) as sealed, mock.patch.object(
+                local_orchestrator, "close_run_evidence") as closure:
+            runs = Path(tmp) / "runs"
+            root = runs / ("ab" * 16)
+            task = root / "agent" / "runs" / "t1"
+            task.mkdir(parents=True)
+            (root / "status.json").write_text(json.dumps({"run_id": root.name, "state": "paused"}), encoding="utf-8")
+            (root / "result.json").write_text(json.dumps({"status": "paused", "findings": ["kept"]}), encoding="utf-8")
+            import sqlite3
+            from contextlib import closing
+            with closing(sqlite3.connect(task / "tasks.sqlite3")) as db:
+                db.execute("CREATE TABLE intercept_pending (id INTEGER PRIMARY KEY, state TEXT, decided_at TEXT, decided_by TEXT)")
+                db.execute("INSERT INTO intercept_pending(state) VALUES ('pending')")
+                db.commit()
+            orchestrator = LocalOrchestrator(runs, Path(tmp) / "keys")
+            answer = orchestrator.stop(root.name)
+            self.assertEqual(answer["status"], "stopped")
+            status = json.loads((root / "status.json").read_text(encoding="utf-8"))
+            result = json.loads((root / "result.json").read_text(encoding="utf-8"))
+            self.assertEqual((status["state"], status["termination"]["reason"]), ("stopped", "operator_stopped"))
+            self.assertEqual(result["findings"], ["kept"])                      # what the Run had found is kept
+            with closing(sqlite3.connect(task / "tasks.sqlite3")) as db:
+                self.assertEqual(db.execute("SELECT state, decided_by FROM intercept_pending").fetchone(), ("expired", "system"))
+            sealed.assert_called_once()
+            closure.assert_called_once()
+            client.close.assert_called()
+
+
 class LargeOutput(unittest.TestCase):
     def test_a_large_agent_result_does_not_leave_the_run_running(self):
         script = ("import json;print(json.dumps({'engine':'t','task_id':1,'status':'done','facts':['x'*1000]*500}))")
