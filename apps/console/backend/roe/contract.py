@@ -69,6 +69,10 @@ def _validate_impact_policy(value: Any) -> None:
                 )
 
 
+# The Console validates a customer's impact policy when it is saved, with the same rules a Run is admitted under.
+validate_impact_policy = _validate_impact_policy
+
+
 def canonical_json(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 

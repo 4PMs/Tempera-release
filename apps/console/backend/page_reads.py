@@ -11,6 +11,7 @@ from fastapi import Body, HTTPException, Query
 
 from .archive_kev import ArchivedKev
 from .archive_memory import ArchiveMemory
+from .roe import contract as roe_contract
 from console.contracts.models import CaseNote
 from console.contracts.models import RoeApproval, RoeSave
 from pydantic import BaseModel
@@ -125,9 +126,10 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
         rules = row.get("rules") if isinstance(row.get("rules"), dict) else {}
         limits = rules.get("operational_limits") if isinstance(rules.get("operational_limits"), dict) else {}
         compiled = rules.get("compiled_policy")
+        impact = rules.get("impact_policy")
         if isinstance(compiled, dict) and compiled.get("schema_version") == "1.0":
-            return compiled
-        return {
+            return {**compiled, "impact_policy": impact} if isinstance(impact, dict) else compiled
+        return {**({"impact_policy": impact} if isinstance(impact, dict) else {}),
             "schema_version": "1.0",
             "environment_id": row.get("environment_id"),
             "validity": {
@@ -148,6 +150,13 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
             "approval_policy": rules.get("approval_policy") or {},
             "stop_conditions": rules.get("stop_conditions") or [],
         }
+
+    def _checked_impact_policy(rules: dict) -> None:
+        """Refuse a policy the Agent could not apply, when it is saved, not when a Run starts."""
+        try:
+            roe_contract.validate_impact_policy(rules.get("impact_policy"))
+        except roe_contract.PolicyContractError as exc:
+            raise HTTPException(422, str(exc)) from None
 
     def _roe_response(row: dict) -> dict:
         result = dict(row)
@@ -196,6 +205,7 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
 
     @app.post("/api/roe")
     def create_roe(body: RoeSave):
+        _checked_impact_policy(body.rules)
         rows = _roe_rows()
         now = datetime.now(timezone.utc).isoformat()
         row = body.model_dump(mode="json")
@@ -216,6 +226,7 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
 
     @app.put("/api/roe/{roe_id}")
     def update_roe(roe_id: int, body: RoeSave):
+        _checked_impact_policy(body.rules)
         rows = _roe_rows()
         for index, current in enumerate(rows):
             if int(current.get("id", 0)) != roe_id:
