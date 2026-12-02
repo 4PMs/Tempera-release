@@ -50,6 +50,32 @@ class RestartWithARunningRun(unittest.TestCase):
             client.close.assert_called()
 
 
+    def test_the_gateway_session_of_an_interrupted_run_is_closed_before_a_new_one_starts(self):
+        client = mock.MagicMock()
+        client.start.return_value = {"gateway_url": "http://127.0.0.1:8080", "gateway_control_token": "t"}
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(
+                local_orchestrator.GatewayControllerClient, "from_environment", return_value=client), mock.patch.object(
+                local_orchestrator, "independent_gateway_evidence") as settle:
+            runs = Path(tmp) / "runs"
+            old = runs / ("cd" * 16)
+            old.mkdir(parents=True)
+            (old / "agent-config.json").write_text("{}", encoding="utf-8")
+            (old / "status.json").write_text(json.dumps({"state": "failed", "termination": {"reason": "interrupted"}}), encoding="utf-8")
+            done = runs / ("ef" * 16)                                     # an ordinary failure is closed by its own Run, not here
+            done.mkdir(parents=True)
+            (done / "agent-config.json").write_text("{}", encoding="utf-8")
+            (done / "status.json").write_text(json.dumps({"state": "failed", "termination": {"reason": "agent_error"}}), encoding="utf-8")
+            new = Path(tmp) / "new"
+            new.mkdir()
+            (new / "agent-config.json").write_text(json.dumps({"target": {"url": "http://127.0.0.1:9"}}), encoding="utf-8")
+            (new / "config.json").write_text("{}", encoding="utf-8")
+            orchestrator = LocalOrchestrator(runs, Path(tmp) / "keys")
+            orchestrator._ensure_gateway_session("new-run", new)
+            orchestrator._ensure_gateway_session("another", new)          # settled once, not on every Run
+        self.assertEqual([call.args[1] for call in settle.call_args_list], [old.name])
+        self.assertTrue(client.start.called)
+
+
 class LargeOutput(unittest.TestCase):
     def test_a_large_agent_result_does_not_leave_the_run_running(self):
         script = ("import json;print(json.dumps({'engine':'t','task_id':1,'status':'done','facts':['x'*1000]*500}))")

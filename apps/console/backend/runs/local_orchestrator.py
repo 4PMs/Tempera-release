@@ -333,6 +333,7 @@ class LocalOrchestrator:
         client = GatewayControllerClient.from_environment()
         if client is None:
             return
+        self._settle_interrupted_sessions(client)
         try:
             config = json.loads((root / "agent-config.json").read_text(encoding="utf-8"))
             public = json.loads((root / "config.json").read_text(encoding="utf-8"))
@@ -357,6 +358,31 @@ class LocalOrchestrator:
         except Exception:
             client.close()
             raise
+
+    _interrupted_settled = False
+
+    def _settle_interrupted_sessions(self, client) -> None:
+        """Close the Gateway sessions of Runs the Console lost track of (it was restarted while they ran) and seal what the Gateway saw.
+
+        The controller allows few sessions at once and the Console starts before it is reachable, so at start-up those sessions cannot be
+        closed. Without this, one interrupted Run blocks every later Run with 429 until the controller's state is cleared by hand."""
+        if self._interrupted_settled:
+            return
+        self._interrupted_settled = True
+        for status_path in self.runs_dir.glob("*/status.json") if self.runs_dir.is_dir() else ():
+            root = status_path.parent
+            try:
+                value = json.loads(status_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if (not isinstance(value, dict) or value.get("state") != "failed"
+                    or (value.get("termination") or {}).get("reason") != "interrupted"
+                    or (root / "gateway-export" / "manifest.json").exists() or not (root / "agent-config.json").is_file()):
+                continue
+            try:
+                independent_gateway_evidence(root, root.name, client, [])   # records its own failure; never raises for the controller
+            except Exception:  # noqa: BLE001 - one Run's leftover must not stop a new Run from starting
+                continue
 
     @staticmethod
     def _expire_stale_pending(root: Path) -> None:
