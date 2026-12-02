@@ -118,3 +118,25 @@ def read(root: Path) -> dict[str, Any]:
         # How the Gateway evidence was closed (session, seal, integrity, verification), exactly as far as it got.
         "closure": gateway_closure.read(root),
     }
+
+
+def summarize(cwe_id: str, run_ids, roots: dict[str, Path]) -> dict[str, Any]:
+    """What the independent verification says about one CWE across the given Runs, for the Findings list.
+
+    Counts the merged findings of those Runs that carry this CWE, by the verifier's state, as recorded. ``runs`` is how many of the
+    Runs were looked at and ``with_results`` how many of them had a verification record for this CWE at all: a CWE nobody verified is
+    ``findings == 0``, which is not a verdict and never reads as refuted or as a false positive. The CWE is recorded in the verdict, so a
+    finding the verifier left without a verdict cannot be placed under a CWE and is not counted here (the Run's own panel lists it).
+    """
+    counts = {state: 0 for state in (*STATES, "not_verified")}
+    looked = with_results = 0
+    for run_id in dict.fromkeys(run_ids or ()):
+        root = roots.get(run_id)
+        if root is None:
+            continue
+        looked += 1
+        hits = [row for row in read(root)["unique_findings"] if cwe_id in (row.get("cwe_ids") or [])]
+        with_results += bool(hits)
+        for row in hits:
+            counts[row["verification_state"] if row["verification_state"] in counts else "not_verified"] += 1
+    return {"findings": sum(counts.values()), **counts, "runs": looked, "with_results": with_results}

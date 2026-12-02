@@ -922,7 +922,13 @@ def findings_for(name: str, since: datetime | None = None, until: datetime | Non
                     ))
             selected.append({**item, "finding_cwes": list(cwes.values()),
                              "weakness_reviews": store.weakness_reviews(item["run_id"])})
-    return {"environment":name, "patches":[], "patch_id":None, **findings.derive(selected, {}, None)}
+    derived = findings.derive(selected, {}, None)
+    roots = {root.name: root for root in loader.dirs()}
+    for finding in derived.get("findings", []):
+        # independent verification is its own column of the truth, next to the status the Console's review gives
+        finding["verification"] = finding_verification.summarize(
+            finding["id"], [*(finding.get("before_run_ids") or []), *(finding.get("after_run_ids") or [])], roots)
+    return {"environment":name, "patches":[], "patch_id":None, **derived}
 
 
 @app.get("/api/environments/{name}/assets")
