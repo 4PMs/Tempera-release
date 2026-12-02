@@ -1,3 +1,4 @@
-# The release manifest hashes the exact bytes served to the browser.
-console/frontend/** -text
-console/frontend/assets/** -diff
+# The release manifest (apps/console/frontend.sha256) hashes the exact bytes served to the browser, so no checkout may change them
+# (core.autocrlf on Windows did: the pattern still named console/frontend after the move to apps/).
+apps/console/frontend/** -text
+apps/console/frontend/assets/** -diff
