@@ -186,7 +186,7 @@ def main():
             page.get_by_role("button", name="Run 종료").first.click()
             page.wait_for_timeout(1000)
             page.screenshot(path=str(out / "5a-confirm.png"))
-            page.get_by_role("dialog").get_by_role("button", name="종료").click()
+            page.locator("[role=alertdialog], [role=dialog]").get_by_role("button", name="종료", exact=True).click()
             state = wait_state({"stopped"})
             page.wait_for_timeout(2500)
             page.screenshot(path=str(out / "5-stopped.png"), full_page=True)
