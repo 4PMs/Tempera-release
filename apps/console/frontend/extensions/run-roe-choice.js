@@ -38,20 +38,27 @@
     return null;
   };
 
+  // The same words as the RoE page's Impact card. The three categories the Agent enforces are listed with their decision; the others are
+  // said not to be enforced, and one that is saved on the RoE anyway is said not to apply. A setting is never described as protection.
+  const NOT_ENFORCED = { service_availability: "서비스 가용성", residual_changes: "잔여 변경", system_changes: "시스템 변경" };
   const summary = (row) => {
     if (!row) return "사용 안 함. 기본 제공 교전 규칙만 적용하고 Impact 정책은 적용하지 않습니다";
     const p = policyOf(row);
-    if (!p) return "Impact 정책 없음. 이 RoE의 범위와 행위 권한만 적용하고 영향 판정은 하지 않습니다";
+    const scope = (row.rules?.scope_rules || []).filter((r) => r.value);
+    const allowed = scope.filter((r) => r.access_level !== "excluded").length, excluded = scope.length - allowed;
+    const scopeText = scope.length ? `대상 범위 허용 ${allowed}개 · 제외 ${excluded}개, Run의 대상 안에서만 적용` : "이 RoE에 지정된 대상 범위 없음";
+    if (!p) return `${scopeText}. Impact 정책 없음 — 이 RoE의 범위와 행위 권한만 적용하고 영향 판정은 하지 않습니다`;
     const parts = [["데이터 무결성", p.data_integrity, "deny"], ["업무 부작용", p.business_side_effects, "require_approval"], ["민감 데이터", p.sensitive_data, "require_approval"],
       ["영향을 알 수 없는 행동", p.unknown, "require_approval"], ["영향 신호가 없는 행동", p.no_signal, "allow"]]
       .map(([name, value, fallback]) => `${name} ${WORD[decision(value) || fallback]}`);
-    return `Impact 정책 사용 · ${parts.join(" · ")}. 승인이 필요한 행동은 사람만 승인합니다`;
+    const saved = Object.keys(NOT_ENFORCED).filter((key) => p[key] !== undefined).map((key) => NOT_ENFORCED[key]);
+    return `${scopeText}. Impact 범위 사용 · ${parts.join(" · ")}. 승인이 필요한 행동은 사람만 승인합니다. 서비스 가용성·잔여 변경·시스템 변경은 아직 집행되지 않습니다${saved.length ? ` (이 RoE에 저장된 ${saved.join(", ")} 설정은 적용되지 않습니다)` : ""}`;
   };
 
   const draw = (panel) => {
     const select = panel.querySelector("select");
     const help = panel.querySelector("[data-help]");
-    select.innerHTML = `<option value="">사용 안 함</option>${rows.map((r) => `<option value="${r.id}">${esc(r.label)} · v${r.version}${policyOf(r) ? " · Impact 정책 사용" : " · Impact 정책 없음"}</option>`).join("")}`;
+    select.innerHTML = `<option value="">사용 안 함</option>${rows.map((r) => `<option value="${r.id}">${esc(r.label)} · v${r.version}${policyOf(r) ? " · Impact 범위 사용" : " · Impact 정책 없음"}</option>`).join("")}`;
     select.value = rows.some((r) => String(r.id) === String(selected)) ? String(selected) : "";
     if (!select.value) { selected = null; write(null); }
     help.textContent = summary(rows.find((r) => String(r.id) === String(selected)));

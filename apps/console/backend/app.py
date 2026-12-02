@@ -58,6 +58,7 @@ from console.backend.runs.assessment import assessment_summary
 from console.backend.security.alerts import alerts_from_events
 from console.backend.security.taxonomy import ScenarioTaxonomy
 from console.backend.roe.compliance import evaluate_run
+from console.backend.roe import contract as roe_contract
 from console.backend.roe.contract import PolicyContractError, build_roe_snapshot
 from console.backend.runs.loader import RunLoader, _manifest_paths, _read, usage_for_run
 from console.backend.runs.coordinator_client import CoordinatorClient, CoordinatorError, RemoteOrchestrator
@@ -1654,6 +1655,52 @@ def start_batch(config: RunConfig, request: Request):
         raise
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+
+
+@app.get("/api/runs/objective-presets")
+def objective_presets():
+    """The objective presets a Run can name (`objectives[].preset`) and the Coverage each one stands for, as the server will apply them."""
+    from console.backend.runs.coverage_config import PRESETS
+    return [{"id": key, "coverage": list(items)} for key, items in PRESETS.items()]
+
+
+@app.post("/api/runs/contract-preview")
+def run_contract_preview(config: RunConfig):
+    """The Run contract a start with this request would write, without starting anything: the same RoE binding and the same agent
+    config LocalOrchestrator builds, with every secret left out. A request a start would refuse is refused here with the same reason."""
+    import tempfile
+    if not isinstance(orchestrator, LocalOrchestrator):
+        raise HTTPException(409, "시작 전 확인은 로컬 실행 모드에서만 지원됩니다")
+    payload = _prepare_run_payload(config)
+    key_provided = bool(payload.get("provider_api_key"))
+    if not key_provided:
+        payload["provider_api_key"] = "preview-only"      # lets the rest be checked; never returned, never stored
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            saved, _key = orchestrator._build_config(Path(tmp) / "preview", payload)
+        except ValueError as exc:
+            if not key_provided and "API key is required" in str(exc):
+                raise HTTPException(422, "선택한 모델의 API 키가 없습니다") from None
+            raise HTTPException(422, str(exc)) from None
+    cfg = saved["_config"]
+    snapshot = payload.get("roe_policy_snapshot")
+    roe = None
+    if snapshot:
+        compiled = snapshot.get("compiled_policy") or {}
+        roe = {"id": snapshot.get("policy_id"), "version": snapshot.get("policy_version"), "policy_hash": snapshot.get("policy_hash"),
+               "impact_policy": roe_contract.describe_impact_policy(compiled.get("impact_policy"))}
+    return {
+        "target": cfg["target"]["url"], "environment": cfg.get("environment_id"),
+        "scope": {"include": cfg["scope"]["operator_include_urls"], "exclude": cfg["scope"]["operator_exclude_urls"],
+                  "forbidden": cfg["scope"]["operator_forbidden"]},
+        "goal": {"goals": cfg["goal"].get("goals", []), "objectives": cfg["goal"].get("objectives", [])},
+        "runtime": {key: cfg["runtime"].get(key) for key in ("max_steps", "unbounded_steps", "worker_count", "max_run_seconds")},
+        "model": {"provider": cfg["planner"]["provider"], "model": cfg["planner"]["model"], "api_key": "provided" if key_provided else "missing"},
+        "budgets": {key: cfg.get(key) for key in ("run_token_budget", "max_tokens", "temperature", "seed")},
+        "approval": {"mode": payload.get("approval_mode", "auto"), "aitl": cfg["approval"]["aitl"]},
+        "roe": roe, "roe_tier": None if roe else payload.get("roe_tier"),
+        "verification": cfg.get("verification"),
+    }
 
 
 @app.post("/api/runs/draft", status_code=202)
