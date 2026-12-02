@@ -4,7 +4,6 @@ using System.IO;
 using System.IO.Compression;
 using System.Net;
 using System.Reflection;
-using System.Security.Cryptography;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
@@ -40,12 +39,6 @@ internal static class Setup {
         using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\RunOnce"))
             k.SetValue("TemperaConsoleSetup", Quote(Saved));
         MessageBox.Show("Windows를 다시 시작하고 같은 계정으로 로그인하면 설치를 이어갑니다.", "Tempera");
-    }
-
-    static string NewControlToken() {
-        var bytes = new byte[24];
-        using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(bytes);
-        return Convert.ToBase64String(bytes).Replace('+', '-').Replace('/', '_').TrimEnd('=');
     }
 
     static bool PrepareDocker() {
@@ -140,15 +133,13 @@ internal static class Setup {
                     File.Copy(Path.Combine(stage,"compose.yaml"),Path.Combine(Root,"compose.yaml"),true);
                     foreach (string name in new [] {"start.bat", "stop.bat", "diagnose.bat", "start.ps1", "stop.ps1", "diagnose.ps1", "README.md"})
                         File.Copy(Path.Combine(stage, name), Path.Combine(Root, name), true);
-                    // A fresh control token for this start: it reaches only the Console (compose passes it in) and the browser URL below.
-                    Environment.SetEnvironmentVariable("TEMPERA_CONTROL_TOKEN", NewControlToken());
                     if (Run(docker, "compose up -d --no-build --pull never --wait --wait-timeout 90", false, true) != 0)
                         throw new Exception("콘솔 시작 실패. 8080 포트 사용 여부와 Docker 상태를 확인하세요.");
                 } finally { Directory.Delete(stage, true); }
                 if (!String.Equals(Environment.GetEnvironmentVariable("TEMPERA_SETUP_NO_BROWSER"), "1")) {
                     string port = Environment.GetEnvironmentVariable("TEMPERA_PORT") ?? "8080";
                     int number; if (!int.TryParse(port, out number) || number < 1 || number > 65535) throw new Exception("잘못된 콘솔 포트");
-                    Process.Start(new ProcessStartInfo("http://127.0.0.1:" + number + "/start?control=" + Environment.GetEnvironmentVariable("TEMPERA_CONTROL_TOKEN")) { UseShellExecute = true });
+                    Process.Start(new ProcessStartInfo("http://127.0.0.1:" + number) { UseShellExecute = true });
                 }
                 return 0;
             }

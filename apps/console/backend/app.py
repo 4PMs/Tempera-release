@@ -162,20 +162,11 @@ async def coordinator_error(_request: Request, exc: CoordinatorError):
     return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
 
 
-# Operator control without a sign-in. The launcher (start.ps1, Setup.exe) makes a token for each start and opens the browser on
-# `/start?control=<token>`. The Console accepts that token ONCE, within TOKEN_LIFETIME seconds of starting, and answers with a random
-# session in an HttpOnly, SameSite=Strict cookie. The token is read once and removed from the environment, but a process of the same
-# user can still read it from /proc/<pid>/environ, so it is worthless after the browser has used it, and the cookie is not derived from
-# it. Without a token the controls are refused (fail closed); `TEMPERA_CONTROL_GATE=off` is the explicit switch of the development and
-# test setups, never set by the release.
+# Operator control without a sign-in. The launcher makes a one-time token for each start and opens /start?control=<token>.
 def _hide_from_same_user_processes() -> bool:
-    """The Agent, its Workers and any tool they run are this process's own children and run as the same user, so Linux lets them read
-    /proc/<pid>/environ and /proc/<pid>/mem of the Console, where the launcher token and the provider keys live. A process that is not
-    dumpable (PR_SET_DUMPABLE=0) makes those files root-owned and refuses ptrace, which is what ssh-agent and gpg-agent rely on. Children
-    become dumpable again when they exec, so only the Console is hidden. Not available off Linux (development on Windows)."""
     try:
         import ctypes
-        return ctypes.CDLL(None, use_errno=True).prctl(4, 0, 0, 0, 0) == 0  # PR_SET_DUMPABLE
+        return ctypes.CDLL(None, use_errno=True).prctl(4, 0, 0, 0, 0) == 0
     except (OSError, AttributeError, TypeError):
         return False
 
@@ -190,8 +181,6 @@ _READ_ONLY_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 
 def _needs_operator(request: Request) -> bool:
-    """Every write under /api: Run controls, approvals, RoE and its approval, environments and scope, model keys, notification channels,
-    starting and deleting Runs. The Agent is a client of the same address, so none of them may be open to it."""
     return request.method not in _READ_ONLY_METHODS and request.url.path.startswith("/api/")
 
 
@@ -199,11 +188,10 @@ def _has_control(request: Request) -> bool:
     if _CONTROL_GATE_OFF:
         return True
     presented = request.cookies.get(_CONTROL_COOKIE, "").encode()
-    return any([hmac.compare_digest(presented, known.encode()) for known in list(_CONTROL_SESSIONS)])
+    return any(hmac.compare_digest(presented, known.encode()) for known in list(_CONTROL_SESSIONS))
 
 
 def _redeem_control_token(given: str) -> str | None:
-    """The session for a valid, unspent, unexpired launcher token; the token is spent whatever happens next."""
     if not _CONTROL_TOKEN or _CONTROL_STATE["token_spent"] or time.monotonic() > _CONTROL_STATE["deadline"]:
         return None
     if not hmac.compare_digest(given.encode(), _CONTROL_TOKEN.encode()):
@@ -216,7 +204,6 @@ def _redeem_control_token(given: str) -> str | None:
 
 @app.middleware("http")
 async def operator_control(request: Request, call_next):
-    """Changes belong to the person at this browser. A request without a control session is refused, whatever it claims to be."""
     if request.method == "GET" and "control" in request.query_params:
         session = _redeem_control_token(request.query_params["control"])
         if session:

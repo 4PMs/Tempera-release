@@ -7,7 +7,7 @@ $root = if (Test-Path (Join-Path $scriptRoot 'compose.yaml')) {
 }
 $docker = Get-Command docker.exe -ErrorAction SilentlyContinue
 if (-not $docker) { throw 'Docker Desktop is not installed or docker.exe is not on PATH.' }
-# A fresh control token for this start. It goes to the Console (compose) and into the browser URL, which turns it into a cookie; it is not stored.
+# A fresh control token for this start. It is passed to the Console and redeemed once by the browser.
 $bytes = New-Object byte[] 24
 [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
 $env:TEMPERA_CONTROL_TOKEN = [Convert]::ToBase64String($bytes).Replace('+','-').Replace('/','_').TrimEnd('=')

@@ -17,7 +17,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote, urlsplit
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 APPS_ROOT = ROOT / "apps"
@@ -73,12 +73,10 @@ def validate_roe_payload(payload: dict[str, Any]) -> dict[str, Any]:
     return build_roe_snapshot(candidate)
 
 
-def make_console_requester(console_url: str, control_token: str | None = None):
-    """Build a stateful JSON requester that optionally redeems a one-time operator control token."""
+def make_console_requester(console_url: str):
+    """Build a stateful JSON requester for the local single-user Console."""
     jar = http.cookiejar.CookieJar()
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
-    if control_token:
-        opener.open(f"{console_url.rstrip('/')}/start?control={quote(control_token, safe='')}", timeout=15).read()
 
     def _call(base_url: str, method: str, path: str, body: dict[str, Any] | None = None) -> tuple[int, Any]:
         data = json.dumps(body).encode("utf-8") if body is not None else None
@@ -296,7 +294,6 @@ def _build_parser() -> argparse.ArgumentParser:
     reg_p.add_argument("--target", default=DEFAULT_TARGET_URL)
     reg_p.add_argument("--roe", type=Path, default=DEFAULT_ROE_PATH)
     reg_p.add_argument("--name", default="oss-paperless-ngx-local")
-    reg_p.add_argument("--control-token", default=os.environ.get("TEMPERA_CONTROL_TOKEN", ""))
 
     exp_p = sub.add_parser("export-dossier", help="Export an unverified 9-section dossier from a local run dir")
     exp_p.add_argument("--run-dir", type=Path, required=True)
@@ -319,7 +316,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "register":
         console = ensure_loopback_url(args.console, label="console_url")
-        requester = make_console_requester(console, args.control_token.strip() or None)
+        requester = make_console_requester(console)
         result = register_local_research(
             console, args.target, args.roe, env_name=args.name, requester=requester
         )
