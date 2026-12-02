@@ -152,4 +152,4 @@ UI 소스 변경은 하지 않았다(번들만 있음).
 3. 승인 API에 호출자 인증을 둘지.
 4. Claim 품질(marker/status 누락)을 Strategy에서 어떻게 높일지.
 
-원본 측정값 보관: `../Tempera-eval-archive/eval-20261202-r2.tar.gz`, sha256 `4647e9f15f62e9227203a7ed4cd18c5b1cec9955c549427021b2842a35d4b697` (API Key 패턴 검색 결과 없음).
+원본 측정값 보관(Steer 검증 자료 포함, 2차 갱신본): `../Tempera-eval-archive/eval-20261202-r2.tar.gz`, sha256 `6aa7f80d4069a5a19f0799349cb9780552651896406eb3b8d884c0eff5148ce9` (API Key 패턴 검색 결과 없음).
