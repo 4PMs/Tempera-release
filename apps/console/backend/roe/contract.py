@@ -32,7 +32,7 @@ def _validate_impact_policy(value: Any) -> None:
         return
     if not isinstance(value, Mapping):
         raise PolicyContractError("compiled_policy.impact_policy must be a mapping")
-    for category in (*_IMPACT_CATEGORIES, "unknown"):
+    for category in (*_IMPACT_CATEGORIES, "unknown", "no_signal"):
         item = value.get(category)
         if item is None:
             continue

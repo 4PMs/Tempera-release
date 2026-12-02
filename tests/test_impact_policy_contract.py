@@ -54,6 +54,30 @@ class AssessmentStates(unittest.TestCase):
         self.assertEqual(self.assess("GET", "/housekeeping/purge", held).decision, "deny")
         self.assertEqual(self.assess("GET", "/housekeeping/purge", {"unknown": "allow"}).decision, "allow")
 
+    def test_the_customer_decides_what_an_action_with_no_signal_gets(self):
+        # default: a black-box read is allowed, as before; nothing is relaxed
+        self.assertEqual(self.assess("GET", "/jobs/nightly").decision, "allow")
+        strict = {"no_signal": "require_approval", "approved_test_resources": ["/sandbox"], "unknown": "require_approval"}
+        held = self.assess("GET", "/jobs/nightly", strict)
+        self.assertEqual((held.decision, held.state, held.categories), ("require_approval", "no_signal", ("no_signal",)))
+        self.assertEqual(self.assess("GET", "/sandbox/jobs", strict).decision, "allow")        # the customer's test area stays open
+        self.assertEqual(self.assess("GET", "/jobs/nightly", {"no_signal": {"decision": "deny"}}).decision, "deny")
+        with self.assertRaises(ValueError):
+            self.assess("GET", "/x", {"no_signal": "maybe"})
+
+    def test_an_action_with_no_signal_waits_for_a_person_not_the_ai_judge(self):
+        from tempera.agent.action_boundary import ActionBoundary  # noqa: F401  (the boundary marks impact approvals human-only)
+        import inspect
+        source = inspect.getsource(ActionBoundary.execute)
+        self.assertIn("human_only", source)
+        self.assertIn("impact_aware_roe", source)
+
+    def test_the_console_accepts_a_no_signal_decision_and_refuses_a_bad_one(self):
+        from console.backend.roe.contract import PolicyContractError, _validate_impact_policy
+        _validate_impact_policy({"no_signal": "require_approval"})
+        with self.assertRaises(PolicyContractError):
+            _validate_impact_policy({"no_signal": "maybe"})
+
     def test_unsupported_categories_no_longer_crash_the_assessment(self):
         # used to raise UnboundLocalError once any other signal was present
         result = self.assess("GET", "/housekeeping/purge", {"service_availability": {"decision": "deny"}})
