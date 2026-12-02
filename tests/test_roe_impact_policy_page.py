@@ -33,16 +33,25 @@ class ImpactPolicyOnTheRoePage(unittest.TestCase):
         cls.temp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(cls.temp.cleanup)
         root = Path(cls.temp.name)
-        keys = ("TEMPERA_STATE", "TEMPERA_INPUT", "TEMPERA_KEYS")
+        keys = ("TEMPERA_STATE", "TEMPERA_INPUT", "TEMPERA_KEYS", "TEMPERA_CONTROL_TOKEN")
         saved = {key: os.environ.get(key) for key in keys}
         cls.addClassCleanup(lambda: importlib.reload(sys.modules["console.backend.app"]))
         cls.addClassCleanup(lambda: [os.environ.__setitem__(k, v) if v is not None else os.environ.pop(k, None) for k, v in saved.items()])
-        for key in keys:
+        for key in keys[:3]:
             os.environ[key] = str(root / key.split("_")[1].lower())
+        # The one-time launcher token (see docs/operator-control.md): set before import so the module reads it,
+        # then redeemed below exactly as the real launcher's browser does (`GET ?control=<token>`), never by
+        # weakening the gate itself (TEMPERA_CONTROL_GATE stays unset: the page is tested under the same auth
+        # policy a release runs under).
+        token = "test-only-launcher-token"
+        os.environ["TEMPERA_CONTROL_TOKEN"] = token
         loaded = sys.modules.get("console.backend.app")
         cls.app = importlib.reload(loaded) if loaded else importlib.import_module("console.backend.app")
         cls.client = TestClient(cls.app.app, base_url="http://localhost")
         cls.addClassCleanup(cls.client.close)
+        redeemed = cls.client.get(f"/?control={token}")
+        assert redeemed.status_code == 200, redeemed.text
+        assert "tempera_control" in cls.client.cookies, "control token redemption did not set the session cookie"
 
     def make(self, rules):
         response = self.client.post("/api/roe", json=save(rules))

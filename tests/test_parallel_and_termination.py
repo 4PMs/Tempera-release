@@ -3,6 +3,7 @@
 Measures what the coordinator actually does: wall-clock overlap of independent intents,
 dependency gating, single assignment, and the reason a run ended.
 """
+import json
 import tempfile
 import threading
 import time
@@ -11,6 +12,7 @@ from pathlib import Path
 
 from tempera.agent.coordination import IntentRequest, PlanResult, TaskCoordinator, WorkerResult
 from tempera.db.tasks import TaskStore
+from tempera.orchestration.progress import ProgressTracker, progress_marks
 
 HOLD = 0.4
 
@@ -41,6 +43,28 @@ class _Recorder:
         with self.lock:
             self.spans[intent["intent_id"]] = (start, time.monotonic())
         return WorkerResult(state="done", facts=(f"observed {intent['intent_id']}",))
+
+
+class ProgressSignals(unittest.TestCase):
+    def test_new_action_without_new_evidence_does_not_reset_stall_detection(self):
+        base = {"objectives": [], "goals": [], "evidence_count": 1}
+        first = {**base, "intents": [{"state": "done", "text": "GET /a"}]}
+        second = {**base, "intents": [
+            {"state": "done", "text": "GET /a"},
+            {"state": "done", "text": "GET /b"},
+        ]}
+        self.assertEqual(progress_marks(first), progress_marks(second))
+        tracker = ProgressTracker(stall_rounds=1)
+        self.assertEqual(tracker.observe(first), "progress")
+        self.assertEqual(tracker.observe(second), "replan")
+
+    def test_distinct_bounded_attempt_for_named_coverage_is_progress(self):
+        objective = {"coverage": [{"item": "metrics", "state": "observed"}]}
+        first = {"objectives": [objective], "goals": [], "evidence_count": 1,
+                 "intents": [{"state": "done", "text": json.dumps({"kind": "http_get", "url": "http://a", "purpose": "read"}), "covers": ["metrics"]}]}
+        second = {**first, "intents": [*first["intents"],
+                  {"state": "done", "text": json.dumps({"kind": "http_get", "url": "http://b", "purpose": "read"}), "covers": ["metrics"]}]}
+        self.assertGreater(progress_marks(second)["coverage_attempts"], progress_marks(first)["coverage_attempts"])
 
 
 def _fan_out_planner(names, depends=None):

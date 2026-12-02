@@ -1,7 +1,8 @@
 """Progress detection for a run: is the work still producing anything new?
 
-Counted as progress: a valid observation of an action not seen before, a newly covered coverage item, a new
-stored response body, or a newly met goal. Repeating an action, retrying under the same conditions, or finishing
+Counted as progress: a newly covered coverage item, a new stored response body, or a newly met goal. A new
+action remains in the ledger and can still cover a different asset, but an otherwise identical response does not
+reset the stall detector merely because its URL or action signature is new. Repeating an action, retrying under the same conditions, or finishing
 an intent that observed nothing new is not. After `stall_rounds` consecutive Worker results without
 progress the tracker asks for one limited re-plan; if that also yields nothing for another
 `stall_rounds` results it reports a stall, and the run ends as partial or stalled instead of spending
@@ -15,18 +16,32 @@ from tempera.intents.scheduling import action_signature
 
 DEFAULT_STALL_ROUNDS = 4
 MAX_REPLANS_PER_STALL = 1
+MAX_COVERAGE_ATTEMPTS = 3
+
+
+def _coverage_attempts(state: dict) -> int:
+    """Count bounded, distinct attempts against named coverage without treating every probe as progress forever."""
+    attempts: dict[str, set[str]] = {}
+    for intent in state.get("intents", ()):
+        if intent.get("state") != "done":
+            continue
+        signature = action_signature(intent.get("text"))
+        if not signature:
+            continue
+        for item in intent.get("covers") or ():
+            if isinstance(item, str) and item:
+                attempts.setdefault(item, set()).add(signature)
+    return sum(min(MAX_COVERAGE_ATTEMPTS, len(signatures)) for signatures in attempts.values())
 
 
 def progress_marks(state: dict) -> dict[str, int]:
     """Counters that only move when something genuinely new was learned."""
     return {
-        # a valid observation of an action not observed before (repeating an action adds nothing)
-        "observations": len({signature for intent in state.get("intents", ()) if intent.get("state") == "done"
-                             for signature in (action_signature(intent.get("text")),) if signature}),
         "covered": sum(1 for objective in state.get("objectives", ())
                        for item in objective.get("coverage", ()) if item.get("state") == "covered"),
         # distinct stored response bodies, not number of requests
         "evidence": int(state.get("evidence_count", 0)),
+        "coverage_attempts": _coverage_attempts(state),
         "goals_met": sum(1 for goal in state.get("goals", ()) if goal.get("state") == "met"),
     }
 
@@ -87,5 +102,5 @@ class ProgressTracker:
     def context(self, state: dict) -> dict:
         """What the Strategy Agent is told when a limited re-plan is requested."""
         return {"idle_results": self.stall_rounds, "marks": progress_marks(state), **repetition(state),
-                "instruction": "No new observation, coverage or evidence in the last results. Choose a different "
+                "instruction": "No new coverage or evidence in the last results. Choose a different "
                                "action that targets a remaining coverage gap, or propose nothing."}

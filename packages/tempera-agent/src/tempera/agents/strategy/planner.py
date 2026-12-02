@@ -926,7 +926,8 @@ class AssessmentPlanner:
             match = _DIGEST.search(fact["text"])
             if match:
                 body = self.evidence.read(match[1])
-                item["filtered_excerpt"] = body[:4096].decode("utf-8", errors="replace")
+                # Keep the planner's task-local evidence useful without replaying large low-value bodies every turn.
+                item["filtered_excerpt"] = body[:1024].decode("utf-8", errors="replace")
             facts.append(item)
         artifacts = []
         if self.artifact_directory is not None:
