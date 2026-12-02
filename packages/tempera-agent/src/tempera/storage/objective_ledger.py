@@ -18,6 +18,30 @@ def _json(value, fallback):
         return fallback
 
 
+def _coverage_lifecycle(row: dict, candidates: list[dict]) -> str:
+    """A display/audit lifecycle derived from canonical coverage and intent state.
+
+    `objective_coverage.state` remains the compatibility source of truth.  This
+    richer value makes planned, running, policy-restricted and independently
+    verified coverage distinguishable without creating a second state machine.
+    """
+    if row["state"] == "covered":
+        verdict = _json(row.get("verification_feedback"), {}).get("verdict")
+        return "verified" if verdict == "verified" else "covered"
+    states = {item["state"] for item in candidates}
+    if "running" in states:
+        return "in_progress"
+    if "open" in states:
+        return "planned"
+    reasons = {item.get("status_reason") or "" for item in candidates}
+    if any(reason.startswith(("roe_blocked", "policy_blocked", "policy_restricted", "approval_required"))
+           for reason in reasons):
+        return "restricted"
+    if candidates:
+        return "inconclusive"
+    return "uncovered"
+
+
 def normalize_objective_specs(goals: list[str], specs) -> list[dict]:
     """One normalized spec per goal; `specs` may be shorter or absent."""
     specs = list(specs or ())
@@ -56,13 +80,32 @@ def objective_rows(db, exploration: int) -> list[dict]:
         "WHERE n.exploration_id=? ORDER BY o.node_id", (exploration,)).fetchall()
     result = []
     for row in rows:
-        coverage = [{
-            "item": item["item"], "state": item["state"],
-            "intent_id": item["intent_id"], "evidence_refs": _json(item["evidence_refs"], []),
-        } for item in db.execute(
-            "SELECT c.item, c.state, c.evidence_refs, k.intent_id AS intent_id FROM objective_coverage c "
-            "LEFT JOIN intent_contracts k ON k.node_id=c.intent_node_id WHERE c.node_id=? ORDER BY c.rowid",
-            (row["node_id"],))]
+        candidate_rows = []
+        for intent in db.execute(
+                "SELECT n.id,n.state,n.status_reason,k.intent_id,k.covers FROM intent_contracts k "
+                "JOIN nodes n ON n.id=k.node_id WHERE n.exploration_id=? AND k.objective_id=? "
+                "ORDER BY n.id", (exploration, row["objective_id"])):
+            candidate = dict(intent)
+            candidate["covers"] = _json(candidate["covers"], [])
+            candidate_rows.append(candidate)
+        coverage = []
+        for raw in db.execute(
+                "SELECT c.item,c.state,c.evidence_refs,c.intent_node_id,k.intent_id,"
+                "r.feedback AS verification_feedback FROM objective_coverage c "
+                "LEFT JOIN intent_contracts k ON k.node_id=c.intent_node_id "
+                "LEFT JOIN verification_reports r ON r.node_id=c.intent_node_id "
+                "WHERE c.node_id=? ORDER BY c.rowid", (row["node_id"],)):
+            item = dict(raw)
+            candidates = [candidate for candidate in candidate_rows if item["item"] in candidate["covers"]]
+            coverage.append({
+                "item": item["item"], "state": item["state"],
+                "lifecycle_state": _coverage_lifecycle(item, candidates),
+                "intent_id": item["intent_id"], "evidence_refs": _json(item["evidence_refs"], []),
+                "candidate_intents": [{
+                    "intent_id": candidate["intent_id"], "state": candidate["state"],
+                    "status_reason": candidate["status_reason"],
+                } for candidate in candidates],
+            })
         gaps = [item["item"] for item in coverage if item["state"] != "covered"]
         intents = [r[0] for r in db.execute(
             "SELECT k.intent_id FROM intent_contracts k JOIN nodes n ON n.id=k.node_id "

@@ -76,6 +76,9 @@ class SafeProofInARun(unittest.TestCase):
         self.assertEqual(held["observation_status"], "unknown")   # not observed, never marked as completed
         self.assertEqual(len(result["actions"]), 2)           # the seed request and the approved alternative; not the purge
         self.assertEqual(sum(1 for a in result["actions"] if a["status"] == "filtered"), 2)
+        restricted = [item for item in result["intents"] if item.get("status_reason") == "policy_restricted"]
+        self.assertTrue(restricted)                           # the orchestrator can distinguish this from transport failure
+        self.assertTrue(result["orchestration_decisions"])   # route and reason are part of the durable Run result
 
     def test_with_a_policy_that_lists_no_safe_proof_nothing_else_is_sent(self):
         policy = {k: v for k, v in exp.POLICY.items() if k != "safe_proof"}

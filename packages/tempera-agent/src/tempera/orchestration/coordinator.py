@@ -8,6 +8,7 @@ server/engine.go and server/engine_timeout.go (GNU AGPL v3).
 """
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import Callable
 from concurrent.futures import FIRST_COMPLETED, Future, wait
@@ -18,6 +19,7 @@ from threading import Thread
 from time import monotonic, time
 
 from tempera.db.tasks import TaskStore
+from tempera.orchestration.decision_engine import DecisionEngine
 from tempera.orchestration.progress import DEFAULT_STALL_ROUNDS, ProgressTracker
 from tempera.verification.claims import ClaimSpec
 
@@ -125,7 +127,8 @@ class TaskCoordinator:
                  verification_observer=None, intent_completion_verifier=None,
                  followup_admitter=None, eligibility=None, budget_gate=None,
                  schedule_weights=None, stall_rounds=DEFAULT_STALL_ROUNDS,
-                 closing_round=False, closing_round_seconds=120.0):
+                 closing_round=False, closing_round_seconds=120.0,
+                 decision_engine=None):
         if (type(planner_coalesce_seconds) not in (int, float)
                 or not isfinite(planner_coalesce_seconds)
                 or not 0 <= planner_coalesce_seconds <= 1):
@@ -156,6 +159,7 @@ class TaskCoordinator:
         self.eligibility = eligibility
         # budget_gate() -> True when no more model-backed work may start.
         self.budget_gate = budget_gate
+        self.decision_engine = decision_engine or DecisionEngine()
         self.schedule_weights = schedule_weights
         self.progress = ProgressTracker(stall_rounds)
         # When every objective is met, give the Strategy Agent one last look at what the Workers found, so findings
@@ -164,6 +168,19 @@ class TaskCoordinator:
         self.closing_round_seconds = closing_round_seconds
         self.closing_log: list[dict] = []
         self.followup_log: list[dict] = []
+        self._last_route: dict[int, tuple[str, str, str]] = {}
+
+    def _record_route(self, task_id: int, state=None, **context):
+        """Journal the deterministic lifecycle route without changing execution authority."""
+        state = self.store.show(task_id) if state is None else state
+        decision = self.decision_engine.decide(state, **context)
+        key = (decision.route, decision.reason_code,
+               json.dumps(decision.detail, ensure_ascii=False, sort_keys=True, separators=(',', ':')))
+        if self._last_route.get(task_id) == key:
+            return decision
+        self.store.record_orchestration_decision(task_id, decision)
+        self._last_route[task_id] = key
+        return decision
 
     def _settle_timeout(self, task_id: int, settle_by: float) -> str:
         self.store.expire_running(task_id)
@@ -346,8 +363,14 @@ class TaskCoordinator:
                     evidence_refs=(tuple(getattr(report, 'evidence_refs', ()))
                                    if result_state == 'done' else ()),
                 )
-                if report is not None and result_state == 'blocked':
-                    self._handle_refusal(task_id, current, settled_intent, report)
+                if report is not None:
+                    if result_state == 'blocked':
+                        self._handle_refusal(task_id, current, settled_intent, report)
+                    else:
+                        self.store.save_verification_feedback(
+                            task_id, intent_id,
+                            {'intent_id': settled_intent.get('intent_id', intent_id), **report.feedback()},
+                        )
             except Exception:  # noqa: BLE001 - isolate a failed Worker.
                 current = self.store.show(task_id)
                 if (current['status'] in ('done', 'failed', 'timeout')
@@ -443,6 +466,7 @@ class TaskCoordinator:
                                 return 'no_executable_intent' if unbounded_steps else 'waiting'
 
                 state = self.store.show(task_id)
+                self._record_route(task_id, state, stalled=stalled)
                 deadline = state['deadline_at']
                 if state['status'] in ('done', 'failed', 'timeout'):
                     return state['status']
@@ -474,6 +498,7 @@ class TaskCoordinator:
                     elif verdict == 'stalled':
                         stalled = True
                 if stalled and not pending and planning is None:
+                    self._record_route(task_id, self.store.show(task_id), stalled=True)
                     return 'stalled'
 
                 if not state['open_goal_ids']:
@@ -488,8 +513,10 @@ class TaskCoordinator:
                             self._closing_round(task_id)
                             continue
                         self.store.set_terminal(task_id, 'done')
+                        self._record_route(task_id)
                         return 'done'
                     if self.store.settle_goalless(task_id):
+                        self._record_route(task_id)
                         return 'done'
 
                 if not unbounded_steps and steps >= effective_max_steps:
@@ -571,7 +598,10 @@ class TaskCoordinator:
                         raise
                     if deadline is not None and self.clock() >= deadline:
                         break
-                    if stalled or (self.budget_gate is not None and self.budget_gate()):
+                    budget_exhausted = self.budget_gate is not None and self.budget_gate()
+                    if stalled or budget_exhausted:
+                        if budget_exhausted:
+                            self._record_route(task_id, self.store.show(task_id), budget_exhausted=True)
                         break
                     intent = self.store.claim_next(task_id, slot_owner, eligible=self.eligibility,
                                                    weights=self.schedule_weights)
@@ -593,6 +623,7 @@ class TaskCoordinator:
                     )] = (
                         intent['id'], slot_owner, intent['pause_generation'],
                     )
+                    self._record_route(task_id)
                     steps += 1
 
                 if pending or planning is not None:

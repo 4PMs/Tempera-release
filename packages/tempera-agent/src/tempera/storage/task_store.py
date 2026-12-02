@@ -99,6 +99,16 @@ CREATE TABLE IF NOT EXISTS scheduling_decisions (
     owner TEXT, score REAL NOT NULL, detail TEXT NOT NULL,
     decided_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+-- One explicit lifecycle decision per meaningful state change.  Scheduling explains which intent won;
+-- this journal explains why the orchestrator continued, re-planned, verified, waited or stopped.
+CREATE TABLE IF NOT EXISTS orchestration_decisions (
+    id INTEGER PRIMARY KEY,
+    task_id INTEGER NOT NULL REFERENCES tasks(id),
+    route TEXT NOT NULL,
+    reason_code TEXT NOT NULL,
+    detail TEXT NOT NULL DEFAULT '{}',
+    decided_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 -- The Verification Agent's last report per intent: what the Strategy Agent is shown after a refusal, and the
 -- semantic verdict keyed by the observations it was based on, so the same evidence is never judged by a model twice.
 CREATE TABLE IF NOT EXISTS verification_reports (
@@ -916,12 +926,33 @@ class TaskStore:
             return changed
 
     def save_verification_feedback(self, task_id, intent_node_id, feedback):
-        """Keep what a refusal told the Strategy Agent, so a pause, stop, resume or restart does not lose it."""
+        """Keep an independent verification verdict across pause, stop, resume or restart."""
         with self._connect() as db:
             self._task(db, task_id)
             db.execute('INSERT INTO verification_reports(node_id,feedback) VALUES(?,?) '
                        'ON CONFLICT(node_id) DO UPDATE SET feedback=excluded.feedback, updated_at=CURRENT_TIMESTAMP',
                        (intent_node_id, json.dumps(feedback, ensure_ascii=False)))
+
+    def record_orchestration_decision(self, task_id, decision):
+        """Persist a deterministic next-route decision, suppressing identical consecutive rows."""
+        route = _text(getattr(decision, 'route', None))
+        reason = _text(getattr(decision, 'reason_code', None))
+        detail = getattr(decision, 'detail', {})
+        if not isinstance(detail, dict):
+            raise ValueError('orchestration decision detail must be an object')
+        encoded = json.dumps(detail, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+        with self._connect() as db:
+            self._task(db, task_id)
+            previous = db.execute(
+                'SELECT id,route,reason_code,detail FROM orchestration_decisions '
+                'WHERE task_id=? ORDER BY id DESC LIMIT 1', (task_id,)).fetchone()
+            if (previous is not None and previous['route'] == route
+                    and previous['reason_code'] == reason and previous['detail'] == encoded):
+                return previous['id']
+            result = db.execute(
+                'INSERT INTO orchestration_decisions(task_id,route,reason_code,detail) VALUES(?,?,?,?)',
+                (task_id, route, reason, encoded))
+            return result.lastrowid
 
     def get_semantic_verdict(self, task_id, intent_node_id, basis):
         with self._connect(write=False) as db:
@@ -1482,6 +1513,12 @@ class TaskStore:
             result['scheduling'] = [{**dict(row), 'detail': json.loads(row['detail'])} for row in db.execute(
                 'SELECT id,node_id,owner,score,detail,decided_at FROM scheduling_decisions '
                 'WHERE task_id=? ORDER BY id DESC LIMIT 50', (task_id,))][::-1]
+            result['orchestration_decisions'] = [
+                {**dict(row), 'detail': json.loads(row['detail'])}
+                for row in db.execute(
+                    'SELECT id,route,reason_code,detail,decided_at FROM orchestration_decisions '
+                    'WHERE task_id=? ORDER BY id DESC LIMIT 100', (task_id,))
+            ][::-1]
             result['open_goal_ids'] = [g['id'] for g in result['goals'] if g['state'] == 'open']
             result['constraints'] = [dict(row) for row in db.execute(
                 "SELECT * FROM constraints WHERE exploration_id=? ORDER BY (kind='deny'),id",

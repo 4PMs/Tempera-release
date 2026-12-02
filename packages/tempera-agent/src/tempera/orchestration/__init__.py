@@ -10,6 +10,7 @@ from .coordinator import (
     WorkerContext,
     WorkerResult,
 )
+from .decision_engine import DecisionEngine, RouteDecision
 
 __all__ = [
     "FindingRequest",
@@ -20,4 +21,6 @@ __all__ = [
     "Worker",
     "WorkerContext",
     "WorkerResult",
+    "DecisionEngine",
+    "RouteDecision",
 ]
