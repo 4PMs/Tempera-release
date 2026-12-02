@@ -1351,6 +1351,13 @@ def run_orchestration(run_id: str):
     return orchestration_view.build(directory(run_id))
 
 
+@app.get("/api/runs/{run_id}/contract")
+def run_contract(run_id: str):
+    """The contract this Run was started under (target, scope, objectives, limits, model, the approved RoE's snapshot), as written at start."""
+    from console.backend.runs import applied_contract
+    return applied_contract.build(directory(run_id))
+
+
 @app.get("/api/runs/{run_id}/environment-link")
 def run_environment_link(run_id: str):
     return _environment_link_state(directory(run_id))
