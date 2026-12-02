@@ -25,6 +25,7 @@ from console.backend.runs.agent_findings import build_assessment
 from console.backend.runs.aitl_review import review_assessment
 from console.backend.runs.coverage_config import budget_fields, goal_fields, verification_fields
 from console.backend.runs.gateway_closure import close_run_evidence
+from console.backend.runs import steering
 from console.backend.runs.local_gateway import (
     GatewayControllerClient,
     independent_gateway_evidence,
@@ -536,8 +537,10 @@ class LocalOrchestrator:
             raise KeyError(run_id)
         status = json.loads(status_path.read_text(encoding="utf-8"))
         state = status.get("state")
-        if state not in {"draft", "completed", "failed", "partial", "stopped", "interrupted", "cancelled", "canceled", "error", "invalid"}:
-            raise ValueError("이 Run은 이미 시작되어 새 지시를 반영할 수 없습니다")
+        if state in {"running", "queued", "paused", "stopped"}:
+            return self.steer(run_id, content, state)
+        if state not in {"draft", "completed", "failed", "partial", "interrupted", "cancelled", "canceled", "error", "invalid"}:
+            raise ValueError("이 Run은 지금 새 지시를 받을 수 없습니다")
         content = content.strip()
         if not content:
             raise ValueError("지시 내용을 입력하세요")
@@ -618,6 +621,68 @@ class LocalOrchestrator:
         self._launch(run_id, root, resume_dir=task_dirs[-1].parent if task_dirs else None,
                      started_at=status.get("started_at") or started, provider_key=provider_key)
         return {"run_id": run_id, "status": "running"}
+
+    def _allowed_hosts(self, root: Path) -> set[str]:
+        hosts: set[str] = set()
+        for name, keys in (("config.json", ("target_url",)), ("agent-config.json", ())):
+            try:
+                value = json.loads((root / name).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            urls = [value.get(key) for key in keys] + [((value.get("target") or {}).get("url") if name == "agent-config.json" else None)]
+            for url in urls:
+                if isinstance(url, str) and urlsplit(url).hostname:
+                    hosts.add(urlsplit(url).hostname.lower())
+        return hosts
+
+    def steer(self, run_id: str, content: str, state: str | None = None) -> dict:
+        """The operator changes the direction of a Run that is running or paused. The instruction is screened, recorded and left for
+        the Coordinator's next safe boundary: what is returned is that it was received, not that it was applied. A stopped Run
+        takes no instruction: it is recorded as rejected and nothing runs."""
+        root = self.runs_dir / run_id
+        content = content.strip()
+        if not content:
+            raise ValueError("지시 내용을 입력하세요")
+        database = self._agent_database(run_id)
+        if database is None:
+            raise ValueError("이 Run은 아직 지시를 받을 수 있는 작업 기록이 없습니다")
+        if state is None:
+            state = json.loads((root / "status.json").read_text(encoding="utf-8")).get("state")
+        refusal = "run_stopped" if state == "stopped" else steering.screen(content, self._allowed_hosts(root))
+        if refusal:
+            instruction_id = steering.record(database, content, state="rejected", reason=refusal)
+            return {"run_id": run_id, "instruction_id": instruction_id, "status": "rejected", "reason": refusal}
+        instruction_id = steering.record(database, content, state="queued")
+        return {"run_id": run_id, "instruction_id": instruction_id, "status": "queued", "run_state": state}
+
+    def instructions(self, run_id: str) -> list[dict]:
+        return steering.rows(self._agent_database(run_id))
+
+    def _sync_instructions(self, events: list[dict], database: Path) -> None:
+        """Show each instruction and how far it got in the Run's conversation: the operator's words once, then one line per state."""
+        seen = {(event.get("instruction_id"), event.get("instruction_state")) for event in events if event.get("instruction_id")}
+        words = {"queued": "지시를 받았습니다. 다음 안전한 지점에서 Strategy에 전달합니다.",
+                 "processing": "지시를 Strategy에 전달했습니다. 계획을 다시 세우는 중입니다.",
+                 "applied": "지시가 계획에 반영되었습니다.",
+                 "rejected": "지시를 거부했습니다.",
+                 "failed": "지시를 계획에 반영하지 못했습니다."}
+        def note(row, name, text):
+            events.append({"event": "message", "agent_group": "auto", "role": "planner", "content": text,
+                           "timestamp": _now(), "kind": "agent", "session_id": "auto",
+                           "instruction_id": row["id"], "instruction_state": name})
+            seen.add((row["id"], name))
+
+        for row in steering.rows(database):
+            if (row["id"], "queued") not in seen:
+                events.append({"event": "message", "agent_group": "auto", "role": "user", "content": row["text"],
+                               "timestamp": row["created_at"], "kind": "agent", "session_id": "auto",
+                               "instruction_id": row["id"], "instruction_state": "queued"})
+                seen.add((row["id"], "queued"))
+                if row["state"] != "rejected":
+                    note(row, "queued_notice", words["queued"])
+            if row["state"] not in ("queued",) and (row["id"], row["state"]) not in seen:
+                detail = f" ({row['reason']})" if row.get("reason") and row["state"] in ("rejected", "failed") else ""
+                note(row, row["state"], words[row["state"]] + detail)
 
     def _sync_live_actions(self, root: Path) -> None:
         """Publish newly committed worker actions while the local runner is alive."""
@@ -751,6 +816,7 @@ class LocalOrchestrator:
             })
             known.add(action_key)
         self._sync_approvals(root, databases[-1], events, intents)
+        self._sync_instructions(events, databases[-1])
         self._publish_topology(root, rows, intents)
         events_path.write_text("".join(json.dumps(event, ensure_ascii=False) + "\n" for event in events), encoding="utf-8")
         self._sync_agent_groups(root, events)
@@ -987,7 +1053,7 @@ class LocalOrchestrator:
         first = waiting[-1] if waiting and status in {"running", "queued"} else None
         # The live page matches the waiting action to its "approval_requested" event by `action.approval_id`; without it
         # the page cannot tell they are the same request and leaves the 승인/거부 buttons disabled.
-        return {"supported": True, "status": status, "paused": False,
+        return {"supported": True, "status": status, "paused": status == "paused",
                 "pending": {"step": first["id"], "approval_id": f"ap-{first['id']}", "count": len(waiting),
                             "action": {"approval_id": f"ap-{first['id']}"}} if first else None,
                 "aitl": self.aitl_enabled(run_id)}
@@ -1010,6 +1076,47 @@ class LocalOrchestrator:
         if enabled and not judge:
             raise ValueError("this Run has no AI judge configured")
         self._write(root / "aitl.json", {"enabled": enabled})
+        return self.control(run_id)
+
+    def pause(self, run_id: str) -> dict:
+        """Hold the Run at a safe boundary: workers already started finish and are recorded, nothing new is claimed or planned, the
+        agent process ends and everything (findings, evidence, usage, queued instructions) stays in the Run. `resume` continues it."""
+        database = self._agent_database(run_id)
+        with self._lock:
+            job = self._jobs.get(run_id)
+        if database is None or job is None or job["process"].poll() is not None:
+            raise ValueError("이 Run은 지금 일시정지할 수 없습니다")
+        with sqlite3.connect(database, timeout=10) as db:
+            changed = db.execute("UPDATE tasks SET status='paused', pause_generation=pause_generation+1 "
+                                 "WHERE status='created'").rowcount
+        if not changed:
+            raise ValueError("이 Run은 지금 일시정지할 수 없습니다")
+        job["pause_requested"] = True
+        return self.control(run_id)
+
+    def resume(self, run_id: str) -> dict:
+        root = self.runs_dir / run_id
+        status_path = root / "status.json"
+        try:
+            status = json.loads(status_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            raise KeyError(run_id) from None
+        database = self._agent_database(run_id)
+        task_dirs = sorted((root / "agent" / "runs").glob("*/run.json"))
+        if status.get("state") != "paused" or database is None or not task_dirs:
+            raise ValueError("일시정지된 Run만 재개할 수 있습니다")
+        with sqlite3.connect(database, timeout=10) as db:
+            db.execute("UPDATE tasks SET status='created' WHERE status='paused'")
+        result_path = root / "result.json"
+        try:
+            previous = json.loads(result_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            previous = {}
+        self._write(result_path, {**previous, "status": "running", "continuation": True, "finished_at": None, "termination": {}})
+        started = _now()
+        self._write(status_path, {**status, "state": "running", "updated_at": started, "execution": {"status": "running"}})
+        self._launch(run_id, root, resume_dir=task_dirs[-1].parent, started_at=status.get("started_at") or started,
+                     provider_key=self._load_provider_key(root))
         return self.control(run_id)
 
     def decide_approval(self, run_id: str, step: int, accept: bool) -> dict:
@@ -1115,6 +1222,8 @@ class LocalOrchestrator:
             # completed assessment, not a Console execution failure.
             if agent_status in {"done", "completed", "step_limit", "safety_step_limit", "no_executable_intent", "stalled"}:
                 status = "completed"
+            elif agent_status == "paused" and job.get("pause_requested"):
+                status = "paused"        # the operator paused it: the work is kept and can be resumed
             elif agent_status == "waiting":
                 status = "partial"
             elif agent_status == "failed" and any((result or {}).get(key) for key in ("actions", "facts", "findings")):
@@ -1301,8 +1410,12 @@ class LocalOrchestrator:
             if group:
                 group["event_count"] += 1
         self._write(root / "agents.json", {"run_id": run_id, "agents": groups})
-        gateway_session = self._gateway_sessions.pop(run_id, None)
-        if gateway_session:
+        gateway_session = self._gateway_sessions.get(run_id) if status == "paused" else self._gateway_sessions.pop(run_id, None)
+        if status == "paused":
+            # Not the end of the Run: the Gateway session stays open and is sealed when the Run really ends.
+            gateway_evidence = {"run_id": run_id, "status": "open", "source": "gateway", "independent": False,
+                                "manifest": {}, "events": []}
+        elif gateway_session:
             gateway_evidence = independent_gateway_evidence(
                 root, run_id, gateway_session["client"], actions,
             )

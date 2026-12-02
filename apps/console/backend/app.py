@@ -1615,7 +1615,11 @@ def add_run_prompt(run_id: str, body: RunPrompt):
     if not local:
         raise HTTPException(404, "이 Run에는 추가 지시를 보낼 수 없습니다")
     try:
-        return local.add_prompt(run_id, body.content)
+        result = local.add_prompt(run_id, body.content)
+        if "instruction_id" in result:
+            store.add_audit("local-console", "instruction." + result["status"], "run", run_id,
+                            detail={"instruction_id": result["instruction_id"], "reason": result.get("reason")})
+        return result
     except KeyError:
         raise HTTPException(404, "run not found") from None
     except ValueError as exc:
@@ -2148,15 +2152,41 @@ def run_control(run_id: str):
 @app.post("/api/runs/{run_id}/pause")
 def pause_run(run_id: str):
     """The composer's stop button: this Console has no way to suspend and later resume an agent subprocess, so
-    "pause" here means the same real termination as the batch /stop endpoint, not a resumable hold."""
+    "pause" holds the Run at a safe boundary and keeps everything; resume continues it. Stop is the real termination."""
     local = local_control(run_id)
     if not local:
         raise HTTPException(404, "이 Run은 중단할 수 없습니다")
     try:
-        local.stop(run_id)
+        local.pause(run_id)
     except KeyError:
         raise HTTPException(404, "run not found") from None
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from None
+    store.add_audit("local-console", "run.pause", "run", run_id, detail={})
     return local.control(run_id)
+
+
+@app.post("/api/runs/{run_id}/resume")
+def resume_run(run_id: str):
+    local = local_control(run_id)
+    if not local:
+        raise HTTPException(404, "이 Run은 재개할 수 없습니다")
+    try:
+        result = local.resume(run_id)
+    except KeyError:
+        raise HTTPException(404, "run not found") from None
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from None
+    store.add_audit("local-console", "run.resume", "run", run_id, detail={})
+    return result
+
+
+@app.get("/api/runs/{run_id}/instructions")
+def run_instructions(run_id: str):
+    local = local_control(run_id)
+    if not local:
+        raise HTTPException(404, "이 Run에는 지시 기록이 없습니다")
+    return {"run_id": run_id, "instructions": local.instructions(run_id)}
 
 
 @app.post("/api/runs/{run_id}/approval")
