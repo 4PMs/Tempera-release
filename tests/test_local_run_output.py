@@ -120,6 +120,7 @@ class WhichApprovalTheControlOffers(unittest.TestCase):
             task = root / "agent" / "runs" / "t1"
             task.mkdir(parents=True)
             orchestrator = LocalOrchestrator(runs, Path(tmp) / "keys")      # start-up settles Runs it finds "running"; this one appears after
+            task.mkdir(parents=True, exist_ok=True)
             (root / "status.json").write_text(json.dumps({"run_id": root.name, "state": "running"}), encoding="utf-8")
             with closing(sqlite3.connect(task / "tasks.sqlite3")) as db:
                 db.execute("CREATE TABLE intercept_pending (id INTEGER PRIMARY KEY, intent_id INTEGER, state TEXT, action_summary TEXT, "

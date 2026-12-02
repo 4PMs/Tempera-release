@@ -394,7 +394,7 @@ class LocalOrchestrator:
         runs = root / "agent" / "runs"
         for database in sorted(runs.glob("*/tasks.sqlite3")) if runs.is_dir() else ():
             try:
-                with sqlite3.connect(database, timeout=5) as db:
+                with closing(sqlite3.connect(database, timeout=5)) as db, db:
                     if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='intercept_pending'").fetchone():
                         continue
                     db.execute(
@@ -737,7 +737,7 @@ class LocalOrchestrator:
             if event.get("event") == "tool_call" and isinstance(event.get("action"), dict)
         }
         try:
-            with sqlite3.connect(f"{databases[-1].resolve().as_uri()}?mode=ro", uri=True, timeout=0.2) as db:
+            with closing(sqlite3.connect(f"{databases[-1].resolve().as_uri()}?mode=ro", uri=True, timeout=0.2)) as db:
                 rows = db.execute(
                     "SELECT action_key, intent_id, owner, status, status_code "
                     "FROM action_attempts ORDER BY rowid"
@@ -1120,7 +1120,7 @@ class LocalOrchestrator:
             job = self._jobs.get(run_id)
         if database is None or job is None or job["process"].poll() is not None:
             raise ValueError("이 Run은 지금 일시정지할 수 없습니다")
-        with sqlite3.connect(database, timeout=10) as db:
+        with closing(sqlite3.connect(database, timeout=10)) as db, db:
             changed = db.execute("UPDATE tasks SET status='paused', pause_generation=pause_generation+1 "
                                  "WHERE status='created'").rowcount
         if not changed:
@@ -1139,7 +1139,7 @@ class LocalOrchestrator:
         task_dirs = sorted((root / "agent" / "runs").glob("*/run.json"))
         if status.get("state") != "paused" or database is None or not task_dirs:
             raise ValueError("일시정지된 Run만 재개할 수 있습니다")
-        with sqlite3.connect(database, timeout=10) as db:
+        with closing(sqlite3.connect(database, timeout=10)) as db, db:
             db.execute("UPDATE tasks SET status='created' WHERE status='paused'")
         result_path = root / "result.json"
         try:
@@ -1158,7 +1158,7 @@ class LocalOrchestrator:
         database = self._agent_database(run_id)
         if database is None:
             raise KeyError(run_id)
-        with sqlite3.connect(database, timeout=10) as db:
+        with closing(sqlite3.connect(database, timeout=10)) as db, db:
             changed = db.execute(
                 "UPDATE intercept_pending SET state=?, decided_at=CURRENT_TIMESTAMP, decided_by='human' WHERE id=? AND state='pending'",
                 ("approved" if accept else "denied", step)).rowcount
