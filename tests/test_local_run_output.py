@@ -119,6 +119,7 @@ class WhichApprovalTheControlOffers(unittest.TestCase):
             root = runs / ("ab" * 16)
             task = root / "agent" / "runs" / "t1"
             task.mkdir(parents=True)
+            orchestrator = LocalOrchestrator(runs, Path(tmp) / "keys")      # start-up settles Runs it finds "running"; this one appears after
             (root / "status.json").write_text(json.dumps({"run_id": root.name, "state": "running"}), encoding="utf-8")
             with closing(sqlite3.connect(task / "tasks.sqlite3")) as db:
                 db.execute("CREATE TABLE intercept_pending (id INTEGER PRIMARY KEY, intent_id INTEGER, state TEXT, action_summary TEXT, "
@@ -126,7 +127,7 @@ class WhichApprovalTheControlOffers(unittest.TestCase):
                 for row_id in (1, 2):
                     db.execute("INSERT INTO intercept_pending(id,intent_id,state,human_only) VALUES (?,?, 'pending', 1)", (row_id, row_id))
                 db.commit()
-            control = LocalOrchestrator(runs, Path(tmp) / "keys").control(root.name)
+            control = orchestrator.control(root.name)
         # the page shows the oldest pending card and enables its buttons only when the control names that same one
         self.assertEqual((control["pending"]["step"], control["pending"]["approval_id"], control["pending"]["count"]), (1, "ap-1", 2))
 
