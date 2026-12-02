@@ -104,3 +104,30 @@ class Api(TestCase):
             self.client.post("/api/product/imports/verif-none").raise_for_status()
             data = self.client.get("/api/runs/verif-none/finding-verification").json()
             self.assertEqual((data["mode"], data["findings"]), (None, []))
+
+
+class LocalRunLayout(TestCase):
+    """A Run this Console ran keeps the Agent's verification files inside agent/runs/<id>/, not at the top of the archive."""
+
+    def test_both_files_are_found_in_the_agents_run_folder(self):
+        import json
+        import tempfile
+        from pathlib import Path
+
+        from console.backend.runs import finding_verification
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "agent" / "runs" / ("ab" * 16)
+            folder.mkdir(parents=True)
+            finding = {"name": "Metrics exposed", "endpoint_key": "k", "evidence_refs": ["e" * 64]}
+            (folder / "verification-shadow.json").write_text(json.dumps({"mode": "shadow", "metrics": {"total": 1}, "results": [
+                {"finding": finding, "verdict": {"verdict": "inconclusive"}}]}), encoding="utf-8")
+            (folder / "verification-gateway.json").write_text(json.dumps({"stage": "post_run_gateway", "gateway": {
+                "manifest_verified": True}, "metrics": {"verified": 1}, "results": [
+                {"finding": finding, "verdict": {"verdict": "verified"}}]}), encoding="utf-8")
+            view = finding_verification.read(root)
+            self.assertEqual(view["metrics"], {"total": 1})
+            self.assertEqual(len(view["findings"]), 1)
+            self.assertTrue(view["post_run"]["independent_evidence"])
+            self.assertEqual(view["post_run"]["findings"][0]["verification_state"], "verified")

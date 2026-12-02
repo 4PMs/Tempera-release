@@ -20,8 +20,21 @@ MAX_BYTES = 8 * 1024 * 1024
 STATES = ("verified", "refuted", "inconclusive")
 
 
+def _base(root: Path, name: str) -> Path:
+    """Where the Agent wrote `name`: the archive itself (an exported Run), or, for a Run this Console ran, the Agent's own run
+    folder inside it (agent/runs/<id>/). Looking only at the top left the whole view empty for local Runs."""
+    if (root / name).is_file():
+        return root
+    runs = root / "agent" / "runs"
+    try:
+        folders = sorted(path for path in runs.iterdir() if path.is_dir() and (path / name).is_file())
+    except OSError:
+        return root
+    return folders[0] if len(folders) == 1 else root
+
+
 def _load(root: Path) -> dict[str, Any]:
-    path = root / FILE
+    path = _base(root, FILE) / FILE
     try:
         if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_BYTES:
             return {}
@@ -62,7 +75,7 @@ def _post_run(root: Path) -> dict[str, Any] | None:
     ``independent_evidence`` is true only when the manifest the Gateway sealed for this Run checked out. A verdict here is still
     shadow and still not a confirmation.
     """
-    path = root / POST_RUN_FILE
+    path = _base(root, POST_RUN_FILE) / POST_RUN_FILE
     try:
         if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_BYTES:
             return None
