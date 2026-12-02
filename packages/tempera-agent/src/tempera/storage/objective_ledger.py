@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 
-from tempera.orchestration.coverage import CoverageEvaluator
+from tempera.objective_coverage import CoverageEvaluator
 
 
 _COVERAGE = CoverageEvaluator()

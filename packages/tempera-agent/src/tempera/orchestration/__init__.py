@@ -13,6 +13,7 @@ from .coordinator import (
 from .decision_engine import DecisionEngine, RouteDecision
 from .coverage import CoverageEvaluator
 from .service import OrchestratorService
+from .state_contract import OrchestratorStateContract, OrchestratorStateError
 from .violation_monitor import GatewayViolation, GatewayViolationMonitor
 
 __all__ = [
@@ -28,6 +29,8 @@ __all__ = [
     "RouteDecision",
     "CoverageEvaluator",
     "OrchestratorService",
+    "OrchestratorStateContract",
+    "OrchestratorStateError",
     "GatewayViolation",
     "GatewayViolationMonitor",
 ]

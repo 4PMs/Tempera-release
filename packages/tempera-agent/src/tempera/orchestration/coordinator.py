@@ -479,7 +479,12 @@ class TaskCoordinator:
                     hard_stop = True
                     self.store.set_terminal(task_id, 'failed')
                     return 'failed'
-                self._record_route(task_id, state, stalled=stalled)
+                route = self._record_route(task_id, state, stalled=stalled)
+                if route.route == 'stop_invalid_state':
+                    self.stop_reason = 'invalid_orchestrator_state'
+                    hard_stop = True
+                    self.store.set_terminal(task_id, 'failed')
+                    return 'failed'
                 deadline = state['deadline_at']
                 if state['status'] in ('done', 'failed', 'timeout'):
                     return state['status']

@@ -1486,6 +1486,7 @@ class TaskStore:
     def show(self, task_id):
         with self._connect(write=False) as db:
             result = dict(self._task(db, task_id))
+            result['orchestration_schema_version'] = '1'
             exp = result['exploration_id']
             result['origin_id'] = self._origin(db, exp)
             result['source_task_ids'] = [row[0] for row in db.execute(

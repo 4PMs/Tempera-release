@@ -8,6 +8,7 @@ from tempera.db.tasks import TaskStore
 from tempera.orchestration.coverage import CoverageEvaluator
 from tempera.orchestration.decision_engine import DecisionEngine, RouteDecision
 from tempera.orchestration.service import OrchestratorService
+from tempera.orchestration.state_contract import OrchestratorStateContract
 
 
 def http(url):
@@ -80,6 +81,36 @@ class OrchestratorServiceTests(unittest.TestCase):
         self.assertEqual(service.decide(state).route, "dispatch_next_task")
         self.assertIs(service.poll_violation(), marker)
 
+    def test_contract_preserves_extensions_and_derives_open_goals_for_v1_compatibility(self):
+        state = {
+            "status": "created", "bootstrapped": 1, "queued": 0,
+            "goals": [{"id": 11, "state": "open"}], "objectives": [],
+            "intents": [], "verification_feedback": [],
+            "customer_extension": {"business_unit": "payments"},
+        }
+        normalized = OrchestratorStateContract().normalize(state)
+        self.assertEqual(normalized["open_goal_ids"], [11])
+        self.assertEqual(normalized["customer_extension"], state["customer_extension"])
+        self.assertEqual(normalized["orchestration_schema_version"], "1")
+
+    def test_missing_critical_state_stops_instead_of_becoming_complete(self):
+        decision = OrchestratorService().decide({
+            "bootstrapped": 1, "queued": 0, "open_goal_ids": [],
+            "objectives": [], "intents": [], "verification_feedback": [],
+        })
+        self.assertEqual((decision.route, decision.reason_code),
+                         ("stop_invalid_state", "orchestrator_state_invalid"))
+        self.assertIn("status is missing or unsupported", decision.detail["errors"])
+
+    def test_unknown_future_schema_stops_with_an_explicit_reason(self):
+        decision = OrchestratorService().decide({
+            "orchestration_schema_version": "99", "status": "created",
+            "bootstrapped": 1, "queued": 0, "open_goal_ids": [1],
+            "objectives": [], "intents": [], "verification_feedback": [],
+        })
+        self.assertEqual(decision.route, "stop_invalid_state")
+        self.assertIn("unsupported orchestration_schema_version: 99", decision.detail["errors"])
+
 
 class OrchestrationJournalAndCoverageTests(unittest.TestCase):
     def setUp(self):
@@ -102,6 +133,37 @@ class OrchestrationJournalAndCoverageTests(unittest.TestCase):
         second = self.store.record_orchestration_decision(self.task_id, decision)
         self.assertEqual(first, second)
         self.assertEqual(len(self.store.show(self.task_id)["orchestration_decisions"]), 1)
+
+    def test_task_store_exposes_the_versioned_orchestrator_contract(self):
+        state = self.store.show(self.task_id)
+        self.assertEqual(state["orchestration_schema_version"], "1")
+        self.assertIn("open_goal_ids", state)
+        self.assertIn("objectives", state)
+        self.assertIn("intents", state)
+
+    def test_invalid_state_route_stops_the_coordinator_without_executing_work(self):
+        calls = []
+
+        class InvalidStateService:
+            @staticmethod
+            def poll_violation():
+                return None
+
+            @staticmethod
+            def decide(_state, **_context):
+                return RouteDecision("stop_invalid_state", "orchestrator_state_invalid", {
+                    "errors": ["status is missing or unsupported"],
+                })
+
+        coordinator = TaskCoordinator(
+            self.store, lambda _state: PlanResult(),
+            lambda *_args: calls.append("worker") or WorkerResult(state="done"),
+            orchestrator_service=InvalidStateService(),
+        )
+        self.assertEqual(coordinator.run(self.task_id, max_steps=1), "failed")
+        self.assertEqual(coordinator.stop_reason, "invalid_orchestrator_state")
+        self.assertEqual(calls, [])
+        self.assertEqual(self.store.show(self.task_id)["status"], "failed")
 
     def test_coverage_lifecycle_is_derived_from_intent_and_verification_state(self):
         self.store.apply_plan(self.task_id, observed_worker_revision=0, intents=(IntentRequest(
