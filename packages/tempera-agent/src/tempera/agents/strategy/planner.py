@@ -812,8 +812,26 @@ class AssessmentPlanner:
             calls_by_intent[id(request)] = call
             intents.append(request)
         intents = self._reconcile_existing_ids(intents, calls_by_intent, state)
+        intents = self._drop_work_already_queued(intents, state)
         self._check_intent_graph(intents, calls_by_intent, state)
         return PlanResult(intents=tuple(intents))
+
+    @staticmethod
+    def _drop_work_already_queued(intents, state: dict) -> list:
+        """The same read proposed again while it is still open or running (for instance waiting for a person's approval) is not
+        new work: it would queue another copy of the same action and another approval card. Dropped; a read that already finished
+        is left to the scheduler's own duplicate penalty."""
+        queued = {action_signature(item.get("text")) for item in state.get("intents", ())
+                  if item.get("state") in ("open", "running")} - {None}
+        kept, batch = [], set()
+        for request in intents:
+            signature = action_signature(request.summary)
+            if signature is not None and (signature in queued or signature in batch):
+                continue
+            if signature is not None:
+                batch.add(signature)
+            kept.append(request)
+        return kept
 
     @staticmethod
     def _reconcile_existing_ids(intents, calls_by_intent, state: dict) -> list:

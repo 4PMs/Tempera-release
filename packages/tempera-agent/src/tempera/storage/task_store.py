@@ -995,6 +995,15 @@ class TaskStore:
                 (task_id, intent_id, owner, action_key, task['pause_generation'], owner),
             ).fetchone() is not None
 
+    def approvals_waiting(self, task_id):
+        """How many actions of this task wait for a decision (a person's, or the AI judge's). Nothing new can be learned from
+        them until they are decided."""
+        with self._connect(write=False) as db:
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='intercept_pending'").fetchone():
+                return 0
+            return db.execute("SELECT COUNT(*) FROM intercept_pending WHERE task_id=? AND state='pending'",
+                              (task_id,)).fetchone()[0]
+
     def worker_still_active(self, task_id, intent_id, owner, *, expected_pause_generation=None):
         """Prevent a late filtered response becoming a Worker observation."""
         with self._connect(write=False) as db:

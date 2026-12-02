@@ -521,8 +521,12 @@ class TaskCoordinator:
                 active = any(i['state'] in ('open', 'running')
                              for i in state['intents'])
                 unplanned = state['worker_revision'] > state['planner_revision']
+                # While actions wait for an approval the heartbeat has nothing to add: each beat re-plans (and pays for) the same
+                # state. New results, a decision or a stall still wake the Planner.
+                waiting_for_approval = pending and self.store.approvals_waiting(task_id) > 0
                 heartbeat_due = (
                     self.planner_heartbeat_seconds > 0
+                    and not waiting_for_approval
                     and (active or resident)
                     and state['open_goal_ids']
                     and self.clock() - last_planner_at >= self.planner_heartbeat_seconds
