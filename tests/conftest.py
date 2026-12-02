@@ -22,3 +22,7 @@ for entry in reversed(IMPORT_ROOTS):
         sys.path.insert(0, str(entry))
 existing = [p for p in os.environ.get("PYTHONPATH", "").split(os.pathsep) if p]
 os.environ["PYTHONPATH"] = os.pathsep.join([*map(str, IMPORT_ROOTS), *[p for p in existing if p not in map(str, IMPORT_ROOTS)]])
+
+# The Console refuses Run controls unless a launcher token was redeemed. The tests that drive controls without a browser say so
+# explicitly; the release never sets this (tests/test_operator_control.py covers the closed gate).
+os.environ.setdefault("TEMPERA_CONTROL_GATE", "off")

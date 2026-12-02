@@ -4,6 +4,7 @@ import json
 import hashlib
 import os
 import re
+import secrets
 import logging
 import socket
 import shutil
@@ -161,29 +162,48 @@ async def coordinator_error(_request: Request, exc: CoordinatorError):
     return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
 
 
-# Operator control without a sign-in. The launcher (start.ps1) generates a one-time token for each start and opens the browser on
-# `/?control=<token>`; the Console answers with an HttpOnly, SameSite=Strict cookie. Read once and removed from the environment, so
-# no process the Console starts (the Agent, its Workers, a recon job) inherits it, and the Agent has no way to obtain the cookie.
-# Unset means no gate: the development and E2E setups. The Windows release always sets it.
+# Operator control without a sign-in. The launcher (start.ps1, Setup.exe) makes a token for each start and opens the browser on
+# `/start?control=<token>`. The Console accepts that token ONCE, within TOKEN_LIFETIME seconds of starting, and answers with a random
+# session in an HttpOnly, SameSite=Strict cookie. The token is read once and removed from the environment, but a process of the same
+# user can still read it from /proc/<pid>/environ, so it is worthless after the browser has used it, and the cookie is not derived from
+# it. Without a token the controls are refused (fail closed); `TEMPERA_CONTROL_GATE=off` is the explicit switch of the development and
+# test setups, never set by the release.
 _CONTROL_TOKEN = os.environ.pop("TEMPERA_CONTROL_TOKEN", "").strip()
+_CONTROL_GATE_OFF = os.environ.get("TEMPERA_CONTROL_GATE", "").strip().lower() == "off"
 _CONTROL_COOKIE = "tempera_control"
-_CONTROL_VALUE = hashlib.sha256(("tempera-control:" + _CONTROL_TOKEN).encode()).hexdigest() if _CONTROL_TOKEN else ""
+_CONTROL_SESSIONS: set[str] = set()
+_CONTROL_STATE = {"token_spent": False, "deadline": time.monotonic() + 600}
 _CONTROL_PATHS = re.compile(r"^/api/runs/(?:batch/)?[^/]+/(?:prompts|pause|resume|stop|approval|aitl)$")
 
 
 def _has_control(request: Request) -> bool:
-    return not _CONTROL_TOKEN or hmac.compare_digest(request.cookies.get(_CONTROL_COOKIE, "").encode(), _CONTROL_VALUE.encode())
+    if _CONTROL_GATE_OFF:
+        return True
+    presented = request.cookies.get(_CONTROL_COOKIE, "").encode()
+    return any([hmac.compare_digest(presented, known.encode()) for known in list(_CONTROL_SESSIONS)])
+
+
+def _redeem_control_token(given: str) -> str | None:
+    """The session for a valid, unspent, unexpired launcher token; the token is spent whatever happens next."""
+    if not _CONTROL_TOKEN or _CONTROL_STATE["token_spent"] or time.monotonic() > _CONTROL_STATE["deadline"]:
+        return None
+    if not hmac.compare_digest(given.encode(), _CONTROL_TOKEN.encode()):
+        return None
+    _CONTROL_STATE["token_spent"] = True
+    session = secrets.token_urlsafe(32)
+    _CONTROL_SESSIONS.add(session)
+    return session
 
 
 @app.middleware("http")
 async def operator_control(request: Request, call_next):
-    """Steer, pause, resume, stop, approvals and the AI-approval switch belong to the person at this browser. A request without the
-    control cookie is refused, whatever it claims to be."""
-    if _CONTROL_TOKEN and request.method == "GET" and "control" in request.query_params:
-        given = request.query_params["control"]
-        if given and hmac.compare_digest(given.encode(), _CONTROL_TOKEN.encode()):
+    """Steer, pause, resume, stop, approvals and the AI-approval switch belong to the person at this browser. A request without a
+    control session is refused, whatever it claims to be."""
+    if request.method == "GET" and "control" in request.query_params:
+        session = _redeem_control_token(request.query_params["control"])
+        if session:
             reply = RedirectResponse(request.url.path, status_code=303)
-            reply.set_cookie(_CONTROL_COOKIE, _CONTROL_VALUE, max_age=31536000, httponly=True, samesite="strict", path="/")
+            reply.set_cookie(_CONTROL_COOKIE, session, max_age=2592000, httponly=True, samesite="strict", path="/")
             return reply
     if request.method == "POST" and _CONTROL_PATHS.match(request.url.path) and not _has_control(request):
         return JSONResponse({"detail": "운영자 제어 권한이 없습니다. Tempera 바로가기로 Console을 여세요."}, 403)
