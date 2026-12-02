@@ -238,7 +238,11 @@ class LocalOrchestrator:
                                  started_at=value.get("started_at") or _now(),
                                  provider_key=self._load_provider_key(root))
                     continue
-                except (OSError, ValueError, InvalidToken):
+                except Exception:  # noqa: BLE001 - see below
+                    # Not only OSError/ValueError/InvalidToken: the Gateway Controller starts only after the Console is healthy, so
+                    # re-attaching a Run that was running when the Console went down cannot reach it (httpx.ConnectError). That used to
+                    # end Console start-up itself, which made every restart or update with a running Run fail. The Run is recorded as
+                    # interrupted instead, with everything it had saved.
                     pass
             now = _now()
             termination = {"reason": "interrupted"}

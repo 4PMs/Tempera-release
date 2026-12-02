@@ -26,6 +26,30 @@ class GatewayUpstream(unittest.TestCase):
         self.assertEqual(client.start.call_args.args[1], "http://127.0.0.1:9")
 
 
+class RestartWithARunningRun(unittest.TestCase):
+    def test_the_console_still_starts_when_the_gateway_controller_is_not_up_yet(self):
+        """The controller starts after the Console is healthy, so a Run that was running at shutdown cannot be re-attached at start-up.
+        That must not stop the Console from starting: the Run is recorded as interrupted and keeps everything it saved."""
+        import httpx
+        client = mock.MagicMock()
+        client.start.side_effect = httpx.ConnectError("Connection refused")
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(
+                local_orchestrator.GatewayControllerClient, "from_environment", return_value=client):
+            runs = Path(tmp) / "runs"
+            root = runs / ("ab" * 16)
+            (root / "agent" / "runs" / "t1").mkdir(parents=True)
+            (root / "agent" / "runs" / "t1" / "run.json").write_text("{}", encoding="utf-8")
+            (root / "agent-config.json").write_text(json.dumps({"target": {"url": "http://127.0.0.1:9"}}), encoding="utf-8")
+            (root / "config.json").write_text("{}", encoding="utf-8")
+            (root / "status.json").write_text(json.dumps({"run_id": root.name, "state": "running"}), encoding="utf-8")
+            (root / "facts.txt").write_text("saved", encoding="utf-8")
+            LocalOrchestrator(runs, Path(tmp) / "keys")          # must not raise
+            status = json.loads((root / "status.json").read_text(encoding="utf-8"))
+            self.assertEqual((status["state"], status["termination"]["reason"]), ("failed", "interrupted"))
+            self.assertEqual((root / "facts.txt").read_text(encoding="utf-8"), "saved")
+            client.close.assert_called()
+
+
 class LargeOutput(unittest.TestCase):
     def test_a_large_agent_result_does_not_leave_the_run_running(self):
         script = ("import json;print(json.dumps({'engine':'t','task_id':1,'status':'done','facts':['x'*1000]*500}))")
