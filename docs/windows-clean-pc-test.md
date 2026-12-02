@@ -2,11 +2,31 @@
 
 이 절차는 **아직 수행하지 않았습니다.** 개발 PC에는 Docker Desktop이 이미 있고, 설치 EXE의 "Docker/WSL 설치" 경로는 이 PC에서 실행할 수 없습니다. 아래를 깨끗한 PC(또는 새 Windows VM)에서 한 번 수행하고 결과를 기록하세요.
 
-배포 파일: `TemperaSetup-20261202.3-rc1.exe` (SHA-256은 `docs/release-20261202.3.md`). 먼저 해시를 확인합니다.
+## 0. 전달할 것과 알아 둘 것
+
+**전달할 파일은 EXE 하나입니다.** 다른 파일, 명령, 레지스트리 로그인, 계정은 필요 없습니다. EXE 안에 Tempera 이미지(`tempera-console:20261202.3-rc1`)와 `start`/`stop`/`diagnose` 스크립트, `compose.yaml`이 들어 있고, 설치 때 `docker image load`와 `compose up --pull never`로 풀어 실행합니다. 이미지를 외부 레지스트리(GHCR, Docker Hub)에서 받지 않습니다.
+
+| 항목 | 값 |
+|---|---|
+| 파일 | `TemperaSetup-20261202.3-rc1.exe` (113,324,544바이트) |
+| SHA-256 | `3179C898269D9BA44D409E3382F336B0BB4A4813EEF2F603B39A1FDC04861144` (파일과 **따로** 전달하세요) |
+| 이미지 id (내장) | `sha256:cce8c9cee833a62ec9b144c256080d692bc4396b3539223366344128e6ef6511` |
+| Registry digest | 없음. 레지스트리에 올린 적이 없습니다 |
 
 ```powershell
-Get-FileHash .\TemperaSetup-20261202.3-rc1.exe -Algorithm SHA256
+Get-FileHash .\TemperaSetup-20261202.3-rc1.exe -Algorithm SHA256   # 위 값과 같아야 합니다
 ```
+
+필요한 것:
+- Windows 10/11 x64, 가상화 켜짐. Docker Desktop(WSL 2 백엔드). 없으면 설치 프로그램이 WSL과 Docker 공식 설치 프로그램(`desktop.docker.com`, 서명 검증)을 설치하며, 이때만 인터넷, 관리자 승인, 재부팅이 필요할 수 있습니다.
+- 실제 점검을 하려면 모델 API 키(DeepSeek)와 인터넷 연결, 점검 권한이 있는 대상. 설치와 화면 확인에는 필요 없습니다.
+- 8080 포트가 비어 있어야 합니다(`TEMPERA_PORT`로 바꿀 수 있습니다).
+
+**이 EXE는 코드 서명이 없는 제한적 체험판(RC)입니다.** Windows SmartScreen이 "PC를 보호했습니다"를 띄울 수 있습니다. "추가 정보 → 실행"으로 진행하는 것은 받는 사람이 SHA-256을 확인한 뒤에 하세요. SmartScreen이나 Windows 보안 설정을 끄지 않습니다. 회사 정책이 서명 없는 EXE를 막으면 실행되지 않을 수 있습니다.
+
+**변경 권한:** 로그인은 없습니다. 승인, 지시, 일시정지, 종료, RoE 저장 같은 **변경은 설치 프로그램이나 `start.bat`가 열어 준 브라우저에서만** 됩니다. 주소를 직접 입력해 연 창은 화면은 보이지만 변경이 "운영자 제어 권한이 없습니다"로 거부되는 것이 정상입니다. 다시 열려면 `start.bat`를 실행하세요(Console이 다시 만들어집니다).
+
+개발 PC에서 이미 확인한 것과 하지 못한 것은 `docs/release-20261202.3.md`. 아래 표는 **깨끗한 PC에서 수행하세요.**
 
 ## A. Docker가 없는 PC
 
@@ -18,7 +38,7 @@ Get-FileHash .\TemperaSetup-20261202.3-rc1.exe -Algorithm SHA256
 | 2. 확인 | WSL 설치(관리자 승인). 재부팅이 필요하면 안내 후 종료, 다음 로그인에 설치가 이어짐 | |
 | 3. 재부팅 후 같은 계정으로 로그인 | 설치가 이어짐. Docker 공식 설치 프로그램을 내려받아 서명(발행자 `Docker, Inc`)을 검증한 뒤 설치 | |
 | 4. Docker 초기 설정(약관 동의) | Linux 엔진이 시작될 때까지 최대 5분 대기 | |
-| 5. 이미지 불러오기와 시작 | 브라우저가 `http://127.0.0.1:8080/start`를 열고 로그인 없이 화면이 보임 | |
+| 5. 이미지 불러오기와 시작 | 브라우저가 `http://127.0.0.1:8080/start?control=…`를 열고 로그인 없이 화면이 보임 | |
 
 ## B. Docker가 이미 있는 PC
 
@@ -26,6 +46,7 @@ Get-FileHash .\TemperaSetup-20261202.3-rc1.exe -Algorithm SHA256
 |---|---|---|
 | 1. EXE 실행 | 브라우저가 열림. 8080 포트 사용 중이면 오류 메시지 | |
 | 2. `http://127.0.0.1:8080/api/healthz` | `console_release: 20261202.3-rc1`, `capabilities.recon: true` | |
+| 3. 주소 창에 `http://127.0.0.1:8080/start`를 직접 입력해 연 새 창에서 환경 등록 | "운영자 제어 권한이 없습니다"로 거부(정상). `start.bat`로 열린 창에서는 등록됨 | |
 
 ## C. 기능 확인 (모델 키와 점검 권한이 있는 대상 필요)
 
@@ -33,7 +54,7 @@ Get-FileHash .\TemperaSetup-20261202.3-rc1.exe -Algorithm SHA256
 2. 자산 식별(Recon)을 켜고 등록 → 완료되고 자산 목록이 보인다.
 3. Run 시작 → 실시간 화면.
 4. 입력창에 방향 지시 → "받았습니다 → 전달했습니다 → 반영되었습니다".
-5. 원형 버튼(중단 (Esc)) → 일시정지, **재개** 버튼 → 같은 Run 재개.
+5. 원형 버튼(일시정지 (Esc)) → 일시정지, **재개** 버튼 → 같은 Run 재개.
 6. 승인 카드가 나타나면 **한 번 승인** 또는 **거부**.
 7. 일시정지 → **Run 종료** → 확인 → 종료됨.
 8. 보고서 탭, Word 내보내기가 열린다.
