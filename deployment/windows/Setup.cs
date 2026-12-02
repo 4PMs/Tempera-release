@@ -152,9 +152,7 @@ internal static class Setup {
                         throw new Exception("콘솔 시작 실패. 8080 포트 사용 여부와 Docker 상태를 확인하세요.");
                     if (newPassword != null) {
                         string note = "Console 로그인 정보입니다. 사용자 이름: operator / 비밀번호: " + newPassword +
-                            "
-
-이 비밀번호는 " + Path.Combine(Root, ".env") + " 파일에도 있습니다. 브라우저가 처음 물어볼 때 입력하세요.";
+                            "\n\n이 비밀번호는 " + Path.Combine(Root, ".env") + " 파일에도 있습니다. 브라우저가 처음 물어볼 때 입력하세요.";
                         if (String.Equals(Environment.GetEnvironmentVariable("TEMPERA_SETUP_NO_BROWSER"), "1")) Console.WriteLine(note);
                         else MessageBox.Show(note, "Tempera");
                     }
