@@ -349,6 +349,9 @@ class TaskCoordinator:
                     # Without a judgement there is nothing to doubt; with one, coverage needs a live look at the target.
                     live_observation=judged.get('live_http_observations', 1) > 0,
                     attempt_outcomes=tuple(judged.get('outcomes') or ()),
+                    covers_credited=(None if getattr(report, 'coverage', None) is None else
+                                     {item for item, entry in report.coverage.items()
+                                      if entry.get('verdict') == 'satisfied'}),
                 )
                 if report is not None and result_state == 'blocked':
                     self._handle_refusal(task_id, current, settled_intent, report)

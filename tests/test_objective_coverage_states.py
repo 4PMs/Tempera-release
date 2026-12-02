@@ -92,6 +92,58 @@ class CoverageStates(unittest.TestCase):
         states, _ = self.states()
         self.assertEqual([states[i] for i in (ITEMS[0], ITEMS[2], ITEMS[3])], ["open"] * 3)
 
+    def test_only_items_the_independent_judge_found_inspected_are_credited(self):
+        self.run_intent(http("https://t.example/legacy/"), ITEMS[:2], covers_credited={ITEMS[1]})
+        states, _ = self.states()
+        self.assertEqual((states[ITEMS[0]], states[ITEMS[1]]), ("attempted", "covered"))
+        self.run_intent(http("https://t.example/app/"), [ITEMS[2]], covers_credited=set())
+        self.assertEqual(self.states()[0][ITEMS[2]], "attempted")
+
+
+class CoverageJudge(unittest.TestCase):
+    class Provider:
+        def __init__(self, content):
+            self.content, self.calls = content, 0
+
+        def generate(self, **kwargs):
+            self.calls += 1
+            return type("R", (), {"content": self.content})()
+
+    def report(self, content, covers=("config-and-backup-files", "debug-and-log-output")):
+        from tempera.agents.verification.agent import VerificationAgent
+        provider = self.Provider(content)
+        agent = VerificationAgent(provider=provider, semantic_conditions=True)
+        intent = {"id": 1, "intent_id": "i", "text": http("https://t.example/legacy/"), "covers": list(covers),
+                  "required_evidence": ["http_observation"], "completion_conditions": ["independent observation persisted"]}
+        observation = {"intent_id": 1, "observation_id": "o", "observation_status": "observed", "evidence_sha256": "e" * 64,
+                       "outcome": "success", "tool": "scoped_http_get", "status_code": 200, "target": "https://t.example/legacy/"}
+        return agent.verify_intent(intent, [observation], worker_done=True, worker_produced_output=True,
+                                   stored_action=True), provider
+
+    def test_an_index_page_is_not_credited_and_a_clear_yes_is(self):
+        report, provider = self.report(json.dumps({
+            "config-and-backup-files": {"verdict": "unsatisfied", "reason": "an index page"},
+            "debug-and-log-output": {"verdict": "satisfied", "reason": "checked the log path"}}))
+        self.assertTrue(report.complete)
+        self.assertEqual({k: v["verdict"] for k, v in report.coverage.items()},
+                         {"config-and-backup-files": "unsatisfied", "debug-and-log-output": "satisfied"})
+        self.assertEqual(provider.calls, 1)
+
+    def test_an_unreadable_or_missing_answer_is_uncertain_never_a_pass(self):
+        for content in ("not json", json.dumps({"config-and-backup-files": {"verdict": "yes"}})):
+            report, _ = self.report(content)
+            self.assertEqual({v["verdict"] for v in report.coverage.values()}, {"uncertain"})
+
+    def test_without_the_option_no_model_is_asked_and_nothing_is_gated(self):
+        from tempera.agents.verification.agent import VerificationAgent
+        agent = VerificationAgent(provider=self.Provider("{}"), semantic_conditions=False)
+        intent = {"id": 1, "intent_id": "i", "text": http("https://t.example/x"), "covers": ["a"],
+                  "required_evidence": ["worker_observation"], "completion_conditions": ["independent observation persisted"]}
+        observation = {"intent_id": 1, "observation_id": "o", "observation_status": "observed", "evidence_sha256": "e" * 64,
+                       "outcome": "success", "tool": "scoped_http_get", "status_code": 200, "target": "https://t.example/x"}
+        report = agent.verify_intent(intent, [observation], worker_done=True, worker_produced_output=True, stored_action=True)
+        self.assertIsNone(report.coverage)
+
 
 class JudgementKnowsWhatWasLooked(unittest.TestCase):
     def observation(self, **kw):

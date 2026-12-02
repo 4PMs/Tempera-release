@@ -151,11 +151,13 @@ def record_attempt(db, exploration: int, intent_node: int, state: str, reason: s
                    (new, intent_node, objective["node_id"], item))
 
 
-def record_coverage(db, exploration: int, intent_node: int, evidence_refs, *, live_observation: bool = True) -> list[dict]:
+def record_coverage(db, exploration: int, intent_node: int, evidence_refs, *, live_observation: bool = True,
+                    credited=None) -> list[dict]:
     """Mark the items a verified intent covers. Returns objectives whose required coverage became complete.
 
     `live_observation` is whether the intent looked at the target (an answered request). An intent that only re-read stored data
-    is verified for what it did, but it did not inspect anything new, so its items are `attempted`, not `covered`."""
+    is verified for what it did, but it did not inspect anything new, so its items are `attempted`, not `covered`.
+    `credited` (optional) is the set of claimed items an independent judge found actually inspected; the others are `attempted`."""
     contract = db.execute("SELECT objective_id, covers FROM intent_contracts WHERE node_id=?", (intent_node,)).fetchone()
     if contract is None or not contract["objective_id"]:
         return []
@@ -170,6 +172,11 @@ def record_coverage(db, exploration: int, intent_node: int, evidence_refs, *, li
             db.execute("UPDATE objective_coverage SET state='attempted',intent_node_id=? WHERE node_id=? AND item=? "
                        "AND state<>'covered'", (intent_node, objective["node_id"], item))
         return []
+    if credited is not None:
+        for item in [c for c in covers if c not in credited]:
+            db.execute("UPDATE objective_coverage SET state='attempted',intent_node_id=? WHERE node_id=? AND item=? "
+                       "AND state<>'covered'", (intent_node, objective["node_id"], item))
+        covers = [c for c in covers if c in credited]
     for item in covers:
         db.execute(
             "UPDATE objective_coverage SET state='covered',intent_node_id=?,evidence_refs=?,covered_at=CURRENT_TIMESTAMP "
