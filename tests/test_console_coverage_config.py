@@ -44,6 +44,22 @@ class Config(unittest.TestCase):
         self.assertEqual((config["run_token_budget"], config["max_tokens"], config["seed"]), (50000, 2000, 7))
         self.assertEqual(config["runtime"]["worker_count"], 3)
 
+    def test_shadow_verification_reaches_the_agent_only_when_asked(self):
+        self.assertNotIn("verification", self.build())
+        config = self.build(verification_mode="shadow", verification_semantic=True)
+        self.assertEqual(config["verification"], {"mode": "shadow", "intent_semantic": False, "finding_semantic": True})
+        with self.assertRaises(ValueError):
+            coverage_config.verification_fields({"verification_semantic": True})
+
+    def test_the_approved_roe_snapshot_reaches_the_agents_impact_policy(self):
+        from tempera.runtime.config import resolve_impact_policy
+        from console.backend.roe.contract import build_roe_snapshot
+        row = {"id": 1, "version": 1, "status": "approved", "environment_id": "e", "rules": {"compiled_policy": {
+            "schema_version": "1.0", "impact_policy": {"data_integrity": {"decision": "deny", "paths": ["/records"]}}}}}
+        config = self.build(roe_policy_snapshot=build_roe_snapshot(row))
+        self.assertIsNotNone(resolve_impact_policy(config))
+        self.assertIsNone(resolve_impact_policy(self.build()))
+
     def test_a_request_without_objectives_is_unchanged(self):
         config = self.build()
         self.assertNotIn("objectives", config["goal"])

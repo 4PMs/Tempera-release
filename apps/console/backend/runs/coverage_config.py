@@ -70,6 +70,22 @@ def goal_fields(request: dict, target: str, normalize=lambda url: url) -> dict[s
     return {"goals": goals, "objectives": objectives}
 
 
+def verification_fields(request: dict) -> dict[str, Any]:
+    """`verification` for the Agent, or {} for the default (no shadow verification).
+
+    Only `shadow` can be asked for: Finding verdicts are reports and never change a Finding. The two model stages are
+    separate because they differ in effect: `finding` verdicts are advisory, while `intent` verdicts on free-text
+    completion conditions decide whether an intent counts as done. Both count against the Run's token budget.
+    """
+    finding = request.get("verification_semantic") is True
+    intent = request.get("verification_intent_semantic") is True
+    if request.get("verification_mode") != "shadow":
+        if finding or intent:
+            raise ValueError("semantic verification requires verification_mode=shadow")
+        return {}
+    return {"verification": {"mode": "shadow", "intent_semantic": intent, "finding_semantic": finding}}
+
+
 def budget_fields(request: dict) -> dict[str, Any]:
     """Top-level Agent config keys for the operator's token budget and sampling settings, only those that were set."""
     fields = {}

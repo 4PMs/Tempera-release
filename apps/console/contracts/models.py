@@ -105,6 +105,11 @@ class RunConfig(BaseModel):
     roe_rs_benchmark_approved: bool = False
     # Customer objectives with the Coverage each needs; the Agent's Scheduler and Verification credit Coverage, not intents.
     objectives: list[ObjectiveSpec] = Field(default_factory=list, max_length=8)
+    # "shadow" records the Verification Agent's verdicts beside the findings (advisory only). The model stages are opt-in:
+    # verification_semantic judges Findings (advisory); verification_intent_semantic can refuse an intent's completion.
+    verification_mode: Literal["legacy", "shadow"] = "legacy"
+    verification_semantic: bool = False
+    verification_intent_semantic: bool = False
 
     @model_validator(mode="before")
     @classmethod
@@ -134,6 +139,12 @@ class RunConfig(BaseModel):
                 goal=self.initial_instruction or "Assess the target for security weaknesses.",
                 assets=[target],
             )
+        return self
+
+    @model_validator(mode="after")
+    def _semantic_needs_shadow(self):
+        if (self.verification_semantic or self.verification_intent_semantic) and self.verification_mode != "shadow":
+            raise ValueError("semantic verification requires verification_mode=shadow")
         return self
 
     @model_validator(mode="after")

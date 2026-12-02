@@ -23,7 +23,7 @@ from cryptography.fernet import Fernet, InvalidToken
 
 from console.backend.runs.agent_findings import build_assessment
 from console.backend.runs.aitl_review import review_assessment
-from console.backend.runs.coverage_config import budget_fields, goal_fields
+from console.backend.runs.coverage_config import budget_fields, goal_fields, verification_fields
 from console.backend.runs.local_gateway import (
     GatewayControllerClient,
     independent_gateway_evidence,
@@ -439,6 +439,10 @@ class LocalOrchestrator:
         # Objectives with their required Coverage, and the operator's token budget, reach the Agent (see coverage_config).
         config["goal"].update(goal_fields(request, target, _container_target))
         config.update(budget_fields(request))
+        config.update(verification_fields(request))
+        # The approved RoE bound to this Run: the Agent reads its Impact-aware policy from this snapshot.
+        if request.get("roe_policy_snapshot"):
+            config["roe_policy_snapshot"] = request["roe_policy_snapshot"]
         if planner["mode"] == "llm" and operator["forbidden"]:
             config["goal"]["constraints"] = [{"kind": "deny", "text": item} for item in operator["forbidden"]]
         # The same operator policy feeds the action boundary, AITL, and local ROE-RS.
