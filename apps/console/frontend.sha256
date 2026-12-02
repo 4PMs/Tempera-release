@@ -1330,7 +1330,7 @@ eb982a4433954d2e757d7d1f737ba98f8eb2d185dd5173697be541080e4403df  ./extensions/r
 70f95b8a7f712d3ac6ee293149c275b75c2bbb7f9bce664a7c1f4a176511fd47  ./extensions/token-usage-trend.js
 4aa57d969d1d3e7d894c9604b4a9646872c331d3e89f8c132c97a3edb0edd9f8  ./favicon.png
 e836088347c261e292c96e2f1982d8e5ac970a3fddc0242486cd1452bb0c16fd  ./fossflow-renderer.js
-5aeb583a17fc288dd66682d24a406de788d99f70c25fdf099fd0c5cf9cdbcf05  ./index.html
+320601373721b644d0390b09d7bff09e6242c82a8910925ec92a943934133b23  ./index.html
 11838709f91717ff7e8200f96874fa6705f501a95ed47ba8597f4f532cfd735c  ./logo-for-dark.png
 64fc9a401af090c44dd5d692f3d51c0b2375dee89504d2c2dd8799a9e6693418  ./logo-header-dark.png
 8aff6f0a23600e40a7781c65e2a97838920453ed760ebc5f01b6c6bcbd5d2347  ./logo-header.png
@@ -1379,3 +1379,4 @@ ed57cfc86a72ebdd4b59f3bd9936c0dc6b7d99abf75a0ed40c7ed2e552d592bf  ./extensions/r
 d170c67c5fdfa199ce1ea4efa38cbe7571d98d0cdece04e4af0720cfd14a63e0  ./extensions/roe-rs-masking-mode.js
 378d1142e1321f7b034f5c5cc4ec8be24299ef0c3905287db9ca507bdde38dea  ./extensions/run-pause-labels.js
 70ce1a1706473d25aeb7023278d766bf7128e0ddc3a94c4137d03bccdb7d8678  ./extensions/run-live-summary.js
+d6d8515954ee382b291869b11a93480364292b805cc0479d6d97bcf65acebf9f  ./extensions/roe-impact-policy.js
