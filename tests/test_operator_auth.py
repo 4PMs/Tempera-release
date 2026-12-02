@@ -73,6 +73,11 @@ class OperatorAuth(unittest.TestCase):
         response = self.client.post(f"/api/runs/{'ab' * 16}/pause", headers=basic("operator", PASSWORD))
         self.assertNotEqual(response.status_code, 401)   # 404: there is no such Run, which is the control answering
 
+    def test_asking_without_credentials_does_not_use_up_the_attempts(self):
+        for _ in range(30):                        # a browser's first request, and every page's resources before it signs in
+            self.assertEqual(self.client.get("/api/auth/me").status_code, 401)
+        self.assertEqual(self.client.get("/api/auth/me", headers=basic("operator", PASSWORD)).status_code, 200)
+
     def test_repeated_failures_are_slowed_down_even_for_the_right_password(self):
         for _ in range(10):
             self.assertEqual(self.client.get("/api/auth/me", headers=basic("operator", "no")).status_code, 401)

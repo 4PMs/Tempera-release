@@ -199,7 +199,10 @@ async def operator_auth(request: Request, call_next):
         return JSONResponse({"detail": "인증 실패가 너무 많습니다. 잠시 후 다시 시도하세요."}, 429, headers={"Retry-After": "60"})
     if _operator_ok(request):
         return await call_next(request)
-    _AUTH_FAILURES[client] = [*recent, time.time()]
+    # Only credentials that were presented and were wrong count: a browser's first request carries none, and must not use up
+    # the operator's attempts.
+    if request.headers.get("authorization"):
+        _AUTH_FAILURES[client] = [*recent, time.time()]
     return JSONResponse({"detail": "운영자 인증이 필요합니다."}, 401,
                         headers={"WWW-Authenticate": 'Basic realm="Tempera Console", charset="UTF-8"'})
 
