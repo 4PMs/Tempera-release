@@ -199,8 +199,12 @@ class ApprovalGate:
         except (OSError, ValueError, AttributeError):
             return self.default_aitl
 
-    def resolve(self, store, task_id: int, intent_id: int, owner: str, action, intercept_action: str, pending_id, mandatory: bool):
-        """Return (allow|deny|ask, pending_id) after AI and person have had their say."""
+    def resolve(self, store, task_id: int, intent_id: int, owner: str, action, intercept_action: str, pending_id, mandatory: bool,
+                *, human_only: bool = False):
+        """Return (allow|deny|ask, pending_id) after AI and person have had their say.
+
+        `human_only` (an Impact-aware RoE `require_approval`): the judge is asked once and its answer is written beside the
+        request as a recommendation; it never decides. Only a person's decision, a timeout or a stop ends the wait."""
         from tempera.agent.intercept import decide_pending, review_action
 
         # An action already allowed by the scope, restraint and intercept rules
@@ -213,9 +217,9 @@ class ApprovalGate:
             if not judged and self.aitl_enabled():
                 judged = True
                 verdict = self.judge.judge(action)
-                self._audit(action, verdict)
-                self._note(store, pending_id, verdict)
-                if verdict.action in ("allow", "deny"):
+                self._audit(action, verdict, recommendation=human_only)
+                self._note(store, pending_id, verdict, recommendation=human_only)
+                if verdict.action in ("allow", "deny") and not human_only:
                     try:
                         decide_pending(self.db_dir, pending_id, approved=verdict.action == "allow",
                                        decided_by="aitl", reason=verdict.reason)
@@ -223,18 +227,21 @@ class ApprovalGate:
                         pass  # a person decided first
             state = self._state(store, pending_id)
             if state in ("approved", "denied"):
-                return review_action(store, task_id, intent_id, action, require_approval=mandatory)[0], pending_id
+                return review_action(store, task_id, intent_id, action, require_approval=mandatory, human_only=human_only)[0], pending_id
             if not store.worker_still_active(task_id, intent_id, owner):
                 break
             time.sleep(self.poll_seconds)
+        else:
+            self._time_out(store, pending_id)  # the wait ran out: the request is closed and the action is never run
         return "ask", pending_id
 
-    def _audit(self, action, verdict: Verdict) -> None:
+    def _audit(self, action, verdict: Verdict, *, recommendation: bool = False) -> None:
         """One line per judged action, so the Run can say how many actions the ROE check covered and what it decided."""
         try:
             with (self.control_dir / "approval-audit.jsonl").open("a", encoding="utf-8") as stream:
                 stream.write(json.dumps({"time": time.time(), "method": action.method, "url": action.url,
-                                         "verdict": verdict.action, "reason": verdict.reason}, ensure_ascii=False) + "\n")
+                                         "verdict": "recommend_" + verdict.action if recommendation else verdict.action,
+                                         "reason": verdict.reason}, ensure_ascii=False) + "\n")
         except OSError:
             pass
 
@@ -245,7 +252,14 @@ class ApprovalGate:
         return row["state"] if row else None
 
     @staticmethod
-    def _note(store, pending_id, verdict: Verdict) -> None:
+    def _note(store, pending_id, verdict: Verdict, *, recommendation: bool = False) -> None:
         """Keep the judge's reasoning beside the pending row so the person sees why it was sent to them."""
+        reason = f"AI recommendation (not a decision): {verdict.reason}" if recommendation else verdict.reason
         with store._connect() as db:
-            db.execute("UPDATE intercept_pending SET reason=? WHERE id=? AND state='pending'", (verdict.reason, pending_id))
+            db.execute("UPDATE intercept_pending SET reason=? WHERE id=? AND state='pending'", (reason, pending_id))
+
+    @staticmethod
+    def _time_out(store, pending_id) -> None:
+        with store._connect() as db:
+            db.execute("UPDATE intercept_pending SET state='timed_out',decided_at=CURRENT_TIMESTAMP,decided_by='system' "
+                       "WHERE id=? AND state='pending'", (pending_id,))

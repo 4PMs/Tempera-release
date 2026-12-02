@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import sqlite3
 from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
 
@@ -30,6 +31,19 @@ def _schema(db):
     for name in ("action_summary", "reason", "decided_by"):
         if name not in columns:
             db.execute(f"ALTER TABLE intercept_pending ADD COLUMN {name} TEXT")
+    if "human_only" not in columns:
+        db.execute("ALTER TABLE intercept_pending ADD COLUMN human_only INTEGER NOT NULL DEFAULT 0")
+    # An Impact-aware RoE `require_approval` is a person's decision. The rule lives in the database, so no caller (the AI judge,
+    # another worker, a script) can approve or reject such a row by any path other than a person's decision.
+    db.execute("""CREATE TRIGGER IF NOT EXISTS intercept_human_only_decide BEFORE UPDATE OF state, decided_by ON intercept_pending
+        WHEN OLD.human_only=1 AND NEW.state IN ('approved','denied') AND COALESCE(NEW.decided_by,'')<>'human'
+        BEGIN SELECT RAISE(ABORT,'this approval is for a person to decide'); END""")
+    db.execute("""CREATE TRIGGER IF NOT EXISTS intercept_human_only_insert BEFORE INSERT ON intercept_pending
+        WHEN NEW.human_only=1 AND NEW.state IN ('approved','denied') AND COALESCE(NEW.decided_by,'')<>'human'
+        BEGIN SELECT RAISE(ABORT,'this approval is for a person to decide'); END""")
+    db.execute("""CREATE TRIGGER IF NOT EXISTS intercept_human_only_keep BEFORE UPDATE OF human_only ON intercept_pending
+        WHEN OLD.human_only=1 AND NEW.human_only=0
+        BEGIN SELECT RAISE(ABORT,'the person-only requirement cannot be removed'); END""")
 
 
 def _summary(action) -> str:
@@ -74,8 +88,11 @@ def list_rules(run_dir: Path) -> list[dict]:
 
 
 def review_action(store: TaskStore, task_id: int, intent_id: int, action, *,
-                  require_approval: bool = False) -> tuple[str, int | None]:
-    """Return allow, deny or ask; approved pending rows authorize only one exact action."""
+                  require_approval: bool = False, human_only: bool = False) -> tuple[str, int | None]:
+    """Return allow, deny or ask; approved pending rows authorize only one exact action.
+
+    `human_only` marks an approval that only a person may give (an Impact-aware RoE `require_approval`)."""
+    require_approval = require_approval or human_only
     target = f"{action.method} {action.url}"
     digest = action.fingerprint()
     with store._connect() as db:
@@ -84,11 +101,11 @@ def review_action(store: TaskStore, task_id: int, intent_id: int, action, *,
                          "AND action_digest=?", (task_id, intent_id, digest)).fetchone()
         if row is not None:
             if row["state"] == "approved":
+                if human_only and row["decided_by"] != "human":
+                    return "deny", row["id"]  # a row somebody else approved is not a person's approval
                 return "allow", row["id"]
-            if row["state"] == "denied":
-                return "deny", row["id"]
-            if row["state"] == "consumed":
-                return "deny", row["id"]
+            if row["state"] in ("denied", "consumed", "timed_out"):
+                return "deny", row["id"]  # a timed-out request is not asked again, and is never run
             if row["state"] == "pending":
                 return "ask", row["id"]
         for rule in db.execute("SELECT * FROM intercept_rules WHERE enabled=1 "
@@ -106,15 +123,15 @@ def review_action(store: TaskStore, task_id: int, intent_id: int, action, *,
             if rule["action"] != "ask":
                 return rule["action"], None
             pending_id = db.execute(
-                "INSERT INTO intercept_pending(task_id,intent_id,action_digest,action_summary,state) "
-                "VALUES(?,?,?,?,'pending')", (task_id, intent_id, digest,
-                                               _summary(action))).lastrowid
+                "INSERT INTO intercept_pending(task_id,intent_id,action_digest,action_summary,state,human_only) "
+                "VALUES(?,?,?,?,'pending',?)", (task_id, intent_id, digest,
+                                                _summary(action), int(human_only))).lastrowid
             return "ask", pending_id
         if require_approval:
             pending_id = db.execute(
-                "INSERT INTO intercept_pending(task_id,intent_id,action_digest,action_summary,state) "
-                "VALUES(?,?,?,?,'pending')", (task_id, intent_id, digest,
-                                               _summary(action))).lastrowid
+                "INSERT INTO intercept_pending(task_id,intent_id,action_digest,action_summary,state,human_only) "
+                "VALUES(?,?,?,?,'pending',?)", (task_id, intent_id, digest,
+                                                _summary(action), int(human_only))).lastrowid
             return "ask", pending_id
     return "allow", None
 
@@ -150,9 +167,13 @@ def decide_pending(run_dir: Path, pending_id: int, *, approved: bool, decided_by
     with store._connect() as db:
         _schema(db)
         state = "approved" if approved else "denied"
-        if not db.execute("UPDATE intercept_pending SET state=?,decided_at=CURRENT_TIMESTAMP,decided_by=?,"
-                          "reason=COALESCE(?,reason) WHERE id=? AND state='pending'",
-                          (state, decided_by, reason, pending_id)).rowcount:
+        try:
+            changed = db.execute("UPDATE intercept_pending SET state=?,decided_at=CURRENT_TIMESTAMP,decided_by=?,"
+                                 "reason=COALESCE(?,reason) WHERE id=? AND state='pending'",
+                                 (state, decided_by, reason, pending_id)).rowcount
+        except sqlite3.IntegrityError as exc:  # the human-only trigger
+            raise ValueError("this approval is for a person to decide") from exc
+        if not changed:
             raise ValueError("intercept pending action is unavailable")
         return dict(db.execute("SELECT * FROM intercept_pending WHERE id=?",
                                (pending_id,)).fetchone())

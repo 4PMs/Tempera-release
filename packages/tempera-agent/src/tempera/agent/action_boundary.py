@@ -260,6 +260,8 @@ class ActionBoundary:
 
         from tempera.agent.intercept import review_action
 
+        # An Impact-aware RoE `require_approval` is for a person alone; the AI judge may only comment on it.
+        human_only = decision.outcome == DecisionOutcome.REQUIRE_APPROVAL and decision.policy_ref == 'impact_aware_roe'
         mandatory_approval = (decision.outcome == DecisionOutcome.REQUIRE_APPROVAL
                               or action.method == 'POST' or action.may_modify_state
                               or action.risk == 'high')
@@ -271,10 +273,11 @@ class ActionBoundary:
             intercept_action, pending_id = "allow", None
         else:
             intercept_action, pending_id = review_action(
-                self.store, task_id, intent_id, action, require_approval=mandatory_approval)
+                self.store, task_id, intent_id, action, require_approval=mandatory_approval, human_only=human_only)
         if self.approval_gate is not None:
             intercept_action, pending_id = self.approval_gate.resolve(
-                self.store, task_id, intent_id, owner, action, intercept_action, pending_id, mandatory_approval)
+                self.store, task_id, intent_id, owner, action, intercept_action, pending_id, mandatory_approval,
+                human_only=human_only)
         if intercept_action == "ask":
             return ActionOutcome("approval_required", "ask", pending_id=pending_id,
                                  impact_categories=impact.categories if impact else (),

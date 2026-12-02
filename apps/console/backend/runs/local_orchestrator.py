@@ -784,7 +784,7 @@ class LocalOrchestrator:
                 if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='intercept_pending'").fetchone():
                     return []
                 columns = {row[1] for row in db.execute("PRAGMA table_info(intercept_pending)")}
-                extra = ", ".join(name if name in columns else f"NULL AS {name}" for name in ("reason", "decided_by"))
+                extra = ", ".join(name if name in columns else f"NULL AS {name}" for name in ("reason", "decided_by", "human_only"))
                 return [dict(row) for row in db.execute(
                     f"SELECT id, intent_id, state, action_summary, created_at, decided_at, {extra} FROM intercept_pending ORDER BY id")]
         except (OSError, sqlite3.Error):
@@ -804,6 +804,9 @@ class LocalOrchestrator:
             # "ask operator_policy=yes: ..." -> the question that sent it here is the reason code.
             words = reason.split(" ", 2)
             code = words[1].split("=")[0] if len(words) > 1 and "=" in words[1] else None
+            human_only = bool(row.get("human_only"))
+            if human_only:
+                code = "impact_require_approval"
             if approval_id not in requested:
                 events.append({
                     "event": "approval_requested", "agent_group": "penetration-testing", "role": "worker",
@@ -814,13 +817,14 @@ class LocalOrchestrator:
                                "detail": reason.split(": ", 1)[-1] if reason else None,
                                "purpose": (intents.get(row["intent_id"]) or {}).get("purpose")},
                     **({"reason_code": code} if code else {}),
+                    **({"approver": "human_only"} if human_only else {}),
                     "matched_clause_ids": [],
                 })
-            if row["state"] in ("approved", "denied", "expired") and approval_id not in decided:
+            if row["state"] in ("approved", "denied", "expired", "timed_out") and approval_id not in decided:
                 events.append({
                     "event": "approval_decided", "agent_group": "penetration-testing", "role": "worker",
                     "approval_id": approval_id,
-                    "status": {"approved": "approved", "expired": "expired"}.get(row["state"], "rejected"),
+                    "status": {"approved": "approved", "expired": "expired", "timed_out": "expired"}.get(row["state"], "rejected"),
                     "decided_by": row.get("decided_by") or "human", "reason": reason or None,
                     "timestamp": _now(), "kind": "agent", "session_id": "penetration-testing",
                 })
