@@ -82,6 +82,7 @@ from tempera.db.tasks import TaskStore
 from tempera.evidence.finding_recorder import FindingRecorder
 from tempera.evidence.store import EvidenceStore
 from tempera.report.report import publish
+from tempera.orchestration.violation_monitor import GatewayViolationMonitor
 from tempera.roe_rs.response_filter import RoeRsResponseFilter, build_response_filter
 from tempera.runtime.config import resolve_impact_policy, resolve_verification_mode
 from tempera.tools.diagnostic_artifact import (
@@ -675,6 +676,17 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
 
     failure = None
     failure_code = None
+    violation_monitor = None
+    gateway_config = config.get("gateway")
+    if isinstance(gateway_config, dict) and gateway_config.get("enabled") is True:
+        violation_events_file = gateway_config.get("violation_events_file")
+        if violation_events_file is not None:
+            if not isinstance(violation_events_file, str) or not violation_events_file.strip():
+                raise ValueError("gateway.violation_events_file must be a nonempty path")
+            violation_events_path = Path(violation_events_file)
+            if not violation_events_path.is_absolute():
+                violation_events_path = config_path.resolve().parent / violation_events_path
+            violation_monitor = GatewayViolationMonitor(violation_events_path, run_id=run_dir.name)
     coordinator = TaskCoordinator(
         store, structured_planner, timed_work, planner_coalesce_seconds=coalesce,
         planner_heartbeat_seconds=heartbeat,
@@ -688,6 +700,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         schedule_weights=schedule_weights,
         stall_rounds=stall_rounds,
         closing_round=any(o.get('coverage') for o in (objectives or ()) if isinstance(o, dict)),
+        violation_monitor=violation_monitor,
     )
     try:
         status = coordinator.run(
@@ -750,6 +763,8 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             and any(item.get("outcome") in {"policy_blocked", "policy_restricted"}
                     for item in worker_observations)):
         termination_reason = "policy_blocked"
+    if coordinator.stop_reason == "gateway_actual_violation":
+        termination_reason = "gateway_actual_violation"
     result = {
         "engine": "tempera.agent",
         "task_id": task_id,
@@ -771,6 +786,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         "objectives": state.get("objectives", []),
         "scheduling": state.get("scheduling", []),
         "orchestration_decisions": state.get("orchestration_decisions", []),
+        "actual_policy_violation": coordinator.actual_policy_violation,
         "resource_leases": state.get("resource_leases", []),
         "progress": {"stall_rounds": stall_rounds, "events": coordinator.progress.events,
                      "ever_progressed": coordinator.progress.ever_progressed},

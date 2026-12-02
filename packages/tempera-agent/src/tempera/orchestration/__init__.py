@@ -11,6 +11,7 @@ from .coordinator import (
     WorkerResult,
 )
 from .decision_engine import DecisionEngine, RouteDecision
+from .violation_monitor import GatewayViolation, GatewayViolationMonitor
 
 __all__ = [
     "FindingRequest",
@@ -23,4 +24,6 @@ __all__ = [
     "WorkerResult",
     "DecisionEngine",
     "RouteDecision",
+    "GatewayViolation",
+    "GatewayViolationMonitor",
 ]

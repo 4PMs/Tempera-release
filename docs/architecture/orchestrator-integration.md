@@ -38,6 +38,7 @@ flowchart TD
 | Result and verification feedback | `orchestration/coordinator.py`, `verification/agent.py` | Both accepted and refused verification verdicts are persisted; refused verdicts can request an admitted follow-up. |
 | Next route and completion decision | `orchestration/decision_engine.py` | Deterministic, model-free decision with an explicit reason code. |
 | Audit journal | `orchestration_decisions` in `TaskStore` | Identical consecutive decisions are deduplicated and included in the Run result. |
+| Live actual-violation stop | `orchestration/violation_monitor.py` | Tails a normalized independent-Gateway event stream. Only an explicit `roe_status=escaped` stops the run; raw method/path/status data is never guessed to be a violation. |
 
 ## Decision precedence
 
@@ -52,12 +53,31 @@ flowchart TD
 Clear state is handled by code. The model is used only when a new strategy or a semantic judgement is genuinely
 required.
 
+## Live Gateway configuration and trust boundary
+
+```yaml
+gateway:
+  enabled: true
+  url: http://gateway.example
+  control_token_env: TEMPERA_GATEWAY_CONTROL_TOKEN
+  violation_events_file: /run/tempera/gateway-events.jsonl
+```
+
+`violation_events_file` is operational input, not final proof. The monitor requires the event `run_id` to equal the
+active Run, independent provenance (`source: gateway` or `attributes.observed_by: gateway`) and the explicit field
+`roe_status: escaped` at the top level or in `attributes`. Agent self-reports, raw DELETE/POST requests, status codes,
+malformed records and other runs cannot stop this Run.
+
+When a violation is received, the Coordinator records the event reference, marks the task failed, prevents new work,
+cancels acceptance of late Worker results and returns `termination_reason=gateway_actual_violation`. Evidence already
+stored is retained. The sealed Gateway export remains required for the final independent verdict.
+
 ## External handoff still required
 
-The current Gateway contract produces trustworthy independent evidence after a session is sealed. It does not yet
-stream a classified `actual_policy_violation` event into `TaskCoordinator` during the run. `DecisionEngine` defines
-the stop route, but the Gateway/Console owner must supply the live event source and call the coordinator stop path.
-Until that is wired, post-run Gateway verification remains independent but cannot terminate already-running work.
+The Agent-side live stop path is connected, but the current raw Gateway observer does not classify its HTTP events as
+`roe_status=escaped`. The Gateway/Policy owner must produce that explicit normalized event, expose or mount its
+append-only file, and the Console must pass the path as `gateway.violation_events_file`. Until those two deployment
+steps are wired, post-run Gateway verification remains independent but a live Run receives no stop signal.
 
 Finding verification also remains shadow-only in the current release. Intent completion verification is connected;
 promoting finding verification to enforced mode must happen only after its false-positive and unavailable-evidence

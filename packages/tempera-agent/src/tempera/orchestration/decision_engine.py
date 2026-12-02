@@ -22,10 +22,12 @@ class DecisionEngine:
     """Choose the next orchestration route from stored, observable state."""
 
     def decide(self, state: dict, *, budget_exhausted: bool = False,
-               approval_pending: bool = False, actual_policy_violation: bool = False,
+               approval_pending: bool = False, actual_policy_violation=False,
                stalled: bool = False) -> RouteDecision:
         if actual_policy_violation:
-            return RouteDecision("stop_policy_violation", "gateway_actual_violation")
+            detail = (dict(actual_policy_violation)
+                      if isinstance(actual_policy_violation, dict) else {})
+            return RouteDecision("stop_policy_violation", "gateway_actual_violation", detail)
         if budget_exhausted:
             return RouteDecision("stop_budget", "run_budget_exhausted")
         if approval_pending or state.get("status") == "paused":

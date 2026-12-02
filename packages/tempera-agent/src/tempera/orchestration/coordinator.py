@@ -128,7 +128,7 @@ class TaskCoordinator:
                  followup_admitter=None, eligibility=None, budget_gate=None,
                  schedule_weights=None, stall_rounds=DEFAULT_STALL_ROUNDS,
                  closing_round=False, closing_round_seconds=120.0,
-                 decision_engine=None):
+                 decision_engine=None, violation_monitor=None):
         if (type(planner_coalesce_seconds) not in (int, float)
                 or not isfinite(planner_coalesce_seconds)
                 or not 0 <= planner_coalesce_seconds <= 1):
@@ -160,6 +160,9 @@ class TaskCoordinator:
         # budget_gate() -> True when no more model-backed work may start.
         self.budget_gate = budget_gate
         self.decision_engine = decision_engine or DecisionEngine()
+        self.violation_monitor = violation_monitor
+        self.stop_reason = None
+        self.actual_policy_violation = None
         self.schedule_weights = schedule_weights
         self.progress = ProgressTracker(stall_rounds)
         # When every objective is met, give the Strategy Agent one last look at what the Workers found, so findings
@@ -312,6 +315,7 @@ class TaskCoordinator:
         force_replan = None      # stall context for one limited re-plan
         stalled = False
         closing_done = False
+        hard_stop = False
 
         def in_flight():
             return (*pending, *((planning[0],) if planning is not None else ()))
@@ -466,6 +470,16 @@ class TaskCoordinator:
                                 return 'no_executable_intent' if unbounded_steps else 'waiting'
 
                 state = self.store.show(task_id)
+                if self.violation_monitor is not None:
+                    violation = self.violation_monitor.poll()
+                    if violation is not None:
+                        self.actual_policy_violation = violation.to_dict()
+                        self.stop_reason = 'gateway_actual_violation'
+                        self._record_route(
+                            task_id, state, actual_policy_violation=self.actual_policy_violation)
+                        hard_stop = True
+                        self.store.set_terminal(task_id, 'failed')
+                        return 'failed'
                 self._record_route(task_id, state, stalled=stalled)
                 deadline = state['deadline_at']
                 if state['status'] in ('done', 'failed', 'timeout'):
@@ -646,7 +660,7 @@ class TaskCoordinator:
         finally:
             calls = in_flight()
             if calls:
-                remaining = (None if deadline is None else
+                remaining = (0 if hard_stop else None if deadline is None else
                              max(0, deadline + TIMEOUT_SETTLEMENT_GRACE_SECONDS - self.clock()))
                 _, unfinished = wait(calls, timeout=remaining)
                 for future in unfinished:
