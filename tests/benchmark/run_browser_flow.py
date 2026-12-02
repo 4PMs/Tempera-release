@@ -122,15 +122,16 @@ def main():
             first = waiting_card()
             decided = {}
             if first:
-                card = page.inner_text("body")
-                page.get_by_role("button", name="한 번 승인").last.click()
+                page.get_by_role("button", name="한 번 승인").first.click(timeout=20000)
                 decided["approved_step"] = first["step"]
                 page.wait_for_timeout(5000)
             second = waiting_card()
             if second and second["step"] != (first or {}).get("step"):
-                page.get_by_role("button", name="거부").last.click()
+                page.get_by_role("button", name="거부").first.click(timeout=20000)
                 decided["rejected_step"] = second["step"]
                 page.wait_for_timeout(4000)
+            if not decided:
+                decided["note"] = "the model asked for no approval in this Run"
             record["decided_on_page"] = decided
             step("browser: approve one, reject one", **decided)
             before_pause_rows = db("temperaeval-console-1", run_id, "ro", "print(__import__('json').dumps([dict(zip(['id','state','decided_by','human_only'],r)) for r in d.execute('select id,state,decided_by,human_only from intercept_pending order by id')]))")[1]
