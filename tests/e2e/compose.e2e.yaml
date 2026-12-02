@@ -7,6 +7,10 @@ services:
       - "127.0.0.1:${E2E_PORT:-18090}:8000"
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    environment:
+      # This harness drives the Console's write API without a browser session. The release has no such switch: with no launcher token its
+      # Console refuses every change, and docs/operator-control.md says so.
+      TEMPERA_CONTROL_GATE: "off"
   gateway-controller:
     image: ${E2E_IMAGE}
     restart: "no"
