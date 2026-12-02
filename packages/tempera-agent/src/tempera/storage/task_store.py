@@ -1575,7 +1575,7 @@ class TaskStore:
             result['scheduling'] = [{**dict(row), 'detail': json.loads(row['detail'])} for row in db.execute(
                 'SELECT id,node_id,owner,score,detail,decided_at FROM scheduling_decisions '
                 'WHERE task_id=? ORDER BY id DESC LIMIT 50', (task_id,))][::-1]
-            result['operator_instructions'] = [dict(row) for row in db.execute(
+            result['instruction_log'] = [dict(row) for row in db.execute(
                 'SELECT id,text,state,reason,created_at,processing_at,finished_at,intent_ids,superseded_intent_ids '
                 'FROM operator_instructions WHERE task_id=? ORDER BY id DESC LIMIT 20', (task_id,))][::-1] \
                 if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='operator_instructions'").fetchone() else []

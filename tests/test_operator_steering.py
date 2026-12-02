@@ -39,11 +39,11 @@ class Steering(unittest.TestCase):
         self.assertEqual([c["text"] for c in claimed], ["focus on the admin area"])
         self.assertEqual([s["intent_id"] for s in set_aside], ["b"])
         self.assertEqual(self.states(), {"a": "running", "b": "stopped"})   # running work is never touched
-        row = self.store.show(self.task)["operator_instructions"][0]
+        row = self.store.show(self.task)["instruction_log"][0]
         self.assertEqual((row["id"], row["state"]), (steer, "processing"))
         self.assertEqual(self.store.claim_instructions(self.task), ([], []))   # handed over once
         self.store.finish_instructions([steer], "applied", None, ["admin"])
-        row = self.store.show(self.task)["operator_instructions"][0]
+        row = self.store.show(self.task)["instruction_log"][0]
         self.assertEqual((row["state"], json.loads(row["intent_ids"])), ("applied", ["admin"]))
         self.assertTrue(first)
 
@@ -59,7 +59,7 @@ class Steering(unittest.TestCase):
         steer = self.store.add_instruction(self.task, "x")
         self.store.claim_instructions(self.task)
         self.store.requeue_instructions([steer])
-        self.assertEqual(self.store.show(self.task)["operator_instructions"][0]["state"], "queued")
+        self.assertEqual(self.store.show(self.task)["instruction_log"][0]["state"], "queued")
 
     def test_only_the_operator_steers_and_a_finished_task_does_not_take_it(self):
         with self.assertRaises(ValueError):
@@ -68,9 +68,16 @@ class Steering(unittest.TestCase):
             self.store.add_instruction(self.task, "   ")
         self.store.set_terminal(self.task, "done")
         self.store.add_instruction(self.task, "late")
-        row = self.store.show(self.task)["operator_instructions"][0]
+        row = self.store.show(self.task)["instruction_log"][0]
         self.assertEqual((row["state"], row["reason"]), ("rejected", "run_not_active"))
         self.assertEqual(self.store.queued_instruction_count(self.task), 0)
+
+    def test_the_log_is_not_mistaken_for_a_new_instruction_in_later_plans(self):
+        self.store.add_instruction(self.task, "focus on the admin area")
+        self.store.claim_instructions(self.task)
+        state = self.store.show(self.task)
+        self.assertNotIn("operator_instructions", state)   # only a freshly claimed instruction steers a plan
+        self.assertEqual([i["text"] for i in state["instruction_log"]], ["focus on the admin area"])
 
     def test_work_planned_for_an_instruction_is_scored_first(self):
         base = {"text": http("http://t.test/x"), "required_evidence": ["http_observation"]}
@@ -108,7 +115,7 @@ class InARun(unittest.TestCase):
 
     def instructions(self):
         store = TaskStore(next(Path(self.root).rglob("tasks.sqlite3")), readonly=True)
-        return store.show(1)["operator_instructions"], {i["intent_id"]: i for i in store.show(1)["intents"]}
+        return store.show(1)["instruction_log"], {i["intent_id"]: i for i in store.show(1)["intents"]}
 
     def test_an_instruction_given_mid_run_reaches_strategy_and_its_plan_is_applied_first(self):
         from tests.test_planner_intent_contracts import get

@@ -967,6 +967,10 @@ class AssessmentPlanner:
             **({"stall": state["stall"]} if state.get("stall") else {}),
             **({"operator_instructions": [{"id": i["id"], "instruction": i["text"]} for i in state["operator_instructions"]],
                 "set_aside_intents": state.get("set_aside_intents", [])} if state.get("operator_instructions") else {}),
+            # What the operator already steered with stays in view, so later plans do not drift back.
+            **({"standing_operator_guidance": [i["text"] for i in state["instruction_log"]
+                                               if i["state"] == "applied"][-5:]}
+               if any(i["state"] == "applied" for i in state.get("instruction_log", ())) else {}),
             "facts": facts,
             "findings": [{"id": f["id"], "summary": f["text"]}
                          for f in state["findings"] if f["state"] == "confirmed"],
