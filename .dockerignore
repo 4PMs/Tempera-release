@@ -9,6 +9,9 @@
 !packages/tempera-agent/**
 !packages/tempera-contracts/
 !packages/tempera-contracts/**
+!attacker/
+!attacker/tempera_recon/
+!attacker/tempera_recon/**
 !RELEASE
 **/__pycache__/
 **/*.pyc

@@ -9,6 +9,7 @@ COPY apps/gateway ./apps/gateway
 COPY apps/console ./apps/console
 COPY deployment/config ./deployment/config
 COPY packages/tempera-agent ./packages/tempera-agent
+COPY attacker/tempera_recon ./recon/tempera_recon
 COPY RELEASE apps/console/packaged-release.txt
 USER 10001
 CMD ["python","-m","uvicorn","console.backend.app:app","--host","0.0.0.0","--port","8000"]

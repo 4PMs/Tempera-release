@@ -224,8 +224,7 @@ async def invalid(request, exc):
 @app.get("/api/healthz")
 def health():
     release = packaged_release.read_text().strip() if packaged_release.is_file() else "workspace"
-    # What this installation can actually do. recon is optional: its code is not in the image or the Windows installer, it is
-    # supplied through the /input/agent mount (a development checkout has it; a customer install does not unless it is added).
+    # What this installation can actually do. recon is part of the image; a development checkout's /input/agent mount may supply its own.
     return {"status": "ok", "console_release": release, "execution_mode": execution_mode,
             "capabilities": {"recon": RECON_ENTRY.is_file()}}
 
@@ -311,7 +310,10 @@ def address(value, bare=False):
 
 
 RECON_DIR = STATE / "recon"
-RECON_ENTRY = INPUT / "agent" / "tempera_recon" / "__main__.py"
+# Recon ships inside the image (/opt/tempera/recon); a development checkout's mount at /input/agent, when it has one, wins.
+RECON_ROOT = next((root for root in (INPUT / "agent", Path("/opt/tempera/recon")) if (root / "tempera_recon" / "__main__.py").is_file()),
+                  Path("/opt/tempera/recon"))
+RECON_ENTRY = RECON_ROOT / "tempera_recon" / "__main__.py"
 _RECON_ENV_KEYS = {
     "ollama": ("OLLAMA_API_KEY",),
     "openai": ("OPENAI_API_KEY",),
@@ -397,7 +399,7 @@ def recon_status(job_id: str, **changes) -> None:
 def run_recon_job(job_id: str, target: str, provider: str, model: str) -> None:
     recon_status(job_id, status="running")
     env = os.environ.copy()
-    env["PYTHONPATH"] = str(INPUT / "agent") + os.pathsep + env.get("PYTHONPATH", "")
+    env["PYTHONPATH"] = str(RECON_ROOT) + os.pathsep + env.get("PYTHONPATH", "")
     args = [sys.executable, "-m", "tempera_recon", "agent-ip", target,
             "--database", str(RECON_DIR / f"{job_id}.sqlite"),
             "--provider", provider, "--model", model, "--max-scans", "3"]
