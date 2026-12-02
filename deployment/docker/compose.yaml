@@ -4,7 +4,7 @@ name: tempera-console
 # can still be set on its own and wins. The paths inside the containers never change.
 services:
   console:
-    image: &console_image tempera-console:20261129.13-model-catalog
+    image: &console_image tempera-console:20261202.1-steer
     restart: unless-stopped
     ports:
       - "127.0.0.1:${TEMPERA_PORT:-8080}:8000"
