@@ -110,44 +110,64 @@ def main():
             step("browser: steer", page_shows_applied=applied, api_states=[i["state"] for i in instructions["instructions"]])
             record["buttons_after_steer"] = page.locator("button").evaluate_all(
                 "els => els.map(e => ({text: (e.innerText||'').trim().slice(0,30), aria: e.getAttribute('aria-label'), title: e.title}))")
-            # Pause
-            clicked = None
-            for label in ("일시정지", "일시 정지", "Pause", "정지"):
-                candidate = page.get_by_role("button", name=label)
-                if candidate.count():
-                    candidate.first.click()
-                    clicked = label
-                    break
-            page.wait_for_timeout(8000)
-            api_state = call("GET", f"/api/runs/batch/{run_id}")[1]
-            step("browser: pause", clicked=clicked, api_state=api_state.get("status") if isinstance(api_state, dict) else api_state)
+            # The page's own controls: the round "중단 (Esc)" button in the composer pauses the Run; once paused it shows "재개"
+            # (resume) and a small "중단" button that, after a confirmation, ends the Run for good.
+            def api_state():
+                job = call("GET", f"/api/runs/batch/{run_id}")[1]
+                return job.get("status") if isinstance(job, dict) else job
+
+            def wait_state(wanted, seconds=60):
+                began = time.time()
+                while time.time() - began < seconds:
+                    if api_state() in wanted:
+                        return api_state()
+                    page.wait_for_timeout(1500)
+                return api_state()
+
+            before = [t["target"] for t in [{"target": r} for r in target.snapshot()["requests"]]]
+            page.locator('button[title="중단 (Esc)"]').click()
+            state = wait_state({"paused"})
+            page.wait_for_timeout(2500)
             page.screenshot(path=str(out / "3-paused.png"), full_page=True)
-            record["buttons_paused"] = page.locator("button").evaluate_all(
-                "els => els.map(e => ({text: (e.innerText||'').trim().slice(0,30), aria: e.getAttribute('aria-label'), title: e.title}))")
-            # Resume
-            resumed = None
-            for label in ("재개", "Resume", "다시 시작"):
-                candidate = page.get_by_role("button", name=label)
-                if candidate.count():
-                    candidate.first.click()
-                    resumed = label
+            shows_resume = page.get_by_role("button", name="재개").count() > 0
+            step("browser: pause", api_state=state, page_offers_resume=shows_resume)
+            # An instruction typed while paused: the page says "지시를 보내면 재개됩니다", so the Run goes on and takes it
+            box = page.locator("textarea").last
+            box.fill("While paused: also look at /app/debug/vars.")
+            box.press("Enter")
+            began = time.time()
+            states = []
+            while time.time() - began < 60:
+                states = [i["state"] for i in call("GET", f"/api/runs/{run_id}/instructions")[1]["instructions"]]
+                if len(states) == 2 and states[1] in ("applied", "rejected", "failed"):
                     break
-            page.wait_for_timeout(8000)
-            api_state = call("GET", f"/api/runs/batch/{run_id}")[1]
-            step("browser: resume", clicked=resumed, api_state=api_state.get("status") if isinstance(api_state, dict) else api_state)
-            page.screenshot(path=str(out / "4-resumed.png"), full_page=True)
-            # Stop
-            stopped = None
-            for locator in (page.get_by_role("button", name="중단"), page.get_by_role("button", name="Stop"),
-                            page.get_by_role("button", name="정지")):
-                if locator.count():
-                    locator.first.click()
-                    stopped = "named button"
-                    break
-            page.wait_for_timeout(6000)
-            api_state = call("GET", f"/api/runs/batch/{run_id}")[1]
-            step("browser: stop", clicked=stopped, api_state=api_state.get("status") if isinstance(api_state, dict) else api_state)
+                page.wait_for_timeout(2000)
+            page.screenshot(path=str(out / "4-resumed-by-instruction.png"), full_page=True)
+            step("browser: instruction while paused", api_state=api_state(), instruction_states=states,
+                 page_shows_second_applied=page.inner_text("body").count("반영되었습니다") >= 2)
+            # pause again and use the page's own 재개 button
+            page.locator('button[title="중단 (Esc)"]').click()
+            wait_state({"paused"})
+            page.wait_for_timeout(2500)
+            page.get_by_role("button", name="재개").first.click()
+            state = wait_state({"running"})
+            page.wait_for_timeout(2500)
+            page.screenshot(path=str(out / "4b-resumed.png"), full_page=True)
+            step("browser: resume button", api_state=state)
+            # end the Run: pause, then "Run 종료" and its confirmation
+            page.locator('button[title="중단 (Esc)"]').click()
+            wait_state({"paused"})
+            page.wait_for_timeout(2500)
+            page.get_by_role("button", name="Run 종료").first.click()
+            page.wait_for_timeout(1000)
+            page.screenshot(path=str(out / "5a-confirm.png"))
+            page.get_by_role("dialog").get_by_role("button", name="중단").click()
+            state = wait_state({"stopped"})
+            page.wait_for_timeout(2500)
             page.screenshot(path=str(out / "5-stopped.png"), full_page=True)
+            before_stop = len(target.snapshot()["requests"])
+            page.wait_for_timeout(8000)
+            step("browser: Run 종료", api_state=state, target_requests_after_stop=len(target.snapshot()["requests"]) - before_stop)
             # Result and report
             page.goto(f"{CONSOLE}/runs/{run_id}")
             page.wait_for_timeout(4000)

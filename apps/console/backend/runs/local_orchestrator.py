@@ -683,6 +683,11 @@ class LocalOrchestrator:
             instruction_id = steering.record(database, content, state="rejected", reason=refusal)
             return {"run_id": run_id, "instruction_id": instruction_id, "status": "rejected", "reason": refusal}
         instruction_id = steering.record(database, content, state="queued")
+        if state == "paused":
+            # The Run's own input box says "지시를 보내면 재개됩니다" (sending an instruction resumes it): the instruction is recorded first, then
+            # the Run continues, and its first planning step takes the instruction.
+            self.resume(run_id)
+            state = "resumed"
         return {"run_id": run_id, "instruction_id": instruction_id, "status": "queued", "run_state": state}
 
     def instructions(self, run_id: str) -> list[dict]:
