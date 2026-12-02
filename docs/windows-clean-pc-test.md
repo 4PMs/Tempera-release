@@ -4,17 +4,17 @@
 
 ## 0. 전달할 것과 알아 둘 것
 
-**전달할 파일은 EXE 하나입니다.** 다른 파일, 명령, 레지스트리 로그인, 계정은 필요 없습니다. EXE 안에 Tempera 이미지(`tempera-console:20261202.3-rc1`)와 `start`/`stop`/`diagnose` 스크립트, `compose.yaml`이 들어 있고, 설치 때 `docker image load`와 `compose up --pull never`로 풀어 실행합니다. 이미지를 외부 레지스트리(GHCR, Docker Hub)에서 받지 않습니다.
+**전달할 파일은 EXE 하나입니다.** 다른 파일, 명령, 레지스트리 로그인, 계정은 필요 없습니다. EXE 안에 Tempera 이미지(`tempera-console:20261202.4-rc2`)와 `start`/`stop`/`diagnose` 스크립트, `compose.yaml`이 들어 있고, 설치 때 `docker image load`와 `compose up --pull never`로 풀어 실행합니다. 이미지를 외부 레지스트리(GHCR, Docker Hub)에서 받지 않습니다.
 
 | 항목 | 값 |
 |---|---|
-| 파일 | `TemperaSetup-20261202.3-rc1.exe` (113,324,544바이트) |
+| 파일 | `TemperaSetup-20261202.4-rc2.exe` (113,324,544바이트) |
 | SHA-256 | `3179C898269D9BA44D409E3382F336B0BB4A4813EEF2F603B39A1FDC04861144` (파일과 **따로** 전달하세요) |
 | 이미지 id (내장) | `sha256:cce8c9cee833a62ec9b144c256080d692bc4396b3539223366344128e6ef6511` |
 | Registry digest | 없음. 레지스트리에 올린 적이 없습니다 |
 
 ```powershell
-Get-FileHash .\TemperaSetup-20261202.3-rc1.exe -Algorithm SHA256   # 위 값과 같아야 합니다
+Get-FileHash .\TemperaSetup-20261202.4-rc2.exe -Algorithm SHA256   # 위 값과 같아야 합니다
 ```
 
 필요한 것:
@@ -26,7 +26,7 @@ Get-FileHash .\TemperaSetup-20261202.3-rc1.exe -Algorithm SHA256   # 위 값과 
 
 **변경 권한:** 로그인은 없습니다. 승인, 지시, 일시정지, 종료, RoE 저장 같은 **변경은 설치 프로그램이나 `start.bat`가 열어 준 브라우저에서만** 됩니다. 주소를 직접 입력해 연 창은 화면은 보이지만 변경이 "운영자 제어 권한이 없습니다"로 거부되는 것이 정상입니다. 다시 열려면 `start.bat`를 실행하세요(Console이 다시 만들어집니다).
 
-개발 PC에서 이미 확인한 것과 하지 못한 것은 `docs/release-20261202.3.md`. 아래 표는 **깨끗한 PC에서 수행하세요.**
+개발 PC에서 이미 확인한 것과 하지 못한 것은 `docs/release-20261202.4.md`. 아래 표는 **깨끗한 PC에서 수행하세요.**
 
 ## A. Docker가 없는 PC
 
@@ -45,7 +45,7 @@ Get-FileHash .\TemperaSetup-20261202.3-rc1.exe -Algorithm SHA256   # 위 값과 
 | 단계 | 기대 결과 | 결과 |
 |---|---|---|
 | 1. EXE 실행 | 브라우저가 열림. 8080 포트 사용 중이면 오류 메시지 | |
-| 2. `http://127.0.0.1:8080/api/healthz` | `console_release: 20261202.3-rc1`, `capabilities.recon: true` | |
+| 2. `http://127.0.0.1:8080/api/healthz` | `console_release: 20261202.4-rc2`, `capabilities.recon: true` | |
 | 3. 주소 창에 `http://127.0.0.1:8080/start`를 직접 입력해 연 새 창에서 환경 등록 | "운영자 제어 권한이 없습니다"로 거부(정상). `start.bat`로 열린 창에서는 등록됨 | |
 
 ## C. 기능 확인 (모델 키와 점검 권한이 있는 대상 필요)
@@ -75,4 +75,4 @@ Get-FileHash .\TemperaSetup-20261202.3-rc1.exe -Algorithm SHA256   # 위 값과 
 
 ## 이 PC에서 이미 수행한 것 (참고)
 
-이 RC(`20261202.3-rc1`)에서 개발 PC로 확인한 항목과 하지 못한 항목은 `docs/release-20261202.3.md`에 있습니다. 위 표는 **깨끗한 Windows PC에서 아직 수행하지 않았습니다**.
+이 RC(`20261202.4-rc2`)에서 개발 PC로 확인한 항목과 하지 못한 항목은 `docs/release-20261202.4.md`에 있습니다. 위 표는 **깨끗한 Windows PC에서 아직 수행하지 않았습니다**.

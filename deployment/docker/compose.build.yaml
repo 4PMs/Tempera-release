@@ -1,13 +1,13 @@
 services:
   console:
-    image: tempera-console:20261202.3-rc1
+    image: tempera-console:20261202.4-rc2
     ports: !override
       - "${TEMPERA_BIND_ADDR:-127.0.0.1}:${TEMPERA_PORT:-8080}:8000"
     build:
       context: .
       dockerfile: deployment/docker/Dockerfile
       tags:
-        - tempera-console:20261202.3-rc1
+        - tempera-console:20261202.4-rc2
   gateway-controller:
-    image: tempera-console:20261202.3-rc1
+    image: tempera-console:20261202.4-rc2
     pull_policy: never
