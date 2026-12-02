@@ -106,6 +106,11 @@ class ActionOutcome:
     action_id: str | None = None
     impact_categories: tuple[str, ...] = ()
     impact_reason: str | None = None
+    # The DecisionRecord's own reference and reason, when `status` came from a decision (denied/approval_required).
+    # Not set for `duplicate`/`task_unavailable`: those are reservation/lifecycle outcomes, never a policy decision,
+    # and must stay distinguishable from a genuine ScopeGuard/RoE/impact-policy refusal.
+    policy_ref: str | None = None
+    policy_reason: str | None = None
 
 
 class _DecisionState:
@@ -251,11 +256,16 @@ class ActionBoundary:
         )
         impact = assess_action(self.scope.impact_policy, action)
         if decision.outcome == DecisionOutcome.DENY:
+            is_lifecycle = decision.policy_ref == 'task_unavailable'
             return ActionOutcome(
-                'task_unavailable' if decision.policy_ref == 'task_unavailable' else 'denied',
+                'task_unavailable' if is_lifecycle else 'denied',
                 decision.outcome.value,
                 impact_categories=impact.categories if impact else (),
                 impact_reason=decision.reason if decision.policy_ref == 'impact_aware_roe' else None,
+                # A lifecycle refusal (the run was paused/stopped) was never evaluated against policy, so it
+                # carries no policy_ref/policy_reason; a genuine ScopeGuard/asset-scope/RoE denial does.
+                policy_ref=None if is_lifecycle else decision.policy_ref,
+                policy_reason=None if is_lifecycle else decision.reason,
             )
 
         from tempera.agent.intercept import review_action
@@ -281,15 +291,22 @@ class ActionBoundary:
         if intercept_action == "ask":
             return ActionOutcome("approval_required", "ask", pending_id=pending_id,
                                  impact_categories=impact.categories if impact else (),
-                                 impact_reason=impact.reason if impact else None)
+                                 impact_reason=impact.reason if impact else None,
+                                 policy_ref="human_only_approval" if human_only else "intercept_gate",
+                                 policy_reason=impact.reason if impact else "action requires approval before it runs")
         if intercept_action == "deny":
             return ActionOutcome("denied", "deny", pending_id=pending_id,
                                  impact_categories=impact.categories if impact else (),
-                                 impact_reason=impact.reason if impact else None)
+                                 impact_reason=impact.reason if impact else None,
+                                 policy_ref="intercept_gate",
+                                 policy_reason=impact.reason if impact else "action was denied by the approval gate")
 
         key = _attempt_key(action, self.scope)
         if not self.store.reserve_action(task_id, intent_id, owner, key,
                                          expected_pause_generation=expected_pause_generation):
+            # Neither case was evaluated against policy: `duplicate` is an idempotency guard (the same action was
+            # already attempted) and `task_unavailable` is a lifecycle race (the run stopped/paused concurrently).
+            # policy_ref/policy_reason stay unset so these are never mistaken for a ScopeGuard/RoE refusal.
             status = ('duplicate' if self.store.has_action_attempt(task_id, key)
                       else 'task_unavailable')
             return ActionOutcome(status, DecisionOutcome.DENY.value)

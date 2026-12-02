@@ -135,11 +135,11 @@
   const dl = (rows) => `<dl style="display:grid;grid-template-columns:150px 1fr;gap:6px 12px;margin:0;font-size:13px">${rows.map(([k, v]) => `<dt style="color:var(--muted-foreground)">${k}</dt><dd style="margin:0">${v}</dd>`).join("")}</dl>`;
   const list = (items) => (items && items.length ? items.map(esc).join(", ") : "없음");
 
-  const reviewHtml = (c, count, entered) => {
+  const reviewHtml = (c, count, entered, draft) => {
     const o = c.goal.objectives || [];
     const goals = c.goal.goals.length
       ? c.goal.goals.map((g, i) => `<div>${esc(g)} <span style="color:var(--muted-foreground)">· Coverage ${o[i]?.coverage?.length || 0}개${o[i]?.completion_conditions?.length ? ` · 완료 조건 ${o[i].completion_conditions.length}개` : ""}</span></div>`).join("")
-      : `<span style="color:var(--muted-foreground)">구조화된 목표 없음 · 선택한 시나리오 기준</span>`;
+      : `<span style="color:var(--muted-foreground)">구조화된 목표 없음 · ${draft ? "첫 지시가 목표가 됩니다" : "선택한 시나리오 기준"}</span>`;
     let roe = c.roe_tier ? `기본 제공 교전 규칙 · ${esc(c.roe_tier)}` : "사용 안 함 · 기본 제공 교전 규칙만 적용";
     if (c.roe) {
       const p = c.roe.impact_policy;
@@ -170,7 +170,7 @@
   };
 
   let pending = null;          // one decision for the requests a single click on "시작" sends
-  const confirmStart = (contract, count, entered) => {
+  const confirmStart = (contract, count, entered, draft) => {
     if (pending) return pending;
     pending = new Promise((resolve) => {
       const previous = document.activeElement;
@@ -178,11 +178,11 @@
       overlay.id = DIALOG;
       overlay.style.cssText = "position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(0,0,0,.45);padding:16px";
       overlay.innerHTML = `<div role="dialog" aria-modal="true" aria-label="시작 전 확인" style="width:min(680px,100%);max-height:90vh;overflow:auto;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--foreground);padding:20px">
-        <div style="font-size:15px;font-weight:500;margin-bottom:4px">시작 전 확인</div>
-        <div style="font-size:12px;color:var(--muted-foreground);margin-bottom:14px">서버가 이 요청으로 만들 Run 계약입니다. 승인된 교전 규칙과 범위는 여기서 바꿀 수 없습니다.</div>
-        ${reviewHtml(contract, count, entered)}
+        <div style="font-size:15px;font-weight:500;margin-bottom:4px">${draft ? "빠른 Run 만들기 전 확인" : "시작 전 확인"}</div>
+        <div style="font-size:12px;color:var(--muted-foreground);margin-bottom:14px">서버가 이 요청으로 만들 Run 계약입니다. 승인된 교전 규칙과 범위는 여기서 바꿀 수 없습니다.${draft ? " 빠른 Run은 첫 지시를 보내면 시작하며, 이 계약은 지금 고정됩니다." : ""}</div>
+        ${reviewHtml(contract, count, entered, draft)}
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px"><button type="button" data-cancel class="${BTN}" style="height:32px">취소</button>
-        <button type="button" data-go style="height:32px;padding:0 14px;border-radius:6px;border:0;background:var(--primary,#7c3aed);color:var(--primary-foreground,#fff);font-size:13px">시작</button></div></div>`;
+        <button type="button" data-go style="height:32px;padding:0 14px;border-radius:6px;border:0;background:var(--primary,#7c3aed);color:var(--primary-foreground,#fff);font-size:13px">${draft ? "만들기" : "시작"}</button></div></div>`;
       const done = (ok) => { document.removeEventListener("keydown", onKey, true); overlay.remove(); previous?.focus?.(); pending = null; resolve(ok); };
       const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); done(false); } };
       overlay.querySelector("[data-cancel]").addEventListener("click", () => done(false));
@@ -200,7 +200,7 @@
   window.fetch = async (input, init = {}) => {
     const url = String(input instanceof Request ? input.url : input);
     const method = String(init.method || (input instanceof Request ? input.method : "GET")).toUpperCase();
-    if (method !== "POST" || !/\/api\/runs\/batch$/.test(url) || typeof init.body !== "string" || location.pathname !== "/start") return nativeFetch(input, init);
+    if (method !== "POST" || !/\/api\/runs\/(batch|draft)$/.test(url) || typeof init.body !== "string" || location.pathname !== "/start") return nativeFetch(input, init);
     let body;
     try { body = JSON.parse(init.body); } catch { return nativeFetch(input, init); }
 
@@ -219,7 +219,7 @@
         } catch { return { error: "서버에 연결하지 못했습니다. Run을 시작하지 않았습니다.", status: 503 }; }
         const data = await response.json().catch(() => ({}));
         if (!response.ok) return { error: typeof data.detail === "string" ? data.detail : `서버가 ${response.status}로 답했습니다.`, status: response.status === 403 ? 403 : 422 };
-        const ok = await confirmStart(data, requests, body.target_url || body.target || "");
+        const ok = await confirmStart(data, requests, body.target_url || body.target || "", /\/draft$/.test(url));
         return ok ? { ok: true } : { error: "시작을 취소했습니다.", status: 409 };
       })().finally(() => setTimeout(() => { inFlight = null; requests = 0; }, 1500));
     }

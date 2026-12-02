@@ -51,6 +51,28 @@ class WorkerCapabilityTests(unittest.TestCase):
                          ("execution_error", "unknown"))
         self.assertEqual(classify_tool_outcome("filtered"), ("success", "observed"))
 
+    def test_duplicate_and_task_unavailable_are_not_policy_blocked(self):
+        """A dedup reservation miss and a paused/stopped run are lifecycle outcomes, not a ScopeGuard/RoE
+        decision; a capability summary's policy-block count must not silently include them (regression for the
+        CVE-2024-3495 evaluation Run where 7/27 observations were mislabeled this way)."""
+        self.assertEqual(classify_tool_outcome("duplicate"), ("duplicate_action", "not_observed"))
+        self.assertEqual(classify_tool_outcome("task_unavailable"), ("execution_unavailable", "not_observed"))
+        for status in ("approval_required", "denied"):
+            outcome, _ = classify_tool_outcome(status)
+            self.assertEqual(outcome, "policy_blocked")
+        for status in ("duplicate", "task_unavailable"):
+            outcome, _ = classify_tool_outcome(status)
+            self.assertNotEqual(outcome, "policy_blocked")
+
+        summary = capability_summary([
+            {"outcome": "policy_blocked", "observation_status": "not_observed"},
+            {"outcome": "duplicate_action", "observation_status": "not_observed"},
+            {"outcome": "execution_unavailable", "observation_status": "not_observed"},
+        ], None)
+        self.assertEqual(summary["current_worker"]["outcomes"]["policy_blocked"], 1)
+        self.assertEqual(summary["current_worker"]["outcomes"].get("duplicate_action"), 1)
+        self.assertEqual(summary["current_worker"]["outcomes"].get("execution_unavailable"), 1)
+
         summary = capability_summary([
             {"outcome": "response_error", "observation_status": "partial"},
             {"outcome": "success", "observation_status": "observed",

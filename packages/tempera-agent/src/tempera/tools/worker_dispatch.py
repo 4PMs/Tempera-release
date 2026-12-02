@@ -33,6 +33,11 @@ class WorkerToolResult:
     action_id: str | None = None
     # Set only when an impact-restricted action was replaced by a policy-listed alternative (see _safe_proof).
     safe_proof: dict[str, Any] | None = None
+    # The ScopeGuard/RoE/impact-policy reference and reason, when `status` came from a genuine policy decision
+    # (denied/approval_required). Unset for `duplicate`/`task_unavailable`/transport or filter failures, which
+    # were never evaluated against policy and must not be read as if they were.
+    policy_ref: str | None = None
+    policy_reason: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -49,6 +54,8 @@ class WorkerToolResult:
             "observation_status": self.observation_status,
             "action_id": self.action_id,
             "safe_proof": self.safe_proof,
+            "policy_ref": self.policy_ref,
+            "policy_reason": self.policy_reason,
         }
 
 
@@ -158,6 +165,10 @@ class WorkerToolDispatcher:
             failure_kind, observation_status = classify_tool_outcome(
                 outcome.status, status_code=outcome.status_code,
             )
+            # Prefer the boundary's own reason (what policy was applied and why) when there is one; it is strictly
+            # more specific than the generic no-evidence note, and the two are not in tension: a policy-blocked
+            # action never reaches the response filter either, so no evidence was stored either way.
+            detail = outcome.policy_reason or "응답이 evidence로 저장되지 않았습니다"
             return WorkerToolResult(
                 tool=tool_name,
                 status=outcome.status,
@@ -168,7 +179,9 @@ class WorkerToolDispatcher:
                 outcome=failure_kind,
                 observation_status=observation_status,
                 action_id=outcome.action_id,
-                detail="응답이 evidence로 저장되지 않았습니다",
+                detail=detail,
+                policy_ref=outcome.policy_ref,
+                policy_reason=outcome.policy_reason,
             )
         if not self.store.worker_still_active(
                 self.task_id, intent_id, owner,

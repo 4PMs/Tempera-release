@@ -106,6 +106,27 @@ class RunContractPreview(unittest.TestCase):
         self.assertEqual(missing.json()["model"]["api_key"], "missing")
         self.assertNotIn("preview-only", missing.text)
 
+    def test_a_quick_run_draft_is_written_with_the_contract_that_was_previewed(self):
+        # Quick Run reserves a Run (POST /api/runs/draft) and starts it later from the config written now, so the review belongs there.
+        import json
+        row = self.approved_roe()
+        shown = self.preview(roe_id=row["id"]).json()
+        draft = self.client.post("/api/runs/draft", json={**REQUEST, "roe_id": row["id"]})
+        self.assertEqual(draft.status_code, 202, draft.text)
+        written = json.loads((self.app.orchestrator.runs_dir / draft.json()["run_id"] / "agent-config.json").read_text(encoding="utf-8"))
+        self.assertEqual(shown["goal"], {"goals": written["goal"]["goals"], "objectives": written["goal"]["objectives"]})
+        self.assertEqual(shown["runtime"], {key: written["runtime"][key] for key in ("max_steps", "unbounded_steps", "worker_count", "max_run_seconds")})
+        self.assertEqual(shown["roe"]["policy_hash"], written["roe_policy_snapshot"]["policy_hash"])
+        # the same refusals as the preview
+        self.assertEqual(self.client.post("/api/runs/draft", json={**REQUEST, "objectives": [{"goal": "x", "asset_scope": ["http://elsewhere.example"]}]}).status_code, 422)
+
+    def test_the_default_time_limit_is_900_and_120_is_the_same_as_unset(self):
+        # The form shows 120 by default and the backend reads 120 as "not set": a typed 120 cannot be told from the default.
+        self.assertEqual(self.preview(timeout=None).json()["runtime"]["max_run_seconds"], 900)
+        self.assertEqual(self.preview(timeout=120).json()["runtime"]["max_run_seconds"], 900)
+        self.assertEqual(self.preview(timeout=60).json()["runtime"]["max_run_seconds"], 60)
+        self.assertEqual(self.preview(timeout=600).json()["runtime"]["max_run_seconds"], 600)
+
     def test_nothing_is_started(self):
         before = self.client.get("/api/runs").json()
         self.preview()

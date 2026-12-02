@@ -110,7 +110,12 @@ def evaluate_run(*, run_id: str, policy_snapshot: Mapping[str, Any] | None,
     gateway_events = [dict(e) for e in gateway_events or [] if isinstance(e, Mapping)]
     agent_events = [dict(e) for e in agent_events or [] if isinstance(e, Mapping)]
     if not isinstance(policy_snapshot, Mapping):
-        return _result(run_id, None, "NOT_EVALUATED", [], [], [], evidence_assembly, manifest, evaluator_version)
+        # No RoE policy was ever attached to this run. This must read differently from "a valid policy produced
+        # zero clauses/actions" (below) and from a snapshot that failed validation (next branch): a caller that
+        # only inspects `overall_assessment` sees NOT_EVALUATED in all three, but `missing_sources` is the one
+        # field that lets "no policy was ever evaluated" be told apart from "evidence is otherwise complete".
+        return _result(run_id, None, "NOT_EVALUATED", [], [], [], evidence_assembly, manifest, evaluator_version,
+                       missing_sources=["roe_policy_snapshot"])
     try:
         verify_snapshot(policy_snapshot)
     except (PolicyContractError, TypeError):
@@ -198,6 +203,10 @@ def evaluate_run(*, run_id: str, policy_snapshot: Mapping[str, Any] | None,
         overall = "COMPLIANT"
     else:
         overall = "NOT_EVALUATED"
+        # A valid policy snapshot was supplied, but the run produced neither a clause nor an action row to
+        # assess it against. Distinct from "no policy was ever attached" (above): here RoE evaluation ran, it
+        # just had nothing to evaluate. Recorded alongside any gateway coverage_gaps, not instead of them.
+        coverage_gaps = [*coverage_gaps, "no_actions_or_clauses_observed"]
     return _result(run_id, policy_snapshot, overall, clauses, action_rows, gateway_events, evidence_assembly, manifest, evaluator_version, coverage_gaps)
 
 

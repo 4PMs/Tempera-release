@@ -1047,7 +1047,14 @@ class AssessmentPlanner:
                 or not parsed.netloc or parsed.username or parsed.password
                 or parsed.fragment):
             raise _PlanValidationError("assessment URL is outside the declared scope")
-        if (ScopeGuard().evaluate(self.scope, HttpAction(
-                method, url, "Planner proposed HTTP read",
-        )).outcome != DecisionOutcome.ALLOW):
-            raise _PlanValidationError("assessment URL is outside the declared exact HTTP scope")
+        scope_decision = ScopeGuard().evaluate(self.scope, HttpAction(
+            method, url, "Planner proposed HTTP read",
+        ))
+        if scope_decision.outcome != DecisionOutcome.ALLOW:
+            # Carry ScopeGuard's own reason (e.g. the normalization-sensitive-path rule, an operator include/exclude
+            # mismatch) so a rejected batch's cause is visible without reconstructing it from raw transcripts.
+            reason = getattr(scope_decision, "reason", None)
+            raise _PlanValidationError(
+                "assessment URL is outside the declared exact HTTP scope"
+                + (f": {reason}" if reason else "")
+            )

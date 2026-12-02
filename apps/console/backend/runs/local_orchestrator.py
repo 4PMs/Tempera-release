@@ -974,7 +974,7 @@ class LocalOrchestrator:
         rejected = sum(row["state"] == "denied" for row in people)
         evaluated = judged > 0 or bool(people)
         compliant = (violations == 0) if evaluated else None
-        return {
+        result = {
             "compliant": compliant,
             "overall_assessment": "VIOLATED" if violations else "COMPLIANT" if evaluated else "NOT_EVALUATED",
             "categories": {
@@ -987,6 +987,12 @@ class LocalOrchestrator:
                            for item in decisions],
             "enforcement": {"ai_judged": judged, "ai_denied": denied_by_ai, "human_decided": len(people), "human_rejected": rejected},
         }
+        if not evaluated:
+            # "NOT_EVALUATED" alone does not say whether the run never crossed the approval gate at all (actions
+            # ran, none needed review) or produced no actions in the first place. A reader of the persisted
+            # result should not have to re-derive that from action_count themselves.
+            result["reason"] = "no_actions_required_review" if action_count else "no_actions_observed"
+        return result
 
     @staticmethod
     def _surface_chain(target_host: str, agent_host: str, scheme: str, port: int | None, app_id: str, app_name: str, origin: str) -> tuple[list[dict], list[dict]]:
