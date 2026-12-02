@@ -1,0 +1,95 @@
+// Which RoE a new Run is started under, and whether its Impact policy applies. The page never sent `roe_id`, so a Run started here
+// ran under the built-in tier only and an Impact policy saved on the RoE page could not reach it. The default stays "사용 안 함"
+// (nothing changes unless the operator picks an approved RoE); picking one adds `roe_id` to the Run request, and the backend binds the
+// approved snapshot (scope, actions and Impact policy) as it already does for any Run that names a RoE.
+(() => {
+  "use strict";
+  const ID = "tempera-run-roe";
+  const WORD = { allow: "허용", require_approval: "승인 필요", deny: "차단" };
+  const KEY = "tempera-run-roe-id";
+  let rows = [], loadedFor = null, selected = null;
+
+  const read = () => { try { return sessionStorage.getItem(KEY); } catch { return null; } };
+  const write = (v) => { try { v ? sessionStorage.setItem(KEY, v) : sessionStorage.removeItem(KEY); } catch {} };
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const decision = (v) => (typeof v === "string" ? v : v?.decision);
+  const policyOf = (row) => row?.rules?.compiled_policy?.impact_policy ?? row?.rules?.impact_policy ?? null;
+
+  const nativeFetch = window.fetch;
+  window.fetch = async (input, init = {}) => {
+    const url = String(input instanceof Request ? input.url : input);
+    const method = String(init.method || (input instanceof Request ? input.method : "GET")).toUpperCase();
+    if (method === "POST" && /\/api\/runs\/(batch|draft)$/.test(url) && init.body && typeof init.body === "string" && selected) {
+      try {
+        const body = JSON.parse(init.body);
+        body.roe_id = Number(selected);
+        return nativeFetch(input, { ...init, body: JSON.stringify(body) });
+      } catch { /* not the page's own JSON */ }
+    }
+    return nativeFetch(input, init);
+  };
+
+  const environment = () => {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const match = /^환경 · (\S+)$/.exec(node.nodeValue.trim());
+      if (match) return match[1];
+    }
+    return null;
+  };
+
+  const summary = (row) => {
+    if (!row) return "사용 안 함 — 기본 제공 교전 규칙만 적용합니다. Impact 정책은 적용되지 않습니다.";
+    const p = policyOf(row);
+    if (!p) return "Impact 정책 없음 — 이 RoE의 범위와 행위 권한만 적용하고 영향 판정은 하지 않습니다.";
+    const parts = [["데이터 무결성", p.data_integrity, "deny"], ["업무 부작용", p.business_side_effects, "require_approval"], ["민감 데이터", p.sensitive_data, "require_approval"],
+      ["영향을 알 수 없는 행동", p.unknown, "require_approval"], ["영향 신호가 없는 행동", p.no_signal, "allow"]]
+      .map(([name, value, fallback]) => `${name} ${WORD[decision(value) || fallback]}`);
+    return `Impact 정책 사용 — ${parts.join(" · ")}. 승인이 필요한 행동은 사람만 승인합니다.`;
+  };
+
+  const draw = (panel) => {
+    const select = panel.querySelector("select");
+    const help = panel.querySelector("[data-help]");
+    select.innerHTML = `<option value="">사용 안 함</option>${rows.map((r) => `<option value="${r.id}">${esc(r.label)} · v${r.version}${policyOf(r) ? " · Impact 정책 사용" : " · Impact 정책 없음"}</option>`).join("")}`;
+    select.value = rows.some((r) => String(r.id) === String(selected)) ? String(selected) : "";
+    if (!select.value) { selected = null; write(null); }
+    help.textContent = summary(rows.find((r) => String(r.id) === String(selected)));
+  };
+
+  const mount = () => {
+    if (location.pathname !== "/start") { document.getElementById(ID)?.remove(); return; }
+    const anchor = document.getElementById("tempera-roe-rs-mode");
+    if (!anchor) return;
+    let panel = document.getElementById(ID);
+    if (!panel) {
+      selected = read();
+      panel = document.createElement("section");
+      panel.id = ID;
+      panel.style.cssText = anchor.style.cssText;
+      panel.innerHTML = `<div style="font-size:13px;font-weight:600;margin-bottom:8px">적용할 RoE</div>
+        <select aria-label="적용할 RoE" style="height:32px;min-width:230px;max-width:100%;padding:0 8px;border:1px solid var(--input);border-radius:6px;background:var(--background);color:var(--foreground);font:inherit"></select>
+        <span data-help style="display:block;margin-top:6px;font-size:12px;color:var(--muted-foreground)"></span>`;
+      panel.querySelector("select").addEventListener("change", (event) => { selected = event.target.value || null; write(selected); draw(panel); });
+      anchor.after(panel);
+      loadedFor = undefined;
+      draw(panel);
+    }
+    const env = environment();
+    if (env !== loadedFor) {
+      loadedFor = env;
+      nativeFetch(`/api/roe${env ? `?environment=${encodeURIComponent(env)}` : ""}`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : []))
+        .then((list) => { rows = (Array.isArray(list) ? list : []).filter((r) => r.status === "approved" && r.active !== false); draw(panel); })
+        .catch(() => {});
+    }
+  };
+
+  let queued = false;
+  new MutationObserver(() => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; mount(); });
+  }).observe(document.body, { childList: true, subtree: true });
+  mount();
+})();
