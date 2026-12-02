@@ -126,7 +126,8 @@
       panel = document.createElement("section");
       panel.id = ID;
       panel.className = "rounded-lg border border-border bg-card";
-      panel.style.cssText = "max-width:1440px;margin:16px auto 24px;width:calc(100% - 32px)";
+      // the page's own cards sit 24px in from both sides
+      panel.style.cssText = "max-width:1392px;margin:16px 24px 24px";
       scroller.appendChild(panel);
       lastHtml = "";
     }

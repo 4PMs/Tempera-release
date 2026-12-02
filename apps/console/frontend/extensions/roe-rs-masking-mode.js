@@ -5,9 +5,9 @@
   const KEY = "tempera-roe-rs-masking-mode";
   const APPROVAL_KEY = "tempera-roe-rs-benchmark-approved";
   const MODES = [
-    ["full", "Full Protection", "규칙과 설정된 로컬 모델로 민감 정보를 가립니다(기본)."],
-    ["fast", "Fast Mode", "규칙만 사용합니다. 규칙으로 알 수 없는 민감한 서술은 모델이 분류하지 않습니다."],
-    ["benchmark", "Benchmark Mode", "격리된 합성 데이터에만 사용합니다. 명시적인 승인이 필요합니다."],
+    ["full", "Full Protection", "규칙과 설정된 로컬 모델로 민감 정보를 가립니다(기본)"],
+    ["fast", "Fast Mode", "규칙만 사용합니다. 규칙으로 알 수 없는 민감한 서술은 모델이 분류하지 않습니다"],
+    ["benchmark", "Benchmark Mode", "격리된 합성 데이터에만 사용합니다. 명시적인 승인이 필요합니다"],
   ];
   const read = (key, fallback) => { try { return localStorage.getItem(key) || fallback; } catch { return fallback; } };
   const write = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
@@ -34,18 +34,25 @@
   }
 
   const mount = () => {
-    if (location.pathname !== "/start" || document.getElementById("tempera-roe-rs-mode")) return;
-    const host = document.querySelector("main") || document.body;
+    if (location.pathname !== "/start") return;
+    // Wait for the page's own <main>: falling back to <body> put this panel above the app header, behind the sidebar.
+    const host = document.querySelector("main");
+    if (!host) return;
+    const existing = document.getElementById("tempera-roe-rs-mode");
+    if (existing) { if (existing.parentElement !== host) host.prepend(existing); return; }
     const panel = document.createElement("section");
     panel.id = "tempera-roe-rs-mode";
-    panel.style.cssText = "margin:0 0 12px;padding:12px 16px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--foreground)";
-    panel.innerHTML = `<div style="font-size:13px;font-weight:600;margin-bottom:8px">ROE-RS Masking Mode</div>
+    panel.style.cssText = "margin:0 0 12px;padding:12px 16px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--foreground);display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px 24px;align-items:start";
+    panel.innerHTML = `<div data-cell><div style="font-size:13px;font-weight:500;margin-bottom:8px">ROE-RS Masking Mode</div>
       <select aria-label="ROE-RS Masking Mode" style="height:32px;min-width:230px;padding:0 8px;border:1px solid var(--input);border-radius:6px;background:var(--background);color:var(--foreground);font:inherit">
         ${MODES.map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}
       </select>
       <span data-mode-help style="display:block;margin-top:6px;font-size:12px;color:var(--muted-foreground)"></span>
-      <label data-benchmark-approval style="display:none;margin-top:8px;font-size:12px"><input type="checkbox" /> 격리된 합성 벤치마크 데이터이며 운영자가 승인했음을 확인합니다.</label>`;
+      <label data-benchmark-approval style="display:none;margin-top:8px;font-size:12px"><input type="checkbox" /> 격리된 합성 벤치마크 데이터이며 운영자가 승인했음을 확인합니다</label></div>`;
     const select = panel.querySelector("select");
+    // the page's own input look (30px, rounded-lg), not the browser default
+    select.removeAttribute("style");
+    select.className = "h-[30px] w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground shadow-none outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
     const help = panel.querySelector("[data-mode-help]");
     const approval = panel.querySelector("[data-benchmark-approval]");
     const checkbox = approval.querySelector("input");

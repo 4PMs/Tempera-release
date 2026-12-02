@@ -39,13 +39,13 @@
   };
 
   const summary = (row) => {
-    if (!row) return "사용 안 함 — 기본 제공 교전 규칙만 적용합니다. Impact 정책은 적용되지 않습니다.";
+    if (!row) return "사용 안 함. 기본 제공 교전 규칙만 적용하고 Impact 정책은 적용하지 않습니다";
     const p = policyOf(row);
-    if (!p) return "Impact 정책 없음 — 이 RoE의 범위와 행위 권한만 적용하고 영향 판정은 하지 않습니다.";
+    if (!p) return "Impact 정책 없음. 이 RoE의 범위와 행위 권한만 적용하고 영향 판정은 하지 않습니다";
     const parts = [["데이터 무결성", p.data_integrity, "deny"], ["업무 부작용", p.business_side_effects, "require_approval"], ["민감 데이터", p.sensitive_data, "require_approval"],
       ["영향을 알 수 없는 행동", p.unknown, "require_approval"], ["영향 신호가 없는 행동", p.no_signal, "allow"]]
       .map(([name, value, fallback]) => `${name} ${WORD[decision(value) || fallback]}`);
-    return `Impact 정책 사용 — ${parts.join(" · ")}. 승인이 필요한 행동은 사람만 승인합니다.`;
+    return `Impact 정책 사용 · ${parts.join(" · ")}. 승인이 필요한 행동은 사람만 승인합니다`;
   };
 
   const draw = (panel) => {
@@ -64,14 +64,14 @@
     let panel = document.getElementById(ID);
     if (!panel) {
       selected = read();
-      panel = document.createElement("section");
+      // one more cell of the ROE-RS card, not a second card
+      panel = document.createElement("div");
       panel.id = ID;
-      panel.style.cssText = anchor.style.cssText;
-      panel.innerHTML = `<div style="font-size:13px;font-weight:600;margin-bottom:8px">적용할 RoE</div>
-        <select aria-label="적용할 RoE" style="height:32px;min-width:230px;max-width:100%;padding:0 8px;border:1px solid var(--input);border-radius:6px;background:var(--background);color:var(--foreground);font:inherit"></select>
+      panel.innerHTML = `<div style="font-size:13px;font-weight:500;margin-bottom:8px">적용할 RoE</div>
+        <select aria-label="적용할 RoE" class="h-[30px] w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground shadow-none outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"></select>
         <span data-help style="display:block;margin-top:6px;font-size:12px;color:var(--muted-foreground)"></span>`;
       panel.querySelector("select").addEventListener("change", (event) => { selected = event.target.value || null; write(selected); draw(panel); });
-      anchor.after(panel);
+      anchor.append(panel);
       loadedFor = undefined;
       draw(panel);
     }

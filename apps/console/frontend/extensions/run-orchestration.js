@@ -97,11 +97,12 @@
     const [covered, total] = coverageOf(view);
     const tokens = tokensOf(view);
     const dot = `<span aria-hidden="true" style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:${tone === "none" || tone === "warn" ? "transparent" : MARK[tone]};border:1.5px solid ${MARK[tone]}"></span>`;
-    return `<span style="font-weight:500">실행 구성</span>
-      <span>Worker ${esc(view.worker_count ?? view.workers.length)}개</span>
-      <span>${dot}${esc(label_)}</span>
-      <span>${total ? `Coverage ${covered}/${total}` : "Coverage 항목 없음"}</span>
-      <span>토큰 ${esc(num(tokens))}${view._budget ? ` / ${esc(num(view._budget))}` : ""}</span>`;
+    const sep = `<span aria-hidden="true" style="color:var(--muted-foreground)">·</span>`;
+    return [`<span style="color:var(--muted-foreground)">실행 구성</span>`,
+      `<span>Worker ${esc(view.worker_count ?? view.workers.length)}개</span>`,
+      `<span>${dot}${esc(label_)}</span>`,
+      `<span>${total ? `Coverage ${covered}/${total}` : "Coverage 항목 없음"}</span>`,
+      `<span>토큰 ${esc(num(tokens))}${view._budget ? ` / ${esc(num(view._budget))}` : ""}</span>`].join(sep);
   };
 
   const render = (view) => {
@@ -119,7 +120,8 @@
       <p class="mt-3 text-xs text-muted-foreground">토큰: ${agents || "기록 없음"}${usage.cost_usd != null ? ` · 비용 $${esc(usage.cost_usd)}${usage.cost_complete ? "" : " (일부 미집계)"}` : ""}. Worker는 도구를 호출하고, 토큰과 비용은 역할별로 집계합니다.</p>
       ${extra(view)}
       <p class="mt-1 text-xs text-muted-foreground">Finding 검증(참고용): ${fv ? esc((fv.results || []).map((r) => VERDICT[r.verdict] || r.verdict || "오류").join(", ") || "결과 없음") : "이 Run에서는 실행되지 않음"} — Intent 완료 검증과 별개입니다.</p>`;
-    return `<details data-key="panel" style="padding:0 16px"><summary style="cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;min-height:40px;font-size:13px;list-style:none">${summaryLine(view)}<span style="margin-left:auto;color:var(--muted-foreground)">상세</span></summary><div style="padding:4px 0 16px">${detail}</div></details>`;
+    // 72px on the right keeps the toggle clear of the floating chat button
+    return `<details data-key="panel" style="padding:0 72px 0 16px"><summary style="cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;min-height:40px;font-size:13px;list-style:none;font-variant-numeric:tabular-nums">${summaryLine(view)}<span style="margin-left:auto;color:var(--muted-foreground)">상세 보기</span></summary><div style="padding:4px 0 16px">${detail}</div></details>`;
   };
 
   const mount = (html) => {

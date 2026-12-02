@@ -10,6 +10,8 @@
     ["중단 중에는 승인해도 실행되지 않습니다", "일시정지 중에는 승인해도 실행되지 않습니다"],
     ["Supervisor Hold", "감독 보류"],
   ];
+  // The page's own English labels on the Run screen (the raw log tab keeps its event names: it is the log).
+  const EXACT = new Map([["session started", "세션 시작"], ["session finished", "세션 종료"], ["event", "이벤트"]]);
   const rename = () => {
     if (!ROUTE.test(location.pathname)) return;
     for (const button of document.querySelectorAll('form button[aria-label="중단"]')) {
@@ -19,7 +21,10 @@
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const value = node.nodeValue;
-      if (!value || (value.indexOf("중단") < 0 && value.indexOf("Supervisor") < 0)) continue;
+      if (!value) continue;
+      const exact = EXACT.get(value.trim());
+      if (exact && !node.parentElement.closest("pre, code")) { node.nodeValue = value.replace(value.trim(), exact); continue; }
+      if (value.indexOf("중단") < 0 && value.indexOf("Supervisor") < 0) continue;
       for (const [from, to] of TEXT) {
         if (value.includes(from)) { node.nodeValue = value.replace(from, to); break; }
       }

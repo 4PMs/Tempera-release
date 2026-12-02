@@ -50,7 +50,7 @@
   const html = (view, instructions) => {
     const doing = now(view);
     const extra = (view.workers || []).filter((w) => w.current_intent).length - doing.length;
-    return `<div style="display:flex;flex-wrap:wrap;gap:2px 16px;align-items:center">${shared().summaryLine(view)}</div>
+    return `<div style="display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;font-variant-numeric:tabular-nums">${shared().summaryLine(view)}</div>
       ${doing.length ? `<div style="display:flex;flex-wrap:wrap;gap:2px 16px;color:var(--muted-foreground)"><span>지금</span>${doing.join("")}${extra > 0 ? `<span>외 ${extra}개</span>` : ""}</div>` : ""}${steer(instructions)}`;
   };
 
