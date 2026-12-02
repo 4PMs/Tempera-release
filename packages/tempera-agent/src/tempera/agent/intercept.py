@@ -106,6 +106,12 @@ def review_action(store: TaskStore, task_id: int, intent_id: int, action, *,
                 return "allow", row["id"]
             if row["state"] in ("denied", "consumed", "timed_out"):
                 return "deny", row["id"]  # a timed-out request is not asked again, and is never run
+            if row["state"] == "expired":
+                # Closed because its agent process ended (a pause, a restart): it was never decided, so it is not an approval. The same action
+                # asked again by the same intent is a new request for a person; it used to fail on the row's unique key.
+                db.execute("UPDATE intercept_pending SET state='pending',decided_at=NULL,decided_by=NULL,reason=NULL WHERE id=?",
+                           (row["id"],))
+                return "ask", row["id"]
             if row["state"] == "pending":
                 return "ask", row["id"]
         # A denial holds for the whole task: the identical action proposed again under another intent is not asked again.

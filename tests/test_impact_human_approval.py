@@ -93,6 +93,19 @@ class HumanOnlyApprovalTests(unittest.TestCase):
         decide_pending(self.dir, pending_id, approved=True, decided_by="aitl")
         self.assertEqual(self._ask(human_only=True)[0], "deny")  # ...does not satisfy a human-only requirement
 
+    def test_an_expired_request_is_never_an_approval_and_asking_again_makes_a_new_request(self):
+        verdict, pending_id = self._ask()
+        db = sqlite3.connect(self.dir / "tasks.sqlite3", isolation_level=None)   # what a pause or restart does to a waiting request
+        db.execute("UPDATE intercept_pending SET state='expired', decided_by='system' WHERE id=?", (pending_id,))
+        db.close()
+        verdict, again = self._ask()                                   # the same intent asks for the same action again
+        self.assertEqual((verdict, again), ("ask", pending_id))
+        row = self._state(pending_id)
+        self.assertEqual((row["state"], row["decided_by"], row["human_only"]), ("pending", None, 1))
+        self.assertEqual(len(list_pending(self.dir)), 1)
+        decide_pending(self.dir, pending_id, approved=True, decided_by="human")      # only a person's decision lets it run
+        self.assertEqual(self._ask()[0], "allow")
+
     def test_a_person_rejecting_blocks_the_action(self):
         _, pending_id = self._ask()
         decide_pending(self.dir, pending_id, approved=False, decided_by="human")
