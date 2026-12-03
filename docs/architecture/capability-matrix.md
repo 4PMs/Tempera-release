@@ -34,3 +34,18 @@ Intent contract, RoE, ActionBoundary, approval conditions and shared budget.
 
 No capability expansion was made for this audit. No credentials, API keys, browser data or
 target data were added to the repository, Docker image, logs or tests.
+
+## Single source and what a Run reports (Phase 4)
+
+The supported set is defined once, in `tempera/agents/capability.py` (`CONTRACT`), and is written into every Run result as
+`capability_contract`. Checks in `tests/test_objective_feasibility.py` compare it with
+the tools the Strategy Agent offers and the Pentest Agent executes. Rows above marked "Existing, not connected" are **not**
+current support, and the Console and reports must not show them as such.
+
+A goal that needs something outside the table (a write method, a login, another origin) is not rewritten or dropped. The part
+that cannot be checked stays unestablished and the goal is reported `inconclusive`. A read that the operator's approved scope
+refuses is recorded as a blocked intent with the reason `policy_restricted:out_of_operator_scope`, and the goal is reported
+`policy_limited` with reason `operator_scope: ...`. These two limits are different: one is the product, the other is policy.
+
+Known gap: a goal that needs an unsupported capability is currently reported `inconclusive` with the generic reason of its
+last completion claim; there is no dedicated "unsupported by this product" state yet.

@@ -209,6 +209,26 @@ class TaskCoordinator:
                                                 'name': getattr(finding, 'name', None), 'reason': str(exc)[:200]})
         return tuple(prepared)
 
+    def _record_scope_refusals(self, task_id: int) -> None:
+        """Keep what the Planner proposed outside the operator-approved scope (refused, never run) on the task, so the goal it
+        would have served is reported as limited by that scope and the model keeps seeing the refusal."""
+        for item in list(getattr(self.planner, 'scope_refusals', None) or ()):
+            try:
+                self.store.record_scope_refusal(task_id, item['summary'], asset_scope=(item['url'],))
+            except (KeyError, ValueError):
+                continue
+        for item in list(getattr(self.planner, 'capability_refusals', None) or ()):
+            try:
+                self.store.record_capability_refusal(task_id, item['summary'], asset_scope=((item['url'],) if item.get('url') else ()))
+            except (KeyError, ValueError):
+                continue
+
+    @staticmethod
+    def _scope_refused(state: dict) -> bool:
+        return any(i['state'] == 'blocked' and i.get('status_reason') in (TaskStore.SCOPE_REFUSAL_REASON,
+                                                                         TaskStore.CAPABILITY_REFUSAL_REASON)
+                   for i in state['intents'])
+
     @staticmethod
     def _empty_plan_context(state: dict, nudge: int) -> dict:
         """What Strategy is told after it proposed nothing while goals are still open."""
@@ -532,6 +552,8 @@ class TaskCoordinator:
                                         and (latest['deadline_at'] is None
                                              or self.clock() < latest['deadline_at'])):
                                     raise
+                        if committed_plan:
+                            self._record_scope_refusals(task_id)
                         if committed_plan and plan.intents:
                             empty_plans = 0
                         # A plan that queues no new work (empty, or only findings/claims) leaves nothing to run and no
@@ -542,7 +564,8 @@ class TaskCoordinator:
                             if (current['worker_revision'] <= current['planner_revision']
                                     and not any(i['state'] in ('open', 'running')
                                                 for i in current['intents'])):
-                                if current['open_goal_ids'] and empty_plans < MAX_EMPTY_PLAN_NUDGES:
+                                if (current['open_goal_ids']
+                                        and empty_plans < (1 if self._scope_refused(current) else MAX_EMPTY_PLAN_NUDGES)):
                                     # One empty reply (a model hesitating, or every proposal dropped as a repeat or
                                     # refused) must not end a Run whose goals are still open. Say so and ask again,
                                     # a bounded number of times; the next empty reply after that ends it as before.

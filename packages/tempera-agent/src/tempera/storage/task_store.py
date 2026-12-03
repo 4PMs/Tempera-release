@@ -219,7 +219,33 @@ END;
 '''
 
 
-def _assessment_reason(goal, objective, claim, policy_blocked, failures=None):
+LIMIT_ORDER = ('policy', 'product_capability', 'execution_error', 'insufficient_observation')
+
+
+def _assessment_limits(goal, concluded, scope_refused, capability_refused, execution_errors):
+    """What kept an unfinished goal from being established, as separate kinds (never merged into one 'inconclusive'):
+    policy (the operator's scope/RoE refused something), product_capability (it needs something this product does not offer),
+    execution_error (a Worker failed), insufficient_observation (what was observed does not settle it). Empty when the goal
+    is met or abandoned, or is still being worked on."""
+    if goal['state'] in ('met', 'abandoned'):
+        return []
+    found = set()
+    if goal.get('assessment_state') == 'policy_limited' or scope_refused:
+        found.add('policy')
+    if capability_refused:
+        found.add('product_capability')
+    if execution_errors:
+        found.add('execution_error')
+    if concluded and goal.get('assessment_state') in ('inconclusive', 'partially_met'):
+        found.add('insufficient_observation')
+    return [kind for kind in LIMIT_ORDER if kind in found]
+
+
+def _basis_without_limit(goal):
+    return {'met': 'established', 'abandoned': 'not_met'}.get(goal['state'])
+
+
+def _assessment_reason(goal, objective, claim, policy_blocked, failures=None, scope_refused=(), capability_refused=()):
     """Why a goal is in its assessment state, from what is recorded: never inferred from a finding count."""
     if goal['state'] == 'met':
         return 'goal_claim_verified' if claim and claim.get('verdict') == 'verified' else 'agreed_coverage_complete'
@@ -230,6 +256,16 @@ def _assessment_reason(goal, objective, claim, policy_blocked, failures=None):
         # The current gaps, not the ones a claim was refused for earlier (coverage may have advanced since).
         last = f"; last claim: {claim.get('verdict')}:{claim.get('reason')}" if claim else ''
         return 'coverage_gaps: ' + ', '.join(gaps[:8]) + last
+    if capability_refused and goal.get('assessment_state') != 'policy_limited':
+        # What the goal needs includes something this product does not offer: a product limit, not a policy decision.
+        last = f"; last claim: {claim.get('verdict')}:{claim.get('reason')}" if claim else ''
+        return (f"product_capability: {len(capability_refused)} requested action(s) are outside what this product supports"
+                f" and were not run (e.g. {capability_refused[0]})" + last)
+    if scope_refused and goal.get('assessment_state') == 'policy_limited':
+        # The operator's own scope kept part of the goal from being checked: a policy limit, not a failed or unfinished check.
+        last = f"; last claim: {claim.get('verdict')}:{claim.get('reason')}" if claim else ''
+        return (f"operator_scope: {len(scope_refused)} requested read(s) outside the approved scope were refused and not run"
+                f" (e.g. {scope_refused[0]})" + last)
     if claim:
         missing = claim.get('missing') or []
         return f"claim_{claim.get('verdict')}:{claim.get('reason')}" + (f" (missing: {', '.join(map(str, missing[:4]))})"
@@ -239,6 +275,20 @@ def _assessment_reason(goal, objective, claim, policy_blocked, failures=None):
     if failures:
         return 'no_completion_claim; blocked: ' + ', '.join(f'{k}={v}' for k, v in failures.items())
     return 'no_completion_claim'
+
+
+def read_label(summary) -> str:
+    """`GET http://host/path` for a stored read intent; the text itself when it is not one."""
+    try:
+        value = json.loads(summary)
+        if isinstance(value, dict) and value.get('kind') == 'unsupported_tool':
+            return f"tool {value.get('tool')}"[:200]
+        if isinstance(value, dict) and isinstance(value.get('url'), str):
+            method = value.get('method') if isinstance(value.get('method'), str) and value.get('method') else 'GET'
+            return f"{method.upper()[:12]} {value['url']}"[:200]
+    except (TypeError, ValueError):
+        pass
+    return str(summary)[:200]
 
 
 def _text(value):
@@ -766,6 +816,47 @@ class TaskStore:
                     raise ValueError('intent cannot depend on itself')
                 db.execute('INSERT INTO edges VALUES(?,?,?)', (dep_id, 'depends_on', intent))
             return intent
+
+    SCOPE_REFUSAL_REASON = 'policy_restricted:out_of_operator_scope'
+    CAPABILITY_REFUSAL_REASON = 'capability_unsupported:not_offered_by_this_product'
+
+    def record_scope_refusal(self, task_id, summary, *, asset_scope=()):
+        return self.record_refused_proposal(task_id, summary, self.SCOPE_REFUSAL_REASON, asset_scope=asset_scope)
+
+    def record_capability_refusal(self, task_id, summary, *, asset_scope=()):
+        """A proposal for something this product does not offer (a write method, an unregistered tool). Kept like a scope
+        refusal, but reported as a product limit, never as a policy decision."""
+        return self.record_refused_proposal(task_id, summary, self.CAPABILITY_REFUSAL_REASON, asset_scope=asset_scope)
+
+    def record_refused_proposal(self, task_id, summary, reason, *, asset_scope=()):
+        """Keep a Planner proposal that was refused as outside the operator-approved scope.
+
+        It is stored as a blocked intent (never queued, never executed, no revision bump, so it triggers no re-plan). That
+        reuses the Objective Ledger and the existing policy accounting: the goal it would have served is reported as limited by
+        the operator's scope, and the model sees the refusal in its intents on every later turn instead of only the next one.
+        Returns False when the same read was already recorded or the task no longer accepts intents."""
+        text = _text(summary)
+        request = type('IntentContract', (), {
+            'intent_id': None, 'depends_on': (), 'asset_scope': tuple(asset_scope), 'methodology_id': None,
+            'methodology_version': None, 'completion_conditions': (), 'required_evidence': (),
+            'roe_snapshot': None, 'resource_constraints': (), 'plan_version': '1',
+        })()
+        with self._connect() as db:
+            task = self._task(db, task_id)
+            if not task['bootstrapped'] or task['status'] in _TERMINAL or task['settling']:
+                return False
+            exp = task['exploration_id']
+            if db.execute("SELECT 1 FROM nodes WHERE exploration_id=? AND kind='intent' AND text=? AND state='blocked' "
+                          "AND status_reason=?", (exp, text, reason)).fetchone():
+                return False
+            intent = self._node(db, exp, 'intent', 'blocked', text, 'planner', 0)
+            db.execute('UPDATE nodes SET status_reason=?,completed_at=CURRENT_TIMESTAMP WHERE id=?',
+                       (reason, intent))
+            db.execute('INSERT INTO edges VALUES(?,?,?)', (self._origin(db, exp), 'derived_from', intent))
+            payload = ledger.resolve_objective(db, exp, self._contract_payload(request))
+            payload['intent_id'] = payload['intent_id'] or f'intent-{task_id}-{intent}'
+            self._insert_contract(db, intent, payload)
+            return True
 
     @staticmethod
     def _intent_node_id(db, exploration, intent_id):
@@ -1614,6 +1705,11 @@ class TaskStore:
                 "SELECT r.node_id, r.feedback FROM verification_reports r JOIN nodes n ON n.id=r.node_id "
                 "WHERE n.exploration_id=? AND n.kind='goal' AND r.feedback IS NOT NULL", (exp,))}
             blocked_reasons = [str(i.get('status_reason') or 'unknown') for i in result['intents'] if i['state'] == 'blocked']
+            scope_refused = [read_label(i['text']) for i in result['intents']
+                             if i['state'] == 'blocked' and i.get('status_reason') == self.SCOPE_REFUSAL_REASON]
+            capability_refused = [read_label(i['text']) for i in result['intents']
+                                  if i['state'] == 'blocked' and i.get('status_reason') == self.CAPABILITY_REFUSAL_REASON]
+            execution_errors = sum(1 for reason in blocked_reasons if reason.startswith(('worker_failed', 'execution_error')))
             policy_blocked = sum(1 for reason in blocked_reasons
                                  if reason.startswith(('roe_blocked', 'policy_blocked', 'policy_restricted')))
             other_blocked = len(blocked_reasons) - policy_blocked
@@ -1634,7 +1730,14 @@ class TaskStore:
                     if objective is not None:
                         objective['assessment_state'] = 'policy_limited'
                 goal['assessment_reason'] = _assessment_reason(goal, objective, claim, policy_blocked,
-                                                               failure_summary if concluded else {})
+                                                               failure_summary if concluded else {}, scope_refused,
+                                                               capability_refused)
+                goal['assessment_limits'] = _assessment_limits(goal, concluded, scope_refused, capability_refused,
+                                                               execution_errors)
+                goal['assessment_basis'] = goal['assessment_limits'][0] if goal['assessment_limits'] else _basis_without_limit(goal)
+                if objective is not None:
+                    objective['assessment_limits'] = goal['assessment_limits']
+                    objective['assessment_basis'] = goal['assessment_basis']
                 goal['completion_claim'] = claim
                 if objective is not None:
                     objective['assessment_reason'] = goal['assessment_reason']

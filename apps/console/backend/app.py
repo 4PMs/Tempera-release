@@ -1648,6 +1648,7 @@ def _prepare_run_payload(config: RunConfig) -> dict:
                 raise HTTPException(409, "selected RoE must be approved before starting a Run")
             try:
                 payload["roe_policy_snapshot"] = build_roe_snapshot(selected_roe)
+                roe_contract.validate_run_binding(payload["roe_policy_snapshot"], payload.get("environment"))
             except PolicyContractError as exc:
                 raise HTTPException(409, str(exc)) from exc
             payload["roe_filter_text"] = product_roe_filter_text(selected_roe)
@@ -1703,7 +1704,8 @@ def run_contract_preview(config: RunConfig):
     if snapshot:
         compiled = snapshot.get("compiled_policy") or {}
         roe = {"id": snapshot.get("policy_id"), "version": snapshot.get("policy_version"), "policy_hash": snapshot.get("policy_hash"),
-               "impact_policy": roe_contract.describe_impact_policy(compiled.get("impact_policy"))}
+               "impact_policy": roe_contract.describe_impact_policy(compiled.get("impact_policy")),
+               "effective_roe": snapshot.get("effective_roe")}
     mobile = cfg.get("mobile") if isinstance(cfg.get("mobile"), dict) else None
     return {
         "target": cfg.get("target", {}).get("url") if not mobile else None,

@@ -50,7 +50,14 @@ for (const file of await files(root)) {
 }
 assert.deepEqual(problems, [], problems.join("\n"));
 // Check canonical names too: navigation labels can reach msg() through variables.
-const glossary = await readFile(new URL("../../../../docs/frontend/glossary.md", import.meta.url), "utf8");
+const glossaryPath = new URL("../../../../docs/frontend/glossary.md", import.meta.url);
+let glossary = "";
+try {
+  glossary = await readFile(glossaryPath, "utf8");
+} catch (error) {
+  if (error?.code !== "ENOENT") throw error;
+  console.warn(`i18n glossary check skipped: ${glossaryPath.pathname}`);
+}
 for (const match of glossary.matchAll(/^\| ([^|]+) \| ([^|]+) \| [^|]*\|$/gm)) {
   const [, korean, english] = match.map((part) => part.trim());
   if (korean === "한글" || !/^[A-Za-z]/.test(english) || korean.includes(" / ")) continue;

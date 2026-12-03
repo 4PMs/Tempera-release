@@ -276,12 +276,18 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
         for row in rows:
             if int(row.get("id", 0)) != roe_id:
                 continue
-            row["status"] = "approved"
-            row["lifecycle_status"] = "approved"
-            row["approved_by"] = body.approved_by
-            row["approved_at"] = datetime.now(timezone.utc).isoformat()
-            row["updated_at"] = row["approved_at"]
-            row["rules"] = {**(row.get("rules") or {}), "compiled_policy": _compiled_policy(row)}
+            candidate = dict(row)
+            candidate["status"] = "approved"
+            candidate["lifecycle_status"] = "approved"
+            candidate["rules"] = {**(row.get("rules") or {}), "compiled_policy": _compiled_policy(row)}
+            try:
+                # Approval and Run admission must use the same trust-boundary validation.
+                roe_contract.build_roe_snapshot(candidate)
+            except roe_contract.PolicyContractError as exc:
+                raise HTTPException(409, str(exc)) from exc
+            approved_at = datetime.now(timezone.utc).isoformat()
+            row.update({"status": "approved", "lifecycle_status": "approved", "approved_by": body.approved_by,
+                        "approved_at": approved_at, "updated_at": approved_at, "rules": candidate["rules"]})
             store.set_setting("product_roe_agreements", json.dumps(rows, ensure_ascii=False))
             return _roe_response(row)
         raise HTTPException(404, "RoE not found")
