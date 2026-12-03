@@ -45,3 +45,9 @@ Shadow verification never sets `console_review_state` to confirmed. Safe Proof i
 
 The current data-gap document remains authoritative for missing live events. Agent owners still need to add a durable `policy_decision` event and separate Task Admission record if the Live Run page must show those facts before Run completion. Reserved refused-call size, executed scope deviation, pending post-run verification, and per-role live usage remain unmeasured until Runtime records them.
 
+## Phase 3-4 Report and Retest integration
+
+The packaged Report surface is preserved. `extensions/report-retest.js` augments `/analysis/{run_id}/report` with the persisted report, normalized Findings, Evidence Links, the existing DOCX export link, and recorded coverage/RoE/Safe Proof values. It does not generate narrative or fill missing measurements. Existing report generation remains `GET /api/runs/{run_id}/report`; export remains `GET /api/runs/{run_id}/report/export.docx`. No PDF route was found.
+
+The native `/patches` surface remains the Retest entry point. The extension reads `/api/remediations` and `/api/remediations/{remediation_id}/verification`, linking only the stored baseline and retest Run IDs. Verdicts are displayed as Fixed (`verified`), Still Present (`regression`), Inconclusive, Not Retested, or Not Comparable. The current remediation contract has no original Finding identifier; the UI therefore shows `Not linked` instead of matching by title/CWE. A future contract should persist `original_finding_id` (and, where needed, `retest_finding_id`) before Console can provide a finding-level Retest mapping.
+
