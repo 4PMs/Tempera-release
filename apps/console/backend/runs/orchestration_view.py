@@ -256,6 +256,8 @@ def build(root: Path) -> dict[str, Any]:
         # every completion claim with its independent judgement, as the Agent recorded them when the Run ended.
         "goal_states": result.get("goal_states") if finished else None,
         "goal_claims": result.get("goal_claims") if finished else None,
+        # The Agent's declared capability boundary is part of the stored Run contract.
+        "capability_contract": result.get("capability_contract") if finished else None,
         "scheduling": ledger["scheduling"],
         # Waiting because of a shared resource is read from the intent's stored reason, never inferred.
         "resources": {"leases": ledger["resource_leases"] or result.get("resource_leases") or [],
