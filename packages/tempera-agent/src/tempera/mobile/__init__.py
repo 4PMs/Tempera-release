@@ -14,6 +14,7 @@ from .contracts import (
     MobileDeviceRef,
 )
 from .executor import MobileAssessmentExecutor
+from .instructions import ALL_MOBILE_CHECKS, MobileInstructionPlan, plan_mobile_instruction, validate_proposed_checks
 
 __all__ = [
     "MobileApplicationProfile",
@@ -23,4 +24,8 @@ __all__ = [
     "MobileAssessmentResult",
     "MobileDeviceBaseline",
     "MobileDeviceRef",
+    "MobileInstructionPlan",
+    "ALL_MOBILE_CHECKS",
+    "plan_mobile_instruction",
+    "validate_proposed_checks",
 ]

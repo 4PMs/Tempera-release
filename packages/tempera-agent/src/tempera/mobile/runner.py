@@ -17,6 +17,7 @@ from .adapter import MobileAssessmentAdapter
 from .adb import AdbTransport
 from .apk import ApkInspector
 from .contracts import MobileAssessmentPolicy, MobileAssessmentResult
+from .instructions import MobileInstructionPlan, plan_mobile_instruction, validate_proposed_checks
 
 
 class MobileRunConfigurationError(ValueError):
@@ -36,6 +37,17 @@ def run_profile(config_path: str | Path) -> dict[str, Any]:
     if not isinstance(package_name, str) or not package_name:
         raise MobileRunConfigurationError("mobile package name is invalid")
 
+    try:
+        plan = (
+            validate_proposed_checks(mobile["check_ids"])
+            if "check_ids" in mobile
+            else plan_mobile_instruction(_instruction(config))
+        )
+    except (TypeError, ValueError) as exc:
+        raise MobileRunConfigurationError("mobile check proposal is invalid") from exc
+    if plan.clarification_required:
+        return _clarification_result(device_ref, package_name, plan)
+
     enrollment = _resolve_enrollment(device_ref, package_name)
     adapter = MobileAssessmentAdapter(
         MobileAssessmentPolicy(
@@ -46,7 +58,15 @@ def run_profile(config_path: str | Path) -> dict[str, Any]:
         inspector=ApkInspector(os.environ.get("TEMPERA_AAPT_EXECUTABLE", "aapt")),
     )
     assessment = adapter.inspect_approved_application(package_name)
-    return _result(device_ref, package_name, assessment)
+    return _result(device_ref, package_name, assessment, plan)
+
+
+def _instruction(config: dict[str, Any]) -> str | None:
+    goal = config.get("goal")
+    if not isinstance(goal, dict):
+        return None
+    value = goal.get("description")
+    return value if isinstance(value, str) else None
 
 
 def _resolve_enrollment(device_ref: str, package_name: str) -> dict[str, str]:
@@ -87,6 +107,7 @@ def _result(
     device_ref: str,
     package_name: str,
     assessment: MobileAssessmentResult,
+    plan: MobileInstructionPlan,
 ) -> dict[str, Any]:
     """Adapt a read-only profile into the existing Console Run result shape."""
     action = {
@@ -107,8 +128,61 @@ def _result(
         # Profile flags are review candidates; never turn them into verified vulnerabilities here.
         "facts": [f"Mobile application profile completed for approved package {package_name}"] if complete else [],
         "findings": [],
-        "mobile_assessment": assessment.to_dict(),
+        "mobile_assessment": _assessment_view(assessment, plan),
         "error": assessment.error,
+    }
+
+
+def _clarification_result(
+    device_ref: str,
+    package_name: str,
+    plan: MobileInstructionPlan,
+) -> dict[str, Any]:
+    return {
+        "engine": "tempera-mobile",
+        "task_id": "mobile-app-profile",
+        "status": "blocked",
+        "goal_met": False,
+        "termination_reason": "mobile_instruction_needs_clarification",
+        "actions": [],
+        "facts": [],
+        "findings": [],
+        "mobile_assessment": {"status": "blocked", "requested_checks": [], "plan": plan.to_dict()},
+        "error": "The mobile request did not map to an approved read-only check.",
+    }
+
+
+def _assessment_view(assessment: MobileAssessmentResult, plan: MobileInstructionPlan) -> dict[str, Any]:
+    """Expose only observations relevant to the approved check subset."""
+    raw = assessment.to_dict()
+    application = raw.get("application") or {}
+    observations: dict[str, Any] = {}
+    field_by_check = {
+        "backup_config": "allow_backup",
+        "debuggable": "debuggable",
+        "exported_components": "exported_components",
+        "permissions": "requested_permissions",
+        "target_sdk": "target_sdk",
+    }
+    for check, field in field_by_check.items():
+        if check in plan.checks:
+            observations[check] = application.get(field)
+    finding_prefixes = {
+        "backup_config": "mobile-allow-backup-",
+        "debuggable": "mobile-debuggable-",
+        "exported_components": "mobile-exported-component-",
+        "target_sdk": "mobile-target-sdk-",
+    }
+    return {
+        "status": assessment.status,
+        "evidence_kinds": raw["evidence_kinds"],
+        "requested_checks": list(plan.checks),
+        "plan": plan.to_dict(),
+        "observations": observations,
+        "review_candidates": [
+            finding for finding in raw["findings"]
+            if any(finding["id"].startswith(prefix) for check, prefix in finding_prefixes.items() if check in plan.checks)
+        ],
     }
 
 
