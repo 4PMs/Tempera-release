@@ -51,6 +51,8 @@ from tempera.verification.claims import ClaimSpec
 from tempera.verification.signatures import SIGNATURES
 
 _DIGEST = re.compile(r"sha256=([0-9a-f]{64})")
+# The response metadata object of an observation (headers under the ROE-RS header policy, body_state).
+_META_DIGEST = re.compile(r"response metadata digest=([0-9a-f]{64})")
 _MAX_ACTION_TOOL_CALLS = 4
 _MAX_FINDING_TOOL_CALLS = 8
 _MAX_PLANNER_POLICY_INSPECTIONS = 3
@@ -86,9 +88,11 @@ _SYSTEM = (
     "what was observed and why it matters; do not turn exploration hints or missing "
     "headers into unsupported findings. Set cwe_id to the most specific MITRE CWE "
     "that the cited evidence itself demonstrates (prefer a specific weakness over "
-    "a broad class, and omit cwe_id rather than guess). An observation holds the HTTP status and a filtered excerpt of "
-    "the response body (none for HEAD); response headers are not captured, so do not plan or set completion conditions "
-    "that depend on headers. Use scoped_http_get or "
+    "a broad class, and omit cwe_id rather than guess). An observation holds the HTTP status, a filtered excerpt of "
+    "the response body (none for HEAD) and a response object: response.body (present, empty, not_requested, "
+    "removed_by_filter) and response.headers, released under the ROE-RS header policy. Security and disclosure "
+    "headers keep their values; a value shown as [not retained] or [REDACTED] means the header is present but its value "
+    "is withheld (cookies, credentials, clock values, unknown headers); a header not listed was not sent. Use scoped_http_get or "
     "diagnostic_read_artifact for further evidence collection. If no function call "
     "is justified, make no function call. Plain text is never treated as an "
     "operation or proof. A retry may add policy_feedback to the "
@@ -1010,6 +1014,13 @@ class AssessmentPlanner:
                 body = self.evidence.read(match[1])
                 # Keep the planner's task-local evidence useful without replaying large low-value bodies every turn.
                 item["filtered_excerpt"] = body[:1024].decode("utf-8", errors="replace")
+            meta = _META_DIGEST.search(fact["text"])
+            if meta:
+                from tempera.roe_rs.header_policy import model_view
+                try:
+                    item["response"] = model_view(json.loads(self.evidence.read(meta[1])))
+                except (ValueError, OSError):
+                    item["response"] = {"headers_captured": False}
             facts.append(item)
         artifacts = []
         if self.artifact_directory is not None:

@@ -210,10 +210,13 @@ class ThreeAgents(_Quiet):
             model=lambda base: Recording([[get(base, "/metrics", intent_id="m", objective_id="obj-1-1",
                                                covers=["metrics"], completion_conditions=text)]],
                                          {"verdict": "satisfied", "reason": "metrics text present", "missing": [],
-                                          "metrics": {"verdict": "satisfied", "reason": "the metrics path was read"}}))
+                                          "items": {"metrics": {"verdict": "satisfied",
+                                                                "reason": "the metrics path was read"}}}))
         self.assertNotIn("crash", result, result.get("crash"))
         by_role = result["usage"]["by_role"]
-        self.assertEqual(by_role["verification"]["calls"], 2)   # the free-text condition, and the claimed coverage item
+        # One call judges the free-text condition and the claimed coverage item together (same observations).
+        self.assertEqual(by_role["verification"]["calls"], 1)
+        self.assertEqual(result["verification_calls"]["intent_conditions+items"]["calls"], 1)
         self.assertEqual(result["objectives"][0]["gaps"], ["probe"])
         judged = next(j for j in result["completion_judgements"] if j["intent_ref"] == "m")
         self.assertEqual(judged["semantic"]["verdict"], "satisfied")

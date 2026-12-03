@@ -17,7 +17,8 @@ GOAL = {"description": "Read the exposed metrics page.", "goals": ["metrics page
 def metrics_judge(prompt):
     """A stand-in for the independent goal judge: satisfied only when a cited observation shows a metrics exposition.
     It checks the wiring (what the judge is shown, what its verdict does), not how well a real model judges."""
-    shown = any("# TYPE" in (o.get("excerpt") or "") for o in prompt["observations"])
+    # The judge sees the goal's observations; the cited one must itself be part of what establishes the goal.
+    shown = any("# TYPE" in (o.get("excerpt") or "") for o in prompt["observations"] if o.get("cited", True))
     return {"verdict": "satisfied" if shown else "unsatisfied",
             "reason": "metrics exposition observed" if shown else "the cited page does not show the goal",
             "missing": [] if shown else ["metrics content"]}

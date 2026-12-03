@@ -29,9 +29,9 @@ class Product(unittest.TestCase):
         os.environ.pop("TEMPERA_COORDINATOR_TOKEN", None)
         for setting in ("STATE", "INPUT", "KEYS"):
             os.environ["TEMPERA_" + setting] = str(cls.path / setting)
-        app = importlib.import_module("console.backend.app")
-        cls.app = importlib.reload(app)
-        cls.client = TestClient(cls.app.app)
+        # Write requests need the operator control session; it is obtained the way the launcher does.
+        from tests.operator_control import load_operator_console
+        cls.app, cls.client = load_operator_console()
         cls.addClassCleanup(cls.client.close)
 
     def make_run(self, name):

@@ -96,11 +96,8 @@ class RemoteProduct(unittest.TestCase):
         # The Coordinator is used only when coordinator execution is chosen (the default is local).
         cls._previous_mode = os.environ.get("TEMPERA_EXECUTION_MODE")
         os.environ["TEMPERA_EXECUTION_MODE"] = "coordinator"
-        app = importlib.import_module("console.backend.app")
-        app = importlib.reload(app)
-        from fastapi.testclient import TestClient
-        cls.app = app
-        cls.client = TestClient(app.app)
+        from tests.operator_control import load_operator_console
+        cls.app, cls.client = load_operator_console()
 
     @classmethod
     def tearDownClass(cls):

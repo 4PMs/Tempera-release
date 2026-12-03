@@ -150,7 +150,7 @@ def _persist_run_artifacts(run_dir: Path, result: dict) -> list[dict[str, object
     for key in ("intents", "scheduler", "termination_reason", "worker_count", "usage", "objectives",
                 "scheduling", "progress", "verification_followups", "agent_roles", "closing_round",
                 # The customer outcome and how each completion claim was judged; the Console view reads them from here.
-                "goal_states", "goal_claims", "empty_plan_nudges", "finding_rejections"):
+                "goal_states", "goal_claims", "empty_plan_nudges", "finding_rejections", "verification_calls"):
         if key in result:
             worker_result[key] = result[key]
     if "verification_shadow" in result:
@@ -499,6 +499,8 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         semantic_conditions=verification_config.get("intent_semantic") is True,
         # The stored, ROE-RS-filtered response text, as Strategy is shown it; never the raw response, never the target.
         excerpt=lambda digest: evidence.read(digest)[:1024].decode("utf-8", errors="replace"),
+        # The response metadata object ActionBoundary released (header-policy view of the headers, body_state).
+        response_meta=lambda digest: json.loads(evidence.read(digest)),
     )
     if verification_mode == "shadow":
         gateway_events_file = config.get("verification", {}).get("gateway_events_file")
@@ -796,6 +798,9 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                         for goal in state["goals"]],
         # Every completion claim and how it was judged (verified / refused / unverified), accepted or not.
         "goal_claims": coordinator.goal_claims,
+        # Verification model calls per judgement kind (intent conditions, intent coverage, goal), with finish_reason and
+        # outcome (ok / output_truncated / empty_output / invalid_json / missing_fields / provider_error).
+        "verification_calls": verification_agent.call_summary(),
         "worker_observations": worker_observations,
         "completion_judgements": completion_judgements,
         "objectives": state.get("objectives", []),

@@ -96,7 +96,8 @@ class ProgressTracker:
         if self.replans < MAX_REPLANS_PER_STALL:
             self.replans += 1
             self.idle = 0
-            self._replan_floor = max((i["id"] for i in state.get("intents", ())), default=0)
+            self._replan_floor = max((i["id"] for i in state.get("intents", ()) if isinstance(i.get("id"), int)),
+                                     default=0)
             self.events.append({"event": "replan_requested", "worker_revision": state.get("worker_revision"),
                                 **repetition(state)})
             return "replan"
@@ -105,7 +106,8 @@ class ProgressTracker:
             # with the five intents Strategy proposed in answer to the re-plan still open and never tried. The stall
             # waits while re-planned work is still open and has not yet had `stall_rounds` results of its own; it is
             # declared at once when the re-plan left nothing to run. Bounded either way: one re-plan, its own work.
-            after = [i for i in state.get("intents", ()) if i["id"] > self._replan_floor]
+            after = [i for i in state.get("intents", ())
+                     if isinstance(i.get("id"), int) and i["id"] > self._replan_floor]
             settled = sum(1 for i in after if i.get("state") not in ("open", "running"))
             if settled < self.stall_rounds and any(i.get("state") in ("open", "running") for i in after):
                 return "idle"

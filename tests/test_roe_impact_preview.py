@@ -23,9 +23,8 @@ class ImpactPreview(unittest.TestCase):
         cls.addClassCleanup(lambda: [os.environ.__setitem__(k, v) if v is not None else os.environ.pop(k, None) for k, v in saved.items()])
         for key in keys:
             os.environ[key] = str(root / key.split("_")[1].lower())
-        loaded = sys.modules.get("console.backend.app")
-        cls.app = importlib.reload(loaded) if loaded else importlib.import_module("console.backend.app")
-        cls.client = TestClient(cls.app.app, base_url="http://localhost")
+        from tests.operator_control import load_operator_console
+        cls.app, cls.client = load_operator_console(base_url="http://localhost")
         cls.addClassCleanup(cls.client.close)
 
     def preview(self, policy):
