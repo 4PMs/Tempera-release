@@ -1,0 +1,23 @@
+{
+ "p6": {
+  "counts": {
+   "items": 11,
+   "runtime:inconclusive": 11,
+   "postrun:verified": 11,
+   "independent_verification_true": 0
+  },
+  "problems": []
+ },
+ "p8": {
+  "counts": {
+   "items": 13,
+   "runtime:inconclusive": 12,
+   "postrun:verified": 11,
+   "independent_verification_true": 0,
+   "runtime:refuted": 1,
+   "postrun:refuted": 1,
+   "postrun:inconclusive": 1
+  },
+  "problems": []
+ }
+}

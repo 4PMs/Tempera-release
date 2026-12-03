@@ -1,0 +1,28 @@
+{
+ "recall (22 vulnerable cases; positive = detected)": {
+  "label": "detected in p6 only / p8 only",
+  "pairs": 22,
+  "only_p6": 3,
+  "only_p8": 1,
+  "p_exact": 0.625,
+  "p_min_reachable_with_n_discordant": 0.125
+ },
+ "false positive (22 safe cases; positive = FP)": {
+  "label": "FP in p6 only / p8 only",
+  "pairs": 22,
+  "only_p6": 0,
+  "only_p8": 4,
+  "p_exact": 0.125,
+  "p_min_reachable_with_n_discordant": 0.125
+ },
+ "correct classification (all 44, TP or TN)": {
+  "label": "correct in p6 only / p8 only",
+  "pairs": 44,
+  "only_p6": 7,
+  "only_p8": 1,
+  "p_exact": 0.0703,
+  "p_min_reachable_with_n_discordant": 0.0078
+ },
+ "fisher_unpaired_recall_5of22_vs_3of22": 0.698,
+ "fisher_unpaired_fpr_1of22_vs_5of22": 0.185
+}
