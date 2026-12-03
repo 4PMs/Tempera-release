@@ -226,7 +226,6 @@ a42b22388c5d938b6dc9adc20192623054e94a56381d76185f3eaa58ff72fd08  ./assets/ToolC
 68a4ecfac8a805dd247ef80fe3b23537a229b0b2b045d7f437f96ec0119a8dba  ./assets/useFindings-Be_x3eFc.js
 02bf5b3542791b0653609324ff866bdb8525502829fe6bfa75ef89bffa0bcc82  ./assets/useFindings-BQaSESPP.js
 a57213e9c68ad19d2b1ce394b02716e763c1994e710dd7a13bae4d7ce5f9026e  ./assets/useUrlParam-DgCLUASw.js
-3f4bb90bd66dc3ece413e27a9a4548253811d93287db12193dc7b895794a8ffc  ./deployed-root.png
 5e6253f30c9cc74dd0387588f215372aa49365ca6931a5b58c18093e2471be8b  ./extensions/agent-warnings-live.js
 59b48340d01f3243434dd4a94b98c89481cdb55e78461a20c99e9d0d71589124  ./extensions/asset-graph-defaults.js
 bddeffc9ecf205f8b6ce03f5f5281db205553b2e9a0bd97bd2348034faf6a8f6  ./extensions/builder-no-topology.js
@@ -272,7 +271,4 @@ e836088347c261e292c96e2f1982d8e5ac970a3fddc0242486cd1452bb0c16fd  ./fossflow-ren
 64fc9a401af090c44dd5d692f3d51c0b2375dee89504d2c2dd8799a9e6693418  ./logo-header-dark.png
 f6c786b9f522b0e022d49d2582c5cdc0ae363412b24d6c1c828d0be100bd5a5f  ./model-logos/deepseek.png
 d94d0613ea5c68a36bd6fad7c6e2fb7a11ba720d4320c54e5f209b7bc32ccd28  ./model-logos/openai.png
-158eb39f150e9f28ce5825d3f50056c6da2f33c45191d664dafc7800e499e6f0  ./native-backend-root.png
-eb2b4c28d69b5d884757d3552a32b4cc3c04f8d2235523981916dfc5fac5888e  ./native-root.png
-eb2b4c28d69b5d884757d3552a32b4cc3c04f8d2235523981916dfc5fac5888e  ./native-root-with-extensions.png
 96d1e8862722d0a2e266667a0bd0d9e9476f6ac1d200024934f5389a6f0bb384  ./tool-logos/nmap-logo-256x256.png
