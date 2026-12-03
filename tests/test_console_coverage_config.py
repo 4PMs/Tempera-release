@@ -89,6 +89,20 @@ class Config(unittest.TestCase):
         model = RunConfig(model="m", target_url="http://127.0.0.1:9", objectives=[{"goal": "g", "coverage": ["a"]}])
         self.assertEqual(model.objectives[0].coverage, ["a"])
 
+    def test_mobile_run_contract_keeps_only_opaque_device_and_approved_package(self):
+        from console.contracts.models import RunConfig
+
+        device_ref = "android-0123456789abcdef"
+        model = RunConfig(
+            model="m",
+            mobile={"device_ref": device_ref, "package_name": "owasp.mstg.uncrackable1"},
+        )
+        self.assertIsNone(model.adhoc)
+        config = self.build(mobile=model.mobile.model_dump())
+        self.assertEqual(config["mobile"], model.mobile.model_dump())
+        self.assertNotIn("target", config)
+        self.assertNotIn("planner", config)
+
 
 class _Quiet(PlannerContracts):
     for _name in [n for n in dir(PlannerContracts) if n.startswith("test_")]:

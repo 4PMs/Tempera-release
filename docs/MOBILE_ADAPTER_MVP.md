@@ -37,6 +37,36 @@ asset and the later approved APK as a `mobile-application` asset.  The raw
 ADB serial remains local to the connector; the Console receives only the
 `android-<sha256-prefix>` device reference.
 
+A mobile Run therefore contains only this Console-safe selection:
+
+```json
+{
+  "mobile": {
+    "device_ref": "android-<sha256-prefix>",
+    "package_name": "org.example.approved"
+  }
+}
+```
+
+The host that owns ADB resolves it using `TEMPERA_MOBILE_ENROLLMENTS_FILE`.
+This file is local connector configuration, must not be committed, and must
+not be uploaded to the Console or copied into a Run directory:
+
+```json
+{
+  "enrollments": [
+    {
+      "device_ref": "android-<sha256-prefix>",
+      "adb_serial": "local-adb-serial",
+      "approved_packages": ["org.example.approved"]
+    }
+  ]
+}
+```
+
+The mobile Runner refuses an unknown device reference, an unapproved package,
+or an ambiguous registry match before it invokes ADB.
+
 ## Outcome semantics
 
 An old Android patch is emitted as `review_required`, not as a confirmed

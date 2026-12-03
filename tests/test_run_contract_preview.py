@@ -77,6 +77,24 @@ class RunContractPreview(unittest.TestCase):
         runtime = self.preview(max_steps=None).json()["runtime"]
         self.assertEqual((runtime["max_steps"], runtime["unbounded_steps"]), (None, True))
 
+    def test_mobile_preview_contains_no_http_target_or_provider_secret(self):
+        mobile = self.client.post("/api/runs/contract-preview", json={
+            "model": "not-used-for-mobile-profile",
+            "mobile": {
+                "device_ref": "android-0123456789abcdef",
+                "package_name": "owasp.mstg.uncrackable1",
+            },
+        })
+
+        self.assertEqual(mobile.status_code, 200, mobile.text)
+        shown = mobile.json()
+        self.assertIsNone(shown["target"])
+        self.assertIsNone(shown["model"])
+        self.assertEqual(shown["mobile"], {
+            "device_ref": "android-0123456789abcdef",
+            "package_name": "owasp.mstg.uncrackable1",
+        })
+
     def test_the_approved_roes_impact_policy_is_the_one_shown(self):
         row = self.approved_roe()
         shown = self.preview(roe_id=row["id"]).json()["roe"]

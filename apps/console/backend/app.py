@@ -1704,13 +1704,17 @@ def run_contract_preview(config: RunConfig):
         compiled = snapshot.get("compiled_policy") or {}
         roe = {"id": snapshot.get("policy_id"), "version": snapshot.get("policy_version"), "policy_hash": snapshot.get("policy_hash"),
                "impact_policy": roe_contract.describe_impact_policy(compiled.get("impact_policy"))}
+    mobile = cfg.get("mobile") if isinstance(cfg.get("mobile"), dict) else None
     return {
-        "target": cfg["target"]["url"], "environment": cfg.get("environment_id"),
-        "scope": {"include": cfg["scope"]["operator_include_urls"], "exclude": cfg["scope"]["operator_exclude_urls"],
-                  "forbidden": cfg["scope"]["operator_forbidden"]},
+        "target": cfg.get("target", {}).get("url") if not mobile else None,
+        "mobile": mobile,
+        "environment": cfg.get("environment_id"),
+        "scope": {"include": cfg.get("scope", {}).get("operator_include_urls", []), "exclude": cfg.get("scope", {}).get("operator_exclude_urls", []),
+                  "forbidden": cfg.get("scope", {}).get("operator_forbidden", [])},
         "goal": {"goals": cfg["goal"].get("goals", []), "objectives": cfg["goal"].get("objectives", [])},
         "runtime": {key: cfg["runtime"].get(key) for key in ("max_steps", "unbounded_steps", "worker_count", "max_run_seconds")},
-        "model": {"provider": cfg["planner"]["provider"], "model": cfg["planner"]["model"], "api_key": "provided" if key_provided else "missing"},
+        "model": ({"provider": cfg["planner"]["provider"], "model": cfg["planner"]["model"], "api_key": "provided" if key_provided else "missing"}
+                  if not mobile else None),
         "budgets": {key: cfg.get(key) for key in ("run_token_budget", "max_tokens", "temperature", "seed")},
         "approval": {"mode": payload.get("approval_mode", "auto"), "aitl": cfg["approval"]["aitl"]},
         "roe": roe, "roe_tier": None if roe else payload.get("roe_tier"),

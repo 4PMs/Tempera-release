@@ -20,6 +20,15 @@ class ObjectiveSpec(BaseModel):
     asset_scope: list[str] = Field(default_factory=list, max_length=16)
 
 
+class MobileRunSpec(BaseModel):
+    """Console-safe mobile Run selection; ADB enrollment stays on the connector host."""
+
+    device_ref: str = Field(pattern=r"^android-[a-f0-9]{16}$")
+    package_name: str = Field(
+        pattern=r"^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$"
+    )
+
+
 class RunConfig(BaseModel):
     lab_version: Literal["v1", "v2", "v3"] = "v1"
     # A predefined scenario is optional. ARTEX-style runs can be started from
@@ -48,6 +57,9 @@ class RunConfig(BaseModel):
     upstream: str | None = None
     target: str | None = None
     target_url: str | None = None
+    # A mobile Run identifies only the locally enrolled device reference and
+    # one approved package. The raw ADB serial is never a Console field.
+    mobile: MobileRunSpec | None = None
     policy: str | None = None
     # Approved engagement RoE to bind to this Run. The console stores the
     # resulting immutable snapshot in the Coordinator request contract.
@@ -131,6 +143,12 @@ class RunConfig(BaseModel):
 
     @model_validator(mode="after")
     def _scenario_or_adhoc(self):
+        if self.mobile is not None:
+            if self.scenario.strip() or self.adhoc is not None:
+                raise ValueError("mobile Runs cannot combine a scenario or ad-hoc HTTP definition")
+            if any(value and value.strip() for value in (self.target_url, self.target, self.upstream, self.target_id)):
+                raise ValueError("mobile Runs cannot include an HTTP target")
+            return self
         has_scenario = bool(self.scenario.strip())
         if has_scenario and self.adhoc is not None:
             raise ValueError("give either a scenario or an ad-hoc definition, not both")

@@ -172,6 +172,22 @@ def _operator_inputs(request: dict) -> dict:
             "includes": includes, "excludes": excludes, "forbidden": forbidden}
 
 
+def _mobile_inputs(request: dict) -> dict[str, str]:
+    """Read only the Console-safe mobile fields; enrollment stays local."""
+    mobile = request.get("mobile")
+    if not isinstance(mobile, dict):
+        raise ValueError("mobile Run configuration is required")
+    device_ref = mobile.get("device_ref")
+    package_name = mobile.get("package_name")
+    if not isinstance(device_ref, str) or not re.fullmatch(r"android-[a-f0-9]{16}", device_ref):
+        raise ValueError("mobile Run requires an opaque android-* device reference")
+    if not isinstance(package_name, str) or not re.fullmatch(
+        r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+", package_name
+    ):
+        raise ValueError("mobile Run requires a valid Android package name")
+    return {"device_ref": device_ref, "package_name": package_name}
+
+
 def _operator_roe(base: str | None, operator: dict) -> str:
     parts = [base.strip()] if base and base.strip() else []
     parts.extend(["## Authorized target", f"- Primary target: {operator['target']}", "## Included scope"])
@@ -297,18 +313,26 @@ class LocalOrchestrator:
     def _launch(self, run_id: str, root: Path, *, resume_dir: Path | None = None,
                 started_at: str | None = None, idempotency_key: str | None = None,
                 provider_key: str | None = None) -> None:
-        self._ensure_gateway_session(run_id, root)
         agent_config = root / "agent-config.json"
-        command = [sys.executable, "-m", "tempera_agent_cli.cli", "run"]
-        if resume_dir is None:
-            command.append(str(agent_config))
+        config = json.loads(agent_config.read_text(encoding="utf-8"))
+        is_mobile = isinstance(config.get("mobile"), dict)
+        if is_mobile:
+            if resume_dir is not None:
+                raise ValueError("mobile profile Runs cannot be resumed")
+            command = [sys.executable, "-m", "tempera.mobile.runner", str(agent_config), "--json"]
         else:
-            command.extend(["--resume", str(resume_dir)])
-        command.append("--json")
+            self._ensure_gateway_session(run_id, root)
+            command = [sys.executable, "-m", "tempera_agent_cli.cli", "run"]
+            if resume_dir is None:
+                command.append(str(agent_config))
+            else:
+                command.extend(["--resume", str(resume_dir)])
+            command.append("--json")
         env = os.environ.copy()
-        env["PYTHONPATH"] = "/opt/tempera/packages/tempera-agent/src" + os.pathsep + env.get("PYTHONPATH", "")
-        if provider_key:
-            config = json.loads(agent_config.read_text(encoding="utf-8"))
+        source_root = Path(__file__).resolve().parents[4] / "packages" / "tempera-agent" / "src"
+        package_root = source_root if source_root.is_dir() else Path("/opt/tempera/packages/tempera-agent/src")
+        env["PYTHONPATH"] = str(package_root) + os.pathsep + env.get("PYTHONPATH", "")
+        if provider_key and not is_mobile:
             planner_provider = (config.get("planner") or {}).get("provider")
             env[{"deepseek": "DEEPSEEK_API_KEY", "openai": "OPENAI_API_KEY"}.get(planner_provider, "OPENAI_API_KEY")] = provider_key
         gateway_session = self._gateway_sessions.get(run_id)
@@ -409,6 +433,8 @@ class LocalOrchestrator:
     def _build_config(self, root: Path, request: dict) -> tuple[dict, str | None]:
         """Everything start() and start_draft() share: the agent config, written to disk, and the raw provider key
         (never written to disk itself; the caller decides when to save or use it)."""
+        if request.get("mobile") is not None:
+            return self._build_mobile_config(root, request)
         operator = _operator_inputs(request)
         provider_key = request.get("provider_api_key")
         provider = (request.get("provider") or "").strip().lower()
@@ -516,6 +542,32 @@ class LocalOrchestrator:
         public_request = {**public_request, "run_id": root.name, "started_at": started, "execution_mode": "local", "language": report_language}
         return {**public_request, "_config": config, "_target": target, "_started": started}, request.get("provider_api_key")
 
+    def _build_mobile_config(self, root: Path, request: dict) -> tuple[dict, None]:
+        """Build an agent-compatible Run envelope without HTTP target or ADB serial."""
+        mobile = _mobile_inputs(request)
+        started = _now()
+        agents_root = root / "agents"
+        (agents_root / "mobile-assessment").mkdir(parents=True, exist_ok=True)
+        self._write(root / "agents.json", {
+            "run_id": root.name,
+            "agents": [{"id": "mobile-assessment", "name": "Mobile Assessment", "status": "ready", "event_count": 0}],
+        })
+        goal = request.get("initial_instruction") or "Profile the approved Android application without accessing application data."
+        config: dict[str, object] = {
+            "mobile": mobile,
+            "goal": {"description": goal, "goals": [goal]},
+            "policy": {"execution_profile": "read_only_first"},
+            "runtime": {"artifact_dir": str(root / "agent"), "max_steps": 1, "unbounded_steps": False},
+            "approval": {"enabled": False, "aitl": False},
+        }
+        if environment_id := str(request.get("environment") or "").strip():
+            config["environment_id"] = environment_id
+        if request.get("roe_policy_snapshot"):
+            config["roe_policy_snapshot"] = request["roe_policy_snapshot"]
+        public_request = {key: value for key, value in request.items() if key != "provider_api_key"}
+        public_request = {**public_request, "run_id": root.name, "started_at": started, "execution_mode": "local"}
+        return {**public_request, "_config": config, "_target": mobile["device_ref"], "_started": started}, None
+
     def start(self, request: dict, idempotency_key: str | None = None) -> dict:
         run_id = uuid.uuid4().hex
         root = self.runs_dir / run_id
@@ -525,13 +577,21 @@ class LocalOrchestrator:
         except Exception:
             shutil.rmtree(root, ignore_errors=True)
             raise
-        config, target, started = saved.pop("_config"), saved.pop("_target"), saved.pop("_started")
+        config, _target, started = saved.pop("_config"), saved.pop("_target"), saved.pop("_started")
         self._write(root / "config.json", saved)
         self._write(root / "agent-config.json", config)
         self._write(root / "status.json", {"run_id": run_id, "started_at": started, "updated_at": started, "state": "running", "execution": {"status": "running"}, "agent": {"current_step": 0, "max_steps": None if config["runtime"].get("unbounded_steps") else config["runtime"]["max_steps"]}})
+        is_mobile = isinstance(config.get("mobile"), dict)
+        group = "mobile-assessment" if is_mobile else "auto"
+        role = "worker" if is_mobile else "planner"
+        message = (
+            "승인된 모바일 앱 프로파일을 시작했습니다. 로컬 등록과 허용 패키지를 확인하는 중입니다."
+            if is_mobile
+            else "Run을 시작했습니다. 대상과 정책을 확인하는 중입니다."
+        )
         initial_events = [
-            {"event": "session_started", "agent_group": "auto", "role": "planner", "timestamp": started, "kind": "agent", "session_id": "auto"},
-            {"event": "message", "agent_group": "auto", "role": "planner", "content": "Run을 시작했습니다. 대상과 정책을 확인하는 중입니다.", "timestamp": started, "kind": "agent", "session_id": "auto"},
+            {"event": "session_started", "agent_group": group, "role": role, "timestamp": started, "kind": "agent", "session_id": group},
+            {"event": "message", "agent_group": group, "role": role, "content": message, "timestamp": started, "kind": "agent", "session_id": group},
         ]
         (root / "agent" / "events.jsonl").parent.mkdir(parents=True, exist_ok=True)
         (root / "agent" / "events.jsonl").write_text("".join(json.dumps(event, ensure_ascii=False) + "\n" for event in initial_events), encoding="utf-8")
@@ -546,6 +606,8 @@ class LocalOrchestrator:
     def start_draft(self, request: dict) -> dict:
         """A Run reserved for its environment and model, but not yet started: the live page it opens on is exactly the
         normal one, idle, and its own "에이전트에게 지시" composer is what actually starts it (see add_prompt)."""
+        if request.get("mobile") is not None:
+            raise ValueError("mobile profile Runs start immediately and do not support drafts")
         run_id = uuid.uuid4().hex
         root = self.runs_dir / run_id
         root.mkdir(parents=True, exist_ok=False)
@@ -1271,6 +1333,8 @@ class LocalOrchestrator:
             elif agent_status == "paused" and job.get("pause_requested"):
                 status = "paused"        # the operator paused it: the work is kept and can be resumed
             elif agent_status == "waiting":
+                status = "partial"
+            elif agent_status == "blocked":
                 status = "partial"
             elif agent_status == "failed" and any((result or {}).get(key) for key in ("actions", "facts", "findings")):
                 status = "partial"
