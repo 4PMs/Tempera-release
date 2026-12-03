@@ -17,6 +17,12 @@
 
 Frontend is a packaged bundle plus `extensions/*.js`; there is no recoverable application source in this checkout. Existing extensions already render the prior verification and overview additions. This phase adds the backend contract without replacing the bundle or changing its hash manifest.
 
+## Phase 3-3B UI integration
+
+`extensions/findings-evidence-overview.js` connects the existing Run analysis Findings surface to the normalized Findings contract, and connects the existing Overview surface to `/api/overview` plus the environment Findings aggregate. It adds one replacement panel, not a second Findings list; the older verification panel is hidden while the normalized panel is mounted and restored on navigation.
+
+The bundle router has no standalone `/evidence` page. The existing Run analysis has an `Evidence` tab, but its route is handled inside the Run analysis view rather than by a separate path. The extension supports `/analysis/{run_id}/evidence` for direct links from a Finding; if the original source is recovered, this should be moved into the native tab route instead of adding another router page.
+
 ## Findings 계약
 
 `GET /api/runs/{run_id}/findings` returns `tempera.console.findings.v1`.
