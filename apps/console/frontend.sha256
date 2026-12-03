@@ -1330,7 +1330,7 @@ eb982a4433954d2e757d7d1f737ba98f8eb2d185dd5173697be541080e4403df  ./extensions/r
 70f95b8a7f712d3ac6ee293149c275b75c2bbb7f9bce664a7c1f4a176511fd47  ./extensions/token-usage-trend.js
 4aa57d969d1d3e7d894c9604b4a9646872c331d3e89f8c132c97a3edb0edd9f8  ./favicon.png
 e836088347c261e292c96e2f1982d8e5ac970a3fddc0242486cd1452bb0c16fd  ./fossflow-renderer.js
-ffef665d23ee92b5d5981a566160ea552be8c26b0ff6f9429838878cabce822a  ./index.html
+56be23d90d6f048be43e03bcc81b02120f10192aabc92500e8f805aff651674f  ./index.html
 11838709f91717ff7e8200f96874fa6705f501a95ed47ba8597f4f532cfd735c  ./logo-for-dark.png
 64fc9a401af090c44dd5d692f3d51c0b2375dee89504d2c2dd8799a9e6693418  ./logo-header-dark.png
 8aff6f0a23600e40a7781c65e2a97838920453ed760ebc5f01b6c6bcbd5d2347  ./logo-header.png
@@ -1375,10 +1375,10 @@ f683cc4e7bf2e2cf7e7f339aba7d9a41724c80f56f3e0d70eba8db35c8983ad8  ./tool-logos/t
 6ca4749f5e53f13b121e043b03175ab280601b1031cca4b4578721697206dd1f  ./tool-logos/wfuzz.png
 5c610cafdcc003c0a98a1a3eb21178c5309e7c0bff52ee7eb25fea6de35155c7  ./tool-logos/whatweb.png
 82096149b092b028ce174d15de255fcb53447ccad561b4fb6a2031b5113f3a05  ./tool-logos/wpscan.png
-35634bda59544178b0395026e4bde46e2e31cc04073245a0a9a0c3fa70114d1b  ./extensions/run-orchestration.js
+db8d26723f479d435b040601e1ed14f5dba72e7c0b4a5c6667f9118bfe1b5c40  ./extensions/run-orchestration.js
 9ae14c039b2f076cfdc51163c668d88347d5109b62bee62175c6a8985924c0f2  ./extensions/roe-rs-masking-mode.js
 0c4f9be1dfd0e932ba28f5507a8d81158701c5dce3605e642434dd0f74dcbbc4  ./extensions/run-pause-labels.js
-67ae2b55559e1ec74d170a640bb4c25fe9fd4cad2a328af5a6baf1374bbd7549  ./extensions/run-live-summary.js
+4cd435e090f3398016a287475d37e30ca967ba63c6ec89959f62c2b36c6c5df3  ./extensions/run-live-summary.js
 d220054212c5d9472e30b65db592ab35ccd1b0a1c34b9910f78ef6b0908b87ee  ./extensions/roe-impact-policy.js
 ae8ad147450e9011eb5f930c85dd569f39e5e98d119eddc27ddbc1fb8f8c1d2d  ./extensions/run-finding-verification.js
 1e4a625e09b805174e310ed5629cc020317a185692da59bfa07f6680f30dfdb0  ./extensions/run-approval-labels.js
@@ -1388,4 +1388,4 @@ ae8ad147450e9011eb5f930c85dd569f39e5e98d119eddc27ddbc1fb8f8c1d2d  ./extensions/r
 0496b0567bb2aaf80e835e5e35e4c6923c4fff23965dfddd7b01e4b825dfb934  ./extensions/run-form-terms.js
 112a2e6f62a39005936222a25567197f4f3877905ef3a3c351f52f0bbd45fb8c  ./extensions/overview-findings-count.js
 b793affacf5e47dc2269c3ed152db50d4aa464f37143aecb7e46fca30f3a881f  ./extensions/run-objective.js
-79d40fd3ebc4c9a26107277628233ada99aabb9db87f783bd28fb86ff60a66dc  ./extensions/run-live-overview.js
+10fa4c19778cfd9ade371fe65565b89eb6ed3e2ce6d3df96cd32664dc07c2709  ./extensions/run-live-overview.js

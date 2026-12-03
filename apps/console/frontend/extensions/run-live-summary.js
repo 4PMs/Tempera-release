@@ -47,11 +47,25 @@
     return `<div style="display:flex;flex-wrap:wrap;gap:2px 16px;color:var(--muted-foreground)"><span>지시 ${list.length}건</span><span>${esc(parts.join(" · "))}</span>${lines.join("")}</div>`;
   };
 
-  const html = (view, instructions) => {
+  // The policy decisions on this Run's actions, as counted from what the Agent and the Console stored (GET /api/runs/{id}/policy-trace). A
+  // person's pending approval comes first: it is what the Run is waiting for. A kind with none is not shown, and a Run that is still going
+  // has no refusals yet (the Agent records them when it ends), which the detail panel says.
+  const CHIPS = [["awaiting_approval", "승인 대기"], ["impact_blocked", "Impact 정책 차단"], ["scope_blocked", "범위 이탈 시도 차단"],
+    ["policy_denied", "정책 차단(기타)"], ["scope_instruction_refused", "범위 밖 지시 거부"], ["duplicate_removed", "중복 작업 제거"], ["not_executable", "실행 불가"], ["response_withheld", "응답 증적 없음"]];
+  const decisions = (trace) => {
+    if (!trace?.available) return "";
+    const counts = trace.counts || {};
+    const proofs = (trace.items || []).filter((i) => i.safe_proof).length;
+    const parts = CHIPS.filter(([kind]) => counts[kind]).map(([kind, name]) => `<span${kind === "awaiting_approval" ? ' style="color:var(--foreground);font-weight:500"' : ""}>${name} ${counts[kind]}</span>`);
+    if (proofs) parts.push(`<span>Safe Proof ${proofs}</span>`);
+    return parts.length ? `<div style="display:flex;flex-wrap:wrap;gap:2px 16px;color:var(--muted-foreground)"><span>정책 판정</span>${parts.join("")}</div>` : "";
+  };
+
+  const html = (view, instructions, trace) => {
     const doing = now(view);
     const extra = (view.workers || []).filter((w) => w.current_intent).length - doing.length;
     return `<div style="display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;font-variant-numeric:tabular-nums">${shared().summaryLine(view)}</div>
-      ${doing.length ? `<div style="display:flex;flex-wrap:wrap;gap:2px 16px;color:var(--muted-foreground)"><span>지금</span>${doing.join("")}${extra > 0 ? `<span>외 ${extra}개</span>` : ""}</div>` : ""}${steer(instructions)}`;
+      ${doing.length ? `<div style="display:flex;flex-wrap:wrap;gap:2px 16px;color:var(--muted-foreground)"><span>지금</span>${doing.join("")}${extra > 0 ? `<span>외 ${extra}개</span>` : ""}</div>` : ""}${decisions(trace)}${steer(instructions)}`;
   };
 
   const place = (markup) => {
@@ -82,11 +96,13 @@
     if (!match || !shared()) { row?.remove(); row = null; runId = null; return; }
     runId = match[1];
     try {
-      const [view, steered] = await Promise.all([
-        shared().fetchView(runId),
-        fetch(`/api/runs/${runId}/instructions`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-      ]);
-      if (view?.available) place(html(view, steered?.instructions)); else { row?.remove(); row = null; }
+      const get = (path) => fetch(`/api/runs/${runId}/${path}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      const [view, steered, trace] = await Promise.all([shared().fetchView(runId), get("instructions"), get("policy-trace")]);
+      if (view?.available) {
+        place(html(view, steered?.instructions, trace));
+        // the detail panel shows the same counts in its title, without asking again
+        window.dispatchEvent(new CustomEvent("tp-live-trace", { detail: { runId, counts: trace?.counts || {} } }));
+      } else { row?.remove(); row = null; }
     } catch { /* keep the last line */ }
     timer = window.setTimeout(load, POLL_MS);
   };

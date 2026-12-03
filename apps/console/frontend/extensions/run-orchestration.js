@@ -25,12 +25,12 @@
   };
   // Where a Run ended, in the five words the operator thinks in. Anything else keeps its own label.
   const OUTCOME = {
-    goal_completed: ["완료", "ok"], partial_complete: ["부분 완료", "warn"],
-    policy_blocked: ["차단", "bad"], roe_blocked: ["차단", "bad"], tool_not_permitted: ["차단", "bad"],
-    stalled: ["정체", "warn"], no_executable_intent: ["정체", "warn"],
-    execution_failed: ["실패", "bad"], execution_error: ["실패", "bad"], startup_failed: ["실패", "bad"],
-    token_budget_exhausted: ["예산 소진", "warn"], time_limit: ["시간 제한", "warn"], step_limit: ["단계 한도", "warn"],
-    safety_step_limit: ["단계 한도", "warn"], operator_stopped: ["운영자 중지", "none"], operator_paused: ["일시정지", "none"],
+    goal_completed: ["목표 달성", "ok"], partial_complete: ["부분 달성", "warn"],
+    policy_blocked: ["정책상 종료", "bad"], roe_blocked: ["정책상 종료", "bad"], tool_not_permitted: ["정책상 종료", "bad"],
+    stalled: ["정체 감지", "warn"], no_executable_intent: ["실행 가능한 작업 없음", "warn"],
+    execution_failed: ["Runtime 오류", "bad"], execution_error: ["Runtime 오류", "bad"], startup_failed: ["Runtime 오류", "bad"],
+    token_budget_exhausted: ["토큰 예산 소진", "warn"], time_limit: ["시간 제한", "warn"], step_limit: ["단계 한도", "warn"],
+    safety_step_limit: ["단계 한도", "warn"], operator_stopped: ["운영자 중단", "none"], operator_paused: ["일시정지", "none"],
   };
   const NOTE = {
     "constraint self-check only": "실행 전 제약 확인에만 사용", "only for free-text conditions, when enabled": "자유 서술 조건에만, 켜져 있을 때",
@@ -72,7 +72,7 @@
   };
 
   // What the scheduler did, in one line: also used by the live Run page, so the two never disagree.
-  const ENDED = { stopped: ["운영자 중지", "none"], completed: ["완료", "ok"], failed: ["실패", "bad"] };
+  const ENDED = { stopped: ["운영자 중단", "none"], completed: ["완료", "ok"], failed: ["실패", "bad"] };
   const outcomeOf = (t, status) => {
     if (status === "paused") return ["일시정지 중", "none"];
     // The scheduler keeps operator_paused as its last state when the operator then ended the Run, so the Run's state decides.
@@ -96,13 +96,22 @@
     const [label_, tone] = outcomeOf(view.termination, view._status);
     const [covered, total] = coverageOf(view);
     const tokens = tokensOf(view);
+    const usage = view.model_usage || {};
+    const ledger = usage.budget_state;
+    const active = (view.workers || []).filter((w) => w.current_intent).length;
     const dot = `<span aria-hidden="true" style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:${tone === "none" || tone === "warn" ? "transparent" : MARK[tone]};border:1.5px solid ${MARK[tone]}"></span>`;
     const sep = `<span aria-hidden="true" style="color:var(--muted-foreground)">·</span>`;
+    // The Agent refuses a model call whose reserved size (the request's size plus an output allowance) does not fit what is left, so a Run
+    // can end on its budget before the budget is spent. The reserved size is not recorded: it is not shown, only that this is what happened.
+    const reserved = ledger?.exhausted && Number.isInteger(ledger.used) && Number.isInteger(ledger.configured) && ledger.used < ledger.configured
+      ? `<span style="color:var(--muted-foreground)" title="모델 호출 전에 예약하는 양(요청 크기와 출력 여유)이 남은 예산 ${esc(num(ledger.remaining))}을 넘어 호출하지 않고 종료했습니다. 예약량은 기록되지 않습니다">남은 예산이 다음 호출 예약량보다 작음</span>` : "";
+    const cost = usage.cost_usd == null ? "비용 측정되지 않음" : `비용 $${esc(usage.cost_usd)}${usage.cost_complete ? "" : " (일부 호출만)"}`;
     return [`<span style="color:var(--muted-foreground)">실행 구성</span>`,
-      `<span>Worker ${esc(view.worker_count ?? view.workers.length)}개</span>`,
+      `<span>${active ? `Worker 실행 중 ${active}/${esc(view.worker_count ?? view.workers.length)}` : `Worker ${esc(view.worker_count ?? view.workers.length)}개`}</span>`,
       `<span>${dot}${esc(label_)}</span>`,
       `<span>${total ? `Coverage ${covered}/${total}` : "Coverage 항목 없음"}</span>`,
-      `<span>토큰 ${esc(num(tokens))}${view._budget ? ` / ${esc(num(view._budget))}` : ""}</span>`].join(sep);
+      `<span>토큰 ${esc(num(tokens))}${view._budget ? ` / ${esc(num(view._budget))}` : ""}</span>${reserved ? sep + reserved : ""}`,
+      `<span style="color:var(--muted-foreground)">${cost}</span>`].join(sep);
   };
 
   const render = (view) => {
