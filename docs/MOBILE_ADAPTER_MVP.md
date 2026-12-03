@@ -67,6 +67,28 @@ not be uploaded to the Console or copied into a Run directory:
 The mobile Runner refuses an unknown device reference, an unapproved package,
 or an ambiguous registry match before it invokes ADB.
 
+## Console asset and run flow
+
+The Console now exposes a minimal mobile panel on the Run start page. It is
+intentionally functional rather than visual-polish complete:
+
+1. The connector operator prepares the local enrollment file above. Its raw
+   ADB serial never becomes a Console asset or API response.
+2. In the mobile panel, select the returned opaque device reference and its
+   approved package, then register them in the chosen environment using the
+   existing environment asset and asset-link APIs.
+3. Registration creates a `mobile-device` asset, a `mobile-application`
+   asset, and an `installed-on` graph link. Only the opaque reference and
+   package name are stored.
+4. Enter a request such as "백업 설정만 확인해줘" and start the mobile run.
+   The runner maps a recognized request to approved read-only checks. Unknown
+   or mutation-oriented requests are blocked before ADB execution.
+
+The Console process and the local mobile runner must receive the same
+`TEMPERA_MOBILE_ENROLLMENTS_FILE` path. In a container deployment this should
+be mounted as a connector-local read-only configuration file, never bundled
+into the frontend or committed to the repository.
+
 ## Outcome semantics
 
 An old Android patch is emitted as `review_required`, not as a confirmed

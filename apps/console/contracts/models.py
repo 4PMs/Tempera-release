@@ -1,3 +1,4 @@
+import re
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
@@ -521,6 +522,17 @@ class EnvironmentAssetCreate(BaseModel):
     ip_addresses: list[str] = Field(default_factory=list, max_length=32)
     interface_name: str | None = Field(default=None, max_length=120)
     platform: str | None = Field(default=None, max_length=120)
+
+    @model_validator(mode="after")
+    def mobile_assets_keep_only_safe_identifiers(self):
+        value = (self.address or "").strip()
+        if self.asset_type == "mobile-device" and value and not re.fullmatch(r"android-[a-f0-9]{16}", value):
+            raise ValueError("mobile-device address must be an opaque android-* device reference")
+        if self.asset_type == "mobile-application" and value and not re.fullmatch(
+            r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+", value
+        ):
+            raise ValueError("mobile-application address must be an Android package name")
+        return self
 
 
 class EnvironmentAssetLinkCreate(BaseModel):

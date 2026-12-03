@@ -1,0 +1,67 @@
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from tests.test_run_contract_preview import load_app
+
+
+class MobileAssetsApi(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        registry = Path(self.temp.name) / "mobile-enrollments.json"
+        self.device_ref = "android-0123456789abcdef"
+        self.package_name = "owasp.mstg.uncrackable1"
+        registry.write_text(json.dumps({"enrollments": [{
+            "device_ref": self.device_ref,
+            "adb_serial": "private-test-serial",
+            "approved_packages": [self.package_name],
+        }]}), encoding="utf-8")
+        self.previous = os.environ.get("TEMPERA_MOBILE_ENROLLMENTS_FILE")
+        os.environ["TEMPERA_MOBILE_ENROLLMENTS_FILE"] = str(registry)
+        self.loaded, self.restore = load_app(gate=False)
+        self.client = TestClient(self.loaded.app, base_url="http://localhost")
+        self.client.post("/api/environments", json={
+            "name": "mobile-lab", "base_url": "http://mobile.invalid", "asset_type": "mobile-device",
+        }).raise_for_status()
+
+    def tearDown(self):
+        self.client.close()
+        self.restore()
+        if self.previous is None:
+            os.environ.pop("TEMPERA_MOBILE_ENROLLMENTS_FILE", None)
+        else:
+            os.environ["TEMPERA_MOBILE_ENROLLMENTS_FILE"] = self.previous
+        self.temp.cleanup()
+
+    def test_safe_enrollment_uses_existing_environment_asset_apis(self):
+        listed = self.client.get("/api/mobile/enrollments")
+        self.assertEqual(listed.status_code, 200)
+        self.assertIn(self.device_ref, listed.text)
+        self.assertNotIn("private-test-serial", listed.text)
+
+        device = {"id": "mobile-device-0123456789abcdef", "name": "Android lab", "asset_type": "mobile-device", "address": self.device_ref}
+        application = {"id": "mobile-app-0123456789abcdef", "name": self.package_name, "asset_type": "mobile-application", "address": self.package_name}
+        for body in (device, application):
+            response = self.client.post("/api/environments/mobile-lab/assets", json=body)
+            self.assertEqual(response.status_code, 201, response.text)
+        link = self.client.post("/api/environments/mobile-lab/asset-links", json={
+            "id": "mobile-link-0123456789abcdef", "from_asset_id": device["id"],
+            "to_asset_id": application["id"], "label": "installed-on",
+        })
+        self.assertEqual(link.status_code, 201, link.text)
+        assets = self.client.get("/api/environments/mobile-lab/assets")
+        links = self.client.get("/api/environments/mobile-lab/asset-links")
+        self.assertIn(self.device_ref, assets.text)
+        self.assertIn(self.package_name, assets.text)
+        self.assertNotIn("private-test-serial", assets.text)
+        self.assertEqual(links.json()[0]["label"], "installed-on")
+
+    def test_mobile_assets_reject_raw_adb_identity(self):
+        response = self.client.post("/api/environments/mobile-lab/assets", json={
+            "id": "mobile-device-raw", "name": "unsafe", "asset_type": "mobile-device", "address": "private-test-serial",
+        })
+        self.assertEqual(response.status_code, 422)

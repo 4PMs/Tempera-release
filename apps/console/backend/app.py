@@ -46,6 +46,7 @@ from console.backend.reporting import environment_report, environment_review
 from starlette.concurrency import run_in_threadpool
 from console.contracts.models import ConnectionTestRequest, EnvironmentCreate, EnvironmentUpdate, RunConfig
 from console.contracts.models import AssetDiscoveryRequest, AssetDiscoveryImport, EnvironmentAssetCreate, EnvironmentAssetLinkCreate
+from console.backend.mobile_registry import enrolled_mobile_options
 from console.backend.web_environment import environment_extras, validate_scope, web_candidate
 from console.backend.runs import agent_history, environment_link, finding_verification, native_coverage, orchestration_view, readiness
 from console.backend.runs import finding_view
@@ -923,6 +924,12 @@ def findings_for(name: str, since: datetime | None = None, until: datetime | Non
 @app.get("/api/environments/{name}/assets")
 def environment_assets(name: str):
     return store.list_environment_assets(name)
+
+
+@app.get("/api/mobile/enrollments")
+def mobile_enrollments():
+    """Safe enrollment choices; local serials stay on the connector host."""
+    return {"enrollments": enrolled_mobile_options()}
 
 
 @app.get("/api/environments/{name}/asset-links")

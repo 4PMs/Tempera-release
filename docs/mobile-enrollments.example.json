@@ -1,0 +1,9 @@
+{
+  "enrollments": [
+    {
+      "device_ref": "android-0123456789abcdef",
+      "adb_serial": "emulator-5554",
+      "approved_packages": ["org.owasp.uncrackable1"]
+    }
+  ]
+}
