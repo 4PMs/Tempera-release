@@ -2,6 +2,10 @@
 
 This pass is Console-only. No Agent, Runtime, Planner, Tokenomics, benchmark, container, or release image was changed.
 
+## UI scope correction
+
+The Phase 3-3/3-4 DOM replacement Extensions were removed after QA review. The packaged Console now keeps the existing Findings, Evidence, Overview, Report, and Retest surfaces and their existing navigation; the normalized APIs remain available for native integration when the original frontend source is available. No replacement panel, new route, or duplicate list is shipped.
+
 ## Verified
 
 - The Console regression set remains **47 passed, 5 skipped**. Every skip is the existing `rule-based verifier not implemented yet` test at `tests/test_finding_verdict.py:197,201,205,209,213`; no assertion was removed or weakened.
