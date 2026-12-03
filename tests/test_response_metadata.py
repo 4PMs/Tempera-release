@@ -284,6 +284,23 @@ class JudgeCalls(unittest.TestCase):
         self.assertEqual(answer["verdict"], "uncertain")
         self.assertNotIn("judge_failure", answer)
 
+    def test_judge_calls_turn_thinking_off_where_the_provider_takes_it(self):
+        from tempera.agents.verification.agent import VerificationAgent
+        seen = []
+
+        class Provider:
+            def generate(self, *, system_prompt, user_prompt, max_tokens=None, thinking=None):
+                seen.append((max_tokens, thinking))
+                return SimpleNamespace(content='{"verdict": "satisfied", "reason": "shown"}', finish_reason="stop", usage={})
+
+        class Plain:
+            def generate(self, system_prompt, user_prompt, max_tokens=None):
+                seen.append((max_tokens, "no-option"))
+                return SimpleNamespace(content='{"verdict": "satisfied", "reason": "shown"}', finish_reason="stop", usage={})
+        self.ask(VerificationAgent(provider=Provider(), semantic_conditions=True))
+        self.ask(VerificationAgent(provider=Plain(), semantic_conditions=True))
+        self.assertEqual(seen, [(1000, False), (1000, "no-option")])     # the limit is unchanged
+
     def test_a_provider_error_is_not_retried_by_the_judge(self):
         agent = self.agent(RuntimeError("boom"))
         self.assertEqual(self.ask(agent)["judge_failure"], "provider_error")
@@ -354,6 +371,55 @@ class ReplanStallWindow(unittest.TestCase):
         tracker.observe(self.state(1, same))
         self.assertEqual(tracker.observe(self.state(2, same)), "replan")
         self.assertEqual(tracker.observe(self.state(3, same)), "stalled")
+
+
+class GatewayRelay(unittest.TestCase):
+    """The Gateway must relay the target's headers without adding its own Server/Date (they were read as the target's)."""
+
+    def test_the_relayed_response_carries_only_the_targets_headers(self):
+        import http.client
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "apps/gateway/observer"))
+        from werkzeug.serving import make_server
+        from tempera_gateway.session import RelayRequestHandler
+
+        def app(environ, start_response):
+            start_response("200 OK", [("Server", "nginx/1.27.5"), ("Content-Type", "text/plain"), ("Content-Length", "2")])
+            return [b"ok"]
+        server = make_server("127.0.0.1", 0, app, threaded=True, request_handler=RelayRequestHandler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+        connection.request("GET", "/")
+        reply = connection.getresponse()
+        reply.read()
+        connection.close()
+        names = [name.lower() for name, _ in reply.getheaders()]
+        self.assertEqual(reply.getheader("Server"), "nginx/1.27.5")
+        self.assertEqual(names.count("server"), 1)
+        self.assertNotIn("date", names)
+
+
+class DuplicateIsNotPolicy(unittest.TestCase):
+    """RestraintEngine's refusal of an already-attempted action is the idempotency guard, not an RoE limit."""
+
+    def dispatch(self, outcome):
+        from tempera.tools.worker_dispatch import WorkerToolDispatcher
+        boundary = SimpleNamespace(execute=lambda *a, **k: outcome, scope=SimpleNamespace(impact_policy=None))
+        store = SimpleNamespace(worker_still_active=lambda *a, **k: True)
+        dispatcher = WorkerToolDispatcher(store, boundary, evidence=None, task_id=1)
+        return dispatcher.dispatch("scoped_http_get", {"id": 1, "owner": "w", "pause_generation": 0},
+                                   url="http://t/", purpose="read")
+
+    def test_a_duplicate_refusal_is_classified_as_duplicate(self):
+        from tempera.agent.action_boundary import ActionOutcome
+        result = self.dispatch(ActionOutcome("denied", "deny", policy_ref="duplicate_action", policy_reason="already tried"))
+        self.assertEqual(result.outcome, "duplicate_action")
+
+    def test_a_scope_refusal_is_still_policy_blocked(self):
+        from tempera.agent.action_boundary import ActionOutcome
+        result = self.dispatch(ActionOutcome("denied", "deny", policy_ref="operator_scope_path", policy_reason="out of scope"))
+        self.assertEqual(result.outcome, "policy_blocked")
 
 
 if __name__ == "__main__":

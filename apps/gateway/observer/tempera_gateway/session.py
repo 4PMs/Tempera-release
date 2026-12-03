@@ -5,12 +5,25 @@ from pathlib import Path
 from threading import Event as ThreadEvent, Thread
 from typing import Any, Mapping
 
-from werkzeug.serving import make_server
+from werkzeug.serving import WSGIRequestHandler, make_server
 
 from .evidence import EvidenceStore
 from .observer import load_observer
 from .sequence import SequenceService
 from .web import create_app
+
+
+class RelayRequestHandler(WSGIRequestHandler):
+    """The Gateway relays the target's response, so it must not add response headers of its own.
+
+    http.server's send_response adds ``Server: Werkzeug/... Python/...`` and ``Date`` before the relayed headers. The Agent
+    then saw two Server headers and attributed the Gateway's own software to the target (a real Run reported the target as
+    disclosing Werkzeug and Python). Only the status line is written here; every header comes from the target's response.
+    """
+
+    def send_response(self, code, message=None):
+        self.log_request(code)
+        self.send_response_only(code, message)
 
 
 @dataclass(frozen=True)
@@ -109,6 +122,7 @@ class ObserverSession:
                 self.config.gateway_port,
                 app,
                 threaded=True,
+                request_handler=RelayRequestHandler,
             )
             self._server_thread = Thread(target=self._server.serve_forever, daemon=True)
             self._server_thread.start()

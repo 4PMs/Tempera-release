@@ -12,6 +12,7 @@ default run makes no verification model call.
 from __future__ import annotations
 
 import hashlib
+import inspect
 import json
 import re
 from dataclasses import dataclass, field, replace
@@ -217,7 +218,7 @@ class VerificationAgent:
             try:
                 try:
                     response = self.provider.generate(system_prompt=system + _BRIEF, user_prompt=prompt,
-                                                      max_tokens=_JUDGE_MAX_TOKENS)
+                                                      max_tokens=_JUDGE_MAX_TOKENS, **self._no_thinking())
                 except Exception as exc:  # noqa: BLE001 - the provider's own retry already ran
                     raise JudgeFailure("provider_error", type(exc).__name__) from None
                 usage = getattr(response, "usage", None) or {}
@@ -249,6 +250,17 @@ class VerificationAgent:
                 with self._calls_lock:
                     self.calls.append(record)
         raise last
+
+    def _no_thinking(self) -> dict:
+        """Judges answer one short JSON object. With DeepSeek thinking on, reasoning tokens count against max_tokens: real
+        judge calls of the same size used 200-1000 completion tokens and 11 of 38 were cut off (finish_reason=length).
+        Thinking is turned off for judge calls where the provider takes the option; the limit itself is not raised."""
+        try:
+            parameters = inspect.signature(self.provider.generate).parameters
+        except (TypeError, ValueError):
+            return {}
+        accepts = "thinking" in parameters or any(p.kind is p.VAR_KEYWORD for p in parameters.values())
+        return {"thinking": False} if accepts else {}
 
     def call_summary(self) -> dict:
         """Calls per judgement kind, with outcomes and tokens, for the Run result."""

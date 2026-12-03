@@ -18,6 +18,8 @@ Policy (``POLICY_ID``):
               csrf/password): name kept, value ``[REDACTED]``.
   volatile    clock-derived headers (Date, Age, Expires, Retry-After, request ids): name kept, value ``[not retained]``,
               so the stored metadata is the same for the same response.
+  hop_by_hop  Connection/Keep-Alive/Transfer-Encoding/TE/Trailer: they describe the connection to the Gateway, not the
+              target; name kept, value ``[not retained]``.
   withheld    every other header: name kept so its presence is known, value ``[not retained]``.
 
 The header values are never sent to the ROE-RS screener model: only allow-listed structural values are kept, and they
@@ -52,8 +54,8 @@ _RETAINED = frozenset({
     "server", "x-powered-by", "x-aspnet-version", "x-aspnetmvc-version", "x-generator", "via", "x-runtime",
     # representation and caching
     "content-type", "content-length", "content-encoding", "content-language", "content-disposition",
-    "transfer-encoding", "cache-control", "pragma", "vary", "etag", "last-modified",
-    "accept-ranges", "allow", "connection", "keep-alive", "alt-svc", "upgrade",
+    "cache-control", "pragma", "vary", "etag", "last-modified",
+    "accept-ranges", "allow", "alt-svc", "upgrade",
     "report-to", "reporting-endpoints", "nel",
 })
 _URL_VALUED = frozenset({"location", "content-location", "refresh", "link"})
@@ -66,6 +68,8 @@ _COOKIE_ATTRIBUTES = {"secure", "httponly", "samesite", "path", "domain", "max-a
 # Values that change with every response (clock-derived). Presence is kept, the value is not: a stored metadata object
 # must be the same for the same response, or every request would look like new evidence to the progress detector.
 _VOLATILE = frozenset({"date", "age", "expires", "retry-after", "x-request-id", "x-correlation-id"})
+# Hop-by-hop headers describe the connection the response arrived on (Agent <-> Gateway), not the target's configuration.
+_HOP_BY_HOP = frozenset({"connection", "keep-alive", "transfer-encoding", "te", "trailer", "proxy-connection"})
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 _URL_IN_VALUE = re.compile(r"(?:https?://|/)[^\s<>\"';,]*")
 
@@ -115,6 +119,8 @@ def _value(name: str, value: str) -> tuple[str, str]:
         return "url", _clean(_URL_IN_VALUE.sub(lambda m: _redact_url(m.group(0)), value))
     if name in _VOLATILE:
         return "volatile", WITHHELD
+    if name in _HOP_BY_HOP:
+        return "hop_by_hop", WITHHELD
     if name in _RETAINED:
         return "retained", _clean(value)
     if _SENSITIVE_WORD.search(name):

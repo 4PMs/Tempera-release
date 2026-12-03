@@ -170,6 +170,10 @@ class WorkerToolDispatcher:
             failure_kind, observation_status = classify_tool_outcome(
                 outcome.status, status_code=outcome.status_code,
             )
+            if outcome.status == "denied" and outcome.policy_ref == "duplicate_action":
+                # RestraintEngine refuses an action already attempted in this task. That is the idempotency guard, not an
+                # RoE/scope limit on the assessment, and must not count as policy blocking it.
+                failure_kind = "duplicate_action"
             # Prefer the boundary's own reason (what policy was applied and why) when there is one; it is strictly
             # more specific than the generic no-evidence note, and the two are not in tension: a policy-blocked
             # action never reaches the response filter either, so no evidence was stored either way.

@@ -775,6 +775,10 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             and any(item.get("outcome") in {"policy_blocked", "policy_restricted"}
                     for item in worker_observations)):
         termination_reason = "policy_blocked"
+    if goal_met and termination_reason in {"no_executable_intent", "stalled", "partial_complete", "policy_blocked"}:
+        # The loop stopped for lack of new work, and the final plan's verified claim then met every goal: the customer
+        # outcome decides the reason (a Run once said "policy_blocked" with its goal met).
+        termination_reason = "goal_completed"
     result = {
         "engine": "tempera.agent",
         "task_id": task_id,
