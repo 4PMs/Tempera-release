@@ -1351,6 +1351,13 @@ def run_orchestration(run_id: str):
     return orchestration_view.build(directory(run_id))
 
 
+@app.get("/api/runs/{run_id}/policy-trace")
+def run_policy_trace(run_id: str):
+    """Policy decisions on this Run's actions and its Safe Proof steps, as stored (a refused action is recorded when the Run ends)."""
+    from console.backend.runs import policy_trace
+    return policy_trace.build(directory(run_id))
+
+
 @app.get("/api/runs/{run_id}/contract")
 def run_contract(run_id: str):
     """The contract this Run was started under (target, scope, objectives, limits, model, the approved RoE's snapshot), as written at start."""

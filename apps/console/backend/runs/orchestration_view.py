@@ -244,7 +244,9 @@ def build(root: Path) -> dict[str, Any]:
         "intents": intents,
         "observations": [{key: item.get(key) for key in (
             "observation_id", "intent_id", "tool", "target", "outcome", "observation_status", "status_code",
-            "evidence_sha256", "source", "safe_proof")} for item in observations],
+            "evidence_sha256", "source", "safe_proof",
+            # What the ActionBoundary itself decided, kept on the stored record: the raw status, the policy reference and its reason.
+            "boundary_status", "policy_ref", "policy_reason", "action_id", "detail")} for item in observations],
         # Workers here make no model calls; the model use that exists is attributed to the agent that made it.
         "agents": agent_records,
         "objectives": _concluded_objectives(ledger["objectives"], result if finished else {}),
@@ -266,6 +268,8 @@ def build(root: Path) -> dict[str, Any]:
                      "ever_progressed": progress.get("ever_progressed")} if finished else None,
         "model_usage": {"by_agent": by_agent, "by_role": by_role, "total_tokens": usage.get("total_tokens"), "cost_usd": usage.get("cost_usd"),
                         "cost_complete": usage.get("cost_complete"),
+                        # The Agent's own budget ledger at the end of the Run: configured, used, reserved (calls in flight), remaining, exhausted.
+                        "budget_state": usage.get("budget_state"),
                         "per_worker": None,
                         "per_worker_note": "Workers call tools, not a model; token and cost are attributed per agent role."},
         "finding_verification": {"mode": shadow.get("mode"), "metrics": shadow.get("metrics"),
