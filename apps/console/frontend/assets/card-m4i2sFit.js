@@ -1,1 +1,0 @@
-import"./rolldown-runtime-B0Z9INg1.js";import{a as e,t}from"./jsx-runtime-lBn2MXaT.js";import{Q as n}from"./dialog-a6nUZlNZ.js";e();var r=t();function i({className:e,...t}){return(0,r.jsx)(`div`,{className:n(`surface`,e),...t})}export{i as t};
