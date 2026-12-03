@@ -5,7 +5,7 @@ from console.contracts.models import RemediationCreate, RetestCreate
 from ..runs.verification import verify
 
 
-def create_router(store, directory, run_bundle):
+def create_router(store, directory, run_bundle, finding_ids=None):
     router = APIRouter()
 
     def _remediation_or_404(remediation_id):
@@ -14,12 +14,19 @@ def create_router(store, directory, run_bundle):
             raise HTTPException(404, "remediation not found")
         return record
 
+    def _validate_finding(run_id, finding_id):
+        if finding_id and finding_ids is not None and finding_id not in finding_ids(run_id):
+            raise HTTPException(422, "finding id does not belong to the selected Run")
+
     def _verdict(remediation: dict, retest_run_id: str | None = None) -> dict:
         retests = store.list_retests(remediation["remediation_id"])
         if retest_run_id is not None and retest_run_id not in {item["retest_run_id"] for item in retests}:
             raise HTTPException(404, "retest Run is not linked to this remediation")
-        chosen = retest_run_id or (retests[0]["retest_run_id"] if retests else None)
-        return verify(remediation, run_bundle(remediation["baseline_run_id"]), run_bundle(chosen) if chosen else None)
+        selected = next((item for item in retests if item["retest_run_id"] == retest_run_id), None) if retest_run_id else (retests[0] if retests else None)
+        chosen = selected["retest_run_id"] if selected else None
+        return {**verify(remediation, run_bundle(remediation["baseline_run_id"]), run_bundle(chosen) if chosen else None),
+                "original_finding_id": remediation.get("original_finding_id"),
+                "retest_finding_id": selected.get("retest_finding_id") if selected else None}
 
 
 
@@ -27,9 +34,11 @@ def create_router(store, directory, run_bundle):
     @router.post("/api/remediations", status_code=201)
     def create_remediation(body: RemediationCreate):
         directory(body.baseline_run_id)
+        _validate_finding(body.baseline_run_id, body.original_finding_id)
         return store.create_remediation(
             f"rem-{secrets.token_hex(6)}",
             body.baseline_run_id,
+            body.original_finding_id,
             body.kind,
             body.scope,
             body.title,
@@ -48,6 +57,7 @@ def create_router(store, directory, run_bundle):
                     retest["retest_run_id"]
                     for retest in store.list_retests(item["remediation_id"])
                 ],
+                "retests": store.list_retests(item["remediation_id"]),
             }
             for item in store.list_remediations(baseline_run_id)
         ]
@@ -67,8 +77,9 @@ def create_router(store, directory, run_bundle):
         if body.retest_run_id == remediation["baseline_run_id"]:
             raise HTTPException(400, "the retest Run must differ from the baseline Run")
         directory(body.retest_run_id)
+        _validate_finding(body.retest_run_id, body.retest_finding_id)
         return store.add_retest(
-            f"rt-{secrets.token_hex(6)}", remediation_id, body.retest_run_id
+            f"rt-{secrets.token_hex(6)}", remediation_id, body.retest_run_id, body.retest_finding_id
         )
 
 

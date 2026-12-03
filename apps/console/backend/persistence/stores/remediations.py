@@ -11,16 +11,16 @@ class RemediationMixin:
         return data
 
 
-    def create_remediation(self, remediation_id: str, baseline_run_id: str, kind: str, scope: str, title: str,
+    def create_remediation(self, remediation_id: str, baseline_run_id: str, original_finding_id: str | None, kind: str, scope: str, title: str,
                            description: str | None, techniques: list[str], applied_at: str | None) -> dict:
         now = self._now()
         if kind == "applied" and not applied_at:
             applied_at = now
         with self._lock, self._connect() as db:
             db.execute(
-                "INSERT INTO remediations(remediation_id, baseline_run_id, kind, scope, title, description, techniques_json, applied_at, created_at)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (remediation_id, baseline_run_id, kind, scope, title, description, json.dumps(techniques), applied_at, now),
+                "INSERT INTO remediations(remediation_id, baseline_run_id, original_finding_id, kind, scope, title, description, techniques_json, applied_at, created_at)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (remediation_id, baseline_run_id, original_finding_id, kind, scope, title, description, json.dumps(techniques), applied_at, now),
             )
         return self.get_remediation(remediation_id)
 
@@ -47,10 +47,10 @@ class RemediationMixin:
         return self.get_remediation(remediation_id)
 
 
-    def add_retest(self, retest_id: str, remediation_id: str, retest_run_id: str) -> dict:
+    def add_retest(self, retest_id: str, remediation_id: str, retest_run_id: str, retest_finding_id: str | None = None) -> dict:
         with self._lock, self._connect() as db:
-            db.execute("INSERT OR IGNORE INTO retests(retest_id, remediation_id, retest_run_id, created_at) VALUES (?, ?, ?, ?)",
-                       (retest_id, remediation_id, retest_run_id, self._now()))
+            db.execute("INSERT OR IGNORE INTO retests(retest_id, remediation_id, retest_run_id, retest_finding_id, created_at) VALUES (?, ?, ?, ?, ?)",
+                       (retest_id, remediation_id, retest_run_id, retest_finding_id, self._now()))
             row = db.execute("SELECT * FROM retests WHERE remediation_id = ? AND retest_run_id = ?", (remediation_id, retest_run_id)).fetchone()
         return dict(row)
 

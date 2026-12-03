@@ -2823,9 +2823,35 @@ def report_view(run_id: str):
                                  f"보관본 해시 불일치 · {len(audit['archive_mismatches'])}\nRoE · {compliance(run_id)['overall_assessment']}")
         if notice := customer_report.simulation_notice(item):
             doc.executive_summary = f"{notice}\n{doc.executive_summary}"
+    derived = {**report.derive(item, result, weaknesses, activity, doc), "finding_verification": finding_verification.read(path), "coverage": native_coverage.read(path)}
+    normalized = run_findings(run_id)
+    evidence_links = run_evidence_links(run_id)
+    usage = run_usage(run_id)
+    roe = compliance(run_id)
+    shown = lambda value: "Not measured" if value is None or value == "" or value == {} or value == [] else (json.dumps(value, ensure_ascii=False) if isinstance(value, (dict, list)) else str(value))
+    states = normalized.get("counts", {})
+    independent = sum(1 for row in normalized.get("items", []) if row.get("independent_verification"))
+    safe_proof = sum(len(row.get("safe_proof") or []) for row in normalized.get("items", []))
+    integration = (
+        ("Assessment Objective", shown(doc.scope.objective)),
+        ("Applied Run Contract", shown({key: config.get(key) for key in ("environment", "model", "run_token_budget", "max_steps", "timeout_sec", "execution_mode") if config.get(key) is not None})),
+        ("Objective Coverage", shown(derived.get("coverage"))),
+        ("Verified / Inconclusive / Refuted / Not Verified", f"{states.get('verified', 0)} / {states.get('inconclusive', 0)} / {states.get('refuted', 0)} / {states.get('not_verified', 0)}"),
+        ("Reachability", shown([row.get("reachability") for row in normalized.get("items", []) if row.get("reachability") is not None] or None)),
+        ("Evidence References", shown(len(evidence_links.get("references", [])) if evidence_links.get("references") is not None else None)),
+        ("Independent Verification", shown(independent if normalized.get("independent", {}).get("available") else None)),
+        ("Safe Proof", shown(safe_proof if normalized.get("items") else None)),
+        ("RoE Compliance", shown(roe.get("overall_assessment"))),
+        ("Token Usage", shown(usage.get("total_tokens"))),
+        ("Actual API Cost", shown(usage.get("cost_usd"))),
+        ("Model Calls", shown(usage.get("calls_total"))),
+        ("Termination Reason", shown(item.get("termination_reason"))),
+        ("Limitations", shown((item.get("assessment") or {}).get("limitations"))),
+        ("Remediation / Retest", "Recorded in finding sections" if doc.findings else "Not measured"),
+    )
     return {"run_id":run_id, "language": config.get("language") or "en", "doc":doc.model_dump(), "versions":[], "findings":report.scored(doc),
-            "derived":{**report.derive(item, result, weaknesses, activity, doc), "finding_verification": finding_verification.read(path), "coverage": native_coverage.read(path)}, "persisted":True, "read_only":True,
-            "customer_sources":{"run":item, "weaknesses":weaknesses.get("weaknesses", []), "targets":doc.scope.targets}}
+            "derived":{**derived, "evidence_links": evidence_links, "usage": usage, "roe_compliance": roe}, "persisted":True, "read_only":True,
+            "customer_sources":{"run":item, "weaknesses":weaknesses.get("weaknesses", []), "targets":doc.scope.targets, "integration": integration}}
 
 
 def environment_snapshot(name, selection):
@@ -3035,7 +3061,9 @@ def overview(since: datetime | None = None, until: datetime | None = None, days:
 
 app.include_router(cases.create_router(store, alerts_by_ids))
 app.include_router(notifications.create_router(store))
-app.include_router(remediations.create_router(store, directory, run_bundle))
+app.include_router(remediations.create_router(store, directory, run_bundle, lambda run_id: {
+    item.get("id") for item in run_findings(run_id).get("items", []) if item.get("id")
+}))
 app.include_router(roe.create_router(store))
 app.include_router(defense_replays.router)
 

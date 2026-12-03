@@ -394,6 +394,7 @@ class CaseNote(BaseModel):
 
 class RemediationCreate(BaseModel):
     baseline_run_id: str
+    original_finding_id: str | None = Field(default=None, max_length=128)
     kind: Literal["simulated", "applied"] = "simulated"
     scope: Literal["target_fix", "roe_policy", "agent_config"]
     title: str = Field(min_length=1, max_length=200)
@@ -404,6 +405,7 @@ class RemediationCreate(BaseModel):
 
 class RetestCreate(BaseModel):
     retest_run_id: str
+    retest_finding_id: str | None = Field(default=None, max_length=128)
 
 
 class Overlay(BaseModel):

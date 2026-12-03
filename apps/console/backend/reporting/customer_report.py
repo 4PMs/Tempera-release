@@ -166,6 +166,7 @@ class CustomerReport:
     history: list[tuple[str, str, str, str]]
     findings: list[Finding] = field(default_factory=list)
     execution_notice: str = ""
+    integration: tuple[tuple[str, str], ...] = ()
 
     @property
     def confirmed(self) -> int:
@@ -462,5 +463,6 @@ def build(payload: dict, *, sealed: dict | None = None, version: int | None = No
         lead=safe_text((doc.get("lead") or {}).get("name"), "미지정"),
         reviewer=safe_text((doc.get("reviewer") or {}).get("name"), "미지정"),
         work_status=work_status, is_retest=doc.get("is_retest", False),
+        integration=tuple((str(key), safe_text(value, UNKNOWN)) for key, value in sources.get("integration", ())),
         version=f"v{version}" if version is not None else "현재 문서", history=history, findings=findings,
     )

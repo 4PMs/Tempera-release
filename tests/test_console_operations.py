@@ -18,10 +18,13 @@ class ConsoleOperations(TestCase):
     def test_case_lifecycle_and_remediation(self):
         run_id = "archived-ops-fixture"
         agent, _ = self.make_run(run_id)
+        (agent / "result.json").write_text(json.dumps({"status": "completed", "assessment": {"findings": [{"name": "Baseline fixture", "cwe_id": "CWE-552", "severity": "low"}]}}))
         (agent / "lifecycle.jsonl").write_text(json.dumps({
             "seq": 2, "action_id": "a2", "phase": "policy_decision", "decision": "deny",
         }) + "\n")
         self.client.post("/api/product/imports/" + run_id).raise_for_status()
+        finding_ids = [item["id"] for item in self.client.get(f"/api/runs/{run_id}/findings").json()["items"]]
+        self.assertTrue(finding_ids)
         query = {"run_id": run_id}
         alert = self.client.get("/api/alerts", params=query).json()["alerts"][0]["alert_id"]
         update = self.client.post("/api/alerts/state", json={"alert_ids": [alert], "action": "acknowledge"})
@@ -34,11 +37,22 @@ class ConsoleOperations(TestCase):
         self.client.post(path + "/notes", json={"note": "Reviewed"}).raise_for_status()
         self.assertIn(alert, self.client.get(path).json()["alert_ids"])
         self.assertEqual(self.client.post(path + "/transition", json={"action": "resolve"}).json()["status"], "resolved")
-        rem = self.client.post("/api/remediations", json={"baseline_run_id": run_id, "scope": "target_fix", "title": "Fixture"})
+        rem = self.client.post("/api/remediations", json={"baseline_run_id": run_id, "original_finding_id": finding_ids[0], "scope": "target_fix", "title": "Fixture"})
         rem.raise_for_status()
         base = "/api/remediations/" + rem.json()["remediation_id"]
         self.client.post(base + "/apply").raise_for_status()
         self.assertEqual(self.client.get(base + "/verification").json()["status"], "pending_retest")
+        retest_id = "archived-ops-retest-fixture"
+        retest_agent, _ = self.make_run(retest_id)
+        retest_agent.joinpath("result.json").write_text(json.dumps({"status": "completed", "assessment": {"findings": [{"name": "Retest fixture", "cwe_id": "CWE-552", "severity": "low"}]}}))
+        self.client.post("/api/product/imports/" + retest_id).raise_for_status()
+        retest_ids = [item["id"] for item in self.client.get(f"/api/runs/{retest_id}/findings").json()["items"]]
+        self.assertTrue(retest_ids)
+        self.client.post(base + "/retests", json={"retest_run_id": retest_id, "retest_finding_id": retest_ids[0]}).raise_for_status()
+        linked = self.client.get(base + "/verification").json()
+        self.assertEqual((linked["original_finding_id"], linked["retest_finding_id"]), (finding_ids[0], retest_ids[0]))
+        self.assertEqual(self.client.post("/api/remediations", json={"baseline_run_id": run_id, "original_finding_id": "not-in-run", "scope": "target_fix", "title": "Invalid"}).status_code, 422)
+        self.assertEqual(self.client.post(base + "/retests", json={"retest_run_id": retest_id, "retest_finding_id": "not-in-run"}).status_code, 422)
         self.assertEqual(self.client.get("/api/remediations", params={"baseline_run_id": run_id}).json()[0]["kind"], "applied")
 
     def test_notification_delivery(self):
