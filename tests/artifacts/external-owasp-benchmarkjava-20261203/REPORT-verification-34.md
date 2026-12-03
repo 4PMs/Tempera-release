@@ -36,7 +36,7 @@
 - 예산: 8 Run이 `token_budget_exhausted`로 끝났지만 사용량은 155,603–174,824로 상한 200,000보다 25,176–44,397 낮다. 호출 전 예약 방식(`run_usage.py:322-337`: 남은 예산 < 추정치이면 거부) 때문이며, 어떤 Run도 175k를 넘지 않았다.
 
 ## 5. Claim 계약 수정의 회귀
-- 새 테스트 33건 통과(수정 전 소스에서는 10건 실패). 관련 43개 파일 묶음 415 통과/8 skip/0 실패. 전체 스위트는 이 기록 작성 시점에 실행 중이며 결과는 아래 "전체 스위트"에 적는다.
+- 새 테스트 33건 통과(수정 전 소스에서는 10건 실패). 관련 43개 파일 묶음 415 통과/8 skip/0 실패. 전체 스위트(`tests/`, HEAD `b8899a5`): **822 통과, 8 skip, 1 실패**(9분 5초). 실패 1건은 `tests/test_impact_experiment.py::test_a_customer_approved_test_resource_is_allowed_by_condition`(`GET /sandbox/purge`가 대상에 도달하지 않음)이며, 내 변경 이전 트리(`afc06df`, `git archive`로 scratch에 내보내 실행)에서도 **동일하게 실패**한다 → 이번 수정의 회귀가 아니다. 직전 커밋 `afc06df`("preserve impact denies in approved resources", 다른 세션)가 승인된 테스트 자원 안에서 deny를 유지하도록 바꾼 것과 관련이 있어 보이나 테스트 기대값이 낡았는지 제품 회귀인지는 **미확인**이며 건드리지 않았다. Experiment 4(Impact-aware RoE)의 기준 테스트이므로 소유 세션이 확인해야 한다.
 - 수정 효과는 보존 Run의 11건에는 소급되지 않는다(전부 inconclusive 유지). 새 Run에서 `marker`가 실제로 나오는지는 **미확인**.
 
 ## 6. 채점 정합성
