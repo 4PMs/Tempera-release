@@ -37,7 +37,7 @@ type Props = {
 export function RunAnalysis({ view, run, title, onView, onBack, previous, onOpenRun }: Props) {
   const [selected, setSelected] = useState<number | undefined>();
   const [goalScore, setGoalScore] = useState<{ verdict: string; goal_met: boolean | null } | null>();
-  const { rows, stages, artifacts, usage, weaknesses, config, loading } = useRunAnalysis(run.run_id, view !== "replay" && view !== "report", view !== "evidence");
+  const { rows, stages, artifacts, usage, weaknesses, normalizedFindings, config, loading } = useRunAnalysis(run.run_id, view !== "replay" && view !== "report", view !== "evidence");
   useEffect(() => {
     setGoalScore(undefined);
     let active = true;
@@ -65,7 +65,7 @@ export function RunAnalysis({ view, run, title, onView, onBack, previous, onOpen
         ) : view === "trace" ? (
           <AgentStepsTab run={displayedRun} title={title} rows={rows} stages={stages} usage={usage} config={config} selected={selected} onSelect={setSelected} />
         ) : view === "findings" ? (
-          <FindingsTab runId={run.run_id} weaknesses={weaknesses} rows={rows} onOpenStep={openStep} />
+          <FindingsTab runId={run.run_id} weaknesses={weaknesses} normalizedFindings={normalizedFindings} rows={rows} onOpenStep={openStep} />
         ) : view === "flow" ? (
           <AttackFlowTab rows={rows} weaknesses={weaknesses} selected={selected} onSelect={setSelected} />
         ) : (

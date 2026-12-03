@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { api } from "../../api/client";
+import { api, type RunFindingsResponse } from "../../api/client";
 import type { RunDetailAction, RunDetailArtifact, RunDetailOverlay } from "../run-detail/types";
 import type { EnvironmentRisk, VulnerabilityScore } from "../overview/findingsFeed";
 import { buildRows, momentsOf, stagesOf, statsOf } from "./analysisModel";
@@ -45,13 +45,14 @@ export function useRunAnalysis(runId: string, enabled = true, details = true) {
   const [artifacts, setArtifacts] = useState<RunDetailArtifact[]>([]);
   const [usage, setUsage] = useState<RunUsageDetail>();
   const [weaknesses, setWeaknesses] = useState<RunWeaknesses>();
+  const [normalizedFindings, setNormalizedFindings] = useState<RunFindingsResponse>();
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!enabled) return;
     let stale = false;
     setLoading(true);
-    setActions([]); setOverlay(undefined); setArtifacts([]); setUsage(undefined); setWeaknesses(undefined);
+    setActions([]); setOverlay(undefined); setArtifacts([]); setUsage(undefined); setWeaknesses(undefined); setNormalizedFindings(undefined);
     const actionsReady = api.getActions(runId)
       .then((next: RunDetailAction[]) => { if (!stale) setActions(next); })
       .catch(() => undefined);
@@ -74,6 +75,9 @@ export function useRunAnalysis(runId: string, enabled = true, details = true) {
     api.getRunWeaknesses(runId)
       .then((next: RunWeaknesses) => { if (!stale) setWeaknesses(next); })
       .catch(() => undefined);
+    api.getRunFindings(runId)
+      .then((next) => { if (!stale) setNormalizedFindings(next); })
+      .catch(() => undefined);
     return () => { stale = true; };
   }, [runId, enabled, details]);
 
@@ -86,5 +90,5 @@ export function useRunAnalysis(runId: string, enabled = true, details = true) {
     try { return content ? (JSON.parse(content) as RunConfig) : undefined; } catch { return undefined; }
   }, [artifacts]);
 
-  return { actions, overlay, artifacts, usage, weaknesses, config, rows, stages, stats, moments, loading };
+  return { actions, overlay, artifacts, usage, weaknesses, normalizedFindings, config, rows, stages, stats, moments, loading };
 }

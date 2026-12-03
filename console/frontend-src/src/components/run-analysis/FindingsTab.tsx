@@ -4,6 +4,7 @@ import { FacetSelect } from "@/components/ui/facet-select";
 import { ArrowUpRight, ExternalLink } from "@/components/ui/icons";
 import { t } from "@/i18n";
 import { api } from "../../api/client";
+import type { NormalizedFinding, RunFindingsResponse } from "../../api/client";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
@@ -118,7 +119,7 @@ const CONCLUSION: Record<string, string> = {
 };
 
 /** One weakness as a page of a report: whether the Run proved it, what it is, how serious, how it was proved, what to do about it. */
-function Detail({ item, rows, onOpenStep, onReview, reviewing }: { item: Weakness; rows: StepRow[]; onOpenStep: (seq: number) => void; onReview: (status: "accepted" | "rejected") => void; reviewing: boolean }) {
+function Detail({ item, normalized, rows, onOpenStep, onReview, reviewing }: { item: Weakness; normalized?: NormalizedFinding; rows: StepRow[]; onOpenStep: (seq: number) => void; onReview: (status: "accepted" | "rejected") => void; reviewing: boolean }) {
   const band = bandOf(item);
   const reached = item.state === "confirmed" || item.state === "candidate";
   const proof = reached && item.step != null ? rows.find((row) => row.seq === item.step) : undefined;
@@ -143,6 +144,13 @@ function Detail({ item, rows, onOpenStep, onReview, reviewing }: { item: Weaknes
           {item.step != null && reached && <span className="font-normal text-muted-foreground tabular-nums">· #{stepNo(item.step)}{at ? ` · ${at}` : ""}</span>}
           {item.state === "confirmed" && !proof && <span className="font-normal text-muted-foreground">· {t("증거가 기록되지 않았습니다")}</span>}
         </p>
+        {normalized && <p className="m-0 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span>{t("검증 상태")}: {normalized.verification_state}</span>
+          {normalized.claim_validity && <span>{t("주장 타당성")}: {normalized.claim_validity}</span>}
+          {normalized.reachability && <span>{t("도달 가능성")}: {normalized.reachability}</span>}
+          {normalized.independent_verification && <span>{t("독립 검증")}</span>}
+          {normalized.evidence_refs.length > 0 && <span>{t("증적 참조")}: {normalized.evidence_refs.length}</span>}
+        </p>}
       </header>
 
       <dl className="m-0 flex flex-wrap items-end gap-x-10 gap-y-4">
@@ -208,7 +216,7 @@ function Detail({ item, rows, onOpenStep, onReview, reviewing }: { item: Weaknes
  * left and the chosen one fills the rest; with one, it is the page. The detail is always open: what it is, how serious, how the Run proved it
  * with the very request and response, and the usual fix.
  */
-export function FindingsTab({ runId, weaknesses, rows, onOpenStep }: { runId: string; weaknesses?: RunWeaknesses; rows: StepRow[]; onOpenStep: (seq: number) => void }) {
+export function FindingsTab({ runId, weaknesses, normalizedFindings, rows, onOpenStep }: { runId: string; weaknesses?: RunWeaknesses; normalizedFindings?: RunFindingsResponse; rows: StepRow[]; onOpenStep: (seq: number) => void }) {
   const [localWeaknesses, setLocalWeaknesses] = useState(weaknesses);
   const [reviewing, setReviewing] = useState(false);
   const [reviewError, setReviewError] = useState("");
@@ -231,7 +239,8 @@ export function FindingsTab({ runId, weaknesses, rows, onOpenStep }: { runId: st
   if (all.length === 0) return <div className="mx-auto w-full max-w-[1440px] p-4 md:p-6"><Message type="info">{t("이 시나리오에 매핑된 취약점이 없습니다.")}</Message></div>;
   const proven = all.filter((item) => item.state === "confirmed").length;
   const current = items.find((item) => item.id === picked) ?? items[0];
-  const detail = !current ? <p className="m-0 p-6 text-sm text-muted-foreground">{t("조건에 맞는 취약점이 없습니다.")}</p> : <Detail key={current.id} item={current} rows={rows} onOpenStep={onOpenStep} reviewing={reviewing} onReview={(status) => void review(current.id, status)} />;
+  const normalized = normalizedFindings?.items.find((finding) => finding.id === current?.id);
+  const detail = !current ? <p className="m-0 p-6 text-sm text-muted-foreground">{t("조건에 맞는 취약점이 없습니다.")}</p> : <Detail key={current.id} item={current} normalized={normalized} rows={rows} onOpenStep={onOpenStep} reviewing={reviewing} onReview={(status) => void review(current.id, status)} />;
   return (
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-3 p-4 md:p-6">
       {reviewError && <Message type="error">{reviewError}</Message>}

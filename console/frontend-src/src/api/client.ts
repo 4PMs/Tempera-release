@@ -12,6 +12,53 @@ export type ToolMeta = {
   exec?: Record<string, unknown>;
 };
 
+export type NormalizedFinding = {
+  id: string | null;
+  title: string | null;
+  severity?: string | null;
+  cve?: string[];
+  cwe?: string | null;
+  remediation?: string[];
+  agent_report_state?: string;
+  console_review_state?: string | null;
+  claim_validity?: string | null;
+  reachability?: string | null;
+  verification_state: "verified" | "inconclusive" | "refuted" | "not_verified";
+  verification_level?: string | null;
+  verification_mode?: string | null;
+  evidence_refs: string[];
+  gateway_evidence?: Record<string, unknown>;
+  safe_proof?: unknown[];
+  actual_impact?: unknown;
+  evidence_sufficient?: boolean | null;
+  evidence_integrity?: unknown;
+  independent_verification?: boolean;
+};
+
+export type RunFindingsResponse = {
+  schema: string;
+  run_id: string;
+  items: NormalizedFinding[];
+  counts: Record<NormalizedFinding["verification_state"], number>;
+  shadow?: { available: boolean; counts_as_confirmed: false };
+  independent?: { available: boolean; manifest_verified?: unknown };
+};
+
+export type EvidenceLinksResponse = {
+  schema: string;
+  run_id: string;
+  source?: string | null;
+  observed_at?: string | null;
+  hash?: string | null;
+  references: unknown[];
+  actions: Array<{ action_id?: string; timestamp?: string }>;
+  findings: Array<{ id?: string | null; title?: string | null; evidence_refs?: string[] }>;
+  gateway_integrity?: unknown;
+  archive_integrity?: unknown;
+  independent_verification?: unknown;
+  sufficiency?: boolean | null;
+};
+
 export type ToolKind = "command" | "script" | "http";
 
 export type ToolStats = {
@@ -445,6 +492,8 @@ export const api={
  getRunScores:()=>request(`${API_BASE_URL}/api/runs/weakness-scores`).then(json),
  getModelLog:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/model-log`).then(json),
  getRunWeaknesses:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/weaknesses`).then(json),
+ getRunFindings:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/findings`).then(json) as Promise<RunFindingsResponse>,
+ getEvidenceLinks:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/evidence/links`).then(json) as Promise<EvidenceLinksResponse>,
  listWeaknessPoc:(runId:string,cweId:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(runId)}/weaknesses/${encodeURIComponent(cweId)}/poc`).then(json) as Promise<{poc:import('../components/analysis/useRunAnalysis').PocItem[]}>,
  addWeaknessPoc:(runId:string,cweId:string,body:{kind:'artifact'|'note';value:string})=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(runId)}/weaknesses/${encodeURIComponent(cweId)}/poc`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(json) as Promise<import('../components/analysis/useRunAnalysis').PocItem>,
  deleteWeaknessPoc:(runId:string,cweId:string,pocId:number)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(runId)}/weaknesses/${encodeURIComponent(cweId)}/poc/${pocId}`,{method:'DELETE'}),
