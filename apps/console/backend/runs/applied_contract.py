@@ -34,7 +34,8 @@ def build(root: Path) -> dict[str, Any]:
         except roe_contract.PolicyContractError:
             impact = None
         roe = {"id": snapshot.get("policy_id"), "version": snapshot.get("policy_version"), "policy_hash": snapshot.get("policy_hash"),
-               "environment_id": snapshot.get("environment_id"), "impact_policy": impact}
+               "environment_id": snapshot.get("environment_id"), "impact_policy": impact,
+               "effective_roe": snapshot.get("effective_roe")}
     return {
         "available": True, "source": "agent-config.json",
         "target": (config.get("target") or {}).get("url"), "environment": config.get("environment_id"),

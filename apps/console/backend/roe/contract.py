@@ -217,23 +217,75 @@ def compose_policy_layers(layers: list[tuple[str, Mapping[str, Any]]]) -> dict[s
 
 
 def _reject_if_expired(validity: Mapping[str, Any], now: datetime | None = None) -> None:
-    """An approved RoE whose validity window has already ended can never bind to a new Run."""
+    """Reject invalid, not-yet-valid, or expired policy windows."""
+    starts = validity.get("from")
     until = validity.get("until")
-    if not until:
+    if not starts and not until:
         return
-    try:
-        ends = datetime.fromisoformat(str(until))
-    except ValueError as exc:
-        raise PolicyContractError("RoE validity end date is invalid") from exc
-    if ends.tzinfo is None:
+    tz_name = str(validity.get("timezone") or "UTC")
+
+    def parse(value: Any, label: str) -> datetime:
         try:
-            tz = ZoneInfo(str(validity.get("timezone") or "UTC"))
-        except ZoneInfoNotFoundError as exc:
-            raise PolicyContractError("RoE validity timezone is invalid") from exc
-        ends = ends.replace(tzinfo=tz)
-    current = now if now is not None and now.tzinfo is not None else datetime.now(ends.tzinfo)
+            result = datetime.fromisoformat(str(value))
+        except ValueError as exc:
+            raise PolicyContractError(f"RoE validity {label} date is invalid") from exc
+        if result.tzinfo is None:
+            try:
+                result = result.replace(tzinfo=ZoneInfo(tz_name))
+            except ZoneInfoNotFoundError as exc:
+                raise PolicyContractError("RoE validity timezone is invalid") from exc
+        return result
+
+    begins = parse(starts, "start") if starts else None
+    ends = parse(until, "end") if until else None
+    if begins and ends and ends <= begins:
+        raise PolicyContractError("RoE validity end must be after its start")
+    current = now if now is not None and now.tzinfo is not None else datetime.now((ends or begins).tzinfo)
+    if begins and begins > current:
+        raise PolicyContractError("approved RoE validity period has not started")
+    if not ends:
+        return
     if ends <= current:
         raise PolicyContractError("approved RoE validity period has expired")
+
+
+def build_effective_roe(roe: Mapping[str, Any], compiled: Mapping[str, Any]) -> dict[str, Any]:
+    """Normalize existing RoE fields without changing their meaning or storage shape."""
+    impact = compiled.get("impact_policy")
+    return {
+        "schema_version": "effective-roe.v1",
+        "source_fields": {
+            "engagement_contract": ["company_id", "engagement_id", "label", "status", "version"],
+            "asset_scope": ["environment_id", "rules.scope_rules"],
+            "objective_scope": ["rules.objective_scope", "rules.test_cases"],
+            "impact_scope": ["rules.impact_policy"],
+            "advanced_action_restrictions": ["rules.action_rules", "rules.exceptions"],
+            "operational_constraints": ["rules.operational_limits", "rules.stop_conditions"],
+            "credential_data_handling": ["rules.credential_policy", "rules.data_policy"],
+            "verification_constraints": ["rules.approval_policy", "rules.safe_proof", "rules.verification"],
+        },
+        "engagement_contract": {key: roe.get(key) for key in ("company_id", "engagement_id", "label", "status", "version")},
+        "asset_scope": {"environment_id": roe.get("environment_id") or compiled.get("environment_id"),
+                        "scope_rules": deepcopy(compiled.get("scope_rules") or [])},
+        "objective_scope": deepcopy(compiled.get("objective_scope") or compiled.get("test_cases") or []),
+        "impact_scope": {"policy": deepcopy(impact) if isinstance(impact, Mapping) else None,
+                          "enforcement": describe_impact_policy(impact)},
+        "advanced_action_restrictions": {"action_rules": deepcopy(compiled.get("action_rules") or []),
+                                          "runtime_binding": "catalog_only_until_action_catalog_binding",
+                                          "exceptions": deepcopy(compiled.get("exceptions") or [])},
+        "operational_constraints": deepcopy(compiled.get("operational_limits") or {}),
+        "credential_data_handling": {"credential_policy": deepcopy(compiled.get("credential_policy") or {}),
+                                      "data_policy": deepcopy(compiled.get("data_policy") or {})},
+        "verification_constraints": {"approval_policy": deepcopy(compiled.get("approval_policy") or {}),
+                                      "safe_proof": deepcopy((impact or {}).get("safe_proof") if isinstance(impact, Mapping) else {})},
+        "validity": deepcopy(compiled.get("validity") or {}),
+        "execution_support": {
+            "scope_rules": "snapshot_only",
+            "action_rules": "catalog_only",
+            "impact_policy": "runtime_enforced" if impact is not None else "not_configured",
+            "unsupported_impact_categories": list(IMPACT_NOT_ENFORCED),
+        },
+    }
 
 
 def build_roe_snapshot(roe: Mapping[str, Any], layers: list[tuple[str, Mapping[str, Any]]] | None = None, *, now: datetime | None = None) -> dict[str, Any]:
@@ -274,6 +326,7 @@ def build_roe_snapshot(roe: Mapping[str, Any], layers: list[tuple[str, Mapping[s
         clauses = registry["clauses"]
         base["functional_scope"] = roe_clauses.derive_functional_scope(clauses)
         base["semantic_constraints"] = roe_clauses.derive_semantic_constraints(clauses)
+    effective = build_effective_roe(roe, base)
     snapshot = {
         "schema_version": "roe-run-snapshot.v1",
         "policy_id": str(roe["id"]),
@@ -285,10 +338,19 @@ def build_roe_snapshot(roe: Mapping[str, Any], layers: list[tuple[str, Mapping[s
         "compiled_policy": base,
         "clause_registry": deepcopy(dict(registry)) if registry is not None else None,
         "composition": composition,
+        "effective_roe": effective,
         "source_hashes": {"engagement_roe": roe.get("original_sha256") or content_hash(base)},
     }
     snapshot["policy_hash"] = content_hash(snapshot)
     return snapshot
+
+
+def validate_run_binding(snapshot: Mapping[str, Any], environment_id: str | None) -> None:
+    """Reject an explicit Run/engagement environment mismatch; preserve legacy unbound Runs."""
+    policy_environment = snapshot.get("environment_id")
+    requested = str(environment_id or "").strip()
+    if policy_environment and requested and str(policy_environment) != requested:
+        raise PolicyContractError("Run environment does not match the approved RoE environment")
 
 
 def verify_snapshot(snapshot: Mapping[str, Any]) -> None:
