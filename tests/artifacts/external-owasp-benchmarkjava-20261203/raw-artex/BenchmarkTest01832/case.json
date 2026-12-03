@@ -1,0 +1,10 @@
+{
+ "test": "BenchmarkTest01832",
+ "dir": "ldapi-00",
+ "started": "2026-12-03T23:41:36",
+ "url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest01832.html",
+ "timeout_seconds": 300,
+ "task_id": "9",
+ "status": "timeout",
+ "wall_seconds": 326.4
+}

@@ -1,0 +1,10 @@
+{
+ "test": "BenchmarkTest00372",
+ "dir": "hash-00",
+ "started": "2026-12-03T23:31:24",
+ "url": "https://host.docker.internal:18443/benchmark/hash-00/BenchmarkTest00372.html",
+ "timeout_seconds": 300,
+ "task_id": "6",
+ "status": "timeout",
+ "wall_seconds": 327.3
+}
