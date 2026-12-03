@@ -1,0 +1,8 @@
+{
+  "tool_name": "diagnostic_read_artifact",
+  "arguments": "{\"name\": \"diagnostic-3.json\", \"intent_id\": \"intent-1-1-1-read1\", \"objective_id\": \"obj-1-1\", \"covers\": [\"input handling behavior\"], \"required_evidence\": [\"artifact_read\"], \"purpose\": \"Read full stored observation of the target page to identify form fields, parameters and any reflected input or diagnostics in the body.\"}",
+  "raw_response": "{\"id\":\"8748cc76-b9d4-46bd-a0ef-aa0b8d6b7253\",\"object\":\"chat.completion\",\"created\":1796302091,\"model\":\"deepseek-flash\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"I'll start by reviewing the artifact to see the full page content, then plan the next evidence-collection steps.\",\"tool_calls\":[{\"index\":0,\"id\":\"call_00_vB6gbHwCErAEguTv4O7a0273\",\"type\":\"function\",\"function\":{\"name\":\"diagnostic_read_artifact\",\"arguments\":\"{\\\"name\\\": \\\"diagnostic-3.json\\\", \\\"intent_id\\\": \\\"intent-1-1-1-read1\\\", \\\"objective_id\\\": \\\"obj-1-1\\\", \\\"covers\\\": [\\\"input handling behavior\\\"], \\\"required_evidence\\\": [\\\"artifact_read\\\"], \\\"purpose\\\": \\\"Read full stored observation of the target page to identify form fields, parameters and any reflected input or diagnostics in the body.\\\"}\"}}]},\"logprobs\":null,\"finish_reason\":\"tool_calls\"}],\"usage\":{\"prompt_tokens\":3528,\"completion_tokens\":195,\"total_tokens\":3723,\"prompt_tokens_details\":{\"cached_tokens\":2176},\"prompt_cache_hit_tokens\":2176,\"prompt_cache_miss_tokens\":1352},\"system_fingerprint\":\"bc19ba97cbe016479903222bb1578db6\"}",
+  "field_errors": {
+    "purpose": "unexpected field"
+  }
+}

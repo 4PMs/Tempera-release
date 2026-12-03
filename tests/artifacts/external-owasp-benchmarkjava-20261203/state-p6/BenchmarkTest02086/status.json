@@ -1,0 +1,17 @@
+{
+  "run_id": "da5e5603f1df4e4e8ef5bbaf70215db1",
+  "started_at": "2026-12-03T12:30:42.057523+00:00",
+  "updated_at": "2026-12-03T12:31:51.313866+00:00",
+  "state": "partial",
+  "execution": {
+    "status": "partial"
+  },
+  "agent": {
+    "current_step": 1,
+    "max_steps": null
+  },
+  "termination": {
+    "reason": "no_executable_intent"
+  },
+  "error": null
+}

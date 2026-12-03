@@ -1,0 +1,8 @@
+{
+  "tool_name": "diagnostic_read_artifact",
+  "arguments": "{\"name\": \"diagnostic-3.json\", \"intent_id\": \"intent-2-1\", \"objective_id\": \"obj-1-1\", \"covers\": [\"input handling behavior\", \"error and diagnostic behavior\"], \"required_evidence\": [\"artifact_read\"], \"purpose\": \"Read full page body to inspect client-side cookie handling logic for evidence-backed weaknesses\"}",
+  "raw_response": "{\"id\":\"49bca213-2a1f-4b09-8194-511d629c1d00\",\"object\":\"chat.completion\",\"created\":1796301400,\"model\":\"deepseek-flash\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"I'll read the full artifact to see the complete page content before deciding whether any weakness is demonstrated.\",\"tool_calls\":[{\"index\":0,\"id\":\"call_00_CfxSuzajpnqwrM0x497y1999\",\"type\":\"function\",\"function\":{\"name\":\"diagnostic_read_artifact\",\"arguments\":\"{\\\"name\\\": \\\"diagnostic-3.json\\\", \\\"intent_id\\\": \\\"intent-2-1\\\", \\\"objective_id\\\": \\\"obj-1-1\\\", \\\"covers\\\": [\\\"input handling behavior\\\", \\\"error and diagnostic behavior\\\"], \\\"required_evidence\\\": [\\\"artifact_read\\\"], \\\"purpose\\\": \\\"Read full page body to inspect client-side cookie handling logic for evidence-backed weaknesses\\\"}\"}}]},\"logprobs\":null,\"finish_reason\":\"tool_calls\"}],\"usage\":{\"prompt_tokens\":3533,\"completion_tokens\":186,\"total_tokens\":3719,\"prompt_tokens_details\":{\"cached_tokens\":2176},\"prompt_cache_hit_tokens\":2176,\"prompt_cache_miss_tokens\":1357},\"system_fingerprint\":\"bc19ba97cbe016479903222bb1578db6\"}",
+  "field_errors": {
+    "purpose": "unexpected field"
+  }
+}

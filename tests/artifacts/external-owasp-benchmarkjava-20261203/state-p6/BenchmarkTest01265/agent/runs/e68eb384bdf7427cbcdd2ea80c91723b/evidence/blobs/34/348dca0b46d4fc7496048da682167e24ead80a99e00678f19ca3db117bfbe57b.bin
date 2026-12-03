@@ -1,0 +1,12 @@
+label>Do you even foo?</label> <input type="text" id="foo" name="foo" value="foo">
+        </div>
+        <div>
+            <label>Parameter: BenchmarkTest01265 <br>Value:
+            </label> <input type="text" id="BenchmarkTest01265" name="BenchmarkTest01265" value="SafeText">
+        </div>
+        <div>
+            <input type="submit" value="Post it">
+        </div>
+    </form>
+</body>
+</html>

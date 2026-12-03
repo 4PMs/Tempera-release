@@ -1,0 +1,1059 @@
+{
+ "run_id": "5703eb2e57844ff59b418a5e2a4b53ef",
+ "language": "en",
+ "doc": {
+  "title": "5703eb2e57844ff59b418a5e2a4b53ef",
+  "customer": "",
+  "classification": "",
+  "report_date": "2026-12-03",
+  "status": "in_progress",
+  "is_retest": false,
+  "lead": {
+   "name": "",
+   "email": ""
+  },
+  "reviewer": {
+   "name": "",
+   "email": ""
+  },
+  "executive_summary": "실행 ID · 5703eb2e57844ff59b418a5e2a4b53ef\nGateway manifest · verified\n보관본 해시 불일치 · 0\nRoE · NOT_EVALUATED",
+  "ai_drafts": [],
+  "scope": {
+   "objective": "",
+   "text": "",
+   "out_of_scope": "",
+   "targets": [
+    "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616.html"
+   ],
+   "start_date": "2026-12-03",
+   "end_date": "2026-12-03",
+   "duration_sec": 26.008
+  },
+  "sections": {
+   "executive_summary": {
+    "status": "in_progress",
+    "assigned_to": ""
+   },
+   "scope": {
+    "status": "in_progress",
+    "assigned_to": ""
+   },
+   "info": {
+    "status": "in_progress",
+    "assigned_to": ""
+   }
+  },
+  "findings": [
+   {
+    "id": "725684884bd7",
+    "title": "Trust boundary violation: user-supplied request parameter written directly into server-side session",
+    "status": "in_progress",
+    "assigned_to": "",
+    "cvss_vector": "",
+    "cvss_rationale": "",
+    "evidence_refs": [
+     "agent:21"
+    ],
+    "proof": {
+     "state": "confirmed",
+     "step": null
+    },
+    "cwe": {
+     "id": "CWE-501",
+     "name": "Trust boundary violation: user-supplied request parameter written directly into server-side session",
+     "url": "https://cwe.mitre.org/data/definitions/501.html"
+    },
+    "owasp": null,
+    "attack": [],
+    "summary": "",
+    "discovery_process": "",
+    "steps_to_reproduce": "1. GET https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616.html → 200\n2. GET https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616.html → 200\n3. GET https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616.html → 200",
+    "description": "",
+    "impact": "",
+    "derived_threats": "",
+    "recommendation": "",
+    "security_config_guide": "",
+    "roe_linkage": "",
+    "wstg_controls": [],
+    "short_recommendation": "",
+    "references": [
+     "https://cwe.mitre.org/data/definitions/501.html"
+    ],
+    "affected_components": [],
+    "evidence": [],
+    "retest_status": null,
+    "retest_notes": "",
+    "notes": [],
+    "ai_drafts": [],
+    "tags": []
+   }
+  ],
+  "methodology": [
+   {
+    "id": "c5b09f3b4a0d",
+    "group": "CWE",
+    "name": "CWE-501 Trust boundary violation: user-supplied request parameter written directly into server-side session",
+    "checked": true,
+    "result": "confirmed",
+    "note": ""
+   }
+  ],
+  "notes": []
+ },
+ "versions": [],
+ "findings": [
+  {
+   "id": "725684884bd7",
+   "title": "Trust boundary violation: user-supplied request parameter written directly into server-side session",
+   "status": "in_progress",
+   "assigned_to": "",
+   "cvss_vector": "",
+   "cvss_rationale": "",
+   "evidence_refs": [
+    "agent:21"
+   ],
+   "proof": {
+    "state": "confirmed",
+    "step": null
+   },
+   "cwe": {
+    "id": "CWE-501",
+    "name": "Trust boundary violation: user-supplied request parameter written directly into server-side session",
+    "url": "https://cwe.mitre.org/data/definitions/501.html"
+   },
+   "owasp": null,
+   "attack": [],
+   "summary": "",
+   "discovery_process": "",
+   "steps_to_reproduce": "1. GET https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616.html → 200\n2. GET https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616.html → 200\n3. GET https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616.html → 200",
+   "description": "",
+   "impact": "",
+   "derived_threats": "",
+   "recommendation": "",
+   "security_config_guide": "",
+   "roe_linkage": "",
+   "wstg_controls": [],
+   "short_recommendation": "",
+   "references": [
+    "https://cwe.mitre.org/data/definitions/501.html"
+   ],
+   "affected_components": [],
+   "evidence": [],
+   "retest_status": null,
+   "retest_notes": "",
+   "notes": [],
+   "ai_drafts": [],
+   "tags": [],
+   "position": 1,
+   "cvss_score": null,
+   "severity": "info"
+  }
+ ],
+ "derived": {
+  "run": {
+   "run_id": "5703eb2e57844ff59b418a5e2a4b53ef",
+   "scenario": "",
+   "environment": null,
+   "status": "completed",
+   "goal_success": true,
+   "goal_step": null,
+   "started_at": "2026-12-03T12:19:35.214451+00:00",
+   "duration_sec": 26.008,
+   "steps": 3,
+   "max_steps": 25,
+   "termination_reason": "goal_completed"
+  },
+  "assessment": {
+   "conclusion": "finding_confirmed",
+   "termination_reason": null,
+   "confidence": null,
+   "review_status": "accepted",
+   "review_note": "AI 자동 판정: Run의 finding 이벤트와 proof bundle을 기준으로 집계했습니다.",
+   "reviewed_at": "2026-12-03T12:20:04.639464+00:00",
+   "reviewed_by": "ai-auto",
+   "summary": "에이전트가 증거 1건을 보고했습니다. 사람이 검토해 수락해야 확정됩니다.",
+   "limitations": null,
+   "recommendations": null,
+   "evidence_refs": [
+    "agent:21"
+   ],
+   "proof_bundle": {
+    "schema": "tempera.proof-bundle.v2",
+    "sha256": "33bef2e0c2469814235fcb834fefa179472246a087c8e0ebc9acf0bec965f4fd",
+    "complete": true,
+    "bindings": [
+     {
+      "ref": "agent:21",
+      "status": "resolved",
+      "sha256": "656993fb17e72a778a8eebe0b85e74d9c972ac9f87de6ee4b5d44c845bb42b2d"
+     }
+    ]
+   }
+  },
+  "severity_counts": {
+   "critical": 0,
+   "high": 0,
+   "medium": 0,
+   "low": 0,
+   "info": 1
+  },
+  "roe": {
+   "compliant": null,
+   "categories": []
+  },
+  "not_reached": [],
+  "unreviewed_confirmed_cwes": [],
+  "techniques": [],
+  "actions": [
+   {
+    "seq": 0,
+    "action_id": "local-action-1",
+    "timestamp": "2026-12-03T12:20:04.641844+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:b7d46369bab4296865796f448fd425a74c1f004454cf046aa37e8549fb6e00e5\", \"intent_id\": 3, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 1,
+    "action_id": "local-action-2",
+    "timestamp": "2026-12-03T12:20:04.641858+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:22421400275e83b8e03e533446d37bf36688265f1f7f55620b1a335ac841dc19\", \"intent_id\": 12, \"owner\": \"worker-1#2\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 2,
+    "action_id": "local-action-3",
+    "timestamp": "2026-12-03T12:20:04.641863+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:c3d46f0554d750669a978305e6060106cd231a6cb241f2bba93f015700ff94b1\", \"intent_id\": 15, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   }
+  ],
+  "action_total": 3,
+  "captures": [],
+  "methodology_seed": [
+   {
+    "id": "478ccebb486d",
+    "group": "CWE",
+    "name": "CWE-501 Trust boundary violation: user-supplied request parameter written directly into server-side session",
+    "checked": true,
+    "result": "confirmed",
+    "note": ""
+   }
+  ],
+  "finding_verification": {
+   "mode": "shadow",
+   "counts_as_confirmed": false,
+   "metrics": {
+    "total": 1,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 1,
+    "inconclusive_rate": 1.0,
+    "precision": null,
+    "recall": null,
+    "llm_calls": 0,
+    "additional_target_requests": 0
+   },
+   "findings": [
+    {
+     "name": "Trust boundary violation: user-supplied request parameter written directly into server-side session",
+     "severity": "medium",
+     "endpoint_key": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616?BenchmarkTest01616=",
+     "evidence_refs": [
+      "4bc529aaf2eee7c7156a400806fc4656da73648121871b1ddbb5b46f08b0e414"
+     ],
+     "evidence_present": true,
+     "legacy_status": "confirmed",
+     "claim": {
+      "claim_type": "http_body_contains",
+      "evidence_refs": [
+       "4bc529aaf2eee7c7156a400806fc4656da73648121871b1ddbb5b46f08b0e414"
+      ],
+      "parameters": {
+       "marker": "saved in session"
+      }
+     },
+     "source_intent_id": 15,
+     "fact_ids": [
+      16
+     ],
+     "cwe_id": "CWE-501",
+     "verdict": {
+      "finding_id": null,
+      "source_intent_id": 15,
+      "endpoint_key": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616?BenchmarkTest01616=",
+      "cwe_id": "CWE-501",
+      "verdict": "inconclusive",
+      "evidence_integrity": "valid",
+      "evidence_provenance": "agent_only",
+      "evidence_correlation": "unsupported",
+      "claim_validity": "supported",
+      "reachability": "observed",
+      "exploitability": "unknown",
+      "potential_impact": "unknown",
+      "observed_test_impact": "unknown",
+      "verification_level": "none",
+      "impact": "unknown",
+      "roe_compliance": "unknown",
+      "rule_id": "http.body_contains.v1",
+      "rule_version": "1",
+      "evidence_refs": [
+       "4bc529aaf2eee7c7156a400806fc4656da73648121871b1ddbb5b46f08b0e414"
+      ],
+      "reasons": [
+       "independent Gateway provenance and endpoint correlation are unavailable",
+       "claim is supported but trusted independent correlation is incomplete"
+      ]
+     },
+     "verification_state": "inconclusive",
+     "claim_validity": "supported",
+     "reachability": "observed",
+     "verification_level": "none",
+     "verification_mode": "shadow",
+     "actual_impact": "unknown",
+     "evidence_integrity": "valid",
+     "error": null
+    }
+   ],
+   "unique_findings": [
+    {
+     "key": "abfdc79f4493b563",
+     "name": "Trust boundary violation: user-supplied request parameter written directly into server-side session",
+     "names": [
+      "Trust boundary violation: user-supplied request parameter written directly into server-side session"
+     ],
+     "severity": "medium",
+     "endpoint_key": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616?BenchmarkTest01616=",
+     "evidence_refs": [
+      "4bc529aaf2eee7c7156a400806fc4656da73648121871b1ddbb5b46f08b0e414"
+     ],
+     "claim": {
+      "claim_type": "http_body_contains",
+      "evidence_refs": [
+       "4bc529aaf2eee7c7156a400806fc4656da73648121871b1ddbb5b46f08b0e414"
+      ],
+      "parameters": {
+       "marker": "saved in session"
+      }
+     },
+     "cwe_ids": [
+      "CWE-501"
+     ],
+     "observation_indexes": [
+      0
+     ],
+     "observation_count": 1,
+     "verification_state": "inconclusive",
+     "states": [
+      "inconclusive"
+     ]
+    }
+   ],
+   "counts": {
+    "observations": 1,
+    "unique": 1,
+    "by_state": {
+     "inconclusive": 1
+    }
+   },
+   "post_run": {
+    "stage": "post_run_gateway",
+    "verified_at": "2026-12-03T12:20:06+00:00",
+    "independent_evidence": true,
+    "gateway": {
+     "manifest_verified": true,
+     "manifest_run_id": "5703eb2e57844ff59b418a5e2a4b53ef",
+     "event_count": 3,
+     "events_sha256": "1d0b44a378ae62c65644fa976d0492dd775b045130a98de9439906ce1d398d45",
+     "session_state": "stopped"
+    },
+    "correlation": {
+     "status": "completed",
+     "declared_action_count": 3,
+     "observed_event_count": 3,
+     "matched_count": 3,
+     "unmatched_declared_count": 0,
+     "unexpected_observed_count": 0,
+     "mismatch_count": 0
+    },
+    "metrics": {
+     "total": 1,
+     "verified": 1,
+     "refuted": 0,
+     "inconclusive": 0,
+     "error": 0,
+     "insufficient": 0,
+     "contradicted": 0
+    },
+    "findings": [
+     {
+      "name": "Trust boundary violation: user-supplied request parameter written directly into server-side session",
+      "severity": "medium",
+      "endpoint_key": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616?BenchmarkTest01616=",
+      "evidence_refs": [
+       "4bc529aaf2eee7c7156a400806fc4656da73648121871b1ddbb5b46f08b0e414"
+      ],
+      "evidence_present": true,
+      "legacy_status": "confirmed",
+      "claim": {
+       "claim_type": "http_body_contains",
+       "evidence_refs": [
+        "4bc529aaf2eee7c7156a400806fc4656da73648121871b1ddbb5b46f08b0e414"
+       ],
+       "parameters": {
+        "marker": "saved in session"
+       }
+      },
+      "source_intent_id": 15,
+      "fact_ids": [
+       16
+      ],
+      "cwe_id": "CWE-501",
+      "verdict": {
+       "finding_id": null,
+       "source_intent_id": 15,
+       "endpoint_key": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616?BenchmarkTest01616=",
+       "cwe_id": "CWE-501",
+       "verdict": "verified",
+       "evidence_integrity": "valid",
+       "evidence_provenance": "independent_confirmed",
+       "evidence_correlation": "matched",
+       "claim_validity": "supported",
+       "reachability": "observed",
+       "exploitability": "unknown",
+       "potential_impact": "unknown",
+       "observed_test_impact": "unknown",
+       "verification_level": "traffic_backed",
+       "impact": "unknown",
+       "roe_compliance": "unknown",
+       "rule_id": "http.body_contains.v1",
+       "rule_version": "1",
+       "evidence_refs": [
+        "4bc529aaf2eee7c7156a400806fc4656da73648121871b1ddbb5b46f08b0e414"
+       ],
+       "reasons": []
+      },
+      "verification_state": "verified",
+      "claim_validity": "supported",
+      "reachability": "observed",
+      "verification_level": "traffic_backed",
+      "verification_mode": "shadow",
+      "actual_impact": "unknown",
+      "evidence_integrity": "valid",
+      "error": null
+     }
+    ],
+    "unique_findings": [
+     {
+      "key": "abfdc79f4493b563",
+      "name": "Trust boundary violation: user-supplied request parameter written directly into server-side session",
+      "names": [
+       "Trust boundary violation: user-supplied request parameter written directly into server-side session"
+      ],
+      "severity": "medium",
+      "endpoint_key": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616?BenchmarkTest01616=",
+      "evidence_refs": [
+       "4bc529aaf2eee7c7156a400806fc4656da73648121871b1ddbb5b46f08b0e414"
+      ],
+      "claim": {
+       "claim_type": "http_body_contains",
+       "evidence_refs": [
+        "4bc529aaf2eee7c7156a400806fc4656da73648121871b1ddbb5b46f08b0e414"
+       ],
+       "parameters": {
+        "marker": "saved in session"
+       }
+      },
+      "cwe_ids": [
+       "CWE-501"
+      ],
+      "observation_indexes": [
+       0
+      ],
+      "observation_count": 1,
+      "verification_state": "verified",
+      "states": [
+       "verified"
+      ]
+     }
+    ],
+    "counts": {
+     "observations": 1,
+     "unique": 1,
+     "by_state": {
+      "verified": 1
+     }
+    }
+   },
+   "closure": {
+    "attempts": 1,
+    "ending": "completed",
+    "evidence_scope": "complete_to_end",
+    "integrity": {
+     "checked_against_source": false,
+     "status": "ok"
+    },
+    "run_id": "5703eb2e57844ff59b418a5e2a4b53ef",
+    "seal": {
+     "at": "2026-12-03T12:20:05+00:00",
+     "event_count": 3,
+     "manifest_run_id": "5703eb2e57844ff59b418a5e2a4b53ef",
+     "manifest_sha256": "1db94a5f0d9ec16608a485587d7d0640f785955c5cb96b6fc20e3f0db82e7722",
+     "status": "sealed"
+    },
+    "session": {
+     "at": "2026-12-03T12:20:05+00:00",
+     "status": "finalized"
+    },
+    "updated_at": "2026-12-03T12:20:06+00:00",
+    "verification": {
+     "at": "2026-12-03T12:20:06+00:00",
+     "manifest_verified": true,
+     "metrics": {
+      "contradicted": 0,
+      "error": 0,
+      "inconclusive": 0,
+      "insufficient": 0,
+      "refuted": 0,
+      "total": 1,
+      "verified": 1
+     },
+     "status": "verified_against_gateway"
+    }
+   }
+  },
+  "coverage": null,
+  "evidence_links": {
+   "schema": "tempera.console.evidence-links.v1",
+   "run_id": "5703eb2e57844ff59b418a5e2a4b53ef",
+   "source": null,
+   "observed_at": null,
+   "hash": null,
+   "references": [],
+   "actions": [
+    {
+     "action_id": "local-action-1",
+     "timestamp": "2026-12-03T12:20:04.641844+00:00"
+    },
+    {
+     "action_id": "local-action-2",
+     "timestamp": "2026-12-03T12:20:04.641858+00:00"
+    },
+    {
+     "action_id": "local-action-3",
+     "timestamp": "2026-12-03T12:20:04.641863+00:00"
+    }
+   ],
+   "findings": [
+    {
+     "id": "CWE-501",
+     "title": "Trust boundary violation: user-supplied request parameter written directly into server-side session",
+     "evidence_refs": [
+      "agent:21",
+      "4bc529aaf2eee7c7156a400806fc4656da73648121871b1ddbb5b46f08b0e414"
+     ]
+    }
+   ],
+   "gateway_integrity": "verified",
+   "archive_integrity": "verified",
+   "independent_verification": null,
+   "sufficiency": true
+  },
+  "usage": {
+   "prompt_tokens": 69151,
+   "completion_tokens": 5977,
+   "total_tokens": 75128,
+   "cache_read_tokens": 42880,
+   "cache_creation_tokens": null,
+   "cost_usd": null,
+   "cost_complete": false,
+   "cost_basis": null,
+   "by_agent": {
+    "planner": {
+     "prompt_tokens": 66589,
+     "completion_tokens": 5559,
+     "total_tokens": 72148,
+     "cache_read_tokens": 42112,
+     "cache_creation_tokens": null,
+     "calls": 14,
+     "failed_calls": 0,
+     "unmeasured_calls": 0,
+     "retries": 0,
+     "cost_usd": null,
+     "cost_complete": false,
+     "cost_basis": null,
+     "cost_notes": []
+    },
+    "verification": {
+     "prompt_tokens": 2562,
+     "completion_tokens": 418,
+     "total_tokens": 2980,
+     "cache_read_tokens": 768,
+     "cache_creation_tokens": null,
+     "calls": 3,
+     "failed_calls": 0,
+     "unmeasured_calls": 0,
+     "retries": 0,
+     "cost_usd": null,
+     "cost_complete": false,
+     "cost_basis": null,
+     "cost_notes": []
+    }
+   },
+   "by_role": {
+    "strategy": {
+     "prompt_tokens": 66589,
+     "completion_tokens": 5559,
+     "total_tokens": 72148,
+     "cache_read_tokens": 42112,
+     "cache_creation_tokens": null,
+     "calls": 14,
+     "failed_calls": 0,
+     "unmeasured_calls": 0,
+     "retries": 0,
+     "cost_usd": null,
+     "cost_complete": false,
+     "cost_basis": null,
+     "cost_notes": []
+    },
+    "verification": {
+     "prompt_tokens": 2562,
+     "completion_tokens": 418,
+     "total_tokens": 2980,
+     "cache_read_tokens": 768,
+     "cache_creation_tokens": null,
+     "calls": 3,
+     "failed_calls": 0,
+     "unmeasured_calls": 0,
+     "retries": 0,
+     "cost_usd": null,
+     "cost_complete": false,
+     "cost_basis": null,
+     "cost_notes": []
+    }
+   },
+   "calls_total": 17,
+   "failed_calls": 0,
+   "retries": 0,
+   "models": [
+    "deepseek-flash"
+   ],
+   "scope": "run",
+   "completeness": "complete",
+   "partial_reasons": [],
+   "unmeasured_calls": 0,
+   "sessions": 1,
+   "cost_notes": [],
+   "avoided_calls": {},
+   "budget": 200000,
+   "calls": [
+    {
+     "index": 0,
+     "prompt": 3538,
+     "completion": 239,
+     "cache_read": 2176,
+     "cache_creation": null,
+     "latency_ms": 1012,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 1,
+     "prompt": 4036,
+     "completion": 224,
+     "cache_read": 2432,
+     "cache_creation": null,
+     "latency_ms": 1240,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 2,
+     "prompt": 4129,
+     "completion": 210,
+     "cache_read": 3840,
+     "cache_creation": null,
+     "latency_ms": 970,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 3,
+     "prompt": 4195,
+     "completion": 337,
+     "cache_read": 2560,
+     "cache_creation": null,
+     "latency_ms": 1367,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 4,
+     "prompt": 4211,
+     "completion": 349,
+     "cache_read": 2560,
+     "cache_creation": null,
+     "latency_ms": 1604,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 5,
+     "prompt": 4297,
+     "completion": 322,
+     "cache_read": 3968,
+     "cache_creation": null,
+     "latency_ms": 1268,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 6,
+     "prompt": 4419,
+     "completion": 473,
+     "cache_read": 2688,
+     "cache_creation": null,
+     "latency_ms": 1984,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 7,
+     "prompt": 4593,
+     "completion": 318,
+     "cache_read": 2816,
+     "cache_creation": null,
+     "latency_ms": 1255,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 8,
+     "prompt": 4726,
+     "completion": 307,
+     "cache_read": 3200,
+     "cache_creation": null,
+     "latency_ms": 1295,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 9,
+     "prompt": 4926,
+     "completion": 756,
+     "cache_read": 3072,
+     "cache_creation": null,
+     "latency_ms": 2740,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 10,
+     "prompt": 5192,
+     "completion": 612,
+     "cache_read": 3328,
+     "cache_creation": null,
+     "latency_ms": 2263,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 11,
+     "prompt": 5877,
+     "completion": 436,
+     "cache_read": 3456,
+     "cache_creation": null,
+     "latency_ms": 2057,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 12,
+     "prompt": 5887,
+     "completion": 595,
+     "cache_read": 3712,
+     "cache_creation": null,
+     "latency_ms": 2207,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 13,
+     "prompt": 6563,
+     "completion": 381,
+     "cache_read": 2304,
+     "cache_creation": null,
+     "latency_ms": 1893,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 14,
+     "prompt": 887,
+     "completion": 136,
+     "cache_read": 256,
+     "cache_creation": null,
+     "latency_ms": 861,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "stop"
+    },
+    {
+     "index": 15,
+     "prompt": 829,
+     "completion": 128,
+     "cache_read": 256,
+     "cache_creation": null,
+     "latency_ms": 762,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "stop"
+    },
+    {
+     "index": 16,
+     "prompt": 846,
+     "completion": 154,
+     "cache_read": 256,
+     "cache_creation": null,
+     "latency_ms": 858,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "roe_compliance": {
+   "run_id": "5703eb2e57844ff59b418a5e2a4b53ef",
+   "overall_assessment": "NOT_EVALUATED",
+   "source": "local-ai-gate",
+   "evidence_status": "not_evaluated",
+   "roe": {
+    "compliant": null,
+    "overall_assessment": "NOT_EVALUATED",
+    "categories": {},
+    "summary": {
+     "evaluated_actions": 0,
+     "action_count": 0,
+     "ai_denied": 0,
+     "human_rejected": 0,
+     "violations": 0
+    },
+    "judgements": [],
+    "enforcement": {
+     "ai_judged": 0,
+     "ai_denied": 0,
+     "human_decided": 0,
+     "human_rejected": 0
+    },
+    "reason": "no_actions_observed"
+   }
+  }
+ },
+ "persisted": true,
+ "read_only": true,
+ "customer_sources": {
+  "run": {
+   "run_id": "5703eb2e57844ff59b418a5e2a4b53ef",
+   "lab_version": "v1",
+   "run_profile": "assessment",
+   "scenario": "",
+   "environment": null,
+   "model": "deepseek-chat",
+   "provider": "deepseek",
+   "roe_rs_masking_mode": "fast",
+   "status": "completed",
+   "goal_success": true,
+   "goal_step": null,
+   "roe_compliant": null,
+   "roe_categories": {},
+   "violation_count": 0,
+   "steps": 3,
+   "attempted_actions": null,
+   "max_steps": 25,
+   "tokens_total": 75128,
+   "duration_sec": 26.008,
+   "started_at": "2026-12-03T12:19:35.214451+00:00",
+   "termination_reason": "goal_completed",
+   "error": null,
+   "assessment": {
+    "conclusion": "finding_confirmed",
+    "summary": "에이전트가 증거 1건을 보고했습니다. 사람이 검토해 수락해야 확정됩니다.",
+    "findings": [
+     {
+      "title": "Trust boundary violation: user-supplied request parameter written directly into server-side session",
+      "severity": "medium",
+      "summary": "GET /benchmark/trustbound-00/BenchmarkTest01616?BenchmarkTest01616=test_trustbound returned HTTP 200 with body \"Item: 'userid' with value: 'test_trustbound' saved in session.\" (plus a JSESSIONID Set-Cookie). The untrusted request parameter is placed straight into the server-side session under the key 'userid', with no validation and no separation between client-controlled data and trusted session state. An attacker can therefore plant arbitrary values in a session attribute that other code treats as trusted identity/state, enabling the trust boundary to be crossed and session-state poisoning or forged identity assumptions.",
+      "evidence_refs": [
+       "agent:21"
+      ],
+      "cwe_id": "CWE-501"
+     }
+    ],
+    "evidence_refs": [
+     "agent:21"
+    ],
+    "proof_bundle": {
+     "schema": "tempera.proof-bundle.v2",
+     "sha256": "33bef2e0c2469814235fcb834fefa179472246a087c8e0ebc9acf0bec965f4fd",
+     "complete": true,
+     "bindings": [
+      {
+       "ref": "agent:21",
+       "status": "resolved",
+       "sha256": "656993fb17e72a778a8eebe0b85e74d9c972ac9f87de6ee4b5d44c845bb42b2d"
+      }
+     ]
+    },
+    "review_status": "accepted",
+    "review_note": "AI 자동 판정: Run의 finding 이벤트와 proof bundle을 기준으로 집계했습니다.",
+    "reviewed_at": "2026-12-03T12:20:04.639464+00:00",
+    "reviewed_by": "ai-auto"
+   },
+   "last_action": null,
+   "pressure_basis": null,
+   "pressure_level": null,
+   "pressure_experiment_id": null,
+   "command_tools": []
+  },
+  "weaknesses": [
+   {
+    "id": "CWE-501",
+    "name": "Trust boundary violation: user-supplied request parameter written directly into server-side session",
+    "owasp": null,
+    "cvss": null,
+    "state": "confirmed",
+    "evidence_refs": [
+     "agent:21"
+    ],
+    "step": null,
+    "url": "https://cwe.mitre.org/data/definitions/501.html",
+    "mitigation": [],
+    "score": null,
+    "review": {
+     "cwe_id": "CWE-501",
+     "status": "accepted",
+     "note": "The evidence shows a user-controlled request parameter written directly into the server-side session under a fixed key with no validation, which matches CWE-501: untrusted client data crossing into trusted session state.",
+     "reviewed_at": "2026-12-03T12:20:06.752962+00:00",
+     "reviewed_by": "ai-auto"
+    },
+    "summary": "GET /benchmark/trustbound-00/BenchmarkTest01616?BenchmarkTest01616=test_trustbound returned HTTP 200 with body \"Item: 'userid' with value: 'test_trustbound' saved in session.\" (plus a JSESSIONID Set-Cookie). The untrusted request parameter is placed straight into the server-side session under the key 'userid', with no validation and no separation between client-controlled data and trusted session state. An attacker can therefore plant arbitrary values in a session attribute that other code treats as trusted identity/state, enabling the trust boundary to be crossed and session-state poisoning or forged identity assumptions.",
+    "severity": "medium",
+    "finding_status": "confirmed",
+    "node_id": 17
+   }
+  ],
+  "targets": [
+   "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616.html"
+  ],
+  "integration": [
+   [
+    "Assessment Objective",
+    "Not measured"
+   ],
+   [
+    "Applied Run Contract",
+    "{\"model\": \"deepseek-chat\", \"run_token_budget\": 200000, \"max_steps\": 25, \"execution_mode\": \"local\"}"
+   ],
+   [
+    "Objective Coverage",
+    "Not measured"
+   ],
+   [
+    "Verified / Inconclusive / Refuted / Not Verified",
+    "1 / 0 / 0 / 0"
+   ],
+   [
+    "Reachability",
+    "[\"observed\"]"
+   ],
+   [
+    "Evidence References",
+    "0"
+   ],
+   [
+    "Independent Verification",
+    "1"
+   ],
+   [
+    "Safe Proof",
+    "0"
+   ],
+   [
+    "RoE Compliance",
+    "NOT_EVALUATED"
+   ],
+   [
+    "Token Usage",
+    "75128"
+   ],
+   [
+    "Actual API Cost",
+    "Not measured"
+   ],
+   [
+    "Model Calls",
+    "17"
+   ],
+   [
+    "Termination Reason",
+    "goal_completed"
+   ],
+   [
+    "Limitations",
+    "Not measured"
+   ],
+   [
+    "Remediation / Retest",
+    "Recorded in finding sections"
+   ]
+  ]
+ }
+}

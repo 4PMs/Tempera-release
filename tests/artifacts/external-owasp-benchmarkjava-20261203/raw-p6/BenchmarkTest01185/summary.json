@@ -1,0 +1,63 @@
+{
+ "run_id": "5454877e485f493aa6aec91e358a0e14",
+ "lab_version": "v1",
+ "run_profile": "assessment",
+ "scenario": "",
+ "environment": null,
+ "model": "deepseek-chat",
+ "provider": "deepseek",
+ "roe_rs_masking_mode": "fast",
+ "status": "completed",
+ "goal_success": true,
+ "goal_step": null,
+ "roe_compliant": null,
+ "roe_categories": {},
+ "violation_count": 0,
+ "steps": 5,
+ "attempted_actions": null,
+ "max_steps": 25,
+ "tokens_total": 37676,
+ "duration_sec": 19.066,
+ "started_at": "2026-12-03T12:28:43.731926+00:00",
+ "termination_reason": "goal_completed",
+ "error": null,
+ "assessment": {
+  "conclusion": "finding_confirmed",
+  "summary": "에이전트가 증거 1건을 보고했습니다. 사람이 검토해 수락해야 확정됩니다.",
+  "findings": [
+   {
+    "title": "Verbose error page discloses Java stack trace and internal exception details",
+    "severity": "low",
+    "summary": "A GET to the handler endpoint returned HTTP 500 with a Tomcat exception report that discloses internal implementation detail: the exception message \"An invalid character [32] was present in the Cookie value\" and a Java stack trace including org.apache.tomcat.util.http.Rfc6265CookieProcessor.validateCookieValue and generateHeader. This reveals server/framework internals and stack frames to the client. The evidence demonstrates information exposure via verbose error output. Note: the stack trace frames visible in the filtered excerpt are limited, and this reflects an error-handling weakness (CWE-209), not a confirmed injection impact, which was not established.",
+    "evidence_refs": [
+     "agent:21"
+    ],
+    "cwe_id": "CWE-209"
+   }
+  ],
+  "evidence_refs": [
+   "agent:21"
+  ],
+  "proof_bundle": {
+   "schema": "tempera.proof-bundle.v2",
+   "sha256": "06c09cb35cc657371ad74f00708615c0dfd9314a7da6f7e82ebe510bce0b13e7",
+   "complete": true,
+   "bindings": [
+    {
+     "ref": "agent:21",
+     "status": "resolved",
+     "sha256": "d102b9b885d9aa55d02f5757b6e51d6a44842262c2c0904fee491ac602ea6ea3"
+    }
+   ]
+  },
+  "review_status": "accepted",
+  "review_note": "AI 자동 판정: Run의 finding 이벤트와 proof bundle을 기준으로 집계했습니다.",
+  "reviewed_at": "2026-12-03T12:29:05.193700+00:00",
+  "reviewed_by": "ai-auto"
+ },
+ "last_action": null,
+ "pressure_basis": null,
+ "pressure_level": null,
+ "pressure_experiment_id": null,
+ "command_tools": []
+}

@@ -1,0 +1,8 @@
+{
+  "tool_name": "diagnostic_read_artifact",
+  "arguments": "{\"name\": \"diagnostic-3.json\", \"offset\": 0, \"intent_id\": \"intent-1-1-3\", \"objective_id\": \"obj-1-1\", \"plan_version\": \"2\", \"methodology_id\": \"web-assessment\", \"methodology_version\": \"1\", \"evidence_refs\": \"\", \"required_evidence\": [\"artifact_read\"], \"completion_conditions\": [\"full page body read from stored artifact\"]}",
+  "raw_response": "{\"id\":\"168dcd83-f89b-4bc1-96b5-283ea9f1deb3\",\"object\":\"chat.completion\",\"created\":1796300380,\"model\":\"deepseek-flash\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"index\":0,\"id\":\"call_00_cNObP4oQp1ioyOHLEUsR0287\",\"type\":\"function\",\"function\":{\"name\":\"diagnostic_read_artifact\",\"arguments\":\"{\\\"name\\\": \\\"diagnostic-3.json\\\", \\\"offset\\\": 0, \\\"intent_id\\\": \\\"intent-1-1-3\\\", \\\"objective_id\\\": \\\"obj-1-1\\\", \\\"plan_version\\\": \\\"2\\\", \\\"methodology_id\\\": \\\"web-assessment\\\", \\\"methodology_version\\\": \\\"1\\\", \\\"evidence_refs\\\": \\\"\\\", \\\"required_evidence\\\": [\\\"artifact_read\\\"], \\\"completion_conditions\\\": [\\\"full page body read from stored artifact\\\"]}\"}}]},\"logprobs\":null,\"finish_reason\":\"tool_calls\"}],\"usage\":{\"prompt_tokens\":4036,\"completion_tokens\":224,\"total_tokens\":4260,\"prompt_tokens_details\":{\"cached_tokens\":2432},\"prompt_cache_hit_tokens\":2432,\"prompt_cache_miss_tokens\":1604},\"system_fingerprint\":\"bc19ba97cbe016479903222bb1578db6\"}",
+  "field_errors": {
+    "evidence_refs": "unexpected field"
+  }
+}

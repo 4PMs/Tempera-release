@@ -1,0 +1,63 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "acc3fea990dd44bdaabe1d5590d48076",
+  "agent_run_id": "4cb9dd78c33942089f7ba2209d19e928",
+  "verified_at": "2026-12-03T12:32:42+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "acc3fea990dd44bdaabe1d5590d48076",
+    "event_count": 2,
+    "events_sha256": "8d72bb299ebb7da6ab4c128648b94983dac4e739e0265b8f42f4aae3e6fff7d4",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/acc3fea990dd44bdaabe1d5590d48076/gateway-export/events.jsonl",
+    "declared_action_count": 2,
+    "observed_event_count": 2,
+    "matched_count": 2,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 0,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-b67f5b796aed43ea848d5982b8dfa6ea",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest02710.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/securecookie-00/BenchmarkTest02710.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-45c735b8ef3641c8bf047057e78578fe",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest02710.html?foo=bar",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/securecookie-00/BenchmarkTest02710.html?foo=bar",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000002",
+        "match_status": "matched",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 0,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 0,
+    "error": 0,
+    "insufficient": 0,
+    "contradicted": 0
+  },
+  "results": []
+}

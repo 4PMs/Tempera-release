@@ -1,0 +1,8 @@
+{
+  "tool_name": "diagnostic_read_artifact",
+  "arguments": "{\"name\": \"diagnostic-3.json\", \"intent_id\": \"intent-read-1\", \"objective_id\": \"obj-1-1\", \"covers\": [\"input handling behavior\"], \"purpose\": \"Read full body of the target page to see how submitted parameters are handled client-side\", \"required_evidence\": [\"artifact_read\"]}",
+  "raw_response": "{\"id\":\"56d7423a-b5a0-4c64-bdc1-66f087697b16\",\"object\":\"chat.completion\",\"created\":1796300354,\"model\":\"deepseek-flash\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"index\":0,\"id\":\"call_00_VW3vNzRYu4jUBlD7bd0B0503\",\"type\":\"function\",\"function\":{\"name\":\"diagnostic_read_artifact\",\"arguments\":\"{\\\"name\\\": \\\"diagnostic-3.json\\\", \\\"intent_id\\\": \\\"intent-read-1\\\", \\\"objective_id\\\": \\\"obj-1-1\\\", \\\"covers\\\": [\\\"input handling behavior\\\"], \\\"purpose\\\": \\\"Read full body of the target page to see how submitted parameters are handled client-side\\\", \\\"required_evidence\\\": [\\\"artifact_read\\\"]}\"}}]},\"logprobs\":null,\"finish_reason\":\"tool_calls\"}],\"usage\":{\"prompt_tokens\":3515,\"completion_tokens\":161,\"total_tokens\":3676,\"prompt_tokens_details\":{\"cached_tokens\":2176},\"prompt_cache_hit_tokens\":2176,\"prompt_cache_miss_tokens\":1339},\"system_fingerprint\":\"bc19ba97cbe016479903222bb1578db6\"}",
+  "field_errors": {
+    "purpose": "unexpected field"
+  }
+}

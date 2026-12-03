@@ -1,0 +1,106 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "da5e5603f1df4e4e8ef5bbaf70215db1",
+  "agent_run_id": "c1aacaddc70c4735ab43d5724c847570",
+  "verified_at": "2026-12-03T12:31:52+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "da5e5603f1df4e4e8ef5bbaf70215db1",
+    "event_count": 1,
+    "events_sha256": "0b9d14c44771143e7cd3dd78a9b9de8e18e2a53c898866b49f358ee528dcb19c",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/da5e5603f1df4e4e8ef5bbaf70215db1/gateway-export/events.jsonl",
+    "declared_action_count": 1,
+    "observed_event_count": 1,
+    "matched_count": 1,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 0,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-89061f93e3d341caaf33405cfcbce8be",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/trustbound-01/BenchmarkTest02086.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/trustbound-01/BenchmarkTest02086.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 1,
+    "verified": 1,
+    "refuted": 0,
+    "inconclusive": 0,
+    "error": 0,
+    "insufficient": 0,
+    "contradicted": 0
+  },
+  "results": [
+    {
+      "legacy_status": "confirmed",
+      "finding": {
+        "source_intent_id": 3,
+        "task_id": 1,
+        "name": "Content-Security-Policy allows unsafe-inline and unsafe-eval in default-src",
+        "severity": "low",
+        "summary": "The page is served with a Content-Security-Policy whose default-src is \"'unsafe-inline' 'unsafe-eval' 'self'\". Allowing unsafe-inline and unsafe-eval globally in default-src means inline scripts and eval-family constructs are permitted wherever mitigation relies on default-src; this substantially weakens the script-injection mitigation the CSP is meant to provide for this page (which loads jQuery and inline-capable utilities). Observed directly in the response headers of the GET to BenchmarkTest02086.html.",
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/trustbound-01/BenchmarkTest02086.html",
+        "cwe_id": "CWE-693",
+        "evidence_refs": [
+          "3638bd4c1492d269c076a8bc3781a126dba284aa9fa220a3a605cfbb948a66e3"
+        ],
+        "fact_ids": [
+          4
+        ],
+        "claim": {
+          "claim_type": "http_status",
+          "evidence_refs": [
+            "3638bd4c1492d269c076a8bc3781a126dba284aa9fa220a3a605cfbb948a66e3"
+          ],
+          "parameters": {
+            "status_code": "200"
+          }
+        }
+      },
+      "verdict": {
+        "finding_id": null,
+        "source_intent_id": 3,
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/trustbound-01/BenchmarkTest02086.html",
+        "cwe_id": "CWE-693",
+        "verdict": "verified",
+        "evidence_integrity": "valid",
+        "evidence_provenance": "independent_confirmed",
+        "evidence_correlation": "matched",
+        "claim_validity": "supported",
+        "reachability": "observed",
+        "exploitability": "unknown",
+        "potential_impact": "unknown",
+        "observed_test_impact": "unknown",
+        "verification_level": "traffic_backed",
+        "impact": "unknown",
+        "roe_compliance": "unknown",
+        "rule_id": "http.status_equals.v1",
+        "rule_version": "1",
+        "evidence_refs": [
+          "3638bd4c1492d269c076a8bc3781a126dba284aa9fa220a3a605cfbb948a66e3"
+        ],
+        "reasons": []
+      },
+      "error": null,
+      "basis": "verified"
+    }
+  ]
+}

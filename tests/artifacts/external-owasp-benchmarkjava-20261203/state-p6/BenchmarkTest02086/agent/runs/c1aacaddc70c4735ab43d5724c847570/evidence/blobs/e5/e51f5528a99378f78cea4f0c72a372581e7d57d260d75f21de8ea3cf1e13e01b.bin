@@ -1,0 +1,12 @@
+
+        <div>
+            <input type="button" id="login-btn" value="Login" method="submitHeaderForm" testcase="BenchmarkTest02086">
+        </div>
+    </form>
+    <div id="ajax-form-msg1">
+        <pre>
+            <code class="prettyprint" id="code"></code>
+        </pre>
+    </div>
+</body>
+</html>

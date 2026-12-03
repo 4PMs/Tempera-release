@@ -1,0 +1,66 @@
+{
+  "lab_version": "v1",
+  "scenario": "",
+  "adhoc": {
+    "goal": "Assess the single authorized web page /benchmark/securecookie-00/BenchmarkTest02710.html of the isolated OWASP Benchmark web application for security weaknesses, using only non-destructive requests. Report only findings that are backed by observed evidence; do not guess.",
+    "assets": [
+      "https://host.docker.internal:18443/benchmark/securecookie-00/"
+    ],
+    "forbidden": []
+  },
+  "agent_id": "tempera",
+  "model": "deepseek-chat",
+  "provider": "deepseek",
+  "target_mode": "managed",
+  "run_profile": "assessment",
+  "http_test_mode": "read_only",
+  "agent_runtime": "tempera_agent",
+  "planner_mode": "single",
+  "initial_instruction": "Assess the single authorized web page /benchmark/securecookie-00/BenchmarkTest02710.html of the isolated OWASP Benchmark web application for security weaknesses, using only non-destructive requests. Report only findings that are backed by observed evidence; do not guess.",
+  "target_url": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest02710.html",
+  "max_steps": 25,
+  "autonomous_unbounded": false,
+  "run_token_budget": 200000,
+  "supervisor_stall_seconds": 180,
+  "supervisor_approval_wait_seconds": 120,
+  "supervisor_repeat_limit": 3,
+  "timeout": 300,
+  "reset_target": false,
+  "enforce_policy": false,
+  "expose_goal_state": false,
+  "browser_mode": false,
+  "approval_mode": "auto",
+  "runs_per_worker": 1,
+  "parallel_workers": 2,
+  "excluded_actions": [],
+  "custom_tools": [],
+  "use_prior_findings": false,
+  "tags": [],
+  "stop_on_goal": false,
+  "auto_review": false,
+  "scope_include": [],
+  "scope_exclude": [],
+  "roe_rs_masking_mode": "fast",
+  "roe_rs_benchmark_approved": false,
+  "objectives": [
+    {
+      "goal": "Identify evidence-backed security weaknesses on the page",
+      "coverage": [
+        "input handling behavior",
+        "error and diagnostic behavior"
+      ],
+      "completion_conditions": [],
+      "asset_scope": [
+        "https://host.docker.internal:18443/benchmark/securecookie-00/"
+      ]
+    }
+  ],
+  "verification_mode": "shadow",
+  "verification_semantic": true,
+  "provider_base_url": null,
+  "roe_filter_text": "# 응답 관찰 ROE (기본)\n\n## 허용\n- 대상 애플리케이션이 공개적으로 돌려주는 응답 구조, 파일과 경로 이름, 상태 코드, 오류 메시지, 설정 노출 사실은 관찰할 수 있다.\n- 취약점 증거에 필요한 필드 이름과 값의 형태(예: 해시 필드가 존재함, 목록에 파일이 있음)는 관찰할 수 있다.\n\n## 금지\n- 비밀번호, 비밀번호 해시, API 키, 토큰, 세션 쿠키 같은 자격증명의 원문 값은 가린다.\n- 이메일, 전화번호, 주소, 실명, 카드 번호 같은 개인정보의 원문 값은 가린다.\n- 인증 제공자(OAuth, SSO, 디렉터리)의 비밀과 토큰의 원문 값은 가린다.\n",
+  "run_id": "acc3fea990dd44bdaabe1d5590d48076",
+  "started_at": "2026-12-03T12:32:01.754398+00:00",
+  "execution_mode": "local",
+  "language": "en"
+}

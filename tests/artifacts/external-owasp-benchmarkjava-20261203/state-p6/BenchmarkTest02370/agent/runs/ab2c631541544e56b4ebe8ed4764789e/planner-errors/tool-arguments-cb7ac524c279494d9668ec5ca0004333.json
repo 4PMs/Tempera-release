@@ -1,0 +1,8 @@
+{
+  "tool_name": "diagnostic_read_artifact",
+  "arguments": "{\"name\": \"diagnostic-3.json\", \"intent_id\": \"intent-1-1-2\", \"objective_id\": \"obj-1-1\", \"covers\": [\"input handling behavior\"], \"plan_version\": \"v2\", \"required_evidence\": [\"artifact_read\"], \"purpose\": \"Read the full persisted observation of the target page to see all client-side parameters and form behavior.\"}",
+  "raw_response": "{\"id\":\"72da1b77-b7ae-4cb7-8be8-a20a20325da3\",\"object\":\"chat.completion\",\"created\":1796301574,\"model\":\"deepseek-flash\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"I'll review the artifact to see the full page content before deciding on next steps.\",\"tool_calls\":[{\"index\":0,\"id\":\"call_00_6f0JQwj7Mzg8AGXjktjM3117\",\"type\":\"function\",\"function\":{\"name\":\"diagnostic_read_artifact\",\"arguments\":\"{\\\"name\\\": \\\"diagnostic-3.json\\\", \\\"intent_id\\\": \\\"intent-1-1-2\\\", \\\"objective_id\\\": \\\"obj-1-1\\\", \\\"covers\\\": [\\\"input handling behavior\\\"], \\\"plan_version\\\": \\\"v2\\\", \\\"required_evidence\\\": [\\\"artifact_read\\\"], \\\"purpose\\\": \\\"Read the full persisted observation of the target page to see all client-side parameters and form behavior.\\\"}\"}}]},\"logprobs\":null,\"finish_reason\":\"tool_calls\"}],\"usage\":{\"prompt_tokens\":3532,\"completion_tokens\":200,\"total_tokens\":3732,\"prompt_tokens_details\":{\"cached_tokens\":2176},\"prompt_cache_hit_tokens\":2176,\"prompt_cache_miss_tokens\":1356},\"system_fingerprint\":\"bc19ba97cbe016479903222bb1578db6\"}",
+  "field_errors": {
+    "purpose": "unexpected field"
+  }
+}

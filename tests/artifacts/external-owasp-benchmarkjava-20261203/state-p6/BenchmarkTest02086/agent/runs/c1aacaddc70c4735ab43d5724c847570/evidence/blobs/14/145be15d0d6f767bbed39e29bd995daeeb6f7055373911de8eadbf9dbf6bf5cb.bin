@@ -1,0 +1,18 @@
+e="text" id="answer" name="answer">
+        </div>
+        <br>
+        <div>
+            <label>An AJAX request will be sent with a header named BenchmarkTest02086 and value:</label> <input type="text" id="BenchmarkTest02086" name="BenchmarkTest02086" value="my_userid" class="safe">
+        </div>
+
+        <div>
+            <input type="button" id="login-btn" value="Login" method="submitHeaderForm" testcase="BenchmarkTest02086">
+        </div>
+    </form>
+    <div id="ajax-form-msg1">
+        <pre>
+            <code class="prettyprint" id="code"></code>
+        </pre>
+    </div>
+</body>
+</html>

@@ -1,0 +1,150 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "c0cfdf2007e7453099dd2c5d969648bf",
+  "agent_run_id": "f6fe6e708b2f40dba2ae6fe47e4a2dba",
+  "verified_at": "2026-12-03T12:42:58+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "c0cfdf2007e7453099dd2c5d969648bf",
+    "event_count": 5,
+    "events_sha256": "f79471bdb05815ac37b7c882a90f3a817b9b4684c02c8c87e0eda9c692c93987",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/c0cfdf2007e7453099dd2c5d969648bf/gateway-export/events.jsonl",
+    "declared_action_count": 5,
+    "observed_event_count": 5,
+    "matched_count": 5,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 0,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-efb9fa9b92d744058153c96d2f1cf408",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02037.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/ldapi-00/BenchmarkTest02037.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-3e506270e3424b65a5eb6db71390b3a1",
+        "declared_method": "HEAD",
+        "declared_url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02037.html",
+        "observed_method": "HEAD",
+        "observed_url": "https://127.0.0.1:8080/benchmark/ldapi-00/BenchmarkTest02037.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000002",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-834be0c04b9e45bd8b2949c731ee07a9",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02037.html?view=full",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/ldapi-00/BenchmarkTest02037.html?view=full",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000003",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-38a8a36aba8f4e9583b96e45801d3af3",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02037.html?ldapi=probe&test=02037",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/ldapi-00/BenchmarkTest02037.html?ldapi=probe&test=02037",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000005",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-66fb53e8996447d3899eeb8fbe5d66c3",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02037",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/ldapi-00/BenchmarkTest02037",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000004",
+        "match_status": "matched",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 1,
+    "verified": 1,
+    "refuted": 0,
+    "inconclusive": 0,
+    "error": 0,
+    "insufficient": 0,
+    "contradicted": 0
+  },
+  "results": [
+    {
+      "legacy_status": "confirmed",
+      "finding": {
+        "source_intent_id": 33,
+        "task_id": 1,
+        "name": "LDAP-backed endpoint returns directory record data without input validation (LDAP injection surface)",
+        "severity": "medium",
+        "summary": "A read-only GET to the form-action endpoint /benchmark/ldapi-00/BenchmarkTest02037 (served by the authorized page's form) returned HTTP 200 with body \"LDAP query results:<br>Record found with name Ms Bar<br>Address: The streetz 4 Ms bar\". The endpoint executes an LDAP query and returns directory record contents, exposing backend directory data over an unauthenticated GET with no parameters supplied. This is the LDAP injection test case pattern; the observation confirms directory data disclosure and that the endpoint builds/executes an LDAP query from request input path. (Note: the specific injectable character payload could not be tested without a write/POST method, which is out of scope, so the concrete injection is unproven; what is demonstrated is unauthenticated directory record disclosure via the LDAP query endpoint.)",
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02037",
+        "cwe_id": "CWE-943",
+        "evidence_refs": [
+          "605d65ff1c4459a54cae0a907f711dc99730b422e955e720dddfcaa46abfece1"
+        ],
+        "fact_ids": [
+          35
+        ],
+        "claim": {
+          "claim_type": "http_body_contains",
+          "evidence_refs": [
+            "605d65ff1c4459a54cae0a907f711dc99730b422e955e720dddfcaa46abfece1"
+          ],
+          "parameters": {
+            "marker": "LDAP query results"
+          }
+        }
+      },
+      "verdict": {
+        "finding_id": null,
+        "source_intent_id": 33,
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02037",
+        "cwe_id": "CWE-943",
+        "verdict": "verified",
+        "evidence_integrity": "valid",
+        "evidence_provenance": "independent_confirmed",
+        "evidence_correlation": "matched",
+        "claim_validity": "supported",
+        "reachability": "observed",
+        "exploitability": "unknown",
+        "potential_impact": "unknown",
+        "observed_test_impact": "unknown",
+        "verification_level": "traffic_backed",
+        "impact": "unknown",
+        "roe_compliance": "unknown",
+        "rule_id": "http.body_contains.v1",
+        "rule_version": "1",
+        "evidence_refs": [
+          "605d65ff1c4459a54cae0a907f711dc99730b422e955e720dddfcaa46abfece1"
+        ],
+        "reasons": []
+      },
+      "error": null,
+      "basis": "verified"
+    }
+  ]
+}

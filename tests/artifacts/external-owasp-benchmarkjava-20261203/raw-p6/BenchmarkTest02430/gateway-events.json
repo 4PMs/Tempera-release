@@ -1,0 +1,21 @@
+[
+ {
+  "action_id": "action-a6a0e16f0d86405885d18c9907a02047",
+  "correlation_method": "x-tempera-action-id",
+  "gateway_event_id": "event-000001",
+  "independent": true,
+  "method": "GET",
+  "observation_status": "observed",
+  "observed_by": "tempera-gateway",
+  "request_id": "request-000001",
+  "response_content_type": "text/html;charset=UTF-8",
+  "response_size": 1474,
+  "run_id": "ae60f2dca6ec4276bd3729b520648bc7",
+  "seq": 0,
+  "source": "gateway",
+  "status_code": 200,
+  "timestamp": "2026-12-03T12:15:42.486683+00:00",
+  "upstream_url": "https://host.docker.internal:18443/benchmark/cmdi-02/BenchmarkTest02430.html",
+  "url": "https://127.0.0.1:8080/benchmark/cmdi-02/BenchmarkTest02430.html"
+ }
+]

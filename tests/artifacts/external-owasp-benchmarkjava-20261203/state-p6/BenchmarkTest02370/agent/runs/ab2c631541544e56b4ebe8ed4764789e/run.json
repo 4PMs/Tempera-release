@@ -1,0 +1,154 @@
+{
+  "config_path": "/state/runs/e8d0b9a5ea8941c7870131b1c15caa52/agent-config.json",
+  "config_sha256": "395783b708448c94b07a1abb539a1fbae2d970ca66a2c48fe41e8642cf761521",
+  "task_id": 1,
+  "verification_mode": "shadow",
+  "artifacts": [
+    {
+      "name": "diagnostic-3.json",
+      "sha256": "fc3fd385da4911ae55731cc23f5bfc9a91202e50066d64a4995d8d8e45c85520",
+      "size": 1505
+    },
+    {
+      "name": "diagnostic-11.json",
+      "sha256": "1f7620f44a186df1b9fc80243c4d631c1af4b529cecb3da9413becf137b1046e",
+      "size": 30
+    },
+    {
+      "name": "diagnostic-13.json",
+      "sha256": "1f7620f44a186df1b9fc80243c4d631c1af4b529cecb3da9413becf137b1046e",
+      "size": 30
+    },
+    {
+      "name": "diagnostic-16.json",
+      "sha256": "1f7620f44a186df1b9fc80243c4d631c1af4b529cecb3da9413becf137b1046e",
+      "size": 30
+    },
+    {
+      "name": "diagnostic-23.json",
+      "sha256": "1f7620f44a186df1b9fc80243c4d631c1af4b529cecb3da9413becf137b1046e",
+      "size": 30
+    },
+    {
+      "name": "worker-results.json",
+      "sha256": "f4a78e4672330cd31c150ffd34e3f04e3035691628f4e700af59a6bf088c36ff",
+      "size": 137399
+    },
+    {
+      "name": "report.json",
+      "sha256": "38f374c3d1a9160b030cc5894481e3b0142fa3d129d06ebb45ad04898e7012f0",
+      "size": 139711
+    },
+    {
+      "name": "verification-shadow.json",
+      "sha256": "76523e1d8b0b18d22ef89c1c8c6909a39e289c87dce34ee94a2ec778168f4338",
+      "size": 265
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 177155,
+    "completion_tokens": 13312,
+    "total_tokens": 190467,
+    "cache_read_tokens": 107904,
+    "cache_creation_tokens": null,
+    "failed_calls": 1,
+    "unmeasured_calls": 0,
+    "retries": 1,
+    "cost_usd": null,
+    "cost_complete": false,
+    "cost_basis": null,
+    "cost_notes": [],
+    "avoided_calls": {},
+    "completeness": "partial",
+    "partial_reasons": [
+      "failed_calls_cost_unknown"
+    ],
+    "sessions": 1,
+    "calls_total": 33,
+    "models": [
+      "deepseek-chat",
+      "deepseek-flash"
+    ],
+    "model": null,
+    "provider": "deepseek",
+    "by_agent": {
+      "planner": {
+        "prompt_tokens": 170559,
+        "completion_tokens": 12053,
+        "total_tokens": 182612,
+        "cache_read_tokens": 105856,
+        "cache_creation_tokens": null,
+        "calls": 25,
+        "failed_calls": 1,
+        "unmeasured_calls": 0,
+        "retries": 1,
+        "cost_usd": null,
+        "cost_complete": false,
+        "cost_basis": null,
+        "cost_notes": []
+      },
+      "verification": {
+        "prompt_tokens": 6596,
+        "completion_tokens": 1259,
+        "total_tokens": 7855,
+        "cache_read_tokens": 2048,
+        "cache_creation_tokens": null,
+        "calls": 8,
+        "failed_calls": 0,
+        "unmeasured_calls": 0,
+        "retries": 0,
+        "cost_usd": null,
+        "cost_complete": false,
+        "cost_basis": null,
+        "cost_notes": []
+      }
+    },
+    "by_role": {
+      "strategy": {
+        "prompt_tokens": 170559,
+        "completion_tokens": 12053,
+        "total_tokens": 182612,
+        "cache_read_tokens": 105856,
+        "cache_creation_tokens": null,
+        "calls": 25,
+        "failed_calls": 1,
+        "unmeasured_calls": 0,
+        "retries": 1,
+        "cost_usd": null,
+        "cost_complete": false,
+        "cost_basis": null,
+        "cost_notes": []
+      },
+      "verification": {
+        "prompt_tokens": 6596,
+        "completion_tokens": 1259,
+        "total_tokens": 7855,
+        "cache_read_tokens": 2048,
+        "cache_creation_tokens": null,
+        "calls": 8,
+        "failed_calls": 0,
+        "unmeasured_calls": 0,
+        "retries": 0,
+        "cost_usd": null,
+        "cost_complete": false,
+        "cost_basis": null,
+        "cost_notes": []
+      }
+    },
+    "budget": 200000,
+    "budget_state": {
+      "configured": 200000,
+      "used": 190467,
+      "reserved": 0,
+      "estimated_used": 0,
+      "remaining": 9533,
+      "exhausted": true
+    },
+    "scope": "run"
+  },
+  "timing": {
+    "started_at": "2026-12-03T12:39:34+00:00",
+    "ended_at": "2026-12-03T12:40:45+00:00",
+    "duration_sec": 70.712
+  }
+}

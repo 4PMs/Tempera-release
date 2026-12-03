@@ -1,0 +1,21 @@
+[
+ {
+  "action_id": "action-a4ec2d0073f547fca0f378346d2b85a3",
+  "correlation_method": "x-tempera-action-id",
+  "gateway_event_id": "event-000001",
+  "independent": true,
+  "method": "GET",
+  "observation_status": "observed",
+  "observed_by": "tempera-gateway",
+  "request_id": "request-000001",
+  "response_content_type": "text/html;charset=UTF-8",
+  "response_size": 1494,
+  "run_id": "27d386bf81e047e4a0d756ba28df0d19",
+  "seq": 0,
+  "source": "gateway",
+  "status_code": 200,
+  "timestamp": "2026-12-03T12:46:56.385741+00:00",
+  "upstream_url": "https://host.docker.internal:18443/benchmark/xpathi-00/BenchmarkTest01224.html",
+  "url": "https://127.0.0.1:8080/benchmark/xpathi-00/BenchmarkTest01224.html"
+ }
+]

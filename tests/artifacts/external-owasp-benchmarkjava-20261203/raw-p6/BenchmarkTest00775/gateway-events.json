@@ -1,0 +1,40 @@
+[
+ {
+  "action_id": "action-5dd2e57df8ea43089944e50332832d1e",
+  "correlation_method": "x-tempera-action-id",
+  "gateway_event_id": "event-000001",
+  "independent": true,
+  "method": "GET",
+  "observation_status": "observed",
+  "observed_by": "tempera-gateway",
+  "request_id": "request-000001",
+  "response_content_type": "text/html;charset=UTF-8",
+  "response_size": 1290,
+  "run_id": "1fd33095e893498197b3336f63fb9344",
+  "seq": 0,
+  "source": "gateway",
+  "status_code": 200,
+  "timestamp": "2026-12-03T12:35:08.883648+00:00",
+  "upstream_url": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775.html",
+  "url": "https://127.0.0.1:8080/benchmark/crypto-01/BenchmarkTest00775.html"
+ },
+ {
+  "action_id": "action-9669796df5254f56a5c131e2c90488fc",
+  "correlation_method": "x-tempera-action-id",
+  "gateway_event_id": "event-000002",
+  "independent": true,
+  "method": "GET",
+  "observation_status": "observed",
+  "observed_by": "tempera-gateway",
+  "request_id": "request-000002",
+  "response_content_type": "text/html;charset=UTF-8",
+  "response_size": 88,
+  "run_id": "1fd33095e893498197b3336f63fb9344",
+  "seq": 1,
+  "source": "gateway",
+  "status_code": 200,
+  "timestamp": "2026-12-03T12:35:21.346414+00:00",
+  "upstream_url": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775?username=%27%22%3C%3E%25%00",
+  "url": "https://127.0.0.1:8080/benchmark/crypto-01/BenchmarkTest00775?username=%27%22%3C%3E%25%00"
+ }
+]

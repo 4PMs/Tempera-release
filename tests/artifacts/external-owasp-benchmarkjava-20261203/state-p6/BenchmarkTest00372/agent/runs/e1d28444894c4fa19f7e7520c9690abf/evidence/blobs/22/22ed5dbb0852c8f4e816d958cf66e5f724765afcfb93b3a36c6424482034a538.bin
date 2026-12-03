@@ -1,0 +1,9 @@
+st00372" name="BenchmarkTest00372" value="someSecret">
+        </div>
+        <br>
+        <div>
+            <input type="submit" value="Login">
+        </div>
+    </form>
+</body>
+</html>

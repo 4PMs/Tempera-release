@@ -1,0 +1,63 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "1fd33095e893498197b3336f63fb9344",
+  "agent_run_id": "c5bfa8846f0c406b93e18e13eb0583da",
+  "verified_at": "2026-12-03T12:35:29+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "1fd33095e893498197b3336f63fb9344",
+    "event_count": 2,
+    "events_sha256": "8835ba973a9e2bf0d4e5e2e19c03f19534e22af1bfe98163d4117934b4ecd878",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/1fd33095e893498197b3336f63fb9344/gateway-export/events.jsonl",
+    "declared_action_count": 2,
+    "observed_event_count": 2,
+    "matched_count": 2,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 0,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-5dd2e57df8ea43089944e50332832d1e",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/crypto-01/BenchmarkTest00775.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-9669796df5254f56a5c131e2c90488fc",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775?username=%27%22%3C%3E%25%00",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/crypto-01/BenchmarkTest00775?username=%27%22%3C%3E%25%00",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000002",
+        "match_status": "matched",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 0,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 0,
+    "error": 0,
+    "insufficient": 0,
+    "contradicted": 0
+  },
+  "results": []
+}

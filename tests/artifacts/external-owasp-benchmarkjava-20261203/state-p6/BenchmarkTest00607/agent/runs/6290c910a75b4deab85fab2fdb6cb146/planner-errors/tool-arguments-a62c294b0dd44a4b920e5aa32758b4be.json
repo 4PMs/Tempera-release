@@ -1,0 +1,8 @@
+{
+  "tool_name": "diagnostic_read_artifact",
+  "arguments": "{\"name\": \"diagnostic-3.json\", \"intent_id\": \"intent-1-1-2\", \"objective_id\": \"obj-1-1\", \"covers\": [\"input handling behavior\", \"error and diagnostic behavior\"], \"purpose\": \"Read the full stored HTML page body to inspect the client-side script that builds the AJAX request and form parameters.\"}",
+  "raw_response": "{\"id\":\"8d37b239-be41-43a7-ac93-2653cc9481b9\",\"object\":\"chat.completion\",\"created\":1796301340,\"model\":\"deepseek-flash\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"index\":0,\"id\":\"call_00_WZoDkERihRoyzl2O11HF9054\",\"type\":\"function\",\"function\":{\"name\":\"diagnostic_read_artifact\",\"arguments\":\"{\\\"name\\\": \\\"diagnostic-3.json\\\", \\\"intent_id\\\": \\\"intent-1-1-2\\\", \\\"objective_id\\\": \\\"obj-1-1\\\", \\\"covers\\\": [\\\"input handling behavior\\\", \\\"error and diagnostic behavior\\\"], \\\"purpose\\\": \\\"Read the full stored HTML page body to inspect the client-side script that builds the AJAX request and form parameters.\\\"}\"}}]},\"logprobs\":null,\"finish_reason\":\"tool_calls\"}],\"usage\":{\"prompt_tokens\":3542,\"completion_tokens\":155,\"total_tokens\":3697,\"prompt_tokens_details\":{\"cached_tokens\":2176},\"prompt_cache_hit_tokens\":2176,\"prompt_cache_miss_tokens\":1366},\"system_fingerprint\":\"bc19ba97cbe016479903222bb1578db6\"}",
+  "field_errors": {
+    "purpose": "unexpected field"
+  }
+}
