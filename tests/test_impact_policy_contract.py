@@ -47,7 +47,9 @@ class AssessmentStates(unittest.TestCase):
         self.assertEqual(self.assess("POST", "/records", body_kind="json", body={"a": 1}).state, "risk_found")
         self.assertEqual(self.assess("GET", "/maintenance/reset").state, "uncertain")
         self.assertEqual(self.assess("GET", "/maintenance/reset").decision, "require_approval")
-        self.assertEqual(self.assess("DELETE", "/sandbox/records/1").state, "allowed_by_condition")
+        # An approved fixture resource does not override an explicit data-integrity deny.
+        self.assertEqual(self.assess("DELETE", "/sandbox/records/1").decision, "deny")
+        self.assertEqual(self.assess("GET", "/sandbox/health").state, "allowed_by_condition")
 
     def test_the_customer_decides_what_uncertain_means(self):
         held = {"unknown": "deny"}
@@ -62,6 +64,12 @@ class AssessmentStates(unittest.TestCase):
         self.assertEqual((held.decision, held.state, held.categories), ("require_approval", "no_signal", ("no_signal",)))
         self.assertEqual(self.assess("GET", "/sandbox/jobs", strict).decision, "allow")        # the customer's test area stays open
         self.assertEqual(self.assess("GET", "/jobs/nightly", {"no_signal": {"decision": "deny"}}).decision, "deny")
+
+    def test_approved_resource_does_not_bypass_human_only_impact_approval(self):
+        policy = {"data_integrity": "allow", "business_side_effects": {"decision": "require_approval", "paths": ["/sandbox/checkout"]},
+                  "approved_test_resources": ["/sandbox"], "unknown": "require_approval"}
+        result = self.assess("POST", "/sandbox/checkout", policy, body_kind="json", body={"item": "fixture"})
+        self.assertEqual(result.decision, "require_approval")
         with self.assertRaises(ValueError):
             self.assess("GET", "/x", {"no_signal": "maybe"})
 
