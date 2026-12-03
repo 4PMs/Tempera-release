@@ -209,6 +209,16 @@ class ProductLimitIsNotPolicy(_Base):
         self.assertTrue(all(i["state"] == "blocked" for i in refused))
         self.assertTrue([i for i in result["intents"] if "/metrics" in i["text"] and i["state"] == "done"])
 
+    def test_a_garbled_method_is_a_malformed_proposal_not_a_product_limit(self):
+        """Real DeepSeek Run: method "M-1" was recorded as 'the product does not support it' and the goal was reported as
+        product_capability. Only a recognised write/other HTTP method is something this product does not offer."""
+        result, _ = self.run_with([
+            lambda b, c: [get(b, "/metrics"), ("scoped_http_get", {"url": b + "/x", "purpose": "p", "method": "M-1"})],
+        ], goal=GOAL)
+        self.assertFalse([i for i in result["intents"]
+                          if i.get("status_reason") == "capability_unsupported:not_offered_by_this_product"], result["intents"])
+        self.assertNotIn("product_capability", result["goal_states"][0]["limits"])
+
     def test_the_goal_keeps_its_words_and_state_vocabulary_and_names_the_product_as_the_limit(self):
         result, _ = self.run_with([lambda b, c: [get(b, "/metrics"),
                                                   ("scoped_http_get", {"url": b + "/login", "purpose": "x", "method": "POST"})]],

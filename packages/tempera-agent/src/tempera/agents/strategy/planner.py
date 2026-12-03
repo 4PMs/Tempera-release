@@ -256,6 +256,9 @@ class AssessmentPlannerError(ValueError):
         self.code = code
 
 
+_UNSUPPORTED_HTTP_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE", "OPTIONS", "CONNECT", "TRACE"})
+
+
 def _is_scope_refusal(exc: Exception) -> bool:
     """True when a proposal was refused because its URL is outside the declared (operator-approved) scope, as opposed to being
     malformed. Only the former is recorded as a scope refusal."""
@@ -803,9 +806,10 @@ class AssessmentPlanner:
                 if field_errors:
                     raise _ToolArgumentsError(message, call, field_errors)
                 method = args.get("method", "GET")
-                if isinstance(method, str) and method.strip() and method not in {"GET", "HEAD"}:
-                    # A write or unknown method is something this product does not offer: refused, recorded as a product
-                    # limit (not a policy decision), and the rest of the plan goes on.
+                if isinstance(method, str) and method.strip().upper() in _UNSUPPORTED_HTTP_METHODS:
+                    # A recognised HTTP method other than GET/HEAD is something this product does not offer: refused,
+                    # recorded as a product limit (not a policy decision), and the rest of the plan goes on. Anything that
+                    # is not an HTTP method at all is a malformed proposal and is handled as one, below.
                     self._refuse_call(call, args, f"{method[:12]} {url}: this product reads with GET or HEAD only",
                                       dropped_ids)
                     self.capability_refusals = [*self.capability_refusals, {"summary": json.dumps(
