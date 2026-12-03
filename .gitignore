@@ -11,6 +11,7 @@ __pycache__/
 /gateway/*
 # Ignore private records in older checkouts during migration.
 /input/
+/tmp/mobile-lab/
 
 **/*.pyc
 

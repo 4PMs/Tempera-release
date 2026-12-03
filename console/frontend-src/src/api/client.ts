@@ -410,7 +410,6 @@ export const api={
  approveRoe:(id:number)=>postJson(`/api/roe/${id}/approve`,{}),
  getEnvironmentTopology:(environmentId:string)=>dedupJson<any>(`${API_BASE_URL}/api/environments/${encodeURIComponent(environmentId)}/topology`),
  getEnvironmentAssets:(environmentId:string)=>getJson(`/api/environments/${encodeURIComponent(environmentId)}/assets`),
-  getMobileEnrollments:()=>getJson('/api/mobile/enrollments') as Promise<{enrollments:{device_ref:string;approved_packages:string[]}[]}>,
  getEnvironmentAssetLinks:(environmentId:string)=>getJson(`/api/environments/${encodeURIComponent(environmentId)}/asset-links`),
  createEnvironmentAsset:(environmentId:string,body:unknown)=>postJson(`/api/environments/${encodeURIComponent(environmentId)}/assets`,body),
  updateEnvironmentAsset:(environmentId:string,assetId:string,body:unknown)=>putJson(`/api/environments/${encodeURIComponent(environmentId)}/assets/${encodeURIComponent(assetId)}`,body),

@@ -89,6 +89,24 @@ The Console process and the local mobile runner must receive the same
 be mounted as a connector-local read-only configuration file, never bundled
 into the frontend or committed to the repository.
 
+### Docker Desktop emulator connection
+
+For a Windows Android Emulator, Docker Desktop reaches the host ADB server at
+`host.docker.internal:5037`. The release compose file installs Linux `adb` and
+`aapt`, mounts the enrollment file read-only at `/input/mobile/enrollments.json`,
+and passes only the ADB server address to the Console. Before starting the
+Console, set the host path of the private registry for that PowerShell session:
+
+```powershell
+$env:TEMPERA_MOBILE_ENROLLMENTS_FILE = "C:\\secure-local-path\\mobile-enrollments.json"
+docker compose up -d --build console
+```
+
+For the OWASP UnCrackable L1 training APK, the actual Android package name is
+`owasp.mstg.uncrackable1`. It is an educational target only; a completed
+profile can emit `review_required` candidates but cannot confirm a
+vulnerability.
+
 ## Outcome semantics
 
 An old Android patch is emitted as `review_required`, not as a confirmed

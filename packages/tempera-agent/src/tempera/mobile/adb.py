@@ -6,6 +6,7 @@ is an explicit, read-only query defined in this module.
 from __future__ import annotations
 
 import subprocess
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -33,8 +34,13 @@ class AdbTransport:
         "ro.boot.verifiedbootstate",
     )
 
-    def __init__(self, executable: str | Path = "adb") -> None:
+    def __init__(self, executable: str | Path = "adb", *, server_host: str | None = None, server_port: int | None = None) -> None:
         self._executable = str(executable)
+        if server_host is not None and not re.fullmatch(r"[A-Za-z0-9.-]+", server_host):
+            raise ValueError("ADB server host is invalid")
+        if server_port is not None and not 1 <= server_port <= 65535:
+            raise ValueError("ADB server port is invalid")
+        self._server = (server_host, server_port) if server_host else None
 
     def devices(self) -> tuple[AdbDevice, ...]:
         output = self._run(("devices",))
@@ -75,8 +81,9 @@ class AdbTransport:
 
     def _run(self, args: Sequence[str]) -> str:
         try:
+            prefix = ("-H", self._server[0], "-P", str(self._server[1] or 5037)) if self._server else ()
             completed = subprocess.run(
-                [self._executable, *args],
+                [self._executable, *prefix, *args],
                 check=False,
                 shell=False,
                 capture_output=True,

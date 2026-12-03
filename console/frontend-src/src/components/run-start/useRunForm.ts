@@ -361,15 +361,6 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
       setSubmitting(false);
     }
   };
-  const startMobile = async (request: object): Promise<string | undefined> => {
-    setStartError(""); setSubmitting(true);
-    try {
-      const failure = await start([request]);
-      if (!failure) onStarted();
-      else setStartError(failure);
-      return failure;
-    } finally { setSubmitting(false); }
-  };
   const changeEnvironment = (name: string) => {
     setEnvironmentName(name);
     const selectedEnvironment = environments.find((item) => item.name === name);
@@ -415,5 +406,5 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
     : t("시나리오 {s}개 × 모델 {m}개", { s: scenarioIds.length, m: modelNames.length });
   const description = firstScenario?.description || firstScenario?.summary;
 
-  return { browserMode, setBrowserMode, overrides, setOverride, actionsOff, setActionsOff, buildRequests, snapshot, applySnapshot, stopOnGoal, setStopOnGoal, stopViolations, setStopViolations, label, setLabel, tags, setTags, supStall, setSupStall, supApproval, setSupApproval, supRepeat, setSupRepeat, authProfile, setAuthProfile, authProfiles, refreshAuthProfiles, maxRps, setMaxRps, toolOptions, toolsOff, setToolsOff, usePriorFindings, setUsePriorFindings, addressMissing, managedEnvironment, mode, setMode, adhoc, setAdhoc, adhocIssues, adhocUrl, saved, agentId, setAgentId, agentRuntime, setAgentRuntime, scenarioIds, setScenarioIds, modelNames, changeModels, customModel, setCustomModel, customModelProvider, setCustomModelProvider, showProviders, setShowProviders, addingModel, setAddingModel, registryError, provider, setProvider, runs, setRuns, workers, setWorkers, advanced, setAdvanced, reset, setReset, enforcePolicy, setEnforcePolicy, exposeGoalState, setExposeGoalState, approvalMode, setApprovalMode, maxSteps, setMaxSteps, maxTokens, setMaxTokens, budget, setBudget, temp, setTemp, seed, setSeed, timeout, setTimeoutValue, target, setTarget, scopeExclude, setScopeExclude, environments, environmentName, changeEnvironment, startError, submitting, commandTools, setCommandTools, promptLoadError, recent, applyRecent, usableRecent, selectedScenarios, firstScenario, total, scenarioOptions, allKnownModels, modelOptions, providerInfos, refreshRegistry, addCustomModel, removeRegisteredModel, submit, startMobile, canStart, summary, description, singleScenario };
+  return { browserMode, setBrowserMode, overrides, setOverride, actionsOff, setActionsOff, buildRequests, snapshot, applySnapshot, stopOnGoal, setStopOnGoal, stopViolations, setStopViolations, label, setLabel, tags, setTags, supStall, setSupStall, supApproval, setSupApproval, supRepeat, setSupRepeat, authProfile, setAuthProfile, authProfiles, refreshAuthProfiles, maxRps, setMaxRps, toolOptions, toolsOff, setToolsOff, usePriorFindings, setUsePriorFindings, addressMissing, managedEnvironment, mode, setMode, adhoc, setAdhoc, adhocIssues, adhocUrl, saved, agentId, setAgentId, agentRuntime, setAgentRuntime, scenarioIds, setScenarioIds, modelNames, changeModels, customModel, setCustomModel, customModelProvider, setCustomModelProvider, showProviders, setShowProviders, addingModel, setAddingModel, registryError, provider, setProvider, runs, setRuns, workers, setWorkers, advanced, setAdvanced, reset, setReset, enforcePolicy, setEnforcePolicy, exposeGoalState, setExposeGoalState, approvalMode, setApprovalMode, maxSteps, setMaxSteps, maxTokens, setMaxTokens, budget, setBudget, temp, setTemp, seed, setSeed, timeout, setTimeoutValue, target, setTarget, scopeExclude, setScopeExclude, environments, environmentName, changeEnvironment, startError, submitting, commandTools, setCommandTools, promptLoadError, recent, applyRecent, usableRecent, selectedScenarios, firstScenario, total, scenarioOptions, allKnownModels, modelOptions, providerInfos, refreshRegistry, addCustomModel, removeRegisteredModel, submit, canStart, summary, description, singleScenario };
 }

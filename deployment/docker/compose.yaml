@@ -25,6 +25,13 @@ services:
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       OLLAMA_API_KEY: ${OLLAMA_API_KEY:-}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-https://ollama.com}
+      # The raw serial stays only in this read-only local registry. The Console
+      # receives its opaque android-* reference through the regular asset API.
+      TEMPERA_MOBILE_ENROLLMENTS_FILE: /input/mobile/enrollments.json
+      TEMPERA_ADB_EXECUTABLE: /usr/bin/adb
+      TEMPERA_AAPT_EXECUTABLE: /usr/bin/aapt
+      TEMPERA_ADB_SERVER_HOST: ${TEMPERA_ADB_SERVER_HOST:-host.docker.internal}
+      TEMPERA_ADB_SERVER_PORT: ${TEMPERA_ADB_SERVER_PORT:-5037}
     volumes:
       - console-data:/state
       - provider-keys:/keys
@@ -33,6 +40,7 @@ services:
       # Finished Agent reports (run.json/report.json) are read from here.
       - ${TEMPERA_AGENT_RUNS:-${TEMPERA_DATA_DIR:-.}/agent-runs}:/input/agent-runs:ro
       - ${TEMPERA_GATEWAY_EXPORTS:-${TEMPERA_DATA_DIR:-.}/gateway}:/input/gateway:ro
+      - ${TEMPERA_MOBILE_ENROLLMENTS_FILE:-./deployment/config/mobile-enrollments.empty.json}:/input/mobile/enrollments.json:ro
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]

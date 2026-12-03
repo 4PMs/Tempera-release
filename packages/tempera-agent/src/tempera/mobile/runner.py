@@ -49,12 +49,22 @@ def run_profile(config_path: str | Path) -> dict[str, Any]:
         return _clarification_result(device_ref, package_name, plan)
 
     enrollment = _resolve_enrollment(device_ref, package_name)
+    server_host = os.environ.get("TEMPERA_ADB_SERVER_HOST")
+    server_port = os.environ.get("TEMPERA_ADB_SERVER_PORT")
+    try:
+        adb = AdbTransport(
+            os.environ.get("TEMPERA_ADB_EXECUTABLE", "adb"),
+            server_host=server_host or None,
+            server_port=int(server_port) if server_port else None,
+        )
+    except ValueError as exc:
+        raise MobileRunConfigurationError("ADB server configuration is invalid") from exc
     adapter = MobileAssessmentAdapter(
         MobileAssessmentPolicy(
             device_serial=enrollment["adb_serial"],
             approved_packages=(package_name,),
         ),
-        AdbTransport(os.environ.get("TEMPERA_ADB_EXECUTABLE", "adb")),
+        adb,
         inspector=ApkInspector(os.environ.get("TEMPERA_AAPT_EXECUTABLE", "aapt")),
     )
     assessment = adapter.inspect_approved_application(package_name)

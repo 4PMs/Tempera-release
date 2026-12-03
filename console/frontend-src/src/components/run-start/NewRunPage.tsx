@@ -7,7 +7,6 @@ import { Button, Select, Switch, TabBar, Text, TextArea } from "@/components/ui/
 import { ConnectionTest } from "../environments/ConnectionTest";
 import { AuthProfileManager } from "./AuthProfileManager";
 import { TargetPicker } from "./TargetPicker";
-import { MobileRunPanel } from "./MobileRunPanel";
 import { ToolPicker } from "./ToolPicker";
 import { AdhocPanel } from "./AdhocPanel";
 import { adhocTargets } from "./adhocModel.ts";
@@ -234,8 +233,6 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
               </div>
             </Field>
           </Section>
-
-          <MobileRunPanel environments={form.environments} onStart={form.startMobile} />
 
           <Section id="section-target" title={adhocMode ? t("목표") : t("시나리오")} step={2} need="required" done={adhocMode ? form.adhocIssues.length === 0 : form.scenarioIds.length > 0} open
             status={adhocMode ? (form.adhocIssues.length === 0 ? t("자산 {n}개", { n: included }) : t("입력 필요")) : form.scenarioIds.length > 0 ? t("{n}개 선택", { n: form.scenarioIds.length }) : t("선택 필요")}
