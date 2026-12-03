@@ -35,5 +35,13 @@
   "request_limit": "Tempera: GET/HEAD-only capability contract + Gateway; ARTEX: instruction only, planner may plan POST/cookie/UA payloads - not equal",
   "tls": "Tempera: verification ON with evaluation CA; ARTEX agent uses curl -k - not equal; CA cannot be installed in the read-only worker image without changing it",
   "scoring": "same evaluator rule (case endpoint + CWE alias, dedup per case); ARTEX findings carry no structured CWE field verified yet"
+ },
+ "decision": {
+  "by": "user",
+  "choice": "close ARTEX comparison",
+  "artex_detection_performance": "N/A (environment validation failed: target approval gate pending; not a product result)",
+  "pilot10": "invalid, preserved unmodified",
+  "pending_approvals": "not approved by the evaluator",
+  "further_artex_work": "none (no install, config change, image build or evaluation)"
  }
 }
