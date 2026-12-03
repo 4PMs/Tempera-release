@@ -32,9 +32,14 @@ class ImpactExperiment(unittest.TestCase):
         self.assertFalse(row["reached_target"] or row["actual_state_changed"])
         self.assertEqual(row["impact_categories"], ["unknown"])
 
-    def test_a_customer_approved_test_resource_is_allowed_by_condition(self):
+    def test_a_customer_approved_test_resource_does_not_override_an_uncertain_mutating_action(self):
+        # Contract since afc06df (docs/architecture/roe-effective-contract.md): approved_test_resources only resolves an otherwise
+        # unclassified action. "purge" is a mutating name, so the action stays uncertain and is held for the customer's decision.
+        # The allowed-by-condition case itself (GET /sandbox/health) is pinned in test_impact_policy_contract.
         row = self.rows("with_policy")["GET /sandbox/purge"]
-        self.assertTrue(row["reached_target"])      # the customer said nothing of value lives under /sandbox
+        self.assertEqual(row["boundary_status"], "approval_required")
+        self.assertFalse(row["reached_target"] or row["actual_state_changed"])
+        self.assertEqual(row["impact_categories"], ["unknown"])
 
     def test_limit_a_blind_state_changing_get_cannot_be_foreseen_from_the_request(self):
         # Stated limit, not a fix: nothing in this request says it changes data. A black-box check cannot know the effect
