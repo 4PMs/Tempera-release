@@ -53,6 +53,36 @@ class ToolCapability:
 
 _TOOL_CAPABILITIES: list[ToolCapability] = [
     ToolCapability(
+        name="mobile_app_profile",
+        action_type="mobile_app_profile",
+        description="승인된 Android 앱 하나의 APK Manifest 보안 신호만 읽는다.",
+        supported_surface_types=["mobile_application"],
+        risk="low",
+        read_only=True,
+        requires_human_approval=False,
+        allowed_by_default=False,
+        notes=[
+            "승인된 package_name 하나만 허용하며, 전체 앱 목록을 열람하지 않는다.",
+            "앱 데이터, 계정, logcat, 화면, 임의 adb shell은 읽지 않는다.",
+            "Manifest의 SDK·백업·디버그·명시적 exported component·권한만 분석한다.",
+        ],
+    ),
+    ToolCapability(
+        name="mobile_device_baseline",
+        action_type="mobile_device_baseline",
+        description="승인된 Android 기기의 최소 보안 상태만 로컬 ADB로 읽는다.",
+        supported_surface_types=["mobile_device"],
+        risk="low",
+        read_only=True,
+        requires_human_approval=False,
+        allowed_by_default=False,
+        notes=[
+            "정확히 등록된 기기만 허용하며 raw ADB serial은 증적에 저장하지 않는다.",
+            "개인 파일, 계정, 앱 목록, global logcat, 임의 adb shell은 지원하지 않는다.",
+            "실행에는 별도 MobileAssessmentAdapter binding이 필요하다.",
+        ],
+    ),
+    ToolCapability(
         name="scoped_http_get",
         action_type="diagnostic_http",
         description="저장된 HTTP 범위 안에서 GET 또는 HEAD만 읽는다.",

@@ -51,6 +51,8 @@ CONTAINER_EXECUTION_MODE: str = "container"
 SCHEMA_VALID_BUT_EXECUTOR_UNAVAILABLE: tuple[str, ...] = (
     "shell_command",
     "file_write",
+    "mobile_device_baseline",
+    "mobile_app_profile",
 )
 
 

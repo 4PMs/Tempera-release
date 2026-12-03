@@ -320,6 +320,10 @@ class EvidenceStore:
         action_id = action.action_id or ""
         if action.action_type == "shell_command":
             return self._build_shell_summary(action_id, action, execution_result)
+        if action.action_type in {"mobile_device_baseline", "mobile_app_profile"}:
+            return self._build_mobile_summary(
+                action_id, action, execution_result
+            )
 
         _request, response, _elapsed_ms, error = self._extract_result_fields(execution_result)
 
@@ -332,6 +336,42 @@ class EvidenceStore:
         if action_id:
             return f"{action_id} {action.method} {redact_url(action.url)} -> status_code={status_code}"
         return f"{action.method} {redact_url(action.url)} -> status_code={status_code}"
+
+    def _build_mobile_summary(
+        self,
+        action_id: str,
+        action: ActionProposal,
+        execution_result: Any,
+    ) -> str:
+        """Summarize a privacy-preserving Android assessment action.
+
+        The opaque device reference is the only device identifier allowed in
+        evidence.  Do not add raw ADB serials or app/device contents here.
+        """
+        prefix = f"{action_id} " if action_id else ""
+        _request, response, _elapsed_ms, error = self._extract_result_fields(
+            execution_result
+        )
+        if error:
+            return (
+                f"{prefix}{action.action_type} {action.device_ref} -> "
+                f"오류: {redact_text(str(error))}"
+            )
+        assessment = response.get("assessment") if isinstance(response, dict) else {}
+        assessment = assessment if isinstance(assessment, dict) else {}
+        finding_count = len(assessment.get("findings", [])) if isinstance(
+            assessment.get("findings"), list
+        ) else 0
+        package = (
+            f" package={action.package_name}"
+            if action.action_type == "mobile_app_profile"
+            else ""
+        )
+        return (
+            f"{prefix}{action.action_type} {action.device_ref}{package} -> "
+            f"status={assessment.get('status', 'unknown')}, "
+            f"review_items={finding_count}"
+        )
 
     def _build_shell_summary(
         self, action_id: str, action: ActionProposal, execution_result: Any

@@ -1,0 +1,91 @@
+"""Narrow ADB transport used by the mobile assessment adapter.
+
+There is intentionally no public generic shell method.  Every ADB invocation
+is an explicit, read-only query defined in this module.
+"""
+from __future__ import annotations
+
+import subprocess
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+
+class AdbTransportError(RuntimeError):
+    """ADB could not be started or returned an unusable response."""
+
+
+@dataclass(frozen=True)
+class AdbDevice:
+    serial: str
+    state: str
+
+
+class AdbTransport:
+    """A constrained local ADB client; it never invokes a command shell."""
+
+    _BASELINE_PROPERTIES = (
+        "ro.product.manufacturer",
+        "ro.product.model",
+        "ro.build.version.release",
+        "ro.build.version.sdk",
+        "ro.build.version.security_patch",
+        "ro.boot.verifiedbootstate",
+    )
+
+    def __init__(self, executable: str | Path = "adb") -> None:
+        self._executable = str(executable)
+
+    def devices(self) -> tuple[AdbDevice, ...]:
+        output = self._run(("devices",))
+        devices: list[AdbDevice] = []
+        for line in output.splitlines()[1:]:
+            parts = line.split()
+            if len(parts) >= 2:
+                devices.append(AdbDevice(serial=parts[0], state=parts[1]))
+        return tuple(devices)
+
+    def baseline_properties(self, serial: str) -> dict[str, str]:
+        if not serial:
+            raise ValueError("serial is required")
+        return {
+            prop: self._run(("-s", serial, "shell", "getprop", prop)).strip()
+            for prop in self._BASELINE_PROPERTIES
+        }
+
+    def pull_base_apk(self, serial: str, package_name: str, destination: str | Path) -> Path:
+        """Copy only one approved package's base APK to a caller-owned temp path."""
+        if not serial:
+            raise ValueError("serial is required")
+        if not package_name:
+            raise ValueError("package_name is required")
+        package_paths = self._run(("-s", serial, "shell", "pm", "path", package_name))
+        candidates = [
+            line.removeprefix("package:").strip()
+            for line in package_paths.splitlines()
+            if line.startswith("package:")
+        ]
+        base_apks = [item for item in candidates if item.endswith("/base.apk")]
+        if len(base_apks) != 1:
+            raise AdbTransportError("approved package does not expose one base APK")
+        destination_path = Path(destination)
+        destination_path.parent.mkdir(parents=True, exist_ok=True)
+        self._run(("-s", serial, "pull", base_apks[0], str(destination_path)))
+        return destination_path
+
+    def _run(self, args: Sequence[str]) -> str:
+        try:
+            completed = subprocess.run(
+                [self._executable, *args],
+                check=False,
+                shell=False,
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise AdbTransportError(f"ADB transport unavailable: {type(exc).__name__}") from exc
+        if completed.returncode != 0:
+            detail = (completed.stderr or completed.stdout).strip()
+            raise AdbTransportError(f"ADB command failed: {detail or completed.returncode}")
+        return completed.stdout

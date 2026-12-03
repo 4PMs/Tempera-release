@@ -1,0 +1,70 @@
+# Mobile Assessment Adapter MVP
+
+## Scope
+
+This adapter enrolls one explicitly approved Android device over local USB ADB
+and supports two minimal **read-only** actions: a posture baseline and an
+approved-package manifest profile. It is deliberately not a generic ADB
+terminal and it does not inspect a person's private device data.
+
+## Allowed in this first release
+
+- check whether the exact enrolled device is ADB-authorized;
+- read manufacturer, model, Android release/API level, security patch date,
+  and Verified Boot state;
+- compare the patch date with an explicit policy threshold;
+- write a Console-safe device reference derived from a one-way hash of the
+  ADB serial.
+- inspect exactly one policy-approved installed package by copying only its
+  base APK to a temporary local directory and reading its manifest metadata:
+  package/version, SDK targets, backup/debug flags, explicitly exported
+  components, declared permissions, and APK SHA-256.
+
+## Explicitly not implemented
+
+- app inventory, contacts, messages, photos, accounts, or device files;
+- global logcat, arbitrary `adb shell`, network proxying, or data upload;
+- APK installation, screen capture, app data, or app-specific logs;
+- LLM access to raw device observations.
+
+The approved APK copy is deleted after inspection. A package cannot be
+enumerated or inspected unless its exact package name is in the local policy.
+
+## Console integration contract
+
+The Console should represent the execution environment as a `mobile-device`
+asset and the later approved APK as a `mobile-application` asset.  The raw
+ADB serial remains local to the connector; the Console receives only the
+`android-<sha256-prefix>` device reference.
+
+## Outcome semantics
+
+An old Android patch is emitted as `review_required`, not as a confirmed
+vulnerability. The same applies to older target SDKs, backup eligibility,
+debuggable builds, and explicitly exported components: they are review inputs,
+not proof of an exploitable weakness. Only a later verification workflow may
+establish a finding.
+
+## Local smoke run
+
+The local connector reads the raw serial only from a process environment
+variable.  It wraps the adapter in an `ExecutorRouter` binding and a one-time
+execution grant; the emitted JSON contains only the derived device reference.
+
+```powershell
+$env:TEMPERA_MOBILE_ADB_SERIAL = "<approved serial>"
+$env:TEMPERA_ADB_EXECUTABLE = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+python scripts/mobile_baseline.py
+```
+
+For a package profile, the local policy must name the package explicitly. The
+router receives an opaque device reference and the approved package name; it
+does not receive the raw serial.
+
+```powershell
+$env:TEMPERA_MOBILE_ADB_SERIAL = "<approved serial>"
+$env:TEMPERA_MOBILE_APPROVED_PACKAGE = "<approved package name>"
+$env:TEMPERA_ADB_EXECUTABLE = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+$env:TEMPERA_AAPT_EXECUTABLE = "$env:LOCALAPPDATA\Android\Sdk\build-tools\<version>\aapt.exe"
+python scripts/mobile_app_profile.py
+```

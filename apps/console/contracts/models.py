@@ -493,6 +493,7 @@ class EnvironmentAssetCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     asset_type: Literal[
         "external", "pc", "server", "vm", "container", "network-device",
+        "mobile-device", "mobile-application",
         "web", "web-app", "api", "service", "database", "other",
     ]
     address: str | None = Field(default=None, max_length=300)
@@ -543,7 +544,7 @@ class AssetDiscoveryRequest(BaseModel):
 class AssetDiscoveryCandidate(BaseModel):
     id: str = Field(min_length=2, max_length=80, pattern=r"^[A-Za-z0-9_-]+$")
     name: str = Field(min_length=1, max_length=200)
-    asset_type: Literal["pc", "server", "vm", "container", "network-device", "interface", "service", "web-app", "api", "other"]
+    asset_type: Literal["pc", "server", "vm", "container", "network-device", "mobile-device", "mobile-application", "interface", "service", "web-app", "api", "other"]
     address: str | None = Field(default=None, max_length=300)
     description: str | None = Field(default=None, max_length=1000)
     parent_id: str | None = Field(default=None, max_length=80)
@@ -597,7 +598,7 @@ class EnvironmentContact(BaseModel):
 
 EnvironmentType = Literal[
     "pc", "server", "vm", "container", "network-device",
-    "web-app", "api", "network", "service", "other",
+    "mobile-device", "mobile-application", "web-app", "api", "network", "service", "other",
 ]
 
 

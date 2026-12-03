@@ -134,4 +134,8 @@ class ActionAuditStore(AuditStore[ActionAuditRecord]):
             return {"container_id": action.container_id}
         if action.action_type == "file_write":
             return {"path": action.path}
+        if action.action_type == "mobile_device_baseline":
+            return {"device_ref": action.device_ref}
+        if action.action_type == "mobile_app_profile":
+            return {"device_ref": action.device_ref, "package_name": action.package_name}
         return {}
