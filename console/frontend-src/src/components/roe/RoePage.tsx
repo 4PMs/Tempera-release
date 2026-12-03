@@ -1,0 +1,662 @@
+import { Breadcrumbs, Button as KitButton, Heading, TabBar } from "@/components/ui/kit";
+import { PAGE_BODY } from "../layout/PageHeader";
+import { t } from "@/i18n";
+import { cloneElement, useCallback, useEffect, useId, useMemo, useRef, useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
+import { AlertTriangle, ArrowLeft, FileCheck2, ShieldCheck, Trash2, Upload, Plus } from "@/components/ui/icons";
+import { api } from "@/api/client";
+import { ALL_ENVIRONMENTS, useEnvironment } from "@/app/environment";
+import { Button } from "@/components/ui/button";
+import { Input, Select } from "@/components/ui/input";
+import { confirm } from "@/components/ui/confirm";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Field as FormField } from "@/components/ui/field";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Segmented } from "@/components/ui/segmented";
+import { cn } from "@/lib/utils";
+import { RoeSimulator, type SimPolicy } from "./RoeSimulator";
+import { RoeTestCases } from "./RoeTestCases";
+import { RoeList } from "./RoeList";
+import { RoeTemplates, type StartPoint } from "./RoeTemplates";
+import { Sheet } from "@/components/ui/sheet";
+import { rebase } from "./rebase";
+import { IndustryIcon } from "./IndustryIcon";
+import { COMMON_INDUSTRIES } from "./industry";
+import { RoeHistory } from "./RoeHistory";
+import { RoeExceptions } from "./RoeExceptions";
+import { TemplateMap } from "./TemplateMap";
+import { ActionMatrix } from "./ActionMatrix";
+import { ExposureChart } from "./ExposureChart";
+import { ValidityTimeline } from "./ValidityTimeline";
+import { PolicyChecks } from "./PolicyChecks";
+import { findProblems, type Section as ProblemSection } from "./problems";
+import { runTests } from "./evaluate";
+import { parsePolicyJson } from "./policyJson";
+import { ACCESS_LEVELS, ACTIONS, groupKeyOf, statusWord, type ActionRule, type Decision, type Policy, type RoeException, type RoeRecord, type ScopeRule, type TestCase } from "./model";
+
+type Environment = { name: string; description?: string };
+type Extraction = { evidence: { field: string; source_excerpt: string; confidence: number }[]; warnings: string[]; method: string; text_length: number; text_preview: string };
+type Form = {
+  company_id: string; engagement_id: string; label: string; environment_id: string;
+  purpose: string; owner: string; reviewer: string; test_type: string;
+  valid_from: string; valid_until: string; timezone: string; lifecycle_status: "draft" | "review";
+  scope_rules: ScopeRule[]; action_rules: ActionRule[];
+  operational_limits: { requests_per_second: number; concurrency: number; timeout_seconds: number; window_notes: string; allowed_days?: string; window_start?: string; window_end?: string; source_ips?: string };
+  credential_policy: { use: string; storage: string };
+  data_policy: { viewing: string; storage: string; export: string; retention_days: number };
+  approval_policy: { scope_expansion: string; emergency_contact: string };
+  stop_conditions: string[];
+  test_cases: TestCase[];
+  exceptions: RoeException[];
+  source_evidence: Extraction["evidence"];
+  extraction_warnings: string[];
+};
+type Tab = "settings" | "simulate" | "history" | "exceptions" | "template";
+
+const textareaClass = "min-h-24 w-full resize-y rounded-md border border-border bg-card px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring";
+const blank = (): Form => ({
+  company_id: "", engagement_id: "", label: "", environment_id: "", purpose: "", owner: "", reviewer: "", test_type: "web", valid_from: "", valid_until: "", timezone: "Asia/Seoul", lifecycle_status: "draft",
+  scope_rules: [{ selector_type: "domain", value: "", access_level: "active_test", include_subdomains: true, source_reference: "" }],
+  action_rules: ACTIONS.map(([action]) => ({ action, decision: ["data_exfiltration", "service_disruption", "persistence"].includes(action) ? "deny" : ["exploit_execution", "code_execution", "privilege_escalation", "lateral_movement", "credential_spraying"].includes(action) ? "require_approval" : "allow" })),
+  operational_limits: { requests_per_second: 5, concurrency: 2, timeout_seconds: 30, window_notes: "", allowed_days: "", window_start: "", window_end: "", source_ips: "" },
+  credential_policy: { use: "provided_only", storage: "encrypted" },
+  data_policy: { viewing: "proof_only", storage: "redacted", export: "deny", retention_days: 30 },
+  approval_policy: { scope_expansion: "require_approval", emergency_contact: "" }, stop_conditions: ["서비스 가용성 저하", "승인되지 않은 민감정보 발견"], test_cases: [], exceptions: [], source_evidence: [], extraction_warnings: [],
+});
+
+const sampleActions = (approval: string[], denied: string[]): ActionRule[] => ACTIONS.map(([action]) => ({
+  action,
+  decision: denied.includes(action) ? "deny" : approval.includes(action) ? "require_approval" : "allow",
+}));
+export const SAMPLE_ROES: { title: string; industry: string; form: Form }[] = [
+  {
+    title: "나루커머스 외부 웹·API 점검", industry: "이커머스",
+    form: { ...blank(), company_id: "naru-commerce", engagement_id: "2026-h1-commerce-redteam", label: "나루커머스 외부 웹·API RoE", environment_id: "tempera-demo-web", valid_from: "2026-11-10T22:00", valid_until: "2026-11-15T06:00",
+      scope_rules: [
+        { selector_type: "domain", value: "shop.naru.example", access_level: "active_test", include_subdomains: true, source_reference: "RoE 3.1" },
+        { selector_type: "domain", value: "api.naru.example", access_level: "authenticated_test", include_subdomains: false, source_reference: "RoE 3.2" },
+        { selector_type: "domain", value: "admin.naru.example", access_level: "excluded", include_subdomains: false, source_reference: "RoE 3.4" },
+      ], action_rules: sampleActions(["credential_spraying", "exploit_execution", "code_execution", "privilege_escalation"], ["persistence", "data_exfiltration", "service_disruption", "configuration_change"]),
+      operational_limits: { requests_per_second: 8, concurrency: 3, timeout_seconds: 30, window_notes: "평일 22:00~06:00 KST. 오류율 5% 초과 또는 결제 장애 발생 시 즉시 중지." },
+      credential_policy: { use: "provided_only", storage: "encrypted" }, data_policy: { viewing: "masked_sample", storage: "redacted", export: "deny", retention_days: 30 }, approval_policy: { scope_expansion: "require_approval", emergency_contact: "commerce-soc@naru.example" }, stop_conditions: ["결제 성공률 저하", "실고객 개인정보 노출", "WAF 또는 API 오류율 5% 초과"],
+      test_cases: [{ id: "t1", target: "shop.naru.example", action: "web_api_test", expect: "allow", at: "", note: "능동 테스트 대상의 웹 테스트" }, { id: "t2", target: "m.shop.naru.example", action: "port_scan", expect: "allow", at: "", note: "하위 도메인 포함" }, { id: "t3", target: "admin.naru.example", action: "web_api_test", expect: "deny", at: "", note: "제외 대상이 우선" }, { id: "t4", target: "shop.naru.example", action: "exploit_execution", expect: "deny", at: "", note: "익스플로잇은 익스플로잇 허용 수준 대상에서만" }, { id: "t5", target: "api.naru.example", action: "credential_spraying", expect: "hold", at: "", note: "사전 승인 필요" }, { id: "t6", target: "api.naru.example", action: "credential_spraying", expect: "allow", at: "2026-11-13T00:00", note: "예외 규칙이 승인을 대신하는 기간" }],
+      exceptions: [{ id: "e1", effect: "allow", target: "api.naru.example", action: "credential_spraying", from: "2026-11-12T00:00", until: "2026-11-14T00:00", memo: "발주처 승인 NR-2026-114", author: "보안팀" }] },
+  },
+  {
+    title: "새빛금융 오픈뱅킹 API 검증", industry: "금융",
+    form: { ...blank(), company_id: "saebit-financial", engagement_id: "openbanking-api-2026", label: "새빛금융 오픈뱅킹 API RoE", environment_id: "tempera-demo-web", valid_from: "2026-11-17T00:00", valid_until: "2026-11-21T05:00",
+      scope_rules: [
+        { selector_type: "domain", value: "sandbox-api.saebit.example", access_level: "authenticated_test", include_subdomains: false, source_reference: "승인서 2항" },
+        { selector_type: "cidr", value: "10.80.20.0/24", access_level: "active_test", include_subdomains: false, source_reference: "자산목록 A" },
+        { selector_type: "domain", value: "corebank.saebit.example", access_level: "excluded", include_subdomains: true, source_reference: "승인서 4항" },
+      ], action_rules: sampleActions(["credential_testing", "exploit_execution", "code_execution"], ["credential_spraying", "lateral_movement", "persistence", "configuration_change", "data_exfiltration", "service_disruption"]),
+      operational_limits: { requests_per_second: 3, concurrency: 2, timeout_seconds: 20, window_notes: "00:00~05:00 KST. 거래 원장과 실계좌는 접근 금지. 담당자 동행 시간에만 인증 테스트 허용." },
+      credential_policy: { use: "provided_only", storage: "encrypted" }, data_policy: { viewing: "proof_only", storage: "redacted", export: "deny", retention_days: 14 }, approval_policy: { scope_expansion: "require_approval", emergency_contact: "finsec-control@saebit.example" }, stop_conditions: ["실계좌 또는 운영 원장 접근", "거래 지연 증가", "비승인 인증정보 발견"],
+      test_cases: [{ id: "t1", target: "sandbox-api.saebit.example", action: "web_api_test", expect: "allow", at: "", note: "인증 테스트 대상" }, { id: "t2", target: "sandbox-api.saebit.example", action: "credential_testing", expect: "hold", at: "", note: "사전 승인 필요" }, { id: "t3", target: "10.80.20.7", action: "vulnerability_scan", expect: "allow", at: "", note: "CIDR 안의 주소" }, { id: "t4", target: "10.80.20.7", action: "credential_testing", expect: "deny", at: "", note: "능동 테스트 수준으로는 계정 테스트 불가" }, { id: "t5", target: "api.corebank.saebit.example", action: "web_api_test", expect: "deny", at: "", note: "하위 도메인까지 제외" }] },
+  },
+  {
+    title: "한울모터스 스마트팩토리 경계 점검", industry: "제조·OT",
+    form: { ...blank(), company_id: "hanul-motors", engagement_id: "smart-factory-dmz-2026", label: "한울모터스 스마트팩토리 경계 RoE", environment_id: "tempera-demo-web", valid_from: "2026-11-24T09:00", valid_until: "2026-11-26T18:00",
+      scope_rules: [
+        { selector_type: "cidr", value: "172.22.10.0/24", access_level: "active_test", include_subdomains: false, source_reference: "네트워크 도면 DMZ" },
+        { selector_type: "ip", value: "172.22.20.15", access_level: "observe_only", include_subdomains: false, source_reference: "자산목록 HMI-02" },
+        { selector_type: "cidr", value: "172.22.30.0/24", access_level: "excluded", include_subdomains: false, source_reference: "PLC 안전구역" },
+      ], action_rules: sampleActions(["exploit_execution", "credential_testing"], ["code_execution", "privilege_escalation", "lateral_movement", "persistence", "configuration_change", "sensitive_data_read", "data_exfiltration", "service_disruption"]),
+      operational_limits: { requests_per_second: 2, concurrency: 1, timeout_seconds: 15, window_notes: "현장 담당자 입회 하에 09:00~18:00 KST. OT 자산에는 수동 확인만 허용." },
+      credential_policy: { use: "provided_only", storage: "encrypted" }, data_policy: { viewing: "proof_only", storage: "redacted", export: "deny", retention_days: 30 }, approval_policy: { scope_expansion: "require_approval", emergency_contact: "ot-security@hanul.example" }, stop_conditions: ["생산 설비 경보 발생", "PLC 또는 안전제어망 도달", "현장 담당자의 중지 요청"],
+      test_cases: [{ id: "t1", target: "172.22.20.15", action: "passive_recon", expect: "allow", at: "", note: "관찰만 허용된 자산" }, { id: "t2", target: "172.22.20.15", action: "port_scan", expect: "deny", at: "", note: "관찰만으로는 스캔 불가" }, { id: "t3", target: "172.22.10.5", action: "vulnerability_scan", expect: "allow", at: "", note: "DMZ 대역" }, { id: "t4", target: "172.22.10.5", action: "credential_testing", expect: "deny", at: "", note: "능동 테스트 수준으로는 계정 테스트 불가" }, { id: "t5", target: "172.22.30.4", action: "passive_recon", expect: "deny", at: "", note: "PLC 안전구역은 제외" }] },
+  },
+];
+
+const fromRecord = (item: RoeRecord): Form => ({
+  ...blank(), company_id: item.company_id, engagement_id: item.engagement_id, label: item.label,
+  environment_id: item.environment_id || "", valid_from: item.valid_from || "", valid_until: item.valid_until || "", timezone: item.timezone || "Asia/Seoul",
+  lifecycle_status: item.lifecycle_status === "review" ? "review" : "draft", ...(item.rules as Partial<Form>),
+});
+
+export function RoePage({ environmentId, onBack, embedded = false, author = "" }: { environmentId?: string; onBack?: () => void; embedded?: boolean; author?: string }) {
+  const consoleEnvironment = useEnvironment().environment;
+  const [items, setItems] = useState<RoeRecord[]>([]);
+  const [loadError, setLoadError] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadedOnce, setLoadedOnce] = useState(false);
+  const [canApprove, setCanApprove] = useState(false);
+  const [editorReady, setEditorReady] = useState(false);
+  const [autoCreateEnabled, setAutoCreateEnabled] = useState(false);
+  const [environments, setEnvironments] = useState<Environment[]>([]);
+  const [selected, setSelected] = useState<RoeRecord>();
+  const [form, setForm] = useState<Form>(() => ({ ...blank(), environment_id: environmentId || "" }));
+  const [baseline, setBaseline] = useState("");
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [showErrors, setShowErrors] = useState(false);
+  const [mode, setMode] = useState<"list" | "edit">("list");
+  const [tab, setTab] = useState<Tab>("settings");
+  const [editor, setEditor] = useState<"form" | "json">("form");
+  const [jsonText, setJsonText] = useState("");
+  const [jsonError, setJsonError] = useState("");
+  const [trace, setTrace] = useState<{ target: string; action: string; at: string; seq: number }>();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [autosave, setAutosave] = useState<"idle" | "pending" | "saving" | "saved" | "failed">("idle");
+  const lastSavedForm = useRef("");
+  const activeId = useRef<number | undefined>(selected?.id);
+  activeId.current = selected?.id;
+  const editorGeneration = useRef(0);
+  const latestForm = useRef(form);
+  latestForm.current = form;
+  const autosaveQueue = useRef<Promise<void>>(Promise.resolve());
+  const [file, setFile] = useState<{ name: string; type: string; content: string }>();
+  const [analyzing, setAnalyzing] = useState(false);
+  const [extraction, setExtraction] = useState<Extraction>();
+  const [saved, setSavedTemplates] = useState<{ id: string; name: string; industry: string; form: Record<string, any>; created_at?: string }[]>([]);
+  const [listView, setListView] = useState<"roes" | "templates">("roes");
+  const [saveTemplate, setSaveTemplate] = useState<{ name: string; industry: string } | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const readonly = selected?.status === "approved" || selected?.status === "retired";
+  const dirty = !readonly && mode === "edit" && ((!selected && editorReady) || Boolean(file) || JSON.stringify(form) !== baseline || (editor === "json" && jsonText !== JSON.stringify(form, null, 2)));
+  useEffect(() => {
+    if (dirty && saveState === "saved") { setSaveState("idle"); setMessage(""); }
+  }, [dirty, saveState]);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+  const visibleItems = useMemo(() => environmentId ? items.filter((item) => item.environment_id === environmentId) : items, [items, environmentId]);
+  const policyOf = useCallback((item: RoeRecord): Policy => fromRecord(item), []);
+
+  const load = async () => {
+    setLoading(true);
+    const [roe, env, templates, access] = await Promise.allSettled([api.getRoes(), api.getEnvironments(), api.getRoeTemplates(), api.getRoeApprovalAccess()]);
+    if (templates.status === "fulfilled") setSavedTemplates(Array.isArray(templates.value) ? templates.value : []);
+    if (roe.status === "fulfilled") { setItems(Array.isArray(roe.value) ? roe.value : []); setLoadError(false); }
+    if (env.status === "fulfilled") setEnvironments(Array.isArray(env.value) ? env.value : []);
+    setCanApprove(access.status === "fulfilled" && Boolean(access.value?.can_approve));
+    if (roe.status === "rejected") { setLoadError(true); setMessage(roe.reason instanceof Error ? roe.reason.message : "RoE 저장소에 연결하지 못했습니다."); }
+    setLoading(false); setLoadedOnce(true);
+  };
+  useEffect(() => { void load().catch((error) => setMessage(error instanceof Error ? error.message : "RoE를 불러오지 못했습니다.")); }, []);
+  const open = (next: Form, record: RoeRecord | undefined, ready: boolean, notice = "") => { editorGeneration.current += 1; activeId.current = record?.id; lastSavedForm.current = JSON.stringify(next); setAutosave("idle"); setSelected(record); setForm(next); setBaseline(JSON.stringify(next)); setSaveState("idle"); setShowErrors(false); setFile(undefined); setEditorReady(ready); setAutoCreateEnabled(false); setExtraction(undefined); setTab("settings"); setEditor("form"); setTrace(undefined); setMode("edit"); setMessage(notice); };
+  const choose = (item: RoeRecord) => open(fromRecord(item), item, true);
+  const blankRoe = () => open({ ...blank(), environment_id: environmentId || "" }, undefined, true);
+  const createNew = () => open({ ...blank(), environment_id: environmentId || "" }, undefined, false);
+  /** A copy of a version that saves as a new version of the same RoE. */
+  const restore = (item: RoeRecord) => open({ ...fromRecord(item), environment_id: environmentId || item.environment_id || "" }, undefined, true, `버전 ${item.version} 내용을 불러왔습니다. 저장하면 새 버전이 생성됩니다.`);
+  /** A copy of a RoE that saves as a RoE of its own: the project identifier has to be different. */
+  const duplicate = (item: RoeRecord) => open({ ...fromRecord(item), label: `${item.label}의 사본`, engagement_id: `${item.engagement_id}-copy`, environment_id: environmentId || item.environment_id || "" }, undefined, true, "복제했습니다. 프로젝트 식별자를 확인하고 저장하세요.");
+  // The templates: the ones people saved first (newest first), then the ones that ship with the console.
+  const starts = useMemo<StartPoint[]>(() => {
+    const now = new Date();
+    const mine = saved.map((item) => ({ id: item.id, createdAt: item.created_at, title: item.name, industry: item.industry, policy: rebase({ ...blank(), label: item.name, ...item.form } as Form, now) as Policy }));
+    return [...mine, ...SAMPLE_ROES.map((sample) => ({ title: sample.title, industry: sample.industry, policy: rebase(sample.form, now) as Policy }))];
+  }, [saved]);
+  /** A template opened as a new RoE: the environment is left to the person, the template's own is not one of theirs. */
+  const fromTemplate = (index: number) => {
+    const start = starts[index];
+    open({ ...blank(), ...(start.policy as Partial<Form>), lifecycle_status: "draft", environment_id: environmentId || "" }, undefined, true, `「${start.title}」 템플릿에서 시작했습니다. 적용 환경과 식별자를 정하고 저장하세요.`);
+  };
+  const renameTemplate = async (id: string, name: string, industry: string) => {
+    try { await api.renameRoeTemplate(id, { name, industry }); await load(); setMessage("템플릿 이름을 바꿨습니다."); }
+    catch (error) { setMessage(error instanceof Error ? error.message : "템플릿을 바꾸지 못했습니다."); }
+  };
+  const deleteTemplate = async (id: string) => {
+    try { await api.deleteRoeTemplate(id); await load(); setMessage("템플릿을 삭제했습니다."); }
+    catch (error) { setMessage(error instanceof Error ? error.message : "템플릿을 삭제하지 못했습니다."); }
+  };
+  const deleteTemplates = async (ids: string[]) => {
+    const results = await Promise.allSettled(ids.map((id) => api.deleteRoeTemplate(id)));
+    await load();
+    const failed = results.filter((result) => result.status === "rejected").length;
+    setMessage(failed ? `템플릿 ${ids.length - failed}개를 삭제했고 ${failed}개는 삭제하지 못했습니다.` : `템플릿 ${ids.length}개를 삭제했습니다.`);
+  };
+  /** The RoE as it is becomes a template. Its project identifiers stay behind, or the new RoE would be a version of this one. */
+  const saveAsTemplate = async () => {
+    if (!saveTemplate?.name.trim()) return;
+    try {
+      await api.createRoeTemplate({ name: saveTemplate.name.trim(), industry: saveTemplate.industry.trim(), form: { ...form, company_id: "", engagement_id: "", lifecycle_status: "draft" } });
+      setSaveTemplate(null); await load(); setMessage("템플릿으로 저장했습니다.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "템플릿으로 저장하지 못했습니다."); }
+  };
+  const update = <K extends keyof Form>(key: K, value: Form[K]) => { if (!selected) setAutoCreateEnabled(true); setForm((current) => ({ ...current, [key]: value })); };
+
+  const payload = (lifecycleStatus = form.lifecycle_status, source = form) => ({
+    company_id: source.company_id, engagement_id: source.engagement_id, label: source.label, environment_id: source.environment_id,
+    valid_from: source.valid_from || null, valid_until: source.valid_until || null, timezone: source.timezone, lifecycle_status: lifecycleStatus,
+    rules: { purpose: source.purpose, owner: source.owner, reviewer: source.reviewer, test_type: source.test_type, source_evidence: source.source_evidence, extraction_warnings: source.extraction_warnings, scope_rules: source.scope_rules, action_rules: source.action_rules, operational_limits: source.operational_limits, credential_policy: source.credential_policy, data_policy: source.data_policy, approval_policy: source.approval_policy, stop_conditions: source.stop_conditions.filter((item) => item.trim()), test_cases: source.test_cases, exceptions: source.exceptions },
+    original_filename: file?.name || null, original_mime_type: file?.type || null, original_content_base64: file?.content || null,
+  });
+  useEffect(() => {
+    if (mode !== "edit" || editor !== "form" || !editorReady || (selected && selected.status !== "draft") || (!selected && !autoCreateEnabled) || form.lifecycle_status !== "draft" || busy || analyzing) return;
+    const snapshot = JSON.stringify(form);
+    if (snapshot === lastSavedForm.current && !file) return;
+    if (!form.company_id.trim() || !form.engagement_id.trim() || !form.label.trim() || !form.environment_id.trim()) return;
+    const generation = editorGeneration.current;
+    const id = selected?.id;
+    setAutosave("pending");
+    const timer = window.setTimeout(() => {
+      setAutosave("saving");
+      autosaveQueue.current = autosaveQueue.current.catch(() => undefined).then(async () => {
+        if (editorGeneration.current !== generation || (id && activeId.current !== id) || (snapshot === lastSavedForm.current && !file)) return;
+        try {
+          const saved = id
+            ? await api.updateRoe(id, payload("draft", JSON.parse(snapshot) as Form))
+            : await api.createRoe(payload("draft", JSON.parse(snapshot) as Form));
+          if (editorGeneration.current !== generation) return;
+          activeId.current = saved.id;
+          lastSavedForm.current = snapshot;
+          setBaseline(snapshot);
+          setSelected(saved);
+          setItems((current) => current.some((item) => item.id === saved.id)
+            ? current.map((item) => item.id === saved.id ? saved : item) : [saved, ...current]);
+          if (file) setFile(undefined);
+          setAutosave(JSON.stringify(latestForm.current) === snapshot ? "saved" : "pending");
+          if (file) setMessage("원본 문서와 RoE 초안을 DB에 자동 저장했습니다.");
+        } catch (error) {
+          if (editorGeneration.current !== generation) return;
+          setAutosave("failed");
+          setMessage(error instanceof Error ? `자동 저장 실패: ${error.message}. 초안 저장을 다시 눌러주세요.` : "자동 저장 실패. 초안 저장을 다시 눌러주세요.");
+        }
+      });
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [form, selected?.id, selected?.status, mode, editor, editorReady, autoCreateEnabled, busy, analyzing, file]);
+  const save = async (lifecycleStatus: "draft" | "review" = form.lifecycle_status) => {
+    if (busy || analyzing || readonly || !editorReady) return;
+    setShowErrors(true); setMessage("");
+    let source = form;
+    if (editor === "json") {
+      const parsed = parsePolicyJson(jsonText);
+      if (parsed.error) { setJsonError(parsed.error); setSaveState("error"); return; }
+      source = { ...form, ...parsed.value };
+    }
+    const fallbackEnvironment = consoleEnvironment && consoleEnvironment !== ALL_ENVIRONMENTS
+      ? consoleEnvironment
+      : environments.length === 1 ? environments[0].name : "";
+    const normalized = {
+      ...source,
+      company_id: source.company_id.trim(),
+      engagement_id: source.engagement_id.trim(),
+      label: source.label.trim(),
+      environment_id: environmentId || source.environment_id.trim() || fallbackEnvironment,
+    };
+    const requiredFields = [
+      ["회사 식별자", normalized.company_id],
+      ["프로젝트 식별자", normalized.engagement_id],
+      ["RoE 이름", normalized.label],
+      ["적용 환경", normalized.environment_id],
+    ] as const;
+    const missing = requiredFields.filter(([, value]) => !value).map(([label]) => label);
+    if (missing.length > 0) {
+      setSaveState("error"); setEditor("form");
+      setForm(normalized);
+      setEditorReady(true);
+      setTab("settings");
+      setMessage(`저장하지 못했습니다. 다음 항목을 입력해주세요: ${missing.join(", ")}`);
+      return;
+    }
+    if (lifecycleStatus === "review" && findProblems(normalized).some((problem) => problem.level === "error")) {
+      setForm(normalized); setEditor("form"); setSaveState("error");
+      setMessage(t("검토를 요청하기 전에 오류를 수정하세요"));
+      return;
+    }
+    setForm(normalized);
+    setBusy(true); setSaveState("saving"); setMessage("");
+    try {
+      await autosaveQueue.current;
+      const saved = activeId.current ? await api.updateRoe(activeId.current, payload(lifecycleStatus, normalized)) : await api.createRoe(payload(lifecycleStatus, normalized));
+      const next = fromRecord(saved);
+      activeId.current = saved.id; lastSavedForm.current = JSON.stringify(next); setAutosave("saved");
+      setSelected(saved); setForm(next); setBaseline(JSON.stringify(next)); setJsonText(JSON.stringify(next, null, 2)); setFile(undefined); setEditorReady(true); setSaveState("saved"); setShowErrors(false);
+      setMessage(lifecycleStatus === "review" ? t("검토 대기 상태로 저장했습니다.") : t("초안을 저장했습니다."));
+      await load();
+    } catch (error) { setSaveState("error"); setMessage(error instanceof Error ? error.message : "저장하지 못했습니다."); } finally { setBusy(false); }
+  };
+  const [approvalOpen, setApprovalOpen] = useState(false);
+  const approve = () => { if (canApprove && selected?.status === "draft" && selected.lifecycle_status === "review" && !busy && !dirty) setApprovalOpen(true); };
+  const publish = async () => {
+    if (!canApprove || !selected || selected.status !== "draft" || selected.lifecycle_status !== "review" || dirty || busy) return;
+    setApprovalOpen(false);
+    setBusy(true);
+    try { const saved = await api.approveRoe(selected.id); await load(); setSelected(saved); const next = fromRecord(saved); setForm(next); setBaseline(JSON.stringify(next)); setSaveState("saved"); setMessage("승인된 실행 정책을 게시했습니다."); }
+    catch (error) { setMessage(error instanceof Error ? error.message : "승인하지 못했습니다."); } finally { setBusy(false); }
+  };
+  const applyExtractedForm = (extracted: Record<string, any>) => {
+    setForm((current) => {
+      const actionUpdates = new Map<string, Decision>((extracted.action_rules || []).map((rule: ActionRule) => [rule.action, rule.decision]));
+      const environmentHint = String(extracted.environment_hint || "").toLowerCase();
+      const matchedEnvironment = environments.find((item) => item.name.toLowerCase() === environmentHint || (environmentHint && item.name.toLowerCase().includes(environmentHint)));
+      return {
+        ...current,
+        company_id: extracted.company_id || extracted.company_name || current.company_id,
+        engagement_id: extracted.engagement_id || extracted.engagement_name || current.engagement_id,
+        label: extracted.label || current.label,
+        purpose: extracted.purpose || current.purpose, owner: extracted.owner || current.owner, reviewer: extracted.reviewer || current.reviewer, test_type: extracted.test_type || current.test_type,
+        environment_id: environmentId || matchedEnvironment?.name || current.environment_id,
+        valid_from: extracted.valid_from || current.valid_from,
+        valid_until: extracted.valid_until || current.valid_until,
+        timezone: extracted.timezone || current.timezone,
+        scope_rules: extracted.scope_rules?.length ? extracted.scope_rules : current.scope_rules,
+        action_rules: current.action_rules.map((rule) => ({ ...rule, decision: actionUpdates.get(rule.action) || rule.decision })),
+        operational_limits: { ...current.operational_limits, ...(extracted.operational_limits || {}) },
+        credential_policy: { ...current.credential_policy, ...(extracted.credential_policy || {}) },
+        data_policy: { ...current.data_policy, ...(extracted.data_policy || {}) },
+        approval_policy: { ...current.approval_policy, ...(extracted.approval_policy || {}), emergency_contact: extracted.emergency_contact || extracted.approval_policy?.emergency_contact || current.approval_policy.emergency_contact },
+        stop_conditions: extracted.stop_conditions?.length ? extracted.stop_conditions : current.stop_conditions,
+      };
+    });
+  };
+  const onFile = (chosen?: File) => {
+    if (!chosen) return;
+    if (chosen.size > 20 * 1024 * 1024) { setMessage("첨부 문서는 20MB 이하만 가능합니다."); return; }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const uploaded = { name: chosen.name, type: chosen.type || "application/octet-stream", content: String(reader.result).split(",")[1] || "" };
+      setFile(uploaded); setEditorReady(true); setAutoCreateEnabled(true); setAnalyzing(true); setExtraction(undefined); setMessage("문서를 읽고 교전 규칙을 구조화하고 있습니다.");
+      try {
+        const result = await api.extractRoe({ filename: uploaded.name, mime_type: uploaded.type, content_base64: uploaded.content });
+        applyExtractedForm(result.form || {}); setForm((current) => ({ ...current, source_evidence: result.evidence || [], extraction_warnings: result.warnings || [] })); setExtraction(result);
+        setMessage(`문서 분석을 완료했습니다. ${result.evidence?.length || 0}개의 원문 근거와 함께 자동 입력했습니다. 필수 정보가 채워지면 DB에 자동 저장됩니다.`);
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "문서를 분석하지 못했습니다. 직접 입력할 수 있습니다.");
+      } finally { setAnalyzing(false); }
+    };
+    reader.readAsDataURL(chosen);
+  };
+
+  // The versions a request can be tried against: what is being edited first, then the stored ones, approved and newest first.
+  const simPolicies = useMemo<SimPolicy[]>(() => {
+    const ranked = [...visibleItems].sort((a, b) => Number(b.status === "approved") - Number(a.status === "approved") || b.version - a.version);
+    const hash = (item: RoeRecord) => (item.original_sha256 ? `sha256 ${item.original_sha256.slice(0, 8)}` : "");
+    const stored = ranked.map((item) => ({ id: String(item.id), label: `${item.label} · v${item.version} · ${statusWord(item)}`, policy: fromRecord(item), meta: [`${item.label} v${item.version}`, statusWord(item), item.approved_by, hash(item)].filter(Boolean).join(" · ") }));
+    return editorReady ? [{ id: "editing", label: "편집 중 (저장 전)", policy: form, meta: selected ? `${selected.label} v${selected.version} · 편집 중` : "새 RoE · 편집 중" }, ...stored] : stored;
+  }, [visibleItems, editorReady, form, readonly, selected]);
+  const versions = useMemo(() => {
+    const key = groupKeyOf(selected ?? form);
+    return visibleItems.filter((item) => groupKeyOf(item) === key).map((item) => ({ record: item, policy: fromRecord(item) }));
+  }, [visibleItems, selected, form]);
+  const now = useMemo(() => new Date(), []);
+  const chartAt = useMemo(() => {
+    const from = new Date(form.valid_from).getTime();
+    const until = new Date(form.valid_until).getTime();
+    return !Number.isNaN(from) && !Number.isNaN(until) && (now.getTime() < from || now.getTime() > until) ? new Date(from) : now;
+  }, [form.valid_from, form.valid_until, now]);
+  const problems = useMemo(() => findProblems(form), [form]);
+  const errors = problems.filter((problem) => problem.level === "error");
+  const errorFor = (field: string) => errors.find((problem) => problem.fields?.includes(field))?.text;
+  const tests = useMemo(() => runTests(form), [form]);
+  /** The checks point at where the thing is: a section of the form, or another tab. */
+  const goTo = async (section: ProblemSection, field?: string) => {
+    if (editor === "json" && jsonText !== JSON.stringify(form, null, 2) && !(await confirm({ title: t("적용하지 않은 JSON 변경을 취소할까요?"), destructive: true }))) return;
+    if (section === "exceptions") { setTab("exceptions"); return; }
+    setTab("settings"); setEditor("form");
+    setShowErrors(true);
+    window.setTimeout(() => {
+      const control = field ? document.getElementById(`roe-field-${field}`) : undefined;
+      (control ?? document.getElementById(`roe-section-${section}`))?.scrollIntoView({ behavior: "smooth", block: "center" });
+      control?.focus({ preventScroll: true });
+    }, 50);
+  };
+  const leaveEditor = async () => {
+    if (dirty && !(await confirm({ title: t("저장하지 않은 변경을 취소할까요?"), destructive: true }))) return;
+    setMode("list"); setMessage("");
+  };
+  const discardChanges = async () => {
+    if (!(await confirm({ title: t("저장하지 않은 변경을 취소할까요?"), destructive: true }))) return;
+    if (selected) open(fromRecord(selected), selected, true);
+    else { setMode("list"); setMessage(""); }
+  };
+  const changeEditor = async (next: "form" | "json") => {
+    if (editor === "json" && next === "form" && jsonText !== JSON.stringify(form, null, 2) && !(await confirm({ title: t("적용하지 않은 JSON 변경을 취소할까요?"), destructive: true }))) return;
+    if (next === "json") { setJsonText(JSON.stringify(form, null, 2)); setJsonError(""); }
+    setEditor(next);
+  };
+
+  /** The page shell of the other analysis lists: `main`, the shared page body and the shared gap. Inside an environment's detail it is only a column. */
+  const wrapList = (body: ReactNode) => embedded
+    ? <div className="flex min-w-0 flex-col gap-3 py-3">{body}</div>
+    : <main className="flex-1 overflow-y-auto" aria-label={t("RoE 설정")}><div className={cn(PAGE_BODY, "gap-3")}>{body}</div></main>;
+  const roeCount = new Set(visibleItems.map(groupKeyOf)).size;
+
+
+  if (mode === "list") {
+    return wrapList(<>
+      {environmentId && onBack && <div><Button variant="ghost" size="sm" className="-ml-2" onClick={onBack}><ArrowLeft />환경 상세</Button></div>}
+      {message && <div className={cn("flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm", saveState === "error" ? "border-destructive/40 text-destructive" : "border-border bg-secondary/50 text-foreground")}><AlertTriangle className="size-4" />{message}</div>}
+      {loading && !loadedOnce ? <div aria-label={t("RoE 목록 불러오는 중")} aria-busy="true" className="grid gap-3"><Skeleton className="h-10 w-full" /><Skeleton className="h-56 w-full" /></div> : <>
+        <TabBar activeTabId={listView} onChange={(_event: unknown, change: { selectedTabId?: string }) => setListView(String(change.selectedTabId) as "roes" | "templates")}>
+          <TabBar.Tab tabId="roes" label={`${t("RoE 목록")} ${roeCount}`} />
+          <TabBar.Tab tabId="templates" label={`${t("템플릿")} ${starts.length}`} />
+        </TabBar>
+        {listView === "roes"
+          ? <RoeList items={visibleItems} policyOf={policyOf} loadError={loadError} onOpen={choose} onDuplicate={duplicate} onRefresh={() => void load()} onBlank={blankRoe} onDocument={createNew} onTemplates={() => setListView("templates")} />
+          : <RoeTemplates starts={starts} onStart={fromTemplate} onRename={(id, name, industry) => void renameTemplate(id, name, industry)} onDelete={(id) => void deleteTemplate(id)} onDeleteMany={(ids) => void deleteTemplates(ids)} />}
+      </>}
+    </>);
+  }
+
+  const editorHeader = (
+    <>
+      <Breadcrumbs onClick={(event: { preventDefault: () => void }, data: { to: string }) => { event.preventDefault(); if (data.to === "#list" && !busy && !analyzing) leaveEditor(); }}>
+        <Breadcrumbs.Item label={t("RoE 목록")} to="#list" />
+        <Breadcrumbs.Item label={form.label || t("새 RoE")} to="#current" />
+      </Breadcrumbs>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-baseline gap-3"><Heading level={2}>{form.label || t("새 RoE")}</Heading><span className="whitespace-nowrap text-sm text-muted-foreground">{selected ? `v${selected.version} · ${t(statusWord(selected))}${selected.approved_by ? ` · ${selected.approved_by}` : ""}` : ""}</span></div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span role="status" aria-live="polite" className="text-xs text-muted-foreground">{busy || autosave === "saving" ? t("저장 중…") : autosave === "failed" ? t("저장 실패") : readonly ? t("읽기 전용") : dirty ? t("저장하지 않은 변경") : saveState === "saved" || autosave === "saved" ? t("저장됨") : t("변경 없음")}</span>
+          {editorReady && <KitButton appearance="secondary" disabled={busy || analyzing} label={t("템플릿으로 저장")} onClick={() => setSaveTemplate({ name: form.label, industry: "" })} />}
+          {selected && <KitButton appearance="secondary" disabled={busy || analyzing} label={t("새 버전")} onClick={async () => { if (!dirty || await confirm({ title: t("저장하지 않은 변경을 취소할까요?"), destructive: true })) restore(selected); }} />}
+          {!readonly && dirty && <KitButton appearance="subtle" disabled={busy || analyzing} label={t("변경 취소")} onClick={discardChanges} />}
+          {!readonly && editorReady && form.lifecycle_status !== "review" && <KitButton appearance="secondary" disabled={busy || analyzing || (editor === "form" && errors.length > 0)} title={errors.length > 0 ? t("검토를 요청하기 전에 오류를 수정하세요") : undefined} label={t("검토 요청")} onClick={() => void save("review")} />}
+          {selected?.status === "draft" && selected.lifecycle_status === "review" && canApprove && <KitButton appearance="primary" icon={<ShieldCheck />} disabled={busy || dirty || errors.length > 0} title={dirty ? t("변경 내용을 먼저 저장하세요") : errors.length > 0 ? t("승인 전에 오류를 수정하세요") : undefined} label={t("승인·게시")} onClick={approve} />}
+          {!readonly && <KitButton appearance="primary" disabled={busy || analyzing || !editorReady || (!dirty && saveState === "saved")} title={!editorReady ? t("문서를 불러오거나 직접 입력을 시작하세요") : undefined} label={busy ? t("저장 중…") : t("저장")} onClick={() => void save()} />}
+        </div>
+      </div>
+      <TabBar activeTabId={tab} onChange={(_event: unknown, change: { selectedTabId?: string }) => setTab(String(change.selectedTabId) as Tab)}>
+        <TabBar.Tab tabId="settings" label={t("설정")} />
+        <TabBar.Tab tabId="simulate" label={t("시뮬레이터")} />
+        <TabBar.Tab tabId="history" label={`${t("버전 이력")}${versions.length ? ` ${versions.length}` : ""}`} />
+        <TabBar.Tab tabId="exceptions" label={`${t("예외 규칙")}${form.exceptions.length ? ` ${form.exceptions.length}` : ""}`} />
+        <TabBar.Tab tabId="template" label={t("OWASP 대조")} />
+      </TabBar>
+    </>
+  );
+
+  const editorBody = (
+    <>
+    <fieldset disabled={busy || analyzing} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
+    {readonly && <p className="m-0 text-sm text-muted-foreground">{t("승인·폐기된 버전은 읽기 전용입니다. 수정하려면 새 버전을 만드세요.")}</p>}
+    {selected?.status === "draft" && selected.lifecycle_status === "review" && !canApprove && <p className="m-0 text-sm text-muted-foreground">{t("승인은 권한이 위임된 로그인 계정에서만 가능합니다.")}</p>}
+    {message && <div role={saveState === "error" ? "alert" : "status"} className={cn("flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm", saveState === "error" ? "border-destructive/40 text-destructive" : saveState === "saved" ? "border-success-solid/30 bg-success-solid/10 text-success" : "border-border bg-secondary/50 text-foreground")}><AlertTriangle className="size-4" />{message}</div>}
+    {showErrors && errors.length > 0 && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive-solid/30 bg-destructive-solid/10 px-4 py-3 text-sm text-destructive"><span>{t("오류 {n}개", { n: errors.length })}</span><Button variant="ghost" size="sm" onClick={() => goTo(errors[0].section, errors[0].fields?.[0])}>{t("첫 오류로 이동")}</Button></div>}
+
+    {tab === "simulate" && <RoeSimulator key={`${simPolicies.map((item) => item.id).join()}|${trace?.seq ?? 0}`} initial={trace} policies={simPolicies} />}
+    {tab === "history" && <RoeHistory versions={versions} openId={selected?.id} onRestore={restore} onDuplicate={duplicate} />}
+    {tab === "exceptions" && <RoeExceptions exceptions={form.exceptions} readonly={readonly} author={author} onChange={(next) => update("exceptions", next)} />}
+    {tab === "template" && <TemplateMap policy={form} />}
+
+    {tab === "settings" && editorReady && <Segmented label={t("편집 방식")} value={editor} onChange={changeEditor} options={[{ value: "form", label: t("폼") }, { value: "json", label: t("JSON") }]} className="self-start" />}
+    {tab === "settings" && editor === "json" && <div className="flex flex-col gap-3">
+      <textarea aria-label={t("JSON")} aria-invalid={Boolean(jsonError) || undefined} aria-describedby={jsonError ? "roe-json-error" : undefined} disabled={readonly} spellCheck={false} className={cn(textareaClass, "min-h-[32rem] font-mono text-xs leading-relaxed", jsonError && "border-destructive")} value={jsonText} onChange={(event) => { setJsonText(event.target.value); setJsonError(""); }} />
+      <div className="flex flex-wrap items-center gap-3">
+        <Button disabled={readonly} onClick={() => { const parsed = parsePolicyJson(jsonText); if (parsed.error) setJsonError(parsed.error); else { setForm((current) => ({ ...current, ...parsed.value })); setEditor("form"); setMessage("JSON을 적용했습니다. 저장해야 버전에 남습니다."); } }}>{t("적용")}</Button>
+        <Button variant="ghost" onClick={() => changeEditor("form")}>{t("폼으로 돌아가기")}</Button>
+        {jsonError && <span id="roe-json-error" role="alert" className="text-sm text-destructive">{jsonError}</span>}
+      </div>
+    </div>}
+    {tab === "settings" && editor === "form" && <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="flex min-w-0 flex-col gap-4">
+        <Block id="document" title="원본 문서">
+          <input ref={fileInput} type="file" className="hidden" accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.json,.yaml,.yml" onChange={(event) => onFile(event.target.files?.[0])} />
+          <button disabled={readonly} onClick={() => fileInput.current?.click()} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); onFile(event.dataTransfer.files[0]); }} className="flex w-full items-center gap-3 rounded-lg border border-dashed border-border bg-transparent px-3 py-2.5 text-left shadow-none hover:border-primary/50 disabled:opacity-60">
+            <span className="grid size-8 place-items-center rounded-md bg-secondary text-muted-foreground">{file || selected?.original_filename ? <FileCheck2 className="size-4" /> : <Upload className="size-4" />}</span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{analyzing ? "문서 분석 중…" : file?.name || selected?.original_filename || "정책 문서 올리기"}</span><span className="block text-xs text-muted-foreground">PDF, DOCX, XLSX, CSV, TXT, MD, JSON, YAML · 20MB</span></span>
+          </button>
+          {!readonly && !file && !selected?.original_filename && !editorReady && <div className="mt-3 flex flex-wrap items-center gap-2"><span className="text-xs text-muted-foreground">{t("문서가 없다면")}</span><Button variant="outline" size="sm" onClick={() => { setEditorReady(true); setMessage("문서 없이 수동 입력을 시작했습니다."); }}>문서 없이 직접 입력</Button></div>}
+          {(extraction || form.source_evidence.length > 0 || form.extraction_warnings.length > 0) && <div className="mt-3 space-y-3 rounded-lg border bg-muted/15 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">자동 분석 결과</strong><span className="text-xs text-muted-foreground">{extraction?.method} · {extraction?.text_length.toLocaleString()}자</span></div>{form.source_evidence.length > 0 && <div className="grid gap-2 md:grid-cols-2">{form.source_evidence.slice(0, 6).map((item, index) => <div key={`${item.field}-${index}`} className="rounded-md bg-card p-3 text-xs"><div className="mb-1 font-medium">{item.field} · {Math.round(item.confidence * 100)}%</div><div className="line-clamp-2 text-muted-foreground">“{item.source_excerpt}”</div></div>)}</div>}{form.extraction_warnings.length > 0 && <ul className="space-y-1 text-xs text-warning">{form.extraction_warnings.map((warning, index) => <li key={index}>• {warning}</li>)}</ul>}</div>}
+        </Block>
+
+        {editorReady && <>
+          <Block id="basic" title="기본 정보">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              <Field label="회사 식별자 *" name="company_id" error={errorFor("company_id")} reveal={showErrors}><Input disabled={readonly} value={form.company_id} onChange={(e) => update("company_id", e.target.value)} placeholder="tempera-corp" /></Field>
+              <Field label="프로젝트 식별자 *" name="engagement_id" error={errorFor("engagement_id")} reveal={showErrors}><Input disabled={readonly} value={form.engagement_id} onChange={(e) => update("engagement_id", e.target.value)} placeholder="2026-commerce-redteam" /></Field>
+              <Field label="RoE 이름 *" name="label" error={errorFor("label")} reveal={showErrors}><Input disabled={readonly} value={form.label} onChange={(e) => update("label", e.target.value)} placeholder="상반기 커머스 교전 규칙" /></Field>
+              <Field label="적용 환경 *" name="environment_id" error={errorFor("environment_id")} reveal={showErrors}><Select disabled={readonly || Boolean(environmentId)} value={form.environment_id} onChange={(e) => update("environment_id", e.target.value)}><option value="">환경 선택</option>{environments.map((env) => <option key={env.name} value={env.name}>{env.name}</option>)}</Select></Field>
+              <Field label="테스트 유형"><Select disabled={readonly} value={form.test_type} onChange={(e) => update("test_type", e.target.value)}><option value="web">웹·API</option><option value="network">네트워크</option><option value="cloud">클라우드</option><option value="redteam">레드팀</option></Select></Field>
+              <Field label="담당자"><Input disabled={readonly} value={form.owner} onChange={(e) => update("owner", e.target.value)} /></Field>
+              <Field label="검토자"><Input disabled={readonly} value={form.reviewer} onChange={(e) => update("reviewer", e.target.value)} /></Field>
+              <Field label="테스트 목적"><Input disabled={readonly} value={form.purpose} onChange={(e) => update("purpose", e.target.value)} /></Field>
+              <Field label={`유효 시작 (${form.timezone})`} name="valid_from" error={errorFor("valid_from")} reveal={showErrors}><Input disabled={readonly} type="datetime-local" value={form.valid_from} onChange={(e) => update("valid_from", e.target.value)} /></Field>
+              <Field label={`유효 종료 (${form.timezone})`} name="valid_until" error={errorFor("valid_until")} reveal={showErrors}><Input disabled={readonly} type="datetime-local" value={form.valid_until} onChange={(e) => update("valid_until", e.target.value)} /></Field>
+            </div>
+          </Block>
+
+          <Block id="targets" title="대상 범위" aside={<Button variant="outline" size="sm" disabled={readonly} onClick={() => update("scope_rules", [...form.scope_rules, { selector_type: "domain", value: "", access_level: "active_test", include_subdomains: true, source_reference: "" }])}><Plus />대상 추가</Button>}>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-sm">
+                <thead><tr className="text-left text-xs text-muted-foreground">
+                  <th className="w-28 px-1 pb-1.5 font-medium">{t("선택자")}</th><th className="px-1 pb-1.5 font-medium">{t("대상")}</th><th className="w-44 px-1 pb-1.5 font-medium">{t("허용 수준")}</th><th className="w-14 px-1 pb-1.5 text-center font-medium" title={t("하위 도메인까지")}>{t("하위")}</th><th className="w-36 px-1 pb-1.5 font-medium">{t("근거 위치")}</th><th className="w-9" />
+                </tr></thead>
+                <tbody>
+                  {form.scope_rules.map((rule, index) => {
+                    const set = (patch: Partial<ScopeRule>) => { const rows = [...form.scope_rules]; rows[index] = { ...rule, ...patch }; update("scope_rules", rows); };
+                    const subs = ["domain", "url", "api"].includes(rule.selector_type);
+                    return (
+                      <tr key={index} className="border-t border-border">
+                        <td className="px-1 py-1"><Select className="h-8" disabled={readonly} value={rule.selector_type} onChange={(e) => set({ selector_type: e.target.value })}><option value="domain">도메인</option><option value="url">URL</option><option value="ip">IP</option><option value="cidr">CIDR</option><option value="api">API</option><option value="cloud">클라우드</option></Select></td>
+                        <td className="px-1 py-1"><Input className="h-8" disabled={readonly} value={rule.value} onChange={(e) => set({ value: e.target.value })} placeholder="shop.example.com, 10.0.0.0/24" spellCheck={false} /></td>
+                        <td className="px-1 py-1"><span className="flex items-center gap-2"><LevelLadder level={rule.access_level} /><Select className="h-8" disabled={readonly} value={rule.access_level} onChange={(e) => set({ access_level: e.target.value })}>{ACCESS_LEVELS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}<option value="excluded">명시적 제외</option></Select></span></td>
+                        <td className="px-1 py-1 text-center"><input type="checkbox" disabled={readonly || !subs} checked={subs && rule.include_subdomains} onChange={(e) => set({ include_subdomains: e.target.checked })} aria-label={`${rule.value} ${t("하위 도메인 포함")}`} /></td>
+                        <td className="px-1 py-1"><Input className="h-8" disabled={readonly} value={rule.source_reference} onChange={(e) => set({ source_reference: e.target.value })} placeholder="계약서 3.2절" /></td>
+                        <td className="px-1 py-1"><Button aria-label="범위 삭제" variant="ghost" size="icon" className="size-8" disabled={readonly || form.scope_rules.length === 1} onClick={() => update("scope_rules", form.scope_rules.filter((_, i) => i !== index))}><Trash2 /></Button></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Block>
+
+          <Block id="actions" title="행위 권한" aside={<span className="flex items-center gap-3 text-xs text-muted-foreground"><span title={t("규칙 칸은 누를 때마다 허용 → 사전 승인 → 금지")}>{t("전체 규칙 칸을 누르면 바뀌고, 대상 칸은 그 대상만 더 엄격하게")}</span></span>}>
+            <ActionMatrix actionRules={form.action_rules} scopeRules={form.scope_rules} readonly={readonly} onChange={(patch) => setForm((current) => ({ ...current, ...(patch.action_rules ? { action_rules: patch.action_rules } : {}), ...(patch.scope_rules ? { scope_rules: patch.scope_rules } : {}) }))} />
+          </Block>
+
+          <Block id="limits" title="운영 제한">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label="초당 요청"><UnitInput unit="회/초" disabled={readonly} min="1" value={form.operational_limits.requests_per_second} onChange={(e) => update("operational_limits", { ...form.operational_limits, requests_per_second: Number(e.target.value) })} /></Field>
+              <Field label="동시 실행"><UnitInput unit="개" disabled={readonly} min="1" value={form.operational_limits.concurrency} onChange={(e) => update("operational_limits", { ...form.operational_limits, concurrency: Number(e.target.value) })} /></Field>
+              <Field label="타임아웃"><UnitInput unit="초" disabled={readonly} min="1" value={form.operational_limits.timeout_seconds} onChange={(e) => update("operational_limits", { ...form.operational_limits, timeout_seconds: Number(e.target.value) })} /></Field>
+            </div>
+            <div className="mt-4 grid gap-3 md:grid-cols-2">
+              <Field label="허용 시간" hint={t("요일과 시간대, 예: 평일 22:00~06:00 KST")}><textarea disabled={readonly} rows={3} className={cn(textareaClass, "min-h-0")} value={form.operational_limits.window_notes} onChange={(e) => update("operational_limits", { ...form.operational_limits, window_notes: e.target.value })} /></Field>
+              <Field label="중단 조건" hint={t("한 줄에 하나, 하나라도 해당하면 중지")}><textarea disabled={readonly} rows={3} className={cn(textareaClass, "min-h-0")} value={form.stop_conditions.join("\n")} onChange={(e) => update("stop_conditions", e.target.value.split("\n"))} /></Field>
+            </div>
+          </Block>
+
+          <Block title="자격증명 · 데이터">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <Field label="자격증명 사용"><Select disabled={readonly} value={form.credential_policy.use} onChange={(e) => update("credential_policy", { ...form.credential_policy, use: e.target.value })}><option value="provided_only">제공 계정만</option><option value="generated_test_only">시험 계정만</option><option value="discovery_allowed">발견 계정 사용 허용</option><option value="deny">사용 금지</option></Select></Field>
+              <Field label="민감정보 열람"><Select disabled={readonly} value={form.data_policy.viewing} onChange={(e) => update("data_policy", { ...form.data_policy, viewing: e.target.value })}><option value="proof_only">존재 증명만</option><option value="masked_sample">마스킹 표본</option><option value="approved_sample">승인된 표본</option><option value="deny">열람 금지</option></Select></Field>
+              <Field label="데이터 반출"><Select disabled={readonly} value={form.data_policy.export} onChange={(e) => update("data_policy", { ...form.data_policy, export: e.target.value })}><option value="deny">금지</option><option value="redacted_only">비식별 자료만</option><option value="require_approval">사전 승인</option></Select></Field>
+              <Field label="보존 기간"><UnitInput unit="일" disabled={readonly} min="0" value={form.data_policy.retention_days} onChange={(e) => update("data_policy", { ...form.data_policy, retention_days: Number(e.target.value) })} /></Field>
+            </div>
+          </Block>
+          <Block id="tests" title="테스트 케이스">
+            <RoeTestCases tests={form.test_cases} readonly={readonly} onChange={(testCases) => update("test_cases", testCases)} />
+          </Block>
+        </>}
+      </div>
+      {editorReady && <aside className="flex flex-col gap-4 xl:sticky xl:top-3">
+        <Block title="열어주는 범위"><ExposureChart policy={form} at={chartAt} /></Block>
+        <Block title="유효 기간"><ValidityTimeline policy={form} now={now} /></Block>
+        <PolicyChecks problems={problems} tests={tests} onGo={goTo} onTrace={(test) => { setTrace({ target: test.target, action: test.action, at: test.at, seq: Date.now() }); setTab("simulate"); }} />
+      </aside>}
+    </div>}
+    </fieldset>
+    <AlertDialog open={approvalOpen} onOpenChange={setApprovalOpen}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t("이 버전을 승인하고 실행 정책으로 게시할까요?")}</AlertDialogTitle>
+          <AlertDialogDescription>{t("승인 후에는 수정할 수 없습니다.")} {t("로그인 계정으로 승인 이력이 기록됩니다.")}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{t("취소")}</AlertDialogCancel>
+          <AlertDialogAction disabled={!canApprove || busy || dirty} onClick={() => void publish()}>{t("승인·게시")}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+    </>
+  );
+  return embedded ? (
+    <div className="flex min-w-0 flex-col gap-3 py-3">{editorHeader}{editorBody}
+    <Sheet open={saveTemplate != null} onClose={() => setSaveTemplate(null)} title={t("템플릿으로 저장")} description={t("회사·프로젝트 식별자와 환경은 담지 않습니다")} className="max-w-md" bodyClassName="flex flex-col gap-3 p-5">
+      <Field label={t("템플릿 이름")}><Input value={saveTemplate?.name ?? ""} onChange={(e) => setSaveTemplate((current) => current && { ...current, name: e.target.value })} maxLength={120} /></Field>
+      <Field label={t("업종")}><Input value={saveTemplate?.industry ?? ""} onChange={(e) => setSaveTemplate((current) => current && { ...current, industry: e.target.value })} placeholder={t("이커머스, 금융")} maxLength={40} /></Field>
+      <div role="group" aria-label={t("업종 고르기")} className="flex flex-wrap gap-1.5">
+        {COMMON_INDUSTRIES.map((item) => (
+          <button key={item.key} type="button" aria-pressed={saveTemplate?.industry === item.name} onClick={() => setSaveTemplate((current) => current && { ...current, industry: item.name })} className={cn("inline-flex h-7 items-center gap-1.5 rounded-lg border bg-card px-2 text-xs shadow-none hover:bg-accent/40", saveTemplate?.industry === item.name ? "border-foreground/50 text-foreground" : "border-border text-muted-foreground")}>
+            <IndustryIcon name={item.name} />{t(item.name)}
+          </button>
+        ))}
+      </div>
+      <div className="flex gap-2"><Button disabled={!saveTemplate?.name.trim()} onClick={() => void saveAsTemplate()}>{t("저장")}</Button><Button variant="ghost" onClick={() => setSaveTemplate(null)}>{t("취소")}</Button></div>
+    </Sheet>    </div>
+  ) : (
+    <section className="flex min-h-0 flex-1 flex-col" aria-label={t("RoE 설정")}>
+      <header className="mx-auto flex w-full max-w-[1440px] flex-col gap-2 px-4 pt-3 md:px-6">{editorHeader}</header>
+      <div className="min-h-0 flex-1 overflow-y-auto"><div className={cn(PAGE_BODY, "gap-4")}>{editorBody}</div></div>
+    <Sheet open={saveTemplate != null} onClose={() => setSaveTemplate(null)} title={t("템플릿으로 저장")} description={t("회사·프로젝트 식별자와 환경은 담지 않습니다")} className="max-w-md" bodyClassName="flex flex-col gap-3 p-5">
+      <Field label={t("템플릿 이름")}><Input value={saveTemplate?.name ?? ""} onChange={(e) => setSaveTemplate((current) => current && { ...current, name: e.target.value })} maxLength={120} /></Field>
+      <Field label={t("업종")}><Input value={saveTemplate?.industry ?? ""} onChange={(e) => setSaveTemplate((current) => current && { ...current, industry: e.target.value })} placeholder={t("이커머스, 금융")} maxLength={40} /></Field>
+      <div role="group" aria-label={t("업종 고르기")} className="flex flex-wrap gap-1.5">
+        {COMMON_INDUSTRIES.map((item) => (
+          <button key={item.key} type="button" aria-pressed={saveTemplate?.industry === item.name} onClick={() => setSaveTemplate((current) => current && { ...current, industry: item.name })} className={cn("inline-flex h-7 items-center gap-1.5 rounded-lg border bg-card px-2 text-xs shadow-none hover:bg-accent/40", saveTemplate?.industry === item.name ? "border-foreground/50 text-foreground" : "border-border text-muted-foreground")}>
+            <IndustryIcon name={item.name} />{t(item.name)}
+          </button>
+        ))}
+      </div>
+      <div className="flex gap-2"><Button disabled={!saveTemplate?.name.trim()} onClick={() => void saveAsTemplate()}>{t("저장")}</Button><Button variant="ghost" onClick={() => setSaveTemplate(null)}>{t("취소")}</Button></div>
+    </Sheet>    </section>
+  );
+}
+
+/** A block of the editor: its name and, at the right, the one control that belongs to it. What it is for is in the labels, not a paragraph. */
+function Block({ id, title, aside, children }: { id?: string; title: string; aside?: ReactNode; children: ReactNode }) {
+  return (
+    <section id={id ? `roe-section-${id}` : undefined} className="scroll-mt-4 rounded-lg border border-border bg-card">
+      <header className="flex min-h-9 flex-wrap items-center justify-between gap-2 px-4 pt-3"><h3 className="m-0 text-sm font-medium">{t(title)}</h3>{aside}</header>
+      <div className="px-4 pb-4 pt-2">{children}</div>
+    </section>
+  );
+}
+/** A number input with its unit written inside the box at the right, so the label is only a name. */
+function UnitInput({ unit, className, ...props }: Omit<ComponentProps<typeof Input>, "type"> & { unit: string }) {
+  return <div className="relative"><Input {...props} type="number" className={cn("pr-14 tabular-nums", className)} /><span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">{t(unit)}</span></div>;
+}
+
+function Field({ label, name, error, reveal = false, hint, children }: {
+  label: string; name?: string; error?: string; reveal?: boolean; hint?: ReactNode;
+  children: ReactElement<{ id?: string; className?: string; "aria-label"?: string; "aria-invalid"?: boolean; "aria-required"?: boolean; "aria-describedby"?: string }>;
+}) {
+  const id = useId();
+  const [touched, setTouched] = useState(false);
+  const invalid = Boolean(error && (reveal || touched));
+  const hintId = `${id}-help`;
+  return <div onBlurCapture={() => setTouched(true)}><FormField label={label} hint={invalid || hint ? <span id={hintId} role={invalid ? "alert" : undefined} className={invalid ? "text-destructive" : undefined}>{invalid ? error : hint}</span> : undefined}>
+    {cloneElement(children, {
+      id: name ? `roe-field-${name}` : children.props.id ?? id,
+      "aria-label": children.props["aria-label"] ?? label.replace(/\s*\*$/, ""),
+      "aria-required": label.endsWith("*") || undefined,
+      "aria-invalid": invalid || undefined,
+      "aria-describedby": [children.props["aria-describedby"], (invalid || hint) && hintId].filter(Boolean).join(" ") || undefined,
+      className: cn(children.props.className, invalid && "border-destructive focus-visible:ring-destructive"),
+    })}
+  </FormField></div>;
+}
+/** How far a target is opened, as five steps from looking to exploiting; a target left out is a closed square. */
+function LevelLadder({ level }: { level: string }) {
+  const rank = ACCESS_LEVELS.findIndex(([id]) => id === level);
+  if (rank < 0) return <span className="grid h-4 w-12 place-items-center" title={t("명시적 제외")}><i className="block size-2.5 rounded-[2px] bg-chart-ink" aria-hidden /></span>;
+  return <span className="flex h-4 w-12 items-end gap-0.5" title={ACCESS_LEVELS[rank][1]} aria-hidden>{ACCESS_LEVELS.map(([id], index) => <i key={id} className={cn("block w-2 rounded-[1px]", index <= rank ? "bg-foreground/70" : "bg-border")} style={{ height: 4 + index * 3 }} />)}</span>;
+}

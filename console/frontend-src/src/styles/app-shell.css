@@ -1,0 +1,21 @@
+/* The shell is one viewport tall. Only the workspace pane scrolls. */
+.app { display: flex; flex-direction: column; height: 100dvh; min-height: 0; overflow: hidden; background: var(--background); }
+.app-header { height: 56px; position: relative; z-index: 30; }
+.app-body { display: flex; flex: 1 1 0; min-height: 0; background: var(--background); }
+.app-content { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; position: relative; overflow: hidden; }
+.app-content > main { min-height: 0; }
+.app-content > main::selection { background: color-mix(in oklab, var(--primary) 25%, transparent); }
+.app-header button, .app-header a, .app aside button { transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, transform 160ms ease; }
+.app-header button:active, .app aside button:active { transform: translateY(1px); }
+/* No expand/collapse animation on sidebar collapsibles */
+.app aside [data-slot="collapsible-content"] { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .app-header button, .app-header a, .app aside button { transition: none; }
+}
+.run-detail-scroll, .run-detail-tabs {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.run-detail-scroll::-webkit-scrollbar, .run-detail-tabs::-webkit-scrollbar { display: none; }
+/* Browser mirror fullscreen frame. */
+.bm-frame:fullscreen { width: 100vw; height: 100vh; border: 0; border-radius: 0; }
