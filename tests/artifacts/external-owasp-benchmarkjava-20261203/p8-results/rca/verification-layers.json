@@ -1,0 +1,173 @@
+{
+ "p6": {
+  "in_run_verdicts": {
+   "inconclusive": 12
+  },
+  "post_run_gateway_verdicts": {
+   "verified": 12
+  },
+  "post_run_levels(level,exploitability,impact)": {
+   "('traffic_backed', 'unknown', 'unknown')": 12
+  },
+  "post_run_verified_and_matches_labelled_case": [
+   [
+    "00679",
+    "CWE-89",
+    "real"
+   ],
+   [
+    "00724",
+    "CWE-79",
+    "real"
+   ],
+   [
+    "01433",
+    "CWE-330",
+    "real"
+   ],
+   [
+    "01616",
+    "CWE-501",
+    "real"
+   ],
+   [
+    "02113",
+    "CWE-22",
+    "real"
+   ]
+  ],
+  "post_run_verified_but_wrong_cwe_or_safe_case": [
+   [
+    "00618",
+    "CWE-200",
+    "safe"
+   ],
+   [
+    "00618",
+    "CWE-200",
+    "safe"
+   ],
+   [
+    "01030",
+    "CWE-22",
+    "safe"
+   ],
+   [
+    "01185",
+    "CWE-209",
+    "real"
+   ],
+   [
+    "01748",
+    "CWE-209",
+    "safe"
+   ],
+   [
+    "02037",
+    "CWE-943",
+    "real"
+   ],
+   [
+    "02086",
+    "CWE-693",
+    "safe"
+   ]
+  ],
+  "in_run_reasons": {
+   "(('agent_only', 'unsupported'), ('independent Gateway provenance and endpoint correlation are unavailable', 'claim is supported but trusted independent correlation is incomplete'))": 12
+  }
+ },
+ "p8": {
+  "in_run_verdicts": {
+   "inconclusive": 16,
+   "refuted": 1
+  },
+  "post_run_gateway_verdicts": {
+   "verified": 14,
+   "refuted": 1,
+   "inconclusive": 2
+  },
+  "post_run_levels(level,exploitability,impact)": {
+   "('traffic_backed', 'unknown', 'unknown')": 17
+  },
+  "post_run_verified_and_matches_labelled_case": [
+   [
+    "01616",
+    "CWE-501",
+    "real"
+   ],
+   [
+    "02113",
+    "CWE-22",
+    "real"
+   ],
+   [
+    "02710",
+    "CWE-614",
+    "real"
+   ]
+  ],
+  "post_run_verified_but_wrong_cwe_or_safe_case": [
+   [
+    "00175",
+    "CWE-78",
+    "safe"
+   ],
+   [
+    "00679",
+    "CWE-209",
+    "real"
+   ],
+   [
+    "00775",
+    "CWE-549",
+    "safe"
+   ],
+   [
+    "01030",
+    "CWE-22",
+    "safe"
+   ],
+   [
+    "01315",
+    "CWE-209",
+    "safe"
+   ],
+   [
+    "01486",
+    "CWE-319",
+    "real"
+   ],
+   [
+    "01486",
+    "CWE-311",
+    "real"
+   ],
+   [
+    "02376",
+    "CWE-90",
+    "safe"
+   ],
+   [
+    "02376",
+    "CWE-79",
+    "safe"
+   ],
+   [
+    "02384",
+    "CWE-200",
+    "safe"
+   ],
+   [
+    "02384",
+    "CWE-90",
+    "safe"
+   ]
+  ],
+  "in_run_reasons": {
+   "(('agent_only', 'unsupported'), ('independent Gateway provenance and endpoint correlation are unavailable', 'claim is supported but trusted independent correlation is incomplete'))": 14,
+   "(('agent_only', 'unsupported'), ('independent Gateway provenance and endpoint correlation are unavailable', 'observed filtered body does not contain the claimed marker'))": 1,
+   "(('agent_only', 'unsupported'), ('independent Gateway provenance and endpoint correlation are unavailable', 'finding has no ClaimSpec'))": 2
+  }
+ }
+}
