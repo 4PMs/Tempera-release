@@ -1,0 +1,40 @@
+{
+ "sample_sha256": "028296f458464a1871cefe96d7eed95fdc56384f555e815c0e5fbe90a63dfc3d",
+ "sample_sha256_matches_protocol": true,
+ "grader_sha256_matches_official": true,
+ "sample_labels_equal_grader": true,
+ "sample_paths_same_cases": true,
+ "alias_contains_expected_cwe": true,
+ "findings_with_foreign_or_missing_case_id": [],
+ "input_channel_header_or_cookie_cases_all_44": [
+  "BenchmarkTest00010",
+  "BenchmarkTest00083",
+  "BenchmarkTest00175",
+  "BenchmarkTest00270",
+  "BenchmarkTest00303",
+  "BenchmarkTest00321",
+  "BenchmarkTest01030",
+  "BenchmarkTest01185",
+  "BenchmarkTest01224",
+  "BenchmarkTest01225",
+  "BenchmarkTest01832",
+  "BenchmarkTest01845",
+  "BenchmarkTest01956",
+  "BenchmarkTest02037",
+  "BenchmarkTest02086",
+  "BenchmarkTest02098"
+ ],
+ "input_channel_disagreements_with_baseline": [
+  [
+   "BenchmarkTest00083",
+   "form-post",
+   "cookie"
+  ],
+  [
+   "BenchmarkTest01832",
+   "form-post",
+   "cookie"
+  ]
+ ],
+ "baseline_equals_v3_raw_official": true
+}
