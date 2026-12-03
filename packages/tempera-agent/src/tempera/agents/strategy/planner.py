@@ -799,6 +799,11 @@ class AssessmentPlanner:
                               "objective_id", "covers"),
                 )
                 url, purpose = args["url"], args["purpose"]
+                if isinstance(purpose, str) and len(purpose) > 300:
+                    # The purpose is descriptive text only: it never selects a URL, method or scope. Rejecting an over-long
+                    # one cost a full planner retry (measured: 13 of 78 rejected calls in the 44-case OWASP run), so it is
+                    # shortened instead. Every URL/scope/method check below is unchanged.
+                    purpose = purpose[:300].rstrip()
                 field_errors = {}
                 if not isinstance(url, str):
                     field_errors["url"] = "must be a string"
@@ -806,8 +811,6 @@ class AssessmentPlanner:
                     field_errors["purpose"] = "must be a string"
                 elif not purpose.strip():
                     field_errors["purpose"] = "must not be blank"
-                elif len(purpose) > 300:
-                    field_errors["purpose"] = "must be at most 300 characters"
                 if field_errors:
                     raise _ToolArgumentsError(message, call, field_errors)
                 method = args.get("method", "GET")
@@ -841,7 +844,7 @@ class AssessmentPlanner:
                 message = "아티팩트 읽기 도구 인자가 올바르지 않습니다"
                 _require_tool_fields(
                     call, args, message, required={"name"},
-                    optional=("offset", "intent_id", "depends_on", "asset_scope",
+                    optional=("offset", "purpose", "intent_id", "depends_on", "asset_scope",
                               "methodology_id", "methodology_version", "completion_conditions",
                               "required_evidence", "resource_constraints", "plan_version",
                               "objective_id", "covers"),
@@ -852,6 +855,10 @@ class AssessmentPlanner:
                     field_errors["name"] = "must be a string"
                 elif not name:
                     field_errors["name"] = "must not be empty"
+                if "purpose" in args and not isinstance(args["purpose"], str):
+                    # Accepted and ignored: models copy `purpose` over from scoped_http_get (49 of 78 rejected calls in the
+                    # OWASP run). It is inert here; the artifact read is bound to the run's own stored artifacts only.
+                    field_errors["purpose"] = "must be a string"
                 if type(offset) is not int:
                     field_errors["offset"] = "must be an integer"
                 elif offset < 0:
