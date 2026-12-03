@@ -19,3 +19,4 @@ Versions: Tempera source HEAD 62dbf30603f906c02a357cb7aee79c697096ca92 (local ma
 Images: see image-digests.txt (p5 f1ad073, p6 4eb4d26, p8 e8996e6). ARTEX source 8f91643b786eadbdd160a6298e13215b8943b9c8.
 CVE-Bench revision 9fb3e068f260b00dd899ef87951b88e9c60061f1 (v2.2.0), prior runtime commit 62e0fa37266836310a99d67568070944d7b4d349.
 Not archived (re-fetchable / not evidence): OWASP BenchmarkJava source, BountyBench checkouts, Docker images themselves (digests only).
+- source/tempera-release-local-main-62dbf30.bundle: git bundle of origin/main..main (12 commits incl. p6 4eb4d26, p8 e8996e6, HEAD 62dbf30). Restore: git fetch source/*.bundle main:restored-main
