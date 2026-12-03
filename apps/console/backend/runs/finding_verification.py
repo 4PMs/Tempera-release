@@ -44,7 +44,7 @@ def _load(root: Path) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
-def _finding(item: Any) -> dict[str, Any] | None:
+def _finding(item: Any, mode: str | None = None) -> dict[str, Any] | None:
     if not isinstance(item, dict):
         return None
     finding = item.get("finding") if isinstance(item.get("finding"), dict) else {}
@@ -59,9 +59,17 @@ def _finding(item: Any) -> dict[str, Any] | None:
         "evidence_present": bool(refs),
         "legacy_status": item.get("legacy_status"),
         "claim": finding.get("claim") if isinstance(finding.get("claim"), dict) else None,
+        "source_intent_id": finding.get("source_intent_id"),
+        "fact_ids": finding.get("fact_ids") if isinstance(finding.get("fact_ids"), list) else [],
         "cwe_id": verdict.get("cwe_id") if verdict and isinstance(verdict.get("cwe_id"), str) else None,
         "verdict": verdict,
         "verification_state": named if named in STATES else "not_verified",
+        "claim_validity": verdict.get("claim_validity") if verdict else None,
+        "reachability": verdict.get("reachability") if verdict else None,
+        "verification_level": verdict.get("verification_level") if verdict else None,
+        "verification_mode": mode,
+        "actual_impact": verdict.get("impact") if verdict else None,
+        "evidence_integrity": verdict.get("evidence_integrity") if verdict else None,
         "error": item.get("error") if isinstance(item.get("error"), str) else None,
     }
 
@@ -96,7 +104,7 @@ def _post_run(root: Path) -> dict[str, Any] | None:
                                                                "matched_count", "unmatched_declared_count",
                                                                "unexpected_observed_count", "mismatch_count")},
         "metrics": data.get("metrics") if isinstance(data.get("metrics"), dict) else None,
-        "findings": (observations := [row for row in map(_finding, data.get("results") or []) if row is not None]),
+        "findings": (observations := [row for row in (_finding(item, data.get("mode") if isinstance(data.get("mode"), str) else None) for item in data.get("results") or []) if row is not None]),
         "unique_findings": (unique := finding_identity.merge(observations)),
         "counts": finding_identity.counts(observations, unique),
     }
@@ -105,9 +113,10 @@ def _post_run(root: Path) -> dict[str, Any] | None:
 def read(root: Path) -> dict[str, Any]:
     """The verifier's results for a Run, or an empty view when it recorded none."""
     data = _load(root)
-    findings = [row for row in map(_finding, data.get("results") or []) if row is not None]
+    mode = data.get("mode") if isinstance(data.get("mode"), str) else None
+    findings = [row for row in (_finding(item, mode) for item in data.get("results") or []) if row is not None]
     return {
-        "mode": data.get("mode") if isinstance(data.get("mode"), str) else None,
+        "mode": mode,
         "counts_as_confirmed": False,
         "metrics": data.get("metrics") if isinstance(data.get("metrics"), dict) else None,
         # Every observation, as recorded. "metrics" above counts these; "counts" below counts the findings they add up to.

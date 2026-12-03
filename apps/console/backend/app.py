@@ -48,6 +48,7 @@ from console.contracts.models import ConnectionTestRequest, EnvironmentCreate, E
 from console.contracts.models import AssetDiscoveryRequest, AssetDiscoveryImport, EnvironmentAssetCreate, EnvironmentAssetLinkCreate
 from console.backend.web_environment import environment_extras, validate_scope, web_candidate
 from console.backend.runs import agent_history, environment_link, finding_verification, native_coverage, orchestration_view, readiness
+from console.backend.runs import finding_view
 from console.backend.scenario_domain import scope_rules
 from console.backend.persistence.stores.base import StoreBase
 from console.backend.persistence.stores.environments_assets import EnvironmentAssetMixin
@@ -2775,6 +2776,31 @@ def run_finding_verification(run_id: str):
     root = directory(run_id)
     return {"run_id": run_id, **finding_verification.read(root),
             "gateway_manifest": integrity(run_id)["gateway_manifest"]}
+
+
+@app.get("/api/runs/{run_id}/findings")
+def run_findings(run_id: str):
+    """Normalized Findings contract for the Findings page; all sources stay labelled."""
+    root = directory(run_id)
+    audit = integrity(run_id)
+    verification = finding_verification.read(root)
+    gateway = gateway_evidence(run_id)
+    evidence = _run_result(run_id).get("evidence_bundle") or {}
+    return finding_view.build(run_id=run_id, weaknesses=run_weaknesses(run_id).get("weaknesses", []),
+                              verification=verification, policy_trace=run_policy_trace(run_id),
+                              evidence=evidence, gateway=gateway, integrity=audit)
+
+
+@app.get("/api/runs/{run_id}/evidence/links")
+def run_evidence_links(run_id: str):
+    """Evidence lineage without exposing filtered request or response bodies."""
+    root = directory(run_id)
+    audit = integrity(run_id)
+    gateway = gateway_evidence(run_id)
+    evidence = _run_result(run_id).get("evidence_bundle") or {}
+    findings = run_findings(run_id)["items"]
+    return finding_view.evidence_links(run_id=run_id, evidence=evidence, actions=actions(run_id), findings=findings,
+                                      gateway=gateway, integrity=audit)
 
 
 @app.get("/api/runs/{run_id}/report")
