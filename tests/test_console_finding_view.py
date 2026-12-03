@@ -18,10 +18,38 @@ class FindingViewContract(unittest.TestCase):
         )
         item = result["items"][0]
         self.assertEqual(item["console_review_state"], "candidate")
-        self.assertEqual(item["verification_state"], "verified")
-        self.assertTrue(item["independent_verification"])
+        # the run-time verdict is kept; the post-run Gateway check of the cited observation is a separate field and is not
+        # a vulnerability-level independent verification
+        self.assertEqual(item["verification_state"], "inconclusive")
+        self.assertEqual(item["runtime_verification_state"], "inconclusive")
+        self.assertEqual(item["postrun_observation_state"], "verified")
+        self.assertIn("not established", item["postrun_observation_scope"])
+        self.assertTrue(item["postrun_observation_available"])
+        self.assertFalse(item["independent_verification"])
+        self.assertEqual(result["counts"]["verified"], 0)
+        self.assertEqual(result["postrun_observation_counts"]["verified"], 1)
         self.assertEqual(item["evidence_refs"], ["agent:1", "a" * 64, "b" * 64])
         self.assertEqual(result["shadow"], {"available": True, "counts_as_confirmed": False})
+
+    def test_only_a_verdict_beyond_the_quoted_observation_counts_as_independent_verification(self):
+        def view(level):
+            return build(run_id="r", weaknesses=[{"id": "CWE-89", "name": "SQL injection", "state": "candidate"}],
+                         verification={"findings": [], "post_run": {"independent_evidence": True, "findings": [
+                             {"finding": {"name": "SQL injection"},
+                              "verdict": {"verdict": "verified", "cwe_id": "CWE-89", "verification_level": level}}]}})["items"][0]
+        self.assertFalse(view("traffic_backed")["independent_verification"])
+        self.assertFalse(view(None)["independent_verification"])
+        self.assertTrue(view("impact_observed")["independent_verification"])      # a level the verifier does not produce today
+
+    def test_post_run_inconclusive_or_refuted_is_never_independent_verification(self):
+        for verdict in ("inconclusive", "refuted"):
+            item = build(run_id="r", weaknesses=[{"id": "CWE-89", "name": "x", "state": "candidate"}],
+                         verification={"findings": [], "post_run": {"findings": [
+                             {"finding": {"name": "x"}, "verdict": {"verdict": verdict, "cwe_id": "CWE-89",
+                                                                    "verification_level": "impact_observed"}}]}})["items"][0]
+            self.assertFalse(item["independent_verification"])
+            self.assertEqual(item["postrun_observation_state"], verdict)
+            self.assertEqual(item["verification_state"], "not_verified")        # no run-time verdict existed
 
     def test_missing_measurements_are_not_zero(self):
         result = build(run_id="run-2", weaknesses=[{"id": "CWE-200", "state": "candidate"}],

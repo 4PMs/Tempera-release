@@ -431,6 +431,9 @@ class AssessmentPlanner:
                     "tool_name": exc.call.name,
                     "arguments": exc.call.arguments,
                     "raw_response": getattr(response, "raw_response", None),
+                    # The validator's own fixed message. Without it a rejection that names no field (an argument string that is
+                    # not JSON) left no reason on disk at all.
+                    "reason": str(exc)[:300],
                 }
                 if exc.field_errors:
                     diagnostic["field_errors"] = exc.field_errors

@@ -10,7 +10,7 @@ import pytest
 
 from tempera.agent.action_boundary import ActionScope
 from tempera.agents.strategy.planner import (
-    AssessmentPlanner, _PlanValidationError, _ToolArgumentsError, parse_artifact_read_intent, parse_http_read_intent,
+    AssessmentPlanner, AssessmentPlannerError, _PlanValidationError, _ToolArgumentsError, parse_artifact_read_intent, parse_http_read_intent,
 )
 
 URL = "https://t.example:18443/benchmark/x/Test1.html"
@@ -77,3 +77,55 @@ def test_overlong_purpose_never_widens_scope(url):
 def test_write_methods_still_refused_with_long_purpose(method):
     p, plan = _run("scoped_http_get", {"url": URL, "purpose": "p" * 900, "method": method})
     assert plan.intents == () and p.capability_refusals
+
+
+# --- Diagnostic integrity: a rejection always leaves its reason on disk -------------------------------------------------------
+
+import tempfile
+from pathlib import Path
+
+from tempera.agent.provider import PlannerToolCall
+
+
+class _Model:
+    model = "scripted"
+
+    def __init__(self, calls):
+        self.calls = calls
+
+    def generate(self, system_prompt, user_prompt, max_tokens=None, tools=None, timeout_seconds=None, **kw):
+        return SimpleNamespace(provider="scripted", model="scripted", content="", tool_calls=tuple(self.calls),
+                               finish_reason="tool_calls", raw_response="{}", usage={"prompt_tokens": 1, "completion_tokens": 1})
+
+
+def _state(**extra):
+    return {**{"intents": [{"id": 1, "state": "done", "text": "x"}], "constraints": [], "goal": "g", "goals": [], "facts": [],
+            "findings": [], "objectives": [], "edges": [], "open_goal_ids": [], "final": False}, **extra}
+
+
+def _run_planner(calls, directory, **state):
+    scope = ActionScope(allowed_hosts=("t.example",), allowed_protocols=("https",), allowed_ports=(18443,))
+    planner = AssessmentPlanner("https://t.example:18443/benchmark/x/", scope, evidence=None, model=_Model(calls),
+                                artifact_directory=Path(directory))
+    try:
+        planner(_state(**state))
+    except AssessmentPlannerError:
+        pass                    # a URL/scope problem ends the call; the diagnostics were written before that
+    return Path(directory) / "planner-errors"
+
+
+def test_invalid_json_arguments_leave_a_reason_file():
+    with tempfile.TemporaryDirectory() as directory:
+        errors = _run_planner([PlannerToolCall(call_id="c", name="scoped_http_get", arguments='{"url": "https://t.example:18443/a", ')], directory)
+        files = sorted(errors.glob("tool-arguments-*.json"))
+        assert files
+        for path in files:
+            record = json.loads(path.read_text(encoding="utf-8"))
+            assert record["reason"] and "field_errors" not in record      # no field to blame: the reason is the only explanation
+
+
+def test_field_errors_are_kept_and_reason_is_added():
+    with tempfile.TemporaryDirectory() as directory:
+        call = PlannerToolCall(call_id="c", name="diagnostic_read_artifact", arguments=json.dumps({"name": "d.json", "url": "x"}))
+        record = json.loads(next((_run_planner([call], directory)).glob("tool-arguments-*.json")).read_text(encoding="utf-8"))
+        assert record["field_errors"] == {"url": "unexpected field"} and record["reason"]

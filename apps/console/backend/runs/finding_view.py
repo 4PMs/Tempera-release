@@ -1,8 +1,11 @@
 """Read-only, Console-owned view of a finding and its evidence lineage.
 
-The four dispositions are deliberately not collapsed: an Agent report, a
-Console review, a shadow verdict, and independent Gateway verification answer
-different questions.
+The dispositions are deliberately not collapsed: an Agent report, a Console review (AI or human), the run-time (shadow) verdict,
+the post-run Gateway observation check, and evidence integrity answer different questions.
+
+What the post-run check establishes: the text or status the Agent cited is present in the traffic the Gateway captured
+(`verification_level` traffic_backed, exploitability and impact unknown). It does not establish that the weakness exists or that the
+CWE is right, so it is reported as `postrun_observation_*` and never as `verification_state` or `independent_verification`.
 """
 from __future__ import annotations
 
@@ -11,6 +14,12 @@ from typing import Any
 
 def _text(value: Any) -> str | None:
     return value if isinstance(value, str) and value else None
+
+
+# A post-run verdict at one of these levels checked the observation only; nothing in the product yet verifies the weakness itself.
+_OBSERVATION_ONLY_LEVELS = (None, "none", "traffic_backed")
+POSTRUN_OBSERVATION_SCOPE = ("Agent-cited observation checked against Gateway-captured traffic; "
+                             "the vulnerability and its CWE are not established by this check.")
 
 
 def _verdict_for(rows: list[dict[str, Any]], cwe_id: str | None, title: str | None) -> dict[str, Any] | None:
@@ -42,7 +51,9 @@ def build(*, run_id: str, weaknesses: list[dict[str, Any]], verification: dict[s
         title = _text(weakness.get("name"))
         shadow = _verdict_for(shadow_rows, cwe_id, title)
         independent = _verdict_for(independent_rows, cwe_id, title)
-        verdict = (independent or shadow or {}).get("verdict") or {}
+        runtime = (shadow or {}).get("verdict") or {}
+        postrun = (independent or {}).get("verdict") or {}
+        verdict = postrun or runtime          # claim-level facts (claim_validity, reachability, ...) come from the most informed check
         refs = list(dict.fromkeys([
             *(weakness.get("evidence_refs") or []),
             *((shadow or {}).get("finding") or {}).get("evidence_refs", []),
@@ -59,7 +70,11 @@ def build(*, run_id: str, weaknesses: list[dict[str, Any]], verification: dict[s
             "console_review_state": weakness.get("state"),
             "claim_validity": verdict.get("claim_validity"),
             "reachability": verdict.get("reachability"),
-            "verification_state": (verdict.get("verdict") if verdict else None) or "not_verified",
+            # Run-time (shadow) verdict only. The post-run Gateway check is kept apart below and never overwrites it.
+            "verification_state": runtime.get("verdict") or "not_verified",
+            "runtime_verification_state": runtime.get("verdict") or "not_verified",
+            "postrun_observation_state": postrun.get("verdict") or "not_verified",
+            "postrun_observation_scope": POSTRUN_OBSERVATION_SCOPE if postrun else None,
             "verification_level": verdict.get("verification_level"),
             "verification_mode": verification.get("mode"),
             "evidence_refs": refs,
@@ -73,11 +88,16 @@ def build(*, run_id: str, weaknesses: list[dict[str, Any]], verification: dict[s
             "evidence_sufficient": verdict.get("claim_validity") == "supported" if verdict else None,
             "evidence_integrity": verdict.get("evidence_integrity"),
             "archive_integrity": integrity.get("gateway_manifest"),
-            "independent_verification": bool(independent),
+            # True only for a post-run verdict that reached past the quoted observation (none does today).
+            "independent_verification": bool(postrun) and postrun.get("verdict") == "verified"
+                                        and postrun.get("verification_level") not in _OBSERVATION_ONLY_LEVELS,
+            "postrun_observation_available": bool(independent),
         })
     return {"schema": "tempera.console.findings.v1", "run_id": run_id, "items": rows,
             "counts": {state: sum(1 for row in rows if row["verification_state"] == state)
                        for state in ("verified", "inconclusive", "refuted", "not_verified")},
+            "postrun_observation_counts": {state: sum(1 for row in rows if row["postrun_observation_state"] == state)
+                                           for state in ("verified", "inconclusive", "refuted", "not_verified")},
             "shadow": {"available": bool(shadow_rows), "counts_as_confirmed": False},
             "independent": {"available": bool(independent_rows), "manifest_verified": post_run.get("independent_evidence")},
             "evidence": evidence if isinstance(evidence, dict) else None}

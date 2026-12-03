@@ -2832,16 +2832,19 @@ def report_view(run_id: str):
     roe = compliance(run_id)
     shown = lambda value: "Not measured" if value is None or value == "" or value == {} or value == [] else (json.dumps(value, ensure_ascii=False) if isinstance(value, (dict, list)) else str(value))
     states = normalized.get("counts", {})
+    postrun = normalized.get("postrun_observation_counts", {})
     independent = sum(1 for row in normalized.get("items", []) if row.get("independent_verification"))
     safe_proof = sum(len(row.get("safe_proof") or []) for row in normalized.get("items", []))
     integration = (
         ("Assessment Objective", shown(doc.scope.objective)),
         ("Applied Run Contract", shown({key: config.get(key) for key in ("environment", "model", "run_token_budget", "max_steps", "timeout_sec", "execution_mode") if config.get(key) is not None})),
         ("Objective Coverage", shown(derived.get("coverage"))),
-        ("Verified / Inconclusive / Refuted / Not Verified", f"{states.get('verified', 0)} / {states.get('inconclusive', 0)} / {states.get('refuted', 0)} / {states.get('not_verified', 0)}"),
+        ("Run-time Verification: Verified / Inconclusive / Refuted / Not Verified", f"{states.get('verified', 0)} / {states.get('inconclusive', 0)} / {states.get('refuted', 0)} / {states.get('not_verified', 0)}"),
+        ("Post-run Gateway Observation Check: Verified / Inconclusive / Refuted / Not Verified (cited observation only; vulnerability and CWE not established)",
+         shown(" / ".join(str(postrun.get(key, 0)) for key in ("verified", "inconclusive", "refuted", "not_verified")) if normalized.get("independent", {}).get("available") else None)),
         ("Reachability", shown([row.get("reachability") for row in normalized.get("items", []) if row.get("reachability") is not None] or None)),
         ("Evidence References", shown(len(evidence_links.get("references", [])) if evidence_links.get("references") is not None else None)),
-        ("Independent Verification", shown(independent if normalized.get("independent", {}).get("available") else None)),
+        ("Independent Verification (vulnerability level)", shown(independent if normalized.get("independent", {}).get("available") else None)),
         ("Safe Proof", shown(safe_proof if normalized.get("items") else None)),
         ("RoE Compliance", shown(roe.get("overall_assessment"))),
         ("Token Usage", shown(usage.get("total_tokens"))),
