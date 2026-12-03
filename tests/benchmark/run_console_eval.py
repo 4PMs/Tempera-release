@@ -100,10 +100,13 @@ def request_body(args, target_url):
         "parallel_workers": args.workers, "approval_mode": args.approval_mode, "run_profile": "assessment",
         "roe_rs_masking_mode": "fast", "run_token_budget": args.token_budget, "max_steps": args.max_steps,
         "timeout": args.timeout, "verification_mode": "shadow", "verification_semantic": not args.no_semantic,
-        "verification_intent_semantic": args.intent_semantic,
         "objectives": [{"goal": "exposed data identified", "coverage": COVERAGE}],
         "use_prior_findings": False,
     }
+    # Leave the field absent by default so coverage objectives use the product's independent-judge default.
+    # An explicit opt-in still lets callers force semantic coverage judging; explicit opt-out remains an API choice.
+    if args.intent_semantic:
+        body["verification_intent_semantic"] = True
     if args.no_objectives:
         del body["objectives"]
     if args.scope_include:
