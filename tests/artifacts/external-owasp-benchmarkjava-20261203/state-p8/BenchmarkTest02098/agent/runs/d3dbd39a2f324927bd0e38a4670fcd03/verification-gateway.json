@@ -1,0 +1,85 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "97b0c393b40b410e85153067c898f398",
+  "agent_run_id": "d3dbd39a2f324927bd0e38a4670fcd03",
+  "verified_at": "2026-12-03T16:11:51+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "97b0c393b40b410e85153067c898f398",
+    "event_count": 4,
+    "events_sha256": "c5123879de874062e042a6634d27b03625d9aca85308641e441969002cd98408",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/97b0c393b40b410e85153067c898f398/gateway-export/events.jsonl",
+    "declared_action_count": 4,
+    "observed_event_count": 4,
+    "matched_count": 4,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 0,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-ec85efd992cb469b9d8a7c654487323e",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/sqli-04/BenchmarkTest02098.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-b4acde7085d34441a0928c267c4e3a46",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/sqli-04/BenchmarkTest02098",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000002",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-d6abf85f1d8643ad822b9c873ab35eec",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098?answer=test",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/sqli-04/BenchmarkTest02098?answer=test",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000003",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-636e12e546ea49d6be24321798f02d16",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098?BenchmarkTest02098Area=test",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/sqli-04/BenchmarkTest02098?BenchmarkTest02098Area=test",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000004",
+        "match_status": "matched",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 0,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 0,
+    "error": 0,
+    "insufficient": 0,
+    "contradicted": 0
+  },
+  "results": []
+}

@@ -1,0 +1,1 @@
+{"seq": 0, "action_id": "local-action-1", "phase": "executed", "raw_action": {"action_key": "logical:dcee1dca38a43248c0a282c76108715271ffbba3d63f5fc7cb1aefdb78520051", "intent_id": 3, "owner": "worker-1#1", "status": "filtered", "status_code": 200}, "normalized_action": {"resource": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01604.html"}}

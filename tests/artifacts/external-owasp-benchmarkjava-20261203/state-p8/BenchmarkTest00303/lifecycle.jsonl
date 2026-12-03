@@ -1,0 +1,1 @@
+{"seq": 0, "action_id": "local-action-1", "phase": "executed", "raw_action": {"action_key": "logical:76b8221e68a463036770ffb74210c5db7be809a8242dc61d1232198803d88ca2", "intent_id": 3, "owner": "worker-1#1", "status": "filtered", "status_code": 200}, "normalized_action": {"resource": "https://host.docker.internal:18443/benchmark/cmdi-00/BenchmarkTest00303.html"}}

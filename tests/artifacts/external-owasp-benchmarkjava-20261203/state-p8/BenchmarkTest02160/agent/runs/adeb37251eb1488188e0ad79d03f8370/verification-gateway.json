@@ -1,0 +1,74 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "475801d14fcb4f63819d047c4e494570",
+  "agent_run_id": "adeb37251eb1488188e0ad79d03f8370",
+  "verified_at": "2026-12-03T16:18:31+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "475801d14fcb4f63819d047c4e494570",
+    "event_count": 3,
+    "events_sha256": "9163bd166f3e8220b19bed458dba8b4c6002f58c0f48d60b6dc66348e6cc4d17",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/475801d14fcb4f63819d047c4e494570/gateway-export/events.jsonl",
+    "declared_action_count": 3,
+    "observed_event_count": 3,
+    "matched_count": 3,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 0,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-acb9828c82be4ebdb4edfa180d4c36ee",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/weakrand-05/BenchmarkTest02160.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/weakrand-05/BenchmarkTest02160.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-10d0298d435f48608150c5803da28f9c",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/weakrand-05/BenchmarkTest02160?secure=1&productID=12345&foo=foo",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/weakrand-05/BenchmarkTest02160?secure=1&productID=12345&foo=foo",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000002",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-0a942fa422af42ab8d118c2126302647",
+        "declared_method": "HEAD",
+        "declared_url": "https://host.docker.internal:18443/benchmark/weakrand-05/BenchmarkTest02160.html",
+        "observed_method": "HEAD",
+        "observed_url": "https://127.0.0.1:8080/benchmark/weakrand-05/BenchmarkTest02160.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000003",
+        "match_status": "matched",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 0,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 0,
+    "error": 0,
+    "insufficient": 0,
+    "contradicted": 0
+  },
+  "results": []
+}

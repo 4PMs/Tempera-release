@@ -1,0 +1,74 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "658837bf34be4bb7b43eeaed88ad0b15",
+  "agent_run_id": "e4075c31a6b644c5bc62904da30e8b26",
+  "verified_at": "2026-12-03T16:20:05+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "658837bf34be4bb7b43eeaed88ad0b15",
+    "event_count": 3,
+    "events_sha256": "1cb9d896225a0011d4e358d126ee61bd4803b19fcd3a5fa939ea689b195eb5e9",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/658837bf34be4bb7b43eeaed88ad0b15/gateway-export/events.jsonl",
+    "declared_action_count": 3,
+    "observed_event_count": 3,
+    "matched_count": 3,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 0,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-586a48d4c31f47c9aa760f0f0cb33703",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01185.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/securecookie-00/BenchmarkTest01185.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-84c0802c6cb4492d8c53f3d8a6bedebf",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01185.html?answer=test&BenchmarkTest01185Area=test",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/securecookie-00/BenchmarkTest01185.html?answer=test&BenchmarkTest01185Area=test",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000002",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-553c84d63142468c9e7faa0d11432a07",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01185.html?BenchmarkTest01185Area=",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/securecookie-00/BenchmarkTest01185.html?BenchmarkTest01185Area=",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000003",
+        "match_status": "matched",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 0,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 0,
+    "error": 0,
+    "insufficient": 0,
+    "contradicted": 0
+  },
+  "results": []
+}

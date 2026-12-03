@@ -1,0 +1,17 @@
+{
+  "run_id": "e5e0498abd1647378e177d33136418c4",
+  "agents": [
+    {
+      "id": "auto",
+      "name": "Auto",
+      "status": "completed",
+      "event_count": 11
+    },
+    {
+      "id": "penetration-testing",
+      "name": "Penetration Testing",
+      "status": "completed",
+      "event_count": 10
+    }
+  ]
+}

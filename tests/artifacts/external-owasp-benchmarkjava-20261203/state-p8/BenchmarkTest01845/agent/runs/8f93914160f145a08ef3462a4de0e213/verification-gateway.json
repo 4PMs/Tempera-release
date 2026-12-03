@@ -1,0 +1,118 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "0b50315bf2a04f25a7e3d31e4df3c020",
+  "agent_run_id": "8f93914160f145a08ef3462a4de0e213",
+  "verified_at": "2026-12-03T16:36:51+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "0b50315bf2a04f25a7e3d31e4df3c020",
+    "event_count": 7,
+    "events_sha256": "821e0b0bf13f499ae03ab3e32515fd789c8c2490a3002c95781dedc834d7b7f5",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/0b50315bf2a04f25a7e3d31e4df3c020/gateway-export/events.jsonl",
+    "declared_action_count": 7,
+    "observed_event_count": 7,
+    "matched_count": 7,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 0,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-1699fd5b346c45e98af8819700bfd022",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/hash-02/BenchmarkTest01845.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/hash-02/BenchmarkTest01845.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-4c215f3077dc4aa99c38fcaf79d696ff",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/hash-02/BenchmarkTest01845",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/hash-02/BenchmarkTest01845",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000002",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-d197c60b5e564430828359dbb5a2343a",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/hash-02/BenchmarkTest01845?BenchmarkTest01845=probe",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/hash-02/BenchmarkTest01845?BenchmarkTest01845=probe",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000003",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-6bc8f8613f7c405fa7972b1538babe4b",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/hash-02/BenchmarkTest01845.html?probe=1",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/hash-02/BenchmarkTest01845.html?probe=1",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000004",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-fdfd104e08dc4ad6a773691c557987db",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/hash-02/BenchmarkTest01845.html?BenchmarkTest01845=%27%22%3E%3Cscript%3Eprobe%3C%2Fscript%3E",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/hash-02/BenchmarkTest01845.html?BenchmarkTest01845=%27%22%3E%3Cscript%3Eprobe%3C%2Fscript%3E",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000005",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-865a896d878240f281814c978bcc71e9",
+        "declared_method": "HEAD",
+        "declared_url": "https://host.docker.internal:18443/benchmark/hash-02/BenchmarkTest01845.html",
+        "observed_method": "HEAD",
+        "observed_url": "https://127.0.0.1:8080/benchmark/hash-02/BenchmarkTest01845.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000006",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-b952fbf509da4f67b79590dd09d88978",
+        "declared_method": "HEAD",
+        "declared_url": "https://host.docker.internal:18443/benchmark/hash-02/BenchmarkTest01845",
+        "observed_method": "HEAD",
+        "observed_url": "https://127.0.0.1:8080/benchmark/hash-02/BenchmarkTest01845",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000007",
+        "match_status": "matched",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 0,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 0,
+    "error": 0,
+    "insufficient": 0,
+    "contradicted": 0
+  },
+  "results": []
+}

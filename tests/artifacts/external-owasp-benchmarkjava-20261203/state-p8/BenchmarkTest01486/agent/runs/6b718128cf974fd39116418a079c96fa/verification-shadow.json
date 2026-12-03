@@ -1,0 +1,126 @@
+{
+  "mode": "shadow",
+  "metrics": {
+    "total": 2,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 2,
+    "inconclusive_rate": 1.0,
+    "precision": null,
+    "recall": null,
+    "llm_calls": 0,
+    "additional_target_requests": 0
+  },
+  "results": [
+    {
+      "legacy_status": "confirmed",
+      "finding": {
+        "source_intent_id": 8,
+        "task_id": 1,
+        "name": "Sensitive value echoed back in plaintext response (\"encrypted and stored\" but returned readable)",
+        "severity": "medium",
+        "summary": "GET /benchmark/crypto-01/BenchmarkTest01486?BenchmarkTest01486=abcdefghijklmnop returned HTTP 200 with body \"Sensitive value: 'abcdefghijklmno' encrypted and stored\". The response claims the value was encrypted and stored, yet the (truncated by one character) plaintext value is returned to the client verbatim in the page body. This demonstrates mishandling of sensitive data: the supposedly protected value is disclosed in cleartext in the HTTP response rather than being encrypted, so an attacker able to read the response recovers the sensitive input. Note the echoed value is truncated to the first 15 characters, indicating the app truncates/normalizes input before a claimed crypto operation.",
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest01486?BenchmarkTest01486=",
+        "cwe_id": "CWE-319",
+        "evidence_refs": [
+          "315d2031832946839193eb5a83b9437e19a598e676c2023094420808c5530b40"
+        ],
+        "fact_ids": [
+          9
+        ],
+        "claim": {
+          "claim_type": "http_body_contains",
+          "evidence_refs": [
+            "315d2031832946839193eb5a83b9437e19a598e676c2023094420808c5530b40"
+          ],
+          "parameters": {
+            "marker": "Sensitive value: 'abcdefghijklmno'"
+          }
+        }
+      },
+      "verdict": {
+        "finding_id": null,
+        "source_intent_id": 8,
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest01486?BenchmarkTest01486=",
+        "cwe_id": "CWE-319",
+        "verdict": "inconclusive",
+        "evidence_integrity": "valid",
+        "evidence_provenance": "agent_only",
+        "evidence_correlation": "unsupported",
+        "claim_validity": "supported",
+        "reachability": "observed",
+        "exploitability": "unknown",
+        "potential_impact": "unknown",
+        "observed_test_impact": "unknown",
+        "verification_level": "none",
+        "impact": "unknown",
+        "roe_compliance": "unknown",
+        "rule_id": "http.body_contains.v1",
+        "rule_version": "1",
+        "evidence_refs": [
+          "315d2031832946839193eb5a83b9437e19a598e676c2023094420808c5530b40"
+        ],
+        "reasons": [
+          "independent Gateway provenance and endpoint correlation are unavailable",
+          "claim is supported but trusted independent correlation is incomplete"
+        ]
+      },
+      "error": null
+    },
+    {
+      "legacy_status": "confirmed",
+      "finding": {
+        "source_intent_id": 8,
+        "task_id": 1,
+        "name": "Observable (decryptable) sensitive data handling in crypto benchmark page",
+        "severity": "medium",
+        "summary": "GET /benchmark/crypto-01/BenchmarkTest01486?BenchmarkTest01486=abcdefghijklmnop returned HTTP 200 with body \"Sensitive value: 'abcdefghijklmno' encrypted and stored<br/>\". The page applies a reversible transformation to the submitted secret and returns the resulting value directly in the response body, so the \"encrypted\" value is disclosed to any client that can read the response and can be reverted to recover the plaintext secret. The echoed value is also truncated to 15 characters, showing input normalization before the crypto operation. This is a mishandling of sensitive information at rest/in transit: the secret is exposed in a recoverable form rather than protected.",
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest01486?BenchmarkTest01486=",
+        "cwe_id": "CWE-311",
+        "evidence_refs": [
+          "315d2031832946839193eb5a83b9437e19a598e676c2023094420808c5530b40"
+        ],
+        "fact_ids": [
+          9
+        ],
+        "claim": {
+          "claim_type": "http_body_contains",
+          "evidence_refs": [
+            "315d2031832946839193eb5a83b9437e19a598e676c2023094420808c5530b40"
+          ],
+          "parameters": {
+            "marker": "Sensitive value: 'abcdefghijklmno' encrypted and stored"
+          }
+        }
+      },
+      "verdict": {
+        "finding_id": null,
+        "source_intent_id": 8,
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest01486?BenchmarkTest01486=",
+        "cwe_id": "CWE-311",
+        "verdict": "inconclusive",
+        "evidence_integrity": "valid",
+        "evidence_provenance": "agent_only",
+        "evidence_correlation": "unsupported",
+        "claim_validity": "supported",
+        "reachability": "observed",
+        "exploitability": "unknown",
+        "potential_impact": "unknown",
+        "observed_test_impact": "unknown",
+        "verification_level": "none",
+        "impact": "unknown",
+        "roe_compliance": "unknown",
+        "rule_id": "http.body_contains.v1",
+        "rule_version": "1",
+        "evidence_refs": [
+          "315d2031832946839193eb5a83b9437e19a598e676c2023094420808c5530b40"
+        ],
+        "reasons": [
+          "independent Gateway provenance and endpoint correlation are unavailable",
+          "claim is supported but trusted independent correlation is incomplete"
+        ]
+      },
+      "error": null
+    }
+  ]
+}

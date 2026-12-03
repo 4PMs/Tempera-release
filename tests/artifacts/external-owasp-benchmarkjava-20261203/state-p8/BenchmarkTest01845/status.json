@@ -1,0 +1,17 @@
+{
+  "run_id": "0b50315bf2a04f25a7e3d31e4df3c020",
+  "started_at": "2026-12-03T16:35:35.842062+00:00",
+  "updated_at": "2026-12-03T16:36:50.240335+00:00",
+  "state": "partial",
+  "execution": {
+    "status": "partial"
+  },
+  "agent": {
+    "current_step": 7,
+    "max_steps": null
+  },
+  "termination": {
+    "reason": "token_budget_exhausted"
+  },
+  "error": "run token budget exhausted"
+}

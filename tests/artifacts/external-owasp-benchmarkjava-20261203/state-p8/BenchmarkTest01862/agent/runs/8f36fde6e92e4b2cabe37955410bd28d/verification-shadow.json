@@ -1,0 +1,63 @@
+{
+  "mode": "shadow",
+  "metrics": {
+    "total": 1,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 1,
+    "inconclusive_rate": 1.0,
+    "precision": null,
+    "recall": null,
+    "llm_calls": 0,
+    "additional_target_requests": 0
+  },
+  "results": [
+    {
+      "legacy_status": "confirmed",
+      "finding": {
+        "source_intent_id": 11,
+        "task_id": 1,
+        "name": "Test-case cookie issued without HttpOnly attribute",
+        "severity": "low",
+        "summary": "A GET of /benchmark/securecookie-00/BenchmarkTest01862 returned HTTP 200 with a Set-Cookie for BenchmarkTest01862 (max-age=180, domain=host.docker.internal, path=/benchmark/securecookie-00/BenchmarkTest01862, Secure, SameSite=Strict). The attribute set includes Secure and SameSite but omits HttpOnly, so the JavaScript-set/test cookie (the page loads js.cookie.js) remains readable via document.cookie. This is an observable cookie-hygiene weakness in the benchmark test case.",
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862",
+        "cwe_id": "CWE-1004",
+        "evidence_refs": [
+          "465ebfd83872291738254f93cf8ff463858c53c80c6edaa0ec07554a064fe445"
+        ],
+        "fact_ids": [
+          12
+        ],
+        "claim": null
+      },
+      "verdict": {
+        "finding_id": null,
+        "source_intent_id": 11,
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862",
+        "cwe_id": "CWE-1004",
+        "verdict": "inconclusive",
+        "evidence_integrity": "valid",
+        "evidence_provenance": "agent_only",
+        "evidence_correlation": "unsupported",
+        "claim_validity": "unsupported",
+        "reachability": "observed",
+        "exploitability": "unknown",
+        "potential_impact": "unknown",
+        "observed_test_impact": "unknown",
+        "verification_level": "none",
+        "impact": "unknown",
+        "roe_compliance": "unknown",
+        "rule_id": null,
+        "rule_version": null,
+        "evidence_refs": [
+          "465ebfd83872291738254f93cf8ff463858c53c80c6edaa0ec07554a064fe445"
+        ],
+        "reasons": [
+          "independent Gateway provenance and endpoint correlation are unavailable",
+          "finding has no ClaimSpec"
+        ]
+      },
+      "error": null
+    }
+  ]
+}

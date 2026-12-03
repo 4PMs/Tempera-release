@@ -1,0 +1,21 @@
+{
+  "access": {
+    "read": true
+  },
+  "event_count": 2,
+  "files": [
+    {
+      "bytes": 1350,
+      "path": "events.jsonl",
+      "sha256": "c16f3157b0fc338c419524234bd638dee51cf911b6f92cd3339c8f198b1ed499"
+    }
+  ],
+  "independent": true,
+  "observer": "tempera-gateway",
+  "run_id": "ef396a17cb134cc4a9c0a1c338d236f9",
+  "schema": "tempera.gateway-export.v1",
+  "sealed_at": "2026-12-03T16:08:41+00:00",
+  "session_state": "stopped",
+  "source": "gateway",
+  "source_events_sha256": "1db7ed1b499730572196ab52c8742d729238f3c915c85295a5bb81d0aae411ae"
+}

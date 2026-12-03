@@ -1,0 +1,1 @@
+{"seq": 0, "action_id": "local-action-1", "phase": "executed", "raw_action": {"action_key": "logical:f28a65e8b019a9a3cd97f8f30f2811a0f46850bcf44ee3e99e5a491e07749d82", "intent_id": 3, "owner": "worker-1#1", "status": "filtered", "status_code": 200}, "normalized_action": {"resource": "https://host.docker.internal:18443/benchmark/sqli-06/BenchmarkTest02653.html"}}

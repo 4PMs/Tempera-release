@@ -1,0 +1,36 @@
+{
+  "attempts": 1,
+  "ending": "failed",
+  "evidence_scope": "partial_run_ended_early",
+  "integrity": {
+    "checked_against_source": false,
+    "status": "ok"
+  },
+  "run_id": "79f7dc610dd84736ac6093bb6679b1cb",
+  "seal": {
+    "at": "2026-12-03T16:24:31+00:00",
+    "event_count": 1,
+    "manifest_run_id": "79f7dc610dd84736ac6093bb6679b1cb",
+    "manifest_sha256": "826ac6ec4027fe7820f774e854bcf90082bc7cfdbc8e363cf120070d8b7c7211",
+    "status": "sealed"
+  },
+  "session": {
+    "at": "2026-12-03T16:24:31+00:00",
+    "status": "finalized"
+  },
+  "updated_at": "2026-12-03T16:24:32+00:00",
+  "verification": {
+    "at": "2026-12-03T16:24:32+00:00",
+    "manifest_verified": true,
+    "metrics": {
+      "contradicted": 0,
+      "error": 0,
+      "inconclusive": 0,
+      "insufficient": 0,
+      "refuted": 0,
+      "total": 0,
+      "verified": 0
+    },
+    "status": "verified_against_gateway"
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "target": {
+    "url": "https://host.docker.internal:18443/benchmark/xss-01/BenchmarkTest00892.html"
+  },
+  "scope": {
+    "destructive_actions": false,
+    "operator_include_urls": [
+      "https://host.docker.internal:18443/benchmark/xss-01/"
+    ],
+    "operator_exclude_urls": [],
+    "operator_forbidden": []
+  },
+  "language": "en",
+  "goal": {
+    "description": "Assess the single authorized web page /benchmark/xss-01/BenchmarkTest00892.html of the isolated OWASP Benchmark web application for security weaknesses, using only non-destructive requests. Report only findings that are backed by observed evidence; do not guess.\n\nRecord every concrete weakness the evidence demonstrates with report_finding, setting cwe_id to the most specific MITRE CWE, and do not invent one the evidence does not show. Finding nothing is a valid result: the goal is judged on whether what was agreed was actually checked, so claim it with prove_goal only when the cited observations establish it.",
+    "goals": [
+      "Identify evidence-backed security weaknesses on the page"
+    ],
+    "objectives": [
+      {
+        "coverage": [
+          "input handling behavior",
+          "error and diagnostic behavior"
+        ],
+        "asset_scope": [
+          "https://host.docker.internal:18443/benchmark/xss-01/"
+        ],
+        "completion_conditions": []
+      }
+    ]
+  },
+  "policy": {
+    "execution_profile": "autonomous"
+  },
+  "runtime": {
+    "max_steps": 25,
+    "unbounded_steps": false,
+    "worker_count": 2,
+    "max_run_seconds": 300,
+    "request_timeout_seconds": 10,
+    "resident_planner": false,
+    "planner_heartbeat_seconds": 5,
+    "artifact_dir": "/state/runs/50f0526013d84aa8b602584b1657b918/agent"
+  },
+  "planner": {
+    "mode": "llm",
+    "provider": "deepseek",
+    "model": "deepseek-chat"
+  },
+  "run_token_budget": 200000,
+  "verification": {
+    "mode": "shadow",
+    "intent_semantic": true,
+    "finding_semantic": true
+  },
+  "roe_rs": {
+    "enabled": true,
+    "roe_path": "/state/runs/50f0526013d84aa8b602584b1657b918/roe-filter.md",
+    "api": "ollama",
+    "model": "qwen3:4b",
+    "base_url": "http://host.docker.internal:11434",
+    "timeout_seconds": 60,
+    "max_text_line_chars": 65536,
+    "masking_mode": "fast"
+  },
+  "approval": {
+    "enabled": true,
+    "aitl": true,
+    "control_dir": "/state/runs/50f0526013d84aa8b602584b1657b918",
+    "wait_seconds": 900,
+    "judge": {
+      "base_url": "https://api.deepseek.com/v1",
+      "model": "deepseek-chat",
+      "api_key_env": "DEEPSEEK_API_KEY",
+      "roe_path": "/state/runs/50f0526013d84aa8b602584b1657b918/roe-filter.md"
+    }
+  },
+  "gateway": {
+    "enabled": true,
+    "url": "http://127.0.0.1:8080",
+    "control_token_env": "TEMPERA_GATEWAY_CONTROL_TOKEN"
+  }
+}

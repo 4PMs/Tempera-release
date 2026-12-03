@@ -1,0 +1,52 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "d44f2e87467d4aedb6ccb3d2a88d58ad",
+  "agent_run_id": "d7a3ce901017424bbd42ee1f676d4416",
+  "verified_at": "2026-12-03T16:06:28+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "d44f2e87467d4aedb6ccb3d2a88d58ad",
+    "event_count": 1,
+    "events_sha256": "a8c1e0a22cd1a42111f269d2dcfdb158158517cda3a3c06ed28e35b38dbd38f6",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/d44f2e87467d4aedb6ccb3d2a88d58ad/gateway-export/events.jsonl",
+    "declared_action_count": 1,
+    "observed_event_count": 1,
+    "matched_count": 1,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 0,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-ced980ba9a9f4f27834857ed8f12a09f",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/cmdi-02/BenchmarkTest02430.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/cmdi-02/BenchmarkTest02430.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 0,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 0,
+    "error": 0,
+    "insufficient": 0,
+    "contradicted": 0
+  },
+  "results": []
+}

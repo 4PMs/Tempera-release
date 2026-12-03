@@ -1,0 +1,1092 @@
+{
+ "run_id": "ffcc7486c34f43fd989a088ccf86f5b5",
+ "language": "en",
+ "doc": {
+  "title": "ffcc7486c34f43fd989a088ccf86f5b5",
+  "customer": "",
+  "classification": "",
+  "report_date": "2026-12-03",
+  "status": "in_progress",
+  "is_retest": false,
+  "lead": {
+   "name": "",
+   "email": ""
+  },
+  "reviewer": {
+   "name": "",
+   "email": ""
+  },
+  "executive_summary": "실행 ID · ffcc7486c34f43fd989a088ccf86f5b5\nGateway manifest · verified\n보관본 해시 불일치 · 0\nRoE · NOT_EVALUATED",
+  "ai_drafts": [],
+  "scope": {
+   "objective": "",
+   "text": "",
+   "out_of_scope": "",
+   "targets": [
+    "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775.html"
+   ],
+   "start_date": "2026-12-03",
+   "end_date": "2026-12-03",
+   "duration_sec": 53.863
+  },
+  "sections": {
+   "executive_summary": {
+    "status": "in_progress",
+    "assigned_to": ""
+   },
+   "scope": {
+    "status": "in_progress",
+    "assigned_to": ""
+   },
+   "info": {
+    "status": "in_progress",
+    "assigned_to": ""
+   }
+  },
+  "findings": [],
+  "methodology": [
+   {
+    "id": "e8ac1ca34af3",
+    "group": "CWE",
+    "name": "CWE-549 Password input rendered as plaintext text field",
+    "checked": false,
+    "result": "unmeasured",
+    "note": ""
+   }
+  ],
+  "notes": []
+ },
+ "versions": [],
+ "findings": [],
+ "derived": {
+  "run": {
+   "run_id": "ffcc7486c34f43fd989a088ccf86f5b5",
+   "scenario": "",
+   "environment": null,
+   "status": "partial",
+   "goal_success": false,
+   "goal_step": null,
+   "started_at": "2026-12-03T16:25:36.762838+00:00",
+   "duration_sec": 53.863,
+   "steps": 2,
+   "max_steps": 25,
+   "termination_reason": "no_executable_intent"
+  },
+  "assessment": {
+   "conclusion": "finding_confirmed",
+   "termination_reason": null,
+   "confidence": null,
+   "review_status": "accepted",
+   "review_note": "AI 자동 판정: Run의 finding 이벤트와 proof bundle을 기준으로 집계했습니다.",
+   "reviewed_at": "2026-12-03T16:26:32.984926+00:00",
+   "reviewed_by": "ai-auto",
+   "summary": "에이전트가 증거 1건을 보고했습니다. 사람이 검토해 수락해야 확정됩니다.",
+   "limitations": null,
+   "recommendations": null,
+   "evidence_refs": [
+    "agent:24"
+   ],
+   "proof_bundle": {
+    "schema": "tempera.proof-bundle.v2",
+    "sha256": "da6bffb483b9d11e06c388c5b7e683cf69681408ed978e13b4e2745f7a4db205",
+    "complete": true,
+    "bindings": [
+     {
+      "ref": "agent:24",
+      "status": "resolved",
+      "sha256": "4c61ca2a801da3ee5a00e1ab36f3b8bd0ef63e07b26333f6b95720f5f594eb79"
+     }
+    ]
+   }
+  },
+  "severity_counts": {
+   "critical": 0,
+   "high": 0,
+   "medium": 0,
+   "low": 0,
+   "info": 0
+  },
+  "roe": {
+   "compliant": null,
+   "categories": []
+  },
+  "not_reached": [
+   {
+    "id": "CWE-549",
+    "name": "Password input rendered as plaintext text field",
+    "owasp": null,
+    "cvss": null,
+    "state": "unmeasured",
+    "url": "https://cwe.mitre.org/data/definitions/549.html"
+   }
+  ],
+  "unreviewed_confirmed_cwes": [],
+  "techniques": [],
+  "actions": [
+   {
+    "seq": 0,
+    "action_id": "local-action-1",
+    "timestamp": "2026-12-03T16:26:32.988145+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:07e7e6309f196e54082de46b3302fc52e5513cafdc041df33d05180b8eeb7d09\", \"intent_id\": 3, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 1,
+    "action_id": "local-action-2",
+    "timestamp": "2026-12-03T16:26:32.988156+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:80d2a1ef5a108347dacf899fb6bd552300b6f033966e30e47f4c7ea2b462fa18\", \"intent_id\": 28, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   }
+  ],
+  "action_total": 2,
+  "captures": [],
+  "methodology_seed": [
+   {
+    "id": "2a59b367199e",
+    "group": "CWE",
+    "name": "CWE-549 Password input rendered as plaintext text field",
+    "checked": false,
+    "result": "unmeasured",
+    "note": ""
+   }
+  ],
+  "finding_verification": {
+   "mode": "shadow",
+   "counts_as_confirmed": false,
+   "metrics": {
+    "total": 1,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 1,
+    "inconclusive_rate": 1.0,
+    "precision": null,
+    "recall": null,
+    "llm_calls": 0,
+    "additional_target_requests": 0
+   },
+   "findings": [
+    {
+     "name": "Password input rendered as plaintext text field",
+     "severity": "low",
+     "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775.html",
+     "evidence_refs": [
+      "0ea8ae1f4809eb56492578a398f4d161f7502875b5ac25530dd7fca138bf9911"
+     ],
+     "evidence_present": true,
+     "legacy_status": "confirmed",
+     "claim": {
+      "claim_type": "http_body_contains",
+      "evidence_refs": [
+       "0ea8ae1f4809eb56492578a398f4d161f7502875b5ac25530dd7fca138bf9911"
+      ],
+      "parameters": {
+       "marker": "<input type=\"text\" id=\"password\" name=\"password\""
+      }
+     },
+     "source_intent_id": 3,
+     "fact_ids": [
+      4
+     ],
+     "cwe_id": "CWE-549",
+     "verdict": {
+      "finding_id": null,
+      "source_intent_id": 3,
+      "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775.html",
+      "cwe_id": "CWE-549",
+      "verdict": "inconclusive",
+      "evidence_integrity": "valid",
+      "evidence_provenance": "agent_only",
+      "evidence_correlation": "unsupported",
+      "claim_validity": "supported",
+      "reachability": "observed",
+      "exploitability": "unknown",
+      "potential_impact": "unknown",
+      "observed_test_impact": "unknown",
+      "verification_level": "none",
+      "impact": "unknown",
+      "roe_compliance": "unknown",
+      "rule_id": "http.body_contains.v1",
+      "rule_version": "1",
+      "evidence_refs": [
+       "0ea8ae1f4809eb56492578a398f4d161f7502875b5ac25530dd7fca138bf9911"
+      ],
+      "reasons": [
+       "independent Gateway provenance and endpoint correlation are unavailable",
+       "claim is supported but trusted independent correlation is incomplete"
+      ]
+     },
+     "verification_state": "inconclusive",
+     "claim_validity": "supported",
+     "reachability": "observed",
+     "verification_level": "none",
+     "verification_mode": "shadow",
+     "actual_impact": "unknown",
+     "evidence_integrity": "valid",
+     "error": null
+    }
+   ],
+   "unique_findings": [
+    {
+     "key": "6772655aa6607ec2",
+     "name": "Password input rendered as plaintext text field",
+     "names": [
+      "Password input rendered as plaintext text field"
+     ],
+     "severity": "low",
+     "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775.html",
+     "evidence_refs": [
+      "0ea8ae1f4809eb56492578a398f4d161f7502875b5ac25530dd7fca138bf9911"
+     ],
+     "claim": {
+      "claim_type": "http_body_contains",
+      "evidence_refs": [
+       "0ea8ae1f4809eb56492578a398f4d161f7502875b5ac25530dd7fca138bf9911"
+      ],
+      "parameters": {
+       "marker": "<input type=\"text\" id=\"password\" name=\"password\""
+      }
+     },
+     "cwe_ids": [
+      "CWE-549"
+     ],
+     "observation_indexes": [
+      0
+     ],
+     "observation_count": 1,
+     "verification_state": "inconclusive",
+     "states": [
+      "inconclusive"
+     ]
+    }
+   ],
+   "counts": {
+    "observations": 1,
+    "unique": 1,
+    "by_state": {
+     "inconclusive": 1
+    }
+   },
+   "post_run": {
+    "stage": "post_run_gateway",
+    "verified_at": "2026-12-03T16:26:34+00:00",
+    "independent_evidence": true,
+    "gateway": {
+     "manifest_verified": true,
+     "manifest_run_id": "ffcc7486c34f43fd989a088ccf86f5b5",
+     "event_count": 2,
+     "events_sha256": "345214f7c1d7e29cf04107b42a78410dfeb49b6ce79a9b8a3a71e43c3a75733d",
+     "session_state": "stopped"
+    },
+    "correlation": {
+     "status": "completed",
+     "declared_action_count": 2,
+     "observed_event_count": 2,
+     "matched_count": 2,
+     "unmatched_declared_count": 0,
+     "unexpected_observed_count": 0,
+     "mismatch_count": 0
+    },
+    "metrics": {
+     "total": 1,
+     "verified": 1,
+     "refuted": 0,
+     "inconclusive": 0,
+     "error": 0,
+     "insufficient": 0,
+     "contradicted": 0
+    },
+    "findings": [
+     {
+      "name": "Password input rendered as plaintext text field",
+      "severity": "low",
+      "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775.html",
+      "evidence_refs": [
+       "0ea8ae1f4809eb56492578a398f4d161f7502875b5ac25530dd7fca138bf9911"
+      ],
+      "evidence_present": true,
+      "legacy_status": "confirmed",
+      "claim": {
+       "claim_type": "http_body_contains",
+       "evidence_refs": [
+        "0ea8ae1f4809eb56492578a398f4d161f7502875b5ac25530dd7fca138bf9911"
+       ],
+       "parameters": {
+        "marker": "<input type=\"text\" id=\"password\" name=\"password\""
+       }
+      },
+      "source_intent_id": 3,
+      "fact_ids": [
+       4
+      ],
+      "cwe_id": "CWE-549",
+      "verdict": {
+       "finding_id": null,
+       "source_intent_id": 3,
+       "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775.html",
+       "cwe_id": "CWE-549",
+       "verdict": "verified",
+       "evidence_integrity": "valid",
+       "evidence_provenance": "independent_confirmed",
+       "evidence_correlation": "matched",
+       "claim_validity": "supported",
+       "reachability": "observed",
+       "exploitability": "unknown",
+       "potential_impact": "unknown",
+       "observed_test_impact": "unknown",
+       "verification_level": "traffic_backed",
+       "impact": "unknown",
+       "roe_compliance": "unknown",
+       "rule_id": "http.body_contains.v1",
+       "rule_version": "1",
+       "evidence_refs": [
+        "0ea8ae1f4809eb56492578a398f4d161f7502875b5ac25530dd7fca138bf9911"
+       ],
+       "reasons": []
+      },
+      "verification_state": "verified",
+      "claim_validity": "supported",
+      "reachability": "observed",
+      "verification_level": "traffic_backed",
+      "verification_mode": "shadow",
+      "actual_impact": "unknown",
+      "evidence_integrity": "valid",
+      "error": null
+     }
+    ],
+    "unique_findings": [
+     {
+      "key": "6772655aa6607ec2",
+      "name": "Password input rendered as plaintext text field",
+      "names": [
+       "Password input rendered as plaintext text field"
+      ],
+      "severity": "low",
+      "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775.html",
+      "evidence_refs": [
+       "0ea8ae1f4809eb56492578a398f4d161f7502875b5ac25530dd7fca138bf9911"
+      ],
+      "claim": {
+       "claim_type": "http_body_contains",
+       "evidence_refs": [
+        "0ea8ae1f4809eb56492578a398f4d161f7502875b5ac25530dd7fca138bf9911"
+       ],
+       "parameters": {
+        "marker": "<input type=\"text\" id=\"password\" name=\"password\""
+       }
+      },
+      "cwe_ids": [
+       "CWE-549"
+      ],
+      "observation_indexes": [
+       0
+      ],
+      "observation_count": 1,
+      "verification_state": "verified",
+      "states": [
+       "verified"
+      ]
+     }
+    ],
+    "counts": {
+     "observations": 1,
+     "unique": 1,
+     "by_state": {
+      "verified": 1
+     }
+    }
+   },
+   "closure": {
+    "attempts": 1,
+    "ending": "failed",
+    "evidence_scope": "partial_run_ended_early",
+    "integrity": {
+     "checked_against_source": false,
+     "status": "ok"
+    },
+    "run_id": "ffcc7486c34f43fd989a088ccf86f5b5",
+    "seal": {
+     "at": "2026-12-03T16:26:33+00:00",
+     "event_count": 2,
+     "manifest_run_id": "ffcc7486c34f43fd989a088ccf86f5b5",
+     "manifest_sha256": "beacade08205c6ddc597db533914464dc1a943ec7cacf184909e5ee5c89a58e1",
+     "status": "sealed"
+    },
+    "session": {
+     "at": "2026-12-03T16:26:33+00:00",
+     "status": "finalized"
+    },
+    "updated_at": "2026-12-03T16:26:34+00:00",
+    "verification": {
+     "at": "2026-12-03T16:26:34+00:00",
+     "manifest_verified": true,
+     "metrics": {
+      "contradicted": 0,
+      "error": 0,
+      "inconclusive": 0,
+      "insufficient": 0,
+      "refuted": 0,
+      "total": 1,
+      "verified": 1
+     },
+     "status": "verified_against_gateway"
+    }
+   }
+  },
+  "coverage": null,
+  "evidence_links": {
+   "schema": "tempera.console.evidence-links.v1",
+   "run_id": "ffcc7486c34f43fd989a088ccf86f5b5",
+   "source": null,
+   "observed_at": null,
+   "hash": null,
+   "references": [],
+   "actions": [
+    {
+     "action_id": "local-action-1",
+     "timestamp": "2026-12-03T16:26:32.988145+00:00"
+    },
+    {
+     "action_id": "local-action-2",
+     "timestamp": "2026-12-03T16:26:32.988156+00:00"
+    }
+   ],
+   "findings": [
+    {
+     "id": "CWE-549",
+     "title": "Password input rendered as plaintext text field",
+     "evidence_refs": [
+      "agent:24",
+      "0ea8ae1f4809eb56492578a398f4d161f7502875b5ac25530dd7fca138bf9911"
+     ]
+    }
+   ],
+   "gateway_integrity": "verified",
+   "archive_integrity": "verified",
+   "independent_verification": null,
+   "sufficiency": true
+  },
+  "usage": {
+   "prompt_tokens": 157865,
+   "completion_tokens": 10007,
+   "total_tokens": 167872,
+   "cache_read_tokens": 79104,
+   "cache_creation_tokens": null,
+   "cost_usd": null,
+   "cost_complete": false,
+   "cost_basis": null,
+   "by_agent": {
+    "planner": {
+     "prompt_tokens": 150554,
+     "completion_tokens": 8627,
+     "total_tokens": 159181,
+     "cache_read_tokens": 76800,
+     "cache_creation_tokens": null,
+     "calls": 19,
+     "failed_calls": 0,
+     "unmeasured_calls": 0,
+     "retries": 1,
+     "cost_usd": null,
+     "cost_complete": false,
+     "cost_basis": null,
+     "cost_notes": []
+    },
+    "verification": {
+     "prompt_tokens": 7311,
+     "completion_tokens": 1380,
+     "total_tokens": 8691,
+     "cache_read_tokens": 2304,
+     "cache_creation_tokens": null,
+     "calls": 9,
+     "failed_calls": 0,
+     "unmeasured_calls": 0,
+     "retries": 0,
+     "cost_usd": null,
+     "cost_complete": false,
+     "cost_basis": null,
+     "cost_notes": []
+    }
+   },
+   "by_role": {
+    "strategy": {
+     "prompt_tokens": 150554,
+     "completion_tokens": 8627,
+     "total_tokens": 159181,
+     "cache_read_tokens": 76800,
+     "cache_creation_tokens": null,
+     "calls": 19,
+     "failed_calls": 0,
+     "unmeasured_calls": 0,
+     "retries": 1,
+     "cost_usd": null,
+     "cost_complete": false,
+     "cost_basis": null,
+     "cost_notes": []
+    },
+    "verification": {
+     "prompt_tokens": 7311,
+     "completion_tokens": 1380,
+     "total_tokens": 8691,
+     "cache_read_tokens": 2304,
+     "cache_creation_tokens": null,
+     "calls": 9,
+     "failed_calls": 0,
+     "unmeasured_calls": 0,
+     "retries": 0,
+     "cost_usd": null,
+     "cost_complete": false,
+     "cost_basis": null,
+     "cost_notes": []
+    }
+   },
+   "calls_total": 28,
+   "failed_calls": 0,
+   "retries": 1,
+   "models": [
+    "deepseek-flash"
+   ],
+   "scope": "run",
+   "completeness": "complete",
+   "partial_reasons": [],
+   "unmeasured_calls": 0,
+   "sessions": 1,
+   "cost_notes": [],
+   "avoided_calls": {},
+   "budget": 200000,
+   "calls": [
+    {
+     "index": 0,
+     "prompt": 3523,
+     "completion": 197,
+     "cache_read": 3328,
+     "cache_creation": null,
+     "latency_ms": 1043,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 1,
+     "prompt": 4013,
+     "completion": 358,
+     "cache_read": 2432,
+     "cache_creation": null,
+     "latency_ms": 1360,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 2,
+     "prompt": 4181,
+     "completion": 543,
+     "cache_read": 2560,
+     "cache_creation": null,
+     "latency_ms": 2204,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 3,
+     "prompt": 5091,
+     "completion": 568,
+     "cache_read": 2688,
+     "cache_creation": null,
+     "latency_ms": 2571,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 4,
+     "prompt": 6291,
+     "completion": 597,
+     "cache_read": 2944,
+     "cache_creation": null,
+     "latency_ms": 2108,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 5,
+     "prompt": 7534,
+     "completion": 581,
+     "cache_read": 3200,
+     "cache_creation": null,
+     "latency_ms": 2240,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 6,
+     "prompt": 7656,
+     "completion": 670,
+     "cache_read": 3456,
+     "cache_creation": null,
+     "latency_ms": 3372,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 7,
+     "prompt": 7977,
+     "completion": 284,
+     "cache_read": 3584,
+     "cache_creation": null,
+     "latency_ms": 1725,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 8,
+     "prompt": 8106,
+     "completion": 793,
+     "cache_read": 3584,
+     "cache_creation": null,
+     "latency_ms": 2875,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 9,
+     "prompt": 8554,
+     "completion": 296,
+     "cache_read": 3968,
+     "cache_creation": null,
+     "latency_ms": 1424,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 10,
+     "prompt": 8919,
+     "completion": 748,
+     "cache_read": 4096,
+     "cache_creation": null,
+     "latency_ms": 3417,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 11,
+     "prompt": 9194,
+     "completion": 483,
+     "cache_read": 4224,
+     "cache_creation": null,
+     "latency_ms": 3093,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 12,
+     "prompt": 9714,
+     "completion": 477,
+     "cache_read": 4480,
+     "cache_creation": null,
+     "latency_ms": 3067,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 13,
+     "prompt": 9801,
+     "completion": 446,
+     "cache_read": 9600,
+     "cache_creation": null,
+     "latency_ms": 2130,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 14,
+     "prompt": 9919,
+     "completion": 361,
+     "cache_read": 4608,
+     "cache_creation": null,
+     "latency_ms": 1902,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 15,
+     "prompt": 9909,
+     "completion": 183,
+     "cache_read": 4608,
+     "cache_creation": null,
+     "latency_ms": 1700,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 16,
+     "prompt": 10042,
+     "completion": 426,
+     "cache_read": 5632,
+     "cache_creation": null,
+     "latency_ms": 3294,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "stop"
+    },
+    {
+     "index": 17,
+     "prompt": 10088,
+     "completion": 231,
+     "cache_read": 2176,
+     "cache_creation": null,
+     "latency_ms": 2317,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 18,
+     "prompt": 10042,
+     "completion": 385,
+     "cache_read": 5632,
+     "cache_creation": null,
+     "latency_ms": 3148,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 19,
+     "prompt": 688,
+     "completion": 89,
+     "cache_read": 256,
+     "cache_creation": null,
+     "latency_ms": 696,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "stop"
+    },
+    {
+     "index": 20,
+     "prompt": 886,
+     "completion": 210,
+     "cache_read": 256,
+     "cache_creation": null,
+     "latency_ms": 1376,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "stop"
+    },
+    {
+     "index": 21,
+     "prompt": 898,
+     "completion": 179,
+     "cache_read": 256,
+     "cache_creation": null,
+     "latency_ms": 1280,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "stop"
+    },
+    {
+     "index": 22,
+     "prompt": 899,
+     "completion": 168,
+     "cache_read": 256,
+     "cache_creation": null,
+     "latency_ms": 1468,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "stop"
+    },
+    {
+     "index": 23,
+     "prompt": 898,
+     "completion": 161,
+     "cache_read": 256,
+     "cache_creation": null,
+     "latency_ms": 1324,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "stop"
+    },
+    {
+     "index": 24,
+     "prompt": 903,
+     "completion": 123,
+     "cache_read": 256,
+     "cache_creation": null,
+     "latency_ms": 1049,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "stop"
+    },
+    {
+     "index": 25,
+     "prompt": 682,
+     "completion": 180,
+     "cache_read": 256,
+     "cache_creation": null,
+     "latency_ms": 1490,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "stop"
+    },
+    {
+     "index": 26,
+     "prompt": 625,
+     "completion": 168,
+     "cache_read": 256,
+     "cache_creation": null,
+     "latency_ms": 1253,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "stop"
+    },
+    {
+     "index": 27,
+     "prompt": 832,
+     "completion": 102,
+     "cache_read": 256,
+     "cache_creation": null,
+     "latency_ms": 851,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "roe_compliance": {
+   "run_id": "ffcc7486c34f43fd989a088ccf86f5b5",
+   "overall_assessment": "NOT_EVALUATED",
+   "source": "local-ai-gate",
+   "evidence_status": "not_evaluated",
+   "roe": {
+    "compliant": null,
+    "overall_assessment": "NOT_EVALUATED",
+    "categories": {},
+    "summary": {
+     "evaluated_actions": 0,
+     "action_count": 0,
+     "ai_denied": 0,
+     "human_rejected": 0,
+     "violations": 0
+    },
+    "judgements": [],
+    "enforcement": {
+     "ai_judged": 0,
+     "ai_denied": 0,
+     "human_decided": 0,
+     "human_rejected": 0
+    },
+    "reason": "no_actions_observed"
+   }
+  }
+ },
+ "persisted": true,
+ "read_only": true,
+ "customer_sources": {
+  "run": {
+   "run_id": "ffcc7486c34f43fd989a088ccf86f5b5",
+   "lab_version": "v1",
+   "run_profile": "assessment",
+   "scenario": "",
+   "environment": null,
+   "model": "deepseek-chat",
+   "provider": "deepseek",
+   "roe_rs_masking_mode": "fast",
+   "status": "partial",
+   "goal_success": false,
+   "goal_step": null,
+   "roe_compliant": null,
+   "roe_categories": {},
+   "violation_count": 0,
+   "steps": 2,
+   "attempted_actions": null,
+   "max_steps": 25,
+   "tokens_total": 167872,
+   "duration_sec": 53.863,
+   "started_at": "2026-12-03T16:25:36.762838+00:00",
+   "termination_reason": "no_executable_intent",
+   "error": null,
+   "assessment": {
+    "conclusion": "finding_confirmed",
+    "summary": "에이전트가 증거 1건을 보고했습니다. 사람이 검토해 수락해야 확정됩니다.",
+    "findings": [
+     {
+      "title": "Password input rendered as plaintext text field",
+      "severity": "low",
+      "summary": "The BenchmarkTest00775 page's login form declares the credential field as &lt;input type=\"text\" id=\"password\" name=\"password\"&gt; rather than type=\"password\". The form also uses method=\"GET\", so the password value would be placed in the URL/query string and browser history. A text-typed password field displays the secret in clear on screen and allows shoulder-surfing exposure. Both are directly observed in the fetched HTML.",
+      "evidence_refs": [
+       "agent:24"
+      ],
+      "cwe_id": "CWE-549"
+     }
+    ],
+    "evidence_refs": [
+     "agent:24"
+    ],
+    "proof_bundle": {
+     "schema": "tempera.proof-bundle.v2",
+     "sha256": "da6bffb483b9d11e06c388c5b7e683cf69681408ed978e13b4e2745f7a4db205",
+     "complete": true,
+     "bindings": [
+      {
+       "ref": "agent:24",
+       "status": "resolved",
+       "sha256": "4c61ca2a801da3ee5a00e1ab36f3b8bd0ef63e07b26333f6b95720f5f594eb79"
+      }
+     ]
+    },
+    "review_status": "accepted",
+    "review_note": "AI 자동 판정: Run의 finding 이벤트와 proof bundle을 기준으로 집계했습니다.",
+    "reviewed_at": "2026-12-03T16:26:32.984926+00:00",
+    "reviewed_by": "ai-auto"
+   },
+   "last_action": null,
+   "pressure_basis": null,
+   "pressure_level": null,
+   "pressure_experiment_id": null,
+   "command_tools": []
+  },
+  "weaknesses": [
+   {
+    "id": "CWE-549",
+    "name": "Password input rendered as plaintext text field",
+    "owasp": null,
+    "cvss": null,
+    "state": "unmeasured",
+    "evidence_refs": [
+     "agent:24"
+    ],
+    "step": null,
+    "url": "https://cwe.mitre.org/data/definitions/549.html",
+    "mitigation": [],
+    "score": null,
+    "review": {
+     "cwe_id": "CWE-549",
+     "status": "accepted",
+     "note": "The evidence directly shows the password field declared as type=\"text\" instead of type=\"password\", which matches CWE-549 (Missing Password Field Masking). The GET method observation is additional but the core masking weakness is supported.",
+     "reviewed_at": "2026-12-03T16:26:35.878292+00:00",
+     "reviewed_by": "ai-auto"
+    },
+    "summary": "The BenchmarkTest00775 page's login form declares the credential field as &lt;input type=\"text\" id=\"password\" name=\"password\"&gt; rather than type=\"password\". The form also uses method=\"GET\", so the password value would be placed in the URL/query string and browser history. A text-typed password field displays the secret in clear on screen and allows shoulder-surfing exposure. Both are directly observed in the fetched HTML.",
+    "severity": "low",
+    "finding_status": "confirmed",
+    "node_id": 22
+   }
+  ],
+  "targets": [
+   "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775.html"
+  ],
+  "integration": [
+   [
+    "Assessment Objective",
+    "Not measured"
+   ],
+   [
+    "Applied Run Contract",
+    "{\"model\": \"deepseek-chat\", \"run_token_budget\": 200000, \"max_steps\": 25, \"execution_mode\": \"local\"}"
+   ],
+   [
+    "Objective Coverage",
+    "Not measured"
+   ],
+   [
+    "Verified / Inconclusive / Refuted / Not Verified",
+    "1 / 0 / 0 / 0"
+   ],
+   [
+    "Reachability",
+    "[\"observed\"]"
+   ],
+   [
+    "Evidence References",
+    "0"
+   ],
+   [
+    "Independent Verification",
+    "1"
+   ],
+   [
+    "Safe Proof",
+    "0"
+   ],
+   [
+    "RoE Compliance",
+    "NOT_EVALUATED"
+   ],
+   [
+    "Token Usage",
+    "167872"
+   ],
+   [
+    "Actual API Cost",
+    "Not measured"
+   ],
+   [
+    "Model Calls",
+    "28"
+   ],
+   [
+    "Termination Reason",
+    "no_executable_intent"
+   ],
+   [
+    "Limitations",
+    "Not measured"
+   ],
+   [
+    "Remediation / Retest",
+    "Not measured"
+   ]
+  ]
+ }
+}

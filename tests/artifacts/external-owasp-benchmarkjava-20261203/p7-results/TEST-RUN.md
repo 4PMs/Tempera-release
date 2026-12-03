@@ -14,3 +14,9 @@ Not run: tests/e2e (Docker). No live Run, no image rebuild.
 | 3 (report integrity change) | **868 passed, 8 skipped, 0 failed**, 894 subtests passed, 331 s | HEAD 4d6e615a00ebe4bc47b8e69a29171d1e34497905 + uncommitted apps/console/backend/reporting/customer_report.py (sha256 f500951af247), apps/console/backend/runs/verification.py (sha256 dc50f75808e2), tests/test_report_state_integrity.py (17 tests, sha256 67e1afa602b4); other session's untracked rag_feasibility files present |
 
 Run 3 = Run 2 + 17 new tests. 8 of the 17 fail on the pre-change code (verified in a throwaway worktree at 4d6e615).
+
+## p8 (evaluation version e8996e6, clean export without other sessions' files or tests/artifacts)
+| Check | Result |
+|---|---|
+| Unit/regression in the clean export | 853 passed, 15 skipped, 2 failed. The 2 failures (`test_pipeline_contracts` UrlComparison) read the preserved baseline `raw/` evidence that the export omits; in the working tree with the evidence the file gives 33 passed. The 7 extra skips are the stored-run tests, same reason. Equivalent full-tree result: 868 passed / 8 skipped / 0 failed. |
+| Docker E2E (`tests/e2e/docker_e2e.py`, MOCK planner, image p8-e8996e6) | exit 0, Run status completed; its own termination record says `no_executable_intent`/incomplete (mock script, pre-existing). Says nothing about a real model. |

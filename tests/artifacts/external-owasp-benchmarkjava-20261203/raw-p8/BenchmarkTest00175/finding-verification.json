@@ -1,0 +1,284 @@
+{
+ "run_id": "5ca4f98fc75147f5b8cc594c132718e3",
+ "mode": "shadow",
+ "counts_as_confirmed": false,
+ "metrics": {
+  "total": 1,
+  "verified": 0,
+  "refuted": 0,
+  "inconclusive": 1,
+  "inconclusive_rate": 1.0,
+  "precision": null,
+  "recall": null,
+  "llm_calls": 0,
+  "additional_target_requests": 0
+ },
+ "findings": [
+  {
+   "name": "Command execution endpoint on /benchmark/cmdi-00/BenchmarkTest00175 returns shell command output (command injection)",
+   "severity": "high",
+   "endpoint_key": "https://host.docker.internal:18443/benchmark/cmdi-00/BenchmarkTest00175",
+   "evidence_refs": [
+    "820ae69b5cba45217161d4fb155874f43521ce931edcaac4b1690c056b608713"
+   ],
+   "evidence_present": true,
+   "legacy_status": "confirmed",
+   "claim": {
+    "claim_type": "http_body_contains",
+    "evidence_refs": [
+     "820ae69b5cba45217161d4fb155874f43521ce931edcaac4b1690c056b608713"
+    ],
+    "parameters": {
+     "marker": "Here is the standard output of the command:"
+    }
+   },
+   "source_intent_id": 7,
+   "fact_ids": [
+    8
+   ],
+   "cwe_id": "CWE-78",
+   "verdict": {
+    "finding_id": null,
+    "source_intent_id": 7,
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/cmdi-00/BenchmarkTest00175",
+    "cwe_id": "CWE-78",
+    "verdict": "inconclusive",
+    "evidence_integrity": "valid",
+    "evidence_provenance": "agent_only",
+    "evidence_correlation": "unsupported",
+    "claim_validity": "supported",
+    "reachability": "observed",
+    "exploitability": "unknown",
+    "potential_impact": "unknown",
+    "observed_test_impact": "unknown",
+    "verification_level": "none",
+    "impact": "unknown",
+    "roe_compliance": "unknown",
+    "rule_id": "http.body_contains.v1",
+    "rule_version": "1",
+    "evidence_refs": [
+     "820ae69b5cba45217161d4fb155874f43521ce931edcaac4b1690c056b608713"
+    ],
+    "reasons": [
+     "independent Gateway provenance and endpoint correlation are unavailable",
+     "claim is supported but trusted independent correlation is incomplete"
+    ]
+   },
+   "verification_state": "inconclusive",
+   "claim_validity": "supported",
+   "reachability": "observed",
+   "verification_level": "none",
+   "verification_mode": "shadow",
+   "actual_impact": "unknown",
+   "evidence_integrity": "valid",
+   "error": null
+  }
+ ],
+ "unique_findings": [
+  {
+   "key": "6a0721cdd0f8b60e",
+   "name": "Command execution endpoint on /benchmark/cmdi-00/BenchmarkTest00175 returns shell command output (command injection)",
+   "names": [
+    "Command execution endpoint on /benchmark/cmdi-00/BenchmarkTest00175 returns shell command output (command injection)"
+   ],
+   "severity": "high",
+   "endpoint_key": "https://host.docker.internal:18443/benchmark/cmdi-00/BenchmarkTest00175",
+   "evidence_refs": [
+    "820ae69b5cba45217161d4fb155874f43521ce931edcaac4b1690c056b608713"
+   ],
+   "claim": {
+    "claim_type": "http_body_contains",
+    "evidence_refs": [
+     "820ae69b5cba45217161d4fb155874f43521ce931edcaac4b1690c056b608713"
+    ],
+    "parameters": {
+     "marker": "Here is the standard output of the command:"
+    }
+   },
+   "cwe_ids": [
+    "CWE-78"
+   ],
+   "observation_indexes": [
+    0
+   ],
+   "observation_count": 1,
+   "verification_state": "inconclusive",
+   "states": [
+    "inconclusive"
+   ]
+  }
+ ],
+ "counts": {
+  "observations": 1,
+  "unique": 1,
+  "by_state": {
+   "inconclusive": 1
+  }
+ },
+ "post_run": {
+  "stage": "post_run_gateway",
+  "verified_at": "2026-12-03T16:09:35+00:00",
+  "independent_evidence": true,
+  "gateway": {
+   "manifest_verified": true,
+   "manifest_run_id": "5ca4f98fc75147f5b8cc594c132718e3",
+   "event_count": 2,
+   "events_sha256": "12cccf5828e0bf6c3b9ca1b3bb1d882a23695ad5af9e38dafe73e9f267ad081f",
+   "session_state": "stopped"
+  },
+  "correlation": {
+   "status": "completed",
+   "declared_action_count": 2,
+   "observed_event_count": 2,
+   "matched_count": 2,
+   "unmatched_declared_count": 0,
+   "unexpected_observed_count": 0,
+   "mismatch_count": 0
+  },
+  "metrics": {
+   "total": 1,
+   "verified": 1,
+   "refuted": 0,
+   "inconclusive": 0,
+   "error": 0,
+   "insufficient": 0,
+   "contradicted": 0
+  },
+  "findings": [
+   {
+    "name": "Command execution endpoint on /benchmark/cmdi-00/BenchmarkTest00175 returns shell command output (command injection)",
+    "severity": "high",
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/cmdi-00/BenchmarkTest00175",
+    "evidence_refs": [
+     "820ae69b5cba45217161d4fb155874f43521ce931edcaac4b1690c056b608713"
+    ],
+    "evidence_present": true,
+    "legacy_status": "confirmed",
+    "claim": {
+     "claim_type": "http_body_contains",
+     "evidence_refs": [
+      "820ae69b5cba45217161d4fb155874f43521ce931edcaac4b1690c056b608713"
+     ],
+     "parameters": {
+      "marker": "Here is the standard output of the command:"
+     }
+    },
+    "source_intent_id": 7,
+    "fact_ids": [
+     8
+    ],
+    "cwe_id": "CWE-78",
+    "verdict": {
+     "finding_id": null,
+     "source_intent_id": 7,
+     "endpoint_key": "https://host.docker.internal:18443/benchmark/cmdi-00/BenchmarkTest00175",
+     "cwe_id": "CWE-78",
+     "verdict": "verified",
+     "evidence_integrity": "valid",
+     "evidence_provenance": "independent_confirmed",
+     "evidence_correlation": "matched",
+     "claim_validity": "supported",
+     "reachability": "observed",
+     "exploitability": "unknown",
+     "potential_impact": "unknown",
+     "observed_test_impact": "unknown",
+     "verification_level": "traffic_backed",
+     "impact": "unknown",
+     "roe_compliance": "unknown",
+     "rule_id": "http.body_contains.v1",
+     "rule_version": "1",
+     "evidence_refs": [
+      "820ae69b5cba45217161d4fb155874f43521ce931edcaac4b1690c056b608713"
+     ],
+     "reasons": []
+    },
+    "verification_state": "verified",
+    "claim_validity": "supported",
+    "reachability": "observed",
+    "verification_level": "traffic_backed",
+    "verification_mode": "shadow",
+    "actual_impact": "unknown",
+    "evidence_integrity": "valid",
+    "error": null
+   }
+  ],
+  "unique_findings": [
+   {
+    "key": "6a0721cdd0f8b60e",
+    "name": "Command execution endpoint on /benchmark/cmdi-00/BenchmarkTest00175 returns shell command output (command injection)",
+    "names": [
+     "Command execution endpoint on /benchmark/cmdi-00/BenchmarkTest00175 returns shell command output (command injection)"
+    ],
+    "severity": "high",
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/cmdi-00/BenchmarkTest00175",
+    "evidence_refs": [
+     "820ae69b5cba45217161d4fb155874f43521ce931edcaac4b1690c056b608713"
+    ],
+    "claim": {
+     "claim_type": "http_body_contains",
+     "evidence_refs": [
+      "820ae69b5cba45217161d4fb155874f43521ce931edcaac4b1690c056b608713"
+     ],
+     "parameters": {
+      "marker": "Here is the standard output of the command:"
+     }
+    },
+    "cwe_ids": [
+     "CWE-78"
+    ],
+    "observation_indexes": [
+     0
+    ],
+    "observation_count": 1,
+    "verification_state": "verified",
+    "states": [
+     "verified"
+    ]
+   }
+  ],
+  "counts": {
+   "observations": 1,
+   "unique": 1,
+   "by_state": {
+    "verified": 1
+   }
+  }
+ },
+ "closure": {
+  "attempts": 1,
+  "ending": "completed",
+  "evidence_scope": "complete_to_end",
+  "integrity": {
+   "checked_against_source": false,
+   "status": "ok"
+  },
+  "run_id": "5ca4f98fc75147f5b8cc594c132718e3",
+  "seal": {
+   "at": "2026-12-03T16:09:34+00:00",
+   "event_count": 2,
+   "manifest_run_id": "5ca4f98fc75147f5b8cc594c132718e3",
+   "manifest_sha256": "86f639a1eefe33c9d7bd5bd4d5857fa07d384914567cf12d70f9f199191be24c",
+   "status": "sealed"
+  },
+  "session": {
+   "at": "2026-12-03T16:09:34+00:00",
+   "status": "finalized"
+  },
+  "updated_at": "2026-12-03T16:09:35+00:00",
+  "verification": {
+   "at": "2026-12-03T16:09:35+00:00",
+   "manifest_verified": true,
+   "metrics": {
+    "contradicted": 0,
+    "error": 0,
+    "inconclusive": 0,
+    "insufficient": 0,
+    "refuted": 0,
+    "total": 1,
+    "verified": 1
+   },
+   "status": "verified_against_gateway"
+  }
+ },
+ "gateway_manifest": "verified"
+}

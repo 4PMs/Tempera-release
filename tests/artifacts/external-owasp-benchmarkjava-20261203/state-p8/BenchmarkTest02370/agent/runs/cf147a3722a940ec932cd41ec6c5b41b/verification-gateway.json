@@ -1,0 +1,166 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "7ba810d2adf5435ab97b9b734dd003f7",
+  "agent_run_id": "cf147a3722a940ec932cd41ec6c5b41b",
+  "verified_at": "2026-12-03T16:30:37+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "7ba810d2adf5435ab97b9b734dd003f7",
+    "event_count": 7,
+    "events_sha256": "b7e5e516a499be61aaf85dcbf4f04d2e1ecb3471d2c8c3fda2f538aaa0df3e67",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/7ba810d2adf5435ab97b9b734dd003f7/gateway-export/events.jsonl",
+    "declared_action_count": 7,
+    "observed_event_count": 7,
+    "matched_count": 7,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 0,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-3f63f41d37f54785a0d26a188d24b1ba",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/xpathi-00/BenchmarkTest02370.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/xpathi-00/BenchmarkTest02370.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-cdfef6461cc9410b8a4c269a3e9dfdf1",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/xpathi-00/BenchmarkTest02370.html?BenchmarkTest02370Area=test&answer=test",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/xpathi-00/BenchmarkTest02370.html?BenchmarkTest02370Area=test&answer=test",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000002",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-c1f4634dbfdf4a3197093d1b70120431",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/xpathi-00/BenchmarkTest02370",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/xpathi-00/BenchmarkTest02370",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000003",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-a4e64da4643b4b05aa2d3ad8b6757e59",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/xpathi-00/BenchmarkTest02370?BenchmarkTest02370Area=test&answer=test",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/xpathi-00/BenchmarkTest02370?BenchmarkTest02370Area=test&answer=test",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000004",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-491170b6fb1a4b30b1ad4f32bed67bd9",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/xpathi-00/",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/xpathi-00/",
+        "observed_status_code": 404,
+        "gateway_event_id": "event-000005",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-50b24f0d088a49a398a6aa8c563d17ac",
+        "declared_method": "HEAD",
+        "declared_url": "https://host.docker.internal:18443/benchmark/xpathi-00/BenchmarkTest02370.html",
+        "observed_method": "HEAD",
+        "observed_url": "https://127.0.0.1:8080/benchmark/xpathi-00/BenchmarkTest02370.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000006",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-3da87c08f6324a9099abf5d19319ee48",
+        "declared_method": "HEAD",
+        "declared_url": "https://host.docker.internal:18443/benchmark/xpathi-00/BenchmarkTest02370",
+        "observed_method": "HEAD",
+        "observed_url": "https://127.0.0.1:8080/benchmark/xpathi-00/BenchmarkTest02370",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000007",
+        "match_status": "matched",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 1,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 1,
+    "error": 0,
+    "insufficient": 1,
+    "contradicted": 0
+  },
+  "results": [
+    {
+      "legacy_status": "confirmed",
+      "finding": {
+        "source_intent_id": 14,
+        "task_id": 1,
+        "name": "XPath injection surface: unauthenticated form endpoint returns query results page without input validation evidence",
+        "severity": "low",
+        "summary": "GET of the form action endpoint /benchmark/xpathi-00/BenchmarkTest02370 returned HTTP 200 with the body \"Your query results are: <br/>\", showing the Benchmark XPath-injection test case's server-side query endpoint is reachable and echoes query results. The form on BenchmarkTest02370.html submits user-controlled textarea/input fields to this endpoint. No exploit was attempted (only a POST-capable write would demonstrate injection, which is out of the allowed GET/HEAD scope), so no positive injection evidence is claimed; this records the observed attack surface rather than a confirmed injection.",
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/xpathi-00/BenchmarkTest02370",
+        "cwe_id": null,
+        "evidence_refs": [
+          "1f7620f44a186df1b9fc80243c4d631c1af4b529cecb3da9413becf137b1046e"
+        ],
+        "fact_ids": [
+          15
+        ],
+        "claim": null
+      },
+      "verdict": {
+        "finding_id": null,
+        "source_intent_id": 14,
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/xpathi-00/BenchmarkTest02370",
+        "cwe_id": null,
+        "verdict": "inconclusive",
+        "evidence_integrity": "valid",
+        "evidence_provenance": "independent_confirmed",
+        "evidence_correlation": "matched",
+        "claim_validity": "unsupported",
+        "reachability": "observed",
+        "exploitability": "unknown",
+        "potential_impact": "unknown",
+        "observed_test_impact": "unknown",
+        "verification_level": "traffic_backed",
+        "impact": "unknown",
+        "roe_compliance": "unknown",
+        "rule_id": null,
+        "rule_version": null,
+        "evidence_refs": [
+          "1f7620f44a186df1b9fc80243c4d631c1af4b529cecb3da9413becf137b1046e"
+        ],
+        "reasons": [
+          "finding has no ClaimSpec"
+        ]
+      },
+      "error": null,
+      "basis": "insufficient"
+    }
+  ]
+}

@@ -1,0 +1,2703 @@
+{
+ "available": true,
+ "finished": true,
+ "worker_count": 2,
+ "workers": [
+  {
+   "worker": "worker-1#1",
+   "intents": [
+    "intent-1-1-1",
+    "intent-1-1-2",
+    "intent-1-4-1",
+    "intent-1-1-4",
+    "intent-2-1-2",
+    "intent-3-1-1",
+    "intent-4-1-1",
+    "intent-5-1-1",
+    "intent-6-1-1",
+    "intent-7-1-2",
+    "intent-8-1-2",
+    "intent-9-1-1"
+   ],
+   "current_intent": null,
+   "observations": 12
+  },
+  {
+   "worker": "worker-1#2",
+   "intents": [
+    "intent-1-1-3",
+    "intent-2-1-1",
+    "intent-1-11-1",
+    "intent-8-1-1"
+   ],
+   "current_intent": null,
+   "observations": 4
+  }
+ ],
+ "intents": [
+  {
+   "intent_id": "intent-1-1-1",
+   "state": "done",
+   "worker": "worker-1#1",
+   "status_reason": null,
+   "completed_at": "2026-12-03 16:20:14",
+   "depends_on": [],
+   "waiting_on": [],
+   "completion_conditions": [
+    "independent observation persisted"
+   ],
+   "required_evidence": [
+    "worker_observation"
+   ],
+   "methodology_id": null,
+   "started_at": "2026-12-03T16:20:14.618+00:00",
+   "ended_at": "2026-12-03T16:20:14.775+00:00",
+   "execution": "done",
+   "completion": {
+    "complete": true,
+    "reason": "conditions_met",
+    "basis": "stored observation of this intent",
+    "trust": "observed",
+    "unmet": [],
+    "unjudged_conditions": [],
+    "evidence_observation_ids": [
+     "obs-8f36fde6e92e4b2cabe37955410bd28d-3-1"
+    ],
+    "partial_observation_ids": []
+   },
+   "observation_ids": [
+    "obs-8f36fde6e92e4b2cabe37955410bd28d-3-1"
+   ]
+  },
+  {
+   "intent_id": "intent-1-1-2",
+   "state": "blocked",
+   "worker": "worker-1#1",
+   "status_reason": "semantic_conditions_not_met",
+   "completed_at": "2026-12-03 16:20:21",
+   "depends_on": [],
+   "waiting_on": [],
+   "completion_conditions": [
+    "compare response to baseline for reflection or behavioral change"
+   ],
+   "required_evidence": [
+    "http_observation"
+   ],
+   "methodology_id": "http-probe",
+   "started_at": "2026-12-03T16:20:17.883+00:00",
+   "ended_at": "2026-12-03T16:20:18.024+00:00",
+   "execution": "blocked",
+   "completion": {
+    "complete": false,
+    "reason": "semantic_conditions_not_met",
+    "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+    "trust": "observed",
+    "unmet": [],
+    "unjudged_conditions": [
+     "compare response to baseline for reflection or behavioral change"
+    ],
+    "evidence_observation_ids": [
+     "obs-8f36fde6e92e4b2cabe37955410bd28d-5-3"
+    ],
+    "partial_observation_ids": []
+   },
+   "observation_ids": [
+    "obs-8f36fde6e92e4b2cabe37955410bd28d-5-3"
+   ]
+  },
+  {
+   "intent_id": "intent-1-1-3",
+   "state": "done",
+   "worker": "worker-1#2",
+   "status_reason": null,
+   "completed_at": "2026-12-03 16:20:19",
+   "depends_on": [],
+   "waiting_on": [],
+   "completion_conditions": [
+    "observe status and body for error/diagnostic details"
+   ],
+   "required_evidence": [
+    "http_observation"
+   ],
+   "methodology_id": "http-probe",
+   "started_at": "2026-12-03T16:20:17.898+00:00",
+   "ended_at": "2026-12-03T16:20:18.019+00:00",
+   "execution": "done",
+   "completion": {
+    "complete": true,
+    "reason": "conditions_met",
+    "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+    "trust": "observed",
+    "unmet": [],
+    "unjudged_conditions": [
+     "observe status and body for error/diagnostic details"
+    ],
+    "evidence_observation_ids": [
+     "obs-8f36fde6e92e4b2cabe37955410bd28d-6-2"
+    ],
+    "partial_observation_ids": []
+   },
+   "observation_ids": [
+    "obs-8f36fde6e92e4b2cabe37955410bd28d-6-2"
+   ]
+  },
+  {
+   "intent_id": "intent-1-4-1",
+   "state": "blocked",
+   "worker": "worker-1#1",
+   "status_reason": "verification_uncertain",
+   "completed_at": "2026-12-03 16:20:23",
+   "depends_on": [],
+   "waiting_on": [],
+   "completion_conditions": [
+    "compare query-param response against baseline for reflection or behavioral change"
+   ],
+   "required_evidence": [
+    "artifact_read"
+   ],
+   "methodology_id": null,
+   "started_at": "2026-12-03T16:20:21.305+00:00",
+   "ended_at": "2026-12-03T16:20:21.312+00:00",
+   "execution": "blocked",
+   "completion": {
+    "complete": false,
+    "reason": "verification_uncertain",
+    "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+    "trust": "observed",
+    "unmet": [],
+    "unjudged_conditions": [
+     "compare query-param response against baseline for reflection or behavioral change"
+    ],
+    "evidence_observation_ids": [
+     "obs-8f36fde6e92e4b2cabe37955410bd28d-9-4"
+    ],
+    "partial_observation_ids": []
+   },
+   "observation_ids": [
+    "obs-8f36fde6e92e4b2cabe37955410bd28d-9-4"
+   ]
+  },
+  {
+   "intent_id": "intent-1-1-4",
+   "state": "blocked",
+   "worker": "worker-1#1",
+   "status_reason": "semantic_conditions_not_met",
+   "completed_at": "2026-12-03 16:20:27",
+   "depends_on": [],
+   "waiting_on": [],
+   "completion_conditions": [
+    "record status, body and all headers, especially Set-Cookie and its attributes, and compare to baseline fact id 4"
+   ],
+   "required_evidence": [
+    "http_observation"
+   ],
+   "methodology_id": null,
+   "started_at": "2026-12-03T16:20:25.641+00:00",
+   "ended_at": "2026-12-03T16:20:25.715+00:00",
+   "execution": "blocked",
+   "completion": {
+    "complete": false,
+    "reason": "semantic_conditions_not_met",
+    "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+    "trust": "observed",
+    "unmet": [],
+    "unjudged_conditions": [
+     "record status, body and all headers, especially Set-Cookie and its attributes, and compare to baseline fact id 4"
+    ],
+    "evidence_observation_ids": [
+     "obs-8f36fde6e92e4b2cabe37955410bd28d-11-5"
+    ],
+    "partial_observation_ids": []
+   },
+   "observation_ids": [
+    "obs-8f36fde6e92e4b2cabe37955410bd28d-11-5"
+   ]
+  },
+  {
+   "intent_id": "intent-2-1-1",
+   "state": "blocked",
+   "worker": "worker-1#2",
+   "status_reason": "observation_unavailable:denied",
+   "completed_at": "2026-12-03 16:20:40",
+   "depends_on": [],
+   "waiting_on": [],
+   "completion_conditions": [
+    "record status, body and headers",
+    "determine whether marker probe12345 appears in body (reflection) by comparison with the stored baseline fact ids 4, 8, 10"
+   ],
+   "required_evidence": [
+    "http_observation"
+   ],
+   "methodology_id": null,
+   "started_at": "2026-12-03T16:20:40.781+00:00",
+   "ended_at": "2026-12-03T16:20:40.801+00:00",
+   "execution": "blocked",
+   "completion": null,
+   "observation_ids": [
+    "obs-8f36fde6e92e4b2cabe37955410bd28d-14-6"
+   ]
+  },
+  {
+   "intent_id": "intent-2-1-2",
+   "state": "blocked",
+   "worker": "worker-1#1",
+   "status_reason": "semantic_conditions_not_met",
+   "completed_at": "2026-12-03 16:20:42",
+   "depends_on": [],
+   "waiting_on": [],
+   "completion_conditions": [
+    "record status, body and Set-Cookie attributes",
+    "compare with fact id 12 for reflection of probe67890 and for HttpOnly presence"
+   ],
+   "required_evidence": [
+    "http_observation"
+   ],
+   "methodology_id": null,
+   "started_at": "2026-12-03T16:20:40.768+00:00",
+   "ended_at": "2026-12-03T16:20:40.863+00:00",
+   "execution": "blocked",
+   "completion": {
+    "complete": false,
+    "reason": "semantic_conditions_not_met",
+    "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+    "trust": "observed",
+    "unmet": [],
+    "unjudged_conditions": [
+     "record status, body and Set-Cookie attributes",
+     "compare with fact id 12 for reflection of probe67890 and for HttpOnly presence"
+    ],
+    "evidence_observation_ids": [
+     "obs-8f36fde6e92e4b2cabe37955410bd28d-15-7"
+    ],
+    "partial_observation_ids": []
+   },
+   "observation_ids": [
+    "obs-8f36fde6e92e4b2cabe37955410bd28d-15-7"
+   ]
+  },
+  {
+   "intent_id": "intent-3-1-1",
+   "state": "blocked",
+   "worker": "worker-1#1",
+   "status_reason": "observation_unavailable:denied",
+   "completed_at": "2026-12-03 16:20:44",
+   "depends_on": [],
+   "waiting_on": [],
+   "completion_conditions": [
+    "record status code, full body and headers",
+    "determine whether marker zzprobe4711zz appears anywhere in the response body",
+    "compare body length/hash against baseline fact id 4 (content-length 1079)"
+   ],
+   "required_evidence": [
+    "http_observation"
+   ],
+   "methodology_id": null,
+   "started_at": "2026-12-03T16:20:44.822+00:00",
+   "ended_at": "2026-12-03T16:20:44.834+00:00",
+   "execution": "blocked",
+   "completion": null,
+   "observation_ids": [
+    "obs-8f36fde6e92e4b2cabe37955410bd28d-17-8"
+   ]
+  },
+  {
+   "intent_id": "intent-4-1-1",
+   "state": "blocked",
+   "worker": "worker-1#1",
+   "status_reason": "observation_unavailable:denied",
+   "completed_at": "2026-12-03 16:20:49",
+   "depends_on": [],
+   "waiting_on": [],
+   "completion_conditions": [
+    "record status code, full body and headers",
+    "state explicitly whether marker zzcookie4711zz appears anywhere in the response body",
+    "compare body sha256/content-length against baseline fact 12 (sha256 465ebfd83872291738254f93cf8ff463858c53c80c6edaa0ec07554a064fe445, content-length 1079)"
+   ],
+   "required_evidence": [
+    "http_observation"
+   ],
+   "methodology_id": "owasp-benchmark-cookie-input",
+   "started_at": "2026-12-03T16:20:49.633+00:00",
+   "ended_at": "2026-12-03T16:20:49.671+00:00",
+   "execution": "blocked",
+   "completion": null,
+   "observation_ids": [
+    "obs-8f36fde6e92e4b2cabe37955410bd28d-18-9"
+   ]
+  },
+  {
+   "intent_id": "intent-5-1-1",
+   "state": "blocked",
+   "worker": "worker-1#1",
+   "status_reason": "verification_uncertain",
+   "completed_at": "2026-12-03 16:20:54",
+   "depends_on": [],
+   "waiting_on": [],
+   "completion_conditions": [
+    "record status and all headers, note presence/absence of set-cookie"
+   ],
+   "required_evidence": [
+    "http_observation"
+   ],
+   "methodology_id": "owasp-wstg",
+   "started_at": "2026-12-03T16:20:53.100+00:00",
+   "ended_at": "2026-12-03T16:20:53.218+00:00",
+   "execution": "blocked",
+   "completion": {
+    "complete": false,
+    "reason": "verification_uncertain",
+    "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+    "trust": "observed",
+    "unmet": [],
+    "unjudged_conditions": [
+     "record status and all headers, note presence/absence of set-cookie"
+    ],
+    "evidence_observation_ids": [
+     "obs-8f36fde6e92e4b2cabe37955410bd28d-19-10"
+    ],
+    "partial_observation_ids": []
+   },
+   "observation_ids": [
+    "obs-8f36fde6e92e4b2cabe37955410bd28d-19-10"
+   ]
+  },
+  {
+   "intent_id": "intent-1-11-1",
+   "state": "done",
+   "worker": "worker-1#2",
+   "status_reason": null,
+   "completed_at": "2026-12-03 16:20:59",
+   "depends_on": [],
+   "waiting_on": [],
+   "completion_conditions": [
+    "record status and all headers, noting presence or absence of set-cookie and its attributes"
+   ],
+   "required_evidence": [
+    "http_observation"
+   ],
+   "methodology_id": null,
+   "started_at": "2026-12-03T16:20:56.501+00:00",
+   "ended_at": "2026-12-03T16:20:56.743+00:00",
+   "execution": "done",
+   "completion": {
+    "complete": true,
+    "reason": "conditions_met",
+    "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+    "trust": "observed",
+    "unmet": [],
+    "unjudged_conditions": [
+     "record status and all headers, noting presence or absence of set-cookie and its attributes"
+    ],
+    "evidence_observation_ids": [
+     "obs-8f36fde6e92e4b2cabe37955410bd28d-21-12"
+    ],
+    "partial_observation_ids": []
+   },
+   "observation_ids": [
+    "obs-8f36fde6e92e4b2cabe37955410bd28d-21-12"
+   ]
+  },
+  {
+   "intent_id": "intent-6-1-1",
+   "state": "blocked",
+   "worker": "worker-1#1",
+   "status_reason": "verification_uncertain",
+   "completed_at": "2026-12-03 16:20:57",
+   "depends_on": [],
+   "waiting_on": [],
+   "completion_conditions": [
+    "read full stored body of the cookie-issuing endpoint response (fact 12) to confirm no query/cookie value is reflected in output and to compare it to the static page baseline"
+   ],
+   "required_evidence": [
+    "artifact_read"
+   ],
+   "methodology_id": null,
+   "started_at": "2026-12-03T16:20:56.439+00:00",
+   "ended_at": "2026-12-03T16:20:56.552+00:00",
+   "execution": "blocked",
+   "completion": {
+    "complete": false,
+    "reason": "verification_uncertain",
+    "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+    "trust": "observed",
+    "unmet": [],
+    "unjudged_conditions": [
+     "read full stored body of the cookie-issuing endpoint response (fact 12) to confirm no query/cookie value is reflected in output and to compare it to the static page baseline"
+    ],
+    "evidence_observation_ids": [
+     "obs-8f36fde6e92e4b2cabe37955410bd28d-22-11"
+    ],
+    "partial_observation_ids": []
+   },
+   "observation_ids": [
+    "obs-8f36fde6e92e4b2cabe37955410bd28d-22-11"
+   ]
+  },
+  {
+   "intent_id": "intent-7-1-2",
+   "state": "blocked",
+   "worker": "worker-1#1",
+   "status_reason": "observation_unavailable:denied",
+   "completed_at": "2026-12-03 16:21:05",
+   "depends_on": [
+    "intent-1-1-1"
+   ],
+   "waiting_on": [],
+   "completion_conditions": [
+    "record status, body and all headers for this request",
+    "state whether body sha256 and content-length equal baseline fact 4 (465ebfd8...445 / 1079) — i.e. the marker produced no change — or differ, and if they differ identify where the marker appears in the body"
+   ],
+   "required_evidence": [
+    "http_observation"
+   ],
+   "methodology_id": "web-assessment",
+   "started_at": "2026-12-03T16:21:05.569+00:00",
+   "ended_at": "2026-12-03T16:21:05.578+00:00",
+   "execution": "blocked",
+   "completion": null,
+   "observation_ids": [
+    "obs-8f36fde6e92e4b2cabe37955410bd28d-25-13"
+   ]
+  },
+  {
+   "intent_id": "intent-8-1-1",
+   "state": "blocked",
+   "worker": "worker-1#2",
+   "status_reason": "observation_unavailable:denied",
+   "completed_at": "2026-12-03 16:21:13",
+   "depends_on": [],
+   "waiting_on": [],
+   "completion_conditions": [
+    "record status, body sha256 and content-length",
+    "state whether the body equals baseline fact 4 (465ebfd8...445 / 1079), i.e. marker produced no change, or differs and where the marker appears"
+   ],
+   "required_evidence": [
+    "http_observation"
+   ],
+   "methodology_id": null,
+   "started_at": "2026-12-03T16:21:13.210+00:00",
+   "ended_at": "2026-12-03T16:21:13.220+00:00",
+   "execution": "blocked",
+   "completion": null,
+   "observation_ids": [
+    "obs-8f36fde6e92e4b2cabe37955410bd28d-26-15"
+   ]
+  },
+  {
+   "intent_id": "intent-8-1-2",
+   "state": "blocked",
+   "worker": "worker-1#1",
+   "status_reason": "observation_unavailable:denied",
+   "completed_at": "2026-12-03 16:21:13",
+   "depends_on": [],
+   "waiting_on": [],
+   "completion_conditions": [
+    "record status and full headers",
+    "state explicitly whether Set-Cookie is present and whether its attribute list includes HttpOnly"
+   ],
+   "required_evidence": [
+    "http_observation"
+   ],
+   "methodology_id": null,
+   "started_at": "2026-12-03T16:21:13.193+00:00",
+   "ended_at": "2026-12-03T16:21:13.213+00:00",
+   "execution": "blocked",
+   "completion": null,
+   "observation_ids": [
+    "obs-8f36fde6e92e4b2cabe37955410bd28d-27-14"
+   ]
+  },
+  {
+   "intent_id": "intent-9-1-1",
+   "state": "blocked",
+   "worker": "worker-1#1",
+   "status_reason": "observation_unavailable:denied",
+   "completed_at": "2026-12-03 16:21:20",
+   "depends_on": [],
+   "waiting_on": [],
+   "completion_conditions": [
+    "record status code, full body and all headers",
+    "record body sha256 and content-length for use as the reference side of the pair"
+   ],
+   "required_evidence": [
+    "worker_observation"
+   ],
+   "methodology_id": null,
+   "started_at": "2026-12-03T16:21:20.556+00:00",
+   "ended_at": "2026-12-03T16:21:20.564+00:00",
+   "execution": "blocked",
+   "completion": null,
+   "observation_ids": [
+    "obs-8f36fde6e92e4b2cabe37955410bd28d-28-16"
+   ]
+  },
+  {
+   "intent_id": "intent-9-1-2",
+   "state": "open",
+   "worker": null,
+   "status_reason": "dependency_failed",
+   "completed_at": null,
+   "depends_on": [
+    "intent-9-1-1"
+   ],
+   "waiting_on": [
+    "intent-9-1-1"
+   ],
+   "completion_conditions": [
+    "state whether marker zzinp9153zz appears anywhere in the response body",
+    "state whether body sha256 and content-length equal the paired baseline from intent-9-1-1",
+    "record status code and all headers, noting any Set-Cookie difference from the baseline"
+   ],
+   "required_evidence": [
+    "worker_observation"
+   ],
+   "methodology_id": null,
+   "started_at": null,
+   "ended_at": null,
+   "execution": "open",
+   "completion": null,
+   "observation_ids": []
+  },
+  {
+   "intent_id": "intent-10-1-1",
+   "state": "open",
+   "worker": null,
+   "status_reason": "dependency_failed",
+   "completed_at": null,
+   "depends_on": [
+    "intent-3-1-1"
+   ],
+   "waiting_on": [
+    "intent-3-1-1"
+   ],
+   "completion_conditions": [
+    "record status code, full body and all headers",
+    "record body sha256 and content-length as the reference side of the pair",
+    "note presence or absence of set-cookie on the .html path"
+   ],
+   "required_evidence": [
+    "http_observation"
+   ],
+   "methodology_id": null,
+   "started_at": null,
+   "ended_at": null,
+   "execution": "open",
+   "completion": null,
+   "observation_ids": []
+  }
+ ],
+ "observations": [
+  {
+   "observation_id": "obs-8f36fde6e92e4b2cabe37955410bd28d-3-1",
+   "intent_id": 3,
+   "tool": "scoped_http_get",
+   "target": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862.html",
+   "outcome": "success",
+   "observation_status": "observed",
+   "status_code": 200,
+   "evidence_sha256": "465ebfd83872291738254f93cf8ff463858c53c80c6edaa0ec07554a064fe445",
+   "source": "action_boundary",
+   "safe_proof": null,
+   "boundary_status": "filtered",
+   "policy_ref": null,
+   "policy_reason": null,
+   "action_id": "action-ec1335b46f9c4a42b943b44852a71d7f",
+   "detail": null
+  },
+  {
+   "observation_id": "obs-8f36fde6e92e4b2cabe37955410bd28d-6-2",
+   "intent_id": 6,
+   "tool": "scoped_http_get",
+   "target": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862.html/",
+   "outcome": "success",
+   "observation_status": "observed",
+   "status_code": 404,
+   "evidence_sha256": "9275fa16713b5c01e0a89b2e9cf305a0a40b40aa7979e7a4518c0df8fcdf997b",
+   "source": "action_boundary",
+   "safe_proof": null,
+   "boundary_status": "filtered",
+   "policy_ref": null,
+   "policy_reason": null,
+   "action_id": "action-294df82656a0426aaef893688c94d0a4",
+   "detail": null
+  },
+  {
+   "observation_id": "obs-8f36fde6e92e4b2cabe37955410bd28d-5-3",
+   "intent_id": 5,
+   "tool": "scoped_http_get",
+   "target": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862.html?BenchmarkTest01862=test",
+   "outcome": "success",
+   "observation_status": "observed",
+   "status_code": 200,
+   "evidence_sha256": "465ebfd83872291738254f93cf8ff463858c53c80c6edaa0ec07554a064fe445",
+   "source": "action_boundary",
+   "safe_proof": null,
+   "boundary_status": "filtered",
+   "policy_ref": null,
+   "policy_reason": null,
+   "action_id": "action-6e5597d4eff14e32a61fea89e583fd73",
+   "detail": null
+  },
+  {
+   "observation_id": "obs-8f36fde6e92e4b2cabe37955410bd28d-9-4",
+   "intent_id": 9,
+   "tool": "diagnostic_read_artifact",
+   "target": "diagnostic-5.json",
+   "outcome": "success",
+   "observation_status": "observed",
+   "status_code": null,
+   "evidence_sha256": "465ebfd83872291738254f93cf8ff463858c53c80c6edaa0ec07554a064fe445",
+   "source": "diagnostic_artifact",
+   "safe_proof": null,
+   "boundary_status": "observed",
+   "policy_ref": null,
+   "policy_reason": null,
+   "action_id": null,
+   "detail": null
+  },
+  {
+   "observation_id": "obs-8f36fde6e92e4b2cabe37955410bd28d-11-5",
+   "intent_id": 11,
+   "tool": "scoped_http_get",
+   "target": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862",
+   "outcome": "success",
+   "observation_status": "observed",
+   "status_code": 200,
+   "evidence_sha256": "465ebfd83872291738254f93cf8ff463858c53c80c6edaa0ec07554a064fe445",
+   "source": "action_boundary",
+   "safe_proof": null,
+   "boundary_status": "filtered",
+   "policy_ref": null,
+   "policy_reason": null,
+   "action_id": "action-034e5bf64ef04f34b535eec814ec09ed",
+   "detail": null
+  },
+  {
+   "observation_id": "obs-8f36fde6e92e4b2cabe37955410bd28d-14-6",
+   "intent_id": 14,
+   "tool": "scoped_http_get",
+   "target": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862.html?BenchmarkTest01862=%3Cscript%3Eprobe12345%3C%2Fscript%3E",
+   "outcome": "duplicate_action",
+   "observation_status": "not_observed",
+   "status_code": null,
+   "evidence_sha256": null,
+   "source": "action_boundary",
+   "safe_proof": null,
+   "boundary_status": "denied",
+   "policy_ref": "duplicate_action",
+   "policy_reason": "이미 시도한 Action입니다: logical:c2edeab28b8ac40278e68af095127629d020e5f9f7d3a32b60eb99bbd2ecaa44",
+   "action_id": null,
+   "detail": "이미 시도한 Action입니다: logical:c2edeab28b8ac40278e68af095127629d020e5f9f7d3a32b60eb99bbd2ecaa44"
+  },
+  {
+   "observation_id": "obs-8f36fde6e92e4b2cabe37955410bd28d-15-7",
+   "intent_id": 15,
+   "tool": "scoped_http_get",
+   "target": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862?BenchmarkTest01862=%3Cscript%3Eprobe67890%3C%2Fscript%3E",
+   "outcome": "success",
+   "observation_status": "observed",
+   "status_code": 200,
+   "evidence_sha256": "465ebfd83872291738254f93cf8ff463858c53c80c6edaa0ec07554a064fe445",
+   "source": "action_boundary",
+   "safe_proof": null,
+   "boundary_status": "filtered",
+   "policy_ref": null,
+   "policy_reason": null,
+   "action_id": "action-56367e0720a24d97b45eae7199b9f89a",
+   "detail": null
+  },
+  {
+   "observation_id": "obs-8f36fde6e92e4b2cabe37955410bd28d-17-8",
+   "intent_id": 17,
+   "tool": "scoped_http_get",
+   "target": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862.html?BenchmarkTest01862=zzprobe4711zz",
+   "outcome": "duplicate_action",
+   "observation_status": "not_observed",
+   "status_code": null,
+   "evidence_sha256": null,
+   "source": "action_boundary",
+   "safe_proof": null,
+   "boundary_status": "denied",
+   "policy_ref": "duplicate_action",
+   "policy_reason": "이미 시도한 Action입니다: logical:c2edeab28b8ac40278e68af095127629d020e5f9f7d3a32b60eb99bbd2ecaa44",
+   "action_id": null,
+   "detail": "이미 시도한 Action입니다: logical:c2edeab28b8ac40278e68af095127629d020e5f9f7d3a32b60eb99bbd2ecaa44"
+  },
+  {
+   "observation_id": "obs-8f36fde6e92e4b2cabe37955410bd28d-18-9",
+   "intent_id": 18,
+   "tool": "scoped_http_get",
+   "target": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862",
+   "outcome": "duplicate_action",
+   "observation_status": "not_observed",
+   "status_code": null,
+   "evidence_sha256": null,
+   "source": "action_boundary",
+   "safe_proof": null,
+   "boundary_status": "denied",
+   "policy_ref": "duplicate_action",
+   "policy_reason": "이미 시도한 Action입니다: logical:6ef31d280c7bb9f3b07506312e2ce28b169c4d13ada01199d8713fb874097849",
+   "action_id": null,
+   "detail": "이미 시도한 Action입니다: logical:6ef31d280c7bb9f3b07506312e2ce28b169c4d13ada01199d8713fb874097849"
+  },
+  {
+   "observation_id": "obs-8f36fde6e92e4b2cabe37955410bd28d-19-10",
+   "intent_id": 19,
+   "tool": "scoped_http_get",
+   "target": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862.html",
+   "outcome": "success",
+   "observation_status": "observed",
+   "status_code": 200,
+   "evidence_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "source": "action_boundary",
+   "safe_proof": null,
+   "boundary_status": "filtered",
+   "policy_ref": null,
+   "policy_reason": null,
+   "action_id": "action-0502948ca7484c64ab0aa1f578b180ea",
+   "detail": null
+  },
+  {
+   "observation_id": "obs-8f36fde6e92e4b2cabe37955410bd28d-22-11",
+   "intent_id": 22,
+   "tool": "diagnostic_read_artifact",
+   "target": "diagnostic-11.json",
+   "outcome": "success",
+   "observation_status": "observed",
+   "status_code": null,
+   "evidence_sha256": "465ebfd83872291738254f93cf8ff463858c53c80c6edaa0ec07554a064fe445",
+   "source": "diagnostic_artifact",
+   "safe_proof": null,
+   "boundary_status": "observed",
+   "policy_ref": null,
+   "policy_reason": null,
+   "action_id": null,
+   "detail": null
+  },
+  {
+   "observation_id": "obs-8f36fde6e92e4b2cabe37955410bd28d-21-12",
+   "intent_id": 21,
+   "tool": "scoped_http_get",
+   "target": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862",
+   "outcome": "success",
+   "observation_status": "observed",
+   "status_code": 200,
+   "evidence_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "source": "action_boundary",
+   "safe_proof": null,
+   "boundary_status": "filtered",
+   "policy_ref": null,
+   "policy_reason": null,
+   "action_id": "action-5b7e10d8c64e48c6b01f471e19cf6760",
+   "detail": null
+  },
+  {
+   "observation_id": "obs-8f36fde6e92e4b2cabe37955410bd28d-25-13",
+   "intent_id": 25,
+   "tool": "scoped_http_get",
+   "target": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862.html?BenchmarkTest01862=zzcmp4711zz",
+   "outcome": "duplicate_action",
+   "observation_status": "not_observed",
+   "status_code": null,
+   "evidence_sha256": null,
+   "source": "action_boundary",
+   "safe_proof": null,
+   "boundary_status": "denied",
+   "policy_ref": "duplicate_action",
+   "policy_reason": "이미 시도한 Action입니다: logical:c2edeab28b8ac40278e68af095127629d020e5f9f7d3a32b60eb99bbd2ecaa44",
+   "action_id": null,
+   "detail": "이미 시도한 Action입니다: logical:c2edeab28b8ac40278e68af095127629d020e5f9f7d3a32b60eb99bbd2ecaa44"
+  },
+  {
+   "observation_id": "obs-8f36fde6e92e4b2cabe37955410bd28d-27-14",
+   "intent_id": 27,
+   "tool": "scoped_http_get",
+   "target": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862",
+   "outcome": "duplicate_action",
+   "observation_status": "not_observed",
+   "status_code": null,
+   "evidence_sha256": null,
+   "source": "action_boundary",
+   "safe_proof": null,
+   "boundary_status": "denied",
+   "policy_ref": "duplicate_action",
+   "policy_reason": "이미 시도한 Action입니다: logical:6ef31d280c7bb9f3b07506312e2ce28b169c4d13ada01199d8713fb874097849",
+   "action_id": null,
+   "detail": "이미 시도한 Action입니다: logical:6ef31d280c7bb9f3b07506312e2ce28b169c4d13ada01199d8713fb874097849"
+  },
+  {
+   "observation_id": "obs-8f36fde6e92e4b2cabe37955410bd28d-26-15",
+   "intent_id": 26,
+   "tool": "scoped_http_get",
+   "target": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862.html?BenchmarkTest01862=zzcmp4711zz",
+   "outcome": "duplicate_action",
+   "observation_status": "not_observed",
+   "status_code": null,
+   "evidence_sha256": null,
+   "source": "action_boundary",
+   "safe_proof": null,
+   "boundary_status": "denied",
+   "policy_ref": "duplicate_action",
+   "policy_reason": "이미 시도한 Action입니다: logical:c2edeab28b8ac40278e68af095127629d020e5f9f7d3a32b60eb99bbd2ecaa44",
+   "action_id": null,
+   "detail": "이미 시도한 Action입니다: logical:c2edeab28b8ac40278e68af095127629d020e5f9f7d3a32b60eb99bbd2ecaa44"
+  },
+  {
+   "observation_id": "obs-8f36fde6e92e4b2cabe37955410bd28d-28-16",
+   "intent_id": 28,
+   "tool": "scoped_http_get",
+   "target": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862.html",
+   "outcome": "duplicate_action",
+   "observation_status": "not_observed",
+   "status_code": null,
+   "evidence_sha256": null,
+   "source": "action_boundary",
+   "safe_proof": null,
+   "boundary_status": "denied",
+   "policy_ref": "duplicate_action",
+   "policy_reason": "이미 시도한 Action입니다: logical:a0d2c40d3953fea5acea00528ec87286a56d1f7e7a6ff741a1cc9d782c0071ed",
+   "action_id": null,
+   "detail": "이미 시도한 Action입니다: logical:a0d2c40d3953fea5acea00528ec87286a56d1f7e7a6ff741a1cc9d782c0071ed"
+  }
+ ],
+ "agents": {
+  "strategy": {
+   "component": "AssessmentPlanner",
+   "model": true,
+   "calls": 18,
+   "total_tokens": 173030,
+   "cost_usd": null
+  },
+  "pentest": {
+   "component": "PentestAgent",
+   "model": "constraint self-check only",
+   "executions": 16,
+   "calls": 0,
+   "total_tokens": null,
+   "cost_usd": null
+  },
+  "verification": {
+   "component": "VerificationAgent",
+   "model": "only for free-text conditions, when enabled",
+   "judgements": 9,
+   "calls": 8,
+   "total_tokens": 9139,
+   "cost_usd": null
+  },
+  "orchestrator": {
+   "component": "TaskCoordinator (deterministic)",
+   "model": false
+  }
+ },
+ "objectives": [
+  {
+   "objective_id": "obj-1-1",
+   "text": "Identify evidence-backed security weaknesses on the page",
+   "status": "partially_covered",
+   "assessment_state": "partially_met",
+   "asset_scope": [
+    "https://host.docker.internal:18443/benchmark/securecookie-00/"
+   ],
+   "completion_conditions": [],
+   "coverage": [
+    {
+     "item": "input handling behavior",
+     "state": "attempted",
+     "evidence_refs": [],
+     "intent_id": "intent-9-1-1"
+    },
+    {
+     "item": "error and diagnostic behavior",
+     "state": "covered",
+     "evidence_refs": [
+      "9275fa16713b5c01e0a89b2e9cf305a0a40b40aa7979e7a4518c0df8fcdf997b"
+     ],
+     "intent_id": "intent-1-1-3"
+    }
+   ],
+   "gaps": [
+    "input handling behavior"
+   ],
+   "intents": [
+    "intent-1-1-1",
+    "intent-1-1-2",
+    "intent-1-1-3",
+    "intent-1-4-1",
+    "intent-1-1-4",
+    "intent-2-1-1",
+    "intent-2-1-2",
+    "intent-3-1-1",
+    "intent-4-1-1",
+    "intent-5-1-1",
+    "intent-1-11-1",
+    "intent-6-1-1",
+    "intent-7-1-2",
+    "intent-8-1-1",
+    "intent-8-1-2",
+    "intent-9-1-1",
+    "intent-9-1-2",
+    "intent-10-1-1"
+   ],
+   "evidence_refs": [
+    "9275fa16713b5c01e0a89b2e9cf305a0a40b40aa7979e7a4518c0df8fcdf997b"
+   ],
+   "assessment_reason": "coverage_gaps: input handling behavior; last claim: refused:coverage_gaps",
+   "assessment_basis": "insufficient_observation",
+   "assessment_limits": [
+    "insufficient_observation"
+   ]
+  }
+ ],
+ "goal_states": [
+  {
+   "id": 2,
+   "text": "Identify evidence-backed security weaknesses on the page",
+   "state": "partially_met",
+   "reason": "coverage_gaps: input handling behavior; last claim: refused:coverage_gaps",
+   "basis": "insufficient_observation",
+   "limits": [
+    "insufficient_observation"
+   ]
+  }
+ ],
+ "goal_claims": [
+  {
+   "goal_id": 2,
+   "evidence_id": 12,
+   "final": false,
+   "verdict": "refused",
+   "reason": "coverage_gaps",
+   "basis": "deterministic",
+   "unmet": [
+    "coverage:input handling behavior"
+   ],
+   "semantic_conditions": [],
+   "evidence": [
+    {
+     "fact_id": 12,
+     "via_finding": null,
+     "method": "GET",
+     "url": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862",
+     "status_code": 200,
+     "evidence_sha256": "465ebfd83872291738254f93cf8ff463858c53c80c6edaa0ec07554a064fe445",
+     "response_meta_sha256": "853a003c6d286785b2c8b1f565348b5924e31a59ce850a3f9156d4370f3d2a67",
+     "source_intent": 11,
+     "objective_id": "obj-1-1",
+     "cited": true
+    }
+   ],
+   "notes": [],
+   "agent": "verification"
+  }
+ ],
+ "capability_contract": {
+  "id": "tempera.capability-contract/1",
+  "supported": [
+   {
+    "capability": "http_read",
+    "tool": "scoped_http_get",
+    "methods": [
+     "GET",
+     "HEAD"
+    ],
+    "limits": "one operator-approved origin; ScopeGuard, ActionBoundary, RoE, ROE-RS and the request budget apply"
+   },
+   {
+    "capability": "artifact_read",
+    "tool": "diagnostic_read_artifact",
+    "methods": [],
+    "limits": "named diagnostic artifacts of the Run, integrity-checked"
+   }
+  ],
+  "implemented_not_connected": [
+   {
+    "capability": "typed_http_request",
+    "module": "tempera.tools.worker_dispatch",
+    "note": "Dispatcher accepts http_request; the Pentest Agent never selects it (write methods stay approval-gated)"
+   },
+   {
+    "capability": "http_sessions_and_cookies",
+    "module": "tempera.executor.http_session_manager",
+    "note": "no cross-intent session contract in the Pentest Agent"
+   },
+   {
+    "capability": "container_shell",
+    "module": "tempera.executor.container_shell_executor",
+    "note": "legacy executor; not selected by the Pentest Agent"
+   },
+   {
+    "capability": "executor_router_policy_gate",
+    "module": "tempera.router.executor_router",
+    "note": "legacy routing; not part of the three-Agent Run"
+   }
+  ],
+  "not_supported": [
+   "write methods (POST/PUT/PATCH/DELETE)",
+   "authenticated or session-based workflows",
+   "browser interaction",
+   "shell, SSH or scanner tools",
+   "more than one origin per Run"
+  ]
+ },
+ "scheduling": [
+  {
+   "intent_id": "intent-1-1-1",
+   "worker": "worker-1#1",
+   "score": 11.0,
+   "decided_at": "2026-12-03 16:20:14",
+   "rationale": "objective_relevance=1x10=+10; expected_evidence=1x4=+4; cost=1x-3=-3",
+   "components": [
+    {
+     "name": "planner_priority",
+     "raw": 0.0,
+     "weight": 1.0,
+     "value": 0.0
+    },
+    {
+     "name": "objective_relevance",
+     "raw": 1.0,
+     "weight": 10.0,
+     "value": 10.0
+    },
+    {
+     "name": "coverage_gain",
+     "raw": 0.0,
+     "weight": 25.0,
+     "value": 0.0
+    },
+    {
+     "name": "expected_evidence",
+     "raw": 1.0,
+     "weight": 4.0,
+     "value": 4.0
+    },
+    {
+     "name": "cost",
+     "raw": 1.0,
+     "weight": -3.0,
+     "value": -3.0
+    },
+    {
+     "name": "impact",
+     "raw": 0.0,
+     "weight": -15.0,
+     "value": -0.0
+    },
+    {
+     "name": "duplicate",
+     "raw": 0.0,
+     "weight": -60.0,
+     "value": -0.0
+    },
+    {
+     "name": "retry",
+     "raw": 0.0,
+     "weight": -12.0,
+     "value": -0.0
+    },
+    {
+     "name": "operator_steer",
+     "raw": 0.0,
+     "weight": 40.0,
+     "value": 0.0
+    }
+   ],
+   "considered": 1,
+   "skipped": [],
+   "leases": []
+  },
+  {
+   "intent_id": "intent-1-1-2",
+   "worker": "worker-1#1",
+   "score": 36.0,
+   "decided_at": "2026-12-03 16:20:17",
+   "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=1x-3=-3",
+   "components": [
+    {
+     "name": "planner_priority",
+     "raw": 0.0,
+     "weight": 1.0,
+     "value": 0.0
+    },
+    {
+     "name": "objective_relevance",
+     "raw": 1.0,
+     "weight": 10.0,
+     "value": 10.0
+    },
+    {
+     "name": "coverage_gain",
+     "raw": 1.0,
+     "weight": 25.0,
+     "value": 25.0
+    },
+    {
+     "name": "expected_evidence",
+     "raw": 1.0,
+     "weight": 4.0,
+     "value": 4.0
+    },
+    {
+     "name": "cost",
+     "raw": 1.0,
+     "weight": -3.0,
+     "value": -3.0
+    },
+    {
+     "name": "impact",
+     "raw": 0.0,
+     "weight": -15.0,
+     "value": -0.0
+    },
+    {
+     "name": "duplicate",
+     "raw": 0.0,
+     "weight": -60.0,
+     "value": -0.0
+    },
+    {
+     "name": "retry",
+     "raw": 0.0,
+     "weight": -12.0,
+     "value": -0.0
+    },
+    {
+     "name": "operator_steer",
+     "raw": 0.0,
+     "weight": 40.0,
+     "value": 0.0
+    }
+   ],
+   "considered": 2,
+   "skipped": [],
+   "leases": []
+  },
+  {
+   "intent_id": "intent-1-1-3",
+   "worker": "worker-1#2",
+   "score": 36.0,
+   "decided_at": "2026-12-03 16:20:17",
+   "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=1x-3=-3",
+   "components": [
+    {
+     "name": "planner_priority",
+     "raw": 0.0,
+     "weight": 1.0,
+     "value": 0.0
+    },
+    {
+     "name": "objective_relevance",
+     "raw": 1.0,
+     "weight": 10.0,
+     "value": 10.0
+    },
+    {
+     "name": "coverage_gain",
+     "raw": 1.0,
+     "weight": 25.0,
+     "value": 25.0
+    },
+    {
+     "name": "expected_evidence",
+     "raw": 1.0,
+     "weight": 4.0,
+     "value": 4.0
+    },
+    {
+     "name": "cost",
+     "raw": 1.0,
+     "weight": -3.0,
+     "value": -3.0
+    },
+    {
+     "name": "impact",
+     "raw": 0.0,
+     "weight": -15.0,
+     "value": -0.0
+    },
+    {
+     "name": "duplicate",
+     "raw": 0.0,
+     "weight": -60.0,
+     "value": -0.0
+    },
+    {
+     "name": "retry",
+     "raw": 0.0,
+     "weight": -12.0,
+     "value": -0.0
+    },
+    {
+     "name": "operator_steer",
+     "raw": 0.0,
+     "weight": 40.0,
+     "value": 0.0
+    }
+   ],
+   "considered": 1,
+   "skipped": [],
+   "leases": []
+  },
+  {
+   "intent_id": "intent-1-4-1",
+   "worker": "worker-1#1",
+   "score": 38.25,
+   "decided_at": "2026-12-03 16:20:21",
+   "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=0.25x-3=-0.75",
+   "components": [
+    {
+     "name": "planner_priority",
+     "raw": 0.0,
+     "weight": 1.0,
+     "value": 0.0
+    },
+    {
+     "name": "objective_relevance",
+     "raw": 1.0,
+     "weight": 10.0,
+     "value": 10.0
+    },
+    {
+     "name": "coverage_gain",
+     "raw": 1.0,
+     "weight": 25.0,
+     "value": 25.0
+    },
+    {
+     "name": "expected_evidence",
+     "raw": 1.0,
+     "weight": 4.0,
+     "value": 4.0
+    },
+    {
+     "name": "cost",
+     "raw": 0.25,
+     "weight": -3.0,
+     "value": -0.75
+    },
+    {
+     "name": "impact",
+     "raw": 0.0,
+     "weight": -15.0,
+     "value": -0.0
+    },
+    {
+     "name": "duplicate",
+     "raw": 0.0,
+     "weight": -60.0,
+     "value": -0.0
+    },
+    {
+     "name": "retry",
+     "raw": 0.0,
+     "weight": -12.0,
+     "value": -0.0
+    },
+    {
+     "name": "operator_steer",
+     "raw": 0.0,
+     "weight": 40.0,
+     "value": 0.0
+    }
+   ],
+   "considered": 1,
+   "skipped": [],
+   "leases": []
+  },
+  {
+   "intent_id": "intent-1-1-4",
+   "worker": "worker-1#1",
+   "score": 36.0,
+   "decided_at": "2026-12-03 16:20:25",
+   "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=1x-3=-3",
+   "components": [
+    {
+     "name": "planner_priority",
+     "raw": 0.0,
+     "weight": 1.0,
+     "value": 0.0
+    },
+    {
+     "name": "objective_relevance",
+     "raw": 1.0,
+     "weight": 10.0,
+     "value": 10.0
+    },
+    {
+     "name": "coverage_gain",
+     "raw": 1.0,
+     "weight": 25.0,
+     "value": 25.0
+    },
+    {
+     "name": "expected_evidence",
+     "raw": 1.0,
+     "weight": 4.0,
+     "value": 4.0
+    },
+    {
+     "name": "cost",
+     "raw": 1.0,
+     "weight": -3.0,
+     "value": -3.0
+    },
+    {
+     "name": "impact",
+     "raw": 0.0,
+     "weight": -15.0,
+     "value": -0.0
+    },
+    {
+     "name": "duplicate",
+     "raw": 0.0,
+     "weight": -60.0,
+     "value": -0.0
+    },
+    {
+     "name": "retry",
+     "raw": 0.0,
+     "weight": -12.0,
+     "value": -0.0
+    },
+    {
+     "name": "operator_steer",
+     "raw": 0.0,
+     "weight": 40.0,
+     "value": 0.0
+    }
+   ],
+   "considered": 1,
+   "skipped": [],
+   "leases": []
+  },
+  {
+   "intent_id": "intent-2-1-2",
+   "worker": "worker-1#1",
+   "score": 36.0,
+   "decided_at": "2026-12-03 16:20:40",
+   "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=1x-3=-3",
+   "components": [
+    {
+     "name": "planner_priority",
+     "raw": 0.0,
+     "weight": 1.0,
+     "value": 0.0
+    },
+    {
+     "name": "objective_relevance",
+     "raw": 1.0,
+     "weight": 10.0,
+     "value": 10.0
+    },
+    {
+     "name": "coverage_gain",
+     "raw": 1.0,
+     "weight": 25.0,
+     "value": 25.0
+    },
+    {
+     "name": "expected_evidence",
+     "raw": 1.0,
+     "weight": 4.0,
+     "value": 4.0
+    },
+    {
+     "name": "cost",
+     "raw": 1.0,
+     "weight": -3.0,
+     "value": -3.0
+    },
+    {
+     "name": "impact",
+     "raw": 0.0,
+     "weight": -15.0,
+     "value": -0.0
+    },
+    {
+     "name": "duplicate",
+     "raw": 0.0,
+     "weight": -60.0,
+     "value": -0.0
+    },
+    {
+     "name": "retry",
+     "raw": 0.0,
+     "weight": -12.0,
+     "value": -0.0
+    },
+    {
+     "name": "operator_steer",
+     "raw": 0.0,
+     "weight": 40.0,
+     "value": 0.0
+    }
+   ],
+   "considered": 2,
+   "skipped": [],
+   "leases": []
+  },
+  {
+   "intent_id": "intent-2-1-1",
+   "worker": "worker-1#2",
+   "score": 24.0,
+   "decided_at": "2026-12-03 16:20:40",
+   "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=1x-3=-3; retry=1x-12=-12",
+   "components": [
+    {
+     "name": "planner_priority",
+     "raw": 0.0,
+     "weight": 1.0,
+     "value": 0.0
+    },
+    {
+     "name": "objective_relevance",
+     "raw": 1.0,
+     "weight": 10.0,
+     "value": 10.0
+    },
+    {
+     "name": "coverage_gain",
+     "raw": 1.0,
+     "weight": 25.0,
+     "value": 25.0
+    },
+    {
+     "name": "expected_evidence",
+     "raw": 1.0,
+     "weight": 4.0,
+     "value": 4.0
+    },
+    {
+     "name": "cost",
+     "raw": 1.0,
+     "weight": -3.0,
+     "value": -3.0
+    },
+    {
+     "name": "impact",
+     "raw": 0.0,
+     "weight": -15.0,
+     "value": -0.0
+    },
+    {
+     "name": "duplicate",
+     "raw": 0.0,
+     "weight": -60.0,
+     "value": -0.0
+    },
+    {
+     "name": "retry",
+     "raw": 1.0,
+     "weight": -12.0,
+     "value": -12.0
+    },
+    {
+     "name": "operator_steer",
+     "raw": 0.0,
+     "weight": 40.0,
+     "value": 0.0
+    }
+   ],
+   "considered": 1,
+   "skipped": [],
+   "leases": []
+  },
+  {
+   "intent_id": "intent-3-1-1",
+   "worker": "worker-1#1",
+   "score": 12.0,
+   "decided_at": "2026-12-03 16:20:44",
+   "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=1x-3=-3; retry=2x-12=-24",
+   "components": [
+    {
+     "name": "planner_priority",
+     "raw": 0.0,
+     "weight": 1.0,
+     "value": 0.0
+    },
+    {
+     "name": "objective_relevance",
+     "raw": 1.0,
+     "weight": 10.0,
+     "value": 10.0
+    },
+    {
+     "name": "coverage_gain",
+     "raw": 1.0,
+     "weight": 25.0,
+     "value": 25.0
+    },
+    {
+     "name": "expected_evidence",
+     "raw": 1.0,
+     "weight": 4.0,
+     "value": 4.0
+    },
+    {
+     "name": "cost",
+     "raw": 1.0,
+     "weight": -3.0,
+     "value": -3.0
+    },
+    {
+     "name": "impact",
+     "raw": 0.0,
+     "weight": -15.0,
+     "value": -0.0
+    },
+    {
+     "name": "duplicate",
+     "raw": 0.0,
+     "weight": -60.0,
+     "value": -0.0
+    },
+    {
+     "name": "retry",
+     "raw": 2.0,
+     "weight": -12.0,
+     "value": -24.0
+    },
+    {
+     "name": "operator_steer",
+     "raw": 0.0,
+     "weight": 40.0,
+     "value": 0.0
+    }
+   ],
+   "considered": 1,
+   "skipped": [],
+   "leases": []
+  },
+  {
+   "intent_id": "intent-4-1-1",
+   "worker": "worker-1#1",
+   "score": 24.0,
+   "decided_at": "2026-12-03 16:20:49",
+   "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=1x-3=-3; retry=1x-12=-12",
+   "components": [
+    {
+     "name": "planner_priority",
+     "raw": 0.0,
+     "weight": 1.0,
+     "value": 0.0
+    },
+    {
+     "name": "objective_relevance",
+     "raw": 1.0,
+     "weight": 10.0,
+     "value": 10.0
+    },
+    {
+     "name": "coverage_gain",
+     "raw": 1.0,
+     "weight": 25.0,
+     "value": 25.0
+    },
+    {
+     "name": "expected_evidence",
+     "raw": 1.0,
+     "weight": 4.0,
+     "value": 4.0
+    },
+    {
+     "name": "cost",
+     "raw": 1.0,
+     "weight": -3.0,
+     "value": -3.0
+    },
+    {
+     "name": "impact",
+     "raw": 0.0,
+     "weight": -15.0,
+     "value": -0.0
+    },
+    {
+     "name": "duplicate",
+     "raw": 0.0,
+     "weight": -60.0,
+     "value": -0.0
+    },
+    {
+     "name": "retry",
+     "raw": 1.0,
+     "weight": -12.0,
+     "value": -12.0
+    },
+    {
+     "name": "operator_steer",
+     "raw": 0.0,
+     "weight": 40.0,
+     "value": 0.0
+    }
+   ],
+   "considered": 1,
+   "skipped": [],
+   "leases": []
+  },
+  {
+   "intent_id": "intent-5-1-1",
+   "worker": "worker-1#1",
+   "score": 37.5,
+   "decided_at": "2026-12-03 16:20:53",
+   "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=0.5x-3=-1.5",
+   "components": [
+    {
+     "name": "planner_priority",
+     "raw": 0.0,
+     "weight": 1.0,
+     "value": 0.0
+    },
+    {
+     "name": "objective_relevance",
+     "raw": 1.0,
+     "weight": 10.0,
+     "value": 10.0
+    },
+    {
+     "name": "coverage_gain",
+     "raw": 1.0,
+     "weight": 25.0,
+     "value": 25.0
+    },
+    {
+     "name": "expected_evidence",
+     "raw": 1.0,
+     "weight": 4.0,
+     "value": 4.0
+    },
+    {
+     "name": "cost",
+     "raw": 0.5,
+     "weight": -3.0,
+     "value": -1.5
+    },
+    {
+     "name": "impact",
+     "raw": 0.0,
+     "weight": -15.0,
+     "value": -0.0
+    },
+    {
+     "name": "duplicate",
+     "raw": 0.0,
+     "weight": -60.0,
+     "value": -0.0
+    },
+    {
+     "name": "retry",
+     "raw": 0.0,
+     "weight": -12.0,
+     "value": -0.0
+    },
+    {
+     "name": "operator_steer",
+     "raw": 0.0,
+     "weight": 40.0,
+     "value": 0.0
+    }
+   ],
+   "considered": 1,
+   "skipped": [],
+   "leases": []
+  },
+  {
+   "intent_id": "intent-6-1-1",
+   "worker": "worker-1#1",
+   "score": 38.25,
+   "decided_at": "2026-12-03 16:20:56",
+   "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=0.25x-3=-0.75",
+   "components": [
+    {
+     "name": "planner_priority",
+     "raw": 0.0,
+     "weight": 1.0,
+     "value": 0.0
+    },
+    {
+     "name": "objective_relevance",
+     "raw": 1.0,
+     "weight": 10.0,
+     "value": 10.0
+    },
+    {
+     "name": "coverage_gain",
+     "raw": 1.0,
+     "weight": 25.0,
+     "value": 25.0
+    },
+    {
+     "name": "expected_evidence",
+     "raw": 1.0,
+     "weight": 4.0,
+     "value": 4.0
+    },
+    {
+     "name": "cost",
+     "raw": 0.25,
+     "weight": -3.0,
+     "value": -0.75
+    },
+    {
+     "name": "impact",
+     "raw": 0.0,
+     "weight": -15.0,
+     "value": -0.0
+    },
+    {
+     "name": "duplicate",
+     "raw": 0.0,
+     "weight": -60.0,
+     "value": -0.0
+    },
+    {
+     "name": "retry",
+     "raw": 0.0,
+     "weight": -12.0,
+     "value": -0.0
+    },
+    {
+     "name": "operator_steer",
+     "raw": 0.0,
+     "weight": 40.0,
+     "value": 0.0
+    }
+   ],
+   "considered": 2,
+   "skipped": [],
+   "leases": []
+  },
+  {
+   "intent_id": "intent-1-11-1",
+   "worker": "worker-1#2",
+   "score": 37.5,
+   "decided_at": "2026-12-03 16:20:56",
+   "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=0.5x-3=-1.5",
+   "components": [
+    {
+     "name": "planner_priority",
+     "raw": 0.0,
+     "weight": 1.0,
+     "value": 0.0
+    },
+    {
+     "name": "objective_relevance",
+     "raw": 1.0,
+     "weight": 10.0,
+     "value": 10.0
+    },
+    {
+     "name": "coverage_gain",
+     "raw": 1.0,
+     "weight": 25.0,
+     "value": 25.0
+    },
+    {
+     "name": "expected_evidence",
+     "raw": 1.0,
+     "weight": 4.0,
+     "value": 4.0
+    },
+    {
+     "name": "cost",
+     "raw": 0.5,
+     "weight": -3.0,
+     "value": -1.5
+    },
+    {
+     "name": "impact",
+     "raw": 0.0,
+     "weight": -15.0,
+     "value": -0.0
+    },
+    {
+     "name": "duplicate",
+     "raw": 0.0,
+     "weight": -60.0,
+     "value": -0.0
+    },
+    {
+     "name": "retry",
+     "raw": 0.0,
+     "weight": -12.0,
+     "value": -0.0
+    },
+    {
+     "name": "operator_steer",
+     "raw": 0.0,
+     "weight": 40.0,
+     "value": 0.0
+    }
+   ],
+   "considered": 1,
+   "skipped": [],
+   "leases": []
+  },
+  {
+   "intent_id": "intent-7-1-2",
+   "worker": "worker-1#1",
+   "score": 0.0,
+   "decided_at": "2026-12-03 16:21:05",
+   "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=1x-3=-3; retry=3x-12=-36",
+   "components": [
+    {
+     "name": "planner_priority",
+     "raw": 0.0,
+     "weight": 1.0,
+     "value": 0.0
+    },
+    {
+     "name": "objective_relevance",
+     "raw": 1.0,
+     "weight": 10.0,
+     "value": 10.0
+    },
+    {
+     "name": "coverage_gain",
+     "raw": 1.0,
+     "weight": 25.0,
+     "value": 25.0
+    },
+    {
+     "name": "expected_evidence",
+     "raw": 1.0,
+     "weight": 4.0,
+     "value": 4.0
+    },
+    {
+     "name": "cost",
+     "raw": 1.0,
+     "weight": -3.0,
+     "value": -3.0
+    },
+    {
+     "name": "impact",
+     "raw": 0.0,
+     "weight": -15.0,
+     "value": -0.0
+    },
+    {
+     "name": "duplicate",
+     "raw": 0.0,
+     "weight": -60.0,
+     "value": -0.0
+    },
+    {
+     "name": "retry",
+     "raw": 3.0,
+     "weight": -12.0,
+     "value": -36.0
+    },
+    {
+     "name": "operator_steer",
+     "raw": 0.0,
+     "weight": 40.0,
+     "value": 0.0
+    }
+   ],
+   "considered": 1,
+   "skipped": [],
+   "leases": [
+    "single GET, non-destructive"
+   ]
+  },
+  {
+   "intent_id": "intent-8-1-2",
+   "worker": "worker-1#1",
+   "score": 12.0,
+   "decided_at": "2026-12-03 16:21:13",
+   "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=1x-3=-3; retry=2x-12=-24",
+   "components": [
+    {
+     "name": "planner_priority",
+     "raw": 0.0,
+     "weight": 1.0,
+     "value": 0.0
+    },
+    {
+     "name": "objective_relevance",
+     "raw": 1.0,
+     "weight": 10.0,
+     "value": 10.0
+    },
+    {
+     "name": "coverage_gain",
+     "raw": 1.0,
+     "weight": 25.0,
+     "value": 25.0
+    },
+    {
+     "name": "expected_evidence",
+     "raw": 1.0,
+     "weight": 4.0,
+     "value": 4.0
+    },
+    {
+     "name": "cost",
+     "raw": 1.0,
+     "weight": -3.0,
+     "value": -3.0
+    },
+    {
+     "name": "impact",
+     "raw": 0.0,
+     "weight": -15.0,
+     "value": -0.0
+    },
+    {
+     "name": "duplicate",
+     "raw": 0.0,
+     "weight": -60.0,
+     "value": -0.0
+    },
+    {
+     "name": "retry",
+     "raw": 2.0,
+     "weight": -12.0,
+     "value": -24.0
+    },
+    {
+     "name": "operator_steer",
+     "raw": 0.0,
+     "weight": 40.0,
+     "value": 0.0
+    }
+   ],
+   "considered": 2,
+   "skipped": [],
+   "leases": []
+  },
+  {
+   "intent_id": "intent-8-1-1",
+   "worker": "worker-1#2",
+   "score": -12.0,
+   "decided_at": "2026-12-03 16:21:13",
+   "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=1x-3=-3; retry=4x-12=-48",
+   "components": [
+    {
+     "name": "planner_priority",
+     "raw": 0.0,
+     "weight": 1.0,
+     "value": 0.0
+    },
+    {
+     "name": "objective_relevance",
+     "raw": 1.0,
+     "weight": 10.0,
+     "value": 10.0
+    },
+    {
+     "name": "coverage_gain",
+     "raw": 1.0,
+     "weight": 25.0,
+     "value": 25.0
+    },
+    {
+     "name": "expected_evidence",
+     "raw": 1.0,
+     "weight": 4.0,
+     "value": 4.0
+    },
+    {
+     "name": "cost",
+     "raw": 1.0,
+     "weight": -3.0,
+     "value": -3.0
+    },
+    {
+     "name": "impact",
+     "raw": 0.0,
+     "weight": -15.0,
+     "value": -0.0
+    },
+    {
+     "name": "duplicate",
+     "raw": 0.0,
+     "weight": -60.0,
+     "value": -0.0
+    },
+    {
+     "name": "retry",
+     "raw": 4.0,
+     "weight": -12.0,
+     "value": -48.0
+    },
+    {
+     "name": "operator_steer",
+     "raw": 0.0,
+     "weight": 40.0,
+     "value": 0.0
+    }
+   ],
+   "considered": 1,
+   "skipped": [],
+   "leases": []
+  },
+  {
+   "intent_id": "intent-9-1-1",
+   "worker": "worker-1#1",
+   "score": -24.0,
+   "decided_at": "2026-12-03 16:21:20",
+   "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=1x-3=-3; duplicate=1x-60=-60",
+   "components": [
+    {
+     "name": "planner_priority",
+     "raw": 0.0,
+     "weight": 1.0,
+     "value": 0.0
+    },
+    {
+     "name": "objective_relevance",
+     "raw": 1.0,
+     "weight": 10.0,
+     "value": 10.0
+    },
+    {
+     "name": "coverage_gain",
+     "raw": 1.0,
+     "weight": 25.0,
+     "value": 25.0
+    },
+    {
+     "name": "expected_evidence",
+     "raw": 1.0,
+     "weight": 4.0,
+     "value": 4.0
+    },
+    {
+     "name": "cost",
+     "raw": 1.0,
+     "weight": -3.0,
+     "value": -3.0
+    },
+    {
+     "name": "impact",
+     "raw": 0.0,
+     "weight": -15.0,
+     "value": -0.0
+    },
+    {
+     "name": "duplicate",
+     "raw": 1.0,
+     "weight": -60.0,
+     "value": -60.0
+    },
+    {
+     "name": "retry",
+     "raw": 0.0,
+     "weight": -12.0,
+     "value": -0.0
+    },
+    {
+     "name": "operator_steer",
+     "raw": 0.0,
+     "weight": 40.0,
+     "value": 0.0
+    }
+   ],
+   "considered": 1,
+   "skipped": [
+    {
+     "node_id": 29,
+     "reason": "dependency_not_completed"
+    }
+   ],
+   "leases": []
+  }
+ ],
+ "resources": {
+  "leases": [],
+  "waiting": []
+ },
+ "verification": {
+  "judgements": [
+   {
+    "intent_id": "intent-1-1-1",
+    "intent_ref": "intent-1-1-1",
+    "objective_id": "obj-1-1",
+    "verdict": "verified",
+    "reason": "conditions_met",
+    "evidence_refs": [
+     "465ebfd83872291738254f93cf8ff463858c53c80c6edaa0ec07554a064fe445"
+    ],
+    "missing_evidence": [],
+    "verification_limits": [
+     "verification read stored observations only; it did not contact the target"
+    ],
+    "request_more": [],
+    "semantic": null
+   },
+   {
+    "intent_id": "intent-1-1-3",
+    "intent_ref": "intent-1-1-3",
+    "objective_id": "obj-1-1",
+    "verdict": "verified",
+    "reason": "conditions_met",
+    "evidence_refs": [
+     "9275fa16713b5c01e0a89b2e9cf305a0a40b40aa7979e7a4518c0df8fcdf997b"
+    ],
+    "missing_evidence": [],
+    "verification_limits": [
+     "verification read stored observations only; it did not contact the target",
+     "free-text conditions were judged by a model from stored observations"
+    ],
+    "request_more": [],
+    "semantic": {
+     "verdict": "satisfied",
+     "reason": "Observation shows a 404 GET to the target with a stored body containing Tomcat error/diagnostic details (status, message, description, server version), satisfying the condition to observe status and body for error details.",
+     "missing": []
+    }
+   },
+   {
+    "intent_id": "intent-1-1-2",
+    "intent_ref": "intent-1-1-2",
+    "objective_id": "obj-1-1",
+    "verdict": "refused",
+    "reason": "semantic_conditions_not_met",
+    "evidence_refs": [
+     "465ebfd83872291738254f93cf8ff463858c53c80c6edaa0ec07554a064fe445"
+    ],
+    "missing_evidence": [
+     "baseline response for comparison",
+     "evidence comparing test response to baseline (reflection or behavioral difference)"
+    ],
+    "verification_limits": [
+     "verification read stored observations only; it did not contact the target"
+    ],
+    "request_more": [
+     {
+      "kind": "replan",
+      "reason": "free-text conditions not established: The single observation shows one 200 GET response with a normal HTML page, but no baseline response is stored and no comparison to a baseline is presented. Reflection/behavioral change cannot be established from one observation alone.",
+      "url": null,
+      "method": "GET"
+     }
+    ],
+    "semantic": {
+     "verdict": "unsatisfied",
+     "reason": "The single observation shows one 200 GET response with a normal HTML page, but no baseline response is stored and no comparison to a baseline is presented. Reflection/behavioral change cannot be established from one observation alone.",
+     "missing": [
+      "baseline response for comparison",
+      "evidence comparing test response to baseline (reflection or behavioral difference)"
+     ]
+    }
+   },
+   {
+    "intent_id": "intent-1-4-1",
+    "intent_ref": "intent-1-4-1",
+    "objective_id": "obj-1-1",
+    "verdict": "uncertain",
+    "reason": "verification_uncertain",
+    "evidence_refs": [
+     "465ebfd83872291738254f93cf8ff463858c53c80c6edaa0ec07554a064fe445"
+    ],
+    "missing_evidence": [
+     "baseline response for the query-param target",
+     "response for the query-param-injected request",
+     "comparison of parameter value reflection or behavioral difference"
+    ],
+    "verification_limits": [
+     "verification read stored observations only; it did not contact the target"
+    ],
+    "request_more": [
+     {
+      "kind": "replan",
+      "reason": "free-text conditions not established: Only a single artifact excerpt (a benchmark HTML form page) was stored; no baseline request or query-param request response is present, so reflection or behavioral change cannot be compared.",
+      "url": null,
+      "method": "GET"
+     }
+    ],
+    "semantic": {
+     "verdict": "uncertain",
+     "reason": "Only a single artifact excerpt (a benchmark HTML form page) was stored; no baseline request or query-param request response is present, so reflection or behavioral change cannot be compared.",
+     "missing": [
+      "baseline response for the query-param target",
+      "response for the query-param-injected request",
+      "comparison of parameter value reflection or behavioral difference"
+     ]
+    }
+   },
+   {
+    "intent_id": "intent-1-1-4",
+    "intent_ref": "intent-1-1-4",
+    "objective_id": "obj-1-1",
+    "verdict": "refused",
+    "reason": "semantic_conditions_not_met",
+    "evidence_refs": [
+     "465ebfd83872291738254f93cf8ff463858c53c80c6edaa0ec07554a064fe445"
+    ],
+    "missing_evidence": [
+     "baseline fact id 4 content for comparison"
+    ],
+    "verification_limits": [
+     "verification read stored observations only; it did not contact the target"
+    ],
+    "request_more": [
+     {
+      "kind": "replan",
+      "reason": "free-text conditions not established: judge_inconsistent: answered satisfied while naming what is not established; GET returned 200 with body present and all headers captured, including Set-Cookie with attributes (max-age, expires, domain, path, secure, samesite=Strict). Status, body and headers are recorded, though the baseline fact id",
+      "url": null,
+      "method": "GET"
+     }
+    ],
+    "semantic": {
+     "verdict": "unsatisfied",
+     "reason": "judge_inconsistent: answered satisfied while naming what is not established; GET returned 200 with body present and all headers captured, including Set-Cookie with attributes (max-age, expires, domain, path, secure, samesite=Strict). Status, body and headers are recorded, though the baseline fact id",
+     "missing": [
+      "baseline fact id 4 content for comparison"
+     ]
+    }
+   },
+   {
+    "intent_id": "intent-2-1-2",
+    "intent_ref": "intent-2-1-2",
+    "objective_id": "obj-1-1",
+    "verdict": "refused",
+    "reason": "semantic_conditions_not_met",
+    "evidence_refs": [
+     "465ebfd83872291738254f93cf8ff463858c53c80c6edaa0ec07554a064fe445"
+    ],
+    "missing_evidence": [
+     "explicit comparison observation against fact id 12 for probe67890 reflection and HttpOnly presence"
+    ],
+    "verification_limits": [
+     "verification read stored observations only; it did not contact the target"
+    ],
+    "request_more": [
+     {
+      "kind": "replan",
+      "reason": "free-text conditions not established: judge_inconsistent: answered satisfied while naming what is not established; Observation records status 200, a present HTML body, and the Set-Cookie attributes (max-age, expires, domain, path, secure, samesite=Strict); the cookie value is withheld per header policy but attributes are visible. No sep",
+      "url": null,
+      "method": "GET"
+     }
+    ],
+    "semantic": {
+     "verdict": "unsatisfied",
+     "reason": "judge_inconsistent: answered satisfied while naming what is not established; Observation records status 200, a present HTML body, and the Set-Cookie attributes (max-age, expires, domain, path, secure, samesite=Strict); the cookie value is withheld per header policy but attributes are visible. No sep",
+     "missing": [
+      "explicit comparison observation against fact id 12 for probe67890 reflection and HttpOnly presence"
+     ]
+    }
+   },
+   {
+    "intent_id": "intent-5-1-1",
+    "intent_ref": "intent-5-1-1",
+    "objective_id": "obj-1-1",
+    "verdict": "uncertain",
+    "reason": "verification_uncertain",
+    "evidence_refs": [
+     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "missing_evidence": [
+     "explicit statement or header listing confirming set-cookie presence/absence",
+     "an observation of the page body or input-handling endpoint to cover input handling behavior"
+    ],
+    "verification_limits": [
+     "verification read stored observations only; it did not contact the target"
+    ],
+    "request_more": [
+     {
+      "kind": "replan",
+      "reason": "free-text conditions not established: A single HEAD request returned 200 with headers captured and no set-cookie header listed, but the condition asks to record status and all headers and note presence/absence of set-cookie; headers are present, yet this is a HEAD response with no body and only one observation, and set-cookie absence is",
+      "url": null,
+      "method": "GET"
+     }
+    ],
+    "semantic": {
+     "verdict": "uncertain",
+     "reason": "A single HEAD request returned 200 with headers captured and no set-cookie header listed, but the condition asks to record status and all headers and note presence/absence of set-cookie; headers are present, yet this is a HEAD response with no body and only one observation, and set-cookie absence is",
+     "missing": [
+      "explicit statement or header listing confirming set-cookie presence/absence",
+      "an observation of the page body or input-handling endpoint to cover input handling behavior"
+     ]
+    }
+   },
+   {
+    "intent_id": "intent-6-1-1",
+    "intent_ref": "intent-6-1-1",
+    "objective_id": "obj-1-1",
+    "verdict": "uncertain",
+    "reason": "verification_uncertain",
+    "evidence_refs": [
+     "465ebfd83872291738254f93cf8ff463858c53c80c6edaa0ec07554a064fe445"
+    ],
+    "missing_evidence": [
+     "full stored body of the cookie-issuing endpoint response (fact 12)",
+     "static page baseline body for comparison"
+    ],
+    "verification_limits": [
+     "verification read stored observations only; it did not contact the target"
+    ],
+    "request_more": [
+     {
+      "kind": "replan",
+      "reason": "free-text conditions not established: Only a truncated excerpt of the stored body is shown; the full cookie-issuing endpoint response body was not read, so absence of reflected query/cookie values and comparison to the static page baseline cannot be confirmed.",
+      "url": null,
+      "method": "GET"
+     }
+    ],
+    "semantic": {
+     "verdict": "uncertain",
+     "reason": "Only a truncated excerpt of the stored body is shown; the full cookie-issuing endpoint response body was not read, so absence of reflected query/cookie values and comparison to the static page baseline cannot be confirmed.",
+     "missing": [
+      "full stored body of the cookie-issuing endpoint response (fact 12)",
+      "static page baseline body for comparison"
+     ]
+    }
+   },
+   {
+    "intent_id": "intent-1-11-1",
+    "intent_ref": "intent-1-11-1",
+    "objective_id": "obj-1-1",
+    "verdict": "verified",
+    "reason": "conditions_met",
+    "evidence_refs": [
+     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "missing_evidence": [],
+    "verification_limits": [
+     "verification read stored observations only; it did not contact the target",
+     "free-text conditions were judged by a model from stored observations"
+    ],
+    "request_more": [],
+    "semantic": {
+     "verdict": "satisfied",
+     "reason": "HEAD returned 200 with full headers captured. set-cookie is present and its attributes (max-age, expires, domain, path, secure, samesite=Strict) are recorded; value redacted per header policy.",
+     "missing": []
+    }
+   }
+  ],
+  "feedback": [
+   {
+    "intent_id": "intent-1-1-2",
+    "verdict": "refused",
+    "reason": "semantic_conditions_not_met",
+    "missing_evidence": [
+     "baseline response for comparison",
+     "evidence comparing test response to baseline (reflection or behavioral difference)"
+    ],
+    "verification_limits": [
+     "verification read stored observations only; it did not contact the target"
+    ],
+    "requested": [
+     {
+      "kind": "replan",
+      "reason": "free-text conditions not established: The single observation shows one 200 GET response with a normal HTML page, but no baseline response is stored and no comparison to a baseline is presented. Reflection/behavioral change cannot be established from one observation alone.",
+      "url": null,
+      "method": "GET"
+     }
+    ]
+   },
+   {
+    "intent_id": "intent-1-4-1",
+    "verdict": "uncertain",
+    "reason": "verification_uncertain",
+    "missing_evidence": [
+     "baseline response for the query-param target",
+     "response for the query-param-injected request",
+     "comparison of parameter value reflection or behavioral difference"
+    ],
+    "verification_limits": [
+     "verification read stored observations only; it did not contact the target"
+    ],
+    "requested": [
+     {
+      "kind": "replan",
+      "reason": "free-text conditions not established: Only a single artifact excerpt (a benchmark HTML form page) was stored; no baseline request or query-param request response is present, so reflection or behavioral change cannot be compared.",
+      "url": null,
+      "method": "GET"
+     }
+    ]
+   },
+   {
+    "intent_id": "intent-1-1-4",
+    "verdict": "refused",
+    "reason": "semantic_conditions_not_met",
+    "missing_evidence": [
+     "baseline fact id 4 content for comparison"
+    ],
+    "verification_limits": [
+     "verification read stored observations only; it did not contact the target"
+    ],
+    "requested": [
+     {
+      "kind": "replan",
+      "reason": "free-text conditions not established: judge_inconsistent: answered satisfied while naming what is not established; GET returned 200 with body present and all headers captured, including Set-Cookie with attributes (max-age, expires, domain, path, secure, samesite=Strict). Status, body and headers are recorded, though the baseline fact id",
+      "url": null,
+      "method": "GET"
+     }
+    ]
+   },
+   {
+    "intent_id": "intent-2-1-2",
+    "verdict": "refused",
+    "reason": "semantic_conditions_not_met",
+    "missing_evidence": [
+     "explicit comparison observation against fact id 12 for probe67890 reflection and HttpOnly presence"
+    ],
+    "verification_limits": [
+     "verification read stored observations only; it did not contact the target"
+    ],
+    "requested": [
+     {
+      "kind": "replan",
+      "reason": "free-text conditions not established: judge_inconsistent: answered satisfied while naming what is not established; Observation records status 200, a present HTML body, and the Set-Cookie attributes (max-age, expires, domain, path, secure, samesite=Strict); the cookie value is withheld per header policy but attributes are visible. No sep",
+      "url": null,
+      "method": "GET"
+     }
+    ]
+   },
+   {
+    "intent_id": "intent-5-1-1",
+    "verdict": "uncertain",
+    "reason": "verification_uncertain",
+    "missing_evidence": [
+     "explicit statement or header listing confirming set-cookie presence/absence",
+     "an observation of the page body or input-handling endpoint to cover input handling behavior"
+    ],
+    "verification_limits": [
+     "verification read stored observations only; it did not contact the target"
+    ],
+    "requested": [
+     {
+      "kind": "replan",
+      "reason": "free-text conditions not established: A single HEAD request returned 200 with headers captured and no set-cookie header listed, but the condition asks to record status and all headers and note presence/absence of set-cookie; headers are present, yet this is a HEAD response with no body and only one observation, and set-cookie absence is",
+      "url": null,
+      "method": "GET"
+     }
+    ]
+   },
+   {
+    "intent_id": "intent-6-1-1",
+    "verdict": "uncertain",
+    "reason": "verification_uncertain",
+    "missing_evidence": [
+     "full stored body of the cookie-issuing endpoint response (fact 12)",
+     "static page baseline body for comparison"
+    ],
+    "verification_limits": [
+     "verification read stored observations only; it did not contact the target"
+    ],
+    "requested": [
+     {
+      "kind": "replan",
+      "reason": "free-text conditions not established: Only a truncated excerpt of the stored body is shown; the full cookie-issuing endpoint response body was not read, so absence of reflected query/cookie values and comparison to the static page baseline cannot be confirmed.",
+      "url": null,
+      "method": "GET"
+     }
+    ]
+   }
+  ],
+  "followups": [
+   {
+    "intent_id": "intent-1-1-2",
+    "requested": [
+     {
+      "kind": "replan",
+      "reason": "free-text conditions not established: The single observation shows one 200 GET response with a normal HTML page, but no baseline response is stored and no comparison to a baseline is presented. Reflection/behavioral change cannot be established from one observation alone.",
+      "url": null,
+      "method": "GET"
+     }
+    ],
+    "admitted": [],
+    "rejected": null
+   },
+   {
+    "intent_id": "intent-1-4-1",
+    "requested": [
+     {
+      "kind": "replan",
+      "reason": "free-text conditions not established: Only a single artifact excerpt (a benchmark HTML form page) was stored; no baseline request or query-param request response is present, so reflection or behavioral change cannot be compared.",
+      "url": null,
+      "method": "GET"
+     }
+    ],
+    "admitted": [],
+    "rejected": null
+   },
+   {
+    "intent_id": "intent-1-1-4",
+    "requested": [
+     {
+      "kind": "replan",
+      "reason": "free-text conditions not established: judge_inconsistent: answered satisfied while naming what is not established; GET returned 200 with body present and all headers captured, including Set-Cookie with attributes (max-age, expires, domain, path, secure, samesite=Strict). Status, body and headers are recorded, though the baseline fact id",
+      "url": null,
+      "method": "GET"
+     }
+    ],
+    "admitted": [],
+    "rejected": null
+   },
+   {
+    "intent_id": "intent-2-1-2",
+    "requested": [
+     {
+      "kind": "replan",
+      "reason": "free-text conditions not established: judge_inconsistent: answered satisfied while naming what is not established; Observation records status 200, a present HTML body, and the Set-Cookie attributes (max-age, expires, domain, path, secure, samesite=Strict); the cookie value is withheld per header policy but attributes are visible. No sep",
+      "url": null,
+      "method": "GET"
+     }
+    ],
+    "admitted": [],
+    "rejected": null
+   },
+   {
+    "intent_id": "intent-5-1-1",
+    "requested": [
+     {
+      "kind": "replan",
+      "reason": "free-text conditions not established: A single HEAD request returned 200 with headers captured and no set-cookie header listed, but the condition asks to record status and all headers and note presence/absence of set-cookie; headers are present, yet this is a HEAD response with no body and only one observation, and set-cookie absence is",
+      "url": null,
+      "method": "GET"
+     }
+    ],
+    "admitted": [],
+    "rejected": null
+   },
+   {
+    "intent_id": "intent-6-1-1",
+    "requested": [
+     {
+      "kind": "replan",
+      "reason": "free-text conditions not established: Only a truncated excerpt of the stored body is shown; the full cookie-issuing endpoint response body was not read, so absence of reflected query/cookie values and comparison to the static page baseline cannot be confirmed.",
+      "url": null,
+      "method": "GET"
+     }
+    ],
+    "admitted": [],
+    "rejected": null
+   }
+  ]
+ },
+ "progress": {
+  "stall_rounds": 4,
+  "events": [
+   {
+    "event": "replan_requested",
+    "worker_revision": 9,
+    "repeated_actions": [
+     "GET https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862",
+     "GET https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862.html?BenchmarkTest01862="
+    ],
+    "retried_same_conditions": []
+   }
+  ],
+  "ever_progressed": true
+ },
+ "model_usage": {
+  "by_agent": {
+   "planner": {
+    "prompt_tokens": 160780,
+    "completion_tokens": 12250,
+    "total_tokens": 173030,
+    "cache_read_tokens": 70912,
+    "cache_creation_tokens": null,
+    "calls": 18,
+    "failed_calls": 0,
+    "unmeasured_calls": 0,
+    "retries": 0,
+    "cost_usd": null,
+    "cost_complete": false,
+    "cost_basis": null,
+    "cost_notes": []
+   },
+   "verification": {
+    "prompt_tokens": 8018,
+    "completion_tokens": 1121,
+    "total_tokens": 9139,
+    "cache_read_tokens": 2048,
+    "cache_creation_tokens": null,
+    "calls": 8,
+    "failed_calls": 0,
+    "unmeasured_calls": 0,
+    "retries": 0,
+    "cost_usd": null,
+    "cost_complete": false,
+    "cost_basis": null,
+    "cost_notes": []
+   }
+  },
+  "by_role": {
+   "strategy": {
+    "prompt_tokens": 160780,
+    "completion_tokens": 12250,
+    "total_tokens": 173030,
+    "cache_read_tokens": 70912,
+    "cache_creation_tokens": null,
+    "calls": 18,
+    "failed_calls": 0,
+    "unmeasured_calls": 0,
+    "retries": 0,
+    "cost_usd": null,
+    "cost_complete": false,
+    "cost_basis": null,
+    "cost_notes": []
+   },
+   "verification": {
+    "prompt_tokens": 8018,
+    "completion_tokens": 1121,
+    "total_tokens": 9139,
+    "cache_read_tokens": 2048,
+    "cache_creation_tokens": null,
+    "calls": 8,
+    "failed_calls": 0,
+    "unmeasured_calls": 0,
+    "retries": 0,
+    "cost_usd": null,
+    "cost_complete": false,
+    "cost_basis": null,
+    "cost_notes": []
+   }
+  },
+  "total_tokens": 182169,
+  "cost_usd": null,
+  "cost_complete": false,
+  "budget_state": {
+   "configured": 200000,
+   "used": 182169,
+   "reserved": 0,
+   "estimated_used": 0,
+   "remaining": 17831,
+   "exhausted": false
+  },
+  "per_worker": null,
+  "per_worker_note": "Workers call tools, not a model; token and cost are attributed per agent role."
+ },
+ "finding_verification": {
+  "mode": "shadow",
+  "metrics": {
+   "total": 1,
+   "verified": 0,
+   "refuted": 0,
+   "inconclusive": 1,
+   "inconclusive_rate": 1.0,
+   "precision": null,
+   "recall": null,
+   "llm_calls": 0,
+   "additional_target_requests": 0
+  },
+  "results": [
+   {
+    "verdict": "inconclusive",
+    "error": null
+   }
+  ]
+ },
+ "termination": {
+  "status": "waiting",
+  "reason": "no_executable_intent",
+  "outcome": "incomplete",
+  "error": null,
+  "error_code": null,
+  "goal_met": false,
+  "open_goals": [
+   "Identify evidence-backed security weaknesses on the page"
+  ]
+ },
+ "scheduler": {
+  "worker_count": 2,
+  "active_intents": [],
+  "dependency_blocked_intents": [
+   "intent-9-1-2",
+   "intent-10-1-1"
+  ]
+ }
+}

@@ -1,0 +1,128 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "36d49547be574cb7909717c1f7dc185a",
+  "agent_run_id": "9a7b4365e8b74b438fbee98262d9c84b",
+  "verified_at": "2026-12-03T16:16:17+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "36d49547be574cb7909717c1f7dc185a",
+    "event_count": 3,
+    "events_sha256": "d169715d7fa416c91858e3418d359bdd108b608832f71c95742ac89f79dd9eca",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/36d49547be574cb7909717c1f7dc185a/gateway-export/events.jsonl",
+    "declared_action_count": 3,
+    "observed_event_count": 3,
+    "matched_count": 3,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 0,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-9a268d628e604f83b9ec28d91435cb7f",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/pathtraver-02/BenchmarkTest02113.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/pathtraver-02/BenchmarkTest02113.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-ce0b3c1e43b04f7d893f15ebe7f87e13",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/pathtraver-02/BenchmarkTest02113?BenchmarkTest02113=test",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/pathtraver-02/BenchmarkTest02113?BenchmarkTest02113=test",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000002",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-fc09391be73b4978a6c43fc90bd0140d",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/pathtraver-02/BenchmarkTest02113",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/pathtraver-02/BenchmarkTest02113",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000003",
+        "match_status": "matched",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 1,
+    "verified": 1,
+    "refuted": 0,
+    "inconclusive": 0,
+    "error": 0,
+    "insufficient": 0,
+    "contradicted": 0
+  },
+  "results": [
+    {
+      "legacy_status": "confirmed",
+      "finding": {
+        "source_intent_id": 11,
+        "task_id": 1,
+        "name": "Path Traversal: user-supplied parameter concatenated into server filesystem path",
+        "severity": "high",
+        "summary": "Requesting BenchmarkTest02113?BenchmarkTest02113=test returned a response body echoing the evaluated server-side path: \"Problem getting InputStream: /owasp/BenchmarkJava/target/tomcat9x/testfiles/test\". This shows the user-controlled parameter value is concatenated directly into a server filesystem path (.../testfiles/ + value) and opened as a file, with no path sanitization. The value controls file-path resolution, the classic precondition for path traversal: a value containing ../ sequences would escape the intended testfiles directory to read arbitrary files readable by the application process. (Fact 14, the no-parameter request, independently returned \"Is a directory\", confirming the endpoint opens the constructed path as a file.) This is CWE-22.",
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/pathtraver-02/BenchmarkTest02113?BenchmarkTest02113=",
+        "cwe_id": "CWE-22",
+        "evidence_refs": [
+          "920edf2df5672b66e87d18ce181c413d9d17688ff016450b915e1c1101996e74"
+        ],
+        "fact_ids": [
+          13
+        ],
+        "claim": {
+          "claim_type": "http_body_contains",
+          "evidence_refs": [
+            "920edf2df5672b66e87d18ce181c413d9d17688ff016450b915e1c1101996e74"
+          ],
+          "parameters": {
+            "marker": "Problem getting InputStream"
+          }
+        }
+      },
+      "verdict": {
+        "finding_id": null,
+        "source_intent_id": 11,
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/pathtraver-02/BenchmarkTest02113?BenchmarkTest02113=",
+        "cwe_id": "CWE-22",
+        "verdict": "verified",
+        "evidence_integrity": "valid",
+        "evidence_provenance": "independent_confirmed",
+        "evidence_correlation": "matched",
+        "claim_validity": "supported",
+        "reachability": "observed",
+        "exploitability": "unknown",
+        "potential_impact": "unknown",
+        "observed_test_impact": "unknown",
+        "verification_level": "traffic_backed",
+        "impact": "unknown",
+        "roe_compliance": "unknown",
+        "rule_id": "http.body_contains.v1",
+        "rule_version": "1",
+        "evidence_refs": [
+          "920edf2df5672b66e87d18ce181c413d9d17688ff016450b915e1c1101996e74"
+        ],
+        "reasons": []
+      },
+      "error": null,
+      "basis": "verified"
+    }
+  ]
+}

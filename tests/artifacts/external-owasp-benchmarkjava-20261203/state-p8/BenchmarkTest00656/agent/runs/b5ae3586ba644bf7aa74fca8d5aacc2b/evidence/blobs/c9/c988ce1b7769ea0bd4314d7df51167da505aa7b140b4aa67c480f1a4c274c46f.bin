@@ -1,0 +1,10 @@
+      <div>
+            <label>Parameter: BenchmarkTest00656 <br>Value:
+            </label> <input type="text" id="BenchmarkTest00656" name="BenchmarkTest00656" value="SafeText">
+        </div>
+        <div>
+            <input type="submit" value="Post it">
+        </div>
+    </form>
+</body>
+</html>

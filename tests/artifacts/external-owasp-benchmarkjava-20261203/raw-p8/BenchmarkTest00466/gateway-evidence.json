@@ -1,0 +1,29 @@
+{
+ "run_id": "20c8bb0db7594e09a777f4c3800ffc99",
+ "integrity": "verified",
+ "manifest": {
+  "access": {
+   "read": true
+  },
+  "event_count": 2,
+  "files": [
+   {
+    "bytes": 1373,
+    "path": "events.jsonl",
+    "sha256": "ce4a1bce212fb5b1b3a2c299613426d444bb3f8193939c9823c62b3485f662bf"
+   }
+  ],
+  "independent": true,
+  "observer": "tempera-gateway",
+  "run_id": "20c8bb0db7594e09a777f4c3800ffc99",
+  "schema": "tempera.gateway-export.v1",
+  "sealed_at": "2026-12-03T16:38:55+00:00",
+  "session_state": "stopped",
+  "source": "gateway",
+  "source_events_sha256": "a5b6162c807fce60c560694ff9c00ed0e05fc459ffc7e44d1bc9ab8890e20908"
+ },
+ "available_files": [
+  "events.jsonl",
+  "manifest.json"
+ ]
+}

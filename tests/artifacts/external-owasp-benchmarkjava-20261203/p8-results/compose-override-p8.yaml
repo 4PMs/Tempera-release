@@ -1,0 +1,11 @@
+# p8: final commit e8996e6, image tempera-console:p8-e8996e6, fresh volumes (copied settings/keys from p5; runs/evidence start empty for new Runs)
+services:
+  console:
+    image: tempera-console:p8-e8996e6
+  gateway-controller:
+    image: tempera-console:p8-e8996e6
+volumes:
+  console-data: {name: tempera-owasp-p8-console-data}
+  provider-keys: {name: tempera-owasp-p8-provider-keys}
+  gateway-controller-state: {name: tempera-owasp-p8-gateway-state}
+  gateway-evidence: {name: tempera-owasp-p8-gateway-evidence}
