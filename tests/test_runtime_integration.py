@@ -59,7 +59,8 @@ def test_budgeted_provider_reserves_and_settles_actual_usage():
 
 
 def test_budget_reservation_is_atomic_across_concurrent_calls():
-    log = UsageLog(budget=30)
+    # The request is 14 characters, a 5 token input estimate: 5 + 10 requested output is 15, so a budget of 20 holds exactly one reservation.
+    log = UsageLog(budget=20)
 
     def reserve():
         reservation = log.reserve_request({"prompt": "x"}, requested_output_tokens=10)

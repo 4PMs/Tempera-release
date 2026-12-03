@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import functools
 import json
+import math
 import threading
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -286,8 +287,15 @@ class UsageLog:
         self._budget_estimated = 0
         self._budget_next_id = 1
         self._reservations: dict[int, int] = {}
+        self._reservation_weights: dict[int, int] = {}
+        # Characters of request per input token that a reservation assumes. It starts at 3.0 (a JSON or English prompt measured 3.5 against
+        # DeepSeek's own count) and only ever goes down: a call whose provider-reported input tokens show a denser request lowers it, so
+        # one denser request cannot be under-reserved twice.
+        self._chars_per_token = self.DEFAULT_CHARS_PER_TOKEN
         self._budget_exhausted = False
         self._lock = threading.Lock()
+
+    DEFAULT_CHARS_PER_TOKEN = 3.0
 
     @staticmethod
     def _request_size(request: Any) -> int:
@@ -297,6 +305,20 @@ class UsageLog:
             encoded = str(request)
         return max(1, len(encoded))
 
+    @staticmethod
+    def _request_weight(request: Any) -> int:
+        """The request's size with each non-ASCII character counted three times, so that at the default ratio it is one token.
+
+        Counting one token for every character reserved about 3.5 times what an English or JSON prompt costs, and a Run could be refused
+        a model call with most of its budget unspent. Characters outside ASCII (Korean, for one) are not cheaper than one token each,
+        so each keeps one token, as before; only the ASCII characters (about a third of a token each) are estimated lower."""
+        try:
+            encoded = json.dumps(request, ensure_ascii=False, default=str, separators=(",", ":"))
+        except (TypeError, ValueError):
+            encoded = str(request)
+        non_ascii = len(encoded) - len(encoded.encode("ascii", "ignore"))
+        return max(1, len(encoded) + 2 * non_ascii)
+
     def reserve_request(self, request: Any, *, requested_output_tokens: Any = None,
                         default_output_tokens: int = 1024) -> TokenReservation:
         """Atomically reserve an estimated input plus bounded output allowance."""
@@ -305,8 +327,9 @@ class UsageLog:
             requested = default_output_tokens
         if self.budget is None:
             return TokenReservation(0, 0, None)
-        input_estimate = self._request_size(request)
+        weight = self._request_weight(request)
         with self._lock:
+            input_estimate = max(1, math.ceil(weight / self._chars_per_token))
             remaining = self.budget - self._budget_used - self._budget_reserved
             max_output = min(requested, remaining - input_estimate)
             if max_output < 1:
@@ -316,6 +339,7 @@ class UsageLog:
             reservation_id = self._budget_next_id
             self._budget_next_id += 1
             self._reservations[reservation_id] = estimate
+            self._reservation_weights[reservation_id] = weight
             self._budget_reserved += estimate
             return TokenReservation(reservation_id, estimate, max_output)
 
@@ -328,6 +352,11 @@ class UsageLog:
             actual = normalized["prompt_tokens"] + normalized["completion_tokens"]
         with self._lock:
             estimate = self._reservations.pop(reservation.reservation_id, reservation.estimate)
+            weight = self._reservation_weights.pop(reservation.reservation_id, None)
+            prompt_tokens = normalized.get("prompt_tokens")
+            if weight and type(prompt_tokens) is int and prompt_tokens > 0:
+                # the provider's own input count replaces the guess for what comes next, and never raises the ratio
+                self._chars_per_token = max(1.0, min(self._chars_per_token, weight / prompt_tokens))
             self._budget_reserved = max(0, self._budget_reserved - estimate)
             charge = actual if type(actual) is int and actual >= 0 else estimate
             self._budget_used += charge
