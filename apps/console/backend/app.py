@@ -3061,7 +3061,9 @@ def overview(since: datetime | None = None, until: datetime | None = None, days:
 
 app.include_router(cases.create_router(store, alerts_by_ids))
 app.include_router(notifications.create_router(store))
-app.include_router(remediations.create_router(store, directory, run_bundle))
+app.include_router(remediations.create_router(store, directory, run_bundle, lambda run_id: {
+    item.get("id") for item in run_findings(run_id).get("items", []) if item.get("id")
+}))
 app.include_router(roe.create_router(store))
 app.include_router(defense_replays.router)
 
