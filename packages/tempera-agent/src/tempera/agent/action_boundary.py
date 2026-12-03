@@ -21,6 +21,7 @@ from tempera.db.assets import AssetStore
 from tempera.decision.models import DecisionOutcome, DecisionRecord, DecisionStage
 from tempera.restraint.restraint_engine import RestraintEngine
 from tempera.restraint.impact_policy import ImpactPolicy, assess_action
+from tempera.roe_rs.header_policy import filter_response_headers
 from tempera.roe_rs.response_filter import (
     FILTER_INTERNAL_ERROR,
     ResponseFilterError,
@@ -93,6 +94,9 @@ class RawResponse:
     body: bytes
     truncated: bool = False
     encoding: str | None = None
+    # Every (name, value) pair as received, duplicates kept. None means the transport did not capture headers, which is
+    # recorded as such and never read as "the response had no headers". Released only through roe_rs.header_policy.
+    headers: tuple[tuple[str, str], ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -111,6 +115,25 @@ class ActionOutcome:
     # and must stay distinguishable from a genuine ScopeGuard/RoE/impact-policy refusal.
     policy_ref: str | None = None
     policy_reason: str | None = None
+    # The response metadata ActionBoundary released with a filtered body: method, status, body_state and the
+    # header-policy view of the headers. Never raw header values.
+    response_meta: dict | None = None
+
+
+def _raw_headers(response) -> tuple[tuple[str, str], ...]:
+    raw = getattr(getattr(response, 'raw', None), 'headers', None)
+    items = raw.items() if raw is not None and hasattr(raw, 'items') else response.headers.items()
+    return tuple((str(name), str(value)) for name, value in items)
+
+
+def _body_state(method: str, raw_body: bytes, filtered: bytes) -> str:
+    """What the stored body means: a HEAD has none by design, an empty body is a real empty response, and a body the
+    filter reduced to nothing is not the same as one the target never sent."""
+    if method == 'HEAD':
+        return 'not_requested'
+    if not raw_body:
+        return 'empty'
+    return 'present' if filtered else 'removed_by_filter'
 
 
 class _DecisionState:
@@ -183,11 +206,12 @@ class RequestsHttpTransport:
                     body.extend(chunk)
                     if len(body) > self.body_limit:
                         return RawResponse(response.status_code, response.headers.get('Content-Type'),
-                                           b'', truncated=True, encoding=response.encoding)
+                                           b'', truncated=True, encoding=response.encoding,
+                                           headers=_raw_headers(response))
                 if action.cancel_check is not None and action.cancel_check():
                     raise TimeoutError('request cancelled after response')
                 return RawResponse(response.status_code, response.headers.get('Content-Type'),
-                                   bytes(body), encoding=response.encoding)
+                                   bytes(body), encoding=response.encoding, headers=_raw_headers(response))
         finally:
             if self.session is None:
                 session.close()
@@ -353,6 +377,14 @@ class ActionBoundary:
             filtered = self.response_filter.filter(
                 response_body, raw.content_type, truncated=raw.truncated, encoding=raw.encoding,
             )
+            # Headers are released only through their own deny-by-default policy; a failure there withholds the whole
+            # response exactly like a body filter failure.
+            response_meta = {
+                'method': action.method, 'status_code': raw.status_code,
+                'body_state': _body_state(action.method, response_body, filtered),
+                'body_bytes': len(filtered),
+                **filter_response_headers(raw.headers),
+            }
         except ResponseFilterError as exc:
             if cancelled():
                 return cancelled_outcome()
@@ -395,4 +427,5 @@ class ActionBoundary:
                              status_code=raw.status_code, body=filtered,
                              filter_error=filter_error, action_id=action.action_id,
                              impact_categories=impact.categories if impact else (),
-                             impact_reason=impact.reason if impact else None)
+                             impact_reason=impact.reason if impact else None,
+                             response_meta=response_meta)

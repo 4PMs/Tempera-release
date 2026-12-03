@@ -226,12 +226,14 @@ def _assessment_reason(goal, objective, claim, policy_blocked, failures=None):
     if goal['state'] == 'abandoned':
         return 'abandoned'
     gaps = (objective or {}).get('gaps') or []
+    if gaps:
+        # The current gaps, not the ones a claim was refused for earlier (coverage may have advanced since).
+        last = f"; last claim: {claim.get('verdict')}:{claim.get('reason')}" if claim else ''
+        return 'coverage_gaps: ' + ', '.join(gaps[:8]) + last
     if claim:
         missing = claim.get('missing') or []
         return f"claim_{claim.get('verdict')}:{claim.get('reason')}" + (f" (missing: {', '.join(map(str, missing[:4]))})"
                                                                         if missing else '')
-    if gaps:
-        return 'coverage_gaps: ' + ', '.join(gaps[:8])
     if goal.get('assessment_state') == 'policy_limited':
         return f'policy_blocked_actions: {policy_blocked}'
     if failures:

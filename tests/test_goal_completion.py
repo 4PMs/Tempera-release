@@ -248,6 +248,35 @@ class ConcludedStateUnit(unittest.TestCase):
         self.assertEqual(store.show(task)["goals"][0]["assessment_state"], "in_progress")   # not concluded: still running
 
 
+class JudgeInputs(unittest.TestCase):
+    """Seen with DeepSeek in a Console Run: fenced JSON was read as 'unavailable', and judges refused content conditions
+    because they were never shown the stored (filtered) response."""
+
+    def test_a_fenced_json_reply_is_read_and_prose_is_not(self):
+        from tempera.agents.verification.agent import _json_object
+        self.assertEqual(_json_object('```json\n{"verdict": "satisfied"}\n```')["verdict"], "satisfied")
+        self.assertEqual(_json_object('Here: {"verdict": "uncertain"} done')["verdict"], "uncertain")
+        with self.assertRaises(ValueError):
+            _json_object("satisfied")
+
+    def test_the_intent_judge_is_shown_the_filtered_excerpt(self):
+        from tempera.agents.verification.agent import VerificationAgent
+        seen = {}
+
+        class Provider:
+            def generate(self, system_prompt, user_prompt, max_tokens=None):
+                seen["prompt"] = json.loads(user_prompt)
+                return type("R", (), {"content": '```json\n{"verdict": "satisfied", "reason": "robots body read"}\n```'})()
+        agent = VerificationAgent(provider=Provider(), semantic_conditions=True, excerpt=lambda d: "User-agent: *")
+        intent = {"id": 7, "intent_id": "robots", "completion_conditions": ["robots.txt body recorded"],
+                  "text": json.dumps({"kind": "http_get", "url": "http://t/robots.txt", "purpose": "p"})}
+        obs = [{"observation_id": "o1", "intent_id": 7, "tool": "scoped_http_get", "target": "http://t/robots.txt",
+                "status_code": 200, "outcome": "success", "observation_status": "observed", "evidence_sha256": "a" * 64}]
+        report = agent.verify_intent(intent, obs, worker_done=True, worker_produced_output=True, stored_action=True)
+        self.assertEqual(seen["prompt"]["observations"][0]["excerpt"], "User-agent: *")
+        self.assertEqual(report.verdict, "verified")
+
+
 class ConsoleGoalText(unittest.TestCase):
     def test_the_goal_the_judge_reads_is_the_operators_instruction_not_the_planner_guidance(self):
         from tests.test_console_coverage_config import console_config

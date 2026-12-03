@@ -497,6 +497,8 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
     verification_agent = VerificationAgent(
         provider=metered("verification") if metered else None,
         semantic_conditions=verification_config.get("intent_semantic") is True,
+        # The stored, ROE-RS-filtered response text, as Strategy is shown it; never the raw response, never the target.
+        excerpt=lambda digest: evidence.read(digest)[:1024].decode("utf-8", errors="replace"),
     )
     if verification_mode == "shadow":
         gateway_events_file = config.get("verification", {}).get("gateway_events_file")
@@ -571,6 +573,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                 boundary_status=getattr(tool_result, "status", None),
                 policy_ref=getattr(tool_result, "policy_ref", None),
                 policy_reason=getattr(tool_result, "policy_reason", None),
+                response_meta_sha256=getattr(tool_result, "response_meta_sha256", None),
                 run_id=run_dir.name,
                 objective_id=intent.get("objective_id"),
                 intent_ref=intent_ref,

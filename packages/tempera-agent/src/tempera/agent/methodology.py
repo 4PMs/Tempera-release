@@ -224,11 +224,13 @@ class WorkerObservation:
     boundary_status: str | None = None
     policy_ref: str | None = None
     policy_reason: str | None = None
+    # The evidence object with the response metadata (method, status, body_state, policy-filtered headers).
+    response_meta_sha256: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         record = self._base_dict()
         for key in ("run_id", "objective_id", "intent_ref", "worker_id", "attempt_id",
-                    "boundary_status", "policy_ref", "policy_reason"):
+                    "boundary_status", "policy_ref", "policy_reason", "response_meta_sha256"):
             if getattr(self, key) is not None:
                 record[key] = getattr(self, key)
         if self.safe_proof is not None:
@@ -260,8 +262,10 @@ class WorkerObservation:
         if artifact_name is not None:
             return (f"Observed artifact {artifact_name} page offset={offset} "
                     f"sha256={self.evidence_sha256}")
-        return (f"Observed {method or 'GET'} {url or '<endpoint>'} returned HTTP "
+        text = (f"Observed {method or 'GET'} {url or '<endpoint>'} returned HTTP "
                 f"{self.status_code}; filtered evidence sha256={self.evidence_sha256}")
+        # Not labelled sha256=: finding and claim parsers treat every sha256= in a fact as a captured response body.
+        return text + (f"; response metadata digest={self.response_meta_sha256}" if self.response_meta_sha256 else "")
 
 
 def classify_tool_outcome(status: str, *, status_code: int | None = None) -> tuple[str, str]:

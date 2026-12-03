@@ -75,10 +75,35 @@ Run 세션이 끝나면(운영자 일시정지 제외) 열린 목표는 `inconcl
 - 모델과 의미 판정자는 스크립트다(`metrics_judge`: 인용 관측 발췌에 메트릭 본문이 있을 때만 satisfied). 판정 경로의
   배선을 검증하며, 실제 모델의 계획·판정 품질은 검증하지 않는다.
 
-## 6. 남은 한계
+## 6. 실제 모델 제품 경로 검증 (2026-12-03)
 
-- 실제 모델 E2E 미실시: 이 환경에 Docker와 승인된 모델 API 키가 없다.
-- 의미 판정의 정확도는 실제 모델에 달려 있다. 판정자는 필터된 발췌(최대 2KB, 관측 8개)만 본다.
+Console Docker 이미지(현재 작업 트리 빌드) → Console API(`/api/runs/batch`) → Agent → Gateway Controller. 모델은 DeepSeek
+`deepseek-flash`(운영자가 Console LLM 페이지에서 등록). 대상은 공식 `nginx:1.27-alpine` 기본 설정을 Compose 내부 네트워크에만
+띄운 일반 웹 서비스다(벤치마크 정답·Grader 없음). 요청은 GET/HEAD만, RoE·ActionBoundary·Gateway 설정은 기본값.
+
+- 첫 Run: ROE-RS Full 모드가 로컬 Ollama(`qwen3:4b`)를 찾지 못해 응답을 전부 폐기(fail-closed)했다. 운영자 결정으로 이후 Run은
+  정식 제품 모드인 ROE-RS **Fast**(규칙 마스킹, 모델 없음)를 사용했다. fail-closed 동작은 그대로다.
+- 실제 모델 Run에서 발견해 수정한 결함: 판정자가 필터된 응답 발췌를 받지 못함, 펜스로 감싼 JSON을 읽지 못함, 판정 응답이
+  토큰 한도(300/400)에서 잘림, 규칙으로 이미 확인된 evidence kind를 의미 판정에 보내 오판, `worker-results.json`에
+  `goal_states`/`goal_claims`가 빠져 Console 뷰에 표시되지 않음, 정책 차단 1건으로 `policy_limited`가 된 과잉 판정.
+
+| Run | 목표 | 결과 |
+|---|---|---|
+| 자유 형식 | 보안 헤더·서버 버전 노출·기본 페이지 평가 | intent 14/14 검증. 모델의 완료 주장 2건 모두 판정자가 `uncertain`(헤더 미수집) → `inconclusive`, 부족 근거 기록 |
+| 합의 coverage (`exposure-review`) | 노출 검토 4항목 | 판정 수정 전 covered 0/4, intent 검증 2건 → 수정 후 covered 3/4, intent 검증 40건. 목표 `partially_met`, 미점검 `robots-and-sitemap`. 주장 1건은 coverage 공백으로 규칙 거절(모델 호출 0) |
+
+두 Run 모두 `goal_met=false`이며 이는 실제로 합의된 점검이 끝나지 않았거나 확인할 수 없는 상태를 정확히 반영한다.
+
+## 7. 남은 한계
+
+- **응답 헤더 미수집**: `RequestsHttpTransport`/`RawResponse`는 `Content-Type` 외 헤더를 버린다. 보안 헤더 점검은 모델 능력과
+  무관하게 확립될 수 없다. 해결하려면 ActionBoundary 안에서 허용 헤더 목록과 `Set-Cookie` 등 민감 헤더 마스킹이 필요하며,
+  안전 경계 변경이라 이번 단계에서 하지 않았다(Planner·판정자에게는 헤더가 없다는 사실을 알린다).
+- ROE-RS Full 모드는 로컬 Ollama가 필요하다. 이 환경의 실제 모델 검증은 Fast 모드로 수행했다.
+- 의미 판정의 정확도는 실제 모델에 달려 있다. 판정자는 필터된 발췌(intent 1KB, goal 2KB, 관측 8개)만 본다.
+- 토큰: 합의 coverage Run은 판정 호출이 많아 약 11만~34만 토큰을 썼다(Tokenomics 최적화는 범위 밖).
+- `test_objective_is_met_only_when_every_required_item_is_covered_with_verified_evidence`는 전체 실행 부하에서 1회 실패한
+  적이 있고 단독 실행 10/10 통과했다(타이밍 의존 의심).
 - Finding 검증 결과(Shadow)는 저장소에 영속되지 않으므로, Finding 인용은 항상 그 관측 Fact로 판정한다.
 - Console 제품 테스트 66건이 HEAD에서부터 실패한다(대부분 operator control 게이트 도입 후 갱신되지 않은 테스트의 403,
   일부 `impact_policy`/`environment` KeyError). Goal 판정과 무관하며 이번 단계에서 수정하지 않았다.

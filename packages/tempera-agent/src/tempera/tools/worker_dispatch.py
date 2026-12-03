@@ -1,7 +1,8 @@
 """Worker가 허용된 진단 도구를 실행하고 evidence를 남기는 연결 계층."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+import json
+from dataclasses import dataclass, replace
 from typing import Any
 
 from tempera.agent.action_boundary import ActionBoundary, ActionOutcome, HttpAction
@@ -38,6 +39,9 @@ class WorkerToolResult:
     # were never evaluated against policy and must not be read as if they were.
     policy_ref: str | None = None
     policy_reason: str | None = None
+    # The evidence object holding the response metadata ActionBoundary released (method, status, body_state, policy-
+    # filtered headers). Stored next to the filtered body; never raw header values.
+    response_meta_sha256: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -56,6 +60,7 @@ class WorkerToolResult:
             "safe_proof": self.safe_proof,
             "policy_ref": self.policy_ref,
             "policy_reason": self.policy_reason,
+            "response_meta_sha256": self.response_meta_sha256,
         }
 
 
@@ -194,6 +199,10 @@ class WorkerToolDispatcher:
                 action_id=outcome.action_id,
             )
         digest = self.evidence.put_response(outcome)
+        meta_digest = None
+        if outcome.response_meta is not None:
+            meta_digest = self.evidence.put_response(replace(outcome, body=json.dumps(
+                outcome.response_meta, ensure_ascii=False, sort_keys=True).encode("utf-8")))
         artifact_ref = None
         if self.artifact_store is not None:
             artifact_ref = self.artifact_store.register(
@@ -212,6 +221,7 @@ class WorkerToolDispatcher:
             outcome="success",
             observation_status="observed",
             action_id=outcome.action_id,
+            response_meta_sha256=meta_digest,
         )
 
     @staticmethod
