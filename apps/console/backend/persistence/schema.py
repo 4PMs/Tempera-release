@@ -88,6 +88,19 @@ def _migrate_registered_environments(db: sqlite3.Connection) -> None:
     )
 
 
+def _migrate_remediations(db: sqlite3.Connection) -> None:
+    _add_missing_columns(
+        db,
+        "remediations",
+        {"original_finding_id": "ALTER TABLE remediations ADD COLUMN original_finding_id TEXT"},
+    )
+    _add_missing_columns(
+        db,
+        "retests",
+        {"retest_finding_id": "ALTER TABLE retests ADD COLUMN retest_finding_id TEXT"},
+    )
+
+
 def _migrate_environment_assets(db: sqlite3.Connection) -> None:
     _add_missing_columns(db, "environment_assets", {
         "discovery_source": "ALTER TABLE environment_assets ADD COLUMN discovery_source TEXT",
@@ -159,6 +172,7 @@ _STEPS: tuple[Step, ...] = (
         UNIQUE (remediation_id, retest_run_id)
     )
     """,
+    _migrate_remediations,
     """
     CREATE TABLE IF NOT EXISTS alert_states (
         alert_id TEXT PRIMARY KEY,

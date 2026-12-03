@@ -240,6 +240,8 @@ def _fill(document, report: CustomerReport, aggregate: Aggregate | None = None, 
     _fill_table(slots[59], [(item.id, item.impact, UNKNOWN, "미정") for item in residual]
                 or [("해당 없음", UNKNOWN, UNKNOWN, "미정")])
     _text(slots[61], "Tempera 실행 리포트 및 취약점 검토 기록")
+    if report.integration:
+        _text(slots[61], "\n".join(f"{label}: {value}" for label, value in report.integration))
     if aggregate and reviewed:
         _environment_tables(slots, aggregate, reviewed)
 

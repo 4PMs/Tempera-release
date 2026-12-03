@@ -56,3 +56,15 @@ event for the third case.
 - **Run creation paths without the contract review.** The review covers `/api/runs/batch` and `/api/runs/draft` from `/start`. The form's
   "예약" button has no server path in the bundle (no `/api/runs/schedule`); a draft made from another page is not reviewed. Server-side
   validation is the same for both endpoints (`_prepare_run_payload`, `_build_config`).
+
+## Phase 3-5 Agent–Console handoff
+
+| Contract item | Current source | Missing field/state | Needed time | Console surface |
+|---|---|---|---|---|
+| Task Admission | ActionBoundary/worker result | Durable admission event separate from boundary refusal | During admission | Live Run, Report limitations |
+| Live Policy Decision | End-of-run `worker-results.json` | Streamed decision event with `executed` flag | At decision | Live Run, RoE/Safe Proof |
+| Executed Scope Violation | Gateway correlation | Independent inside/outside approved-scope verdict | After observation | Overview, Report |
+| Safe Proof final result | `policy-trace.items[].safe_proof` | Final claim-level outcome and limitations | After proof and verification | Findings, Report |
+| Token Reservation | `usage.budget_state` | Per-request reserved/refused amount while running | At reservation | Live Run, Overview |
+| Post-run verification | `verification-gateway.json` | Explicit pending/completed/failed state | Between Run end and verification | Live Run, Report |
+| Retest Finding identity | Console `remediations.original_finding_id`, `retests.retest_finding_id` | Agent must preserve finding identity when producing a retest result | Retest creation/result | Retest, Findings, Report |

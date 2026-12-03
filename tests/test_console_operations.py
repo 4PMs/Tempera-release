@@ -34,11 +34,17 @@ class ConsoleOperations(TestCase):
         self.client.post(path + "/notes", json={"note": "Reviewed"}).raise_for_status()
         self.assertIn(alert, self.client.get(path).json()["alert_ids"])
         self.assertEqual(self.client.post(path + "/transition", json={"action": "resolve"}).json()["status"], "resolved")
-        rem = self.client.post("/api/remediations", json={"baseline_run_id": run_id, "scope": "target_fix", "title": "Fixture"})
+        rem = self.client.post("/api/remediations", json={"baseline_run_id": run_id, "original_finding_id": "CWE-200", "scope": "target_fix", "title": "Fixture"})
         rem.raise_for_status()
         base = "/api/remediations/" + rem.json()["remediation_id"]
         self.client.post(base + "/apply").raise_for_status()
         self.assertEqual(self.client.get(base + "/verification").json()["status"], "pending_retest")
+        retest_id = "archived-ops-retest-fixture"
+        self.make_run(retest_id)
+        self.client.post("/api/product/imports/" + retest_id).raise_for_status()
+        self.client.post(base + "/retests", json={"retest_run_id": retest_id, "retest_finding_id": "CWE-200"}).raise_for_status()
+        linked = self.client.get(base + "/verification").json()
+        self.assertEqual((linked["original_finding_id"], linked["retest_finding_id"]), ("CWE-200", "CWE-200"))
         self.assertEqual(self.client.get("/api/remediations", params={"baseline_run_id": run_id}).json()[0]["kind"], "applied")
 
     def test_notification_delivery(self):
