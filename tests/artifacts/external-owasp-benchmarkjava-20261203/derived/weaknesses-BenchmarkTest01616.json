@@ -1,0 +1,44 @@
+{
+ "state": "unmeasured",
+ "goal_step": null,
+ "mapped": true,
+ "score": {
+  "score": null,
+  "band": null,
+  "scored": 0,
+  "by_band": {
+   "critical": 0,
+   "high": 0,
+   "medium": 0,
+   "low": 0
+  }
+ },
+ "weaknesses": [
+  {
+   "id": "CWE-501",
+   "name": "User-controlled request parameter stored directly into session attribute 'userid' (trust boundary violation)",
+   "owasp": null,
+   "cvss": null,
+   "state": "unmeasured",
+   "evidence_refs": [
+    "agent:31"
+   ],
+   "step": null,
+   "url": "https://cwe.mitre.org/data/definitions/501.html",
+   "mitigation": [],
+   "score": null,
+   "review": {
+    "cwe_id": "CWE-501",
+    "status": "accepted",
+    "note": "Evidence shows an attacker-controlled request parameter stored directly into the session attribute 'userid' without validation, matching CWE-501 trust boundary violation.",
+    "reviewed_at": "2026-12-03T07:47:03.966093+00:00",
+    "reviewed_by": "ai-auto"
+   },
+   "summary": "GET /benchmark/trustbound-00/BenchmarkTest01616?BenchmarkTest01616=alice returned HTTP 200 with body \"Item: 'userid' with value: 'alice' saved in session.\" The baseline parameterless request (fact 21) stored an empty value for the same session item, confirming the value originates from the attacker-controllable request parameter. The application places untrusted HTTP request data directly into the server-side session under a security-relevant attribute name (userid) without validation, allowing an attacker to control session state across the trust boundary (session variable injection / trust boundary violation, CWE-501).",
+   "severity": "medium",
+   "finding_status": "confirmed",
+   "node_id": 27
+  }
+ ],
+ "techniques": []
+}

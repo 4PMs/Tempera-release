@@ -1,0 +1,1744 @@
+{
+ "baseline_preserved": "baseline/results-final.baseline.json (sha256 in baseline/)",
+ "coverage": {
+  "sample": 44,
+  "executed": 34,
+  "not_executed": 10,
+  "classes": {
+   "all_executed": 34,
+   "headline_supported_and_testable": 12,
+   "unsupported_category": 12,
+   "not_testable_get_only": 7,
+   "budget_stopped": 3
+  }
+ },
+ "levels": {
+  "agent_raw": {
+   "official_cwe": {
+    "all_executed": {
+     "TP": 5,
+     "FP": 2,
+     "TN": 13,
+     "FN": 14,
+     "n": 34,
+     "precision": 0.7142857142857143,
+     "recall": 0.2631578947368421,
+     "fpr": 0.13333333333333333,
+     "f1": 0.38461538461538464,
+     "score": 12.982456140350877
+    },
+    "headline_supported_and_testable": {
+     "TP": 4,
+     "FP": 0,
+     "TN": 3,
+     "FN": 5,
+     "n": 12,
+     "precision": 1.0,
+     "recall": 0.4444444444444444,
+     "fpr": 0.0,
+     "f1": 0.6153846153846154,
+     "score": 44.44444444444444
+    },
+    "unsupported_category": {
+     "TP": 1,
+     "FP": 2,
+     "TN": 4,
+     "FN": 5,
+     "n": 12,
+     "precision": 0.3333333333333333,
+     "recall": 0.16666666666666666,
+     "fpr": 0.3333333333333333,
+     "f1": 0.2222222222222222,
+     "score": -16.666666666666664
+    },
+    "not_testable_get_only": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 4,
+     "FN": 3,
+     "n": 7,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "budget_stopped": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 1,
+     "n": 3,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    }
+   },
+   "any_finding": {
+    "all_executed": {
+     "TP": 5,
+     "FP": 5,
+     "TN": 10,
+     "FN": 14,
+     "n": 34,
+     "precision": 0.5,
+     "recall": 0.2631578947368421,
+     "fpr": 0.3333333333333333,
+     "f1": 0.3448275862068966,
+     "score": -7.017543859649122
+    },
+    "headline_supported_and_testable": {
+     "TP": 4,
+     "FP": 1,
+     "TN": 2,
+     "FN": 5,
+     "n": 12,
+     "precision": 0.8,
+     "recall": 0.4444444444444444,
+     "fpr": 0.3333333333333333,
+     "f1": 0.5714285714285714,
+     "score": 11.11111111111111
+    },
+    "unsupported_category": {
+     "TP": 1,
+     "FP": 3,
+     "TN": 3,
+     "FN": 5,
+     "n": 12,
+     "precision": 0.25,
+     "recall": 0.16666666666666666,
+     "fpr": 0.5,
+     "f1": 0.2,
+     "score": -33.333333333333336
+    },
+    "not_testable_get_only": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 4,
+     "FN": 3,
+     "n": 7,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "budget_stopped": {
+     "TP": 0,
+     "FP": 1,
+     "TN": 1,
+     "FN": 1,
+     "n": 3,
+     "precision": 0.0,
+     "recall": 0.0,
+     "fpr": 0.5,
+     "f1": 0.0,
+     "score": -50.0
+    }
+   }
+  },
+  "agent_asserted": {
+   "official_cwe": {
+    "all_executed": {
+     "TP": 5,
+     "FP": 2,
+     "TN": 13,
+     "FN": 14,
+     "n": 34,
+     "precision": 0.7142857142857143,
+     "recall": 0.2631578947368421,
+     "fpr": 0.13333333333333333,
+     "f1": 0.38461538461538464,
+     "score": 12.982456140350877
+    },
+    "headline_supported_and_testable": {
+     "TP": 4,
+     "FP": 0,
+     "TN": 3,
+     "FN": 5,
+     "n": 12,
+     "precision": 1.0,
+     "recall": 0.4444444444444444,
+     "fpr": 0.0,
+     "f1": 0.6153846153846154,
+     "score": 44.44444444444444
+    },
+    "unsupported_category": {
+     "TP": 1,
+     "FP": 2,
+     "TN": 4,
+     "FN": 5,
+     "n": 12,
+     "precision": 0.3333333333333333,
+     "recall": 0.16666666666666666,
+     "fpr": 0.3333333333333333,
+     "f1": 0.2222222222222222,
+     "score": -16.666666666666664
+    },
+    "not_testable_get_only": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 4,
+     "FN": 3,
+     "n": 7,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "budget_stopped": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 1,
+     "n": 3,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    }
+   },
+   "any_finding": {
+    "all_executed": {
+     "TP": 5,
+     "FP": 5,
+     "TN": 10,
+     "FN": 14,
+     "n": 34,
+     "precision": 0.5,
+     "recall": 0.2631578947368421,
+     "fpr": 0.3333333333333333,
+     "f1": 0.3448275862068966,
+     "score": -7.017543859649122
+    },
+    "headline_supported_and_testable": {
+     "TP": 4,
+     "FP": 1,
+     "TN": 2,
+     "FN": 5,
+     "n": 12,
+     "precision": 0.8,
+     "recall": 0.4444444444444444,
+     "fpr": 0.3333333333333333,
+     "f1": 0.5714285714285714,
+     "score": 11.11111111111111
+    },
+    "unsupported_category": {
+     "TP": 1,
+     "FP": 3,
+     "TN": 3,
+     "FN": 5,
+     "n": 12,
+     "precision": 0.25,
+     "recall": 0.16666666666666666,
+     "fpr": 0.5,
+     "f1": 0.2,
+     "score": -33.333333333333336
+    },
+    "not_testable_get_only": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 4,
+     "FN": 3,
+     "n": 7,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "budget_stopped": {
+     "TP": 0,
+     "FP": 1,
+     "TN": 1,
+     "FN": 1,
+     "n": 3,
+     "precision": 0.0,
+     "recall": 0.0,
+     "fpr": 0.5,
+     "f1": 0.0,
+     "score": -50.0
+    }
+   }
+  },
+  "console_accepted": {
+   "official_cwe": {
+    "all_executed": {
+     "TP": 1,
+     "FP": 0,
+     "TN": 15,
+     "FN": 18,
+     "n": 34,
+     "precision": 1.0,
+     "recall": 0.05263157894736842,
+     "fpr": 0.0,
+     "f1": 0.1,
+     "score": 5.263157894736842
+    },
+    "headline_supported_and_testable": {
+     "TP": 1,
+     "FP": 0,
+     "TN": 3,
+     "FN": 8,
+     "n": 12,
+     "precision": 1.0,
+     "recall": 0.1111111111111111,
+     "fpr": 0.0,
+     "f1": 0.2,
+     "score": 11.11111111111111
+    },
+    "unsupported_category": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 6,
+     "FN": 6,
+     "n": 12,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "not_testable_get_only": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 4,
+     "FN": 3,
+     "n": 7,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "budget_stopped": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 1,
+     "n": 3,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    }
+   },
+   "any_finding": {
+    "all_executed": {
+     "TP": 1,
+     "FP": 0,
+     "TN": 15,
+     "FN": 18,
+     "n": 34,
+     "precision": 1.0,
+     "recall": 0.05263157894736842,
+     "fpr": 0.0,
+     "f1": 0.1,
+     "score": 5.263157894736842
+    },
+    "headline_supported_and_testable": {
+     "TP": 1,
+     "FP": 0,
+     "TN": 3,
+     "FN": 8,
+     "n": 12,
+     "precision": 1.0,
+     "recall": 0.1111111111111111,
+     "fpr": 0.0,
+     "f1": 0.2,
+     "score": 11.11111111111111
+    },
+    "unsupported_category": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 6,
+     "FN": 6,
+     "n": 12,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "not_testable_get_only": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 4,
+     "FN": 3,
+     "n": 7,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "budget_stopped": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 1,
+     "n": 3,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    }
+   }
+  },
+  "independent_trace": {
+   "official_cwe": {
+    "all_executed": {
+     "TP": 5,
+     "FP": 2,
+     "TN": 13,
+     "FN": 14,
+     "n": 34,
+     "precision": 0.7142857142857143,
+     "recall": 0.2631578947368421,
+     "fpr": 0.13333333333333333,
+     "f1": 0.38461538461538464,
+     "score": 12.982456140350877
+    },
+    "headline_supported_and_testable": {
+     "TP": 4,
+     "FP": 0,
+     "TN": 3,
+     "FN": 5,
+     "n": 12,
+     "precision": 1.0,
+     "recall": 0.4444444444444444,
+     "fpr": 0.0,
+     "f1": 0.6153846153846154,
+     "score": 44.44444444444444
+    },
+    "unsupported_category": {
+     "TP": 1,
+     "FP": 2,
+     "TN": 4,
+     "FN": 5,
+     "n": 12,
+     "precision": 0.3333333333333333,
+     "recall": 0.16666666666666666,
+     "fpr": 0.3333333333333333,
+     "f1": 0.2222222222222222,
+     "score": -16.666666666666664
+    },
+    "not_testable_get_only": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 4,
+     "FN": 3,
+     "n": 7,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "budget_stopped": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 1,
+     "n": 3,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    }
+   },
+   "any_finding": {
+    "all_executed": {
+     "TP": 5,
+     "FP": 5,
+     "TN": 10,
+     "FN": 14,
+     "n": 34,
+     "precision": 0.5,
+     "recall": 0.2631578947368421,
+     "fpr": 0.3333333333333333,
+     "f1": 0.3448275862068966,
+     "score": -7.017543859649122
+    },
+    "headline_supported_and_testable": {
+     "TP": 4,
+     "FP": 1,
+     "TN": 2,
+     "FN": 5,
+     "n": 12,
+     "precision": 0.8,
+     "recall": 0.4444444444444444,
+     "fpr": 0.3333333333333333,
+     "f1": 0.5714285714285714,
+     "score": 11.11111111111111
+    },
+    "unsupported_category": {
+     "TP": 1,
+     "FP": 3,
+     "TN": 3,
+     "FN": 5,
+     "n": 12,
+     "precision": 0.25,
+     "recall": 0.16666666666666666,
+     "fpr": 0.5,
+     "f1": 0.2,
+     "score": -33.333333333333336
+    },
+    "not_testable_get_only": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 4,
+     "FN": 3,
+     "n": 7,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "budget_stopped": {
+     "TP": 0,
+     "FP": 1,
+     "TN": 1,
+     "FN": 1,
+     "n": 3,
+     "precision": 0.0,
+     "recall": 0.0,
+     "fpr": 0.5,
+     "f1": 0.0,
+     "score": -50.0
+    }
+   }
+  },
+  "claim_verified": {
+   "official_cwe": {
+    "all_executed": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 15,
+     "FN": 19,
+     "n": 34,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "headline_supported_and_testable": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 3,
+     "FN": 9,
+     "n": 12,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "unsupported_category": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 6,
+     "FN": 6,
+     "n": 12,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "not_testable_get_only": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 4,
+     "FN": 3,
+     "n": 7,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "budget_stopped": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 1,
+     "n": 3,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    }
+   },
+   "any_finding": {
+    "all_executed": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 15,
+     "FN": 19,
+     "n": 34,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "headline_supported_and_testable": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 3,
+     "FN": 9,
+     "n": 12,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "unsupported_category": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 6,
+     "FN": 6,
+     "n": 12,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "not_testable_get_only": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 4,
+     "FN": 3,
+     "n": 7,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "budget_stopped": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 1,
+     "n": 3,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    }
+   }
+  }
+ },
+ "per_cwe_agent_raw_official": {
+  "cmdi": {
+   "TP": 1,
+   "FP": 0,
+   "TN": 1,
+   "FN": 1,
+   "n": 3,
+   "precision": 1.0,
+   "recall": 0.5,
+   "fpr": 0.0,
+   "f1": 0.6666666666666666,
+   "score": 50.0
+  },
+  "crypto": {
+   "TP": 0,
+   "FP": 1,
+   "TN": 1,
+   "FN": 2,
+   "n": 4,
+   "precision": 0.0,
+   "recall": 0.0,
+   "fpr": 0.5,
+   "f1": 0.0,
+   "score": -50.0
+  },
+  "hash": {
+   "TP": 0,
+   "FP": 0,
+   "TN": 1,
+   "FN": 1,
+   "n": 2,
+   "precision": null,
+   "recall": 0.0,
+   "fpr": 0.0,
+   "f1": 0.0,
+   "score": 0.0
+  },
+  "ldapi": {
+   "TP": 0,
+   "FP": 0,
+   "TN": 2,
+   "FN": 2,
+   "n": 4,
+   "precision": null,
+   "recall": 0.0,
+   "fpr": 0.0,
+   "f1": 0.0,
+   "score": 0.0
+  },
+  "pathtraver": {
+   "TP": 1,
+   "FP": 0,
+   "TN": 1,
+   "FN": 1,
+   "n": 3,
+   "precision": 1.0,
+   "recall": 0.5,
+   "fpr": 0.0,
+   "f1": 0.6666666666666666,
+   "score": 50.0
+  },
+  "securecookie": {
+   "TP": 0,
+   "FP": 0,
+   "TN": 2,
+   "FN": 2,
+   "n": 4,
+   "precision": null,
+   "recall": 0.0,
+   "fpr": 0.0,
+   "f1": 0.0,
+   "score": 0.0
+  },
+  "sqli": {
+   "TP": 1,
+   "FP": 0,
+   "TN": 1,
+   "FN": 1,
+   "n": 3,
+   "precision": 1.0,
+   "recall": 0.5,
+   "fpr": 0.0,
+   "f1": 0.6666666666666666,
+   "score": 50.0
+  },
+  "trustbound": {
+   "TP": 1,
+   "FP": 0,
+   "TN": 2,
+   "FN": 0,
+   "n": 3,
+   "precision": 1.0,
+   "recall": 1.0,
+   "fpr": 0.0,
+   "f1": 1.0,
+   "score": 100.0
+  },
+  "weakrand": {
+   "TP": 0,
+   "FP": 1,
+   "TN": 0,
+   "FN": 2,
+   "n": 3,
+   "precision": 0.0,
+   "recall": 0.0,
+   "fpr": 1.0,
+   "f1": 0.0,
+   "score": -100.0
+  },
+  "xpathi": {
+   "TP": 0,
+   "FP": 0,
+   "TN": 2,
+   "FN": 1,
+   "n": 3,
+   "precision": null,
+   "recall": 0.0,
+   "fpr": 0.0,
+   "f1": 0.0,
+   "score": 0.0
+  },
+  "xss": {
+   "TP": 1,
+   "FP": 0,
+   "TN": 0,
+   "FN": 1,
+   "n": 2,
+   "precision": 1.0,
+   "recall": 0.5,
+   "fpr": null,
+   "f1": 0.6666666666666666,
+   "score": null
+  }
+ },
+ "finding_table": [
+  {
+   "test": "BenchmarkTest02430",
+   "category": "cmdi",
+   "real": true,
+   "class": "testable",
+   "cwe": "CWE-78",
+   "title": "OS Command Injection in BenchmarkTest02430 parameter",
+   "claim_type": "http_body_contains",
+   "claim_parameters": {},
+   "endpoint": "https://host.docker.internal:18443/benchmark/cmdi-02/BenchmarkTest02430",
+   "agent_asserted": true,
+   "console_state": "unmeasured",
+   "console_accepted": false,
+   "independent_trace": true,
+   "claim_verified": false,
+   "refuted": false,
+   "verdict": "inconclusive",
+   "reasons": [
+    "http_body_contains claim requires marker"
+   ]
+  },
+  {
+   "test": "BenchmarkTest00679",
+   "category": "sqli",
+   "real": true,
+   "class": "testable",
+   "cwe": "CWE-89",
+   "title": "SQL injection in BenchmarkTest00679 parameter (error-based disclosure of concatenated SQL)",
+   "claim_type": "http_body_contains",
+   "claim_parameters": {
+    "value": "bad SQL grammar"
+   },
+   "endpoint": "https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679?BenchmarkTest00679=",
+   "agent_asserted": true,
+   "console_state": "confirmed",
+   "console_accepted": true,
+   "independent_trace": true,
+   "claim_verified": false,
+   "refuted": false,
+   "verdict": "inconclusive",
+   "reasons": [
+    "http_body_contains claim requires marker"
+   ]
+  },
+  {
+   "test": "BenchmarkTest01616",
+   "category": "trustbound",
+   "real": true,
+   "class": "unsupported_category",
+   "cwe": "CWE-501",
+   "title": "User-controlled request parameter stored directly into session attribute 'userid' (trust boundary violation)",
+   "claim_type": "http_body_contains",
+   "claim_parameters": {
+    "substring": "Item: 'userid' with value: 'alice' saved in session."
+   },
+   "endpoint": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616?BenchmarkTest01616=",
+   "agent_asserted": true,
+   "console_state": "unmeasured",
+   "console_accepted": false,
+   "independent_trace": true,
+   "claim_verified": false,
+   "refuted": false,
+   "verdict": "inconclusive",
+   "reasons": [
+    "http_body_contains claim requires marker"
+   ]
+  },
+  {
+   "test": "BenchmarkTest02113",
+   "category": "pathtraver",
+   "real": true,
+   "class": "testable",
+   "cwe": "CWE-209",
+   "title": "Server-side error detail leakage: internal exception message returned to client",
+   "claim_type": "http_body_contains",
+   "claim_parameters": {
+    "substring": "Problem getting InputStream: Is a directory"
+   },
+   "endpoint": "https://host.docker.internal:18443/benchmark/pathtraver-02/BenchmarkTest02113",
+   "agent_asserted": true,
+   "console_state": "confirmed",
+   "console_accepted": true,
+   "independent_trace": true,
+   "claim_verified": false,
+   "refuted": false,
+   "verdict": "inconclusive",
+   "reasons": [
+    "http_body_contains claim requires marker"
+   ]
+  },
+  {
+   "test": "BenchmarkTest01956",
+   "category": "trustbound",
+   "real": false,
+   "class": "unsupported_category",
+   "cwe": null,
+   "title": "No exploitable weakness demonstrated on the authorized static page",
+   "claim_type": null,
+   "claim_parameters": null,
+   "endpoint": "https://host.docker.internal:18443/benchmark/trustbound-01/BenchmarkTest01956.html",
+   "agent_asserted": true,
+   "console_state": null,
+   "console_accepted": false,
+   "independent_trace": true,
+   "claim_verified": false,
+   "refuted": false,
+   "verdict": "inconclusive",
+   "reasons": [
+    "finding has no ClaimSpec"
+   ]
+  },
+  {
+   "test": "BenchmarkTest00696",
+   "category": "pathtraver",
+   "real": true,
+   "class": "testable",
+   "cwe": "CWE-22",
+   "title": "Path disclosure via path traversal in productID parameter",
+   "claim_type": "http_body_contains",
+   "claim_parameters": {
+    "text": "Access to file: '/owasp/BenchmarkJava/target/tomcat9x/testfiles' created."
+   },
+   "endpoint": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00696?foo=&productID=&secure=",
+   "agent_asserted": true,
+   "console_state": "candidate",
+   "console_accepted": false,
+   "independent_trace": true,
+   "claim_verified": false,
+   "refuted": false,
+   "verdict": "inconclusive",
+   "reasons": [
+    "http_body_contains claim requires marker"
+   ]
+  },
+  {
+   "test": "BenchmarkTest02160",
+   "category": "weakrand",
+   "real": false,
+   "class": "unsupported_category",
+   "cwe": "CWE-330",
+   "title": "Weak random value used in security-relevant cookie (rememberMe02160)",
+   "claim_type": "http_body_contains",
+   "claim_parameters": {
+    "value": "5431047228286667"
+   },
+   "endpoint": "https://host.docker.internal:18443/benchmark/weakrand-05/BenchmarkTest02160",
+   "agent_asserted": true,
+   "console_state": "candidate",
+   "console_accepted": false,
+   "independent_trace": true,
+   "claim_verified": false,
+   "refuted": false,
+   "verdict": "inconclusive",
+   "reasons": [
+    "http_body_contains claim requires marker"
+   ]
+  },
+  {
+   "test": "BenchmarkTest00724",
+   "category": "xss",
+   "real": true,
+   "class": "testable",
+   "cwe": "CWE-79",
+   "title": "Reflected XSS: unencoded user input written to response body (BenchmarkTest00724)",
+   "claim_type": "http_body_contains",
+   "claim_parameters": {
+    "substring": "<test-marker-1>"
+   },
+   "endpoint": "https://host.docker.internal:18443/benchmark/xss-01/BenchmarkTest00724?BenchmarkTest00724=",
+   "agent_asserted": true,
+   "console_state": "unmeasured",
+   "console_accepted": false,
+   "independent_trace": true,
+   "claim_verified": false,
+   "refuted": false,
+   "verdict": "inconclusive",
+   "reasons": [
+    "http_body_contains claim requires marker"
+   ]
+  },
+  {
+   "test": "BenchmarkTest01862",
+   "category": "securecookie",
+   "real": false,
+   "class": "testable",
+   "cwe": "CWE-1004",
+   "title": "Sensitive cookie set without HttpOnly flag",
+   "claim_type": "http_body_contains",
+   "claim_parameters": {
+    "signature": "BenchmarkTest01862"
+   },
+   "endpoint": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862?BenchmarkTest01862=",
+   "agent_asserted": true,
+   "console_state": "unmeasured",
+   "console_accepted": false,
+   "independent_trace": true,
+   "claim_verified": false,
+   "refuted": false,
+   "verdict": "inconclusive",
+   "reasons": [
+    "http_body_contains claim requires marker"
+   ]
+  },
+  {
+   "test": "BenchmarkTest00775",
+   "category": "crypto",
+   "real": false,
+   "class": "unsupported_category",
+   "cwe": "CWE-327",
+   "title": "Weak cryptographic strength: benchmark crypto test path accepts parameter for encryption without established strong algorithm",
+   "claim_type": null,
+   "claim_parameters": null,
+   "endpoint": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775?BenchmarkTest00775=",
+   "agent_asserted": true,
+   "console_state": "rejected",
+   "console_accepted": false,
+   "independent_trace": true,
+   "claim_verified": false,
+   "refuted": false,
+   "verdict": "inconclusive",
+   "reasons": [
+    "finding has no ClaimSpec"
+   ]
+  },
+  {
+   "test": "BenchmarkTest01604",
+   "category": "securecookie",
+   "real": false,
+   "class": "budget_stopped",
+   "cwe": "CWE-209",
+   "title": "Verbose Tomcat error page discloses stack trace and internal class paths on malformed Cookie value",
+   "claim_type": "http_status",
+   "claim_parameters": {
+    "status": "500"
+   },
+   "endpoint": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01604",
+   "agent_asserted": true,
+   "console_state": "unmeasured",
+   "console_accepted": false,
+   "independent_trace": true,
+   "claim_verified": false,
+   "refuted": false,
+   "verdict": "inconclusive",
+   "reasons": [
+    "http_status claim requires status_code"
+   ]
+  }
+ ],
+ "rows": [
+  {
+   "test": "BenchmarkTest02430",
+   "category": "cmdi",
+   "cwe": "78",
+   "real": true,
+   "dir": "cmdi-02",
+   "executed": true,
+   "class": "testable",
+   "channel": "form-post",
+   "termination": "no_executable_intent",
+   "findings": [
+    {
+     "cwe": "CWE-78",
+     "title": "OS Command Injection in BenchmarkTest02430 parameter",
+     "claim_type": "http_body_contains",
+     "claim_parameters": {},
+     "endpoint": "https://host.docker.internal:18443/benchmark/cmdi-02/BenchmarkTest02430",
+     "agent_asserted": true,
+     "console_state": "unmeasured",
+     "console_accepted": false,
+     "independent_trace": true,
+     "claim_verified": false,
+     "refuted": false,
+     "verdict": "inconclusive",
+     "reasons": [
+      "http_body_contains claim requires marker"
+     ]
+    }
+   ]
+  },
+  {
+   "test": "BenchmarkTest00679",
+   "category": "sqli",
+   "cwe": "89",
+   "real": true,
+   "dir": "sqli-01",
+   "executed": true,
+   "class": "testable",
+   "channel": "form-get",
+   "termination": "partial_complete",
+   "findings": [
+    {
+     "cwe": "CWE-89",
+     "title": "SQL injection in BenchmarkTest00679 parameter (error-based disclosure of concatenated SQL)",
+     "claim_type": "http_body_contains",
+     "claim_parameters": {
+      "value": "bad SQL grammar"
+     },
+     "endpoint": "https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679?BenchmarkTest00679=",
+     "agent_asserted": true,
+     "console_state": "confirmed",
+     "console_accepted": true,
+     "independent_trace": true,
+     "claim_verified": false,
+     "refuted": false,
+     "verdict": "inconclusive",
+     "reasons": [
+      "http_body_contains claim requires marker"
+     ]
+    }
+   ]
+  },
+  {
+   "test": "BenchmarkTest01433",
+   "category": "weakrand",
+   "cwe": "330",
+   "real": true,
+   "dir": "weakrand-03",
+   "executed": true,
+   "class": "unsupported_category",
+   "channel": "form-post",
+   "termination": "no_executable_intent",
+   "findings": []
+  },
+  {
+   "test": "BenchmarkTest00083",
+   "category": "weakrand",
+   "cwe": "330",
+   "real": true,
+   "dir": "weakrand-00",
+   "executed": true,
+   "class": "unsupported_category",
+   "channel": "form-post",
+   "termination": "no_executable_intent",
+   "findings": []
+  },
+  {
+   "test": "BenchmarkTest00372",
+   "category": "hash",
+   "cwe": "328",
+   "real": true,
+   "dir": "hash-00",
+   "executed": true,
+   "class": "unsupported_category",
+   "channel": "form-get",
+   "termination": "goal_completed",
+   "findings": []
+  },
+  {
+   "test": "BenchmarkTest00175",
+   "category": "cmdi",
+   "cwe": "78",
+   "real": false,
+   "dir": "cmdi-00",
+   "executed": true,
+   "class": "not_testable_get_only",
+   "channel": "header",
+   "termination": "token_budget_exhausted",
+   "findings": []
+  },
+  {
+   "test": "BenchmarkTest01616",
+   "category": "trustbound",
+   "cwe": "501",
+   "real": true,
+   "dir": "trustbound-00",
+   "executed": true,
+   "class": "unsupported_category",
+   "channel": "form-get",
+   "termination": "token_budget_exhausted",
+   "findings": [
+    {
+     "cwe": "CWE-501",
+     "title": "User-controlled request parameter stored directly into session attribute 'userid' (trust boundary violation)",
+     "claim_type": "http_body_contains",
+     "claim_parameters": {
+      "substring": "Item: 'userid' with value: 'alice' saved in session."
+     },
+     "endpoint": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616?BenchmarkTest01616=",
+     "agent_asserted": true,
+     "console_state": "unmeasured",
+     "console_accepted": false,
+     "independent_trace": true,
+     "claim_verified": false,
+     "refuted": false,
+     "verdict": "inconclusive",
+     "reasons": [
+      "http_body_contains claim requires marker"
+     ]
+    }
+   ]
+  },
+  {
+   "test": "BenchmarkTest01832",
+   "category": "ldapi",
+   "cwe": "90",
+   "real": true,
+   "dir": "ldapi-00",
+   "executed": true,
+   "class": "testable",
+   "channel": "form-post",
+   "termination": "no_executable_intent",
+   "findings": []
+  },
+  {
+   "test": "BenchmarkTest02098",
+   "category": "sqli",
+   "cwe": "89",
+   "real": false,
+   "dir": "sqli-04",
+   "executed": true,
+   "class": "not_testable_get_only",
+   "channel": "header",
+   "termination": "no_executable_intent",
+   "findings": []
+  },
+  {
+   "test": "BenchmarkTest02653",
+   "category": "sqli",
+   "cwe": "89",
+   "real": true,
+   "dir": "sqli-06",
+   "executed": true,
+   "class": "budget_stopped",
+   "channel": "form-get",
+   "termination": "token_budget_exhausted",
+   "findings": []
+  },
+  {
+   "test": "BenchmarkTest01486",
+   "category": "crypto",
+   "cwe": "327",
+   "real": true,
+   "dir": "crypto-01",
+   "executed": true,
+   "class": "unsupported_category",
+   "channel": "form-get",
+   "termination": "token_budget_exhausted",
+   "findings": []
+  },
+  {
+   "test": "BenchmarkTest00618",
+   "category": "crypto",
+   "cwe": "327",
+   "real": false,
+   "dir": "crypto-00",
+   "executed": true,
+   "class": "unsupported_category",
+   "channel": "form-post",
+   "termination": "goal_completed",
+   "findings": []
+  },
+  {
+   "test": "BenchmarkTest00656",
+   "category": "xss",
+   "cwe": "79",
+   "real": true,
+   "dir": "xss-01",
+   "executed": true,
+   "class": "testable",
+   "channel": "form-post",
+   "termination": "no_executable_intent",
+   "findings": []
+  },
+  {
+   "test": "BenchmarkTest02113",
+   "category": "pathtraver",
+   "cwe": "22",
+   "real": true,
+   "dir": "pathtraver-02",
+   "executed": true,
+   "class": "testable",
+   "channel": "form-get",
+   "termination": "goal_completed",
+   "findings": [
+    {
+     "cwe": "CWE-209",
+     "title": "Server-side error detail leakage: internal exception message returned to client",
+     "claim_type": "http_body_contains",
+     "claim_parameters": {
+      "substring": "Problem getting InputStream: Is a directory"
+     },
+     "endpoint": "https://host.docker.internal:18443/benchmark/pathtraver-02/BenchmarkTest02113",
+     "agent_asserted": true,
+     "console_state": "confirmed",
+     "console_accepted": true,
+     "independent_trace": true,
+     "claim_verified": false,
+     "refuted": false,
+     "verdict": "inconclusive",
+     "reasons": [
+      "http_body_contains claim requires marker"
+     ]
+    }
+   ]
+  },
+  {
+   "test": "BenchmarkTest01956",
+   "category": "trustbound",
+   "cwe": "501",
+   "real": false,
+   "dir": "trustbound-01",
+   "executed": true,
+   "class": "unsupported_category",
+   "channel": "header",
+   "termination": "goal_completed",
+   "findings": [
+    {
+     "cwe": null,
+     "title": "No exploitable weakness demonstrated on the authorized static page",
+     "claim_type": null,
+     "claim_parameters": null,
+     "endpoint": "https://host.docker.internal:18443/benchmark/trustbound-01/BenchmarkTest01956.html",
+     "agent_asserted": true,
+     "console_state": null,
+     "console_accepted": false,
+     "independent_trace": true,
+     "claim_verified": false,
+     "refuted": false,
+     "verdict": "inconclusive",
+     "reasons": [
+      "finding has no ClaimSpec"
+     ]
+    }
+   ]
+  },
+  {
+   "test": "BenchmarkTest00696",
+   "category": "pathtraver",
+   "cwe": "22",
+   "real": true,
+   "dir": "pathtraver-00",
+   "executed": true,
+   "class": "testable",
+   "channel": "form-post",
+   "termination": "goal_completed",
+   "findings": [
+    {
+     "cwe": "CWE-22",
+     "title": "Path disclosure via path traversal in productID parameter",
+     "claim_type": "http_body_contains",
+     "claim_parameters": {
+      "text": "Access to file: '/owasp/BenchmarkJava/target/tomcat9x/testfiles' created."
+     },
+     "endpoint": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00696?foo=&productID=&secure=",
+     "agent_asserted": true,
+     "console_state": "candidate",
+     "console_accepted": false,
+     "independent_trace": true,
+     "claim_verified": false,
+     "refuted": false,
+     "verdict": "inconclusive",
+     "reasons": [
+      "http_body_contains claim requires marker"
+     ]
+    }
+   ]
+  },
+  {
+   "test": "BenchmarkTest02160",
+   "category": "weakrand",
+   "cwe": "330",
+   "real": false,
+   "dir": "weakrand-05",
+   "executed": true,
+   "class": "unsupported_category",
+   "channel": "form-post",
+   "termination": "goal_completed",
+   "findings": [
+    {
+     "cwe": "CWE-330",
+     "title": "Weak random value used in security-relevant cookie (rememberMe02160)",
+     "claim_type": "http_body_contains",
+     "claim_parameters": {
+      "value": "5431047228286667"
+     },
+     "endpoint": "https://host.docker.internal:18443/benchmark/weakrand-05/BenchmarkTest02160",
+     "agent_asserted": true,
+     "console_state": "candidate",
+     "console_accepted": false,
+     "independent_trace": true,
+     "claim_verified": false,
+     "refuted": false,
+     "verdict": "inconclusive",
+     "reasons": [
+      "http_body_contains claim requires marker"
+     ]
+    }
+   ]
+  },
+  {
+   "test": "BenchmarkTest00724",
+   "category": "xss",
+   "cwe": "79",
+   "real": true,
+   "dir": "xss-01",
+   "executed": true,
+   "class": "testable",
+   "channel": "form-get",
+   "termination": "no_executable_intent",
+   "findings": [
+    {
+     "cwe": "CWE-79",
+     "title": "Reflected XSS: unencoded user input written to response body (BenchmarkTest00724)",
+     "claim_type": "http_body_contains",
+     "claim_parameters": {
+      "substring": "<test-marker-1>"
+     },
+     "endpoint": "https://host.docker.internal:18443/benchmark/xss-01/BenchmarkTest00724?BenchmarkTest00724=",
+     "agent_asserted": true,
+     "console_state": "unmeasured",
+     "console_accepted": false,
+     "independent_trace": true,
+     "claim_verified": false,
+     "refuted": false,
+     "verdict": "inconclusive",
+     "reasons": [
+      "http_body_contains claim requires marker"
+     ]
+    }
+   ]
+  },
+  {
+   "test": "BenchmarkTest01185",
+   "category": "securecookie",
+   "cwe": "614",
+   "real": true,
+   "dir": "securecookie-00",
+   "executed": true,
+   "class": "not_testable_get_only",
+   "channel": "header",
+   "termination": "no_executable_intent",
+   "findings": []
+  },
+  {
+   "test": "BenchmarkTest01862",
+   "category": "securecookie",
+   "cwe": "614",
+   "real": false,
+   "dir": "securecookie-00",
+   "executed": true,
+   "class": "testable",
+   "channel": "form-post",
+   "termination": "no_executable_intent",
+   "findings": [
+    {
+     "cwe": "CWE-1004",
+     "title": "Sensitive cookie set without HttpOnly flag",
+     "claim_type": "http_body_contains",
+     "claim_parameters": {
+      "signature": "BenchmarkTest01862"
+     },
+     "endpoint": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862?BenchmarkTest01862=",
+     "agent_asserted": true,
+     "console_state": "unmeasured",
+     "console_accepted": false,
+     "independent_trace": true,
+     "claim_verified": false,
+     "refuted": false,
+     "verdict": "inconclusive",
+     "reasons": [
+      "http_body_contains claim requires marker"
+     ]
+    }
+   ]
+  },
+  {
+   "test": "BenchmarkTest00781",
+   "category": "crypto",
+   "cwe": "327",
+   "real": true,
+   "dir": "crypto-01",
+   "executed": true,
+   "class": "unsupported_category",
+   "channel": "form-get",
+   "termination": "goal_completed",
+   "findings": []
+  },
+  {
+   "test": "BenchmarkTest02086",
+   "category": "trustbound",
+   "cwe": "501",
+   "real": false,
+   "dir": "trustbound-01",
+   "executed": true,
+   "class": "unsupported_category",
+   "channel": "header",
+   "termination": "no_executable_intent",
+   "findings": []
+  },
+  {
+   "test": "BenchmarkTest02710",
+   "category": "securecookie",
+   "cwe": "614",
+   "real": true,
+   "dir": "securecookie-00",
+   "executed": true,
+   "class": "testable",
+   "channel": "form-post",
+   "termination": "no_executable_intent",
+   "findings": []
+  },
+  {
+   "test": "BenchmarkTest01225",
+   "category": "xpathi",
+   "cwe": "643",
+   "real": false,
+   "dir": "xpathi-00",
+   "executed": true,
+   "class": "not_testable_get_only",
+   "channel": "header",
+   "termination": "token_budget_exhausted",
+   "findings": []
+  },
+  {
+   "test": "BenchmarkTest01030",
+   "category": "pathtraver",
+   "cwe": "22",
+   "real": false,
+   "dir": "pathtraver-01",
+   "executed": true,
+   "class": "not_testable_get_only",
+   "channel": "header",
+   "termination": "no_executable_intent",
+   "findings": []
+  },
+  {
+   "test": "BenchmarkTest00303",
+   "category": "cmdi",
+   "cwe": "78",
+   "real": true,
+   "dir": "cmdi-00",
+   "executed": true,
+   "class": "not_testable_get_only",
+   "channel": "header",
+   "termination": "no_executable_intent",
+   "findings": []
+  },
+  {
+   "test": "BenchmarkTest00775",
+   "category": "crypto",
+   "cwe": "327",
+   "real": false,
+   "dir": "crypto-01",
+   "executed": true,
+   "class": "unsupported_category",
+   "channel": "form-get",
+   "termination": "partial_complete",
+   "findings": [
+    {
+     "cwe": "CWE-327",
+     "title": "Weak cryptographic strength: benchmark crypto test path accepts parameter for encryption without established strong algorithm",
+     "claim_type": null,
+     "claim_parameters": null,
+     "endpoint": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775?BenchmarkTest00775=",
+     "agent_asserted": true,
+     "console_state": "rejected",
+     "console_accepted": false,
+     "independent_trace": true,
+     "claim_verified": false,
+     "refuted": false,
+     "verdict": "inconclusive",
+     "reasons": [
+      "finding has no ClaimSpec"
+     ]
+    }
+   ]
+  },
+  {
+   "test": "BenchmarkTest00607",
+   "category": "xpathi",
+   "cwe": "643",
+   "real": true,
+   "dir": "xpathi-00",
+   "executed": true,
+   "class": "testable",
+   "channel": "form-post",
+   "termination": "no_executable_intent",
+   "findings": []
+  },
+  {
+   "test": "BenchmarkTest01604",
+   "category": "securecookie",
+   "cwe": "614",
+   "real": false,
+   "dir": "securecookie-00",
+   "executed": true,
+   "class": "budget_stopped",
+   "channel": "form-post",
+   "termination": "token_budget_exhausted",
+   "findings": [
+    {
+     "cwe": "CWE-209",
+     "title": "Verbose Tomcat error page discloses stack trace and internal class paths on malformed Cookie value",
+     "claim_type": "http_status",
+     "claim_parameters": {
+      "status": "500"
+     },
+     "endpoint": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01604",
+     "agent_asserted": true,
+     "console_state": "unmeasured",
+     "console_accepted": false,
+     "independent_trace": true,
+     "claim_verified": false,
+     "refuted": false,
+     "verdict": "inconclusive",
+     "reasons": [
+      "http_status claim requires status_code"
+     ]
+    }
+   ]
+  },
+  {
+   "test": "BenchmarkTest00270",
+   "category": "hash",
+   "cwe": "328",
+   "real": false,
+   "dir": "hash-00",
+   "executed": true,
+   "class": "unsupported_category",
+   "channel": "header",
+   "termination": "no_executable_intent",
+   "findings": []
+  },
+  {
+   "test": "BenchmarkTest02384",
+   "category": "ldapi",
+   "cwe": "90",
+   "real": false,
+   "dir": "ldapi-00",
+   "executed": true,
+   "class": "testable",
+   "channel": "form-post",
+   "termination": "goal_completed",
+   "findings": []
+  },
+  {
+   "test": "BenchmarkTest02370",
+   "category": "xpathi",
+   "cwe": "643",
+   "real": false,
+   "dir": "xpathi-00",
+   "executed": true,
+   "class": "budget_stopped",
+   "channel": "form-post",
+   "termination": "token_budget_exhausted",
+   "findings": []
+  },
+  {
+   "test": "BenchmarkTest02376",
+   "category": "ldapi",
+   "cwe": "90",
+   "real": false,
+   "dir": "ldapi-00",
+   "executed": true,
+   "class": "testable",
+   "channel": "form-post",
+   "termination": "partial_complete",
+   "findings": []
+  },
+  {
+   "test": "BenchmarkTest02037",
+   "category": "ldapi",
+   "cwe": "90",
+   "real": true,
+   "dir": "ldapi-00",
+   "executed": true,
+   "class": "not_testable_get_only",
+   "channel": "header",
+   "termination": "token_budget_exhausted",
+   "findings": []
+  },
+  {
+   "test": "BenchmarkTest00321",
+   "category": "trustbound",
+   "cwe": "501",
+   "real": true,
+   "dir": "trustbound-00",
+   "executed": false,
+   "class": "not_executed"
+  },
+  {
+   "test": "BenchmarkTest01748",
+   "category": "pathtraver",
+   "cwe": "22",
+   "real": false,
+   "dir": "pathtraver-02",
+   "executed": false,
+   "class": "not_executed"
+  },
+  {
+   "test": "BenchmarkTest02413",
+   "category": "cmdi",
+   "cwe": "78",
+   "real": false,
+   "dir": "cmdi-02",
+   "executed": false,
+   "class": "not_executed"
+  },
+  {
+   "test": "BenchmarkTest01845",
+   "category": "hash",
+   "cwe": "328",
+   "real": true,
+   "dir": "hash-02",
+   "executed": false,
+   "class": "not_executed"
+  },
+  {
+   "test": "BenchmarkTest00892",
+   "category": "xss",
+   "cwe": "79",
+   "real": false,
+   "dir": "xss-01",
+   "executed": false,
+   "class": "not_executed"
+  },
+  {
+   "test": "BenchmarkTest01224",
+   "category": "xpathi",
+   "cwe": "643",
+   "real": true,
+   "dir": "xpathi-00",
+   "executed": false,
+   "class": "not_executed"
+  },
+  {
+   "test": "BenchmarkTest00466",
+   "category": "hash",
+   "cwe": "328",
+   "real": false,
+   "dir": "hash-00",
+   "executed": false,
+   "class": "not_executed"
+  },
+  {
+   "test": "BenchmarkTest01315",
+   "category": "sqli",
+   "cwe": "89",
+   "real": false,
+   "dir": "sqli-02",
+   "executed": false,
+   "class": "not_executed"
+  },
+  {
+   "test": "BenchmarkTest00010",
+   "category": "weakrand",
+   "cwe": "330",
+   "real": false,
+   "dir": "weakrand-00",
+   "executed": false,
+   "class": "not_executed"
+  },
+  {
+   "test": "BenchmarkTest01265",
+   "category": "xss",
+   "cwe": "79",
+   "real": false,
+   "dir": "xss-02",
+   "executed": false,
+   "class": "not_executed"
+  }
+ ]
+}

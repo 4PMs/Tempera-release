@@ -1,0 +1,44 @@
+{
+ "state": "confirmed",
+ "goal_step": null,
+ "mapped": true,
+ "score": {
+  "score": null,
+  "band": null,
+  "scored": 0,
+  "by_band": {
+   "critical": 0,
+   "high": 0,
+   "medium": 0,
+   "low": 0
+  }
+ },
+ "weaknesses": [
+  {
+   "id": "CWE-89",
+   "name": "SQL injection in BenchmarkTest00679 parameter (error-based disclosure of concatenated SQL)",
+   "owasp": null,
+   "cvss": null,
+   "state": "confirmed",
+   "evidence_refs": [
+    "agent:24"
+   ],
+   "step": null,
+   "url": "https://cwe.mitre.org/data/definitions/89.html",
+   "mitigation": [],
+   "score": null,
+   "review": {
+    "cwe_id": "CWE-89",
+    "status": "accepted",
+    "note": "The disclosed SQL error shows the parameter's single quote was concatenated directly into the PASSWORD predicate, breaking the string literal. This is direct evidence of string-concatenated SQL with attacker-controlled input, consistent with CWE-89.",
+    "reviewed_at": "2026-12-03T07:42:21.135303+00:00",
+    "reviewed_by": "ai-auto"
+   },
+   "summary": "Requesting /benchmark/sqli-01/BenchmarkTest00679 with BenchmarkTest00679=' produced HTTP 500 with a Spring error page disclosing: \"org.springframework.jdbc.BadSqlGrammarException: StatementCallback; bad SQL grammar [SELECT TOP 1 userid from USERS where USERNAME='foo' and PASSWORD=''']; nested ... malformed string: '''\". The single quote from the parameter was concatenated directly into the SQL PASSWORD predicate, breaking the string literal (''' instead of a parameterized value). This demonstrates the page builds SQL by string concatenation with attacker-controlled input, allowing an attacker to alter the query (e.g. bypass authentication or extract data). The stack trace/SQL disclosure further aids exploitation.",
+   "severity": "high",
+   "finding_status": "confirmed",
+   "node_id": 19
+  }
+ ],
+ "techniques": []
+}

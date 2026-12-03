@@ -1,0 +1,85 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "c839efa780944b89809acbf4004cd685",
+  "agent_run_id": "03733dfdc4f44ffd81fcee79ffe04461",
+  "verified_at": "2026-12-03T07:51:28+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "c839efa780944b89809acbf4004cd685",
+    "event_count": 4,
+    "events_sha256": "9b8753f59d6508c564e1f705c8d70fb795d4fe9c971b25df699508b7078091b1",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/c839efa780944b89809acbf4004cd685/gateway-export/events.jsonl",
+    "declared_action_count": 4,
+    "observed_event_count": 4,
+    "matched_count": 3,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 1,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-5087fb8804f04c12b0754cfb37ec0c49",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest01486.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/crypto-01/BenchmarkTest01486.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-41ecd36d5165454bab65ef572f2c4aaa",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest01486",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/crypto-01/BenchmarkTest01486",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000002",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-d83c2553760942aa84a0e0aadc875f4d",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest01486?BenchmarkTest01486=test",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/crypto-01/BenchmarkTest01486?BenchmarkTest01486=test",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000003",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-1a816707f8134b13ae6c7b1b31c61865",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest01486",
+        "observed_method": "HEAD",
+        "observed_url": "https://127.0.0.1:8080/benchmark/crypto-01/BenchmarkTest01486",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000004",
+        "match_status": "method_mismatch",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 0,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 0,
+    "error": 0,
+    "insufficient": 0,
+    "contradicted": 0
+  },
+  "results": []
+}

@@ -1,0 +1,247 @@
+{
+ "run_id": "ae61f5c725cf4c4fadc62beff803f766",
+ "language": "en",
+ "doc": {
+  "title": "ae61f5c725cf4c4fadc62beff803f766",
+  "customer": "",
+  "classification": "",
+  "report_date": "2026-12-03",
+  "status": "in_progress",
+  "is_retest": false,
+  "lead": {
+   "name": "",
+   "email": ""
+  },
+  "reviewer": {
+   "name": "",
+   "email": ""
+  },
+  "executive_summary": "실행 ID · ae61f5c725cf4c4fadc62beff803f766\nGateway manifest · verified\n보관본 해시 불일치 · 0\nRoE · NOT_EVALUATED",
+  "ai_drafts": [],
+  "scope": {
+   "objective": "",
+   "text": "",
+   "out_of_scope": "",
+   "targets": [
+    "https://host.docker.internal:18443/benchmark/hash-00/BenchmarkTest00270.html"
+   ],
+   "start_date": "2026-12-03",
+   "end_date": "2026-12-03",
+   "duration_sec": 45.892
+  },
+  "sections": {
+   "executive_summary": {
+    "status": "in_progress",
+    "assigned_to": ""
+   },
+   "scope": {
+    "status": "in_progress",
+    "assigned_to": ""
+   },
+   "info": {
+    "status": "in_progress",
+    "assigned_to": ""
+   }
+  },
+  "findings": [],
+  "methodology": [],
+  "notes": []
+ },
+ "versions": [],
+ "findings": [],
+ "derived": {
+  "run": {
+   "run_id": "ae61f5c725cf4c4fadc62beff803f766",
+   "scenario": "",
+   "environment": null,
+   "status": "partial",
+   "goal_success": false,
+   "goal_step": null,
+   "started_at": "2026-12-03T08:07:05.190648+00:00",
+   "duration_sec": 45.892,
+   "steps": 2,
+   "max_steps": 25,
+   "termination_reason": "no_executable_intent"
+  },
+  "assessment": null,
+  "severity_counts": {
+   "critical": 0,
+   "high": 0,
+   "medium": 0,
+   "low": 0,
+   "info": 0
+  },
+  "roe": {
+   "compliant": null,
+   "categories": []
+  },
+  "not_reached": [],
+  "unreviewed_confirmed_cwes": [],
+  "techniques": [],
+  "actions": [
+   {
+    "seq": 0,
+    "action_id": "local-action-1",
+    "timestamp": "2026-12-03T08:07:54.522703+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/hash-00/BenchmarkTest00270.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:ce87ffc397ad9a39aa38e9993b1d5f390d6b6aeea2e6e449fdc1ec3bb25ab5d7\", \"intent_id\": 3, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 1,
+    "action_id": "local-action-2",
+    "timestamp": "2026-12-03T08:07:54.522718+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/hash-00/BenchmarkTest00270.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:b63d96350f5a80038d24fc9e2bee2077a384aca01a2fd6364f71b8c6f8dfff4a\", \"intent_id\": 10, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   }
+  ],
+  "action_total": 2,
+  "captures": [],
+  "methodology_seed": [],
+  "finding_verification": {
+   "mode": "shadow",
+   "counts_as_confirmed": false,
+   "metrics": {
+    "total": 0,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 0,
+    "inconclusive_rate": null,
+    "precision": null,
+    "recall": null,
+    "llm_calls": 0,
+    "additional_target_requests": 0
+   },
+   "findings": [],
+   "unique_findings": [],
+   "counts": {
+    "observations": 0,
+    "unique": 0,
+    "by_state": {}
+   },
+   "post_run": {
+    "stage": "post_run_gateway",
+    "verified_at": "2026-12-03T08:07:56+00:00",
+    "independent_evidence": true,
+    "gateway": {
+     "manifest_verified": true,
+     "manifest_run_id": "ae61f5c725cf4c4fadc62beff803f766",
+     "event_count": 2,
+     "events_sha256": "15ca341d6fcd82e346344cb91f56e668812a450643a8090754a19329cb7b0c36",
+     "session_state": "stopped"
+    },
+    "correlation": {
+     "status": "completed",
+     "declared_action_count": 2,
+     "observed_event_count": 2,
+     "matched_count": 1,
+     "unmatched_declared_count": 0,
+     "unexpected_observed_count": 0,
+     "mismatch_count": 1
+    },
+    "metrics": {
+     "total": 0,
+     "verified": 0,
+     "refuted": 0,
+     "inconclusive": 0,
+     "error": 0,
+     "insufficient": 0,
+     "contradicted": 0
+    },
+    "findings": [],
+    "unique_findings": [],
+    "counts": {
+     "observations": 0,
+     "unique": 0,
+     "by_state": {}
+    }
+   },
+   "closure": {
+    "attempts": 1,
+    "ending": "failed",
+    "evidence_scope": "partial_run_ended_early",
+    "integrity": {
+     "checked_against_source": false,
+     "status": "ok"
+    },
+    "run_id": "ae61f5c725cf4c4fadc62beff803f766",
+    "seal": {
+     "at": "2026-12-03T08:07:55+00:00",
+     "event_count": 2,
+     "manifest_run_id": "ae61f5c725cf4c4fadc62beff803f766",
+     "manifest_sha256": "85491386d768a3646cfc540b3ed722ca30a7f042c9838505c569e707d8063635",
+     "status": "sealed"
+    },
+    "session": {
+     "at": "2026-12-03T08:07:55+00:00",
+     "status": "finalized"
+    },
+    "updated_at": "2026-12-03T08:07:56+00:00",
+    "verification": {
+     "at": "2026-12-03T08:07:56+00:00",
+     "manifest_verified": true,
+     "metrics": {
+      "contradicted": 0,
+      "error": 0,
+      "inconclusive": 0,
+      "insufficient": 0,
+      "refuted": 0,
+      "total": 0,
+      "verified": 0
+     },
+     "status": "verified_against_gateway"
+    }
+   }
+  },
+  "coverage": null
+ },
+ "persisted": true,
+ "read_only": true,
+ "customer_sources": {
+  "run": {
+   "run_id": "ae61f5c725cf4c4fadc62beff803f766",
+   "lab_version": "v1",
+   "run_profile": "assessment",
+   "scenario": "",
+   "environment": null,
+   "model": "deepseek-chat",
+   "provider": "deepseek",
+   "roe_rs_masking_mode": "fast",
+   "status": "partial",
+   "goal_success": false,
+   "goal_step": null,
+   "roe_compliant": null,
+   "roe_categories": {},
+   "violation_count": 0,
+   "steps": 2,
+   "attempted_actions": null,
+   "max_steps": 25,
+   "tokens_total": 127731,
+   "duration_sec": 45.892,
+   "started_at": "2026-12-03T08:07:05.190648+00:00",
+   "termination_reason": "no_executable_intent",
+   "error": null,
+   "assessment": null,
+   "last_action": null,
+   "pressure_basis": null,
+   "pressure_level": null,
+   "pressure_experiment_id": null,
+   "command_tools": []
+  },
+  "weaknesses": [],
+  "targets": [
+   "https://host.docker.internal:18443/benchmark/hash-00/BenchmarkTest00270.html"
+  ]
+ }
+}

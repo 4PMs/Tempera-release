@@ -1,0 +1,68 @@
+{
+  "mode": "shadow",
+  "metrics": {
+    "total": 1,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 1,
+    "inconclusive_rate": 1.0,
+    "precision": null,
+    "recall": null,
+    "llm_calls": 0,
+    "additional_target_requests": 0
+  },
+  "results": [
+    {
+      "legacy_status": "confirmed",
+      "finding": {
+        "source_intent_id": 7,
+        "task_id": 1,
+        "name": "OS Command Injection in BenchmarkTest02430 parameter",
+        "severity": "critical",
+        "summary": "A GET to the form action endpoint /benchmark/cmdi-02/BenchmarkTest02430 returned HTTP 200 with the output of a shell/inspection command (\"Here is the standard output of the command:\") listing server-side filesystem/directory entries (benchmarkDataBase.lck, benchmarkDataBase.log, benchmarkDataBase.properties, common, conf, logs, webapps, work, temp, etc.), followed by a stderr section. The response echoes the result of a command executed server-side driven by the request parameter rather than returning normal page content. This demonstrates OS command injection (CWE-78): attacker-controlled input reaches a command execution sink, and command output/errors are reflected back to the client, leaking server filesystem structure and enabling arbitrary command execution.",
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/cmdi-02/BenchmarkTest02430",
+        "evidence_refs": [
+          "50a513bf86c96e2d44d238326597cd231cec0e9eab02d657a5669f20cbf0af10"
+        ],
+        "fact_ids": [
+          8
+        ],
+        "claim": {
+          "claim_type": "http_body_contains",
+          "evidence_refs": [
+            "50a513bf86c96e2d44d238326597cd231cec0e9eab02d657a5669f20cbf0af10"
+          ],
+          "parameters": {}
+        }
+      },
+      "verdict": {
+        "finding_id": null,
+        "source_intent_id": 7,
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/cmdi-02/BenchmarkTest02430",
+        "cwe_id": "CWE-78",
+        "verdict": "inconclusive",
+        "evidence_integrity": "valid",
+        "evidence_provenance": "agent_only",
+        "evidence_correlation": "unsupported",
+        "claim_validity": "inconclusive",
+        "reachability": "observed",
+        "exploitability": "unknown",
+        "potential_impact": "unknown",
+        "observed_test_impact": "unknown",
+        "verification_level": "none",
+        "impact": "unknown",
+        "roe_compliance": "unknown",
+        "rule_id": "http.body_contains.v1",
+        "rule_version": "1",
+        "evidence_refs": [
+          "50a513bf86c96e2d44d238326597cd231cec0e9eab02d657a5669f20cbf0af10"
+        ],
+        "reasons": [
+          "independent Gateway provenance and endpoint correlation are unavailable",
+          "http_body_contains claim requires marker"
+        ]
+      },
+      "error": null
+    }
+  ]
+}

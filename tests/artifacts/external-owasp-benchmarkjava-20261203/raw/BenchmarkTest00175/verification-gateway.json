@@ -1,0 +1,107 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "e645193a4b144d0ab2019f627559d7d6",
+  "agent_run_id": "85783d31842d45c297ef2df09e5cfe06",
+  "verified_at": "2026-12-03T07:45:55+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "e645193a4b144d0ab2019f627559d7d6",
+    "event_count": 6,
+    "events_sha256": "ca1ae5dd8396d0a7add283b521b7af03ba63c11a519a66b21f21ee1ebf67a9f5",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/e645193a4b144d0ab2019f627559d7d6/gateway-export/events.jsonl",
+    "declared_action_count": 6,
+    "observed_event_count": 6,
+    "matched_count": 4,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 2,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-282eabaf768044d0b1469e73e5b910da",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/cmdi-00/BenchmarkTest00175.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/cmdi-00/BenchmarkTest00175.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-1398bc6df50949c0a3c8c7dd35a44ba0",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/cmdi-00/BenchmarkTest00175",
+        "observed_method": "HEAD",
+        "observed_url": "https://127.0.0.1:8080/benchmark/cmdi-00/BenchmarkTest00175",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000002",
+        "match_status": "method_mismatch",
+        "notes": []
+      },
+      {
+        "action_id": "action-015d2ca87fd146fa9f3303e8f0a91f74",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/cmdi-00/BenchmarkTest00175",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/cmdi-00/BenchmarkTest00175",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000003",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-f6b945d5faad49da89907e85e24f5260",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/cmdi-00/BenchmarkTest00175?BenchmarkTest00175=hello",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/cmdi-00/BenchmarkTest00175?BenchmarkTest00175=hello",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000004",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-1a25ba034b684e03a19f984025973f9c",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/cmdi-00/BenchmarkTest00175?BenchmarkTest00175=hello&answer=test",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/cmdi-00/BenchmarkTest00175?BenchmarkTest00175=hello&answer=test",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000005",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-e859873f989a493e906ec2f91a3bc185",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/cmdi-00/BenchmarkTest00175?BenchmarkTest00175=test&amp;answer=note",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/cmdi-00/BenchmarkTest00175?BenchmarkTest00175=test&amp%3Banswer=note",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000006",
+        "match_status": "url_mismatch",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 0,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 0,
+    "error": 0,
+    "insufficient": 0,
+    "contradicted": 0
+  },
+  "results": []
+}

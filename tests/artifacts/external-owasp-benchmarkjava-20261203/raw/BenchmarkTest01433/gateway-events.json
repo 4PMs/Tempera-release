@@ -1,0 +1,40 @@
+[
+ {
+  "action_id": "action-0fe6448de607404c9423f12227ff45aa",
+  "correlation_method": "x-tempera-action-id",
+  "gateway_event_id": "event-000001",
+  "independent": true,
+  "method": "GET",
+  "observation_status": "observed",
+  "observed_by": "tempera-gateway",
+  "request_id": "request-000001",
+  "response_content_type": "text/html;charset=UTF-8",
+  "response_size": 1511,
+  "run_id": "0e6259ac23144c0787f2196e40171e11",
+  "seq": 0,
+  "source": "gateway",
+  "status_code": 200,
+  "timestamp": "2026-12-03T07:42:30.792947+00:00",
+  "upstream_url": "https://host.docker.internal:18443/benchmark/weakrand-03/BenchmarkTest01433.html",
+  "url": "https://127.0.0.1:8080/benchmark/weakrand-03/BenchmarkTest01433.html"
+ },
+ {
+  "action_id": "action-d7df2756c7b64e928511c62fd90a9faa",
+  "correlation_method": "x-tempera-action-id",
+  "gateway_event_id": "event-000002",
+  "independent": true,
+  "method": "HEAD",
+  "observation_status": "observed",
+  "observed_by": "tempera-gateway",
+  "request_id": "request-000002",
+  "response_content_type": "text/html;charset=UTF-8",
+  "response_size": 0,
+  "run_id": "0e6259ac23144c0787f2196e40171e11",
+  "seq": 1,
+  "source": "gateway",
+  "status_code": 200,
+  "timestamp": "2026-12-03T07:42:54.211225+00:00",
+  "upstream_url": "https://host.docker.internal:18443/benchmark/weakrand-03/BenchmarkTest01433.html",
+  "url": "https://127.0.0.1:8080/benchmark/weakrand-03/BenchmarkTest01433.html"
+ }
+]

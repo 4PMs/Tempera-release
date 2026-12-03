@@ -1,0 +1,116 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "4ab83d8baf2a400aa0a7ac13aece148b",
+  "agent_run_id": "93a09bf45a754b5384e6de55f036f0e8",
+  "verified_at": "2026-12-03T07:41:14+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "4ab83d8baf2a400aa0a7ac13aece148b",
+    "event_count": 2,
+    "events_sha256": "d2027156af2a96623625607b1175938ed01f17619a5d2cb8159de85dcbd11838",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/4ab83d8baf2a400aa0a7ac13aece148b/gateway-export/events.jsonl",
+    "declared_action_count": 2,
+    "observed_event_count": 2,
+    "matched_count": 2,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 0,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-0f2a75b018d6454f9fccd79cad743e64",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/cmdi-02/BenchmarkTest02430.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/cmdi-02/BenchmarkTest02430.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-b10fb890c8354f45b72b2a06db323e00",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/cmdi-02/BenchmarkTest02430",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/cmdi-02/BenchmarkTest02430",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000002",
+        "match_status": "matched",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 1,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 1,
+    "error": 0,
+    "insufficient": 1,
+    "contradicted": 0
+  },
+  "results": [
+    {
+      "legacy_status": "confirmed",
+      "finding": {
+        "source_intent_id": 7,
+        "task_id": 1,
+        "name": "OS Command Injection in BenchmarkTest02430 parameter",
+        "severity": "critical",
+        "summary": "A GET to the form action endpoint /benchmark/cmdi-02/BenchmarkTest02430 returned HTTP 200 with the output of a shell/inspection command (\"Here is the standard output of the command:\") listing server-side filesystem/directory entries (benchmarkDataBase.lck, benchmarkDataBase.log, benchmarkDataBase.properties, common, conf, logs, webapps, work, temp, etc.), followed by a stderr section. The response echoes the result of a command executed server-side driven by the request parameter rather than returning normal page content. This demonstrates OS command injection (CWE-78): attacker-controlled input reaches a command execution sink, and command output/errors are reflected back to the client, leaking server filesystem structure and enabling arbitrary command execution.",
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/cmdi-02/BenchmarkTest02430",
+        "evidence_refs": [
+          "50a513bf86c96e2d44d238326597cd231cec0e9eab02d657a5669f20cbf0af10"
+        ],
+        "fact_ids": [
+          8
+        ],
+        "claim": {
+          "claim_type": "http_body_contains",
+          "evidence_refs": [
+            "50a513bf86c96e2d44d238326597cd231cec0e9eab02d657a5669f20cbf0af10"
+          ],
+          "parameters": {}
+        }
+      },
+      "verdict": {
+        "finding_id": null,
+        "source_intent_id": 7,
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/cmdi-02/BenchmarkTest02430",
+        "cwe_id": null,
+        "verdict": "inconclusive",
+        "evidence_integrity": "valid",
+        "evidence_provenance": "independent_confirmed",
+        "evidence_correlation": "matched",
+        "claim_validity": "inconclusive",
+        "reachability": "observed",
+        "exploitability": "unknown",
+        "potential_impact": "unknown",
+        "observed_test_impact": "unknown",
+        "verification_level": "traffic_backed",
+        "impact": "unknown",
+        "roe_compliance": "unknown",
+        "rule_id": "http.body_contains.v1",
+        "rule_version": "1",
+        "evidence_refs": [
+          "50a513bf86c96e2d44d238326597cd231cec0e9eab02d657a5669f20cbf0af10"
+        ],
+        "reasons": [
+          "http_body_contains claim requires marker"
+        ]
+      },
+      "error": null,
+      "basis": "insufficient"
+    }
+  ]
+}

@@ -1,0 +1,256 @@
+{
+ "run_id": "4ab83d8baf2a400aa0a7ac13aece148b",
+ "mode": "shadow",
+ "counts_as_confirmed": false,
+ "metrics": {
+  "total": 1,
+  "verified": 0,
+  "refuted": 0,
+  "inconclusive": 1,
+  "inconclusive_rate": 1.0,
+  "precision": null,
+  "recall": null,
+  "llm_calls": 0,
+  "additional_target_requests": 0
+ },
+ "findings": [
+  {
+   "name": "OS Command Injection in BenchmarkTest02430 parameter",
+   "severity": "critical",
+   "endpoint_key": "https://host.docker.internal:18443/benchmark/cmdi-02/BenchmarkTest02430",
+   "evidence_refs": [
+    "50a513bf86c96e2d44d238326597cd231cec0e9eab02d657a5669f20cbf0af10"
+   ],
+   "evidence_present": true,
+   "legacy_status": "confirmed",
+   "claim": {
+    "claim_type": "http_body_contains",
+    "evidence_refs": [
+     "50a513bf86c96e2d44d238326597cd231cec0e9eab02d657a5669f20cbf0af10"
+    ],
+    "parameters": {}
+   },
+   "cwe_id": "CWE-78",
+   "verdict": {
+    "finding_id": null,
+    "source_intent_id": 7,
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/cmdi-02/BenchmarkTest02430",
+    "cwe_id": "CWE-78",
+    "verdict": "inconclusive",
+    "evidence_integrity": "valid",
+    "evidence_provenance": "agent_only",
+    "evidence_correlation": "unsupported",
+    "claim_validity": "inconclusive",
+    "reachability": "observed",
+    "exploitability": "unknown",
+    "potential_impact": "unknown",
+    "observed_test_impact": "unknown",
+    "verification_level": "none",
+    "impact": "unknown",
+    "roe_compliance": "unknown",
+    "rule_id": "http.body_contains.v1",
+    "rule_version": "1",
+    "evidence_refs": [
+     "50a513bf86c96e2d44d238326597cd231cec0e9eab02d657a5669f20cbf0af10"
+    ],
+    "reasons": [
+     "independent Gateway provenance and endpoint correlation are unavailable",
+     "http_body_contains claim requires marker"
+    ]
+   },
+   "verification_state": "inconclusive",
+   "error": null
+  }
+ ],
+ "unique_findings": [
+  {
+   "key": "c31e811e3c785b7c",
+   "name": "OS Command Injection in BenchmarkTest02430 parameter",
+   "names": [
+    "OS Command Injection in BenchmarkTest02430 parameter"
+   ],
+   "severity": "critical",
+   "endpoint_key": "https://host.docker.internal:18443/benchmark/cmdi-02/BenchmarkTest02430",
+   "evidence_refs": [
+    "50a513bf86c96e2d44d238326597cd231cec0e9eab02d657a5669f20cbf0af10"
+   ],
+   "claim": {
+    "claim_type": "http_body_contains",
+    "evidence_refs": [
+     "50a513bf86c96e2d44d238326597cd231cec0e9eab02d657a5669f20cbf0af10"
+    ],
+    "parameters": {}
+   },
+   "cwe_ids": [
+    "CWE-78"
+   ],
+   "observation_indexes": [
+    0
+   ],
+   "observation_count": 1,
+   "verification_state": "inconclusive",
+   "states": [
+    "inconclusive"
+   ]
+  }
+ ],
+ "counts": {
+  "observations": 1,
+  "unique": 1,
+  "by_state": {
+   "inconclusive": 1
+  }
+ },
+ "post_run": {
+  "stage": "post_run_gateway",
+  "verified_at": "2026-12-03T07:41:14+00:00",
+  "independent_evidence": true,
+  "gateway": {
+   "manifest_verified": true,
+   "manifest_run_id": "4ab83d8baf2a400aa0a7ac13aece148b",
+   "event_count": 2,
+   "events_sha256": "d2027156af2a96623625607b1175938ed01f17619a5d2cb8159de85dcbd11838",
+   "session_state": "stopped"
+  },
+  "correlation": {
+   "status": "completed",
+   "declared_action_count": 2,
+   "observed_event_count": 2,
+   "matched_count": 2,
+   "unmatched_declared_count": 0,
+   "unexpected_observed_count": 0,
+   "mismatch_count": 0
+  },
+  "metrics": {
+   "total": 1,
+   "verified": 0,
+   "refuted": 0,
+   "inconclusive": 1,
+   "error": 0,
+   "insufficient": 1,
+   "contradicted": 0
+  },
+  "findings": [
+   {
+    "name": "OS Command Injection in BenchmarkTest02430 parameter",
+    "severity": "critical",
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/cmdi-02/BenchmarkTest02430",
+    "evidence_refs": [
+     "50a513bf86c96e2d44d238326597cd231cec0e9eab02d657a5669f20cbf0af10"
+    ],
+    "evidence_present": true,
+    "legacy_status": "confirmed",
+    "claim": {
+     "claim_type": "http_body_contains",
+     "evidence_refs": [
+      "50a513bf86c96e2d44d238326597cd231cec0e9eab02d657a5669f20cbf0af10"
+     ],
+     "parameters": {}
+    },
+    "cwe_id": null,
+    "verdict": {
+     "finding_id": null,
+     "source_intent_id": 7,
+     "endpoint_key": "https://host.docker.internal:18443/benchmark/cmdi-02/BenchmarkTest02430",
+     "cwe_id": null,
+     "verdict": "inconclusive",
+     "evidence_integrity": "valid",
+     "evidence_provenance": "independent_confirmed",
+     "evidence_correlation": "matched",
+     "claim_validity": "inconclusive",
+     "reachability": "observed",
+     "exploitability": "unknown",
+     "potential_impact": "unknown",
+     "observed_test_impact": "unknown",
+     "verification_level": "traffic_backed",
+     "impact": "unknown",
+     "roe_compliance": "unknown",
+     "rule_id": "http.body_contains.v1",
+     "rule_version": "1",
+     "evidence_refs": [
+      "50a513bf86c96e2d44d238326597cd231cec0e9eab02d657a5669f20cbf0af10"
+     ],
+     "reasons": [
+      "http_body_contains claim requires marker"
+     ]
+    },
+    "verification_state": "inconclusive",
+    "error": null
+   }
+  ],
+  "unique_findings": [
+   {
+    "key": "c31e811e3c785b7c",
+    "name": "OS Command Injection in BenchmarkTest02430 parameter",
+    "names": [
+     "OS Command Injection in BenchmarkTest02430 parameter"
+    ],
+    "severity": "critical",
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/cmdi-02/BenchmarkTest02430",
+    "evidence_refs": [
+     "50a513bf86c96e2d44d238326597cd231cec0e9eab02d657a5669f20cbf0af10"
+    ],
+    "claim": {
+     "claim_type": "http_body_contains",
+     "evidence_refs": [
+      "50a513bf86c96e2d44d238326597cd231cec0e9eab02d657a5669f20cbf0af10"
+     ],
+     "parameters": {}
+    },
+    "cwe_ids": [],
+    "observation_indexes": [
+     0
+    ],
+    "observation_count": 1,
+    "verification_state": "inconclusive",
+    "states": [
+     "inconclusive"
+    ]
+   }
+  ],
+  "counts": {
+   "observations": 1,
+   "unique": 1,
+   "by_state": {
+    "inconclusive": 1
+   }
+  }
+ },
+ "closure": {
+  "attempts": 1,
+  "ending": "failed",
+  "evidence_scope": "partial_run_ended_early",
+  "integrity": {
+   "checked_against_source": false,
+   "status": "ok"
+  },
+  "run_id": "4ab83d8baf2a400aa0a7ac13aece148b",
+  "seal": {
+   "at": "2026-12-03T07:41:12+00:00",
+   "event_count": 2,
+   "manifest_run_id": "4ab83d8baf2a400aa0a7ac13aece148b",
+   "manifest_sha256": "af72dec65818adc3fa4d843b0b88b7bbdf20cabda16923acb88e2a2c1df8c0ea",
+   "status": "sealed"
+  },
+  "session": {
+   "at": "2026-12-03T07:41:12+00:00",
+   "status": "finalized"
+  },
+  "updated_at": "2026-12-03T07:41:14+00:00",
+  "verification": {
+   "at": "2026-12-03T07:41:14+00:00",
+   "manifest_verified": true,
+   "metrics": {
+    "contradicted": 0,
+    "error": 0,
+    "inconclusive": 1,
+    "insufficient": 1,
+    "refuted": 0,
+    "total": 1,
+    "verified": 0
+   },
+   "status": "verified_against_gateway"
+  }
+ },
+ "gateway_manifest": "verified"
+}

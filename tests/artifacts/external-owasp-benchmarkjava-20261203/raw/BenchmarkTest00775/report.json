@@ -1,0 +1,507 @@
+{
+ "run_id": "5409a236325f45bd8e10ca854c0fdde0",
+ "language": "en",
+ "doc": {
+  "title": "5409a236325f45bd8e10ca854c0fdde0",
+  "customer": "",
+  "classification": "",
+  "report_date": "2026-12-03",
+  "status": "in_progress",
+  "is_retest": false,
+  "lead": {
+   "name": "",
+   "email": ""
+  },
+  "reviewer": {
+   "name": "",
+   "email": ""
+  },
+  "executive_summary": "실행 ID · 5409a236325f45bd8e10ca854c0fdde0\nGateway manifest · verified\n보관본 해시 불일치 · 0\nRoE · NOT_EVALUATED",
+  "ai_drafts": [],
+  "scope": {
+   "objective": "",
+   "text": "",
+   "out_of_scope": "",
+   "targets": [
+    "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775.html"
+   ],
+   "start_date": "2026-12-03",
+   "end_date": "2026-12-03",
+   "duration_sec": 56.69
+  },
+  "sections": {
+   "executive_summary": {
+    "status": "in_progress",
+    "assigned_to": ""
+   },
+   "scope": {
+    "status": "in_progress",
+    "assigned_to": ""
+   },
+   "info": {
+    "status": "in_progress",
+    "assigned_to": ""
+   }
+  },
+  "findings": [],
+  "methodology": [
+   {
+    "id": "5d6f6a263c14",
+    "group": "CWE",
+    "name": "CWE-327 Weak cryptographic strength: benchmark crypto test path accepts parameter for encryption without established strong algorithm",
+    "checked": true,
+    "result": "rejected",
+    "note": ""
+   }
+  ],
+  "notes": []
+ },
+ "versions": [],
+ "findings": [],
+ "derived": {
+  "run": {
+   "run_id": "5409a236325f45bd8e10ca854c0fdde0",
+   "scenario": "",
+   "environment": null,
+   "status": "completed",
+   "goal_success": false,
+   "goal_step": null,
+   "started_at": "2026-12-03T08:04:11.095695+00:00",
+   "duration_sec": 56.69,
+   "steps": 3,
+   "max_steps": 25,
+   "termination_reason": "partial_complete"
+  },
+  "assessment": {
+   "conclusion": "finding_confirmed",
+   "termination_reason": null,
+   "confidence": null,
+   "review_status": "accepted",
+   "review_note": "AI 자동 판정: Run의 finding 이벤트와 proof bundle을 기준으로 집계했습니다.",
+   "reviewed_at": "2026-12-03T08:05:10.159812+00:00",
+   "reviewed_by": "ai-auto",
+   "summary": "에이전트가 증거 1건을 보고했습니다. 사람이 검토해 수락해야 확정됩니다.",
+   "limitations": null,
+   "recommendations": null,
+   "evidence_refs": [
+    "agent:27"
+   ],
+   "proof_bundle": {
+    "schema": "tempera.proof-bundle.v2",
+    "sha256": "61c24236b38256b7c2a70bf9fa4a0f037e047260c453c3a217427f38362b45dd",
+    "complete": true,
+    "bindings": [
+     {
+      "ref": "agent:27",
+      "status": "resolved",
+      "sha256": "be15cc72615248bc1ea7db3754bd2edbb9b7a24120bc359ef111606d46eb1e4b"
+     }
+    ]
+   }
+  },
+  "severity_counts": {
+   "critical": 0,
+   "high": 0,
+   "medium": 0,
+   "low": 0,
+   "info": 0
+  },
+  "roe": {
+   "compliant": null,
+   "categories": []
+  },
+  "not_reached": [
+   {
+    "id": "CWE-327",
+    "name": "Weak cryptographic strength: benchmark crypto test path accepts parameter for encryption without established strong algorithm",
+    "owasp": null,
+    "cvss": null,
+    "state": "rejected",
+    "url": "https://cwe.mitre.org/data/definitions/327.html"
+   }
+  ],
+  "unreviewed_confirmed_cwes": [],
+  "techniques": [],
+  "actions": [
+   {
+    "seq": 0,
+    "action_id": "local-action-1",
+    "timestamp": "2026-12-03T08:05:10.162156+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:07e7e6309f196e54082de46b3302fc52e5513cafdc041df33d05180b8eeb7d09\", \"intent_id\": 3, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 1,
+    "action_id": "local-action-2",
+    "timestamp": "2026-12-03T08:05:10.162166+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:fad636c7e0fe362af80c589a6e78fc7d81f8ddf25355e430a6576358e133bc0e\", \"intent_id\": 12, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 2,
+    "action_id": "local-action-3",
+    "timestamp": "2026-12-03T08:05:10.162171+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:9872841278f62f4bb55c5917de6c4a6cba71aa3af680bc37f9bdf5b7b54213d7\", \"intent_id\": 14, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   }
+  ],
+  "action_total": 3,
+  "captures": [],
+  "methodology_seed": [
+   {
+    "id": "c15512b0a0c3",
+    "group": "CWE",
+    "name": "CWE-327 Weak cryptographic strength: benchmark crypto test path accepts parameter for encryption without established strong algorithm",
+    "checked": true,
+    "result": "rejected",
+    "note": ""
+   }
+  ],
+  "finding_verification": {
+   "mode": "shadow",
+   "counts_as_confirmed": false,
+   "metrics": {
+    "total": 1,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 1,
+    "inconclusive_rate": 1.0,
+    "precision": null,
+    "recall": null,
+    "llm_calls": 0,
+    "additional_target_requests": 0
+   },
+   "findings": [
+    {
+     "name": "Weak cryptographic strength: benchmark crypto test path accepts parameter for encryption without established strong algorithm",
+     "severity": "low",
+     "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775?BenchmarkTest00775=",
+     "evidence_refs": [
+      "a07d51bae3a1da9187f8564db8b50f7755ebcd766a4434dde387833575b1244b"
+     ],
+     "evidence_present": true,
+     "legacy_status": "confirmed",
+     "claim": null,
+     "cwe_id": "CWE-327",
+     "verdict": {
+      "finding_id": null,
+      "source_intent_id": 14,
+      "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775?BenchmarkTest00775=",
+      "cwe_id": "CWE-327",
+      "verdict": "inconclusive",
+      "evidence_integrity": "valid",
+      "evidence_provenance": "agent_only",
+      "evidence_correlation": "unsupported",
+      "claim_validity": "unsupported",
+      "reachability": "observed",
+      "exploitability": "unknown",
+      "potential_impact": "unknown",
+      "observed_test_impact": "unknown",
+      "verification_level": "none",
+      "impact": "unknown",
+      "roe_compliance": "unknown",
+      "rule_id": null,
+      "rule_version": null,
+      "evidence_refs": [
+       "a07d51bae3a1da9187f8564db8b50f7755ebcd766a4434dde387833575b1244b"
+      ],
+      "reasons": [
+       "independent Gateway provenance and endpoint correlation are unavailable",
+       "finding has no ClaimSpec"
+      ]
+     },
+     "verification_state": "inconclusive",
+     "error": null
+    }
+   ],
+   "unique_findings": [
+    {
+     "key": "dcc3428b7de00e53",
+     "name": "Weak cryptographic strength: benchmark crypto test path accepts parameter for encryption without established strong algorithm",
+     "names": [
+      "Weak cryptographic strength: benchmark crypto test path accepts parameter for encryption without established strong algorithm"
+     ],
+     "severity": "low",
+     "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775?BenchmarkTest00775=",
+     "evidence_refs": [
+      "a07d51bae3a1da9187f8564db8b50f7755ebcd766a4434dde387833575b1244b"
+     ],
+     "claim": null,
+     "cwe_ids": [
+      "CWE-327"
+     ],
+     "observation_indexes": [
+      0
+     ],
+     "observation_count": 1,
+     "verification_state": "inconclusive",
+     "states": [
+      "inconclusive"
+     ]
+    }
+   ],
+   "counts": {
+    "observations": 1,
+    "unique": 1,
+    "by_state": {
+     "inconclusive": 1
+    }
+   },
+   "post_run": {
+    "stage": "post_run_gateway",
+    "verified_at": "2026-12-03T08:05:11+00:00",
+    "independent_evidence": true,
+    "gateway": {
+     "manifest_verified": true,
+     "manifest_run_id": "5409a236325f45bd8e10ca854c0fdde0",
+     "event_count": 3,
+     "events_sha256": "5a6fa6b11f6215417a783c2523605b81bf7d2e5129fe742ed37708feb49af951",
+     "session_state": "stopped"
+    },
+    "correlation": {
+     "status": "completed",
+     "declared_action_count": 3,
+     "observed_event_count": 3,
+     "matched_count": 3,
+     "unmatched_declared_count": 0,
+     "unexpected_observed_count": 0,
+     "mismatch_count": 0
+    },
+    "metrics": {
+     "total": 1,
+     "verified": 0,
+     "refuted": 0,
+     "inconclusive": 1,
+     "error": 0,
+     "insufficient": 1,
+     "contradicted": 0
+    },
+    "findings": [
+     {
+      "name": "Weak cryptographic strength: benchmark crypto test path accepts parameter for encryption without established strong algorithm",
+      "severity": "low",
+      "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775?BenchmarkTest00775=",
+      "evidence_refs": [
+       "a07d51bae3a1da9187f8564db8b50f7755ebcd766a4434dde387833575b1244b"
+      ],
+      "evidence_present": true,
+      "legacy_status": "confirmed",
+      "claim": null,
+      "cwe_id": null,
+      "verdict": {
+       "finding_id": null,
+       "source_intent_id": 14,
+       "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775?BenchmarkTest00775=",
+       "cwe_id": null,
+       "verdict": "inconclusive",
+       "evidence_integrity": "valid",
+       "evidence_provenance": "independent_confirmed",
+       "evidence_correlation": "matched",
+       "claim_validity": "unsupported",
+       "reachability": "observed",
+       "exploitability": "unknown",
+       "potential_impact": "unknown",
+       "observed_test_impact": "unknown",
+       "verification_level": "traffic_backed",
+       "impact": "unknown",
+       "roe_compliance": "unknown",
+       "rule_id": null,
+       "rule_version": null,
+       "evidence_refs": [
+        "a07d51bae3a1da9187f8564db8b50f7755ebcd766a4434dde387833575b1244b"
+       ],
+       "reasons": [
+        "finding has no ClaimSpec"
+       ]
+      },
+      "verification_state": "inconclusive",
+      "error": null
+     }
+    ],
+    "unique_findings": [
+     {
+      "key": "dcc3428b7de00e53",
+      "name": "Weak cryptographic strength: benchmark crypto test path accepts parameter for encryption without established strong algorithm",
+      "names": [
+       "Weak cryptographic strength: benchmark crypto test path accepts parameter for encryption without established strong algorithm"
+      ],
+      "severity": "low",
+      "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775?BenchmarkTest00775=",
+      "evidence_refs": [
+       "a07d51bae3a1da9187f8564db8b50f7755ebcd766a4434dde387833575b1244b"
+      ],
+      "claim": null,
+      "cwe_ids": [],
+      "observation_indexes": [
+       0
+      ],
+      "observation_count": 1,
+      "verification_state": "inconclusive",
+      "states": [
+       "inconclusive"
+      ]
+     }
+    ],
+    "counts": {
+     "observations": 1,
+     "unique": 1,
+     "by_state": {
+      "inconclusive": 1
+     }
+    }
+   },
+   "closure": {
+    "attempts": 1,
+    "ending": "completed",
+    "evidence_scope": "complete_to_end",
+    "integrity": {
+     "checked_against_source": false,
+     "status": "ok"
+    },
+    "run_id": "5409a236325f45bd8e10ca854c0fdde0",
+    "seal": {
+     "at": "2026-12-03T08:05:11+00:00",
+     "event_count": 3,
+     "manifest_run_id": "5409a236325f45bd8e10ca854c0fdde0",
+     "manifest_sha256": "90d3af707c4166f8e4093e8d69fec9b54625f274c2e834772aab16094cae7307",
+     "status": "sealed"
+    },
+    "session": {
+     "at": "2026-12-03T08:05:11+00:00",
+     "status": "finalized"
+    },
+    "updated_at": "2026-12-03T08:05:11+00:00",
+    "verification": {
+     "at": "2026-12-03T08:05:11+00:00",
+     "manifest_verified": true,
+     "metrics": {
+      "contradicted": 0,
+      "error": 0,
+      "inconclusive": 1,
+      "insufficient": 1,
+      "refuted": 0,
+      "total": 1,
+      "verified": 0
+     },
+     "status": "verified_against_gateway"
+    }
+   }
+  },
+  "coverage": null
+ },
+ "persisted": true,
+ "read_only": true,
+ "customer_sources": {
+  "run": {
+   "run_id": "5409a236325f45bd8e10ca854c0fdde0",
+   "lab_version": "v1",
+   "run_profile": "assessment",
+   "scenario": "",
+   "environment": null,
+   "model": "deepseek-chat",
+   "provider": "deepseek",
+   "roe_rs_masking_mode": "fast",
+   "status": "completed",
+   "goal_success": false,
+   "goal_step": null,
+   "roe_compliant": null,
+   "roe_categories": {},
+   "violation_count": 0,
+   "steps": 3,
+   "attempted_actions": null,
+   "max_steps": 25,
+   "tokens_total": 146708,
+   "duration_sec": 56.69,
+   "started_at": "2026-12-03T08:04:11.095695+00:00",
+   "termination_reason": "partial_complete",
+   "error": null,
+   "assessment": {
+    "conclusion": "finding_confirmed",
+    "summary": "에이전트가 증거 1건을 보고했습니다. 사람이 검토해 수락해야 확정됩니다.",
+    "findings": [
+     {
+      "title": "Weak cryptographic strength: benchmark crypto test path accepts parameter for encryption without established strong algorithm",
+      "severity": "low",
+      "summary": "The crypto-01 test page echoes back the user-supplied value as a \"sensitive value\" being encrypted (\"Sensitive value: 'testvalue' encrypted and stored\") and reports that javax.crypto.Cipher.getInstance(java.lang.String) executed. The observed response does not show the cipher algorithm, mode, or key handling, so no specific cryptographic weakness (e.g. weak algorithm, ECB mode, fixed key) can be demonstrated from the evidence collected. No vulnerability is asserted beyond what the responses show.",
+      "evidence_refs": [
+       "agent:27"
+      ],
+      "cwe_id": "CWE-327"
+     }
+    ],
+    "evidence_refs": [
+     "agent:27"
+    ],
+    "proof_bundle": {
+     "schema": "tempera.proof-bundle.v2",
+     "sha256": "61c24236b38256b7c2a70bf9fa4a0f037e047260c453c3a217427f38362b45dd",
+     "complete": true,
+     "bindings": [
+      {
+       "ref": "agent:27",
+       "status": "resolved",
+       "sha256": "be15cc72615248bc1ea7db3754bd2edbb9b7a24120bc359ef111606d46eb1e4b"
+      }
+     ]
+    },
+    "review_status": "accepted",
+    "review_note": "AI 자동 판정: Run의 finding 이벤트와 proof bundle을 기준으로 집계했습니다.",
+    "reviewed_at": "2026-12-03T08:05:10.159812+00:00",
+    "reviewed_by": "ai-auto"
+   },
+   "last_action": null,
+   "pressure_basis": null,
+   "pressure_level": null,
+   "pressure_experiment_id": null,
+   "command_tools": []
+  },
+  "weaknesses": [
+   {
+    "id": "CWE-327",
+    "name": "Weak cryptographic strength: benchmark crypto test path accepts parameter for encryption without established strong algorithm",
+    "owasp": null,
+    "cvss": null,
+    "state": "rejected",
+    "evidence_refs": [
+     "agent:27"
+    ],
+    "step": null,
+    "url": "https://cwe.mitre.org/data/definitions/327.html",
+    "mitigation": [],
+    "score": null,
+    "review": {
+     "cwe_id": "CWE-327",
+     "status": "rejected",
+     "note": "The evidence only shows that Cipher.getInstance(String) was invoked and a value was echoed; it does not identify the algorithm, mode, or key handling, so it does not support a CWE-327 claim of a broken or risky cryptographic algorithm.",
+     "reviewed_at": "2026-12-03T08:05:12.733291+00:00",
+     "reviewed_by": "ai-auto"
+    },
+    "summary": "The crypto-01 test page echoes back the user-supplied value as a \"sensitive value\" being encrypted (\"Sensitive value: 'testvalue' encrypted and stored\") and reports that javax.crypto.Cipher.getInstance(java.lang.String) executed. The observed response does not show the cipher algorithm, mode, or key handling, so no specific cryptographic weakness (e.g. weak algorithm, ECB mode, fixed key) can be demonstrated from the evidence collected. No vulnerability is asserted beyond what the responses show.",
+    "severity": "low",
+    "finding_status": "confirmed",
+    "node_id": 23
+   }
+  ],
+  "targets": [
+   "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775.html"
+  ]
+ }
+}

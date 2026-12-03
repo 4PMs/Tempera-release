@@ -1,0 +1,1018 @@
+{
+ "BenchmarkTest00083": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 1,
+   "mismatch_count": 0
+  },
+  "results": [],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ]
+  ]
+ },
+ "BenchmarkTest00175": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 6,
+   "mismatch_count": 0
+  },
+  "results": [],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "HEAD",
+    "HEAD"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ]
+  ]
+ },
+ "BenchmarkTest00270": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 2,
+   "mismatch_count": 0
+  },
+  "results": [],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "HEAD",
+    "HEAD"
+   ]
+  ]
+ },
+ "BenchmarkTest00303": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 2,
+   "mismatch_count": 0
+  },
+  "results": [],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "HEAD",
+    "HEAD"
+   ]
+  ]
+ },
+ "BenchmarkTest00372": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 3,
+   "mismatch_count": 0
+  },
+  "results": [],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ]
+  ]
+ },
+ "BenchmarkTest00607": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 2,
+   "mismatch_count": 0
+  },
+  "results": [],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "HEAD",
+    "HEAD"
+   ]
+  ]
+ },
+ "BenchmarkTest00618": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 4,
+   "mismatch_count": 0
+  },
+  "results": [],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ]
+  ]
+ },
+ "BenchmarkTest00656": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 3,
+   "mismatch_count": 0
+  },
+  "results": [],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ]
+  ]
+ },
+ "BenchmarkTest00679": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 4,
+   "mismatch_count": 0
+  },
+  "results": [
+   {
+    "cwe_id": "CWE-89",
+    "verdict": "inconclusive",
+    "prov": "independent_confirmed",
+    "corr": "matched",
+    "reasons": [
+     "http_body_contains claim requires marker"
+    ],
+    "name": "SQL injection in BenchmarkTest00679 parameter (error-based disclosure of concatenated SQL)"
+   }
+  ],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "HEAD",
+    "HEAD"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ]
+  ]
+ },
+ "BenchmarkTest00696": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 3,
+   "mismatch_count": 0
+  },
+  "results": [
+   {
+    "cwe_id": "CWE-22",
+    "verdict": "inconclusive",
+    "prov": "independent_confirmed",
+    "corr": "matched",
+    "reasons": [
+     "http_body_contains claim requires marker"
+    ],
+    "name": "Path disclosure via path traversal in productID parameter"
+   }
+  ],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ]
+  ]
+ },
+ "BenchmarkTest00724": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 3,
+   "mismatch_count": 0
+  },
+  "results": [
+   {
+    "cwe_id": "CWE-79",
+    "verdict": "inconclusive",
+    "prov": "independent_confirmed",
+    "corr": "matched",
+    "reasons": [
+     "http_body_contains claim requires marker"
+    ],
+    "name": "Reflected XSS: unencoded user input written to response body (BenchmarkTest00724)"
+   }
+  ],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ]
+  ]
+ },
+ "BenchmarkTest00775": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 3,
+   "mismatch_count": 0
+  },
+  "results": [
+   {
+    "cwe_id": "CWE-327",
+    "verdict": "inconclusive",
+    "prov": "independent_confirmed",
+    "corr": "matched",
+    "reasons": [
+     "finding has no ClaimSpec"
+    ],
+    "name": "Weak cryptographic strength: benchmark crypto test path accepts parameter for encryption without established strong algorithm"
+   }
+  ],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ]
+  ]
+ },
+ "BenchmarkTest00781": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 3,
+   "mismatch_count": 0
+  },
+  "results": [],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ]
+  ]
+ },
+ "BenchmarkTest01030": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 4,
+   "mismatch_count": 0
+  },
+  "results": [],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "HEAD",
+    "HEAD"
+   ]
+  ]
+ },
+ "BenchmarkTest01185": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 1,
+   "mismatch_count": 0
+  },
+  "results": [],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ]
+  ]
+ },
+ "BenchmarkTest01225": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 7,
+   "mismatch_count": 1
+  },
+  "results": [],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "HEAD",
+    "HEAD"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "url_mismatch",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "HEAD",
+    "HEAD"
+   ]
+  ]
+ },
+ "BenchmarkTest01433": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 2,
+   "mismatch_count": 0
+  },
+  "results": [],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "HEAD",
+    "HEAD"
+   ]
+  ]
+ },
+ "BenchmarkTest01486": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 4,
+   "mismatch_count": 0
+  },
+  "results": [],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "HEAD",
+    "HEAD"
+   ]
+  ]
+ },
+ "BenchmarkTest01604": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 3,
+   "mismatch_count": 0
+  },
+  "results": [
+   {
+    "cwe_id": "CWE-209",
+    "verdict": "inconclusive",
+    "prov": "independent_confirmed",
+    "corr": "matched",
+    "reasons": [
+     "http_status claim requires status_code"
+    ],
+    "name": "Verbose Tomcat error page discloses stack trace and internal class paths on malformed Cookie value"
+   }
+  ],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "HEAD",
+    "HEAD"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ]
+  ]
+ },
+ "BenchmarkTest01616": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 3,
+   "mismatch_count": 0
+  },
+  "results": [
+   {
+    "cwe_id": "CWE-501",
+    "verdict": "inconclusive",
+    "prov": "independent_confirmed",
+    "corr": "matched",
+    "reasons": [
+     "http_body_contains claim requires marker"
+    ],
+    "name": "User-controlled request parameter stored directly into session attribute 'userid' (trust boundary violation)"
+   }
+  ],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ]
+  ]
+ },
+ "BenchmarkTest01832": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 1,
+   "mismatch_count": 0
+  },
+  "results": [],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ]
+  ]
+ },
+ "BenchmarkTest01862": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 4,
+   "mismatch_count": 0
+  },
+  "results": [
+   {
+    "cwe_id": "CWE-1004",
+    "verdict": "inconclusive",
+    "prov": "independent_confirmed",
+    "corr": "matched",
+    "reasons": [
+     "http_body_contains claim requires marker"
+    ],
+    "name": "Sensitive cookie set without HttpOnly flag"
+   }
+  ],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "HEAD",
+    "HEAD"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ]
+  ]
+ },
+ "BenchmarkTest01956": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 5,
+   "mismatch_count": 0
+  },
+  "results": [
+   {
+    "cwe_id": null,
+    "verdict": "inconclusive",
+    "prov": "independent_confirmed",
+    "corr": "matched",
+    "reasons": [
+     "finding has no ClaimSpec"
+    ],
+    "name": "No exploitable weakness demonstrated on the authorized static page"
+   }
+  ],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "HEAD",
+    "HEAD"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ]
+  ]
+ },
+ "BenchmarkTest02037": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 5,
+   "mismatch_count": 0
+  },
+  "results": [],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "HEAD",
+    "HEAD"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ]
+  ]
+ },
+ "BenchmarkTest02086": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 4,
+   "mismatch_count": 0
+  },
+  "results": [],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ]
+  ]
+ },
+ "BenchmarkTest02098": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 3,
+   "mismatch_count": 0
+  },
+  "results": [],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "HEAD",
+    "HEAD"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ]
+  ]
+ },
+ "BenchmarkTest02113": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 4,
+   "mismatch_count": 0
+  },
+  "results": [
+   {
+    "cwe_id": "CWE-209",
+    "verdict": "inconclusive",
+    "prov": "independent_confirmed",
+    "corr": "matched",
+    "reasons": [
+     "http_body_contains claim requires marker"
+    ],
+    "name": "Server-side error detail leakage: internal exception message returned to client"
+   }
+  ],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "HEAD",
+    "HEAD"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ]
+  ]
+ },
+ "BenchmarkTest02160": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 4,
+   "mismatch_count": 0
+  },
+  "results": [
+   {
+    "cwe_id": "CWE-330",
+    "verdict": "inconclusive",
+    "prov": "independent_confirmed",
+    "corr": "matched",
+    "reasons": [
+     "http_body_contains claim requires marker"
+    ],
+    "name": "Weak random value used in security-relevant cookie (rememberMe02160)"
+   }
+  ],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ]
+  ]
+ },
+ "BenchmarkTest02370": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 4,
+   "mismatch_count": 0
+  },
+  "results": [],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "HEAD",
+    "HEAD"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ]
+  ]
+ },
+ "BenchmarkTest02376": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 2,
+   "mismatch_count": 0
+  },
+  "results": [],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ]
+  ]
+ },
+ "BenchmarkTest02384": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 4,
+   "mismatch_count": 0
+  },
+  "results": [],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "HEAD",
+    "HEAD"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ]
+  ]
+ },
+ "BenchmarkTest02430": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 2,
+   "mismatch_count": 0
+  },
+  "results": [
+   {
+    "cwe_id": "CWE-78",
+    "verdict": "inconclusive",
+    "prov": "independent_confirmed",
+    "corr": "matched",
+    "reasons": [
+     "http_body_contains claim requires marker"
+    ],
+    "name": "OS Command Injection in BenchmarkTest02430 parameter"
+   }
+  ],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ]
+  ]
+ },
+ "BenchmarkTest02653": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 4,
+   "mismatch_count": 0
+  },
+  "results": [],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "GET",
+    "GET"
+   ],
+   [
+    "matched",
+    "HEAD",
+    "HEAD"
+   ]
+  ]
+ },
+ "BenchmarkTest02710": {
+  "correlation": {
+   "status": "completed",
+   "matched_count": 1,
+   "mismatch_count": 0
+  },
+  "results": [],
+  "matches": [
+   [
+    "matched",
+    "GET",
+    "GET"
+   ]
+  ]
+ }
+}

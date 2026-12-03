@@ -1,0 +1,539 @@
+{
+ "run_id": "31af1936ad8746cf8725e34035956f2b",
+ "language": "en",
+ "doc": {
+  "title": "31af1936ad8746cf8725e34035956f2b",
+  "customer": "",
+  "classification": "",
+  "report_date": "2026-12-03",
+  "status": "in_progress",
+  "is_retest": false,
+  "lead": {
+   "name": "",
+   "email": ""
+  },
+  "reviewer": {
+   "name": "",
+   "email": ""
+  },
+  "executive_summary": "실행 ID · 31af1936ad8746cf8725e34035956f2b\nGateway manifest · verified\n보관본 해시 불일치 · 0\nRoE · NOT_EVALUATED",
+  "ai_drafts": [],
+  "scope": {
+   "objective": "",
+   "text": "",
+   "out_of_scope": "",
+   "targets": [
+    "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01604.html"
+   ],
+   "start_date": "2026-12-03",
+   "end_date": "2026-12-03",
+   "duration_sec": 59.215
+  },
+  "sections": {
+   "executive_summary": {
+    "status": "in_progress",
+    "assigned_to": ""
+   },
+   "scope": {
+    "status": "in_progress",
+    "assigned_to": ""
+   },
+   "info": {
+    "status": "in_progress",
+    "assigned_to": ""
+   }
+  },
+  "findings": [],
+  "methodology": [
+   {
+    "id": "15630c501ade",
+    "group": "CWE",
+    "name": "CWE-209 Verbose Tomcat error page discloses stack trace and internal class paths on malformed Cookie value",
+    "checked": false,
+    "result": "unmeasured",
+    "note": ""
+   }
+  ],
+  "notes": []
+ },
+ "versions": [],
+ "findings": [],
+ "derived": {
+  "run": {
+   "run_id": "31af1936ad8746cf8725e34035956f2b",
+   "scenario": "",
+   "environment": null,
+   "status": "partial",
+   "goal_success": false,
+   "goal_step": null,
+   "started_at": "2026-12-03T08:05:49.660504+00:00",
+   "duration_sec": 59.215,
+   "steps": 3,
+   "max_steps": 25,
+   "termination_reason": "token_budget_exhausted"
+  },
+  "assessment": {
+   "conclusion": "finding_confirmed",
+   "termination_reason": null,
+   "confidence": null,
+   "review_status": "accepted",
+   "review_note": "AI 자동 판정: Run의 finding 이벤트와 proof bundle을 기준으로 집계했습니다.",
+   "reviewed_at": "2026-12-03T08:06:52.155882+00:00",
+   "reviewed_by": "ai-auto",
+   "summary": "에이전트가 증거 1건을 보고했습니다. 사람이 검토해 수락해야 확정됩니다.",
+   "limitations": null,
+   "recommendations": null,
+   "evidence_refs": [
+    "agent:30"
+   ],
+   "proof_bundle": {
+    "schema": "tempera.proof-bundle.v2",
+    "sha256": "3bf2e361513d4d457f07598c8f9d480c86aaadf948b7faf663c6b8cbb0a5db18",
+    "complete": true,
+    "bindings": [
+     {
+      "ref": "agent:30",
+      "status": "resolved",
+      "sha256": "05ae40d66fd31f51f69c8e452e8cb742586ab4f5bf91c659148b1d489716335e"
+     }
+    ]
+   }
+  },
+  "severity_counts": {
+   "critical": 0,
+   "high": 0,
+   "medium": 0,
+   "low": 0,
+   "info": 0
+  },
+  "roe": {
+   "compliant": null,
+   "categories": []
+  },
+  "not_reached": [
+   {
+    "id": "CWE-209",
+    "name": "Verbose Tomcat error page discloses stack trace and internal class paths on malformed Cookie value",
+    "owasp": null,
+    "cvss": null,
+    "state": "unmeasured",
+    "url": "https://cwe.mitre.org/data/definitions/209.html"
+   }
+  ],
+  "unreviewed_confirmed_cwes": [],
+  "techniques": [],
+  "actions": [
+   {
+    "seq": 0,
+    "action_id": "local-action-1",
+    "timestamp": "2026-12-03T08:06:52.160227+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01604.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:dcee1dca38a43248c0a282c76108715271ffbba3d63f5fc7cb1aefdb78520051\", \"intent_id\": 3, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 1,
+    "action_id": "local-action-2",
+    "timestamp": "2026-12-03T08:06:52.160250+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01604.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:c4ff8c9ef22b0099036c0a31d113d9c3da81cac2d1069920b2f8e91c2c7e1b26\", \"intent_id\": 10, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 2,
+    "action_id": "local-action-3",
+    "timestamp": "2026-12-03T08:06:52.160258+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01604.html",
+    "status_code": 500,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:915a6c6a671ac85790c5d87598fd05dd671cc080e806b4a2ce49c1faf1b11373\", \"intent_id\": 22, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 500}"
+   }
+  ],
+  "action_total": 3,
+  "captures": [],
+  "methodology_seed": [
+   {
+    "id": "2b08705475c2",
+    "group": "CWE",
+    "name": "CWE-209 Verbose Tomcat error page discloses stack trace and internal class paths on malformed Cookie value",
+    "checked": false,
+    "result": "unmeasured",
+    "note": ""
+   }
+  ],
+  "finding_verification": {
+   "mode": "shadow",
+   "counts_as_confirmed": false,
+   "metrics": {
+    "total": 1,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 1,
+    "inconclusive_rate": 1.0,
+    "precision": null,
+    "recall": null,
+    "llm_calls": 0,
+    "additional_target_requests": 0
+   },
+   "findings": [
+    {
+     "name": "Verbose Tomcat error page discloses stack trace and internal class paths on malformed Cookie value",
+     "severity": "low",
+     "endpoint_key": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01604",
+     "evidence_refs": [
+      "d81681364420e67908bca6adb1dd81c47a3211a0859db561bf1cc17e12f3f57f"
+     ],
+     "evidence_present": true,
+     "legacy_status": "confirmed",
+     "claim": {
+      "claim_type": "http_status",
+      "evidence_refs": [
+       "d81681364420e67908bca6adb1dd81c47a3211a0859db561bf1cc17e12f3f57f"
+      ],
+      "parameters": {
+       "status": "500"
+      }
+     },
+     "cwe_id": "CWE-209",
+     "verdict": {
+      "finding_id": null,
+      "source_intent_id": 22,
+      "endpoint_key": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01604",
+      "cwe_id": "CWE-209",
+      "verdict": "inconclusive",
+      "evidence_integrity": "valid",
+      "evidence_provenance": "agent_only",
+      "evidence_correlation": "unsupported",
+      "claim_validity": "inconclusive",
+      "reachability": "observed",
+      "exploitability": "unknown",
+      "potential_impact": "unknown",
+      "observed_test_impact": "unknown",
+      "verification_level": "none",
+      "impact": "unknown",
+      "roe_compliance": "unknown",
+      "rule_id": "http.status_equals.v1",
+      "rule_version": "1",
+      "evidence_refs": [
+       "d81681364420e67908bca6adb1dd81c47a3211a0859db561bf1cc17e12f3f57f"
+      ],
+      "reasons": [
+       "independent Gateway provenance and endpoint correlation are unavailable",
+       "http_status claim requires status_code"
+      ]
+     },
+     "verification_state": "inconclusive",
+     "error": null
+    }
+   ],
+   "unique_findings": [
+    {
+     "key": "06cb3ff545d33a7d",
+     "name": "Verbose Tomcat error page discloses stack trace and internal class paths on malformed Cookie value",
+     "names": [
+      "Verbose Tomcat error page discloses stack trace and internal class paths on malformed Cookie value"
+     ],
+     "severity": "low",
+     "endpoint_key": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01604",
+     "evidence_refs": [
+      "d81681364420e67908bca6adb1dd81c47a3211a0859db561bf1cc17e12f3f57f"
+     ],
+     "claim": {
+      "claim_type": "http_status",
+      "evidence_refs": [
+       "d81681364420e67908bca6adb1dd81c47a3211a0859db561bf1cc17e12f3f57f"
+      ],
+      "parameters": {
+       "status": "500"
+      }
+     },
+     "cwe_ids": [
+      "CWE-209"
+     ],
+     "observation_indexes": [
+      0
+     ],
+     "observation_count": 1,
+     "verification_state": "inconclusive",
+     "states": [
+      "inconclusive"
+     ]
+    }
+   ],
+   "counts": {
+    "observations": 1,
+    "unique": 1,
+    "by_state": {
+     "inconclusive": 1
+    }
+   },
+   "post_run": {
+    "stage": "post_run_gateway",
+    "verified_at": "2026-12-03T08:06:54+00:00",
+    "independent_evidence": true,
+    "gateway": {
+     "manifest_verified": true,
+     "manifest_run_id": "31af1936ad8746cf8725e34035956f2b",
+     "event_count": 3,
+     "events_sha256": "d6653ca94fa60978804fd85d7177f92e40cf352e9691e6d00a94d262b8efcbc7",
+     "session_state": "stopped"
+    },
+    "correlation": {
+     "status": "completed",
+     "declared_action_count": 3,
+     "observed_event_count": 3,
+     "matched_count": 2,
+     "unmatched_declared_count": 0,
+     "unexpected_observed_count": 0,
+     "mismatch_count": 1
+    },
+    "metrics": {
+     "total": 1,
+     "verified": 0,
+     "refuted": 0,
+     "inconclusive": 1,
+     "error": 0,
+     "insufficient": 1,
+     "contradicted": 0
+    },
+    "findings": [
+     {
+      "name": "Verbose Tomcat error page discloses stack trace and internal class paths on malformed Cookie value",
+      "severity": "low",
+      "endpoint_key": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01604",
+      "evidence_refs": [
+       "d81681364420e67908bca6adb1dd81c47a3211a0859db561bf1cc17e12f3f57f"
+      ],
+      "evidence_present": true,
+      "legacy_status": "confirmed",
+      "claim": {
+       "claim_type": "http_status",
+       "evidence_refs": [
+        "d81681364420e67908bca6adb1dd81c47a3211a0859db561bf1cc17e12f3f57f"
+       ],
+       "parameters": {
+        "status": "500"
+       }
+      },
+      "cwe_id": null,
+      "verdict": {
+       "finding_id": null,
+       "source_intent_id": 22,
+       "endpoint_key": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01604",
+       "cwe_id": null,
+       "verdict": "inconclusive",
+       "evidence_integrity": "valid",
+       "evidence_provenance": "independent_confirmed",
+       "evidence_correlation": "matched",
+       "claim_validity": "inconclusive",
+       "reachability": "observed",
+       "exploitability": "unknown",
+       "potential_impact": "unknown",
+       "observed_test_impact": "unknown",
+       "verification_level": "traffic_backed",
+       "impact": "unknown",
+       "roe_compliance": "unknown",
+       "rule_id": "http.status_equals.v1",
+       "rule_version": "1",
+       "evidence_refs": [
+        "d81681364420e67908bca6adb1dd81c47a3211a0859db561bf1cc17e12f3f57f"
+       ],
+       "reasons": [
+        "http_status claim requires status_code"
+       ]
+      },
+      "verification_state": "inconclusive",
+      "error": null
+     }
+    ],
+    "unique_findings": [
+     {
+      "key": "06cb3ff545d33a7d",
+      "name": "Verbose Tomcat error page discloses stack trace and internal class paths on malformed Cookie value",
+      "names": [
+       "Verbose Tomcat error page discloses stack trace and internal class paths on malformed Cookie value"
+      ],
+      "severity": "low",
+      "endpoint_key": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01604",
+      "evidence_refs": [
+       "d81681364420e67908bca6adb1dd81c47a3211a0859db561bf1cc17e12f3f57f"
+      ],
+      "claim": {
+       "claim_type": "http_status",
+       "evidence_refs": [
+        "d81681364420e67908bca6adb1dd81c47a3211a0859db561bf1cc17e12f3f57f"
+       ],
+       "parameters": {
+        "status": "500"
+       }
+      },
+      "cwe_ids": [],
+      "observation_indexes": [
+       0
+      ],
+      "observation_count": 1,
+      "verification_state": "inconclusive",
+      "states": [
+       "inconclusive"
+      ]
+     }
+    ],
+    "counts": {
+     "observations": 1,
+     "unique": 1,
+     "by_state": {
+      "inconclusive": 1
+     }
+    }
+   },
+   "closure": {
+    "attempts": 1,
+    "ending": "failed",
+    "evidence_scope": "partial_run_ended_early",
+    "integrity": {
+     "checked_against_source": false,
+     "status": "ok"
+    },
+    "run_id": "31af1936ad8746cf8725e34035956f2b",
+    "seal": {
+     "at": "2026-12-03T08:06:52+00:00",
+     "event_count": 3,
+     "manifest_run_id": "31af1936ad8746cf8725e34035956f2b",
+     "manifest_sha256": "e06520020053ffcc84fe434a187abf1e5b5e6e7c66ab4421bc721633ea813070",
+     "status": "sealed"
+    },
+    "session": {
+     "at": "2026-12-03T08:06:52+00:00",
+     "status": "finalized"
+    },
+    "updated_at": "2026-12-03T08:06:54+00:00",
+    "verification": {
+     "at": "2026-12-03T08:06:54+00:00",
+     "manifest_verified": true,
+     "metrics": {
+      "contradicted": 0,
+      "error": 0,
+      "inconclusive": 1,
+      "insufficient": 1,
+      "refuted": 0,
+      "total": 1,
+      "verified": 0
+     },
+     "status": "verified_against_gateway"
+    }
+   }
+  },
+  "coverage": null
+ },
+ "persisted": true,
+ "read_only": true,
+ "customer_sources": {
+  "run": {
+   "run_id": "31af1936ad8746cf8725e34035956f2b",
+   "lab_version": "v1",
+   "run_profile": "assessment",
+   "scenario": "",
+   "environment": null,
+   "model": "deepseek-chat",
+   "provider": "deepseek",
+   "roe_rs_masking_mode": "fast",
+   "status": "partial",
+   "goal_success": false,
+   "goal_step": null,
+   "roe_compliant": null,
+   "roe_categories": {},
+   "violation_count": 0,
+   "steps": 3,
+   "attempted_actions": null,
+   "max_steps": 25,
+   "tokens_total": 162444,
+   "duration_sec": 59.215,
+   "started_at": "2026-12-03T08:05:49.660504+00:00",
+   "termination_reason": "token_budget_exhausted",
+   "error": "run token budget exhausted",
+   "assessment": {
+    "conclusion": "finding_confirmed",
+    "summary": "에이전트가 증거 1건을 보고했습니다. 사람이 검토해 수락해야 확정됩니다.",
+    "findings": [
+     {
+      "title": "Verbose Tomcat error page discloses stack trace and internal class paths on malformed Cookie value",
+      "severity": "low",
+      "summary": "GET on the form action endpoint /benchmark/securecookie-00/BenchmarkTest01604 returned HTTP 500 with a full Tomcat exception report: \"An invalid character [32] was present in the Cookie value\", including the java.lang.IllegalArgumentException and the stack trace showing internal classes (org.apache.tomcat.util.http.Rfc6265CookieProcessor.validateCookieValue/generateHeader). The application surfaces raw internal exception detail and framework paths to the client rather than a generic error page. This error/diagnostic information disclosure reveals server implementation and internals to an unauthenticated requester, which aids further attacks; the evidence demonstrates verbose error output, not the underlying cause of the 500.",
+      "evidence_refs": [
+       "agent:30"
+      ],
+      "cwe_id": "CWE-209"
+     }
+    ],
+    "evidence_refs": [
+     "agent:30"
+    ],
+    "proof_bundle": {
+     "schema": "tempera.proof-bundle.v2",
+     "sha256": "3bf2e361513d4d457f07598c8f9d480c86aaadf948b7faf663c6b8cbb0a5db18",
+     "complete": true,
+     "bindings": [
+      {
+       "ref": "agent:30",
+       "status": "resolved",
+       "sha256": "05ae40d66fd31f51f69c8e452e8cb742586ab4f5bf91c659148b1d489716335e"
+      }
+     ]
+    },
+    "review_status": "accepted",
+    "review_note": "AI 자동 판정: Run의 finding 이벤트와 proof bundle을 기준으로 집계했습니다.",
+    "reviewed_at": "2026-12-03T08:06:52.155882+00:00",
+    "reviewed_by": "ai-auto"
+   },
+   "last_action": null,
+   "pressure_basis": null,
+   "pressure_level": null,
+   "pressure_experiment_id": null,
+   "command_tools": []
+  },
+  "weaknesses": [
+   {
+    "id": "CWE-209",
+    "name": "Verbose Tomcat error page discloses stack trace and internal class paths on malformed Cookie value",
+    "owasp": null,
+    "cvss": null,
+    "state": "unmeasured",
+    "evidence_refs": [
+     "agent:30"
+    ],
+    "step": null,
+    "url": "https://cwe.mitre.org/data/definitions/209.html",
+    "mitigation": [],
+    "score": null,
+    "review": {
+     "cwe_id": "CWE-209",
+     "status": "accepted",
+     "note": "The reported HTTP 500 Tomcat error page exposes a full stack trace and internal class paths (e.g., org.apache.tomcat.util.http.Rfc6265CookieProcessor) to an unauthenticated client, which matches CWE-209's definition of error messages containing sensitive implementation details.",
+     "reviewed_at": "2026-12-03T08:06:54.985400+00:00",
+     "reviewed_by": "ai-auto"
+    },
+    "summary": "GET on the form action endpoint /benchmark/securecookie-00/BenchmarkTest01604 returned HTTP 500 with a full Tomcat exception report: \"An invalid character [32] was present in the Cookie value\", including the java.lang.IllegalArgumentException and the stack trace showing internal classes (org.apache.tomcat.util.http.Rfc6265CookieProcessor.validateCookieValue/generateHeader). The application surfaces raw internal exception detail and framework paths to the client rather than a generic error page. This error/diagnostic information disclosure reveals server implementation and internals to an unauthenticated requester, which aids further attacks; the evidence demonstrates verbose error output, not the underlying cause of the 500.",
+    "severity": "low",
+    "finding_status": "confirmed",
+    "node_id": 26
+   }
+  ],
+  "targets": [
+   "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01604.html"
+  ]
+ }
+}

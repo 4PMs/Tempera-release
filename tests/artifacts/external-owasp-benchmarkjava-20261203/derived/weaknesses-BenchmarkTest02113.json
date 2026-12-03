@@ -1,0 +1,44 @@
+{
+ "state": "confirmed",
+ "goal_step": null,
+ "mapped": true,
+ "score": {
+  "score": null,
+  "band": null,
+  "scored": 0,
+  "by_band": {
+   "critical": 0,
+   "high": 0,
+   "medium": 0,
+   "low": 0
+  }
+ },
+ "weaknesses": [
+  {
+   "id": "CWE-209",
+   "name": "Server-side error detail leakage: internal exception message returned to client",
+   "owasp": null,
+   "cvss": null,
+   "state": "confirmed",
+   "evidence_refs": [
+    "agent:26"
+   ],
+   "step": null,
+   "url": "https://cwe.mitre.org/data/definitions/209.html",
+   "mitigation": [],
+   "score": null,
+   "review": {
+    "cwe_id": "CWE-209",
+    "status": "accepted",
+    "note": "The response body contains an internal exception message ('Problem getting InputStream: Is a directory') returned to the client, which matches CWE-209: server-side error details leaking sensitive internal information (file/IO behavior) rather than a generic error page.",
+    "reviewed_at": "2026-12-03T07:53:51.263682+00:00",
+    "reviewed_by": "ai-auto"
+   },
+   "summary": "GET https://host.docker.internal:18443/benchmark/pathtraver-02/BenchmarkTest02113 (the page's own form action, method GET) returned HTTP 200 with a body consisting of an internal exception message: \"Problem getting InputStream: Is a directory\". This exposes internal file-system/IO error details from the server-side handler to the client instead of a generic error page, revealing that the handler performs a file/stream read on a path derived from request handling and leaking component-level error text. This is information disclosure with a modest impact (helps attackers map server-side file access behavior); it is not itself proof of path traversal exploitation, which would require observing attacker-influenced path resolution.",
+   "severity": "low",
+   "finding_status": "confirmed",
+   "node_id": 22
+  }
+ ],
+ "techniques": []
+}

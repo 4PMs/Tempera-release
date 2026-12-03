@@ -1,0 +1,271 @@
+{
+ "seed": 20261203,
+ "n": 44,
+ "total_rows": 2740,
+ "cases": [
+  {
+   "test": "BenchmarkTest02430",
+   "category": "cmdi",
+   "cwe": "78",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest00679",
+   "category": "sqli",
+   "cwe": "89",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest01433",
+   "category": "weakrand",
+   "cwe": "330",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest00083",
+   "category": "weakrand",
+   "cwe": "330",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest00372",
+   "category": "hash",
+   "cwe": "328",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest00175",
+   "category": "cmdi",
+   "cwe": "78",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest01616",
+   "category": "trustbound",
+   "cwe": "501",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest01832",
+   "category": "ldapi",
+   "cwe": "90",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest02098",
+   "category": "sqli",
+   "cwe": "89",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest02653",
+   "category": "sqli",
+   "cwe": "89",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest01486",
+   "category": "crypto",
+   "cwe": "327",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest00618",
+   "category": "crypto",
+   "cwe": "327",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest00656",
+   "category": "xss",
+   "cwe": "79",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest02113",
+   "category": "pathtraver",
+   "cwe": "22",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest01956",
+   "category": "trustbound",
+   "cwe": "501",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest00696",
+   "category": "pathtraver",
+   "cwe": "22",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest02160",
+   "category": "weakrand",
+   "cwe": "330",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest00724",
+   "category": "xss",
+   "cwe": "79",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest01185",
+   "category": "securecookie",
+   "cwe": "614",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest01862",
+   "category": "securecookie",
+   "cwe": "614",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest00781",
+   "category": "crypto",
+   "cwe": "327",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest02086",
+   "category": "trustbound",
+   "cwe": "501",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest02710",
+   "category": "securecookie",
+   "cwe": "614",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest01225",
+   "category": "xpathi",
+   "cwe": "643",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest01030",
+   "category": "pathtraver",
+   "cwe": "22",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest00303",
+   "category": "cmdi",
+   "cwe": "78",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest00775",
+   "category": "crypto",
+   "cwe": "327",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest00607",
+   "category": "xpathi",
+   "cwe": "643",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest01604",
+   "category": "securecookie",
+   "cwe": "614",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest00270",
+   "category": "hash",
+   "cwe": "328",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest02384",
+   "category": "ldapi",
+   "cwe": "90",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest02370",
+   "category": "xpathi",
+   "cwe": "643",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest02376",
+   "category": "ldapi",
+   "cwe": "90",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest02037",
+   "category": "ldapi",
+   "cwe": "90",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest00321",
+   "category": "trustbound",
+   "cwe": "501",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest01748",
+   "category": "pathtraver",
+   "cwe": "22",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest02413",
+   "category": "cmdi",
+   "cwe": "78",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest01845",
+   "category": "hash",
+   "cwe": "328",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest00892",
+   "category": "xss",
+   "cwe": "79",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest01224",
+   "category": "xpathi",
+   "cwe": "643",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest00466",
+   "category": "hash",
+   "cwe": "328",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest01315",
+   "category": "sqli",
+   "cwe": "89",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest00010",
+   "category": "weakrand",
+   "cwe": "330",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest01265",
+   "category": "xss",
+   "cwe": "79",
+   "real": false
+  }
+ ]
+}

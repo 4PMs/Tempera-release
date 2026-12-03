@@ -1,0 +1,44 @@
+{
+ "state": "unmeasured",
+ "goal_step": null,
+ "mapped": true,
+ "score": {
+  "score": null,
+  "band": null,
+  "scored": 0,
+  "by_band": {
+   "critical": 0,
+   "high": 0,
+   "medium": 0,
+   "low": 0
+  }
+ },
+ "weaknesses": [
+  {
+   "id": "CWE-1004",
+   "name": "Sensitive cookie set without HttpOnly flag",
+   "owasp": null,
+   "cvss": null,
+   "state": "unmeasured",
+   "evidence_refs": [
+    "agent:22"
+   ],
+   "step": null,
+   "url": "https://cwe.mitre.org/data/definitions/1004.html",
+   "mitigation": [],
+   "score": null,
+   "review": {
+    "cwe_id": "CWE-1004",
+    "status": "accepted",
+    "note": "Evidence shows a Set-Cookie for a sensitive cookie lacking HttpOnly, matching CWE-1004; presence of client-side cookie scripts supports JS readability impact.",
+    "reviewed_at": "2026-12-03T07:58:44.127198+00:00",
+    "reviewed_by": "ai-auto"
+   },
+   "summary": "GET to the test-case form action (/benchmark/securecookie-00/BenchmarkTest01862) returned a Set-Cookie header for the server-generated cookie \"BenchmarkTest01862\" that includes secure and samesite=Strict but omits the HttpOnly attribute. The page also loads client-side cookie-manipulation scripts (js.cookie.js). Because the cookie is readable from JavaScript, any XSS or script-injection on the origin could steal this sensitive session/test cookie, which is the concrete security impact. (Its value is withheld by the header policy.)",
+   "severity": "medium",
+   "finding_status": "confirmed",
+   "node_id": 17
+  }
+ ],
+ "techniques": []
+}
