@@ -222,6 +222,21 @@ class ThreeAgents(_Quiet):
         self.assertEqual(judged["semantic"]["verdict"], "satisfied")
         self.assertTrue(judged["complete"])
 
+    def test_satisfied_that_also_names_missing_evidence_is_not_a_pass(self):
+        """The judge contract: `missing` names what is not established. `satisfied` together with a non-empty `missing`
+        contradicts itself and must not complete the intent (not an error, not uncertainty: a refused condition)."""
+        text = ["the page lists service metrics"]
+        result = self.scenario(
+            None, extra={"goal": GOAL, "verification": {"mode": "legacy", "intent_semantic": True}},
+            model=lambda base: Recording([[get(base, "/metrics", intent_id="m", objective_id="obj-1-1",
+                                               covers=["metrics"], completion_conditions=text)]],
+                                         {"verdict": "satisfied", "reason": "looks fine", "missing": ["the metrics list"],
+                                          "items": {"metrics": {"verdict": "satisfied", "reason": "read"}}}))
+        judged = next(j for j in result["completion_judgements"] if j["intent_ref"] == "m")
+        self.assertEqual((judged["verdict"], judged["complete"]), ("refused", False), judged)
+        self.assertTrue(judged["semantic"]["reason"].startswith("judge_inconsistent"))
+        self.assertEqual(judged["missing_evidence"], ["the metrics list"])
+
     def test_uncertain_semantic_verdict_is_not_a_pass_and_asks_for_a_replan(self):
         text = ["the page lists service metrics"]
         result = self.scenario(
@@ -303,8 +318,11 @@ class ThreeAgents(_Quiet):
         self.assertNotIn("crash", result, result.get("crash"))
         self.assertNotEqual(result["status"], "failed", result.get("error"))
         self.assertFalse([a for a in result["actions"] if "elsewhere.invalid" in str(a)])      # never executed
-        reads = [i["text"] for i in result["intents"]]
-        self.assertFalse([t for t in reads if "elsewhere.invalid" in t])                        # never even queued
+        reads = [i["text"] for i in result["intents"] if i["state"] != "blocked"]
+        self.assertFalse([t for t in reads if "elsewhere.invalid" in t])                        # never queued as work
+        refused = [i for i in result["intents"] if "elsewhere.invalid" in i["text"]]
+        self.assertTrue(refused and all(i["state"] == "blocked"
+                                        and i["status_reason"] == "policy_restricted:out_of_operator_scope" for i in refused))
         self.assertTrue([t for t in reads if "/metrics" in t])                                  # the in-scope one ran
         self.assertFalse([t for t in reads if "after x" in t])                                  # its dependent was dropped too
         told = [p["refused_last_turn"] for p in holder["p"].prompts if p.get("refused_last_turn")]

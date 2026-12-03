@@ -89,6 +89,7 @@ from tempera.tools.diagnostic_artifact import (
     DiagnosticArtifactStore,
 )
 from tempera.tools.worker_dispatch import WorkerToolDispatcher
+from tempera.agents.capability import CONTRACT as CAPABILITY_CONTRACT
 from tempera.verification import GatewayEvidenceReader, RuleBasedVerifier, TaskEvidenceReader
 from tempera.verification.semantic import HybridVerifier, SemanticUsage
 
@@ -150,7 +151,8 @@ def _persist_run_artifacts(run_dir: Path, result: dict) -> list[dict[str, object
     for key in ("intents", "scheduler", "termination_reason", "worker_count", "usage", "objectives",
                 "scheduling", "progress", "verification_followups", "agent_roles", "closing_round",
                 # The customer outcome and how each completion claim was judged; the Console view reads them from here.
-                "goal_states", "goal_claims", "empty_plan_nudges", "finding_rejections", "verification_calls"):
+                "goal_states", "goal_claims", "empty_plan_nudges", "finding_rejections", "verification_calls",
+                "capability_contract"):
         if key in result:
             worker_result[key] = result[key]
     if "verification_shadow" in result:
@@ -475,6 +477,9 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         plan = planner_inner(state)
         # What the validator refused in this call: the Coordinator uses it to tell a steer that was planned from one refused.
         structured_planner.refusals = list(getattr(planner_inner, "refusals", None) or ())
+        # Proposals refused as outside the operator-approved scope: the Coordinator records them against the task.
+        structured_planner.scope_refusals = list(getattr(planner_inner, "scope_refusals", None) or ())
+        structured_planner.capability_refusals = list(getattr(planner_inner, "capability_refusals", None) or ())
         if not isinstance(plan, PlanResult) or not plan.intents:
             return plan
         intents = tuple(
@@ -798,7 +803,10 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         # Execution status and customer outcome are separate: a Run can end
         # cleanly with an inconclusive or partially_met Objective.
         "goal_states": [{"id": goal["id"], "text": goal["text"], "state": goal.get("assessment_state"),
-                         "reason": goal.get("assessment_reason")}
+                         "reason": goal.get("assessment_reason"),
+                         # What kept it from being established: policy / product_capability / execution_error /
+                         # insufficient_observation (separate from the state, which keeps its existing vocabulary).
+                         "basis": goal.get("assessment_basis"), "limits": goal.get("assessment_limits", [])}
                         for goal in state["goals"]],
         # Every completion claim and how it was judged (verified / refused / unverified), accepted or not.
         "goal_claims": coordinator.goal_claims,
@@ -816,6 +824,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         "empty_plan_nudges": coordinator.empty_plan_log,
         "finding_rejections": coordinator.finding_rejections,
         "closing_round": coordinator.closing_log,
+        "capability_contract": CAPABILITY_CONTRACT,
         "agent_roles": {"strategy": "AssessmentPlanner", "pentest": "PentestAgent",
                         "verification": "VerificationAgent",
                         "orchestrator": "TaskCoordinator (deterministic)"},

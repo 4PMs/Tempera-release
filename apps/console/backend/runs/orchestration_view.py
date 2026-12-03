@@ -81,7 +81,9 @@ def _concluded_objectives(live: list[dict], result: dict) -> list[dict]:
         concluded = final.get(objective.get("objective_id"))
         if concluded is not None:
             objective = {**objective, "assessment_state": concluded.get("assessment_state", objective.get("assessment_state")),
-                         "assessment_reason": concluded.get("assessment_reason")}
+                         "assessment_reason": concluded.get("assessment_reason"),
+                         "assessment_basis": concluded.get("assessment_basis"),
+                         "assessment_limits": concluded.get("assessment_limits", [])}
         merged.append(objective)
     return merged
 

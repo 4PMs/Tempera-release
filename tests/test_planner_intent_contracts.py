@@ -200,7 +200,8 @@ class PlannerContracts(unittest.TestCase):
         self.assertEqual(before, exp.snapshot(other.server_address[1]))
         self.assertNotIn("crash", r, r.get("crash"))
         rows, _ = contracts(self.root)
-        self.assertFalse(any(str(other.server_address[1]) in x["text"] for x in rows))
+        # Never queued as work: the refused read is kept only as a blocked record (reason: operator scope), never claimable.
+        self.assertFalse(any(str(other.server_address[1]) in x["text"] and x["nstate"] != "blocked" for x in rows))
 
 
     def test_a_replan_can_depend_on_an_earlier_intent_because_the_model_is_shown_its_contract_id(self):
