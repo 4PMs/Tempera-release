@@ -47,7 +47,7 @@ from tempera.agent.provider import (
 from tempera.decision.models import DecisionOutcome
 from tempera.evidence.store import EvidenceStore
 from tempera.scope.scope_guard import ScopeGuard
-from tempera.verification.claims import ClaimSpec
+from tempera.verification.claims import CLAIM_PARAMETER, ClaimSpec, claim_parameter_errors
 from tempera.verification.signatures import SIGNATURES
 
 _DIGEST = re.compile(r"sha256=([0-9a-f]{64})")
@@ -230,8 +230,11 @@ _TOOLS = [
                            "description": "State what the cited response shows so the system can check it against the stored "
                                           "response. Prefer exposure_signature with claim_parameters "
                                           '{"signature": "prometheus_metrics" | "dotenv_file"} when it fits. The system '
-                                          "decides whether the stored response matches; a claim never verifies a finding."},
-            "claim_parameters": {"type": "object", "additionalProperties": {"type": "string"}},
+                                          "decides whether the stored response matches; a claim never verifies a finding. claim_parameters takes exactly "
+                                          "one key per type: " + ", ".join(f"{k} -> {v}" for k, v in CLAIM_PARAMETER.items()) + "."},
+            "claim_parameters": {"type": "object", "additionalProperties": {"type": "string"},
+                                 "description": "http_body_contains: {\"marker\": \"text that appears in the response\"}; "
+                                                "http_status: {\"status_code\": \"500\"}; exposure_signature: {\"signature\": ...}."},
         }, "required": ["intent_id", "fact_ids", "name", "severity", "summary"]}}},
     {"type": "function", "function": {"name": "prove_goal",
         "description": (
@@ -703,6 +706,8 @@ class AssessmentPlanner:
                     raise _ToolArgumentsError(message, call, {"claim_parameters": "must be a string mapping"})
                 if claim_type == "exposure_signature" and claim_parameters.get("signature") not in SIGNATURES:
                     raise _ToolArgumentsError(message, call, {"claim_parameters": "signature must be a known exposure signature"})
+                if (problem := claim_parameter_errors(claim_type, claim_parameters)) is not None:
+                    raise _ToolArgumentsError(message, call, {"claim_parameters": problem})
                 fact_texts = [fact.get("text", "") for fact in state.get("facts", ())
                               if fact.get("id") in fact_ids]
                 claim_spec = ClaimSpec(

@@ -534,6 +534,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                 "severity": finding.severity,
                 "summary": finding.summary,
                 "endpoint_key": finding.endpoint_key,
+                "cwe_id": finding.cwe_id,
                 "evidence_refs": [digest for digest, _role in finding.evidence],
                 "fact_ids": list(finding.fact_ids),
                 # The Agent's own claim, kept so the same Run can be re-verified against sealed Gateway evidence afterwards.

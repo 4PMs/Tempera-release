@@ -52,6 +52,15 @@ def _claim(raw: Any) -> ClaimSpec | None:
         return None
 
 
+def _cwe(item: dict[str, Any]) -> str | None:
+    """The CWE the Agent reported. Runs recorded before the shadow finding carried `cwe_id` keep it only on the in-run verdict."""
+    for holder in (item.get("finding"), item.get("verdict")):
+        value = holder.get("cwe_id") if isinstance(holder, dict) else None
+        if isinstance(value, str) and value:
+            return value
+    return None
+
+
 def _prepared(item: dict[str, Any]) -> PreparedFinding:
     finding = item.get("finding")
     if not isinstance(finding, dict):
@@ -65,7 +74,7 @@ def _prepared(item: dict[str, Any]) -> PreparedFinding:
         summary=str(finding.get("summary") or ""),
         evidence=tuple((ref, "proof") for ref in refs),
         endpoint_key=str(finding.get("endpoint_key") or ""),
-        cwe_id=(finding.get("cwe_id") if isinstance(finding.get("cwe_id"), str) else None),
+        cwe_id=_cwe(item),
         task_id=(int(finding["task_id"]) if finding.get("task_id") is not None else None),
         claim_spec=_claim(finding.get("claim")),
     )
@@ -84,7 +93,9 @@ def _declared_actions(store: TaskStore) -> list[dict[str, Any]]:
                 intent = json.loads(row["text"])
             except (TypeError, ValueError):
                 intent = {}
-            declared.append({"action_id": row["action_id"], "method": "GET",
+            # An intent without a method is a GET; a HEAD intent declares HEAD, as the Gateway sees it.
+            method = str(intent.get("method") or "GET").upper() if isinstance(intent, dict) else "GET"
+            declared.append({"action_id": row["action_id"], "method": method if method in ("GET", "HEAD") else "GET",
                              "url": intent.get("url") if isinstance(intent, dict) else None})
     return declared
 
