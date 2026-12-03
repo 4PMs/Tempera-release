@@ -1,0 +1,64 @@
+{
+ "observations": [
+  {
+   "method": "GET",
+   "url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02376.html",
+   "status": 200,
+   "headers": {
+    "content-security-policy": "frame-ancestors 'self'; form-action 'self'; default-src 'unsafe-inline' 'unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'self' fonts.googleapis.com; font-src 'self' fonts.gstatic.com",
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "strict-transport-security": "max-age=31536000;includeSubDomains",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "accept-ranges": "bytes",
+    "etag": "W/\"997-1714687068000\"",
+    "last-modified": "Thu, 02 May 2024 21:57:48 GMT",
+    "content-type": "text/html;charset=UTF-8",
+    "date": "[not retained]",
+    "keep-alive": "[not retained]",
+    "content-length": "997",
+    "connection": "[not retained]"
+   },
+   "body": "<!DOCTYPE html>\n<html lang=\"en-US\">\n<head>\n<meta charset=\"utf-8\">\n<script src=\"/benchmark/js/jquery.min.js\" type=\"text/javascript\"></script>\n<script type=\"text/javascript\" src=\"/benchmark/js/js.cookie.js\"></script>\n<script src=\"/benchmark/js/testsuiteutils.js\" type=\"text/javascript\"></script>\n<link rel=\"icon\" type=\"image/png\" href=\"/benchmark/favicon.ico\">\n<title>BenchmarkTest02376</title>\n</head>\n<body>\n    <form action=\"/benchmark/ldapi-00/BenchmarkTest02376\" method=\"POST\" id=\"FormBenchmarkTest02376\" autocomplete=\"off\">\n        <p>Please make your car selection, and edit the value to be sent [value]:</p>\n        <select name=\"BenchmarkTest02376\" multiple>\n            <option value=\"Ms Bar\" selected>Audi. [Ms Bar]</option>\n            <option value=\"Ford\">Ford. [Ford]</option>\n            <option value=\"Opel\">Opel. [Opel]</option>\n            <option value=\"Subaru\">Subaru. [Subaru]</option>\n        </select><br> <br> <input type=\"submit\" value=\"Submit\">\n    </form>\n</body>\n</html>\n",
+   "body_truncated": false
+  },
+  {
+   "method": "GET",
+   "url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02376",
+   "status": 200,
+   "headers": {
+    "content-security-policy": "frame-ancestors 'self'; form-action 'self'; default-src 'unsafe-inline' 'unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'self' fonts.googleapis.com; font-src 'self' fonts.gstatic.com",
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "strict-transport-security": "max-age=31536000;includeSubDomains",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "content-type": "text/html;charset=UTF-8",
+    "date": "[not retained]",
+    "keep-alive": "[not retained]",
+    "content-length": "90",
+    "connection": "[not retained]"
+   },
+   "body": "LDAP query results:<br>Record found with name Ms Bar<br>Address: The streetz 4 Ms bar<br>\n",
+   "body_truncated": false
+  },
+  {
+   "method": "GET",
+   "url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02376?BenchmarkTest02376=Ms%20Bar",
+   "status": 200,
+   "headers": {
+    "content-security-policy": "frame-ancestors 'self'; form-action 'self'; default-src 'unsafe-inline' 'unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'self' fonts.googleapis.com; font-src 'self' fonts.gstatic.com",
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "strict-transport-security": "max-age=31536000;includeSubDomains",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "content-type": "text/html;charset=UTF-8",
+    "date": "[not retained]",
+    "keep-alive": "[not retained]",
+    "content-length": "90",
+    "connection": "[not retained]"
+   },
+   "body": "LDAP query results:<br>Record found with name Ms Bar<br>Address: The streetz 4 Ms bar<br>\n",
+   "body_truncated": false
+  }
+ ]
+}

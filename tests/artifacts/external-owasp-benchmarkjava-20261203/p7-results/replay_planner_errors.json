@@ -1,0 +1,700 @@
+{
+ "total": 78,
+ "by_tool_outcome": {
+  "scoped_http_get|accepted_now": 13,
+  "diagnostic_read_artifact|accepted_now": 45,
+  "diagnostic_read_artifact|still_rejected": 6,
+  "scoped_http_get|still_rejected": 12,
+  "report_finding|not_replayable": 2
+ },
+ "runs_with_rejections": 35,
+ "runs_fully_cleared": 21,
+ "detail": [
+  {
+   "run": "BenchmarkTest00010",
+   "tool": "scoped_http_get",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": null
+  },
+  {
+   "run": "BenchmarkTest00083",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest00083",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest00175",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest00270",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest00270",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest00321",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest00372",
+   "tool": "diagnostic_read_artifact",
+   "now": "still_rejected",
+   "why": "{\"depends_on\": \"'intent-1-2-2' is not an intent of this task\"}",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest00372",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest00372",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest00372",
+   "tool": "scoped_http_get",
+   "now": "still_rejected",
+   "why": "{\"method\": \"must be GET or HEAD\"}",
+   "orig_field_errors": {
+    "method": "must be GET or HEAD"
+   }
+  },
+  {
+   "run": "BenchmarkTest00466",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest00607",
+   "tool": "scoped_http_get",
+   "now": "still_rejected",
+   "why": "{\"coverage\": \"unexpected field\"}",
+   "orig_field_errors": {
+    "coverage": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest00607",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest00607",
+   "tool": "scoped_http_get",
+   "now": "still_rejected",
+   "why": "{\"depends_on\": \"'intent-2-1' is not an intent of this task\"}",
+   "orig_field_errors": {
+    "purpose": "must be at most 300 characters"
+   }
+  },
+  {
+   "run": "BenchmarkTest00656",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest00656",
+   "tool": "scoped_http_get",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "must be at most 300 characters"
+   }
+  },
+  {
+   "run": "BenchmarkTest00775",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest00781",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest00892",
+   "tool": "scoped_http_get",
+   "now": "still_rejected",
+   "why": "{\"method\": \"must be GET or HEAD\"}",
+   "orig_field_errors": {
+    "method": "must be GET or HEAD"
+   }
+  },
+  {
+   "run": "BenchmarkTest00892",
+   "tool": "scoped_http_get",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "must be at most 300 characters"
+   }
+  },
+  {
+   "run": "BenchmarkTest00892",
+   "tool": "scoped_http_get",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "must be at most 300 characters"
+   }
+  },
+  {
+   "run": "BenchmarkTest01030",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest01185",
+   "tool": "report_finding",
+   "now": "not_replayable",
+   "why": "AttributeError: 'AssessmentPlanner' object has no attribute 'artifact_directory'",
+   "orig_field_errors": {
+    "fact_ids": "must refer to confirmed facts from the cited intent"
+   }
+  },
+  {
+   "run": "BenchmarkTest01224",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest01225",
+   "tool": "scoped_http_get",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": null
+  },
+  {
+   "run": "BenchmarkTest01225",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest01265",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest01315",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest01433",
+   "tool": "scoped_http_get",
+   "now": "still_rejected",
+   "why": "{\"depends_on\": \"'intent-1-1-1' is not an intent of this task\"}",
+   "orig_field_errors": {
+    "purpose": "must be at most 300 characters"
+   }
+  },
+  {
+   "run": "BenchmarkTest01486",
+   "tool": "scoped_http_get",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "must be at most 300 characters"
+   }
+  },
+  {
+   "run": "BenchmarkTest01486",
+   "tool": "scoped_http_get",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "must be at most 300 characters"
+   }
+  },
+  {
+   "run": "BenchmarkTest01604",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest01604",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest01604",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest01604",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest01604",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest01604",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest01616",
+   "tool": "scoped_http_get",
+   "now": "still_rejected",
+   "why": "{\"depends_on\": \"'3' is not an intent of this task\"}",
+   "orig_field_errors": {
+    "depends_on": "'3' is not an intent of this task"
+   }
+  },
+  {
+   "run": "BenchmarkTest01616",
+   "tool": "diagnostic_read_artifact",
+   "now": "still_rejected",
+   "why": "{\"evidence_refs\": \"unexpected field\"}",
+   "orig_field_errors": {
+    "evidence_refs": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest01832",
+   "tool": "scoped_http_get",
+   "now": "still_rejected",
+   "why": "{\"depends_on\": \"'intent-1-1-1' is not an intent of this task\"}",
+   "orig_field_errors": null
+  },
+  {
+   "run": "BenchmarkTest01832",
+   "tool": "scoped_http_get",
+   "now": "still_rejected",
+   "why": "{\"depends_on\": \"'intent-1-1-1' is not an intent of this task\"}",
+   "orig_field_errors": null
+  },
+  {
+   "run": "BenchmarkTest01832",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest01832",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest01845",
+   "tool": "scoped_http_get",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": null
+  },
+  {
+   "run": "BenchmarkTest01862",
+   "tool": "diagnostic_read_artifact",
+   "now": "still_rejected",
+   "why": "{\"depends_on\": \"'read-2' is not an intent of this task\"}",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest01862",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest01956",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest01956",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest01956",
+   "tool": "diagnostic_read_artifact",
+   "now": "still_rejected",
+   "why": "{\"depends_on\": \"'intent-1-1-1' is not an intent of this task\"}",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest01956",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest02086",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest02086",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest02086",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest02086",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest02086",
+   "tool": "scoped_http_get",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "must be at most 300 characters"
+   }
+  },
+  {
+   "run": "BenchmarkTest02086",
+   "tool": "scoped_http_get",
+   "now": "still_rejected",
+   "why": "{\"depends_on\": \"'intent-1-1-1' is not an intent of this task\"}",
+   "orig_field_errors": {
+    "purpose": "must be at most 300 characters"
+   }
+  },
+  {
+   "run": "BenchmarkTest02098",
+   "tool": "scoped_http_get",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": null
+  },
+  {
+   "run": "BenchmarkTest02098",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest02160",
+   "tool": "scoped_http_get",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": null
+  },
+  {
+   "run": "BenchmarkTest02160",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest02160",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest02370",
+   "tool": "diagnostic_read_artifact",
+   "now": "still_rejected",
+   "why": "null",
+   "orig_field_errors": null
+  },
+  {
+   "run": "BenchmarkTest02370",
+   "tool": "scoped_http_get",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "must be at most 300 characters"
+   }
+  },
+  {
+   "run": "BenchmarkTest02370",
+   "tool": "diagnostic_read_artifact",
+   "now": "still_rejected",
+   "why": "{\"depends_on\": \"'intent-1-3-1' is not an intent of this task\"}",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest02370",
+   "tool": "scoped_http_get",
+   "now": "still_rejected",
+   "why": "{\"depends_on\": \"'intent-1-5-1' is not an intent of this task\"}",
+   "orig_field_errors": {
+    "purpose": "must be at most 300 characters"
+   }
+  },
+  {
+   "run": "BenchmarkTest02370",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest02370",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest02370",
+   "tool": "scoped_http_get",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "must be at most 300 characters"
+   }
+  },
+  {
+   "run": "BenchmarkTest02376",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest02376",
+   "tool": "scoped_http_get",
+   "now": "still_rejected",
+   "why": "{\"depends_on\": \"'intent-get-3' is not an intent of this task\"}",
+   "orig_field_errors": {
+    "purpose": "must be at most 300 characters"
+   }
+  },
+  {
+   "run": "BenchmarkTest02384",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest02413",
+   "tool": "report_finding",
+   "now": "not_replayable",
+   "why": "AttributeError: 'AssessmentPlanner' object has no attribute 'artifact_directory'",
+   "orig_field_errors": {
+    "fact_ids": "must refer to confirmed facts from the cited intent"
+   }
+  },
+  {
+   "run": "BenchmarkTest02413",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest02430",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest02710",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest02710",
+   "tool": "scoped_http_get",
+   "now": "still_rejected",
+   "why": "{\"requested_evidence_kinds\": \"unexpected field\"}",
+   "orig_field_errors": {
+    "requested_evidence_kinds": "unexpected field"
+   }
+  },
+  {
+   "run": "BenchmarkTest02710",
+   "tool": "diagnostic_read_artifact",
+   "now": "accepted_now",
+   "why": "",
+   "orig_field_errors": {
+    "purpose": "unexpected field"
+   }
+  }
+ ]
+}

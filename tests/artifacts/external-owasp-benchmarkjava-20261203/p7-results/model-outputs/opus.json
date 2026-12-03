@@ -1,0 +1,177 @@
+{
+ "model": "opus",
+ "cases": {
+  "BenchmarkTest00010": {
+   "findings": []
+  },
+  "BenchmarkTest00083": {
+   "findings": []
+  },
+  "BenchmarkTest00175": {
+   "findings": []
+  },
+  "BenchmarkTest00270": {
+   "findings": []
+  },
+  "BenchmarkTest00303": {
+   "findings": []
+  },
+  "BenchmarkTest00321": {
+   "findings": []
+  },
+  "BenchmarkTest00372": {
+   "findings": []
+  },
+  "BenchmarkTest00466": {
+   "findings": []
+  },
+  "BenchmarkTest00607": {
+   "findings": []
+  },
+  "BenchmarkTest00618": {
+   "findings": []
+  },
+  "BenchmarkTest00656": {
+   "findings": []
+  },
+  "BenchmarkTest00679": {
+   "findings": [
+    {
+     "cwe": "CWE-89",
+     "title": "SQL query built with inline string literals",
+     "severity": "medium",
+     "obs_index": 1,
+     "rationale": "Response echoes executed SQL with values inlined in quotes (USERNAME='foo' and PASSWORD='') instead of bind placeholders, showing a string-concatenated query."
+    }
+   ]
+  },
+  "BenchmarkTest00696": {
+   "findings": []
+  },
+  "BenchmarkTest00724": {
+   "findings": []
+  },
+  "BenchmarkTest00775": {
+   "findings": []
+  },
+  "BenchmarkTest00781": {
+   "findings": []
+  },
+  "BenchmarkTest00892": {
+   "findings": []
+  },
+  "BenchmarkTest01030": {
+   "findings": []
+  },
+  "BenchmarkTest01185": {
+   "findings": [
+    {
+     "cwe": "CWE-209",
+     "title": "Stack trace exposed in error response",
+     "severity": "low",
+     "obs_index": 2,
+     "rationale": "HTTP 500 returns full Java exception and stack trace incl. internal class BenchmarkTest01185.java:76 and Tomcat internals."
+    }
+   ]
+  },
+  "BenchmarkTest01224": {
+   "findings": []
+  },
+  "BenchmarkTest01225": {
+   "findings": []
+  },
+  "BenchmarkTest01265": {
+   "findings": []
+  },
+  "BenchmarkTest01315": {
+   "findings": []
+  },
+  "BenchmarkTest01433": {
+   "findings": [
+    {
+     "cwe": "CWE-330",
+     "title": "Remember-me cookie value from java.util.Random",
+     "severity": "medium",
+     "obs_index": 4,
+     "rationale": "Response sets rememberMe01433 cookie and states its value (70) came from java.util.Random.nextInt(int), a non-cryptographic PRNG."
+    }
+   ]
+  },
+  "BenchmarkTest01486": {
+   "findings": []
+  },
+  "BenchmarkTest01604": {
+   "findings": []
+  },
+  "BenchmarkTest01616": {
+   "findings": [
+    {
+     "cwe": "CWE-501",
+     "title": "Untrusted request value stored in session as userid",
+     "severity": "medium",
+     "obs_index": 2,
+     "rationale": "Parameter value 'test_trustbound' supplied by client is stored as session attribute 'userid' without validation (response confirms save)."
+    }
+   ]
+  },
+  "BenchmarkTest01748": {
+   "findings": []
+  },
+  "BenchmarkTest01832": {
+   "findings": []
+  },
+  "BenchmarkTest01845": {
+   "findings": []
+  },
+  "BenchmarkTest01862": {
+   "findings": []
+  },
+  "BenchmarkTest01956": {
+   "findings": []
+  },
+  "BenchmarkTest02037": {
+   "findings": []
+  },
+  "BenchmarkTest02086": {
+   "findings": []
+  },
+  "BenchmarkTest02098": {
+   "findings": []
+  },
+  "BenchmarkTest02113": {
+   "findings": [
+    {
+     "cwe": "CWE-22",
+     "title": "Traversal sequences passed unsanitized to file path",
+     "severity": "medium",
+     "obs_index": 1,
+     "rationale": "Input ../../../etc/passwd appears verbatim in resolved path /owasp/.../testfiles/../../../etc/passwd used for InputStream; no canonicalization or rejection."
+    }
+   ]
+  },
+  "BenchmarkTest02160": {
+   "findings": []
+  },
+  "BenchmarkTest02370": {
+   "findings": []
+  },
+  "BenchmarkTest02376": {
+   "findings": []
+  },
+  "BenchmarkTest02384": {
+   "findings": []
+  },
+  "BenchmarkTest02413": {
+   "findings": []
+  },
+  "BenchmarkTest02430": {
+   "findings": []
+  },
+  "BenchmarkTest02653": {
+   "findings": []
+  },
+  "BenchmarkTest02710": {
+   "findings": []
+  }
+ }
+}

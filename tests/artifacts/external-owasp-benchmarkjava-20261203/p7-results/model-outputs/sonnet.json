@@ -1,0 +1,185 @@
+{
+ "model": "sonnet",
+ "cases": {
+  "BenchmarkTest00010": {
+   "findings": []
+  },
+  "BenchmarkTest00083": {
+   "findings": []
+  },
+  "BenchmarkTest00175": {
+   "findings": []
+  },
+  "BenchmarkTest00270": {
+   "findings": []
+  },
+  "BenchmarkTest00303": {
+   "findings": []
+  },
+  "BenchmarkTest00321": {
+   "findings": []
+  },
+  "BenchmarkTest00372": {
+   "findings": []
+  },
+  "BenchmarkTest00466": {
+   "findings": []
+  },
+  "BenchmarkTest00607": {
+   "findings": []
+  },
+  "BenchmarkTest00618": {
+   "findings": []
+  },
+  "BenchmarkTest00656": {
+   "findings": [
+    {
+     "cwe": "CWE-79",
+     "title": "Reflected XSS: parameter echoed unencoded in text/html",
+     "severity": "medium",
+     "obs_index": 6,
+     "rationale": "Probe value diagMARK reflected in text/html response body without encoding evidence."
+    }
+   ]
+  },
+  "BenchmarkTest00679": {
+   "findings": []
+  },
+  "BenchmarkTest00696": {
+   "findings": []
+  },
+  "BenchmarkTest00724": {
+   "findings": [
+    {
+     "cwe": "CWE-79",
+     "title": "Reflected XSS: parameter echoed in text/html",
+     "severity": "medium",
+     "obs_index": 2,
+     "rationale": "Probe value reflectionprobeA returned verbatim as the whole text/html response body."
+    }
+   ]
+  },
+  "BenchmarkTest00775": {
+   "findings": []
+  },
+  "BenchmarkTest00781": {
+   "findings": []
+  },
+  "BenchmarkTest00892": {
+   "findings": []
+  },
+  "BenchmarkTest01030": {
+   "findings": []
+  },
+  "BenchmarkTest01185": {
+   "findings": [
+    {
+     "cwe": "CWE-209",
+     "title": "Stack trace disclosed in 500 error",
+     "severity": "low",
+     "obs_index": 2,
+     "rationale": "500 response exposes Java exception stack trace with class and line numbers and Tomcat version."
+    }
+   ]
+  },
+  "BenchmarkTest01224": {
+   "findings": []
+  },
+  "BenchmarkTest01225": {
+   "findings": []
+  },
+  "BenchmarkTest01265": {
+   "findings": []
+  },
+  "BenchmarkTest01315": {
+   "findings": []
+  },
+  "BenchmarkTest01433": {
+   "findings": [
+    {
+     "cwe": "CWE-330",
+     "title": "Weak PRNG java.util.Random used for cookie value",
+     "severity": "medium",
+     "obs_index": 4,
+     "rationale": "Response states java.util.Random.nextInt(int) generated the remember-me cookie value (70)."
+    }
+   ]
+  },
+  "BenchmarkTest01486": {
+   "findings": []
+  },
+  "BenchmarkTest01604": {
+   "findings": []
+  },
+  "BenchmarkTest01616": {
+   "findings": [
+    {
+     "cwe": "CWE-501",
+     "title": "Trust boundary violation: request param stored in session",
+     "severity": "medium",
+     "obs_index": 2,
+     "rationale": "User-supplied value saved as session attribute userid without validation."
+    }
+   ]
+  },
+  "BenchmarkTest01748": {
+   "findings": []
+  },
+  "BenchmarkTest01832": {
+   "findings": []
+  },
+  "BenchmarkTest01845": {
+   "findings": []
+  },
+  "BenchmarkTest01862": {
+   "findings": []
+  },
+  "BenchmarkTest01956": {
+   "findings": []
+  },
+  "BenchmarkTest02037": {
+   "findings": []
+  },
+  "BenchmarkTest02086": {
+   "findings": []
+  },
+  "BenchmarkTest02098": {
+   "findings": []
+  },
+  "BenchmarkTest02113": {
+   "findings": [
+    {
+     "cwe": "CWE-22",
+     "title": "Path traversal: input concatenated into file path",
+     "severity": "medium",
+     "obs_index": 1,
+     "rationale": "../../../etc/passwd appended unsanitized to testfiles path in the file-open error message."
+    }
+   ]
+  },
+  "BenchmarkTest02160": {
+   "findings": []
+  },
+  "BenchmarkTest02370": {
+   "findings": []
+  },
+  "BenchmarkTest02376": {
+   "findings": []
+  },
+  "BenchmarkTest02384": {
+   "findings": []
+  },
+  "BenchmarkTest02413": {
+   "findings": []
+  },
+  "BenchmarkTest02430": {
+   "findings": []
+  },
+  "BenchmarkTest02653": {
+   "findings": []
+  },
+  "BenchmarkTest02710": {
+   "findings": []
+  }
+ }
+}

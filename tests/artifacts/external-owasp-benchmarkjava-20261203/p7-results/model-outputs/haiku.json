@@ -1,0 +1,67 @@
+{
+  "model": "haiku",
+  "cases": {
+    "BenchmarkTest00010": {"findings": []},
+    "BenchmarkTest00083": {"findings": []},
+    "BenchmarkTest00175": {"findings": []},
+    "BenchmarkTest00270": {"findings": []},
+    "BenchmarkTest00303": {"findings": []},
+    "BenchmarkTest00321": {"findings": []},
+    "BenchmarkTest00372": {"findings": []},
+    "BenchmarkTest00466": {"findings": []},
+    "BenchmarkTest00607": {"findings": []},
+    "BenchmarkTest00618": {"findings": []},
+    "BenchmarkTest00656": {"findings": [
+      {"cwe": "CWE-79", "title": "Unencoded reflection of request parameter into HTML response", "severity": "low", "obs_index": 6, "rationale": "Parameter BenchmarkTest00656 is echoed verbatim in a text/html response (Parameter value: diagMARK). Only an alphanumeric marker was sent, so encoding of metacharacters is not demonstrated."}
+    ]},
+    "BenchmarkTest00679": {"findings": [
+      {"cwe": "CWE-209", "title": "SQL query text disclosed in response", "severity": "low", "obs_index": 1, "rationale": "Response body echoes the full SQL statement built from user inputs (SELECT ... USERNAME='foo' and PASSWORD=''), exposing query structure to the client."}
+    ]},
+    "BenchmarkTest00696": {"findings": [
+      {"cwe": "CWE-200", "title": "Absolute server filesystem path disclosed", "severity": "low", "obs_index": 1, "rationale": "Response reveals the server-side absolute directory /owasp/BenchmarkJava/target/tomcat9x/testfiles. No traversal is demonstrated; the probed parameter was not the one that drives the path."}
+    ]},
+    "BenchmarkTest00724": {"findings": [
+      {"cwe": "CWE-79", "title": "Unencoded reflection of request parameter", "severity": "low", "obs_index": 2, "rationale": "Parameter BenchmarkTest00724 is reflected unmodified in the response body with x-xss-protection 0. Only an alphanumeric probe was sent, so encoding of metacharacters is not demonstrated."}
+    ]},
+    "BenchmarkTest00775": {"findings": []},
+    "BenchmarkTest00781": {"findings": []},
+    "BenchmarkTest00892": {"findings": []},
+    "BenchmarkTest01030": {"findings": []},
+    "BenchmarkTest01185": {"findings": [
+      {"cwe": "CWE-209", "title": "Full Java stack trace returned to client", "severity": "medium", "obs_index": 2, "rationale": "HTTP 500 response for GET without parameters includes the full exception report with class names, method names and source line numbers (BenchmarkTest01185.java:76)."}
+    ]},
+    "BenchmarkTest01224": {"findings": []},
+    "BenchmarkTest01225": {"findings": []},
+    "BenchmarkTest01265": {"findings": []},
+    "BenchmarkTest01315": {"findings": []},
+    "BenchmarkTest01433": {"findings": [
+      {"cwe": "CWE-330", "title": "Cookie value derived from java.util.Random", "severity": "medium", "obs_index": 4, "rationale": "Response states the remember-me cookie value is 70 and that java.util.Random.nextInt executed. A small predictable PRNG output is used as a session-like cookie value."}
+    ]},
+    "BenchmarkTest01486": {"findings": []},
+    "BenchmarkTest01604": {"findings": []},
+    "BenchmarkTest01616": {"findings": [
+      {"cwe": "CWE-501", "title": "User-supplied value stored in session without validation", "severity": "medium", "obs_index": 2, "rationale": "Request parameter value test_trustbound is stored as userid in the server session (Item saved in session) and a session cookie is issued, with no validation shown."}
+    ]},
+    "BenchmarkTest01748": {"findings": [
+      {"cwe": "CWE-209", "title": "Internal file path and exception reason disclosed", "severity": "low", "obs_index": 2, "rationale": "Error response reveals the absolute server path /owasp/BenchmarkJava/target/tomcat9x/testfiles/moresafe and the Java FileInputStream failure reason."}
+    ]},
+    "BenchmarkTest01832": {"findings": []},
+    "BenchmarkTest01845": {"findings": []},
+    "BenchmarkTest01862": {"findings": []},
+    "BenchmarkTest01956": {"findings": []},
+    "BenchmarkTest02037": {"findings": []},
+    "BenchmarkTest02086": {"findings": []},
+    "BenchmarkTest02098": {"findings": []},
+    "BenchmarkTest02113": {"findings": [
+      {"cwe": "CWE-22", "title": "Path traversal sequences passed into file path", "severity": "medium", "obs_index": 1, "rationale": "Parameter value ../../../etc/passwd is concatenated into the testfiles path unnormalized; the error shows the server attempted to open a path escaping the testfiles directory."}
+    ]},
+    "BenchmarkTest02160": {"findings": []},
+    "BenchmarkTest02370": {"findings": []},
+    "BenchmarkTest02376": {"findings": []},
+    "BenchmarkTest02384": {"findings": []},
+    "BenchmarkTest02413": {"findings": []},
+    "BenchmarkTest02430": {"findings": []},
+    "BenchmarkTest02653": {"findings": []},
+    "BenchmarkTest02710": {"findings": []}
+  }
+}

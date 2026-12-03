@@ -1,0 +1,64 @@
+{
+ "observations": [
+  {
+   "method": "GET",
+   "url": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest01486.html",
+   "status": 200,
+   "headers": {
+    "content-security-policy": "frame-ancestors 'self'; form-action 'self'; default-src 'unsafe-inline' 'unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'self' fonts.googleapis.com; font-src 'self' fonts.gstatic.com",
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "strict-transport-security": "max-age=31536000;includeSubDomains",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "accept-ranges": "bytes",
+    "etag": "W/\"1290-1714687068000\"",
+    "last-modified": "Thu, 02 May 2024 21:57:48 GMT",
+    "content-type": "text/html;charset=UTF-8",
+    "date": "[not retained]",
+    "keep-alive": "[not retained]",
+    "content-length": "1290",
+    "connection": "[not retained]"
+   },
+   "body": "<!DOCTYPE html>\n<html lang=\"en-US\">\n<head>\n<meta charset=\"utf-8\">\n<script src=\"/benchmark/js/jquery.min.js\" type=\"text/javascript\"></script>\n<script type=\"text/javascript\" src=\"/benchmark/js/js.cookie.js\"></script>\n<script src=\"/benchmark/js/testsuiteutils.js\" type=\"text/javascript\"></script>\n<link rel=\"icon\" type=\"image/png\" href=\"/benchmark/favicon.ico\">\n<title>BenchmarkTest01486</title>\n</head>\n<body>\n    <form action=\"/benchmark/crypto-01/BenchmarkTest01486\" method=\"GET\" id=\"FormBenchmarkTest01486\" autocomplete=\"off\">\n        <div>\n            <label>Please enter your details:</label>\n        </div>\n        <br>\n        <div>\n            <label>Username:</label>\n        </div>\n        <div>\n            <input type=\"text\" id=\"username\" name=\"username\">\n        </div>\n        <div>\n            <label>Password:</label>\n        </div>\n        <div>\n            <input type=\"text\" id=\"password\" name=\"password\" value=\"\">\n        </div>\n        <div>&nbsp;</div>\n        <div>\n            <label>Parameter: BenchmarkTest01486 <br>Value:\n            </label> <input type=\"text\" id=\"BenchmarkTest01486\" name=\"BenchmarkTest01486\" value=\"someSecret\">\n        </div>\n        <br>\n        <div>\n            <input type=\"submit\" value=\"Login\">\n        </div>\n    </form>\n</body>\n</html>\n",
+   "body_truncated": false
+  },
+  {
+   "method": "GET",
+   "url": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest01486",
+   "status": 200,
+   "headers": {
+    "content-security-policy": "frame-ancestors 'self'; form-action 'self'; default-src 'unsafe-inline' 'unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'self' fonts.googleapis.com; font-src 'self' fonts.gstatic.com",
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "strict-transport-security": "max-age=31536000;includeSubDomains",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "content-type": "text/html;charset=UTF-8",
+    "date": "[not retained]",
+    "keep-alive": "[not retained]",
+    "content-length": "46",
+    "connection": "[not retained]"
+   },
+   "body": "Sensitive value: '' encrypted and stored<br/>\n",
+   "body_truncated": false
+  },
+  {
+   "method": "GET",
+   "url": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest01486?BenchmarkTest01486=someSecret",
+   "status": 200,
+   "headers": {
+    "content-security-policy": "frame-ancestors 'self'; form-action 'self'; default-src 'unsafe-inline' 'unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'self' fonts.googleapis.com; font-src 'self' fonts.gstatic.com",
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "strict-transport-security": "max-age=31536000;includeSubDomains",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "content-type": "text/html;charset=UTF-8",
+    "date": "[not retained]",
+    "keep-alive": "[not retained]",
+    "content-length": "55",
+    "connection": "[not retained]"
+   },
+   "body": "Sensitive value: 'someSecre' encrypted and stored<br/>\n",
+   "body_truncated": false
+  }
+ ]
+}

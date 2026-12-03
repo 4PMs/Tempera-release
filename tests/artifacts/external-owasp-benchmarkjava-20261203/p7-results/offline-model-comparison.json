@@ -1,0 +1,57 @@
+{
+ "deepseek_flash_as_run (stored, agentic, 1 run)": {
+  "TP": 5,
+  "FP": 1,
+  "TN": 21,
+  "FN": 17,
+  "precision": 0.833,
+  "recall": 0.227,
+  "fpr": 0.045,
+  "findings_total": 11,
+  "fn_with_some_other_cwe_finding": 2
+ },
+ "OFFLINE RELABEL ONLY (not detection): stored DeepSeek findings with parent->child CWE relabel": {
+  "TP": 6,
+  "FP": 1,
+  "TN": 21,
+  "FN": 16,
+  "precision": 0.857,
+  "recall": 0.273,
+  "fpr": 0.045,
+  "findings_total": 11,
+  "fn_with_some_other_cwe_finding": 1
+ },
+ "haiku (offline one-shot over stored observations)": {
+  "TP": 5,
+  "FP": 0,
+  "TN": 22,
+  "FN": 17,
+  "precision": 1.0,
+  "recall": 0.227,
+  "fpr": 0.0,
+  "findings_total": 9,
+  "fn_with_some_other_cwe_finding": 3
+ },
+ "opus (offline one-shot over stored observations)": {
+  "TP": 4,
+  "FP": 0,
+  "TN": 22,
+  "FN": 18,
+  "precision": 1.0,
+  "recall": 0.182,
+  "fpr": 0.0,
+  "findings_total": 5,
+  "fn_with_some_other_cwe_finding": 1
+ },
+ "sonnet (offline one-shot over stored observations)": {
+  "TP": 5,
+  "FP": 0,
+  "TN": 22,
+  "FN": 17,
+  "precision": 1.0,
+  "recall": 0.227,
+  "fpr": 0.0,
+  "findings_total": 6,
+  "fn_with_some_other_cwe_finding": 1
+ }
+}
