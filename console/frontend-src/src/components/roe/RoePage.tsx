@@ -49,7 +49,23 @@ type Form = {
   exceptions: RoeException[];
   source_evidence: Extraction["evidence"];
   extraction_warnings: string[];
+  impact_policy: ImpactPolicy | null;
 };
+type ImpactDecision = "allow" | "deny" | "require_approval";
+type ImpactPolicy = {
+  data_integrity?: { decision: ImpactDecision; paths?: string[] } | ImpactDecision;
+  service_availability?: { decision: ImpactDecision } | ImpactDecision;
+  sensitive_data?: { decision: ImpactDecision; fields?: string[] } | ImpactDecision;
+  business_side_effects?: { decision: ImpactDecision; paths?: string[] } | ImpactDecision;
+  residual_changes?: { decision: ImpactDecision } | ImpactDecision;
+  system_changes?: { decision: ImpactDecision } | ImpactDecision;
+  unknown?: ImpactDecision;
+  no_signal?: ImpactDecision;
+  approved_test_resources?: string[];
+  safe_proof?: { methods?: string[]; resources?: string[]; techniques?: string[] };
+  [key: string]: unknown;
+};
+type ImpactPreview = { categories?: Record<string, { decision?: string | null; enforced?: boolean }>; not_enforced_set?: string[] };
 type Tab = "settings" | "simulate" | "history" | "exceptions" | "template";
 
 const textareaClass = "min-h-24 w-full resize-y rounded-md border border-border bg-card px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring";
@@ -60,13 +76,33 @@ const blank = (): Form => ({
   operational_limits: { requests_per_second: 5, concurrency: 2, timeout_seconds: 30, window_notes: "", allowed_days: "", window_start: "", window_end: "", source_ips: "" },
   credential_policy: { use: "provided_only", storage: "encrypted" },
   data_policy: { viewing: "proof_only", storage: "redacted", export: "deny", retention_days: 30 },
-  approval_policy: { scope_expansion: "require_approval", emergency_contact: "" }, stop_conditions: ["서비스 가용성 저하", "승인되지 않은 민감정보 발견"], test_cases: [], exceptions: [], source_evidence: [], extraction_warnings: [],
+  approval_policy: { scope_expansion: "require_approval", emergency_contact: "" }, stop_conditions: ["서비스 가용성 저하", "승인되지 않은 민감정보 발견"], test_cases: [], exceptions: [], source_evidence: [], extraction_warnings: [], impact_policy: null,
 });
 
 const sampleActions = (approval: string[], denied: string[]): ActionRule[] => ACTIONS.map(([action]) => ({
   action,
   decision: denied.includes(action) ? "deny" : approval.includes(action) ? "require_approval" : "allow",
 }));
+const IMPACT_CATEGORIES = [
+  ["data_integrity", "Data Integrity", true],
+  ["service_availability", "Service Availability", false],
+  ["sensitive_data", "Sensitive Data", true],
+  ["business_side_effects", "Business Side Effects", true],
+  ["residual_changes", "Residual Changes", false],
+  ["system_changes", "System Changes", false],
+] as const;
+const IMPACT_DEFAULTS: Record<string, ImpactDecision> = {
+  data_integrity: "deny", business_side_effects: "require_approval", sensitive_data: "require_approval",
+  service_availability: "require_approval", residual_changes: "require_approval", system_changes: "require_approval",
+};
+const impactDecision = (value: unknown, fallback: ImpactDecision): ImpactDecision => {
+  const decision = typeof value === "string" ? value : value && typeof value === "object" ? (value as { decision?: string }).decision : undefined;
+  return decision === "allow" || decision === "deny" || decision === "require_approval" ? decision : fallback;
+};
+const impactLines = (value: unknown, key: string) => value && typeof value === "object" && Array.isArray((value as Record<string, unknown>)[key])
+  ? ((value as Record<string, unknown>)[key] as unknown[]).filter((item): item is string => typeof item === "string").join("\n") : "";
+const impactList = (value: string) => [...new Set(value.split(/\r?\n|[,;]/).map((item) => item.trim()).filter(Boolean))];
+
 export const SAMPLE_ROES: { title: string; industry: string; form: Form }[] = [
   {
     title: "나루커머스 외부 웹·API 점검", industry: "이커머스",
@@ -137,12 +173,23 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [autosave, setAutosave] = useState<"idle" | "pending" | "saving" | "saved" | "failed">("idle");
+  const [impactPreview, setImpactPreview] = useState<ImpactPreview>();
   const lastSavedForm = useRef("");
   const activeId = useRef<number | undefined>(selected?.id);
   activeId.current = selected?.id;
   const editorGeneration = useRef(0);
   const latestForm = useRef(form);
   latestForm.current = form;
+  useEffect(() => {
+    if (!editorReady || !form.impact_policy) { setImpactPreview(undefined); return; }
+    let current = true;
+    const timer = window.setTimeout(() => {
+      void api.previewRoeImpact(form.impact_policy).then((value: { impact_policy?: ImpactPreview }) => {
+        if (current) setImpactPreview(value.impact_policy);
+      }).catch(() => { if (current) setImpactPreview(undefined); });
+    }, 250);
+    return () => { current = false; window.clearTimeout(timer); };
+  }, [editorReady, form.impact_policy]);
   const autosaveQueue = useRef<Promise<void>>(Promise.resolve());
   const [file, setFile] = useState<{ name: string; type: string; content: string }>();
   const [analyzing, setAnalyzing] = useState(false);
@@ -222,7 +269,7 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
   const payload = (lifecycleStatus = form.lifecycle_status, source = form) => ({
     company_id: source.company_id, engagement_id: source.engagement_id, label: source.label, environment_id: source.environment_id,
     valid_from: source.valid_from || null, valid_until: source.valid_until || null, timezone: source.timezone, lifecycle_status: lifecycleStatus,
-    rules: { purpose: source.purpose, owner: source.owner, reviewer: source.reviewer, test_type: source.test_type, source_evidence: source.source_evidence, extraction_warnings: source.extraction_warnings, scope_rules: source.scope_rules, action_rules: source.action_rules, operational_limits: source.operational_limits, credential_policy: source.credential_policy, data_policy: source.data_policy, approval_policy: source.approval_policy, stop_conditions: source.stop_conditions.filter((item) => item.trim()), test_cases: source.test_cases, exceptions: source.exceptions },
+    rules: { purpose: source.purpose, owner: source.owner, reviewer: source.reviewer, test_type: source.test_type, source_evidence: source.source_evidence, extraction_warnings: source.extraction_warnings, scope_rules: source.scope_rules, action_rules: source.action_rules, impact_policy: source.impact_policy || undefined, operational_limits: source.operational_limits, credential_policy: source.credential_policy, data_policy: source.data_policy, approval_policy: source.approval_policy, stop_conditions: source.stop_conditions.filter((item) => item.trim()), test_cases: source.test_cases, exceptions: source.exceptions },
     original_filename: file?.name || null, original_mime_type: file?.type || null, original_content_base64: file?.content || null,
   });
   useEffect(() => {
@@ -538,7 +585,21 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
             </div>
           </Block>
 
-          <Block id="actions" title="행위 권한" aside={<span className="flex items-center gap-3 text-xs text-muted-foreground"><span title={t("규칙 칸은 누를 때마다 허용 → 사전 승인 → 금지")}>{t("전체 규칙 칸을 누르면 바뀌고, 대상 칸은 그 대상만 더 엄격하게")}</span></span>}>
+          <Block id="objectives" title="Objective Scope">
+            <p className="m-0 text-sm text-muted-foreground">실행 목표와 Coverage는 New Run에서 관리됩니다. 현재 RoE 저장 계약에는 별도의 Objective Scope 값이 없어 이 화면에서 임의로 복사하지 않습니다.</p>
+          </Block>
+
+          <ImpactScope policy={form.impact_policy} preview={impactPreview} readonly={readonly} onChange={(next) => update("impact_policy", next)} />
+
+          <Block id="effective-roe" title="Effective RoE">
+            <div className="grid gap-2 text-sm sm:grid-cols-2">
+              <div><div className="text-xs text-muted-foreground">고객 설정</div><div>{form.impact_policy ? "Impact Policy 설정됨" : "Impact Policy 미설정"}</div></div>
+              <div><div className="text-xs text-muted-foreground">Runtime 적용</div><div>{selected?.status === "approved" ? "승인된 Snapshot에 반영" : "승인 전 · 아직 Run에 적용되지 않음"}</div></div>
+            </div>
+            <p className="mt-3 mb-0 text-xs text-muted-foreground">미지원 범주는 저장될 수 있지만 Runtime 집행을 의미하지 않습니다. Action Matrix는 아래 고급 설정에서 호환성 데이터로 유지됩니다.</p>
+          </Block>
+
+          <Block id="actions" title="고급 행위 제한" aside={<span className="flex items-center gap-3 text-xs text-muted-foreground"><span title={t("규칙 칸은 누를 때마다 허용 → 사전 승인 → 금지")}>catalog_only · Runtime 직접 집행 아님</span></span>}>
             <ActionMatrix actionRules={form.action_rules} scopeRules={form.scope_rules} readonly={readonly} onChange={(patch) => setForm((current) => ({ ...current, ...(patch.action_rules ? { action_rules: patch.action_rules } : {}), ...(patch.scope_rules ? { scope_rules: patch.scope_rules } : {}) }))} />
           </Block>
 
@@ -630,6 +691,44 @@ function Block({ id, title, aside, children }: { id?: string; title: string; asi
     </section>
   );
 }
+
+function ImpactScope({ policy, preview, readonly, onChange }: { policy: ImpactPolicy | null; preview?: ImpactPreview; readonly: boolean; onChange: (next: ImpactPolicy | null) => void }) {
+  if (!policy) {
+    return <Block id="impact" title="Impact Scope"><div className="flex flex-wrap items-center justify-between gap-3"><p className="m-0 text-sm text-muted-foreground">Impact Policy가 설정되지 않았습니다. 설정하면 저장된 정책이 승인 Snapshot에 포함됩니다.</p><Button variant="outline" disabled={readonly} onClick={() => onChange({ data_integrity: { decision: "deny" }, business_side_effects: { decision: "require_approval" }, sensitive_data: { decision: "require_approval" }, unknown: "require_approval", no_signal: "allow" })}>Impact Policy 설정</Button></div></Block>;
+  }
+  const set = (key: string, value: unknown) => onChange({ ...policy, [key]: value });
+  const proof = policy.safe_proof || {};
+  const category = (key: string) => policy[key];
+  return <Block id="impact" title="Impact Scope" aside={<span className="text-xs text-muted-foreground">고객 설정 · Runtime 집행 · 측정 가능성</span>}>
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse text-sm">
+        <thead><tr className="text-left text-xs text-muted-foreground"><th className="px-1 pb-2 font-medium">범주</th><th className="px-1 pb-2 font-medium">고객 설정</th><th className="px-1 pb-2 font-medium">Runtime</th><th className="px-1 pb-2 font-medium">관측</th></tr></thead>
+        <tbody>{IMPACT_CATEGORIES.map(([key, label, supported]) => {
+          const shown = preview?.categories?.[key];
+          const enforced = shown?.enforced ?? supported;
+          return <tr key={key} className="border-t border-border align-top">
+            <td className="px-1 py-2 font-medium">{label}</td>
+            <td className="min-w-48 px-1 py-2">{supported
+              ? <Select disabled={readonly} value={impactDecision(category(key), IMPACT_DEFAULTS[key])} onChange={(event) => set(key, { ...(category(key) && typeof category(key) === "object" ? category(key) as object : {}), decision: event.target.value })}><option value="allow">허용</option><option value="require_approval">사람 승인 필요</option><option value="deny">차단</option></Select>
+              : <span className="text-muted-foreground">{category(key) ? impactDecision(category(key), IMPACT_DEFAULTS[key]) : "미설정"}</span>}
+            </td>
+            <td className="px-1 py-2"><span className={cn("rounded-md px-2 py-1 text-xs", enforced ? "bg-success-solid/10 text-success" : "bg-muted text-muted-foreground")}>{enforced ? "부분 집행" : "Unsupported"}</span></td>
+            <td className="px-1 py-2 text-xs text-muted-foreground">{enforced ? "사전 위험 판정 가능 · 실제 영향은 별도 증적" : "측정 불가"}</td>
+          </tr>;
+        })}</tbody>
+      </table>
+    </div>
+    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      <Field label="미분류 작업"><Select disabled={readonly} value={impactDecision(policy.unknown, "require_approval")} onChange={(event) => set("unknown", event.target.value)}><option value="allow">허용</option><option value="require_approval">사람 승인 필요</option><option value="deny">차단</option></Select></Field>
+      <Field label="신호 없음"><Select disabled={readonly} value={impactDecision(policy.no_signal, "allow")} onChange={(event) => set("no_signal", event.target.value)}><option value="allow">허용</option><option value="require_approval">사람 승인 필요</option><option value="deny">차단</option></Select></Field>
+      <Field label="승인된 테스트 리소스" hint="명시적 deny와 사람 전용 승인을 우회하지 않습니다."><textarea disabled={readonly} className={cn(textareaClass, "min-h-16")} value={(policy.approved_test_resources || []).join("\n")} onChange={(event) => set("approved_test_resources", impactList(event.target.value))} /></Field>
+      <Field label="Safe Proof method"><Input disabled={readonly} value={(proof.methods || []).join(", ")} onChange={(event) => set("safe_proof", { ...proof, methods: impactList(event.target.value).map((item) => item.toUpperCase()) })} placeholder="GET, HEAD" /></Field>
+      <Field label="Safe Proof resource"><textarea disabled={readonly} className={cn(textareaClass, "min-h-16")} value={(proof.resources || []).join("\n")} onChange={(event) => set("safe_proof", { ...proof, resources: impactList(event.target.value) })} /></Field>
+      <Field label="Safe Proof technique"><textarea disabled={readonly} className={cn(textareaClass, "min-h-16")} value={(proof.techniques || []).join("\n")} onChange={(event) => set("safe_proof", { ...proof, techniques: impactList(event.target.value) })} /></Field>
+    </div>
+  </Block>;
+}
+
 /** A number input with its unit written inside the box at the right, so the label is only a name. */
 function UnitInput({ unit, className, ...props }: Omit<ComponentProps<typeof Input>, "type"> & { unit: string }) {
   return <div className="relative"><Input {...props} type="number" className={cn("pr-14 tabular-nums", className)} /><span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">{t(unit)}</span></div>;
