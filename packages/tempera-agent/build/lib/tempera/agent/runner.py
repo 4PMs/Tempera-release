@@ -89,6 +89,7 @@ from tempera.tools.diagnostic_artifact import (
     DiagnosticArtifactStore,
 )
 from tempera.tools.worker_dispatch import WorkerToolDispatcher
+from tempera.agents.capability import CONTRACT as CAPABILITY_CONTRACT
 from tempera.verification import GatewayEvidenceReader, RuleBasedVerifier, TaskEvidenceReader
 from tempera.verification.semantic import HybridVerifier, SemanticUsage
 
@@ -148,7 +149,10 @@ def _persist_run_artifacts(run_dir: Path, result: dict) -> list[dict[str, object
     if "intent_counts" in result:
         worker_result["intent_counts"] = result["intent_counts"]
     for key in ("intents", "scheduler", "termination_reason", "worker_count", "usage", "objectives",
-                "scheduling", "progress", "verification_followups", "agent_roles", "closing_round"):
+                "scheduling", "progress", "verification_followups", "agent_roles", "closing_round",
+                # The customer outcome and how each completion claim was judged; the Console view reads them from here.
+                "goal_states", "goal_claims", "empty_plan_nudges", "finding_rejections", "verification_calls",
+                "capability_contract"):
         if key in result:
             worker_result[key] = result[key]
     if "verification_shadow" in result:
@@ -471,6 +475,11 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
 
     def structured_planner(state):
         plan = planner_inner(state)
+        # What the validator refused in this call: the Coordinator uses it to tell a steer that was planned from one refused.
+        structured_planner.refusals = list(getattr(planner_inner, "refusals", None) or ())
+        # Proposals refused as outside the operator-approved scope: the Coordinator records them against the task.
+        structured_planner.scope_refusals = list(getattr(planner_inner, "scope_refusals", None) or ())
+        structured_planner.capability_refusals = list(getattr(planner_inner, "capability_refusals", None) or ())
         if not isinstance(plan, PlanResult) or not plan.intents:
             return plan
         intents = tuple(
@@ -493,6 +502,10 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
     verification_agent = VerificationAgent(
         provider=metered("verification") if metered else None,
         semantic_conditions=verification_config.get("intent_semantic") is True,
+        # The stored, ROE-RS-filtered response text, as Strategy is shown it; never the raw response, never the target.
+        excerpt=lambda digest: evidence.read(digest)[:1024].decode("utf-8", errors="replace"),
+        # The response metadata object ActionBoundary released (header-policy view of the headers, body_state).
+        response_meta=lambda digest: json.loads(evidence.read(digest)),
     )
     if verification_mode == "shadow":
         gateway_events_file = config.get("verification", {}).get("gateway_events_file")
@@ -521,6 +534,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                 "severity": finding.severity,
                 "summary": finding.summary,
                 "endpoint_key": finding.endpoint_key,
+                "cwe_id": finding.cwe_id,
                 "evidence_refs": [digest for digest, _role in finding.evidence],
                 "fact_ids": list(finding.fact_ids),
                 # The Agent's own claim, kept so the same Run can be re-verified against sealed Gateway evidence afterwards.
@@ -564,6 +578,10 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                 action_id=getattr(tool_result, "action_id", None),
                 detail=detail if detail is not None else getattr(tool_result, "detail", None),
                 safe_proof=getattr(tool_result, "safe_proof", None),
+                boundary_status=getattr(tool_result, "status", None),
+                policy_ref=getattr(tool_result, "policy_ref", None),
+                policy_reason=getattr(tool_result, "policy_reason", None),
+                response_meta_sha256=getattr(tool_result, "response_meta_sha256", None),
                 run_id=run_dir.name,
                 objective_id=intent.get("objective_id"),
                 intent_ref=intent_ref,
@@ -602,6 +620,14 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                                           "objective_id": intent.get("objective_id"),
                                           "intent_ref": intent.get("intent_id")})
         return report
+
+    def goal_claim_verified(state: dict, goal_id: int, evidence_id: int) -> dict:
+        """The Verification Agent judges a `prove_goal` claim from stored observations (and their filtered excerpts,
+        which Strategy has already been shown); it never contacts the target."""
+        return verification_agent.verify_goal_claim(
+            state, goal_id, evidence_id,
+            excerpt=lambda digest: evidence.read(digest)[:2048].decode("utf-8", errors="replace"),
+            cache=_SemanticCache(store, task_id, goal_id))
 
     def roe_eligibility(intent: dict) -> str | None:
         """ROE is a hard constraint on assignment: an intent outside the declared scope is blocked, never scored."""
@@ -688,6 +714,8 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         schedule_weights=schedule_weights,
         stall_rounds=stall_rounds,
         closing_round=any(o.get('coverage') for o in (objectives or ()) if isinstance(o, dict)),
+        # Model-led claims are judged. The model-free HTTP-status mode proves only by its own deterministic match.
+        goal_claim_verifier=goal_claim_verified if planner_inner.model is not None else None,
     )
     try:
         status = coordinator.run(
@@ -706,7 +734,9 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             failure_code = "token_budget_exhausted"
         store.set_terminal(task_id, "failed")
         status = "failed"
-    state = store.show(task_id)
+    # This session is over unless the operator paused it: open goals are reported as concluded (inconclusive /
+    # policy_limited with a reason), not as work in progress. The task itself stays resumable.
+    state = store.show(task_id, concluded=status != "paused")
     intents = {intent["id"]: intent for intent in state["intents"]}
     for action in state["actions"]:
         if action["status"] not in ("filtered", "filter_bypassed"):
@@ -732,7 +762,8 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         goal["state"] == "met" for goal in state["goals"]
     )
     termination_reason = {
-        "done": "goal_completed" if goal_met else "no_executable_intent",
+        # `done` with a goal not met means every goal was closed and at least one was abandoned by the operator.
+        "done": "goal_completed" if goal_met else "goal_abandoned",
         "waiting": "no_executable_intent",
         "no_executable_intent": "no_executable_intent",
         "stalled": "stalled",
@@ -750,6 +781,18 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             and any(item.get("outcome") in {"policy_blocked", "policy_restricted"}
                     for item in worker_observations)):
         termination_reason = "policy_blocked"
+    if goal_met and termination_reason in {"no_executable_intent", "stalled", "partial_complete", "policy_blocked"}:
+        # The loop stopped for lack of new work, and the final plan's verified claim then met every goal: the customer
+        # outcome decides the reason (a Run once said "policy_blocked" with its goal met).
+        termination_reason = "goal_completed"
+    # A response screener failure is deliberately fail-closed: the raw body is
+    # discarded and the action remains unusable as evidence. Report that
+    # bounded outcome explicitly instead of mislabelling a run as a generic
+    # execution failure (or pretending the request was never made).
+    filter_failed_actions = [item for item in state["actions"]
+                             if item.get("status") == "filter_failed"]
+    if filter_failed_actions and not goal_met:
+        termination_reason = "policy_limited"
     result = {
         "engine": "tempera.agent",
         "task_id": task_id,
@@ -766,6 +809,19 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         "facts": [fact["text"] for fact in state["facts"] if fact["state"] == "confirmed"],
         "findings": evidence.list_findings(task_id),
         "open_goals": [goal["text"] for goal in state["goals"] if goal["state"] == "open"],
+        # Execution status and customer outcome are separate: a Run can end
+        # cleanly with an inconclusive or partially_met Objective.
+        "goal_states": [{"id": goal["id"], "text": goal["text"], "state": goal.get("assessment_state"),
+                         "reason": goal.get("assessment_reason"),
+                         # What kept it from being established: policy / product_capability / execution_error /
+                         # insufficient_observation (separate from the state, which keeps its existing vocabulary).
+                         "basis": goal.get("assessment_basis"), "limits": goal.get("assessment_limits", [])}
+                        for goal in state["goals"]],
+        # Every completion claim and how it was judged (verified / refused / unverified), accepted or not.
+        "goal_claims": coordinator.goal_claims,
+        # Verification model calls per judgement kind (intent conditions, intent coverage, goal), with finish_reason and
+        # outcome (ok / output_truncated / empty_output / invalid_json / missing_fields / provider_error).
+        "verification_calls": verification_agent.call_summary(),
         "worker_observations": worker_observations,
         "completion_judgements": completion_judgements,
         "objectives": state.get("objectives", []),
@@ -774,7 +830,10 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         "progress": {"stall_rounds": stall_rounds, "events": coordinator.progress.events,
                      "ever_progressed": coordinator.progress.ever_progressed},
         "verification_followups": coordinator.followup_log,
+        "empty_plan_nudges": coordinator.empty_plan_log,
+        "finding_rejections": coordinator.finding_rejections,
         "closing_round": coordinator.closing_log,
+        "capability_contract": CAPABILITY_CONTRACT,
         "agent_roles": {"strategy": "AssessmentPlanner", "pentest": "PentestAgent",
                         "verification": "VerificationAgent",
                         "orchestrator": "TaskCoordinator (deterministic)"},

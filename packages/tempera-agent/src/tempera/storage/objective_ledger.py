@@ -111,10 +111,14 @@ def resolve_objective(db, exploration: int, payload: dict) -> dict:
     if match is None:
         raise ValueError(f"unknown objective_id: {objective_id}")
     known = {r[0] for r in db.execute("SELECT item FROM objective_coverage WHERE node_id=?", (match["node_id"],))}
-    unknown = [item for item in covers if item not in known]
-    if unknown:
-        raise ValueError(f"intent covers unknown coverage item: {unknown[0]}")
-    return {**payload, "objective_id": objective_id}
+    # A Planner can copy a Coverage label from another objective while
+    # proposing an otherwise valid in-scope intent. Do not abort the whole Run
+    # for that metadata error: retain only Coverage items owned by this
+    # objective, while the HTTP observation itself remains executable and
+    # reportable. Uncredited items stay open and therefore cannot satisfy an
+    # exhaustive objective accidentally.
+    valid_covers = tuple(item for item in covers if item in known)
+    return {**payload, "objective_id": objective_id, "covers": valid_covers}
 
 
 # Where an item stands. Only `covered` counts toward an objective; the others say honestly why it does not:

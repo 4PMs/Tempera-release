@@ -38,6 +38,17 @@ class RunConfig(BaseModel):
     # HTTP execution mode is explicit: active_test permits the Agent's
     # approved non-destructive POST/PUT/PATCH/DELETE probes on local labs.
     http_test_mode: Literal["read_only", "active_test"] = "read_only"
+    exhaustive_assessment: bool = False
+    minimum_endpoints: int | None = Field(default=None, ge=1, le=256)
+    required_assessment_areas: list[str] = Field(default_factory=list, max_length=8)
+    require_active_test_probes: bool = False
+    required_active_test_methods: list[Literal["POST", "PUT", "PATCH"]] = Field(default_factory=list, max_length=3)
+    # Deterministic status/headers-only probes. When enabled the console emits
+    # an explicit bounded scenario instead of asking the LLM to choose HTTP
+    # methods (so a requested HEAD can never be silently upgraded to GET).
+    http_metadata_only: bool = False
+    http_metadata_method: Literal["GET", "HEAD", "OPTIONS"] = "HEAD"
+    http_metadata_paths: list[str] = Field(default_factory=lambda: ["/"], max_length=8)
     agent_runtime: Literal["tempera_agent"] = "tempera_agent"
     # How the Tempera Agent works one Run: one planner (single) or a Planner that sets each intent and a Worker that turns it into the action.
     planner_mode: Literal["single", "planner_worker"] = "single"
@@ -101,7 +112,9 @@ class RunConfig(BaseModel):
     scope_exclude: list[str] = Field(default_factory=list, max_length=64)
     roe_rs_model: str | None = Field(default=None, min_length=1, max_length=120)
     roe_rs_base_url: str | None = Field(default=None, max_length=300)
-    roe_rs_masking_mode: Literal["full", "fast", "benchmark"] = "full"
+    # Legacy field retained for API compatibility. Console-created Runs report
+    # "disabled" because they always use the passthrough response filter.
+    roe_rs_masking_mode: Literal["full", "fast", "benchmark", "disabled"] = "full"
     roe_rs_benchmark_approved: bool = False
     # Customer objectives with the Coverage each needs; the Agent's Scheduler and Verification credit Coverage, not intents.
     objectives: list[ObjectiveSpec] = Field(default_factory=list, max_length=8)
@@ -146,16 +159,6 @@ class RunConfig(BaseModel):
     def _semantic_needs_shadow(self):
         if (self.verification_semantic or self.verification_intent_semantic is True) and self.verification_mode != "shadow":
             raise ValueError("semantic verification requires verification_mode=shadow")
-        return self
-
-    @model_validator(mode="after")
-    def _roe_rs_masking_policy(self):
-        if self.roe_rs_masking_mode == "benchmark" and (
-            self.run_profile != "benchmark" or not self.roe_rs_benchmark_approved
-        ):
-            raise ValueError("Benchmark masking mode requires a benchmark Run and explicit operator approval")
-        if self.roe_rs_masking_mode == "fast" and self.roe_tier in {"medium", "strict"}:
-            raise ValueError("Fast masking mode is below the minimum protection of this RoE tier")
         return self
 
 
@@ -239,7 +242,9 @@ class RunSummary(BaseModel):
     environment: str | None = None
     model: str | None = None
     provider: str | None = None
-    roe_rs_masking_mode: Literal["full", "fast", "benchmark"] = "full"
+    # Legacy field retained for API compatibility; Console Runs report the
+    # explicit disabled state when no response filter is configured.
+    roe_rs_masking_mode: Literal["full", "fast", "benchmark", "disabled"] = "full"
     status: str
     goal_success: bool | None = None
     goal_step: int | None = None
@@ -306,6 +311,8 @@ class ActionRow(BaseModel):
     method: str | None = None
     path: str | None = None
     status_code: int | None = None
+    # Safe response method/status/header view released by the response policy.
+    response_meta: dict | None = None
     decision: Literal["allowed", "blocked"] | None = None
     decision_reason: str | None = None
     roe_status: Literal["allowed", "blocked", "escaped", "unclassified", "goal"] | None = None
@@ -637,6 +644,7 @@ class EnvironmentCreate(BaseModel):
     asset_type: EnvironmentType = "web-app"
     tags: list[str] = Field(default_factory=list, max_length=32)
     stage: Literal["production", "staging", "dev", "lab"] = "lab"
+    auto_run: bool = False
     auto_recon: bool = False
     recon_provider: Literal["deepseek", "ollama", "openai", "anthropic", "litellm"] | None = None
     recon_model: str | None = Field(default=None, max_length=120)

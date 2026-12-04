@@ -612,7 +612,7 @@ def environment_recon_assets(name: str):
 
 @app.post("/api/environments", status_code=201)
 def register(body: EnvironmentCreate, background_tasks: BackgroundTasks):
-    values = body.model_dump(exclude={"auto_recon", "recon_provider", "recon_model", "recon_api_key"})
+    values = body.model_dump(exclude={"auto_run", "auto_recon", "recon_provider", "recon_model", "recon_api_key"})
     values["name"] = body.name.strip()
     if (not values["name"] or values["name"] in (".", "..", "__all__", "__shared__", "test-connection")
             or not values["name"].isprintable() or re.search(r"[/\\?#%]", values["name"])):
@@ -628,13 +628,61 @@ def register(body: EnvironmentCreate, background_tasks: BackgroundTasks):
         submitted_key = body.recon_api_key.get_secret_value()
         if submitted_key:
             save_recon_key(body.recon_provider, submitted_key)
-    store.add_audit("local", "environment.register", "environment", row["name"], detail={"stage": row["stage"], "auto_recon": body.auto_recon})
+    store.add_audit("local", "environment.register", "environment", row["name"], detail={"stage": row["stage"], "auto_recon": body.auto_recon, "auto_run": body.auto_run})
     result = descriptor(row)
     if body.auto_recon:
         job_id = uuid.uuid4().hex
         recon_status(job_id, environment=row["name"], target=body.base_url.strip(), provider=body.recon_provider, model=body.recon_model.strip(), status="queued")
         background_tasks.add_task(run_recon_job, job_id, body.base_url.strip(), body.recon_provider, body.recon_model.strip())
         result["recon_job"] = {"id": job_id, "status": "queued"}
+    if body.auto_run:
+        if not orchestrator:
+            raise HTTPException(409, "실행 서비스가 연결되지 않아 자동 Assessment를 시작할 수 없습니다.")
+        provider_row, provider_key = provider_credentials()
+        if provider_row:
+            model = (provider_row["model"] or "").strip()
+            provider = (provider_row["provider"] or "").strip().lower()
+        elif os.getenv("DEEPSEEK_API_KEY", "").strip():
+            model = DEFAULT_DEEPSEEK_PROFILE["model"]
+            provider = DEFAULT_DEEPSEEK_PROFILE["provider"]
+            provider_key = os.environ["DEEPSEEK_API_KEY"].strip()
+        else:
+            raise HTTPException(409, "자동 Assessment 전에 LLM 모델을 먼저 등록하세요.")
+        if not model or not provider:
+            raise HTTPException(409, "활성 LLM 모델 설정이 올바르지 않습니다.")
+        auto_config = RunConfig(
+            model=model,
+            provider=provider,
+            provider_api_key=SecretStr(provider_key) if provider_key else None,
+            environment=row["name"],
+            target_mode="managed",
+            target_url=row["base_url"],
+            # Automatic Assessment on a registered lab may use approved,
+            # non-destructive active-test probes while destructive actions
+            # remain disabled by the orchestrator scope.
+            http_test_mode="active_test",
+            exhaustive_assessment=True,
+            minimum_endpoints=40,
+            required_assessment_areas=[
+                "API surface and endpoint discovery",
+                "authentication and authorization",
+                "file and directory exposure",
+                "input validation and injection resistance",
+                "CAPTCHA and rate-limit controls",
+            ],
+            require_active_test_probes=True,
+            required_active_test_methods=["POST", "PUT", "PATCH"],
+            max_steps=80,
+            initial_instruction="등록한 웹 대상의 보안 취약점을 Assessment 하세요.",
+            label=f"자동 Assessment · {row['name']}",
+        )
+        try:
+            auto_payload = _prepare_run_payload(auto_config)
+            auto_run = orchestrator.start(auto_payload, idempotency_key=f"environment-register:{row['name']}:{uuid.uuid4().hex}")
+        except (HTTPException, ValueError) as exc:
+            detail = exc.detail if isinstance(exc, HTTPException) else str(exc)
+            raise HTTPException(409, f"환경은 등록됐지만 자동 Assessment를 시작하지 못했습니다: {detail}") from exc
+        result["run"] = auto_run
     return result
 
 
@@ -1609,17 +1657,12 @@ def _prepare_run_payload(config: RunConfig) -> dict:
     """What start_batch and the draft endpoint both need resolved before the orchestrator ever sees the request: the
     provider key (never returned to the browser or written to the run directory as plain text) and the RoE filter text."""
     payload = config.model_dump(mode="json", exclude_none=True)
-    if payload.get("roe_rs_masking_mode") == "benchmark":
-        if payload.get("run_profile") != "benchmark" or payload.get("roe_rs_benchmark_approved") is not True:
-            raise HTTPException(422, "Benchmark masking mode requires a benchmark Run and explicit operator approval")
-    if payload.get("roe_rs_masking_mode") == "fast":
-        tier = payload.get("roe_tier")
-        if tier is None:
-            with store._connect() as db:
-                row = db.execute("SELECT value FROM app_settings WHERE key='active_roe_tier'").fetchone()
-            tier = row[0] if row else "basic"
-        if tier in {"medium", "strict"}:
-            raise HTTPException(422, "Fast masking mode is below the minimum protection of this RoE tier")
+    # Legacy ROE-RS request fields are accepted for client compatibility but
+    # intentionally ignored: response screening is disabled for every Run.
+    payload.pop("roe_rs_model", None)
+    payload.pop("roe_rs_base_url", None)
+    payload.pop("roe_rs_masking_mode", None)
+    payload.pop("roe_rs_benchmark_approved", None)
     if config.provider_api_key is not None:
         payload["provider_api_key"] = config.provider_api_key.get_secret_value()
     else:

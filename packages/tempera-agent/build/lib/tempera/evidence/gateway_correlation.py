@@ -30,6 +30,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qsl, unquote
 
 from tempera.evidence.envelope import validate_envelope_consistency
 
@@ -342,6 +343,9 @@ def _normalize_url_for_comparison(url: str | None) -> str | None:
     Gateway가 관측한 observed_url은 path만(`/path`)일 수 있다 — 이
     함수는 그 차이 때문에 실제로는 같은 요청인데 url_mismatch로
     잘못 분류되지 않도록 path+query만 비교 기준으로 삼는다.
+
+    같은 문자를 퍼센트 인코딩으로 쓴 차이(`'` 와 `%27`)도 같은 요청이다: 선언과 관측은 디코딩한 값으로 비교한다.
+    경로, 파라미터 이름, 값, 순서가 다르면 그대로 다른 요청이다.
     """
     if not url:
         return None
@@ -351,8 +355,10 @@ def _normalize_url_for_comparison(url: str | None) -> str | None:
         slash_index = after_scheme.find("/")
         if slash_index == -1:
             return "/"
-        return after_scheme[slash_index:]
-    return url
+        url = after_scheme[slash_index:]
+    path, separator, query = url.partition("?")
+    decoded_query = parse_qsl(query, keep_blank_values=True) if separator else []
+    return unquote(path) + ("?" + repr(decoded_query) if separator else "")
 
 
 def correlate_gateway_events(

@@ -12,6 +12,8 @@ CONTRACT_ID = "tempera.capability-contract/1"
 SUPPORTED = (
     {"capability": "http_read", "tool": "scoped_http_get", "methods": ("GET", "HEAD"),
      "limits": "one operator-approved origin; ScopeGuard, ActionBoundary, RoE, ROE-RS and the request budget apply"},
+    {"capability": "http_active_test", "tool": "scoped_http_get", "methods": ("POST", "PUT", "PATCH"),
+     "limits": "only when the operator selected active_test; bounded non-destructive payloads, same origin and ActionBoundary apply"},
     {"capability": "artifact_read", "tool": "diagnostic_read_artifact", "methods": (),
      "limits": "named diagnostic artifacts of the Run, integrity-checked"},
 )
@@ -37,7 +39,7 @@ IMPLEMENTED_NOT_CONNECTED = (
 
 # Not available in a Run at all.
 NOT_SUPPORTED = (
-    "write methods (POST/PUT/PATCH/DELETE)",
+    "write methods (DELETE)",
     "authenticated or session-based workflows",
     "browser interaction",
     "shell, SSH or scanner tools",
