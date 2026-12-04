@@ -27,7 +27,7 @@ def call(base, method, path, body=None, timeout=60):
 
 def run_case(console, out, test, d, args):
     path = f"/benchmark/{d}/{test}.html"
-    body = {"model": "deepseek-chat", "provider": "deepseek", "target_url": BASE + path,
+    body = {"model": "deepseek-flash", "provider": "deepseek", "target_url": BASE + path,
             "initial_instruction": INSTR.format(path=path), "parallel_workers": 2, "approval_mode": "auto",
             "run_profile": "benchmark", "roe_rs_masking_mode": "benchmark", "roe_rs_benchmark_approved": True,
             "run_token_budget": 200000, "max_steps": 25,
