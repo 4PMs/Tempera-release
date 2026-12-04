@@ -77,6 +77,11 @@ class Config(unittest.TestCase):
         self.assertNotIn("objectives", config["goal"])
         self.assertNotIn("run_token_budget", config)
 
+    def test_capability_only_conditions_reach_the_agent_config(self):
+        config = self.build(run_profile="assessment", http_test_mode="active_test", enforce_policy=False)
+        self.assertEqual((config["run_profile"], config["http_test_mode"], config["enforce_policy"]),
+                         ("assessment", "active_test", False))
+
     def test_invalid_requests_are_refused_and_scope_cannot_widen(self):
         for bad in ([{"goal": ""}], [{"goal": "g", "coverage": ["x", "x"]}], [{"goal": "g", "preset": "nope"}],
                     [{"goal": "g", "asset_scope": ["http://elsewhere.example/"]}],

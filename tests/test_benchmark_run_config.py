@@ -24,5 +24,6 @@ def _args(**overrides):
 
 def test_coverage_runner_preserves_product_intent_judge_default():
     body = request_body(_args(), "http://127.0.0.1:1234")
+    assert body["run_profile"] == "benchmark"
     assert "verification_intent_semantic" not in body
     assert request_body(_args(intent_semantic=True), "http://127.0.0.1:1234")["verification_intent_semantic"] is True

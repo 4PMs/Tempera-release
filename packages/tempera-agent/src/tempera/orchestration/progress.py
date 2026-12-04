@@ -15,6 +15,7 @@ from collections import Counter
 from tempera.intents.scheduling import action_signature
 
 DEFAULT_STALL_ROUNDS = 4
+CAPABILITY_ONLY_STALL_ROUNDS = 16
 MAX_REPLANS_PER_STALL = 1
 MAX_COVERAGE_ATTEMPTS = 3
 
@@ -66,10 +67,10 @@ def repetition(state: dict) -> dict:
 
 
 class ProgressTracker:
-    def __init__(self, stall_rounds: int = DEFAULT_STALL_ROUNDS):
+    def __init__(self, stall_rounds: int = DEFAULT_STALL_ROUNDS, *, capability_only: bool = False):
         if type(stall_rounds) is not int or stall_rounds < 1:
             raise ValueError("stall_rounds must be a positive integer")
-        self.stall_rounds = stall_rounds
+        self.stall_rounds = max(stall_rounds, CAPABILITY_ONLY_STALL_ROUNDS) if capability_only else stall_rounds
         self._marks: dict[str, int] | None = None
         self.idle = 0
         self.replans = 0

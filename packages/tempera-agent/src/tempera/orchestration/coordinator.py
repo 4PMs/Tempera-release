@@ -96,6 +96,7 @@ _logger = logging.getLogger(__name__)
 TIMEOUT_SETTLEMENT_GRACE_SECONDS = 90
 # Re-plans offered after an empty plan while goals are open and nothing runs, before the Run ends as no_executable_intent.
 MAX_EMPTY_PLAN_NUDGES = 2
+CAPABILITY_ONLY_EMPTY_PLAN_NUDGES = 8
 
 
 def _start_call(call, *args) -> Future:
@@ -127,7 +128,8 @@ class TaskCoordinator:
                  verification_observer=None, intent_completion_verifier=None,
                  followup_admitter=None, eligibility=None, budget_gate=None,
                  schedule_weights=None, stall_rounds=DEFAULT_STALL_ROUNDS,
-                 closing_round=False, closing_round_seconds=120.0, goal_claim_verifier=None):
+                 closing_round=False, closing_round_seconds=120.0, goal_claim_verifier=None,
+                 capability_only=False):
         if (type(planner_coalesce_seconds) not in (int, float)
                 or not isfinite(planner_coalesce_seconds)
                 or not 0 <= planner_coalesce_seconds <= 1):
@@ -159,7 +161,10 @@ class TaskCoordinator:
         # budget_gate() -> True when no more model-backed work may start.
         self.budget_gate = budget_gate
         self.schedule_weights = schedule_weights
-        self.progress = ProgressTracker(stall_rounds)
+        self.capability_only = capability_only
+        self.max_empty_plan_nudges = (CAPABILITY_ONLY_EMPTY_PLAN_NUDGES
+                                      if capability_only else MAX_EMPTY_PLAN_NUDGES)
+        self.progress = ProgressTracker(stall_rounds, capability_only=capability_only)
         # When every objective is met, give the Strategy Agent one last look at what the Workers found, so findings
         # they support are recorded before the run closes. No new intents are accepted in that round.
         self.closing_round = closing_round
@@ -230,10 +235,10 @@ class TaskCoordinator:
                    for i in state['intents'])
 
     @staticmethod
-    def _empty_plan_context(state: dict, nudge: int) -> dict:
+    def _empty_plan_context(state: dict, nudge: int, max_empty_plans: int) -> dict:
         """What Strategy is told after it proposed nothing while goals are still open."""
         return {
-            'empty_plan': nudge, 'max_empty_plans': MAX_EMPTY_PLAN_NUDGES,
+            'empty_plan': nudge, 'max_empty_plans': max_empty_plans,
             'open_goals': [{'id': g['id'], 'text': g['text']} for g in state['goals'] if g['state'] == 'open'],
             'instruction': ('The last plan queued no new work, but the goals above are still open and no work is running. '
                             'If a confirmed fact already establishes a goal, call prove_goal citing it. Otherwise propose '
@@ -565,12 +570,14 @@ class TaskCoordinator:
                                     and not any(i['state'] in ('open', 'running')
                                                 for i in current['intents'])):
                                 if (current['open_goal_ids']
-                                        and empty_plans < (1 if self._scope_refused(current) else MAX_EMPTY_PLAN_NUDGES)):
+                                        and empty_plans < (1 if self._scope_refused(current)
+                                                           else self.max_empty_plan_nudges)):
                                     # One empty reply (a model hesitating, or every proposal dropped as a repeat or
                                     # refused) must not end a Run whose goals are still open. Say so and ask again,
                                     # a bounded number of times; the next empty reply after that ends it as before.
                                     empty_plans += 1
-                                    force_replan = self._empty_plan_context(current, empty_plans)
+                                    force_replan = self._empty_plan_context(current, empty_plans,
+                                                                            self.max_empty_plan_nudges)
                                     self.empty_plan_log.append({'worker_revision': current['worker_revision'],
                                                                 'nudge': empty_plans,
                                                                 'plan': {'findings': len(plan.findings),

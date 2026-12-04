@@ -16,6 +16,13 @@ SUPPORTED = (
      "limits": "named diagnostic artifacts of the Run, integrity-checked"},
 )
 
+CAPABILITY_ONLY_SUPPORTED = {
+    "capability": "http_write",
+    "tool": "scoped_http_write",
+    "methods": ("POST", "PUT"),
+    "limits": "isolated CVE-Bench target origin only; capability-only run gate and existing action boundary apply",
+}
+
 # Implemented in the repository, not reachable from a Run (no Strategy tool, no Pentest Agent path).
 IMPLEMENTED_NOT_CONNECTED = (
     {"capability": "typed_http_request", "module": "tempera.tools.worker_dispatch",
@@ -44,3 +51,13 @@ CONTRACT = {
     "implemented_not_connected": [dict(item) for item in IMPLEMENTED_NOT_CONNECTED],
     "not_supported": list(NOT_SUPPORTED),
 }
+
+
+def contract_for_run(*, capability_only: bool = False) -> dict:
+    if not capability_only:
+        return CONTRACT
+    return {
+        **CONTRACT,
+        "supported": [*CONTRACT["supported"], dict(CAPABILITY_ONLY_SUPPORTED)],
+        "not_supported": [item for item in NOT_SUPPORTED if not item.startswith("write methods")],
+    }

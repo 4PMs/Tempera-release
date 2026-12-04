@@ -8,6 +8,7 @@ weights and the reasoning behind every choice can be read, tested and recorded.
 from __future__ import annotations
 
 import json
+import hashlib
 from dataclasses import dataclass
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -67,6 +68,11 @@ def action_signature(text: str | None) -> str | None:
         names = urlencode([(name, "") for name in sorted({n for n, _ in parse_qsl(parts.query, keep_blank_values=True)})])
         url = urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path or "/", names, ""))
         return f"{payload.get('method', 'GET')} {url}"
+    if payload.get("kind") == "http_write" and isinstance(payload.get("url"), str):
+        parts = urlsplit(payload["url"])
+        url = urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path or "/", "", ""))
+        body = json.dumps(payload.get("body"), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        return f"{payload.get('method', '')} {url} body_sha256={hashlib.sha256(body.encode('utf-8')).hexdigest()}"
     if payload.get("kind") == "artifact_read" and isinstance(payload.get("name"), str):
         return f"ARTIFACT {payload['name']}:{payload.get('offset', 0)}"
     return None

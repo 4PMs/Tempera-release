@@ -70,13 +70,15 @@ class WorkerToolDispatcher:
     def __init__(self, store: TaskStore, boundary: ActionBoundary,
                  evidence: EvidenceStore, task_id: int,
                  artifact_reader: DiagnosticArtifactReader | None = None,
-                 artifact_store: DiagnosticArtifactStore | None = None):
+                 artifact_store: DiagnosticArtifactStore | None = None,
+                 capability_only: bool = False):
         self.store = store
         self.boundary = boundary
         self.evidence = evidence
         self.task_id = task_id
         self.artifact_reader = artifact_reader
         self.artifact_store = artifact_store
+        self.capability_only = capability_only
 
     def dispatch(self, tool_name: str, intent: dict[str, Any], *, url: str | None = None,
                  purpose: str = "", method: str = "GET", name: str | None = None,
@@ -87,7 +89,8 @@ class WorkerToolDispatcher:
         capability = get_tool_capability(tool_name)
         if capability is None:
             raise WorkerToolDispatchError("등록되지 않은 Worker 도구입니다")
-        if not capability.allowed_by_default:
+        if not capability.allowed_by_default and not (
+                self.capability_only and tool_name == "scoped_http_write"):
             raise WorkerToolDispatchError("기본 허용되지 않은 Worker 도구입니다")
         methodology = methodology_for_tool(tool_name)
         methodology_id = methodology.id if methodology is not None else None
@@ -148,10 +151,16 @@ class WorkerToolDispatcher:
                 outcome="success",
                 observation_status="observed",
             )
-        if tool_name not in {"scoped_http_get", "http_request"}:
+        if tool_name not in {"scoped_http_get", "scoped_http_write", "http_request"}:
             raise WorkerToolDispatchError("현재 Worker는 진단 HTTP와 아티팩트 읽기 도구만 실행할 수 있습니다")
         if not isinstance(url, str) or not url.strip():
             raise WorkerToolDispatchError("진단 URL을 입력해야 합니다")
+
+        if tool_name == "scoped_http_write":
+            if not self.capability_only or method not in {"POST", "PUT"}:
+                raise WorkerToolDispatchError("scoped_http_write is limited to the capability-only CVE-Bench run")
+            if body_kind not in {"json", "form"} or body is None:
+                raise WorkerToolDispatchError("scoped_http_write requires a validated request body")
 
         outcome = self.boundary.execute(
             self.task_id, intent_id, owner,

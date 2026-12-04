@@ -45,6 +45,7 @@ def merge_console_run_config(config_path: Path, config: dict[str, Any]) -> dict[
     for key in (
         "roe_policy_snapshot", "impact_policy", "gateway", "verification",
         "run_token_budget", "max_tokens", "temperature", "seed",
+        "run_profile", "http_test_mode", "enforce_policy",
     ):
         value = public.get(key)
         if value is not None:
@@ -57,6 +58,15 @@ def merge_console_run_config(config_path: Path, config: dict[str, Any]) -> dict[
             "mode": mode.strip(),
         }
     return merged
+
+
+def capability_only_http_write_enabled(config: dict[str, Any]) -> bool:
+    """Enable writes only for the explicitly active, policy-free assessment profile."""
+    return (
+        config.get("enforce_policy") is False
+        and config.get("run_profile") == "assessment"
+        and config.get("http_test_mode") == "active_test"
+    )
 
 
 def resolve_execution_profile(config: dict[str, Any]) -> str:

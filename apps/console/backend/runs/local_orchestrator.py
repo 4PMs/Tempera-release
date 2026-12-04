@@ -450,6 +450,9 @@ class LocalOrchestrator:
             planner["base_url"] = _container_target(base_url)
         config = {
             "target": {"url": target},
+            "run_profile": request.get("run_profile", "assessment"),
+            "http_test_mode": request.get("http_test_mode"),
+            "enforce_policy": request.get("enforce_policy", True),
             "scope": {"destructive_actions": False,
                       "operator_include_urls": operator["includes"],
                       "operator_exclude_urls": operator["excludes"],
@@ -491,7 +494,8 @@ class LocalOrchestrator:
         model = (request.get("roe_rs_model") or "qwen3:4b").strip()
         base_url = _container_target((request.get("roe_rs_base_url") or "http://host.docker.internal:11434").strip())
         config["roe_rs"] = {
-            "enabled": True, "roe_path": str(root / "roe-filter.md"),
+            "enabled": request.get("run_profile", "assessment") != "benchmark",
+            "roe_path": str(root / "roe-filter.md"),
             "api": "ollama", "model": model, "base_url": base_url.rstrip("/"),
             "timeout_seconds": 60, "max_text_line_chars": 65536,
             "masking_mode": request.get("roe_rs_masking_mode", "full"),
