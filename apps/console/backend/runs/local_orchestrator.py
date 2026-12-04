@@ -451,6 +451,12 @@ class LocalOrchestrator:
         config = {
             "target": {"url": target},
             "scope": {"destructive_actions": False,
+                      # Every Console-launched run is read-only (destructive_actions is always False here), so two
+                      # GET/HEAD probes of the same path/param that carry different query VALUES are distinct security
+                      # tests (e.g. trying several XSS/SQLi payloads in one parameter), not retries of the same action.
+                      # Without this, they hash to the same action_key and every probe after the first is denied as
+                      # duplicate_action with no evidence captured - a false negative, not a safety decision.
+                      "allow_read_query_value_variants": True,
                       "operator_include_urls": operator["includes"],
                       "operator_exclude_urls": operator["excludes"],
                       "operator_forbidden": operator["forbidden"]},
