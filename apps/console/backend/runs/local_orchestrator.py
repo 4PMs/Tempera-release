@@ -496,8 +496,12 @@ class LocalOrchestrator:
         planner_provider = planner.get("provider")
         model = (request.get("roe_rs_model") or "qwen3:4b").strip()
         base_url = _container_target((request.get("roe_rs_base_url") or "http://host.docker.internal:11434").strip())
+        # Benchmark mode already requires run_profile=="benchmark", explicit operator
+        # approval and a loopback-only target (see _operator_inputs above); on that same
+        # approved path the local LLM screener is skipped rather than run permissively,
+        # so a benchmark Run has no Ollama dependency and nothing fails closed on it.
         config["roe_rs"] = {
-            "enabled": True, "roe_path": str(root / "roe-filter.md"),
+            "enabled": request.get("roe_rs_masking_mode") != "benchmark", "roe_path": str(root / "roe-filter.md"),
             "api": "ollama", "model": model, "base_url": base_url.rstrip("/"),
             "timeout_seconds": 60, "max_text_line_chars": 65536,
             "masking_mode": request.get("roe_rs_masking_mode", "full"),
