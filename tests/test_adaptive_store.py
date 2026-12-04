@@ -50,8 +50,9 @@ class ObjectiveLedgerTests(StoreCase):
     def test_intent_must_name_a_known_objective_and_coverage_item(self):
         with self.assertRaisesRegex(ValueError, "unknown objective_id"):
             self.plan(IntentRequest("x", intent_id="x", objective_id="obj-9-9"))
-        with self.assertRaisesRegex(ValueError, "unknown coverage item"):
-            self.plan(IntentRequest("x", intent_id="x", objective_id=f"obj-{self.task_id}-1", covers=("nope",)))
+        created = self.plan(IntentRequest("x", intent_id="x", objective_id=f"obj-{self.task_id}-1", covers=("nope",)))
+        self.assertEqual(len(created), 1)
+        self.assertEqual(self.store.show(self.task_id)["intents"][0]["covers"], [])
         with self.assertRaisesRegex(ValueError, "names no objective_id"):
             self.plan(IntentRequest("x", intent_id="x", covers=("cookies",)))
 

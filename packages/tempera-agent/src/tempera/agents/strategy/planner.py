@@ -71,9 +71,9 @@ _SYSTEM = (
     "priority. Before every proposal, check them and do not propose a conflicting "
     "action. A newly discovered target does not extend authorization. Propose up to "
     "four independent in-scope "
-    "HTTP directions that advance an open goal. In read_only mode use GET or HEAD; "
-    "in active_test mode, use only bounded non-destructive POST, PUT, or PATCH probes "
-    "when the scope explicitly enables destructive_actions. Link each intent to its "
+    "HTTP directions that advance an open goal. The scoped_http_get tool is strictly "
+    "read-only and uses GET or HEAD. A write method is available only through the "
+    "explicitly exposed scoped_http_write tool in a capability-only run. Link each intent to its "
     "objective_id and list the coverage_gaps it covers in covers; prefer gaps that remain "
     "uncovered. When verification_feedback names missing evidence, plan a different action "
     "that could supply it. Do not repeat an active or "
@@ -103,8 +103,8 @@ _SYSTEM = (
     "policy_restricted:out_of_operator_scope was refused because its URL is outside the operator-approved scope: it will "
     "never run, so do not propose it or other URLs of the same excluded area again, and do not claim a goal on the "
     "strength of it. status_reason capability_unsupported means this product does not offer what was asked (a write "
-    "method, another tool); it will never run either. In read_only mode your tools use GET or HEAD only; in active_test mode "
-    "they may use bounded POST, PUT, or PATCH probes on the one approved origin; "
+    "method, another tool); it will never run either. The scoped_http_get tool always uses GET or HEAD; "
+    "write methods require the explicitly exposed scoped_http_write tool and its capability-only gate. "
     "a goal part that needs more is left unestablished, not rewritten. If no function call "
     "is justified, make no function call. Plain text is never treated as an "
     "operation or proof. A retry may add policy_feedback to the "
@@ -140,13 +140,13 @@ def http_request_intent(url: str, purpose: str, method: str = "GET", *,
                         query: dict[str, str] | None = None,
                         headers: dict[str, str] | None = None,
                         body_kind: str = "none", body=None) -> str:
-    """Encode an HTTP intent with optional bounded active-test request data."""
+    """Encode a read-only HTTP intent with optional query and header data."""
     if method.upper() == "GET" and not query and not headers and body_kind == "none" and body is None:
         return http_read_intent(url, purpose)
     normalized = method.upper()
-    if normalized not in {"GET", "HEAD", "POST", "PUT", "PATCH"}:
+    if normalized not in {"GET", "HEAD"}:
         raise ValueError("invalid HTTP request method")
-    if body_kind not in {"none", "json", "form"} or (body_kind == "none" and body is not None):
+    if body_kind != "none" or body is not None:
         raise ValueError("invalid HTTP body")
     return json.dumps({
         "kind": "http_get", "url": url, "purpose": purpose, "method": normalized,
@@ -173,7 +173,7 @@ def parse_http_request_intent(text: str) -> tuple[str, str, str, dict, dict, str
             or not value["purpose"].strip()):
         raise ValueError("invalid HTTP intent")
     method = value.get("method", "GET")
-    if method not in {"GET", "HEAD", "POST", "PUT", "PATCH"}:
+    if method not in {"GET", "HEAD"}:
         raise ValueError("invalid HTTP intent")
     query = value.get("query", {})
     headers = value.get("headers", {})
@@ -181,7 +181,7 @@ def parse_http_request_intent(text: str) -> tuple[str, str, str, dict, dict, str
     body = value.get("body")
     if not isinstance(query, dict) or not isinstance(headers, dict):
         raise ValueError("invalid HTTP intent")
-    if body_kind not in {"none", "json", "form"} or (body_kind == "none" and body is not None):
+    if body_kind != "none" or body is not None:
         raise ValueError("invalid HTTP intent")
     return method, value["url"], value["purpose"], query, headers, body_kind, body
 
@@ -251,14 +251,14 @@ _REQUIRED_EVIDENCE = {"type": "array", "items": {"type": "string", "enum": list(
 
 _TOOLS = [
     {"type": "function", "function": {"name": "scoped_http_get",
-        "description": "허용된 범위에서 GET 또는 HEAD로 진단합니다.",
+        "description": "허용된 범위에서 GET 또는 HEAD로만 진단합니다. 요청 본문과 쓰기 메서드는 지원하지 않습니다.",
         "parameters": {"type": "object", "properties": {
             "url": {"type": "string"}, "purpose": {"type": "string"},
-            "method": {"type": "string", "enum": ["GET", "HEAD", "POST", "PUT", "PATCH"]},
+            "method": {"type": "string", "enum": ["GET", "HEAD"]},
             "query": {"type": "object", "additionalProperties": {"type": "string"}},
             "headers": {"type": "object", "additionalProperties": {"type": "string"}},
-            "body_kind": {"type": "string", "enum": ["none", "json", "form"]},
-            "body": {"type": ["object", "array", "null"]},
+            "body_kind": {"type": "string", "enum": ["none"]},
+            "body": {"type": "null"},
             "intent_id": {"type": "string"},
             "depends_on": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
             "asset_scope": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
@@ -932,9 +932,9 @@ class AssessmentPlanner:
                 body = args.get("body")
                 if not isinstance(query, dict) or not isinstance(headers, dict):
                     raise _ToolArgumentsError(message, call, {"query": "must be an object", "headers": "must be an object"})
-                if body_kind not in {"none", "json", "form"} or (body_kind == "none" and body is not None):
+                if body_kind != "none" or body is not None:
                     raise _ToolArgumentsError(message, call, {"body_kind": "invalid body/body_kind combination"})
-                if isinstance(method, str) and method.strip().upper() in _UNSUPPORTED_HTTP_METHODS and not self.scope.destructive_actions:
+                if isinstance(method, str) and method.strip().upper() in _UNSUPPORTED_HTTP_METHODS:
                     # A recognised HTTP method other than GET/HEAD is something this product does not offer: refused,
                     # recorded as a product limit (not a policy decision), and the rest of the plan goes on. Anything that
                     # is not an HTTP method at all is a malformed proposal and is handled as one, below.
@@ -944,7 +944,7 @@ class AssessmentPlanner:
                         {"kind": "unsupported_http_request", "method": method.strip().upper()[:12], "url": url,
                          "purpose": purpose}, ensure_ascii=False, sort_keys=True), "url": url}]
                     continue
-                if not isinstance(method, str) or method not in {"GET", "HEAD", "POST", "PUT", "PATCH"}:
+                if not isinstance(method, str) or method not in {"GET", "HEAD"}:
                     raise _ToolArgumentsError(
                         "HTTP 진단 도구는 GET 또는 HEAD만 허용합니다", call,
                         {"method": "must be GET or HEAD"},

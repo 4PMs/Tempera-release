@@ -165,7 +165,10 @@ class WorkerToolDispatcher:
         outcome = self.boundary.execute(
             self.task_id, intent_id, owner,
             HttpAction(method, url, purpose, risk=risk, may_modify_state=may_modify_state,
-                       query=query or {}, headers=headers or {}, body_kind=body_kind, body=body),
+                       query=query or {}, headers=headers or {}, body_kind=body_kind, body=body,
+                       allow_sensitive_values=(
+                           self.capability_only and tool_name == "scoped_http_write"
+                       )),
             expected_pause_generation=pause_generation,
         )
         policy = self.boundary.scope.impact_policy

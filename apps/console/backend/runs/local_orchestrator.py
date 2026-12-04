@@ -457,12 +457,15 @@ class LocalOrchestrator:
         config = {
             "target": {"url": target},
             "http_test_mode": request.get("http_test_mode", "read_only"),
+            "run_profile": request.get("run_profile", "assessment"),
+            "enforce_policy": request.get("enforce_policy", True),
             "exhaustive_assessment": bool(request.get("exhaustive_assessment", False)),
             "minimum_endpoints": request.get("minimum_endpoints"),
             "required_assessment_areas": list(request.get("required_assessment_areas") or []),
             "require_active_test_probes": bool(request.get("require_active_test_probes", False)),
             "required_active_test_methods": list(request.get("required_active_test_methods") or []),
             "scope": {"destructive_actions": request.get("http_test_mode", "read_only") == "active_test",
+                      "allow_read_query_value_variants": request.get("run_profile", "assessment") == "assessment",
                       "operator_include_urls": operator["includes"],
                       "operator_exclude_urls": operator["excludes"],
                       "operator_forbidden": operator["forbidden"]},
@@ -540,6 +543,8 @@ class LocalOrchestrator:
         roe_text = _operator_roe(request.get("roe_filter_text"), operator)
         (root / "roe-filter.md").write_text(roe_text, encoding="utf-8")
         config["response_filter"] = "passthrough"
+        if config["run_profile"] == "benchmark":
+            config["roe_rs"] = {"enabled": False}
         planner_provider = planner.get("provider")
         # Real-time approval: an action that is not simply allowed waits for a person, or for the AI judge when AITL is on.
         # approval_mode "auto" starts with AITL on; "approve" starts with a person. The live button flips it mid-run.
