@@ -69,6 +69,32 @@ class MaskingModes(unittest.TestCase):
             })
             self.assertEqual(saved["_config"]["roe_rs"]["masking_mode"], "fast")
 
+    def test_benchmark_disables_roe_rs_in_agent_config(self):
+        from apps.console.backend.runs.local_orchestrator import LocalOrchestrator
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            orchestrator = LocalOrchestrator(root / "runs", root / "keys")
+            saved, _ = orchestrator._build_config(root / "run", {
+                "model": "deepseek-chat", "provider": "deepseek", "provider_api_key": "abcdefgh",
+                "target_url": "http://127.0.0.1:8000", "run_profile": "benchmark",
+            })
+            self.assertFalse(saved["_config"]["roe_rs"]["enabled"])
+
+    def test_benchmark_and_capability_only_force_passthrough(self):
+        from tempera.agent.runner import _PassThroughFilter, _response_filter_for_run
+
+        for config in (
+            {"run_profile": "benchmark"},
+            {"enforce_policy": False, "run_profile": "assessment", "http_test_mode": "active_test"},
+        ):
+            selected = _response_filter_for_run(config, Path("config.yml"), object())
+            self.assertIsInstance(selected, _PassThroughFilter)
+            self.assertEqual(selected.filter(b"target response", "text/plain", truncated=False), b"target response")
+
+        supplied = object()
+        self.assertIs(_response_filter_for_run({"run_profile": "assessment"}, Path("config.yml"), supplied), supplied)
+
 
 if __name__ == "__main__":
     unittest.main()

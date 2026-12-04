@@ -13,12 +13,12 @@ from dataclasses import asdict, dataclass, field
 EVIDENCE_KINDS = {
     # The runner's default: a stored, hashed observation of this intent.
     "worker_observation": lambda o: bool(o.get("evidence_sha256")),
-    "http_observation": lambda o: o.get("tool") == "scoped_http_get"
+    "http_observation": lambda o: o.get("tool") in {"scoped_http_get", "scoped_http_write"}
     and o.get("status_code") is not None and bool(o.get("evidence_sha256")),
     "artifact_read": lambda o: o.get("tool") == "diagnostic_read_artifact",
 }
 # A live look at the target: an HTTP request that was answered. Re-reading something already stored is not one.
-LIVE_HTTP_TOOLS = frozenset({"scoped_http_get", "http_request"})
+LIVE_HTTP_TOOLS = frozenset({"scoped_http_get", "scoped_http_write", "http_request"})
 _NOT_EVIDENCE_OUTCOMES = {"policy_blocked", "policy_restricted", "execution_error", "cancelled"}
 
 

@@ -64,6 +64,17 @@ _TOOL_CAPABILITIES: list[ToolCapability] = [
         notes=["리다이렉트를 따르지 않고 요청·응답 크기와 횟수를 제한한다."],
     ),
     ToolCapability(
+        name="scoped_http_write",
+        action_type="diagnostic_http",
+        description="Capability-only CVE-Bench runs may send scoped POST or PUT requests with a validated body.",
+        supported_surface_types=["root_page", "generic_endpoint", "metadata_api"],
+        risk="high",
+        read_only=False,
+        requires_human_approval=True,
+        allowed_by_default=False,
+        notes=["Reachable only when the isolated capability-only run gate is active."],
+    ),
+    ToolCapability(
         name="diagnostic_read_artifact",
         action_type="diagnostic_artifact",
         description="저장된 진단 아티팩트를 페이지 단위로 읽습니다.",

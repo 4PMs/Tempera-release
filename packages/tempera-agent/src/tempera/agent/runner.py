@@ -73,6 +73,7 @@ from tempera.agents.strategy.planner import (
     AssessmentPlannerError,
     http_get_intent,
     http_read_intent,
+    parse_http_write_intent,
     parse_artifact_read_intent,
     parse_http_read_intent,
 )
@@ -83,13 +84,13 @@ from tempera.evidence.finding_recorder import FindingRecorder
 from tempera.evidence.store import EvidenceStore
 from tempera.report.report import publish
 from tempera.roe_rs.response_filter import RoeRsResponseFilter, build_response_filter
-from tempera.runtime.config import resolve_impact_policy, resolve_verification_mode
+from tempera.runtime.config import capability_only_http_write_enabled, resolve_impact_policy, resolve_verification_mode
 from tempera.tools.diagnostic_artifact import (
     DiagnosticArtifactReader,
     DiagnosticArtifactStore,
 )
 from tempera.tools.worker_dispatch import WorkerToolDispatcher
-from tempera.agents.capability import CONTRACT as CAPABILITY_CONTRACT
+from tempera.agents.capability import contract_for_run
 from tempera.verification import GatewayEvidenceReader, RuleBasedVerifier, TaskEvidenceReader
 from tempera.verification.semantic import HybridVerifier, SemanticUsage
 
@@ -236,6 +237,19 @@ class _MetadataOnlyFilter:
         return b""
 
 
+def _response_filter_for_run(config: dict, config_path: Path, response_filter):
+    """Benchmark and capability-only runs must expose target responses unchanged."""
+    if (config.get("run_profile") == "benchmark"
+            or capability_only_http_write_enabled(config)):
+        return _PassThroughFilter()
+    if response_filter is not None:
+        return response_filter
+    return build_response_filter(
+        config.get("roe_rs"), base_dir=config_path.resolve().parent,
+    ) or (_PassThroughFilter() if config.get("response_filter") == "passthrough"
+           else _MetadataOnlyFilter())
+
+
 def run_http_status_check(config_path: Path, config: dict, summary: dict, *,
                           resume_dir: Path | None = None) -> dict:
     """Resume an interrupted, explicitly configured read-only status check."""
@@ -335,22 +349,21 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         raise ValueError("상주 Planner에는 양수 heartbeat 간격이 필요합니다")
     root = Path(runtime.get("artifact_dir") or ".run_results")
     scope_fields = summary["scope"]
+    capability_only = capability_only_http_write_enabled(config)
     scope = ActionScope(
         allowed_hosts=tuple(scope_fields["hosts"]),
         allowed_protocols=tuple(scope_fields["protocols"]),
         allowed_ports=tuple(scope_fields["ports"]),
-        destructive_actions=scope_fields["destructive_actions"],
+        destructive_actions=True if capability_only else scope_fields["destructive_actions"],
         http_rules=http_rules,
         allow_read_query_value_variants=query_variants,
         operator_include_urls=tuple(config.get("scope", {}).get("operator_include_urls", [])),
         operator_exclude_urls=tuple(config.get("scope", {}).get("operator_exclude_urls", [])),
         operator_forbidden=tuple(config.get("scope", {}).get("operator_forbidden", [])),
-        impact_policy=resolve_impact_policy(config),
+        enforce_roe=False if capability_only else True,
+        impact_policy=None if capability_only else resolve_impact_policy(config),
     )
-    if response_filter is None:
-        response_filter = build_response_filter(
-            config.get("roe_rs"), base_dir=config_path.resolve().parent,
-        ) or (_PassThroughFilter() if config.get("response_filter") == "passthrough" else _MetadataOnlyFilter())
+    response_filter = _response_filter_for_run(config, config_path, response_filter)
     review_response = review_planner_response_enabled(config)
     if review_response and (planner_mode != "llm" or not isinstance(response_filter, RoeRsResponseFilter)):
         raise ValueError("policy.review_planner_response requires an LLM planner and enabled roe_rs")
@@ -452,7 +465,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
     assets.add_auto_scope(
         task_id, "endpoint", raw_url=summary["target"], ip=target_ip,
     )
-    approval_gate = _build_approval_gate(config, run_dir)
+    approval_gate = None if capability_only else _build_approval_gate(config, run_dir)
     if approval_gate is not None and getattr(approval_gate, "judge", None) is not None:
         approval_gate.judge.usage_log = usage_log
     boundary = ActionBoundary(store, scope, response_filter, transport,
@@ -462,12 +475,14 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         store, boundary, evidence, task_id,
         artifact_reader=DiagnosticArtifactReader(run_dir),
         artifact_store=DiagnosticArtifactStore(run_dir),
+        capability_only=capability_only,
     )
 
     planner = AssessmentPlanner(summary["target"], scope, evidence, budgeted_provider,
                                 artifact_directory=run_dir, expected_http_status=expected_http_status,
                                 response_policy=response_policy,
-                                unbounded_tokens=summary.get("unbounded_steps", False))
+                                unbounded_tokens=summary.get("unbounded_steps", False),
+                                capability_only=capability_only)
     roe_snapshot = config.get("roe_policy_snapshot")
     if not isinstance(roe_snapshot, dict):
         roe_snapshot = {}
@@ -634,7 +649,10 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         try:
             method, url, _purpose = parse_http_read_intent(intent["text"])
         except (KeyError, ValueError):
-            return None            # an artifact read touches no target
+            try:
+                method, url, _purpose, _body_kind, _body = parse_http_write_intent(intent["text"])
+            except (KeyError, ValueError):
+                return None        # an artifact read touches no target
         try:
             planner_inner._check_url(url, method=method)
         except Exception:  # noqa: BLE001 - any scope refusal blocks the assignment
@@ -676,6 +694,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         task_id=task_id, dispatcher=dispatcher, constraint_reviewer=constraint_reviewer, scope=scope,
         task_assets=worker_task_assets, record_observation=record_worker_observation,
         prior_observations=lambda: _snapshot(worker_observations, worker_observation_lock),
+        capability_only=capability_only,
     )
     work = pentest.execute
 
@@ -713,6 +732,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         budget_gate=lambda: bool(usage_log.budget_state().get("exhausted")),
         schedule_weights=schedule_weights,
         stall_rounds=stall_rounds,
+        capability_only=capability_only,
         closing_round=any(o.get('coverage') for o in (objectives or ()) if isinstance(o, dict)),
         # Model-led claims are judged. The model-free HTTP-status mode proves only by its own deterministic match.
         goal_claim_verifier=goal_claim_verified if planner_inner.model is not None else None,
@@ -741,7 +761,10 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
     for action in state["actions"]:
         if action["status"] not in ("filtered", "filter_bypassed"):
             continue
-        _, url, _ = parse_http_read_intent(intents[action["intent_id"]]["text"])
+        try:
+            _, url, _ = parse_http_read_intent(intents[action["intent_id"]]["text"])
+        except ValueError:
+            _, url, _, _, _ = parse_http_write_intent(intents[action["intent_id"]]["text"])
         asset_id = assets.upsert("endpoint", url)
         summary_text = ("ROE-RS bypassed HTTP observation"
                         if action["status"] == "filter_bypassed"
@@ -825,7 +848,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         "empty_plan_nudges": coordinator.empty_plan_log,
         "finding_rejections": coordinator.finding_rejections,
         "closing_round": coordinator.closing_log,
-        "capability_contract": CAPABILITY_CONTRACT,
+        "capability_contract": contract_for_run(capability_only=capability_only),
         "agent_roles": {"strategy": "AssessmentPlanner", "pentest": "PentestAgent",
                         "verification": "VerificationAgent",
                         "orchestrator": "TaskCoordinator (deterministic)"},

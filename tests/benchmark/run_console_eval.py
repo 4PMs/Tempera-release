@@ -97,7 +97,7 @@ def human_step(args, run_id, record, state):
 def request_body(args, target_url):
     body = {
         "model": args.model, "provider": "deepseek", "target_url": target_url, "initial_instruction": args.goal or GOAL,
-        "parallel_workers": args.workers, "approval_mode": args.approval_mode, "run_profile": "assessment",
+        "parallel_workers": args.workers, "approval_mode": args.approval_mode, "run_profile": "benchmark",
         "roe_rs_masking_mode": "fast", "run_token_budget": args.token_budget, "max_steps": args.max_steps,
         "timeout": args.timeout, "verification_mode": "shadow", "verification_semantic": not args.no_semantic,
         "objectives": [{"goal": "exposed data identified", "coverage": COVERAGE}],

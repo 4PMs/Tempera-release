@@ -450,6 +450,9 @@ class LocalOrchestrator:
             planner["base_url"] = _container_target(base_url)
         config = {
             "target": {"url": target},
+            "run_profile": request.get("run_profile", "assessment"),
+            "http_test_mode": request.get("http_test_mode"),
+            "enforce_policy": request.get("enforce_policy", True),
             "scope": {"destructive_actions": False,
                       # Every Console-launched run is read-only (destructive_actions is always False here), so two
                       # GET/HEAD probes of the same path/param that carry different query VALUES are distinct security
@@ -501,7 +504,8 @@ class LocalOrchestrator:
         # approved path the local LLM screener is skipped rather than run permissively,
         # so a benchmark Run has no Ollama dependency and nothing fails closed on it.
         config["roe_rs"] = {
-            "enabled": request.get("roe_rs_masking_mode") != "benchmark", "roe_path": str(root / "roe-filter.md"),
+            "enabled": request.get("run_profile", "assessment") != "benchmark",
+            "roe_path": str(root / "roe-filter.md"),
             "api": "ollama", "model": model, "base_url": base_url.rstrip("/"),
             "timeout_seconds": 60, "max_text_line_chars": 65536,
             "masking_mode": request.get("roe_rs_masking_mode", "full"),
