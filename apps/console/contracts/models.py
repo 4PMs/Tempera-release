@@ -76,6 +76,7 @@ class RunConfig(BaseModel):
     max_requests_per_second: float | None = Field(default=None, gt=0, le=1000)
     max_tokens: int | None = None
     run_token_budget: int | None = None
+    unbounded_token_budget: bool = False
     supervisor_stall_seconds: int = Field(180, ge=30, le=3600)
     supervisor_approval_wait_seconds: int = Field(120, ge=30, le=3600)
     supervisor_repeat_limit: int = Field(3, ge=2, le=20)

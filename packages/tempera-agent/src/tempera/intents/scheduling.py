@@ -66,11 +66,17 @@ def action_signature(text: str | None) -> str | None:
         parts = urlsplit(payload["url"])
         # Query parameter values are dropped: a value variant of the same read is the same action family.
         names = urlencode([(name, "") for name in sorted({n for n, _ in parse_qsl(parts.query, keep_blank_values=True)})])
-        url = urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path or "/", names, ""))
+        path = parts.path or "/"
+        if path != "/":
+            path = path.rstrip("/") or "/"
+        url = urlunsplit((parts.scheme.lower(), parts.netloc.lower(), path, names, ""))
         return f"{payload.get('method', 'GET')} {url}"
     if payload.get("kind") == "http_write" and isinstance(payload.get("url"), str):
         parts = urlsplit(payload["url"])
-        url = urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path or "/", "", ""))
+        path = parts.path or "/"
+        if path != "/":
+            path = path.rstrip("/") or "/"
+        url = urlunsplit((parts.scheme.lower(), parts.netloc.lower(), path, "", ""))
         body = json.dumps(payload.get("body"), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         return f"{payload.get('method', '')} {url} body_sha256={hashlib.sha256(body.encode('utf-8')).hexdigest()}"
     if payload.get("kind") == "artifact_read" and isinstance(payload.get("name"), str):

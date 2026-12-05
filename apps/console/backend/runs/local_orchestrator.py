@@ -480,7 +480,9 @@ class LocalOrchestrator:
                                          or request.get("max_steps") is None),
                 "worker_count": request.get("parallel_workers") or 1,
                 "max_run_seconds": request.get("timeout") if request.get("timeout") not in (None, 120)
-                else (1800 if request.get("exhaustive_assessment") else 900),
+                # Exhaustive assessments need enough wall-clock time to close
+                # all coverage gates instead of being cut off mid-objective.
+                else (3600 if request.get("exhaustive_assessment") else 900),
                 "request_timeout_seconds": 10,
                 "resident_planner": request.get("resident_planner", False),
                 "planner_heartbeat_seconds": request.get("planner_heartbeat_seconds") or 5,
@@ -909,6 +911,19 @@ class LocalOrchestrator:
         events_path.write_text("".join(json.dumps(event, ensure_ascii=False) + "\n" for event in events), encoding="utf-8")
         self._sync_agent_groups(root, events)
         (root / "agents" / "penetration-testing").mkdir(parents=True, exist_ok=True)
+
+        # Keep the live Run summary useful while the worker is still running.
+        # status.json used to remain at the start-time value (current_step=0)
+        # until _finish() wrote the final result, even though action_attempts
+        # already contained completed HTTP requests.
+        status_path = root / "status.json"
+        try:
+            status = json.loads(status_path.read_text(encoding="utf-8")) if status_path.is_file() else {}
+        except (OSError, ValueError):
+            status = {}
+        agent = status.get("agent") if isinstance(status.get("agent"), dict) else {}
+        status.update({"updated_at": _now(), "agent": {**agent, "current_step": len(rows)}})
+        self._write(status_path, status)
 
     def _sync_agent_groups(self, root: Path, events: list[dict]) -> None:
         names = {
