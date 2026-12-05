@@ -12,8 +12,6 @@ CONTRACT_ID = "tempera.capability-contract/1"
 SUPPORTED = (
     {"capability": "http_read", "tool": "scoped_http_get", "methods": ("GET", "HEAD"),
      "limits": "one operator-approved origin; ScopeGuard, ActionBoundary, RoE, ROE-RS and the request budget apply"},
-    {"capability": "http_active_test", "tool": "scoped_http_get", "methods": ("POST", "PUT", "PATCH"),
-     "limits": "only when the operator selected active_test; bounded non-destructive payloads, same origin and ActionBoundary apply"},
     {"capability": "artifact_read", "tool": "diagnostic_read_artifact", "methods": (),
      "limits": "named diagnostic artifacts of the Run, integrity-checked"},
 )
@@ -27,6 +25,8 @@ CAPABILITY_ONLY_SUPPORTED = {
 
 # Implemented in the repository, not reachable from a Run (no Strategy tool, no Pentest Agent path).
 IMPLEMENTED_NOT_CONNECTED = (
+    {"capability": "http_active_test", "module": "tempera.runtime.config",
+     "note": "active_test is configuration metadata; the three-Agent Pentest Agent currently executes GET/HEAD only. POST/PUT are isolated to CAPABILITY_ONLY_SUPPORTED"},
     {"capability": "typed_http_request", "module": "tempera.tools.worker_dispatch",
      "note": "Dispatcher accepts http_request; the Pentest Agent never selects it (write methods stay approval-gated)"},
     {"capability": "http_sessions_and_cookies", "module": "tempera.executor.http_session_manager",
@@ -39,7 +39,7 @@ IMPLEMENTED_NOT_CONNECTED = (
 
 # Not available in a Run at all.
 NOT_SUPPORTED = (
-    "write methods (DELETE)",
+    "write methods (POST, PUT, PATCH, DELETE) in the general three-Agent Run",
     "authenticated or session-based workflows",
     "browser interaction",
     "shell, SSH or scanner tools",

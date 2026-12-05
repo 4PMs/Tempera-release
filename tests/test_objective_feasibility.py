@@ -290,6 +290,12 @@ class CapabilityContractMatchesCode(unittest.TestCase):
         from tempera.agents.capability import SUPPORTED
         self.assertEqual(next(i for i in SUPPORTED if i["capability"] == "http_read")["methods"], ("GET", "HEAD"))
 
+    def test_active_test_does_not_advertise_unreachable_post_support(self):
+        from tempera.agents.capability import IMPLEMENTED_NOT_CONNECTED, SUPPORTED
+        self.assertNotIn("http_active_test", {item["capability"] for item in SUPPORTED})
+        active_test = next(item for item in IMPLEMENTED_NOT_CONNECTED if item["capability"] == "http_active_test")
+        self.assertIn("GET/HEAD only", active_test["note"])
+
     def test_the_run_result_carries_the_contract(self):
         runner = (Path(__file__).resolve().parents[1] / "packages/tempera-agent/src/tempera/agent/runner.py").read_text(encoding="utf8")
         self.assertIn('"capability_contract"', runner)

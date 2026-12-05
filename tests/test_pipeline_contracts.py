@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from tempera.evidence.gateway_correlation import _normalize_url_for_comparison, correlate_gateway_events  # noqa: E402
 from tempera.verification.claims import CLAIM_PARAMETER, claim_parameter_errors  # noqa: E402
 from tempera.verification.post_run import RESULT_FILE, SOURCE_FILE, verify_run_with_gateway  # noqa: E402
-from tests.test_gateway_seal import ACTION, native_event  # noqa: E402
+from tests.test_gateway_seal import ACTION, native_event, seal_export  # noqa: E402
 from tests.test_post_run_verification import ENDPOINT, METRICS, PostRun  # noqa: E402
 
 SQL_ERROR = b"HTTP 500 org.springframework.jdbc.BadSqlGrammarException: bad SQL grammar [SELECT ... PASSWORD=''']"
@@ -111,6 +111,24 @@ class PostRunContracts(unittest.TestCase):
         sys.modules["tempera_gateway_seal"].seal_export(session, self.h.root / "export")
         document = verify_run_with_gateway(self.h.run_dir, self.h.root / "export")
         self.assertEqual(document["correlation"]["matches"][0]["declared_method"], "HEAD")
+        self.assertEqual(document["correlation"]["matches"][0]["match_status"], "matched")
+
+    def test_query_parameters_are_preserved_in_declared_gateway_actions(self):
+        self.h.make_run()
+        from tempera.db.tasks import TaskStore
+        with TaskStore(self.h.run_dir / "tasks.sqlite3")._connect() as db:
+            db.execute("UPDATE nodes SET text=? WHERE kind='intent'", (json.dumps({
+                "kind": "http_get", "method": "GET", "url": "http://127.0.0.1:18082/metrics",
+                "query": {"BenchmarkTest00656": "canary<b>x</b>", "text": "plain"},
+            }),))
+        session = self.h.root / "gw" / self.h.run_id
+        session.mkdir(parents=True)
+        event = native_event(0, "/metrics")
+        event["attributes"]["query"] = {"BenchmarkTest00656": "canary<b>x</b>", "text": "plain"}
+        (session / "events.jsonl").write_text(json.dumps(event) + "\n", encoding="utf-8")
+        (session / "status.json").write_text(json.dumps({"run_id": self.h.run_id, "state": "stopped", "event_count": 1}))
+        seal_export(session, self.h.root / "export")
+        document = verify_run_with_gateway(self.h.run_dir, self.h.root / "export")
         self.assertEqual(document["correlation"]["matches"][0]["match_status"], "matched")
 
     def test_a_get_declared_but_head_observed_is_still_a_method_mismatch(self):

@@ -22,6 +22,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode, urlsplit, urlunsplit
 
 from tempera.db.tasks import TaskStore
 from tempera.evidence.finding_recorder import PreparedFinding
@@ -82,6 +83,18 @@ def _prepared(item: dict[str, Any]) -> PreparedFinding:
 
 def _declared_actions(store: TaskStore) -> list[dict[str, Any]]:
     """Actions the Agent recorded with an id: those that left a stored capture (a request that was filtered away has none)."""
+    def request_url(intent: dict[str, Any]) -> str | None:
+        url = intent.get("url")
+        if not isinstance(url, str) or not url:
+            return None
+        query = intent.get("query")
+        if not isinstance(query, dict) or not query:
+            return url
+        encoded = urlencode(list(query.items()), doseq=True)
+        parts = urlsplit(url)
+        merged_query = f"{parts.query}&{encoded}" if parts.query else encoded
+        return urlunsplit((parts.scheme, parts.netloc, parts.path, merged_query, parts.fragment))
+
     declared = []
     with store._connect(write=False) as db:
         has = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='traffic_captures'").fetchone()
@@ -96,7 +109,7 @@ def _declared_actions(store: TaskStore) -> list[dict[str, Any]]:
             # An intent without a method is a GET; a HEAD intent declares HEAD, as the Gateway sees it.
             method = str(intent.get("method") or "GET").upper() if isinstance(intent, dict) else "GET"
             declared.append({"action_id": row["action_id"], "method": method if method in ("GET", "HEAD") else "GET",
-                             "url": intent.get("url") if isinstance(intent, dict) else None})
+                             "url": request_url(intent) if isinstance(intent, dict) else None})
     return declared
 
 

@@ -126,7 +126,7 @@ d335466d633d79664f2590191cedf6785a787f65da1757f6e4539768bf68753a  ./extensions/r
 3c88c391af9f4ec3fe022efb34430e77d09767d915597fb595fd1829034fd877  ./extensions/run-action-details.js
 4453538551cba25dd8a2648d6715d01480eecd35d00321a98433f3de332baabf  ./extensions/run-aitl.js
 7210551a6e28b4d730bf0af07a86841d43d6a20d401c4ae69898c0d55edff0e8  ./extensions/run-analysis-report-inline.js
-1e4a625e09b805174e310ed5629cc020317a185692da59bfa07f6680f30dfdb0  ./extensions/run-approval-labels.js
+59c1349f46ae84dbe5465dd2029a8ac45ccad7f8935dca0a1226a04b13bec393  ./extensions/run-approval-labels.js
 e21099fd97afc17d74fd1f2bef9de0b9a9344f00cb257a6dc9ce25c8ec20ea47  ./extensions/run-chat-always.js
 a9c97431aa29e0a85ba83dab55e91a99fc8e9ee5ceb82cb51a30373fa20196aa  ./extensions/run-chat-message-render.js
 56999e689cbfa536946c06a13bdbaddb98b00976d5f640f9a2036be52d405556  ./extensions/run-chat-start.js

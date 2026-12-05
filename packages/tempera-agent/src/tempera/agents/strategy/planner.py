@@ -519,15 +519,18 @@ class AssessmentPlanner:
                 )
             kwargs = {"system_prompt": system_prompt + constraint_block(state.get("constraints", ())),
                       "user_prompt": json.dumps(context, ensure_ascii=False, separators=(",", ":"))}
-            # Step count and per-call output are independent budgets. Exhaustive
-            # runs may explicitly remove the per-call completion cap.
-            kwargs["max_tokens"] = None if self.unbounded_tokens else 10000
+            # Step-count unboundedness must not remove the per-call completion limit.
+            # The run-wide token budget remains enforced by BudgetedProvider.
+            kwargs["max_tokens"] = 10000
             if self.artifact_directory is not None:
                 try:
+                    context_limits = context.get("context_limits", {})
+                    if not isinstance(context_limits, dict):
+                        context_limits = {}
                     with (self.artifact_directory / "planner-context.jsonl").open("a", encoding="utf-8") as stream:
                         stream.write(json.dumps({"prompt_chars": len(kwargs["user_prompt"]),
                                                  "max_output_tokens": kwargs["max_tokens"],
-                                                 **context["context_limits"]}) + "\n")
+                                                 **context_limits}) + "\n")
                 except OSError:
                     _logger.warning("Could not persist planner context metrics")
             if "tools" in inspect.signature(self.model.generate).parameters:
