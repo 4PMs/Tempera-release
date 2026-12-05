@@ -639,6 +639,35 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
     def goal_claim_verified(state: dict, goal_id: int, evidence_id: int) -> dict:
         """The Verification Agent judges a `prove_goal` claim from stored observations (and their filtered excerpts,
         which Strategy has already been shown); it never contacts the target."""
+        if config.get("exhaustive_assessment"):
+            intents = {item.get("id"): item for item in state.get("intents", ())}
+            endpoints, active_methods = set(), set()
+            for action in state.get("actions", ()):
+                if action.get("status") not in {"filtered", "filter_bypassed"}:
+                    continue
+                intent = intents.get(action.get("intent_id")) or {}
+                try:
+                    method, url, _ = parse_http_read_intent(intent.get("text"))
+                except (TypeError, ValueError):
+                    continue
+                endpoints.add(url)
+                if method in {"POST", "PUT", "PATCH"}:
+                    active_methods.add(method)
+            minimum = config.get("minimum_endpoints")
+            if isinstance(minimum, int) and len(endpoints) < minimum:
+                return {"verdict": "refused", "reason": "minimum_endpoint_count",
+                        "missing": [f"minimum_endpoints:{minimum}", f"observed_endpoints:{len(endpoints)}"]}
+            if config.get("require_active_test_probes") and not active_methods:
+                return {"verdict": "refused", "reason": "active_test_probe_required",
+                        "missing": ["POST|PUT|PATCH probe"]}
+            required_methods = {
+                method for method in (config.get("required_active_test_methods") or ())
+                if method in {"POST", "PUT", "PATCH"}
+            }
+            missing_methods = sorted(required_methods - active_methods)
+            if missing_methods:
+                return {"verdict": "refused", "reason": "active_test_methods_required",
+                        "missing": missing_methods}
         return verification_agent.verify_goal_claim(
             state, goal_id, evidence_id,
             excerpt=lambda digest: evidence.read(digest)[:2048].decode("utf-8", errors="replace"),
@@ -808,6 +837,14 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         # The loop stopped for lack of new work, and the final plan's verified claim then met every goal: the customer
         # outcome decides the reason (a Run once said "policy_blocked" with its goal met).
         termination_reason = "goal_completed"
+    # A response screener failure is deliberately fail-closed: the raw body is
+    # discarded and the action remains unusable as evidence. Report that
+    # bounded outcome explicitly instead of mislabelling a run as a generic
+    # execution failure (or pretending the request was never made).
+    filter_failed_actions = [item for item in state["actions"]
+                             if item.get("status") == "filter_failed"]
+    if filter_failed_actions and not goal_met:
+        termination_reason = "policy_limited"
     result = {
         "engine": "tempera.agent",
         "task_id": task_id,

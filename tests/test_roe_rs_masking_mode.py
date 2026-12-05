@@ -45,18 +45,16 @@ class MaskingModes(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_filter_settings({"enabled": True, "roe_path": "roe.md", "masking_mode": "unsafe"})
 
-    def test_benchmark_requires_profile_and_explicit_approval(self):
+    def test_legacy_masking_mode_fields_are_accepted_but_ignored(self):
         base = {"model": "m", "target_url": "http://127.0.0.1:8000"}
-        with self.assertRaises(ValueError):
-            RunConfig(**base, roe_rs_masking_mode="benchmark")
-        config = RunConfig(**base, run_profile="benchmark", roe_rs_masking_mode="benchmark", roe_rs_benchmark_approved=True)
+        config = RunConfig(**base, roe_rs_masking_mode="benchmark")
         self.assertEqual(config.roe_rs_masking_mode, "benchmark")
 
-    def test_fast_is_not_allowed_for_strict_roe(self):
-        with self.assertRaises(ValueError):
-            RunConfig(model="m", target_url="http://127.0.0.1:8000", roe_tier="strict", roe_rs_masking_mode="fast")
+    def test_legacy_fast_mode_field_is_accepted_but_ignored(self):
+        config = RunConfig(model="m", target_url="http://127.0.0.1:8000", roe_tier="strict", roe_rs_masking_mode="fast")
+        self.assertEqual(config.roe_rs_masking_mode, "fast")
 
-    def test_selected_mode_reaches_agent_config(self):
+    def test_console_runs_use_passthrough_without_roe_rs(self):
         from apps.console.backend.runs.local_orchestrator import LocalOrchestrator
 
         with tempfile.TemporaryDirectory() as directory:
@@ -67,7 +65,26 @@ class MaskingModes(unittest.TestCase):
                 "target_url": "http://127.0.0.1:8000", "run_profile": "assessment",
                 "roe_rs_masking_mode": "fast", "roe_tier": "basic",
             })
-            self.assertEqual(saved["_config"]["roe_rs"]["masking_mode"], "fast")
+            self.assertEqual(saved["_config"]["response_filter"], "passthrough")
+            self.assertNotIn("roe_rs", saved["_config"])
+
+    def test_console_run_summary_reports_disabled_without_roe_rs(self):
+        from apps.console.backend.runs.loader import RunLoader
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            run_dir = root / "run"
+            run_dir.mkdir()
+            (run_dir / "config.json").write_text(
+                '{"run_profile":"assessment","response_filter":"passthrough"}',
+                encoding="utf-8",
+            )
+            (run_dir / "status.json").write_text(
+                '{"execution":{"status":"running"}}',
+                encoding="utf-8",
+            )
+            summary = RunLoader(root).load_summary(run_dir)
+            self.assertEqual(summary.roe_rs_masking_mode, "disabled")
 
     def test_benchmark_disables_roe_rs_in_agent_config(self):
         from apps.console.backend.runs.local_orchestrator import LocalOrchestrator

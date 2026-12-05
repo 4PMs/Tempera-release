@@ -94,6 +94,25 @@ class Config(unittest.TestCase):
         model = RunConfig(model="m", target_url="http://127.0.0.1:9", objectives=[{"goal": "g", "coverage": ["a"]}])
         self.assertEqual(model.objectives[0].coverage, ["a"])
 
+    def test_metadata_only_runs_build_a_bounded_state_based_manifest(self):
+        config = self.build(http_metadata_only=True, http_metadata_method="HEAD",
+                            http_metadata_paths=["/", "/health"])
+        self.assertEqual(config["planner"]["mode"], "state_based")
+        self.assertTrue(config["http_metadata_only"])
+        self.assertEqual(
+            config["http_metadata_manifest"],
+            {"steps": [
+                {"method": "HEAD", "url": f"{config['target']['url']}/",
+                 "reason": "Approved metadata-only status and header probe", "expected_status": None},
+                {"method": "HEAD", "url": f"{config['target']['url']}/health",
+                 "reason": "Approved metadata-only status and header probe", "expected_status": None},
+            ]},
+        )
+
+    def test_explicit_head_request_does_not_need_an_llm_key(self):
+        config = self.build(provider="deepseek", initial_instruction="Inspect with HEAD only")
+        self.assertEqual(config["planner"]["mode"], "state_based")
+
 
 class _Quiet(PlannerContracts):
     for _name in [n for n in dir(PlannerContracts) if n.startswith("test_")]:

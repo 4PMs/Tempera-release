@@ -211,11 +211,21 @@ def build_initial_state(config: dict[str, Any], *, local_inventory: bool = False
         )
     execution_profile = resolve_execution_profile(config)
     enforce_roe = execution_profile in ROE_EXECUTION_PROFILES
+    http_test_mode = config.get("http_test_mode", "read_only")
+    if http_test_mode not in {"read_only", "active_test"}:
+        raise ValueError("http_test_mode must be read_only or active_test")
     scope = Scope(
         allowed_hosts=[target_scope.host] if target_scope else [],
         allowed_protocols=[target_scope.protocol] if target_scope else [],
         allowed_ports=[target_scope.port] if target_scope else [],
-        destructive_actions=False if local else scope_config.get("destructive_actions", not enforce_roe),
+        # Local Lab Runs may opt into approved non-destructive active-test
+        # probes. Keep the existing read-only default and explicit scope
+        # overrides intact for every other run type.
+        destructive_actions=(
+            scope_config.get("destructive_actions", False)
+            if local and http_test_mode == "active_test"
+            else (False if local else scope_config.get("destructive_actions", not enforce_roe))
+        ),
         enforce_roe=enforce_roe,
         http_rules=[
             HttpScopeRule.from_dict(rule)

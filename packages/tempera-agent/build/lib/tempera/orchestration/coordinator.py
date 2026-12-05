@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from concurrent.futures import FIRST_COMPLETED, Future, wait
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from inspect import signature
 from math import isfinite
 from threading import Thread
@@ -94,6 +94,8 @@ Planner = Callable[[dict], PlanResult]
 Worker = Callable[..., WorkerResult]
 _logger = logging.getLogger(__name__)
 TIMEOUT_SETTLEMENT_GRACE_SECONDS = 90
+# Re-plans offered after an empty plan while goals are open and nothing runs, before the Run ends as no_executable_intent.
+MAX_EMPTY_PLAN_NUDGES = 2
 
 
 def _start_call(call, *args) -> Future:
@@ -125,7 +127,7 @@ class TaskCoordinator:
                  verification_observer=None, intent_completion_verifier=None,
                  followup_admitter=None, eligibility=None, budget_gate=None,
                  schedule_weights=None, stall_rounds=DEFAULT_STALL_ROUNDS,
-                 closing_round=False, closing_round_seconds=120.0):
+                 closing_round=False, closing_round_seconds=120.0, goal_claim_verifier=None):
         if (type(planner_coalesce_seconds) not in (int, float)
                 or not isfinite(planner_coalesce_seconds)
                 or not 0 <= planner_coalesce_seconds <= 1):
@@ -164,6 +166,80 @@ class TaskCoordinator:
         self.closing_round_seconds = closing_round_seconds
         self.closing_log: list[dict] = []
         self.followup_log: list[dict] = []
+        self.empty_plan_log: list[dict] = []
+        self.finding_rejections: list[dict] = []
+        # goal_claim_verifier(state, goal_id, evidence_id) -> report dict; only verdict "verified" marks a goal met.
+        # Without one, a claim is applied as before (unit tests of the orchestration alone).
+        self.goal_claim_verifier = goal_claim_verifier
+        self.goal_claims: list[dict] = []
+
+    def _verified_proofs(self, task_id: int, proofs, *, final: bool = False) -> tuple:
+        """A `prove_goal` is a claim. Each one is judged on its own; only the verified ones reach the store, and the
+        judgement (accepted or not) is kept on the goal so Strategy sees why and the report shows it."""
+        if not proofs or self.goal_claim_verifier is None:
+            return tuple(proofs)
+        state = self.store.show(task_id)
+        accepted = []
+        for goal_id, evidence_id in proofs:
+            try:
+                report = self.goal_claim_verifier(state, goal_id, evidence_id)
+            except Exception as exc:  # noqa: BLE001 - a failed judgement fails closed
+                report = {'verdict': 'unverified', 'reason': f'goal_verifier_error:{type(exc).__name__}'}
+            entry = {'goal_id': goal_id, 'evidence_id': evidence_id, 'final': final, **report}
+            self.goal_claims.append(entry)
+            try:
+                self.store.save_verification_feedback(task_id, goal_id, {
+                    'goal_id': goal_id, 'claim_evidence_id': evidence_id, 'verdict': report.get('verdict'),
+                    'reason': report.get('reason'), 'missing': report.get('missing') or list(report.get('unmet') or ())})
+            except ValueError:
+                pass
+            if report.get('verdict') == 'verified':
+                accepted.append((goal_id, evidence_id))
+        return tuple(accepted)
+
+    def _prepare_findings(self, task_id: int, findings) -> tuple:
+        """Ground each proposed finding on its own. One that fails grounding is not recorded (and is logged); it no longer
+        takes the rest of the plan, or the Run, down with it."""
+        prepared = []
+        for finding in findings:
+            try:
+                prepared.extend(self.finding_recorder.prepare(task_id, (finding,)))
+            except ValueError as exc:
+                self.finding_rejections.append({'source_intent_id': getattr(finding, 'source_intent_id', None),
+                                                'name': getattr(finding, 'name', None), 'reason': str(exc)[:200]})
+        return tuple(prepared)
+
+    def _record_scope_refusals(self, task_id: int) -> None:
+        """Keep what the Planner proposed outside the operator-approved scope (refused, never run) on the task, so the goal it
+        would have served is reported as limited by that scope and the model keeps seeing the refusal."""
+        for item in list(getattr(self.planner, 'scope_refusals', None) or ()):
+            try:
+                self.store.record_scope_refusal(task_id, item['summary'], asset_scope=(item['url'],))
+            except (KeyError, ValueError):
+                continue
+        for item in list(getattr(self.planner, 'capability_refusals', None) or ()):
+            try:
+                self.store.record_capability_refusal(task_id, item['summary'], asset_scope=((item['url'],) if item.get('url') else ()))
+            except (KeyError, ValueError):
+                continue
+
+    @staticmethod
+    def _scope_refused(state: dict) -> bool:
+        return any(i['state'] == 'blocked' and i.get('status_reason') in (TaskStore.SCOPE_REFUSAL_REASON,
+                                                                         TaskStore.CAPABILITY_REFUSAL_REASON)
+                   for i in state['intents'])
+
+    @staticmethod
+    def _empty_plan_context(state: dict, nudge: int) -> dict:
+        """What Strategy is told after it proposed nothing while goals are still open."""
+        return {
+            'empty_plan': nudge, 'max_empty_plans': MAX_EMPTY_PLAN_NUDGES,
+            'open_goals': [{'id': g['id'], 'text': g['text']} for g in state['goals'] if g['state'] == 'open'],
+            'instruction': ('The last plan queued no new work, but the goals above are still open and no work is running. '
+                            'If a confirmed fact already establishes a goal, call prove_goal citing it. Otherwise propose '
+                            'a different in-scope action toward the goal (repeats of completed reads are dropped). '
+                            'Propose nothing only if no further in-scope action could help; the run then ends unmet.'),
+        }
 
     def _settle_timeout(self, task_id: int, settle_by: float) -> str:
         self.store.expire_running(task_id)
@@ -179,7 +255,8 @@ class TaskCoordinator:
             try:
                 plan = final_call.result(timeout=max(0, settle_by - self.clock()))
                 if isinstance(plan, PlanResult) and self.clock() < settle_by:
-                    met = self.store.apply_final_plan(task_id, proofs=plan.proofs)
+                    met = self.store.apply_final_plan(
+                        task_id, proofs=self._verified_proofs(task_id, plan.proofs, final=True))
             except Exception:  # noqa: BLE001 - failed final judgment must settle the task.
                 final_call.cancel()
         status = 'done' if met else 'timeout'
@@ -219,7 +296,7 @@ class TaskCoordinator:
             if plan.findings:
                 if self.finding_recorder is None:
                     raise ValueError('Planner findings require a finding recorder')
-                prepared = self.finding_recorder.prepare(task_id, plan.findings)
+                prepared = self._prepare_findings(task_id, plan.findings)
             if self.finding_verifier is not None:
                 for finding in prepared:
                     try:
@@ -293,8 +370,10 @@ class TaskCoordinator:
         last_planner_at = self.clock()
         progress_revision = -1
         force_replan = None      # stall context for one limited re-plan
+        planning_steer = []      # operator instruction ids the Planner call in flight is working on
         stalled = False
         closing_done = False
+        empty_plans = 0          # consecutive empty plans while goals were open and nothing was running
 
         def in_flight():
             return (*pending, *((planning[0],) if planning is not None else ()))
@@ -319,6 +398,7 @@ class TaskCoordinator:
                 result_state = result.state
                 completion_reason = result.completion_reason
                 report = None
+                refused = False
                 if result_state == 'done' and self.intent_completion_verifier is not None:
                     # The intent this future was started for, not whatever the scheduling loop last claimed.
                     settled_intent = next(item for item in current['intents'] if item['id'] == intent_id)
@@ -332,11 +412,18 @@ class TaskCoordinator:
                     if hasattr(verified, 'request_more'):
                         report = verified
                     if not judged_complete:
+                        refused = True
                         result_state = 'blocked'
                         completion_reason = (completion_reason or getattr(verified, 'reason', None)
                                              or 'completion_unverified')
-                persisted_facts = result.facts if result_state == 'done' else ()
-                persisted_findings = result.findings if result_state == 'done' else ()
+                judged = (getattr(report, 'judgement', None) or {}).get('extras') or {}
+                # A refused completion withholds credit (the intent stays blocked: no coverage, its successors are held),
+                # never the observation itself. The request really ran and its response is stored, so the fact stays
+                # citable by Strategy (findings, goal proofs). Dropping it would lose it for good: an identical action is
+                # never sent again.
+                observed = result.state == 'done'
+                persisted_facts = result.facts if observed else ()
+                persisted_findings = result.findings if observed else ()
                 persisted_proofs = result.proofs if result_state == 'done' else ()
                 self.store.apply_worker_result(
                     task_id, intent_id, slot_owner, state=result_state,
@@ -345,8 +432,15 @@ class TaskCoordinator:
                     reason=completion_reason,
                     evidence_refs=(tuple(getattr(report, 'evidence_refs', ()))
                                    if result_state == 'done' else ()),
+                    # Without a judgement there is nothing to doubt; with one, coverage needs a live look at the target.
+                    live_observation=judged.get('live_http_observations', 1) > 0,
+                    attempt_outcomes=tuple(judged.get('outcomes') or ()),
+                    coverage_unjudged=(report is not None and getattr(report, 'coverage', None) is None),
+                    covers_credited=(None if getattr(report, 'coverage', None) is None else
+                                     {item for item, entry in report.coverage.items()
+                                      if entry.get('verdict') == 'satisfied'}),
                 )
-                if report is not None and result_state == 'blocked':
+                if report is not None and refused:
                     self._handle_refusal(task_id, current, settled_intent, report)
             except Exception:  # noqa: BLE001 - isolate a failed Worker.
                 current = self.store.show(task_id)
@@ -369,6 +463,7 @@ class TaskCoordinator:
                 if planning is not None and planning[0].done():
                     future, observed_revision, observed_generation = planning
                     planning = None
+                    steer_ids, planning_steer = planning_steer, []
                     current = self.store.show(task_id)
                     current_context = (
                         current['pause_generation'] == observed_generation
@@ -377,15 +472,24 @@ class TaskCoordinator:
                         and (current['deadline_at'] is None
                              or self.clock() < current['deadline_at'])
                     )
+                    if steer_ids and not current_context:
+                        self.store.requeue_instructions(steer_ids)   # paused or stopped meanwhile: it waits, it is not lost
+                        steer_ids = []
                     try:
                         plan = future.result()
-                    except ValueError:
+                    except ValueError as exc:
                         # Invalid proposals, including out-of-scope actions, are
                         # task failures only while their execution context is
                         # current. A paused run cannot fail after it is resumed.
-                        if current_context:
+                        if steer_ids:
+                            # What the operator asked for led to a plan the policy refuses: that is a rejected instruction,
+                            # not a failed task.
+                            self.store.finish_instructions(steer_ids, 'rejected', str(exc)[:300])
+                        elif current_context:
                             raise
                     except Exception as exc:  # noqa: BLE001 - keep Workers alive after a Planner error.
+                        if steer_ids:
+                            self.store.finish_instructions(steer_ids, 'failed', f'planner_error:{type(exc).__name__}')
                         if current_context:
                             failed_planner_state = (observed_revision, observed_generation)
                             _logger.warning('Planner call failed for task %s (%s); awaiting a new observation',
@@ -401,9 +505,7 @@ class TaskCoordinator:
                                 if plan.findings:
                                     if self.finding_recorder is None:
                                         raise ValueError('Planner findings require a finding recorder')
-                                    prepared_findings = self.finding_recorder.prepare(
-                                        task_id, plan.findings,
-                                    )
+                                    prepared_findings = self._prepare_findings(task_id, plan.findings)
                                 if self.finding_verifier is not None:
                                     for finding in prepared_findings:
                                         try:
@@ -416,6 +518,9 @@ class TaskCoordinator:
                                             verdict = None
                                         if self.verification_observer is not None:
                                             self.verification_observer(finding, verdict)
+                                # Only judged-verified goal claims are applied; the plan is what was actually accepted,
+                                # so a plan of refused claims alone counts as empty and Strategy is asked again.
+                                plan = replace(plan, proofs=self._verified_proofs(task_id, plan.proofs))
                                 self.store.apply_plan(
                                     task_id,
                                     intents=plan.intents,
@@ -425,7 +530,20 @@ class TaskCoordinator:
                                     expected_pause_generation=observed_generation,
                                 )
                                 committed_plan = True
-                            except ValueError:
+                                if steer_ids:
+                                    refused = list(getattr(self.planner, 'refusals', None) or ())
+                                    if refused and not plan.intents and not plan.proofs and not plan.findings:
+                                        # Everything Strategy proposed for it was refused by the validator (out of scope,
+                                        # malformed): nothing of the instruction was planned.
+                                        self.store.finish_instructions(steer_ids, 'rejected', 'plan_refused: ' + refused[0])
+                                    else:
+                                        self.store.finish_instructions(
+                                            steer_ids, 'applied', ('partly_refused: ' + refused[0]) if refused else None,
+                                            [request.intent_id or request.summary[:80] for request in plan.intents])
+                            except ValueError as exc:
+                                if steer_ids:
+                                    self.store.finish_instructions(steer_ids, 'rejected', str(exc)[:300])
+                                    continue
                                 latest = self.store.show(task_id)
                                 if (latest['pause_generation'] == observed_generation
                                         and latest['status'] not in (
@@ -434,13 +552,34 @@ class TaskCoordinator:
                                         and (latest['deadline_at'] is None
                                              or self.clock() < latest['deadline_at'])):
                                     raise
-                        if (committed_plan and not plan.intents and not plan.proofs
-                                and not plan.findings and not pending):
+                        if committed_plan:
+                            self._record_scope_refusals(task_id)
+                        if committed_plan and plan.intents:
+                            empty_plans = 0
+                        # A plan that queues no new work (empty, or only findings/claims) leaves nothing to run and no
+                        # new result to re-plan on: without a nudge the Run would end here, even right after recording a
+                        # finding or having a goal claim refused.
+                        if committed_plan and not plan.intents and not pending:
                             current = self.store.show(task_id)
                             if (current['worker_revision'] <= current['planner_revision']
                                     and not any(i['state'] in ('open', 'running')
                                                 for i in current['intents'])):
-                                return 'no_executable_intent' if unbounded_steps else 'waiting'
+                                if (current['open_goal_ids']
+                                        and empty_plans < (1 if self._scope_refused(current) else MAX_EMPTY_PLAN_NUDGES)):
+                                    # One empty reply (a model hesitating, or every proposal dropped as a repeat or
+                                    # refused) must not end a Run whose goals are still open. Say so and ask again,
+                                    # a bounded number of times; the next empty reply after that ends it as before.
+                                    empty_plans += 1
+                                    force_replan = self._empty_plan_context(current, empty_plans)
+                                    self.empty_plan_log.append({'worker_revision': current['worker_revision'],
+                                                                'nudge': empty_plans,
+                                                                'plan': {'findings': len(plan.findings),
+                                                                         'proofs': len(plan.proofs)}})
+                                    continue
+                                if not current['open_goal_ids'] or plan.findings or plan.proofs:
+                                    pass         # the main loop settles a met goal, or ends the Run as before
+                                else:
+                                    return 'no_executable_intent' if unbounded_steps else 'waiting'
 
                 state = self.store.show(task_id)
                 deadline = state['deadline_at']
@@ -517,8 +656,12 @@ class TaskCoordinator:
                 active = any(i['state'] in ('open', 'running')
                              for i in state['intents'])
                 unplanned = state['worker_revision'] > state['planner_revision']
+                # While actions wait for an approval the heartbeat has nothing to add: each beat re-plans (and pays for) the same
+                # state. New results, a decision or a stall still wake the Planner.
+                waiting_for_approval = pending and self.store.approvals_waiting(task_id) > 0
                 heartbeat_due = (
                     self.planner_heartbeat_seconds > 0
+                    and not waiting_for_approval
                     and (active or resident)
                     and state['open_goal_ids']
                     and self.clock() - last_planner_at >= self.planner_heartbeat_seconds
@@ -533,9 +676,10 @@ class TaskCoordinator:
                         wait(pending, timeout=min(remaining, 0.05),
                              return_when=FIRST_COMPLETED)
                         continue
+                steering = state['status'] != 'paused' and self.store.queued_instruction_count(task_id) > 0
                 if (planning is None and state['open_goal_ids']
-                        and (state['worker_revision'], state['pause_generation']) != failed_planner_state
-                        and (unplanned or (not active and state['planner_revision'] == 0)
+                        and (steering or (state['worker_revision'], state['pause_generation']) != failed_planner_state)
+                        and (steering or unplanned or (not active and state['planner_revision'] == 0)
                              or heartbeat_due or force_replan is not None)):
                     try:
                         deadline = self.store.stamp_first_run(task_id, now=self.clock())
@@ -547,7 +691,12 @@ class TaskCoordinator:
                         raise
                     if deadline is not None and self.clock() >= deadline:
                         continue
+                    claimed, set_aside = self.store.claim_instructions(task_id)
                     planning_state = self._planning_state(task_id, force_replan)
+                    if claimed:
+                        planning_state['operator_instructions'] = claimed
+                        planning_state['set_aside_intents'] = set_aside
+                        planning_steer = [item['id'] for item in claimed]
                     force_replan = None
                     planning = (_start_call(self.planner, planning_state),
                                 planning_state['worker_revision'],

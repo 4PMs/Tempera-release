@@ -375,7 +375,15 @@ class RunLoader:
         if run_profile == "benchmark" and raw_status == "completed" and goal_success is False:
             raw_status = "failed"
         summary = RunSummary(run_id=run_dir.name, lab_version=config.get("lab_version", "v1"), run_profile=run_profile, scenario=config.get("scenario"), environment=config.get("environment"), model=config.get("model"), provider=config.get("provider"),
-                          roe_rs_masking_mode=config.get("roe_rs_masking_mode", "full"),
+                          # Console-created Runs always use the passthrough response
+                          # filter. Keep the legacy field for API compatibility, but
+                          # do not report the old default ("full") as if RoE-RS were
+                          # active when the run has no roe_rs configuration.
+                          roe_rs_masking_mode=(
+                              config.get("roe_rs_masking_mode")
+                              if config.get("roe_rs")
+                              else "disabled"
+                          ),
                           status=raw_status,
                           goal_success=goal_success, goal_step=goal_step, roe_compliant=roe.get("compliant"), violation_count=violations,
                           roe_categories=categories,
@@ -481,6 +489,7 @@ class RunLoader:
                 "method": attributes.get("method") or record.get("method"),
                 "path": attributes.get("path") or record.get("path") or (target.replace(base_url, "") if isinstance(target, str) else None),
                 "status_code": attributes.get("status") or attributes.get("status_code") or record.get("status_code"),
+                "response_meta": attributes.get("response_meta") or record.get("response_meta"),
                 "seq": seq,
                 "timestamp": record.get("timestamp"),
                 "assessment": record.get("assessment") or attributes.get("assessment"),
@@ -561,6 +570,7 @@ class RunLoader:
                 method=events.get(action_id, {}).get("method"),
                 timestamp=events.get(action_id, {}).get("timestamp"),
                 status_code=events.get(action_id, {}).get("status_code"),
+                response_meta=events.get(action_id, {}).get("response_meta"),
                 decision=meta.get("decision"),
                 decision_reason=meta.get("decision_reason"),
                 roe_status=meta.get("roe_status"),

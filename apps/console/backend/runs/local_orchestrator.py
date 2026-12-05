@@ -18,7 +18,7 @@ import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urljoin, urlsplit, urlunsplit
+from urllib.parse import urlencode, urljoin, urlsplit, urlunsplit
 
 from cryptography.fernet import Fernet, InvalidToken
 
@@ -64,8 +64,13 @@ def _intent_details(text: str) -> dict:
     if not isinstance(value, dict) or not isinstance(value.get("url"), str):
         return {}
     parsed = urlsplit(value["url"])
-    path = (parsed.path or "/") + (f"?{parsed.query}" if parsed.query else "")
-    return {"method": "HEAD" if value.get("kind") == "http_head" else "GET", "url": value["url"], "path": path,
+    query = value.get("query") if isinstance(value.get("query"), dict) else {}
+    query_text = urlencode(query, doseq=True) if query else parsed.query
+    path = (parsed.path or "/") + (f"?{query_text}" if query_text else "")
+    method = value.get("method") if isinstance(value.get("method"), str) else None
+    if not method:
+        method = "HEAD" if value.get("kind") == "http_head" else "GET"
+    return {"method": method.upper(), "url": value["url"], "path": path,
             "purpose": value.get("purpose") if isinstance(value.get("purpose"), str) else None}
 
 
@@ -124,26 +129,6 @@ def _operator_inputs(request: dict) -> dict:
         raw_target = "http://" + raw_target
     target = _container_target(raw_target)
     _origin(target)
-    masking_mode = request.get("roe_rs_masking_mode", "full")
-    if masking_mode not in {"full", "fast", "benchmark"}:
-        raise ValueError("unsupported ROE-RS masking mode")
-    if masking_mode == "fast" and request.get("roe_tier") in {"medium", "strict"}:
-        raise ValueError("Fast masking mode is below the minimum protection of this RoE tier")
-    if masking_mode == "benchmark" and (request.get("run_profile") != "benchmark"
-                                         or request.get("roe_rs_benchmark_approved") is not True):
-        raise ValueError("Benchmark masking mode requires a benchmark Run and explicit operator approval")
-    if masking_mode == "benchmark" and urlsplit(target).hostname not in {"localhost", "127.0.0.1", "host.docker.internal"}:
-        raise ValueError("Benchmark masking mode is limited to an isolated local synthetic target")
-    model = request.get("roe_rs_model") or "qwen3:4b"
-    if not isinstance(model, str) or not model.strip():
-        raise ValueError("ROE-RS local model name is required")
-    base_url = _container_target((request.get("roe_rs_base_url") or "http://host.docker.internal:11434").strip())
-    parsed_model_url = urlsplit(base_url)
-    if (parsed_model_url.scheme not in ("http", "https") or not parsed_model_url.hostname
-            or parsed_model_url.username or parsed_model_url.password or parsed_model_url.query
-            or parsed_model_url.fragment):
-        raise ValueError("ROE-RS local model URL must be an HTTP(S) base URL without credentials")
-    _ = parsed_model_url.port
     asset_urls = [_scope_url(item, target, allow_query=True) for item in (assets or [target])]
     requested = request.get("scope_include") or []
     includes = [_scope_url(item, target) for item in requested] if requested else asset_urls
@@ -299,11 +284,22 @@ class LocalOrchestrator:
                 provider_key: str | None = None) -> None:
         self._ensure_gateway_session(run_id, root)
         agent_config = root / "agent-config.json"
-        command = [sys.executable, "-m", "tempera_agent_cli.cli", "run"]
-        if resume_dir is None:
-            command.append(str(agent_config))
+        config_for_launch = json.loads(agent_config.read_text(encoding="utf-8"))
+        metadata_only = bool(config_for_launch.get("http_metadata_only"))
+        if metadata_only and resume_dir is None:
+            manifest_path = root / "http-metadata-manifest.json"
+            manifest = config_for_launch.get("http_metadata_manifest")
+            if not isinstance(manifest, dict):
+                raise ValueError("metadata-only run is missing its bounded HTTP manifest")
+            self._write(manifest_path, manifest)
+            command = [sys.executable, "-m", "tempera_agent_cli.cli", "scenario-read",
+                       str(agent_config), str(manifest_path)]
         else:
-            command.extend(["--resume", str(resume_dir)])
+            command = [sys.executable, "-m", "tempera_agent_cli.cli", "run"]
+            if resume_dir is None:
+                command.append(str(agent_config))
+            else:
+                command.extend(["--resume", str(resume_dir)])
         command.append("--json")
         env = os.environ.copy()
         env["PYTHONPATH"] = "/opt/tempera/packages/tempera-agent/src" + os.pathsep + env.get("PYTHONPATH", "")
@@ -320,7 +316,7 @@ class LocalOrchestrator:
         # blocks the agent in write() for ever, leaving the Run "running".
         with (root / "local-run.log").open("w", encoding="utf-8") as log:
             process = subprocess.Popen(command, cwd=str(root), env=env, stdout=log, stderr=subprocess.STDOUT, text=True)
-        config = json.loads(agent_config.read_text(encoding="utf-8"))
+        config = config_for_launch
         approval = config.get("approval") or {}
         judge = approval.get("judge") if isinstance(approval, dict) else None
         review = None
@@ -412,6 +408,11 @@ class LocalOrchestrator:
         operator = _operator_inputs(request)
         provider_key = request.get("provider_api_key")
         provider = (request.get("provider") or "").strip().lower()
+        instruction_text = " ".join(str(request.get(key) or "") for key in ("initial_instruction", "scenario"))
+        # Preserve an operator's explicit HEAD-only request even when an older
+        # client has not sent the newer structured flag yet.
+        explicit_head = bool(re.search(r"\bHEAD\b", instruction_text, re.IGNORECASE))
+        metadata_only = bool(request.get("http_metadata_only", False) or explicit_head)
         base_url = request.get("provider_base_url")
         if provider == "openai-compatible":
             if not base_url:
@@ -419,9 +420,13 @@ class LocalOrchestrator:
             provider = "openai"
         if provider == "openai" and base_url and "deepseek.com" in base_url:
             provider = "deepseek"
+        # A bounded metadata scenario does not invoke a planner, so it must be
+        # startable without an otherwise unnecessary external LLM credential.
+        if metadata_only and not provider:
+            provider = "ollama"
         if provider not in {"deepseek", "openai", "ollama"}:
             raise ValueError(f"Tempera Agent does not support provider '{provider or 'unspecified'}'; choose DeepSeek, OpenAI, or Ollama")
-        if provider in {"deepseek", "openai"} and not provider_key:
+        if provider in {"deepseek", "openai"} and not provider_key and not metadata_only:
             raise ValueError(f"{provider} API key is required for the selected model")
         started = _now()
         target = operator["target"]
@@ -445,21 +450,19 @@ class LocalOrchestrator:
         else:
             source_text = " ".join(str(request.get(key) or "") for key in ("initial_instruction", "scenario"))
             report_language = "ko" if re.search(r"[\uac00-\ud7a3]", source_text) else "en"
-        planner = {"mode": "llm", "provider": provider, "model": request.get("model") or "deepseek-chat"}
+        planner = {"mode": "state_based" if metadata_only else "llm",
+                   "provider": provider, "model": request.get("model") or "deepseek-chat"}
         if base_url and provider in {"openai", "ollama"}:
             planner["base_url"] = _container_target(base_url)
         config = {
             "target": {"url": target},
-            "run_profile": request.get("run_profile", "assessment"),
-            "http_test_mode": request.get("http_test_mode"),
-            "enforce_policy": request.get("enforce_policy", True),
-            "scope": {"destructive_actions": False,
-                      # Every Console-launched run is read-only (destructive_actions is always False here), so two
-                      # GET/HEAD probes of the same path/param that carry different query VALUES are distinct security
-                      # tests (e.g. trying several XSS/SQLi payloads in one parameter), not retries of the same action.
-                      # Without this, they hash to the same action_key and every probe after the first is denied as
-                      # duplicate_action with no evidence captured - a false negative, not a safety decision.
-                      "allow_read_query_value_variants": True,
+            "http_test_mode": request.get("http_test_mode", "read_only"),
+            "exhaustive_assessment": bool(request.get("exhaustive_assessment", False)),
+            "minimum_endpoints": request.get("minimum_endpoints"),
+            "required_assessment_areas": list(request.get("required_assessment_areas") or []),
+            "require_active_test_probes": bool(request.get("require_active_test_probes", False)),
+            "required_active_test_methods": list(request.get("required_active_test_methods") or []),
+            "scope": {"destructive_actions": request.get("http_test_mode", "read_only") == "active_test",
                       "operator_include_urls": operator["includes"],
                       "operator_exclude_urls": operator["excludes"],
                       "operator_forbidden": operator["forbidden"]},
@@ -473,7 +476,8 @@ class LocalOrchestrator:
                 "unbounded_steps": bool(request.get("autonomous_unbounded", False)
                                          or request.get("max_steps") is None),
                 "worker_count": request.get("parallel_workers") or 1,
-                "max_run_seconds": request.get("timeout") if request.get("timeout") not in (None, 120) else 900,
+                "max_run_seconds": request.get("timeout") if request.get("timeout") not in (None, 120)
+                else (1800 if request.get("exhaustive_assessment") else 900),
                 "request_timeout_seconds": 10,
                 "resident_planner": request.get("resident_planner", False),
                 "planner_heartbeat_seconds": request.get("planner_heartbeat_seconds") or 5,
@@ -481,8 +485,46 @@ class LocalOrchestrator:
             },
             "planner": planner,
         }
+        if metadata_only:
+            method = request.get("http_metadata_method") or "HEAD"
+            if method not in {"GET", "HEAD", "OPTIONS"}:
+                raise ValueError("unsupported metadata HTTP method")
+            paths = request.get("http_metadata_paths") or ["/"]
+            if not isinstance(paths, list) or not 1 <= len(paths) <= 8:
+                raise ValueError("metadata HTTP paths must contain 1 to 8 paths")
+            urls = []
+            for path in paths:
+                if not isinstance(path, str) or not path.strip() or len(path) > 2048:
+                    raise ValueError("metadata HTTP path is invalid")
+                urls.append(_scope_url(path, target))
+            config["http_metadata_only"] = True
+            config["http_metadata_manifest"] = {
+                "steps": [{"method": method, "url": url,
+                           "reason": "Approved metadata-only status and header probe",
+                           # Metadata probes record whatever HTTP status the target
+                           # returns; a 3xx/4xx response is still useful evidence.
+                           "expected_status": None} for url in urls]
+            }
+        # Exhaustive Assessments use named Coverage so a single confirmed
+        # weakness cannot satisfy the whole broad security-review goal.
+        objective_request = request
+        if request.get("exhaustive_assessment"):
+            areas = [item.strip() for item in request.get("required_assessment_areas") or () if str(item).strip()]
+            objective_request = dict(request)
+            objective_request["objectives"] = [
+                {"goal": f"Assess {area}",
+                 "coverage": [f"{area}: surface", f"{area}: evidence"],
+                 "completion_conditions": ["independent observation persisted"]}
+                for area in areas
+            ]
         # Objectives with their required Coverage, and the operator's token budget, reach the Agent (see coverage_config).
-        config["goal"].update(goal_fields(request, target, _container_target))
+        config["goal"].update(goal_fields(objective_request, target, _container_target))
+        if request.get("exhaustive_assessment"):
+            config["goal"]["description"] += (
+                "\\n\\nThis is an exhaustive assessment. Do not call prove_goal until every named "
+                "assessment area has current evidence, the minimum endpoint count is met, "
+                "and the required active-test probe has been attempted."
+            )
         if not config["goal"].get("goals") and isinstance(operator["goal"], str) and operator["goal"].strip():
             # Without named objectives the goal is the operator's instruction as written, not the Planner guidance above.
             config["goal"]["goals"] = [operator["goal"].strip()]
@@ -493,23 +535,12 @@ class LocalOrchestrator:
             config["roe_policy_snapshot"] = request["roe_policy_snapshot"]
         if planner["mode"] == "llm" and operator["forbidden"]:
             config["goal"]["constraints"] = [{"kind": "deny", "text": item} for item in operator["forbidden"]]
-        # The same operator policy feeds the action boundary, AITL, and local ROE-RS.
+        # The operator policy still feeds the action boundary and AITL. ROE-RS
+        # response screening is intentionally disabled for all Console Runs.
         roe_text = _operator_roe(request.get("roe_filter_text"), operator)
         (root / "roe-filter.md").write_text(roe_text, encoding="utf-8")
+        config["response_filter"] = "passthrough"
         planner_provider = planner.get("provider")
-        model = (request.get("roe_rs_model") or "qwen3:4b").strip()
-        base_url = _container_target((request.get("roe_rs_base_url") or "http://host.docker.internal:11434").strip())
-        # Benchmark mode already requires run_profile=="benchmark", explicit operator
-        # approval and a loopback-only target (see _operator_inputs above); on that same
-        # approved path the local LLM screener is skipped rather than run permissively,
-        # so a benchmark Run has no Ollama dependency and nothing fails closed on it.
-        config["roe_rs"] = {
-            "enabled": request.get("run_profile", "assessment") != "benchmark",
-            "roe_path": str(root / "roe-filter.md"),
-            "api": "ollama", "model": model, "base_url": base_url.rstrip("/"),
-            "timeout_seconds": 60, "max_text_line_chars": 65536,
-            "masking_mode": request.get("roe_rs_masking_mode", "full"),
-        }
         # Real-time approval: an action that is not simply allowed waits for a person, or for the AI judge when AITL is on.
         # approval_mode "auto" starts with AITL on; "approve" starts with a person. The live button flips it mid-run.
         aitl_default = request.get("approval_mode", "auto") == "auto"
@@ -1303,7 +1334,9 @@ class LocalOrchestrator:
         }.get((result or {}).get("status"))
         termination_reason = (result or {}).get("termination_reason") or termination_reason
         if (result or {}).get("status") == "failed":
-            termination_reason = (result or {}).get("error_code") or "agent_error"
+            termination_reason = ((result or {}).get("termination_reason")
+                                  or (result or {}).get("error_code")
+                                  or "agent_error")
         elif status == "completed" and (result or {}).get("goal_met") is False and not termination_reason:
             termination_reason = "goal_unmet"
         if job.get("stop_requested") and status == "stopped":
@@ -1439,7 +1472,8 @@ class LocalOrchestrator:
                 "action_id": action_id,
                 "timestamp": _now(),
                 "target": url or "",
-                "attributes": {"method": method, "path": url, "status": status_code},
+                "attributes": {"method": method, "path": url, "status": status_code,
+                                "response_meta": raw.get("response_meta")},
             })
             native_lifecycle.append({
                 "seq": index,

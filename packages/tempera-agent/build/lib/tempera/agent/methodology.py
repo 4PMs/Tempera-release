@@ -218,10 +218,19 @@ class WorkerObservation:
     intent_ref: str | None = None
     worker_id: str | None = None
     attempt_id: str | None = None
+    # The raw ActionBoundary status (e.g. "denied", "duplicate", "task_unavailable") that `outcome` was derived
+    # from, plus the ScopeGuard/RoE/impact-policy reference and human-readable reason when the boundary had one.
+    # Kept so a stored observation never loses the specific cause behind a generic `outcome` bucket.
+    boundary_status: str | None = None
+    policy_ref: str | None = None
+    policy_reason: str | None = None
+    # The evidence object with the response metadata (method, status, body_state, policy-filtered headers).
+    response_meta_sha256: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         record = self._base_dict()
-        for key in ("run_id", "objective_id", "intent_ref", "worker_id", "attempt_id"):
+        for key in ("run_id", "objective_id", "intent_ref", "worker_id", "attempt_id",
+                    "boundary_status", "policy_ref", "policy_reason", "response_meta_sha256"):
             if getattr(self, key) is not None:
                 record[key] = getattr(self, key)
         if self.safe_proof is not None:
@@ -253,16 +262,30 @@ class WorkerObservation:
         if artifact_name is not None:
             return (f"Observed artifact {artifact_name} page offset={offset} "
                     f"sha256={self.evidence_sha256}")
-        return (f"Observed {method or 'GET'} {url or '<endpoint>'} returned HTTP "
+        text = (f"Observed {method or 'GET'} {url or '<endpoint>'} returned HTTP "
                 f"{self.status_code}; filtered evidence sha256={self.evidence_sha256}")
+        # Not labelled sha256=: finding and claim parsers treat every sha256= in a fact as a captured response body.
+        return text + (f"; response metadata digest={self.response_meta_sha256}" if self.response_meta_sha256 else "")
 
 
 def classify_tool_outcome(status: str, *, status_code: int | None = None) -> tuple[str, str]:
-    """Return (outcome, observation_status) without calling a model or target."""
+    """Return (outcome, observation_status) without calling a model or target.
+
+    ``approval_required``/``denied`` are genuine ActionBoundary/ScopeGuard/RoE policy decisions: the action was
+    evaluated and refused. ``duplicate`` (the same action was already attempted; the store's reservation is an
+    idempotency guard, not a policy opinion) and ``task_unavailable`` (the run was paused/stopped when the
+    reservation was attempted; a lifecycle state, not a policy opinion) must not be folded into the same
+    ``policy_blocked`` bucket as those, or a capability summary's policy-block count silently includes retries
+    and lifecycle races that never reached policy review.
+    """
     if status in {"filtered", "observed"}:
         return "success", "observed"
-    if status in {"approval_required", "denied", "duplicate", "task_unavailable"}:
+    if status in {"approval_required", "denied"}:
         return "policy_blocked", "not_observed"
+    if status == "duplicate":
+        return "duplicate_action", "not_observed"
+    if status == "task_unavailable":
+        return "execution_unavailable", "not_observed"
     if status in {"filter_failed", "filter_capture_failed", "filter_internal_error"}:
         return "response_error", "partial" if status_code is not None else "unknown"
     if status == "transport_failed":

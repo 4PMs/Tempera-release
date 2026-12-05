@@ -26,6 +26,9 @@ class EvidenceCapture:
     gateway_event_id: str | None = None
     endpoint_key: str | None = None
     action_id: str | None = None
+    # Other addresses the Gateway recorded for the same request (the address it answered on). The finding's endpoint may be
+    # either the target or that address; it has to be one of the Gateway's own records, not something else.
+    alt_endpoint_keys: tuple[str, ...] = ()
 
 
 class EvidenceReader(Protocol):
@@ -117,8 +120,11 @@ class GatewayEvidenceReader:
         for index, capture in enumerate(captures):
             for event in events:
                 raw = event.raw
-                if (raw.get("response_sha256") != digest
-                        and raw.get("action_id") != capture.action_id):
+                # Two requests are the same one only by an id both sides carry, or by the identical response body. A missing id
+                # on both sides is not a match (None == None would pair a capture with whatever event comes first).
+                same_action = capture.action_id is not None and raw.get("action_id") == capture.action_id
+                same_body = bool(raw.get("response_sha256")) and raw.get("response_sha256") == digest
+                if not (same_action or same_body):
                     continue
                 if event.run_id is not None and self.run_id is not None and event.run_id != self.run_id:
                     continue
@@ -131,12 +137,23 @@ class GatewayEvidenceReader:
                     and manifest.get("source") not in (None, "local-agent-transport")
                     and self._read_access_confirmed(manifest, event)
                 )
+                # The Gateway answers on its own address (`url`) and records where it forwarded the request (`upstream_url`):
+                # the target is the second. Findings are about the target, so that is the primary endpoint; the answering
+                # address stays as an alternative the finding may legitimately carry.
+                upstream = raw.get("upstream_url") if isinstance(raw.get("upstream_url"), str) and raw.get("upstream_url") else None
+                target = upstream or event.url
+                alternatives = (asset_key("endpoint", event.url),) if upstream and event.url else ()
+                provenance = EvidenceProvenance.INDEPENDENT_CONFIRMED if trusted else EvidenceProvenance.UNAVAILABLE
+                observed_status = raw.get("status_code")
+                if trusted and isinstance(observed_status, int) and observed_status != capture.status_code:
+                    # The Gateway saw another status than the Agent recorded: the two accounts contradict each other.
+                    provenance = EvidenceProvenance.MISMATCH
                 result[index] = replace(
                     capture,
-                    provenance=(EvidenceProvenance.INDEPENDENT_CONFIRMED
-                                if trusted else EvidenceProvenance.UNAVAILABLE),
+                    provenance=provenance,
                     gateway_event_id=event.gateway_event_id,
-                    endpoint_key=asset_key("endpoint", event.url) if event.url else None,
+                    endpoint_key=asset_key("endpoint", target) if target else None,
+                    alt_endpoint_keys=alternatives,
                 )
                 break
         return tuple(result)

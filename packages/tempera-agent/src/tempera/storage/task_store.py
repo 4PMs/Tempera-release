@@ -1769,4 +1769,19 @@ class TaskStore:
             result['actions'] = [dict(row) for row in db.execute(
                 'SELECT action_key,intent_id,owner,status,status_code '
                 'FROM action_attempts WHERE task_id=? ORDER BY rowid', (task_id,))]
+            # Keep the public result self-describing. The action table stores only the
+            # idempotency key and status, while the intent is the authoritative
+            # method/URL/request description (including active-test metadata).
+            intent_text = {
+                row['id']: row['text'] for row in db.execute(
+                    'SELECT id,text FROM nodes WHERE exploration_id=?', (exp,))
+            }
+            for action in result['actions']:
+                try:
+                    intent = json.loads(intent_text.get(action['intent_id'], '{}'))
+                except (TypeError, ValueError):
+                    intent = {}
+                if isinstance(intent, dict) and intent.get('kind') == 'http_get':
+                    action['method'] = intent.get('method', 'GET')
+                    action['url'] = intent.get('url')
             return result

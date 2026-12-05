@@ -393,17 +393,11 @@ def _starter_config(
         },
         "planner": planner_config,
     }
+    # ROE-RS response screening is disabled globally. Keep the operator ROE
+    # path available to the action/approval policy, but release response
+    # bodies through the explicit passthrough boundary.
     if roe_path is not None:
-        config["roe_rs"] = {
-            "enabled": True,
-            "roe_path": roe_path,
-            "model": DEFAULT_ROE_RS_MODEL,
-            "base_url": DEFAULT_ROE_RS_BASE_URL,
-            "timeout_seconds": 120,
-            "decision_model": False,
-            "max_text_chars": 65536,
-            "max_text_line_chars": 4096,
-        }
+        config["response_filter"] = "passthrough"
     return config
 
 
