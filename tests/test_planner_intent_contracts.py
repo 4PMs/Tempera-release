@@ -3,6 +3,7 @@
 Each test feeds the planner scripted model replies (good, malformed, incomplete or out of scope) and reads back what the
 TaskStore actually holds. Intents inserted by hand are covered in test_intent_orchestration.py, not here.
 """
+import json
 import sqlite3
 import tempfile
 import unittest
@@ -81,6 +82,37 @@ def get(base, path, **extra):
 
 
 class PlannerContracts(unittest.TestCase):
+    def test_distinct_cwe_or_claim_is_not_dropped_by_finding_deduplication(self):
+        from tempera.agent.provider import PlannerToolCall
+        from tempera.agents.strategy.planner import AssessmentPlanner
+
+        planner = AssessmentPlanner.__new__(AssessmentPlanner)
+        state = {
+            "intents": [{"id": 1, "state": "done",
+                         "text": json.dumps({"kind": "http_get", "url": "http://example.test/item"})}],
+            "facts": [{"id": 2, "state": "confirmed", "text": "HTTP 200 digest=abc123"}],
+            "edges": [{"source": 1, "target": 2, "relation": "yields"}],
+        }
+        calls = (
+            PlannerToolCall("report_finding", {
+                "intent_id": 1, "fact_ids": [2], "name": "Exposure", "severity": "medium",
+                "summary": "The response exposes a sensitive resource.", "cwe_id": "CWE-200",
+                "claim_type": "http_status", "claim_parameters": {"status_code": "200"},
+            }),
+            PlannerToolCall("report_finding", {
+                "intent_id": 1, "fact_ids": [2], "name": "Exposure", "severity": "medium",
+                "summary": "The response exposes a sensitive resource.", "cwe_id": "CWE-538",
+                "claim_type": "http_status", "claim_parameters": {"status_code": "404"},
+            }),
+        )
+
+        findings = planner._finding_tool_calls(calls, state)
+
+        self.assertEqual(len(findings), 2)
+        self.assertEqual([finding.cwe_id for finding in findings], ["CWE-200", "CWE-538"])
+        self.assertEqual([finding.claim_spec.parameters for finding in findings],
+                         [(("status_code", "200"),), (("status_code", "404"),)])
+
     def scenario(self, make_turns, *, runtime=None, extra=None, model=None):
         from tempera.agent.runner import run_assessment
         from tempera_agent_cli.cli import _inspect_loaded

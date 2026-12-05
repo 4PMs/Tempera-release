@@ -861,9 +861,10 @@ class AssessmentPlanner:
                 raise _ToolArgumentsError(
                     citation_message, call, {"fact_ids": "must refer to confirmed facts from the cited intent"},
                 )
+            cwe_id = _finding_cwe(args.get("cwe_id"))
             key = (
                 args["intent_id"], tuple(sorted(fact_ids)), args["name"].strip(),
-                args["severity"], args["summary"].strip(),
+                args["severity"], args["summary"].strip(), cwe_id, claim_spec,
             )
             if key in seen:
                 continue
@@ -874,7 +875,7 @@ class AssessmentPlanner:
                 name=args["name"].strip(),
                 severity=args["severity"],
                 summary=args["summary"].strip(),
-                cwe_id=_finding_cwe(args.get("cwe_id")),
+                cwe_id=cwe_id,
                 claim_spec=claim_spec,
             ))
         return tuple(findings)
