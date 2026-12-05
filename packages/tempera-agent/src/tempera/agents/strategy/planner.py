@@ -474,8 +474,8 @@ class AssessmentPlanner:
                 )
             kwargs = {"system_prompt": system_prompt + constraint_block(state.get("constraints", ())),
                       "user_prompt": json.dumps(context, ensure_ascii=False)}
-            if not self.unbounded_tokens:
-                kwargs["max_tokens"] = 10000
+            # Step-count unboundedness must not remove the per-call completion limit.
+            kwargs["max_tokens"] = 10000
             if "tools" in inspect.signature(self.model.generate).parameters:
                 kwargs["tools"] = planner_tools(capability_only=self.capability_only)
             # The deadline's final judgement is one model call: no feedback retries after the time is up.
