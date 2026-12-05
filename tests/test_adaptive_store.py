@@ -148,6 +148,9 @@ class SchedulerTests(StoreCase):
         self.assertEqual(raw["planner_priority"], 2.0)
         self.assertEqual(action_signature(http("https://T.example/")), "GET https://t.example/")
         self.assertEqual(action_signature(http("https://t.example/api/")), "GET https://t.example/api")
+        generic = json.dumps({"kind": "http_request", "method": "PUT", "url": "https://t.example/api/",
+                              "body_kind": "json", "body": {"x": 1}}, sort_keys=True)
+        self.assertIn("PUT https://t.example/api body_sha256=", action_signature(generic))
 
 
 class ResourceLeaseTests(StoreCase):

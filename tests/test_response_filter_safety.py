@@ -78,6 +78,27 @@ class ResponseFilterSafetyTests(unittest.TestCase):
         self.assertEqual(assessment.categories, ("data_integrity",))
         self.assertEqual(assessment.decision, "deny")
 
+    def test_general_state_changing_request_never_uses_destructive_scope_as_implicit_approval(self):
+        store = _Store()
+        transport_called = []
+        boundary = ActionBoundary(
+            store,
+            ActionScope(("target.test",), ("http",), (80,), destructive_actions=True),
+            _ExplodingFilter(),
+            lambda action: transport_called.append(action) or RawResponse(200, "text/plain", b"ok"),
+        )
+        boundary.scope_guard.evaluate = lambda *args: SimpleNamespace(outcome=DecisionOutcome.ALLOW)
+        boundary.restraint.decide = lambda *args: SimpleNamespace(outcome=DecisionOutcome.ALLOW)
+        with patch("tempera.agent.action_boundary.AssetStore") as assets, \
+             patch("tempera.agent.intercept.review_action", return_value=("ask", 11)):
+            assets.return_value.action_in_scope.return_value = True
+            outcome = boundary.execute(
+                1, 2, "worker", HttpAction("PUT", "http://target.test/fixture", "update fixture",
+                                              may_modify_state=False, body_kind="json", body={"x": 1}),
+            )
+        self.assertEqual(outcome.status, "approval_required")
+        self.assertFalse(transport_called)
+
     def test_impact_policy_blocks_before_transport(self):
         store = _Store()
         transport_called = []

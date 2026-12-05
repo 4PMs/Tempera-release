@@ -468,7 +468,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
     if approval_gate is not None and getattr(approval_gate, "judge", None) is not None:
         approval_gate.judge.usage_log = usage_log
     boundary = ActionBoundary(store, scope, response_filter, transport,
-                              approval_gate=approval_gate)
+                              approval_gate=approval_gate, capability_only=capability_only)
     evidence = EvidenceStore(run_dir / "evidence", store)
     worker_observations: list[dict[str, object]] = []
     worker_observation_lock = Lock()
@@ -650,7 +650,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                 except (TypeError, ValueError):
                     continue
                 endpoints.add(url)
-                if method in {"POST", "PUT", "PATCH"}:
+                if method in {"POST", "PUT", "PATCH", "DELETE"}:
                     active_methods.add(method)
             minimum = config.get("minimum_endpoints")
             if isinstance(minimum, int) and len(endpoints) < minimum:

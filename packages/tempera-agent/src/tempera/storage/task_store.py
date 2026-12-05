@@ -1781,7 +1781,7 @@ class TaskStore:
                     intent = json.loads(intent_text.get(action['intent_id'], '{}'))
                 except (TypeError, ValueError):
                     intent = {}
-                if isinstance(intent, dict) and intent.get('kind') == 'http_get':
+                if isinstance(intent, dict) and intent.get('kind') in {'http_get', 'http_request'}:
                     action['method'] = intent.get('method', 'GET')
                     action['url'] = intent.get('url')
             return result

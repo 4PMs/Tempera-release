@@ -12,6 +12,9 @@ CONTRACT_ID = "tempera.capability-contract/1"
 SUPPORTED = (
     {"capability": "http_read", "tool": "scoped_http_get", "methods": ("GET", "HEAD"),
      "limits": "one operator-approved origin; ScopeGuard, ActionBoundary, RoE, ROE-RS and the request budget apply"},
+    {"capability": "http_request", "tool": "http_request",
+     "methods": ("GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"),
+     "limits": "one operator-approved origin; state-changing methods require ActionBoundary, RoE, Impact Policy and operator approval"},
     {"capability": "artifact_read", "tool": "diagnostic_read_artifact", "methods": (),
      "limits": "named diagnostic artifacts of the Run, integrity-checked"},
 )
@@ -26,9 +29,7 @@ CAPABILITY_ONLY_SUPPORTED = {
 # Implemented in the repository, not reachable from a Run (no Strategy tool, no Pentest Agent path).
 IMPLEMENTED_NOT_CONNECTED = (
     {"capability": "http_active_test", "module": "tempera.runtime.config",
-     "note": "active_test is configuration metadata; the three-Agent Pentest Agent currently executes GET/HEAD only. POST/PUT are isolated to CAPABILITY_ONLY_SUPPORTED"},
-    {"capability": "typed_http_request", "module": "tempera.tools.worker_dispatch",
-     "note": "Dispatcher accepts http_request; the Pentest Agent never selects it (write methods stay approval-gated)"},
+     "note": "active_test is configuration metadata; general HTTP execution remains governed by the normal RoE and approval path"},
     {"capability": "http_sessions_and_cookies", "module": "tempera.executor.http_session_manager",
      "note": "no cross-intent session contract in the Pentest Agent"},
     {"capability": "container_shell", "module": "tempera.executor.container_shell_executor",
@@ -39,7 +40,6 @@ IMPLEMENTED_NOT_CONNECTED = (
 
 # Not available in a Run at all.
 NOT_SUPPORTED = (
-    "write methods (POST, PUT, PATCH, DELETE) in the general three-Agent Run",
     "authenticated or session-based workflows",
     "browser interaction",
     "shell, SSH or scanner tools",

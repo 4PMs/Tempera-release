@@ -45,14 +45,14 @@ class Methodology:
 _HTTP_OBSERVATION = Methodology(
     id="http_surface_observation",
     version="1",
-    purpose="Observe an approved HTTP surface through the existing read-only boundary.",
+    purpose="Observe an approved HTTP surface through the governed HTTP boundary.",
     target_types=("root_page", "generic_endpoint", "metadata_api"),
     preconditions=("task asset or configured target", "ActionBoundary authorization"),
     allowed_tools=("scoped_http_get", "http_request"),
     required_observations=("status_code", "filtered_evidence_sha256"),
     completion_criteria=("filtered response captured", "or failure classified"),
     limitations=("does not establish exploitability or impact", "does not treat failure as absence"),
-    roe_restrictions=("read-only request", "filtered response only", "existing RoE is authoritative"),
+    roe_restrictions=("state-changing requests require operator approval", "filtered response only", "existing RoE is authoritative"),
     skill_refs=("autonomous-diagnosis",),
 )
 _ARTIFACT_OBSERVATION = Methodology(

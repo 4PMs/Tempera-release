@@ -59,6 +59,8 @@ _MAX_FINDING_TOOL_CALLS = 8
 _MAX_PLANNER_POLICY_INSPECTIONS = 3
 _FINDING_SEVERITIES = frozenset({"critical", "high", "medium", "low"})
 _CWE_ID = re.compile(r"CWE-[1-9][0-9]{0,5}")
+_HTTP_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"})
+_HTTP_BODY_METHODS = frozenset({"POST", "PUT", "PATCH"})
 
 
 def _finding_cwe(value) -> str | None:
@@ -73,8 +75,10 @@ _SYSTEM = (
     "action. A newly discovered target does not extend authorization. Propose up to "
     "four independent in-scope "
     "HTTP directions that advance an open goal. The scoped_http_get tool is strictly "
-    "read-only and uses GET or HEAD. A write method is available only through the "
-    "explicitly exposed scoped_http_write tool in a capability-only run. Link each intent to its "
+    "read-only and uses GET or HEAD. Use http_request for GET, HEAD, OPTIONS, POST, "
+    "PUT, PATCH or DELETE. State-changing methods are still subject to ActionBoundary, "
+    "Impact Policy and operator approval. The scoped_http_write tool remains isolated to "
+    "capability-only runs. Link each intent to its "
     "objective_id and list the coverage_gaps it covers in covers; prefer gaps that remain "
     "uncovered. When verification_feedback names missing evidence, plan a different action "
     "that could supply it. Do not repeat an active or "
@@ -95,7 +99,7 @@ _SYSTEM = (
     "the response body (none for HEAD) and a response object: response.body (present, empty, not_requested, "
     "removed_by_filter) and response.headers, released under the ROE-RS header policy. Security and disclosure "
     "headers keep their values; a value shown as [not retained] or [REDACTED] means the header is present but its value "
-    "is withheld (cookies, credentials, clock values, unknown headers); a header not listed was not sent. Use scoped_http_get or "
+    "is withheld (cookies, credentials, clock values, unknown headers); a header not listed was not sent. Use scoped_http_get, http_request or "
     "diagnostic_read_artifact for further evidence collection. For a supported read-only assessment, prefer an evidence ladder: "
     "capture a baseline, make bounded benign input variations within the approved URL scope, and compare status, headers, "
     "body state, and filtered excerpts before deciding. If a response demonstrates more than one behavior, report each "
@@ -103,9 +107,9 @@ _SYSTEM = (
     "claim with a generic disclosure claim. An intent in your context whose status_reason is "
     "policy_restricted:out_of_operator_scope was refused because its URL is outside the operator-approved scope: it will "
     "never run, so do not propose it or other URLs of the same excluded area again, and do not claim a goal on the "
-    "strength of it. status_reason capability_unsupported means this product does not offer what was asked (a write "
-    "method, another tool); it will never run either. The scoped_http_get tool always uses GET or HEAD; "
-    "write methods require the explicitly exposed scoped_http_write tool and its capability-only gate. "
+    "strength of it. status_reason capability_unsupported means this product does not offer what was asked (another tool); "
+    "it will never run either. The scoped_http_get tool always uses GET or HEAD; http_request is the governed general HTTP path, "
+    "and scoped_http_write remains capability-only. "
     "a goal part that needs more is left unestablished, not rewritten. If no function call "
     "is justified, make no function call. Plain text is never treated as an "
     "operation or proof. A retry may add policy_feedback to the "
@@ -130,7 +134,7 @@ def http_read_intent(url: str, purpose: str, method: str = "GET") -> str:
     normalized = method.upper() if isinstance(method, str) else ""
     if normalized == "GET":
         return http_get_intent(url, purpose)
-    if normalized not in {"HEAD", "POST", "PUT", "PATCH"}:
+    if normalized != "HEAD":
         raise ValueError("invalid HTTP read method")
     return json.dumps({
         "kind": "http_get", "url": url, "purpose": purpose, "method": normalized,
@@ -141,16 +145,24 @@ def http_request_intent(url: str, purpose: str, method: str = "GET", *,
                         query: dict[str, str] | None = None,
                         headers: dict[str, str] | None = None,
                         body_kind: str = "none", body=None) -> str:
-    """Encode a read-only HTTP intent with optional query and header data."""
-    if method.upper() == "GET" and not query and not headers and body_kind == "none" and body is None:
+    """Encode a governed HTTP intent for any supported standard method."""
+    normalized = method.upper() if isinstance(method, str) else ""
+    if normalized == "GET" and not query and not headers and body_kind == "none" and body is None:
         return http_read_intent(url, purpose)
-    normalized = method.upper()
-    if normalized not in {"GET", "HEAD"}:
+    if normalized not in _HTTP_METHODS:
         raise ValueError("invalid HTTP request method")
-    if body_kind != "none" or body is not None:
-        raise ValueError("invalid HTTP body")
+    if body_kind not in {"none", "json", "form"}:
+        raise ValueError("invalid HTTP body kind")
+    if normalized not in _HTTP_BODY_METHODS and (body_kind != "none" or body is not None):
+        raise ValueError("this HTTP method does not accept a request body")
+    if body_kind == "json" and not isinstance(body, (dict, list)):
+        raise ValueError("json body must be an object or array")
+    if body_kind == "form" and (
+            not isinstance(body, dict)
+            or not all(isinstance(key, str) and isinstance(value, str) for key, value in body.items())):
+        raise ValueError("form body must be a string mapping")
     return json.dumps({
-        "kind": "http_get", "url": url, "purpose": purpose, "method": normalized,
+        "kind": "http_request", "url": url, "purpose": purpose, "method": normalized,
         "query": query or {}, "headers": headers or {}, "body_kind": body_kind, "body": body,
     }, ensure_ascii=False, sort_keys=True)
 
@@ -168,13 +180,15 @@ def parse_http_request_intent(text: str) -> tuple[str, str, str, dict, dict, str
     if (not isinstance(value, dict)
             or not set(value).issubset({"kind", "url", "purpose", "method", "query", "headers", "body_kind", "body"})
             or not {"kind", "url", "purpose"}.issubset(value)
-            or value.get("kind") != "http_get"
+            or value.get("kind") not in {"http_get", "http_request"}
             or not isinstance(value.get("url"), str)
             or not isinstance(value.get("purpose"), str)
             or not value["purpose"].strip()):
         raise ValueError("invalid HTTP intent")
     method = value.get("method", "GET")
-    if method not in {"GET", "HEAD"}:
+    if method not in _HTTP_METHODS:
+        raise ValueError("invalid HTTP intent")
+    if value.get("kind") == "http_get" and method not in {"GET", "HEAD"}:
         raise ValueError("invalid HTTP intent")
     query = value.get("query", {})
     headers = value.get("headers", {})
@@ -182,7 +196,15 @@ def parse_http_request_intent(text: str) -> tuple[str, str, str, dict, dict, str
     body = value.get("body")
     if not isinstance(query, dict) or not isinstance(headers, dict):
         raise ValueError("invalid HTTP intent")
-    if body_kind != "none" or body is not None:
+    if body_kind not in {"none", "json", "form"}:
+        raise ValueError("invalid HTTP intent")
+    if method not in _HTTP_BODY_METHODS and (body_kind != "none" or body is not None):
+        raise ValueError("invalid HTTP intent")
+    if body_kind == "json" and not isinstance(body, (dict, list)):
+        raise ValueError("invalid HTTP intent")
+    if body_kind == "form" and (
+            not isinstance(body, dict)
+            or not all(isinstance(key, str) and isinstance(item, str) for key, item in body.items())):
         raise ValueError("invalid HTTP intent")
     return method, value["url"], value["purpose"], query, headers, body_kind, body
 
@@ -271,6 +293,25 @@ _TOOLS = [
             "objective_id": {"type": "string"},
             "covers": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
         }, "required": ["url", "purpose"]}}},
+    {"type": "function", "function": {"name": "http_request",
+        "description": "승인된 Scope 안에서 GET, HEAD, OPTIONS, POST, PUT, PATCH 또는 DELETE 요청을 보냅니다. 상태 변경 가능 메서드는 ActionBoundary와 운영자 승인 없이는 실행되지 않습니다.",
+        "parameters": {"type": "object", "properties": {
+            "url": {"type": "string"}, "purpose": {"type": "string"},
+            "method": {"type": "string", "enum": ["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"]},
+            "query": {"type": "object", "additionalProperties": {"type": "string"}},
+            "headers": {"type": "object", "additionalProperties": {"type": "string"}},
+            "body_kind": {"type": "string", "enum": ["none", "json", "form"]},
+            "body": {"type": ["object", "array", "null"]},
+            "intent_id": {"type": "string"},
+            "depends_on": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
+            "asset_scope": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
+            "methodology_id": {"type": "string"}, "methodology_version": {"type": "string"},
+            "completion_conditions": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
+            "required_evidence": _REQUIRED_EVIDENCE,
+            "resource_constraints": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
+            "plan_version": {"type": "string"}, "objective_id": {"type": "string"},
+            "covers": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
+        }, "required": ["url", "purpose", "method"]}}},
     {"type": "function", "function": {"name": "diagnostic_read_artifact",
         "description": "검증된 진단 아티팩트를 페이지 단위로 읽습니다.",
         "parameters": {"type": "object", "properties": {
@@ -425,7 +466,7 @@ def _request_identity(text: str) -> str:
     """Exact request identity, excluding prose; keep security-test variants distinct."""
     try:
         payload = json.loads(text)
-        if payload.get("kind") not in {"http_get", "http_write"}:
+        if payload.get("kind") not in {"http_get", "http_request", "http_write"}:
             return text
         parts = urlsplit(payload["url"])
         payload = {key: payload[key] for key in
@@ -908,7 +949,7 @@ class AssessmentPlanner:
             except (TypeError, ValueError):
                 encoded_intent = None
             if (not isinstance(encoded_intent, dict)
-                    or encoded_intent.get("kind") != "http_get"
+                    or encoded_intent.get("kind") not in {"http_get", "http_request"}
                     or not isinstance(encoded_intent.get("url"), str)):
                 raise _ToolArgumentsError(
                     citation_message, call,
@@ -960,7 +1001,59 @@ class AssessmentPlanner:
                 raise _ToolArgumentsError(
                     "진단 도구 인자가 올바르지 않습니다", call, {"arguments": "must be a JSON object"},
                 )
-            if call.name == "scoped_http_get":
+            if call.name == "http_request":
+                message = "HTTP request tool arguments are invalid"
+                _require_tool_fields(
+                    call, args, message, required={"url", "purpose", "method"},
+                    optional=("query", "headers", "body_kind", "body", "intent_id", "depends_on", "asset_scope",
+                              "methodology_id", "methodology_version", "completion_conditions",
+                              "required_evidence", "resource_constraints", "plan_version", "objective_id", "covers"),
+                )
+                url, purpose, method = args["url"], args["purpose"], args["method"]
+                if isinstance(purpose, str) and len(purpose) > 300:
+                    purpose = purpose[:300].rstrip()
+                query = args.get("query", {})
+                headers = args.get("headers", {})
+                body_kind = args.get("body_kind", "none")
+                body = args.get("body")
+                field_errors = {}
+                if not isinstance(url, str):
+                    field_errors["url"] = "must be a string"
+                if not isinstance(purpose, str) or not purpose.strip():
+                    field_errors["purpose"] = "must be nonempty text"
+                if not isinstance(method, str) or method.upper() not in _HTTP_METHODS:
+                    field_errors["method"] = "must be a supported HTTP method"
+                else:
+                    method = method.upper()
+                if not isinstance(query, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in query.items()):
+                    field_errors["query"] = "must be a string mapping"
+                if not isinstance(headers, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in headers.items()):
+                    field_errors["headers"] = "must be a string mapping"
+                if body_kind not in {"none", "json", "form"}:
+                    field_errors["body_kind"] = "must be none, json or form"
+                if isinstance(method, str) and method not in _HTTP_BODY_METHODS and (body_kind != "none" or body is not None):
+                    field_errors["body"] = "GET, HEAD, OPTIONS and DELETE must not include a body"
+                if body_kind == "json" and not isinstance(body, (dict, list)):
+                    field_errors["body"] = "must be an object or array for json"
+                if body_kind == "form" and (
+                        not isinstance(body, dict)
+                        or not all(isinstance(key, str) and isinstance(item, str) for key, item in body.items())):
+                    field_errors["body"] = "must be a string mapping for form"
+                if field_errors:
+                    raise _ToolArgumentsError(message, call, field_errors)
+                try:
+                    self._check_url(url, method=method)
+                except _PlanValidationError as exc:
+                    self._refuse_call(call, args, f"{method} {url}: {exc}", dropped_ids)
+                    if _is_scope_refusal(exc):
+                        self.scope_refusals = [*self.scope_refusals,
+                                               {"summary": http_request_intent(url, purpose, method, query=query,
+                                                                                headers=headers, body_kind=body_kind, body=body),
+                                                "url": url}]
+                    continue
+                summary = http_request_intent(url, purpose, method, query=query, headers=headers,
+                                              body_kind=body_kind, body=body)
+            elif call.name == "scoped_http_get":
                 message = "HTTP 진단 도구 인자가 올바르지 않습니다"
                 _require_tool_fields(
                     call, args, message, required={"url", "purpose"},
@@ -1116,7 +1209,7 @@ class AssessmentPlanner:
                 if field in args and (not isinstance(args[field], str) or not args[field].strip()):
                     raise _ToolArgumentsError(message, call, {field: "must be nonempty text"})
             asset_scope = text_list("asset_scope") if "asset_scope" in args else ()
-            if call.name in {"scoped_http_get", "scoped_http_write"} and not asset_scope:
+            if call.name in {"scoped_http_get", "http_request", "scoped_http_write"} and not asset_scope:
                 # The requested URL is the minimum asset scope for this Intent.
                 asset_scope = (url,)
             completion = text_list("completion_conditions") if "completion_conditions" in args else ()

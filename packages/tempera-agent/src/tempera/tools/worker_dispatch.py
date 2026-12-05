@@ -421,7 +421,7 @@ class WorkerToolDispatcher:
                 raise WorkerToolDispatchError("scoped_http_write requires a validated request body")
 
         write_audit = None
-        if method in {"POST", "PUT"} and body_kind in {"json", "form"} and body is not None:
+        if method in {"POST", "PUT", "PATCH"} and body_kind in {"json", "form"} and body is not None:
             if tool_name == "scoped_http_write":
                 body, autofill = self._autofill_write_body(url, purpose, body)
             else:
@@ -429,9 +429,11 @@ class WorkerToolDispatcher:
             write_audit = self._write_schema_audit(url, purpose, body)
             write_audit["autofill"] = autofill
 
+        normalized_method = method.upper() if isinstance(method, str) else method
+        effective_may_modify_state = may_modify_state or normalized_method not in {"GET", "HEAD", "OPTIONS"}
         outcome = self.boundary.execute(
             self.task_id, intent_id, owner,
-            HttpAction(method, url, purpose, risk=risk, may_modify_state=may_modify_state,
+            HttpAction(normalized_method, url, purpose, risk=risk, may_modify_state=effective_may_modify_state,
                        query=query or {}, headers=headers or {}, body_kind=body_kind, body=body,
                        allow_sensitive_values=(
                            self.capability_only and tool_name == "scoped_http_write"

@@ -1,3 +1,4 @@
+import json
 import unittest
 from types import SimpleNamespace
 
@@ -86,15 +87,24 @@ class ScopedHttpWriteCapability(unittest.TestCase):
         }))
 
     def test_scoped_http_get_contract_is_read_only(self):
-        from tempera.agents.strategy.planner import http_request_intent, planner_tools
+        from tempera.agents.strategy.planner import http_request_intent, parse_http_request_intent, planner_tools
 
         tool = next(item for item in planner_tools(capability_only=False)
                     if item["function"]["name"] == "scoped_http_get")
         params = tool["function"]["parameters"]["properties"]
         self.assertEqual(params["method"]["enum"], ["GET", "HEAD"])
         self.assertEqual(params["body_kind"]["enum"], ["none"])
-        with self.assertRaises(ValueError):
-            http_request_intent("http://target.test/update", "write", "POST", body_kind="json", body={"x": 1})
+        text = http_request_intent("http://target.test/update", "write", "POST", body_kind="json", body={"x": 1})
+        self.assertEqual(parse_http_request_intent(text)[0], "POST")
+        self.assertEqual(json.loads(text)["kind"], "http_request")
+
+    def test_general_http_request_exposes_all_standard_methods(self):
+        from tempera.agents.strategy.planner import planner_tools
+
+        tool = next(item for item in planner_tools(capability_only=False)
+                    if item["function"]["name"] == "http_request")
+        self.assertEqual(tool["function"]["parameters"]["properties"]["method"]["enum"],
+                         ["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"])
 
     def test_write_matching_observed_form_schema_is_dispatched(self):
         dispatcher = self._dispatcher(

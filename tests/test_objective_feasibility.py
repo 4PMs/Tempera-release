@@ -278,10 +278,10 @@ class CapabilityContractMatchesCode(unittest.TestCase):
         self.assertEqual({item["tool"] for item in SUPPORTED}, set(PENTEST_TOOLS))
         self.assertEqual(offered, set(PENTEST_TOOLS))
 
-    def test_a_listed_but_unconnected_capability_is_not_a_tool_the_run_can_use(self):
+    def test_general_http_request_is_connected_and_unconnected_capabilities_remain_separate(self):
         from tempera.agents.capability import IMPLEMENTED_NOT_CONNECTED, SUPPORTED
         from tempera.agents.pentest.agent import PENTEST_TOOLS
-        self.assertNotIn("http_request", PENTEST_TOOLS)
+        self.assertIn("http_request", PENTEST_TOOLS)
         self.assertFalse({i["capability"] for i in IMPLEMENTED_NOT_CONNECTED} & {i["capability"] for i in SUPPORTED})
         for item in IMPLEMENTED_NOT_CONNECTED:
             __import__(item["module"])                                          # it exists, it is just not wired
@@ -290,11 +290,11 @@ class CapabilityContractMatchesCode(unittest.TestCase):
         from tempera.agents.capability import SUPPORTED
         self.assertEqual(next(i for i in SUPPORTED if i["capability"] == "http_read")["methods"], ("GET", "HEAD"))
 
-    def test_active_test_does_not_advertise_unreachable_post_support(self):
+    def test_active_test_metadata_does_not_grant_a_second_execution_path(self):
         from tempera.agents.capability import IMPLEMENTED_NOT_CONNECTED, SUPPORTED
         self.assertNotIn("http_active_test", {item["capability"] for item in SUPPORTED})
         active_test = next(item for item in IMPLEMENTED_NOT_CONNECTED if item["capability"] == "http_active_test")
-        self.assertIn("GET/HEAD only", active_test["note"])
+        self.assertIn("governed", active_test["note"])
 
     def test_the_run_result_carries_the_contract(self):
         runner = (Path(__file__).resolve().parents[1] / "packages/tempera-agent/src/tempera/agent/runner.py").read_text(encoding="utf8")

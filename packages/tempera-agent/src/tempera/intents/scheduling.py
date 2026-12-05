@@ -62,7 +62,7 @@ def action_signature(text: str | None) -> str | None:
         return None
     if not isinstance(payload, dict):
         return None
-    if payload.get("kind") == "http_get" and isinstance(payload.get("url"), str):
+    if payload.get("kind") in {"http_get", "http_request"} and isinstance(payload.get("url"), str):
         parts = urlsplit(payload["url"])
         # Query parameter values are dropped: a value variant of the same read is the same action family.
         names = urlencode([(name, "") for name in sorted({n for n, _ in parse_qsl(parts.query, keep_blank_values=True)})])
@@ -70,7 +70,11 @@ def action_signature(text: str | None) -> str | None:
         if path != "/":
             path = path.rstrip("/") or "/"
         url = urlunsplit((parts.scheme.lower(), parts.netloc.lower(), path, names, ""))
-        return f"{payload.get('method', 'GET')} {url}"
+        method = payload.get("method", "GET")
+        if payload.get("kind") == "http_request" and payload.get("body_kind", "none") != "none":
+            body = json.dumps(payload.get("body"), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+            return f"{method} {url} body_sha256={hashlib.sha256(body.encode('utf-8')).hexdigest()}"
+        return f"{method} {url}"
     if payload.get("kind") == "http_write" and isinstance(payload.get("url"), str):
         parts = urlsplit(payload["url"])
         path = parts.path or "/"

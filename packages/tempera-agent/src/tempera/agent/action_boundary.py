@@ -223,7 +223,8 @@ class ActionBoundary:
     """Check one exact action, reserve it, then release only filtered response bytes."""
 
     def __init__(self, store: TaskStore, scope: ActionScope,
-                 response_filter: RoeRsResponseFilter, transport: Transport, approval_gate=None):
+                 response_filter: RoeRsResponseFilter, transport: Transport, approval_gate=None,
+                 capability_only: bool = False):
         if response_filter is None:
             raise ValueError('ROE-RS response filter is required')
         self.store = store
@@ -234,6 +235,7 @@ class ActionBoundary:
         self.restraint = RestraintEngine(enforce_roe=scope.enforce_roe)
         # Optional: AI first, then a person in real time, for an action that is not simply allowed.
         self.approval_gate = approval_gate
+        self.capability_only = capability_only
 
     def authorize(self, task_id: int, intent_id: int, owner: str,
                   action: HttpAction, *, expected_pause_generation: int | None = None) -> DecisionRecord:
@@ -301,7 +303,7 @@ class ActionBoundary:
         mandatory_approval = (decision.outcome == DecisionOutcome.REQUIRE_APPROVAL
                               or action.method == 'POST' or action.may_modify_state
                               or action.risk == 'high')
-        if (mandatory_approval and self.approval_gate is None and self.scope.destructive_actions
+        if (self.capability_only and mandatory_approval and self.approval_gate is None and self.scope.destructive_actions
                 and (impact is None or impact.decision != DecisionOutcome.REQUIRE_APPROVAL.value)):
             # ``active_test`` is an explicit operator choice for a managed
             # local lab.  There is no live approval card in this autonomous

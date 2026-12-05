@@ -102,9 +102,9 @@ _TOOL_CAPABILITIES: list[ToolCapability] = [
             "exposed_metrics_endpoint",
             "generic_endpoint",
         ],
-        risk="low",
-        read_only=True,
-        requires_human_approval=False,
+        risk="medium",
+        read_only=False,
+        requires_human_approval=True,
         allowed_by_default=True,
         notes=[
             "GET 기반 read-only 확인에 우선 사용한다.",
