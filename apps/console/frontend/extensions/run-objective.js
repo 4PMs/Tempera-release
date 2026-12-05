@@ -155,10 +155,16 @@
     }
     const r = c.runtime, b = c.budgets;
     const steps = r.max_steps == null ? `제한 없음 <span style="color:var(--muted-foreground)">· 목표 달성·정체·토큰 예산·정책·시간 제한에서 멈춥니다</span>` : `${esc(r.max_steps)}단계`;
-    const model = `${esc(c.model.provider)} · ${esc(c.model.model)}${c.model.api_key === "missing" ? ` <span style="color:var(--destructive,#dc2626)">· API 키 없음</span>` : ""}`;
+    // Mobile profiles run the local, read-only Android adapter and therefore
+    // deliberately have no model contract.  Do not make the generic Run
+    // review assume that every profile has an LLM provider.
+    const model = c.model
+      ? `${esc(c.model.provider)} · ${esc(c.model.model)}${c.model.api_key === "missing" ? ` <span style="color:var(--destructive,#dc2626)">· API 키 없음</span>` : ""}`
+      : "로컬 Android 어댑터 · LLM 호출 없음";
+    const mobileTarget = c.mobile ? `${esc(c.mobile.device_ref)} · ${esc(c.mobile.package_name)}` : "";
     return `${count > 1 ? `<div style="margin-bottom:10px;font-size:12px;color:var(--muted-foreground)">Run ${count}개가 같은 설정으로 만들어집니다. 첫 번째 요청 기준입니다.</div>` : ""}
       ${dl([
-        ["대상", `${esc(entered || c.target)}${entered && entered !== c.target ? ` <span style="color:var(--muted-foreground)">→ 에이전트가 보는 주소 ${esc(c.target)}</span>` : ""}${c.environment ? ` <span style="color:var(--muted-foreground)">· 환경 ${esc(c.environment)}</span>` : ""}`],
+        ["대상", `${esc(entered || c.target || mobileTarget)}${entered && entered !== c.target ? ` <span style="color:var(--muted-foreground)">→ 에이전트가 보는 주소 ${esc(c.target)}</span>` : ""}${c.environment ? ` <span style="color:var(--muted-foreground)">· 환경 ${esc(c.environment)}</span>` : ""}`],
         ["점검 목표", goals],
         ["범위", `대상 ${c.scope.include.length || 1}개 · 제외 ${c.scope.exclude.length}개 · 금지 ${c.scope.forbidden.length}개 <span style="color:var(--muted-foreground)">· 목표의 범위는 이 대상 안으로 제한됩니다</span>`],
         ["교전 규칙", roe],

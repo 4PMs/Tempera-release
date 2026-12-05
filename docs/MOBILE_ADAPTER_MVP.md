@@ -107,6 +107,52 @@ For the OWASP UnCrackable L1 training APK, the actual Android package name is
 profile can emit `review_required` candidates but cannot confirm a
 vulnerability.
 
+### Gateway Safe Proof Compose overlay
+
+`compose.mobile-test.yaml` is an opt-in local overlay for the **dedicated
+training emulator**. It adds Frida only to the isolated mobile-test Console
+image. The normal release image is unchanged.
+
+The Console never receives a script, package name, marker, or ADB identifier
+from the browser. A deployment administrator sets the following values before
+starting the overlay:
+
+```powershell
+$env:TEMPERA_MOBILE_SAFE_PROOF_CANDIDATE_ID = "<approved candidate id>"
+$env:TEMPERA_MOBILE_SAFE_PROOF_PACKAGE = "<approved Android package>"
+$env:TEMPERA_MOBILE_SAFE_PROOF_METHOD_ID = "<approved proof method id>"
+$env:TEMPERA_MOBILE_SAFE_PROOF_MARKER = "<non-sensitive expected marker>"
+$env:TEMPERA_MOBILE_SAFE_PROOF_SCRIPT = "C:\\secure-local-path\\approved-safe-proof.compiled.js"
+docker compose -p tempera-mobile-test -f compose.yaml -f compose.mobile-test.yaml up -d --build
+```
+
+The mounted script must be separately reviewed. It may emit only the configured
+non-sensitive marker. The Gateway hashes that marker in memory and seals the
+bound proof metadata; Console output, run records, and evidence exports do not
+contain the marker's source data, application secret, screen content, or raw
+ADB serial. Without this deployment configuration, the Console keeps a mobile
+candidate `inconclusive` rather than treating it as verified.
+
+### Windows host Gateway worker
+
+On Docker Desktop, native Frida operations belong to the Windows host Gateway,
+not the Console container. The overlay shares a deployment-local bridge folder:
+the Console writes only a Run ID, candidate ID, and APK hash; the host worker
+writes back only a sealed Gateway export. This avoids a browser-facing API and
+keeps the Frida script, raw ADB connection, and transient marker outside the
+Console container.
+
+```powershell
+$env:TEMPERA_MOBILE_SAFE_PROOF_BRIDGE_HOST_DIR = "C:\secure-local-path\mobile-proof-bridge"
+# Start this from the trusted release checkout with the reviewed profile
+# variables shown above already set.
+python scripts/mobile_safe_proof_gateway_worker.py --bridge-dir $env:TEMPERA_MOBILE_SAFE_PROOF_BRIDGE_HOST_DIR
+```
+
+The worker must run on the same host that owns the approved emulator and Frida
+server. It reads no Console data beyond the non-sensitive request binding and
+never exports an application secret, screen content, or ADB serial.
+
 ## Outcome semantics
 
 An old Android patch is emitted as `review_required`, not as a confirmed

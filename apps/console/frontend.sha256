@@ -257,14 +257,14 @@ aec1928902ab542a9cd7156e9c2e1671f6774f88fd4f925c143ba6df946f4a2c  ./extensions/r
 10fa4c19778cfd9ade371fe65565b89eb6ed3e2ce6d3df96cd32664dc07c2709  ./extensions/run-live-overview.js
 4cd435e090f3398016a287475d37e30ca967ba63c6ec89959f62c2b36c6c5df3  ./extensions/run-live-summary.js
 eb982a4433954d2e757d7d1f737ba98f8eb2d185dd5173697be541080e4403df  ./extensions/run-name-label.js
-b793affacf5e47dc2269c3ed152db50d4aa464f37143aecb7e46fca30f3a881f  ./extensions/run-objective.js
+49570d63f5452965355ec09ac035802c29dc015becd6676d9a1fa26dcf29b94a  ./extensions/run-objective.js
 db8d26723f479d435b040601e1ed14f5dba72e7c0b4a5c6667f9118bfe1b5c40  ./extensions/run-orchestration.js
 0c4f9be1dfd0e932ba28f5507a8d81158701c5dce3605e642434dd0f74dcbbc4  ./extensions/run-pause-labels.js
 56c6f790ee8c432372f80ead83afb1581a3d3af79cc3077a3af8612e3effcacb  ./extensions/run-roe-choice.js
 70f95b8a7f712d3ac6ee293149c275b75c2bbb7f9bce664a7c1f4a176511fd47  ./extensions/token-usage-trend.js
 4aa57d969d1d3e7d894c9604b4a9646872c331d3e89f8c132c97a3edb0edd9f8  ./favicon.png
 e836088347c261e292c96e2f1982d8e5ac970a3fddc0242486cd1452bb0c16fd  ./fossflow-renderer.js
-0e512de8d7a5a60a6a8c07e23a272f792cfd42bbe92e3121a8df6763d5e8bb2d  ./index.html
+8c12a5b52bf1f1d777a015dc2b718bb5ab9ddd886da72ba46602a1413a272889  ./index.html
 8fb7a42cfb18471cd9ec36c39006d9ae513ef0435cc93cc45f08e5794a58e55f  ./logo.png
 11838709f91717ff7e8200f96874fa6705f501a95ed47ba8597f4f532cfd735c  ./logo-for-dark.png
 8aff6f0a23600e40a7781c65e2a97838920453ed760ebc5f01b6c6bcbd5d2347  ./logo-header.png
@@ -273,3 +273,4 @@ f6c786b9f522b0e022d49d2582c5cdc0ae363412b24d6c1c828d0be100bd5a5f  ./model-logos/
 d94d0613ea5c68a36bd6fad7c6e2fb7a11ba720d4320c54e5f209b7bc32ccd28  ./model-logos/openai.png
 96d1e8862722d0a2e266667a0bd0d9e9476f6ac1d200024934f5389a6f0bb384  ./tool-logos/nmap-logo-256x256.png
 0d2fe8168acf8c58de31a03acd923d1d28d2ee12bef74fd1b3b9a493e49bbe16  ./extensions/mobile-run.js
+a64c6b020f8e3f9a7fd09ba92bde5c84698f71de251a835594925d610dfffcc7  ./extensions/mobile-review-candidates.js

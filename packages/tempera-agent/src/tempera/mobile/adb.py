@@ -79,6 +79,21 @@ class AdbTransport:
         self._run(("-s", serial, "pull", base_apks[0], str(destination_path)))
         return destination_path
 
+    def launch_approved_package(self, serial: str, package_name: str) -> bool:
+        """Launch only the approved package's launcher activity.
+
+        No extras, URI, component name, or shell text is accepted from a caller.
+        The boolean says only whether Android accepted the launch request.
+        """
+        output = self._run(("-s", serial, "shell", "monkey", "-p", package_name,
+                            "-c", "android.intent.category.LAUNCHER", "1"))
+        return "Events injected: 1" in output
+
+    def foreground_package_matches(self, serial: str, package_name: str) -> bool:
+        """Check the focused Android window without returning its title or content."""
+        output = self._run(("-s", serial, "shell", "dumpsys", "window", "windows"))
+        return package_name in output
+
     def _run(self, args: Sequence[str]) -> str:
         try:
             prefix = ("-H", self._server[0], "-P", str(self._server[1] or 5037)) if self._server else ()

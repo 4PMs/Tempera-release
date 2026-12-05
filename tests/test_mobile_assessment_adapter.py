@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import date
+import zipfile
 
 from console.contracts.models import EnvironmentAssetCreate, EnvironmentCreate
 from tempera.evidence.evidence_store import EvidenceStore
@@ -9,7 +10,8 @@ from tempera.executor.protocol import ExecutorBinding
 from tempera.mobile.adapter import MobileAssessmentAdapter
 from tempera.mobile.adb import AdbDevice
 from tempera.mobile.apk import ApkMetadata, _exported_components
-from tempera.mobile.contracts import MobileAssessmentPolicy
+from tempera.mobile.contracts import MobileAssessmentPolicy, MobileStaticSignal
+from tempera.mobile.static import StaticApkAnalyzer
 from tempera.mobile.executor import MobileAssessmentExecutor
 from tempera.router.execution_grant import ExecutionGrantIssuer
 from tempera.router.executor_router import ExecutorRouter
@@ -42,13 +44,25 @@ class FakeAdbTransport:
     def pull_base_apk(self, serial: str, package_name: str, destination):
         assert serial == "test-device"
         assert package_name == "owasp.mstg.uncrackable1"
-        destination.write_bytes(b"approved-test-apk")
+        with zipfile.ZipFile(destination, "w") as archive:
+            archive.writestr("classes.dex", b"approved-test-apk")
         return destination
+
+    def launch_approved_package(self, serial: str, package_name: str):
+        assert serial == "test-device"
+        assert package_name == "owasp.mstg.uncrackable1"
+        return True
+
+    def foreground_package_matches(self, serial: str, package_name: str):
+        assert serial == "test-device"
+        assert package_name == "owasp.mstg.uncrackable1"
+        return True
 
 
 class FakeApkInspector:
     def inspect(self, apk_path):
-        assert apk_path.read_bytes() == b"approved-test-apk"
+        with zipfile.ZipFile(apk_path) as archive:
+            assert archive.read("classes.dex") == b"approved-test-apk"
         return ApkMetadata(
             package_name="owasp.mstg.uncrackable1",
             version_name="1.0",
@@ -74,6 +88,36 @@ def test_apk_manifest_parser_keeps_only_explicitly_exported_components():
     """
 
     assert _exported_components(manifest) == ("activity:com.example.Exported",)
+
+
+def test_static_apk_analysis_returns_categories_not_raw_code_or_secrets(tmp_path):
+    apk = tmp_path / "approved.apk"
+    with zipfile.ZipFile(apk, "w") as archive:
+        archive.writestr("classes.dex", b"root detected Magisk CodeCheck secret=do-not-export")
+        archive.writestr("lib/x86/libguard.so", b"native")
+
+    signals = StaticApkAnalyzer().inspect(apk)
+
+    categories = {signal.category for signal in signals}
+    assert {"root_tamper_detection", "secret_handling", "native_code"}.issubset(categories)
+    assert "do-not-export" not in str([signal.__dict__ for signal in signals])
+
+
+def test_app_profile_marks_code_signal_combination_for_independent_review():
+    class StaticSignals:
+        def inspect(self, apk_path):
+            return (
+                MobileStaticSignal("mobile-static-root-tamper-detection", "root_tamper_detection", "root indicator", 2),
+                MobileStaticSignal("mobile-static-secret-handling", "secret_handling", "secret indicator", 1),
+            )
+
+    policy = MobileAssessmentPolicy(device_serial="test-device", approved_packages=("owasp.mstg.uncrackable1",))
+    result = MobileAssessmentAdapter(
+        policy, FakeAdbTransport(), inspector=FakeApkInspector(), static_analyzer=StaticSignals(),
+    ).inspect_approved_application("owasp.mstg.uncrackable1")
+
+    assert "mobile-client-side-secret-guard-review" in {finding.id for finding in result.findings}
+    assert {signal.category for signal in result.static_signals} == {"root_tamper_detection", "secret_handling"}
 
 
 def test_baseline_never_exposes_raw_serial_or_unapproved_data():
@@ -220,6 +264,21 @@ def test_app_profile_blocks_an_unapproved_package_before_any_apk_access():
 
     assert result.status == "blocked"
     assert "not approved" in result.error
+
+
+def test_runtime_observation_launches_only_an_explicitly_approved_package():
+    policy = MobileAssessmentPolicy(
+        device_serial="test-device", approved_packages=("owasp.mstg.uncrackable1",),
+        allow_runtime_observation=True,
+    )
+    adapter = MobileAssessmentAdapter(policy, FakeAdbTransport(), inspector=FakeApkInspector())
+
+    observation = adapter.observe_approved_application_runtime("owasp.mstg.uncrackable1")
+
+    assert observation.status == "observed"
+    assert observation.launch_requested is True
+    assert observation.foreground_observed is True
+    assert adapter.observe_approved_application_runtime("com.example.denied").status == "not_approved"
 
 
 def test_mobile_baseline_evidence_keeps_only_the_opaque_device_reference(tmp_path):

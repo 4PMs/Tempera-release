@@ -1,10 +1,12 @@
 FROM python:3.12-slim
+ARG TEMPERA_MOBILE_SAFE_PROOF=0
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/opt/tempera/apps:/opt/tempera/apps/gateway/observer:/opt/tempera/apps/gateway/controller:/opt/tempera/packages/tempera-agent/src:/opt/tempera/packages/tempera-contracts/src
 WORKDIR /opt/tempera
 COPY apps/console/requirements.txt .
 COPY packages/tempera-agent/requirements.txt attacker-requirements.txt
 RUN apt-get update && apt-get install -y --no-install-recommends adb aapt && rm -rf /var/lib/apt/lists/* \
     && pip install --no-cache-dir -r requirements.txt -r attacker-requirements.txt 'flask>=3.0,<4.0' 'werkzeug>=3.0,<4.0' \
+    && if [ "$TEMPERA_MOBILE_SAFE_PROOF" = "1" ]; then pip install --no-cache-dir 'frida>=17.0,<18.0'; fi \
     && useradd -u 10001 -M tempera && install -d -o tempera -g tempera /state /keys /gateway-ipc /gateway-evidence /observations && install -d /input/agent /input/gateway /input/mobile
 COPY packages/tempera-contracts ./packages/tempera-contracts
 COPY apps/gateway ./apps/gateway

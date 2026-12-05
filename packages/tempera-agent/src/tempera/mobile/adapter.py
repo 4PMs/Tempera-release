@@ -14,8 +14,10 @@ from .contracts import (
     MobileAssessmentResult,
     MobileDeviceBaseline,
     MobileFinding,
+    MobileRuntimeObservation,
     patch_age_days,
 )
+from .static import StaticAnalysisError, StaticApkAnalyzer
 
 
 class MobileAssessmentAdapter:
@@ -31,11 +33,13 @@ class MobileAssessmentAdapter:
         transport: AdbTransport,
         *,
         inspector: ApkInspector | None = None,
+        static_analyzer: StaticApkAnalyzer | None = None,
         today: date | None = None,
     ) -> None:
         self._policy = policy
         self._transport = transport
         self._inspector = inspector or ApkInspector()
+        self._static_analyzer = static_analyzer or StaticApkAnalyzer()
         self._today = today or date.today()
 
     @property
@@ -115,8 +119,9 @@ class MobileAssessmentAdapter:
                     Path(temporary) / "base.apk",
                 )
                 metadata = self._inspector.inspect(apk_path)
+                static_signals = self._static_analyzer.inspect(apk_path)
                 apk_sha256 = sha256(apk_path.read_bytes()).hexdigest()
-        except (AdbTransportError, ApkInspectionError, OSError) as exc:
+        except (AdbTransportError, ApkInspectionError, StaticAnalysisError, OSError) as exc:
             return MobileAssessmentResult(status="failed", evidence_kinds=(), error=str(exc))
         if metadata.package_name != package_name:
             return MobileAssessmentResult(
@@ -165,9 +170,34 @@ class MobileAssessmentAdapter:
                 status="review_required",
                 rationale=f"{len(application.exported_components)} explicitly exported component(s) require access-control review.",
             ))
+        categories = {signal.category for signal in static_signals}
+        if {"root_tamper_detection", "secret_handling"}.issubset(categories):
+            findings.append(MobileFinding(
+                id="mobile-client-side-secret-guard-review",
+                title="Client-side protection guards a secret-handling path",
+                status="review_required",
+                rationale="Static analysis observed both root/tamper-detection and secret-handling indicators; an approved independent resilience proof is required.",
+            ))
         return MobileAssessmentResult(
             status="completed",
             application=application,
             findings=tuple(findings),
-            evidence_kinds=("mobile_application_profile",),
+            static_signals=static_signals,
+            evidence_kinds=("mobile_application_profile", "mobile_apk_static_analysis"),
         )
+
+    def observe_approved_application_runtime(self, package_name: str) -> MobileRuntimeObservation:
+        """Perform the one approved lifecycle observation, without reading UI or data."""
+        if package_name not in self._policy.approved_packages:
+            return MobileRuntimeObservation(package_name, False, None, "not_approved")
+        if not self._policy.allow_runtime_observation:
+            return MobileRuntimeObservation(package_name, False, None, "not_approved")
+        try:
+            states = {device.serial: device.state for device in self._transport.devices()}
+            if states.get(self._policy.device_serial) != "device":
+                return MobileRuntimeObservation(package_name, False, None, "failed")
+            launched = self._transport.launch_approved_package(self._policy.device_serial, package_name)
+            foreground = self._transport.foreground_package_matches(self._policy.device_serial, package_name) if launched else False
+            return MobileRuntimeObservation(package_name, launched, foreground, "observed")
+        except AdbTransportError:
+            return MobileRuntimeObservation(package_name, False, None, "failed")

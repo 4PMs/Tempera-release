@@ -16,6 +16,8 @@ MobileCheck = Literal[
     "exported_components",
     "permissions",
     "target_sdk",
+    "static_code",
+    "runtime_state",
 ]
 
 ALL_MOBILE_CHECKS: tuple[MobileCheck, ...] = (
@@ -24,6 +26,8 @@ ALL_MOBILE_CHECKS: tuple[MobileCheck, ...] = (
     "exported_components",
     "permissions",
     "target_sdk",
+    "static_code",
+    "runtime_state",
 )
 
 _KEYWORDS: tuple[tuple[MobileCheck, tuple[str, ...]], ...] = (
@@ -32,6 +36,8 @@ _KEYWORDS: tuple[tuple[MobileCheck, tuple[str, ...]], ...] = (
     ("exported_components", ("exported", "component", "컴포넌트", "외부 노출", "노출된")),
     ("permissions", ("permission", "권한")),
     ("target_sdk", ("target sdk", "sdk", "api level", "api 수준", "대상 sdk")),
+    ("static_code", ("code", "코드", "정적", "root", "tamper", "secret", "시크릿", "취약점")),
+    ("runtime_state", ("실행", "런타임", "동적", "동작", "runtime", "dynamic", "launch")),
 )
 _BROAD_REQUEST_TERMS = ("취약점", "보안", "점검", "진단", "security", "vulnerab", "assess", "profile")
 # A read-only profile must refuse a request to alter the app or device even if

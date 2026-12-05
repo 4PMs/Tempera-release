@@ -43,6 +43,7 @@ class MobileAssessmentPolicy:
     allow_screenshot: bool = False
     allow_app_log: bool = False
     allow_apk_install: bool = False
+    allow_runtime_observation: bool = False
 
     def __post_init__(self) -> None:
         if not self.device_serial.strip():
@@ -82,6 +83,26 @@ class MobileFinding:
 
 
 @dataclass(frozen=True)
+class MobileStaticSignal:
+    """A code-level signal with no raw APK strings or source attached."""
+
+    id: str
+    category: str
+    summary: str
+    evidence_count: int
+
+
+@dataclass(frozen=True)
+class MobileRuntimeObservation:
+    """Minimal app-lifecycle evidence; it contains neither screen nor app data."""
+
+    package_name: str
+    launch_requested: bool
+    foreground_observed: bool | None
+    status: Literal["observed", "not_approved", "failed"]
+
+
+@dataclass(frozen=True)
 class MobileApplicationProfile:
     """Read-only manifest profile of one customer-approved APK."""
 
@@ -103,6 +124,8 @@ class MobileAssessmentResult:
     baseline: MobileDeviceBaseline | None = None
     application: MobileApplicationProfile | None = None
     findings: tuple[MobileFinding, ...] = ()
+    static_signals: tuple[MobileStaticSignal, ...] = ()
+    runtime_observation: MobileRuntimeObservation | None = None
     evidence_kinds: tuple[str, ...] = ("mobile_device_baseline",)
     error: str | None = None
 
@@ -110,6 +133,7 @@ class MobileAssessmentResult:
         data = asdict(self)
         # Dataclass conversion keeps tuples as tuples; JSON callers need lists.
         data["findings"] = [asdict(item) for item in self.findings]
+        data["static_signals"] = [asdict(item) for item in self.static_signals]
         data["evidence_kinds"] = list(self.evidence_kinds)
         return data
 

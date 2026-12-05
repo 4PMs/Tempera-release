@@ -73,6 +73,35 @@ def seal_gateway_export(root: Path, run_id: str, actions: list[dict[str, Any]]) 
     return {"run_id": run_id, "status": "finalized", "source": "local-agent-transport", "independent": False, "manifest": manifest, "events": events}
 
 
+def existing_independent_gateway_evidence(root: Path, run_id: str) -> dict[str, Any] | None:
+    """Use a Gateway-owned export already sealed for this exact mobile Run.
+
+    Mobile Safe Proof is collected as a separately approved operation.  A
+    local transport export must never overwrite that independently sealed
+    result when the Run is finalized.
+    """
+    export = root / "gateway-export"
+    try:
+        manifest = json.loads((export / "manifest.json").read_text(encoding="utf-8"))
+        events = [
+            json.loads(line)
+            for line in (export / "events.jsonl").read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+    except (OSError, ValueError):
+        return None
+    if not isinstance(manifest, dict) or manifest.get("run_id") != run_id or manifest.get("independent") is not True:
+        return None
+    return {
+        "run_id": run_id,
+        "status": "finalized",
+        "source": "gateway",
+        "independent": True,
+        "manifest": manifest,
+        "events": events,
+    }
+
+
 class GatewayControllerClient:
     """Small client for the Docker-local Gateway Controller control plane."""
 

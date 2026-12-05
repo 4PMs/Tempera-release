@@ -29,9 +29,12 @@ from console.backend.runs.gateway_closure import close_run_evidence
 from console.backend.runs import steering
 from console.backend.runs.local_gateway import (
     GatewayControllerClient,
+    existing_independent_gateway_evidence,
     independent_gateway_evidence,
     seal_gateway_export,
 )
+from console.backend.runs.mobile_verification import apply_gateway_verdict
+from console.backend.runs.mobile_safe_proof_request import request_configured_safe_proof
 
 
 def _now() -> str:
@@ -185,7 +188,18 @@ def _mobile_inputs(request: dict) -> dict[str, str]:
         r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+", package_name
     ):
         raise ValueError("mobile Run requires a valid Android package name")
-    return {"device_ref": device_ref, "package_name": package_name}
+    candidate_id = mobile.get("verification_candidate_id")
+    if candidate_id is not None and candidate_id not in {
+        "mobile-allow-backup-review", "mobile-debuggable-review",
+        "mobile-exported-component-review", "mobile-target-sdk-review",
+        "mobile-client-side-secret-guard-review",
+    }:
+        raise ValueError("mobile verification candidate is not supported")
+    return {
+        "device_ref": device_ref,
+        "package_name": package_name,
+        **({"verification_candidate_id": candidate_id} if candidate_id else {}),
+    }
 
 
 def _operator_roe(base: str | None, operator: dict) -> str:
@@ -552,7 +566,11 @@ class LocalOrchestrator:
             "run_id": root.name,
             "agents": [{"id": "mobile-assessment", "name": "Mobile Assessment", "status": "ready", "event_count": 0}],
         })
-        goal = request.get("initial_instruction") or "Profile the approved Android application without accessing application data."
+        recheck = mobile.get("verification_candidate_id")
+        goal = request.get("initial_instruction") or (
+            "Safely recheck one prior Android configuration observation without accessing application data."
+            if recheck else "Profile the approved Android application without accessing application data."
+        )
         config: dict[str, object] = {
             "mobile": mobile,
             "goal": {"description": goal, "goals": [goal]},
@@ -593,6 +611,21 @@ class LocalOrchestrator:
             {"event": "session_started", "agent_group": group, "role": role, "timestamp": started, "kind": "agent", "session_id": group},
             {"event": "message", "agent_group": group, "role": role, "content": message, "timestamp": started, "kind": "agent", "session_id": group},
         ]
+        # A mobile profile has a deliberately small approved execution path.
+        # Make each real boundary visible on the live Run screen, rather than
+        # making it appear as if a result was produced without execution.
+        # Never put a raw ADB serial, screen contents, app data, or a secret in
+        # these operator-visible events.
+        if is_mobile:
+            mobile = config["mobile"]
+            initial_events.extend([
+                {"event": "mobile_asset_bound", "agent_group": group, "role": role,
+                 "content": "승인된 모바일 기기·앱 자산 연결을 확인했습니다.",
+                 "intent": "approved_mobile_asset_binding", "timestamp": started, "kind": "agent", "session_id": group},
+                {"event": "mobile_profile_started", "agent_group": group, "role": role,
+                 "content": "허용된 앱 프로파일 점검을 시작했습니다. 정적 신호와 실행 상태만 관찰합니다.",
+                 "intent": "read_only_mobile_profile", "timestamp": started, "kind": "agent", "session_id": group},
+            ])
         (root / "agent" / "events.jsonl").parent.mkdir(parents=True, exist_ok=True)
         (root / "agent" / "events.jsonl").write_text("".join(json.dumps(event, ensure_ascii=False) + "\n" for event in initial_events), encoding="utf-8")
         try:
@@ -1425,6 +1458,25 @@ class LocalOrchestrator:
                     "action": action_value,
                     "intent": action.get("intent") or action.get("summary") or "HTTP assessment",
                 })
+        mobile_assessment = (result or {}).get("mobile_assessment")
+        if isinstance(mobile_assessment, dict):
+            mobile_group = "mobile-assessment"
+            if not any(event.get("event") == "session_started" and event.get("agent_group") == mobile_group for event in events):
+                emit({"event": "session_started", "agent_group": mobile_group, "role": "worker"})
+            runtime = mobile_assessment.get("runtime_observation")
+            if isinstance(runtime, dict):
+                if runtime.get("launch_requested") is True:
+                    emit({"event": "mobile_app_launch", "agent_group": mobile_group, "role": "worker",
+                          "content": "승인된 앱 실행을 요청했습니다.", "intent": "approved_app_launch"})
+                if runtime.get("foreground_observed") is True:
+                    emit({"event": "mobile_runtime_observed", "agent_group": mobile_group, "role": "worker",
+                          "content": "앱이 전면에서 실행된 상태를 확인했습니다. 화면·앱 데이터는 수집하지 않습니다.",
+                          "intent": "runtime_state_observation"})
+            signals = mobile_assessment.get("static_signals")
+            if isinstance(signals, list) and signals:
+                emit({"event": "mobile_guard_candidate", "agent_group": mobile_group, "role": "worker",
+                      "content": "보호 경로 후보를 탐지했습니다. 독립 Gateway 안전 검증이 필요한 상태입니다.",
+                      "intent": "guarded_path_candidate"})
         findings = (result or {}).get("findings", [])
         if not isinstance(findings, list):
             findings = []
@@ -1451,8 +1503,6 @@ class LocalOrchestrator:
             emit({"event": "message", "agent_group": "auto", "role": "planner",
                   "content": "Run finished without meeting its goal; review the remaining goals in the agent report.",
                   "reason": "goal_unmet"})
-        emit({"event": "session_finished", "agent_group": "auto", "role": "planner",
-              "status": status, "reason": termination.get("reason")})
         events_path.write_text("".join(json.dumps(event, ensure_ascii=False) + "\n" for event in events), encoding="utf-8")
         # The Console action view reads the runner's native root event streams.
         # Keep the ARTEX-style agent stream above, but also materialize the
@@ -1539,9 +1589,47 @@ class LocalOrchestrator:
                 except Exception:  # noqa: BLE001 - the closure records its own failures; a Run is never failed by it
                     pass
         else:
-            gateway_evidence = seal_gateway_export(root, run_id, actions)
+            safe_proof = request_configured_safe_proof(root, run_id, agent_config, result or {})
+            if safe_proof is not None and isinstance((result or {}).get("mobile_assessment"), dict):
+                result["mobile_assessment"]["safe_proof"] = safe_proof
+            # A mobile Safe Proof is a separate Gateway-owned operation.  If
+            # it has already sealed an export for this Run, keep it intact;
+            # replacing it with local transport data would erase the only
+            # independent evidence capable of confirming the candidate.
+            existing_mobile_proof = (
+                existing_independent_gateway_evidence(root, run_id)
+                if isinstance(agent_config.get("mobile"), dict) else None
+            )
+            gateway_evidence = existing_mobile_proof or seal_gateway_export(root, run_id, actions)
         final = {**(result or {}), "run_id": run_id, "status": status, "termination": termination,
                  "finished_at": finished, "evidence": gateway_evidence, "error": error}
+        # Mobile candidates can only be upgraded after the Gateway session is
+        # sealed.  This reads a hash-checked Gateway event; it never derives a
+        # confirmation from the mobile adapter's own observations.
+        apply_gateway_verdict(final, root, run_id)
+        final_mobile = final.get("mobile_assessment")
+        if isinstance(final_mobile, dict):
+            safe_proof = final_mobile.get("safe_proof")
+            if isinstance(safe_proof, dict):
+                emit({"event": "mobile_safe_proof_requested", "agent_group": "mobile-assessment", "role": "worker",
+                      "content": "승인된 Gateway Safe Proof를 요청했습니다.", "intent": "gateway_safe_proof"})
+                if safe_proof.get("status") == "sealed":
+                    emit({"event": "mobile_safe_proof_sealed", "agent_group": "gateway", "role": "gateway",
+                          "content": "독립 Gateway 증적을 봉인했습니다. 민감 값은 저장하지 않습니다.",
+                          "intent": "independent_evidence_sealed"})
+                else:
+                    emit({"event": "mobile_safe_proof_result", "agent_group": "gateway", "role": "gateway",
+                          "content": "Gateway Safe Proof 결과를 수신했지만 독립 증적 기준을 충족하지 못했습니다.",
+                          "intent": "independent_evidence_review"})
+            verification = final_mobile.get("verification")
+            if isinstance(verification, dict):
+                verified = verification.get("status") == "verified"
+                emit({"event": "mobile_verification_verdict", "agent_group": "verification", "role": "verifier",
+                      "content": "독립 증적을 바탕으로 취약점 검증을 완료했습니다." if verified else "독립 증적 기준을 충족하지 않아 취약점 확정을 보류했습니다.",
+                      "intent": "mobile_verification_verdict", "status": verification.get("status")})
+        emit({"event": "session_finished", "agent_group": "auto", "role": "planner",
+              "status": status, "reason": termination.get("reason")})
+        events_path.write_text("".join(json.dumps(event, ensure_ascii=False) + "\n" for event in events), encoding="utf-8")
         final.setdefault("roe", self._roe_result(root))
         # Findings the agent reported become a reviewable assessment; a Run that already carries one keeps it.
         if not isinstance(final.get("assessment"), dict):

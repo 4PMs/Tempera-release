@@ -12,9 +12,14 @@ from .contracts import (
     MobileAssessmentResult,
     MobileDeviceBaseline,
     MobileDeviceRef,
+    MobileStaticSignal,
+    MobileRuntimeObservation,
 )
 from .executor import MobileAssessmentExecutor
 from .instructions import ALL_MOBILE_CHECKS, MobileInstructionPlan, plan_mobile_instruction, validate_proposed_checks
+from .verification import MobileVerificationEngine, MobileVerificationEvidence, MobileVerificationVerdict
+from .gateway import read_mobile_safe_proof
+from .safe_proof import MobileSafeProof
 
 __all__ = [
     "MobileApplicationProfile",
@@ -24,8 +29,15 @@ __all__ = [
     "MobileAssessmentResult",
     "MobileDeviceBaseline",
     "MobileDeviceRef",
+    "MobileStaticSignal",
+    "MobileRuntimeObservation",
     "MobileInstructionPlan",
     "ALL_MOBILE_CHECKS",
     "plan_mobile_instruction",
     "validate_proposed_checks",
+    "MobileVerificationEngine",
+    "MobileVerificationEvidence",
+    "MobileVerificationVerdict",
+    "read_mobile_safe_proof",
+    "MobileSafeProof",
 ]

@@ -28,6 +28,15 @@ class MobileRunSpec(BaseModel):
     package_name: str = Field(
         pattern=r"^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$"
     )
+    # A recheck may name only a candidate emitted by the read-only Android
+    # adapter.  It is not a free-form command and never changes the app.
+    verification_candidate_id: Literal[
+        "mobile-allow-backup-review",
+        "mobile-debuggable-review",
+        "mobile-exported-component-review",
+        "mobile-target-sdk-review",
+        "mobile-client-side-secret-guard-review",
+    ] | None = None
 
 
 class RunConfig(BaseModel):

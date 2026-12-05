@@ -18,10 +18,54 @@ from .adb import AdbTransport
 from .apk import ApkInspector
 from .contracts import MobileAssessmentPolicy, MobileAssessmentResult
 from .instructions import MobileInstructionPlan, plan_mobile_instruction, validate_proposed_checks
+from .verification import MobileVerificationEngine
 
 
 class MobileRunConfigurationError(ValueError):
     """The local mobile Run contract or enrollment registry is unusable."""
+
+
+_RECHECKS: dict[str, tuple[str, str]] = {
+    "mobile-allow-backup-review": ("backup_config", "android:allowBackup remains enabled in the inspected packaged manifest."),
+    "mobile-debuggable-review": ("debuggable", "android:debuggable remains enabled in the inspected packaged manifest."),
+    "mobile-exported-component-review": ("exported_components", "At least one explicitly exported component remains in the inspected packaged manifest."),
+    "mobile-target-sdk-review": ("target_sdk", "The inspected package still targets an Android API level below 31."),
+}
+_SAFE_PROOF_CANDIDATE = "mobile-client-side-secret-guard-review"
+
+# These are deliberately hypotheses, not exploit claims.  The mobile MVP may
+# read the enrolled app's manifest but must not extract app data, start a
+# backup, invoke components, or alter the emulator just to elevate a finding.
+_RISK_HYPOTHESES: dict[str, dict[str, str]] = {
+    "mobile-allow-backup-review": {
+        "title": "백업 대상 데이터 노출 가능성",
+        "hypothesis": "앱이 민감 데이터를 저장하고 Android 백업 경로가 해당 데이터를 포함한다면, 백업 권한을 가진 환경에서 데이터가 노출될 가능성이 있습니다.",
+        "potential_impact": "민감 데이터의 의도하지 않은 백업·복구 경로 노출 가능성",
+        "safe_proof": "매니페스트의 allowBackup 설정만 재확인했습니다. 앱 데이터 읽기·백업 생성·복구는 수행하지 않았습니다.",
+        "required_evidence": "고객 승인 범위 안에서의 데이터 분류, Android 백업 제외 규칙, 독립 Gateway 또는 검증 에이전트 증적",
+    },
+    "mobile-debuggable-review": {
+        "title": "운영 환경 디버그 노출 가능성",
+        "hypothesis": "운영 배포본에 디버그 가능 설정이 남아 있고 디버그 인터페이스가 외부에 노출된다면, 진단 정보나 내부 동작이 노출될 가능성이 있습니다.",
+        "potential_impact": "디버그 인터페이스·진단 정보의 의도하지 않은 노출 가능성",
+        "safe_proof": "매니페스트의 debuggable 설정만 재확인했습니다. 디버거 연결이나 앱 내부 데이터 접근은 수행하지 않았습니다.",
+        "required_evidence": "운영 빌드 여부, 디버그 인터페이스 도달 가능성, 승인된 독립 검증 증적",
+    },
+    "mobile-exported-component-review": {
+        "title": "외부 앱 호출 경계 노출 가능성",
+        "hypothesis": "명시적으로 export된 컴포넌트가 접근 제어 없이 외부 Intent를 받는다면, 권한 우회나 의도하지 않은 기능 호출로 이어질 가능성이 있습니다.",
+        "potential_impact": "권한 검증 누락 시 외부 앱의 기능 호출 또는 데이터 경계 우회 가능성",
+        "safe_proof": "exported 컴포넌트 목록만 재확인했습니다. Intent 호출·컴포넌트 실행은 수행하지 않았습니다.",
+        "required_evidence": "컴포넌트별 permission·Intent filter·접근 제어 구현의 독립 검증 증적",
+    },
+    "mobile-target-sdk-review": {
+        "title": "레거시 플랫폼 보호 호환성 위험",
+        "hypothesis": "낮은 target SDK가 최신 Android 보호 동작을 충분히 적용하지 못하는 경로와 결합된다면, 플랫폼 보호의 공백이 생길 가능성이 있습니다.",
+        "potential_impact": "최신 플랫폼 보호 정책 미적용에 따른 호환성·보호 공백 가능성",
+        "safe_proof": "target SDK 값만 재확인했습니다. 보호 우회나 권한 요청 시도는 수행하지 않았습니다.",
+        "required_evidence": "대상 Android 버전, 실제 권한·저장소·컴포넌트 동작 및 독립 검증 증적",
+    },
+}
 
 
 def run_profile(config_path: str | Path) -> dict[str, Any]:
@@ -32,14 +76,26 @@ def run_profile(config_path: str | Path) -> dict[str, Any]:
         raise MobileRunConfigurationError("mobile Run configuration is missing")
     device_ref = mobile.get("device_ref")
     package_name = mobile.get("package_name")
+    candidate_id = mobile.get("verification_candidate_id")
     if not isinstance(device_ref, str) or not device_ref.startswith("android-"):
         raise MobileRunConfigurationError("mobile device reference is invalid")
     if not isinstance(package_name, str) or not package_name:
         raise MobileRunConfigurationError("mobile package name is invalid")
+    if candidate_id is not None and candidate_id not in {*_RECHECKS, _SAFE_PROOF_CANDIDATE}:
+        raise MobileRunConfigurationError("mobile verification candidate is not supported")
 
     try:
+        # A candidate recheck is not natural-language planning: its check is
+        # already fixed by the candidate ID accepted above. This avoids both a
+        # needless model/keyword decision and any chance of widening scope.
         plan = (
-            validate_proposed_checks(mobile["check_ids"])
+            validate_proposed_checks(
+                ("static_code", "runtime_state")
+                if candidate_id == _SAFE_PROOF_CANDIDATE
+                else [_RECHECKS[candidate_id][0]]
+            )
+            if candidate_id is not None
+            else validate_proposed_checks(mobile["check_ids"])
             if "check_ids" in mobile
             else plan_mobile_instruction(_instruction(config))
         )
@@ -63,12 +119,24 @@ def run_profile(config_path: str | Path) -> dict[str, Any]:
         MobileAssessmentPolicy(
             device_serial=enrollment["adb_serial"],
             approved_packages=(package_name,),
+            allow_runtime_observation=enrollment.get("allow_runtime_observation", False),
         ),
         adb,
         inspector=ApkInspector(os.environ.get("TEMPERA_AAPT_EXECUTABLE", "aapt")),
     )
     assessment = adapter.inspect_approved_application(package_name)
-    return _result(device_ref, package_name, assessment, plan)
+    if assessment.status == "completed" and "runtime_state" in plan.checks:
+        assessment = MobileAssessmentResult(
+            status=assessment.status, baseline=assessment.baseline, application=assessment.application,
+            findings=assessment.findings, static_signals=assessment.static_signals,
+            runtime_observation=adapter.observe_approved_application_runtime(package_name),
+            evidence_kinds=(*assessment.evidence_kinds, "mobile_runtime_observation"), error=assessment.error,
+        )
+    return _result(
+        device_ref, package_name, assessment, plan,
+        environment_id=config.get("environment_id"),
+        verification_candidate_id=candidate_id,
+    )
 
 
 def _instruction(config: dict[str, Any]) -> str | None:
@@ -100,7 +168,8 @@ def _resolve_enrollment(device_ref: str, package_name: str) -> dict[str, str]:
     serial = matches[0].get("adb_serial")
     if not isinstance(serial, str) or not serial.strip():
         raise MobileRunConfigurationError("local mobile enrollment is incomplete")
-    return {"adb_serial": serial}
+    runtime = matches[0].get("allow_runtime_observation") is True
+    return {"adb_serial": serial, "allow_runtime_observation": runtime}
 
 
 def _read_json(path: Path, label: str) -> dict[str, Any]:
@@ -118,6 +187,9 @@ def _result(
     package_name: str,
     assessment: MobileAssessmentResult,
     plan: MobileInstructionPlan,
+    *,
+    environment_id: object = None,
+    verification_candidate_id: object = None,
 ) -> dict[str, Any]:
     """Adapt a read-only profile into the existing Console Run result shape."""
     action = {
@@ -138,7 +210,11 @@ def _result(
         # Profile flags are review candidates; never turn them into verified vulnerabilities here.
         "facts": [f"Mobile application profile completed for approved package {package_name}"] if complete else [],
         "findings": [],
-        "mobile_assessment": _assessment_view(assessment, plan),
+        "mobile_assessment": _assessment_view(
+            assessment, plan,
+            environment_id=environment_id,
+            verification_candidate_id=verification_candidate_id,
+        ),
         "error": assessment.error,
     }
 
@@ -162,7 +238,13 @@ def _clarification_result(
     }
 
 
-def _assessment_view(assessment: MobileAssessmentResult, plan: MobileInstructionPlan) -> dict[str, Any]:
+def _assessment_view(
+    assessment: MobileAssessmentResult,
+    plan: MobileInstructionPlan,
+    *,
+    environment_id: object = None,
+    verification_candidate_id: object = None,
+) -> dict[str, Any]:
     """Expose only observations relevant to the approved check subset."""
     raw = assessment.to_dict()
     application = raw.get("application") or {}
@@ -182,16 +264,94 @@ def _assessment_view(assessment: MobileAssessmentResult, plan: MobileInstruction
         "debuggable": "mobile-debuggable-",
         "exported_components": "mobile-exported-component-",
         "target_sdk": "mobile-target-sdk-",
+        "static_code": "mobile-client-side-secret-guard-",
     }
-    return {
+    result = {
         "status": assessment.status,
+        "environment_id": environment_id if isinstance(environment_id, str) else None,
         "evidence_kinds": raw["evidence_kinds"],
         "requested_checks": list(plan.checks),
         "plan": plan.to_dict(),
+        # This is the already-approved read-only manifest profile.  Keeping it
+        # with the Run binds a later Gateway Safe Proof to the exact APK hash;
+        # it contains only the opaque device reference and no app data.
+        "application": application,
         "observations": observations,
+        "static_signals": raw.get("static_signals", []) if "static_code" in plan.checks else [],
+        "runtime_observation": raw.get("runtime_observation") if "runtime_state" in plan.checks else None,
         "review_candidates": [
-            finding for finding in raw["findings"]
+            {**finding, "recheck_available": finding["id"] in _RECHECKS}
+            for finding in raw["findings"]
             if any(finding["id"].startswith(prefix) for check, prefix in finding_prefixes.items() if check in plan.checks)
+        ],
+    }
+    static_candidate = next((
+        finding["id"] for finding in raw["findings"]
+        if finding["id"] == "mobile-client-side-secret-guard-review"
+        and "static_code" in plan.checks
+    ), None)
+    if static_candidate is not None:
+        # A mobile profile Run has no Gateway proof by itself.  Passing None
+        # here is intentional: the verifier documents precisely what must be
+        # supplied by the separate approved Safe Proof path before confirmation.
+        result["verification"] = MobileVerificationEngine().evaluate(
+            static_candidate, assessment.application, assessment.static_signals,
+        ).to_dict()
+    if verification_candidate_id in _RECHECKS:
+        result["verification"] = _recheck_view(
+            str(verification_candidate_id), application, assessment.status,
+        )
+    elif verification_candidate_id == _SAFE_PROOF_CANDIDATE:
+        result["safe_proof_request"] = {
+            "candidate_id": _SAFE_PROOF_CANDIDATE,
+            "status": "awaiting_gateway",
+            "reason": "A separately approved Gateway Safe Proof is required before confirmation.",
+        }
+    return result
+
+
+def _recheck_view(candidate_id: str, application: dict[str, Any], assessment_status: str) -> dict[str, Any]:
+    """Return a configuration recheck, never a vulnerability verdict.
+
+    This second manifest read is deliberately a Safe Proof *precondition*: it
+    corroborates that a setting is still present, but has no independent
+    evidence of reachability, exploitability, impact, or customer intent.
+    """
+    check, confirmed_reason = _RECHECKS[candidate_id]
+    observed = {
+        "backup_config": application.get("allow_backup") is True,
+        "debuggable": application.get("debuggable") is True,
+        "exported_components": bool(application.get("exported_components")),
+        "target_sdk": isinstance(application.get("target_sdk"), int) and application["target_sdk"] < 31,
+    }[check]
+    if assessment_status != "completed":
+        return {
+            "candidate_id": candidate_id,
+            "status": "inconclusive",
+            "vulnerability_verdict": "inconclusive",
+            "reason": "The read-only recheck did not complete.",
+            "limitations": ["No vulnerability is confirmed when the configuration cannot be re-read."],
+        }
+    if not observed:
+        return {
+            "candidate_id": candidate_id,
+            "status": "configuration_refuted",
+            "vulnerability_verdict": "not_verified",
+            "reason": "The candidate configuration was not present in the rechecked packaged manifest.",
+            "limitations": ["This only refutes the original configuration observation."],
+        }
+    return {
+        "candidate_id": candidate_id,
+        "status": "configuration_confirmed",
+        "vulnerability_verdict": "inconclusive",
+        "reason": confirmed_reason,
+        "risk_hypothesis": {
+            "status": "review_required",
+            **_RISK_HYPOTHESES[candidate_id],
+        },
+        "limitations": [
+            "A packaged-manifest setting alone does not prove exploitability or impact.",
+            "Independent evidence and an approved Safe Proof are required before a vulnerability can be confirmed.",
         ],
     }
 
