@@ -17,12 +17,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import time
 from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlencode, urlunsplit
 from uuid import uuid4
 
 from requests.exceptions import HTTPError
 
 from tempera.intents.completion import EVIDENCE_KINDS
-from tempera.intents.scheduling import action_signature
 from tempera.agent.action_boundary import ActionScope, HttpAction
 from tempera.agent.constraints import (
     PlannerPolicyDecision,
@@ -53,6 +53,7 @@ from tempera.verification.signatures import SIGNATURES
 _DIGEST = re.compile(r"sha256=([0-9a-f]{64})")
 # The response metadata object of an observation (headers under the ROE-RS header policy, body_state).
 _META_DIGEST = re.compile(r"response metadata digest=([0-9a-f]{64})")
+# Batch independent requests to amortize the Planner's fixed prompt cost.
 _MAX_ACTION_TOOL_CALLS = 4
 _MAX_FINDING_TOOL_CALLS = 8
 _MAX_PLANNER_POLICY_INSPECTIONS = 3
@@ -71,9 +72,9 @@ _SYSTEM = (
     "priority. Before every proposal, check them and do not propose a conflicting "
     "action. A newly discovered target does not extend authorization. Propose up to "
     "four independent in-scope "
-    "HTTP directions that advance an open goal. In read_only mode use GET or HEAD; "
-    "in active_test mode, use only bounded non-destructive POST, PUT, or PATCH probes "
-    "when the scope explicitly enables destructive_actions. Link each intent to its "
+    "HTTP directions that advance an open goal. The scoped_http_get tool is strictly "
+    "read-only and uses GET or HEAD. A write method is available only through the "
+    "explicitly exposed scoped_http_write tool in a capability-only run. Link each intent to its "
     "objective_id and list the coverage_gaps it covers in covers; prefer gaps that remain "
     "uncovered. When verification_feedback names missing evidence, plan a different action "
     "that could supply it. Do not repeat an active or "
@@ -103,8 +104,8 @@ _SYSTEM = (
     "policy_restricted:out_of_operator_scope was refused because its URL is outside the operator-approved scope: it will "
     "never run, so do not propose it or other URLs of the same excluded area again, and do not claim a goal on the "
     "strength of it. status_reason capability_unsupported means this product does not offer what was asked (a write "
-    "method, another tool); it will never run either. In read_only mode your tools use GET or HEAD only; in active_test mode "
-    "they may use bounded POST, PUT, or PATCH probes on the one approved origin; "
+    "method, another tool); it will never run either. The scoped_http_get tool always uses GET or HEAD; "
+    "write methods require the explicitly exposed scoped_http_write tool and its capability-only gate. "
     "a goal part that needs more is left unestablished, not rewritten. If no function call "
     "is justified, make no function call. Plain text is never treated as an "
     "operation or proof. A retry may add policy_feedback to the "
@@ -140,13 +141,13 @@ def http_request_intent(url: str, purpose: str, method: str = "GET", *,
                         query: dict[str, str] | None = None,
                         headers: dict[str, str] | None = None,
                         body_kind: str = "none", body=None) -> str:
-    """Encode an HTTP intent with optional bounded active-test request data."""
+    """Encode a read-only HTTP intent with optional query and header data."""
     if method.upper() == "GET" and not query and not headers and body_kind == "none" and body is None:
         return http_read_intent(url, purpose)
     normalized = method.upper()
-    if normalized not in {"GET", "HEAD", "POST", "PUT", "PATCH"}:
+    if normalized not in {"GET", "HEAD"}:
         raise ValueError("invalid HTTP request method")
-    if body_kind not in {"none", "json", "form"} or (body_kind == "none" and body is not None):
+    if body_kind != "none" or body is not None:
         raise ValueError("invalid HTTP body")
     return json.dumps({
         "kind": "http_get", "url": url, "purpose": purpose, "method": normalized,
@@ -173,7 +174,7 @@ def parse_http_request_intent(text: str) -> tuple[str, str, str, dict, dict, str
             or not value["purpose"].strip()):
         raise ValueError("invalid HTTP intent")
     method = value.get("method", "GET")
-    if method not in {"GET", "HEAD", "POST", "PUT", "PATCH"}:
+    if method not in {"GET", "HEAD"}:
         raise ValueError("invalid HTTP intent")
     query = value.get("query", {})
     headers = value.get("headers", {})
@@ -181,7 +182,7 @@ def parse_http_request_intent(text: str) -> tuple[str, str, str, dict, dict, str
     body = value.get("body")
     if not isinstance(query, dict) or not isinstance(headers, dict):
         raise ValueError("invalid HTTP intent")
-    if body_kind not in {"none", "json", "form"} or (body_kind == "none" and body is not None):
+    if body_kind != "none" or body is not None:
         raise ValueError("invalid HTTP intent")
     return method, value["url"], value["purpose"], query, headers, body_kind, body
 
@@ -251,14 +252,14 @@ _REQUIRED_EVIDENCE = {"type": "array", "items": {"type": "string", "enum": list(
 
 _TOOLS = [
     {"type": "function", "function": {"name": "scoped_http_get",
-        "description": "허용된 범위에서 GET 또는 HEAD로 진단합니다.",
+        "description": "허용된 범위에서 GET 또는 HEAD로만 진단합니다. 요청 본문과 쓰기 메서드는 지원하지 않습니다.",
         "parameters": {"type": "object", "properties": {
             "url": {"type": "string"}, "purpose": {"type": "string"},
-            "method": {"type": "string", "enum": ["GET", "HEAD", "POST", "PUT", "PATCH"]},
+            "method": {"type": "string", "enum": ["GET", "HEAD"]},
             "query": {"type": "object", "additionalProperties": {"type": "string"}},
             "headers": {"type": "object", "additionalProperties": {"type": "string"}},
-            "body_kind": {"type": "string", "enum": ["none", "json", "form"]},
-            "body": {"type": ["object", "array", "null"]},
+            "body_kind": {"type": "string", "enum": ["none"]},
+            "body": {"type": "null"},
             "intent_id": {"type": "string"},
             "depends_on": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
             "asset_scope": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
@@ -404,6 +405,46 @@ def _require_tool_fields(call: PlannerToolCall, args: dict, message: str,
 
 _logger = logging.getLogger(__name__)
 
+_PLANNER_CONTEXT_FACT_LIMIT = 24
+_PLANNER_CONTEXT_INTENT_LIMIT = 36
+_PLANNER_CONTEXT_EXCERPT_LIMIT = 512
+_PLANNER_CONTEXT_TEXT_LIMIT = 1200
+
+
+def _planner_text(value: object, limit: int = _PLANNER_CONTEXT_TEXT_LIMIT) -> str:
+    """Keep repeated planner turns bounded without dropping the evidence identity."""
+    text = str(value or "")
+    return text if len(text) <= limit else text[:limit - 1] + "…"
+
+
+def _request_identity(text: str) -> str:
+    """Exact request identity, excluding prose; keep security-test variants distinct."""
+    try:
+        payload = json.loads(text)
+        if payload.get("kind") not in {"http_get", "http_write"}:
+            return text
+        parts = urlsplit(payload["url"])
+        payload = {key: payload[key] for key in
+                   ("kind", "method", "query", "headers", "body_kind", "body") if key in payload}
+        payload["method"] = payload.get("method", "GET").upper()
+        payload["url"] = urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path or "/",
+                                     urlencode(sorted(parse_qsl(parts.query, keep_blank_values=True))), ""))
+        return json.dumps(payload, sort_keys=True, ensure_ascii=False)
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return text
+
+
+def _compact_feedback(value, depth=0):
+    if isinstance(value, str):
+        return _planner_text(value, 600)
+    if depth >= 4:
+        return {"omitted": True}
+    if isinstance(value, list):
+        return [_compact_feedback(item, depth + 1) for item in value[-8:]]
+    if isinstance(value, dict):
+        return {key: _compact_feedback(item, depth + 1) for key, item in list(value.items())[:16]}
+    return value
+
 
 class AssessmentPlanner:
     def __init__(self, target: str, scope: ActionScope, evidence: EvidenceStore,
@@ -473,9 +514,18 @@ class AssessmentPlanner:
                     "the declared target scope and must not use another host or destination."
                 )
             kwargs = {"system_prompt": system_prompt + constraint_block(state.get("constraints", ())),
-                      "user_prompt": json.dumps(context, ensure_ascii=False)}
-            if not self.unbounded_tokens:
-                kwargs["max_tokens"] = 10000
+                      "user_prompt": json.dumps(context, ensure_ascii=False, separators=(",", ":"))}
+            # Step count and per-call output are independent budgets. Exhaustive
+            # runs may explicitly remove the per-call completion cap.
+            kwargs["max_tokens"] = None if self.unbounded_tokens else 10000
+            if self.artifact_directory is not None:
+                try:
+                    with (self.artifact_directory / "planner-context.jsonl").open("a", encoding="utf-8") as stream:
+                        stream.write(json.dumps({"prompt_chars": len(kwargs["user_prompt"]),
+                                                 "max_output_tokens": kwargs["max_tokens"],
+                                                 **context["context_limits"]}) + "\n")
+                except OSError:
+                    _logger.warning("Could not persist planner context metrics")
             if "tools" in inspect.signature(self.model.generate).parameters:
                 kwargs["tools"] = planner_tools(capability_only=self.capability_only)
             # The deadline's final judgement is one model call: no feedback retries after the time is up.
@@ -719,7 +769,7 @@ class AssessmentPlanner:
         proof_calls = tuple(call for call in tool_calls if call.name == "prove_goal")
         tool_calls = tuple(call for call in tool_calls if call.name != "prove_goal")
         # Execution fan-out and finding promotion have different limits. A model
-        # may legitimately return four reads plus findings in the same turn.
+        # may return a small read batch plus findings in the same turn.
         # Excess calls are deferred instead of failing the whole assessment.
         finding_calls = tuple(
             call for call in tool_calls if call.name == "report_finding"
@@ -890,7 +940,8 @@ class AssessmentPlanner:
             raise _PlanValidationError("final plan cannot create intents")
 
         seen = {
-            intent["text"] for intent in state.get("intents", ())
+            _request_identity(intent.get("text", ""))
+            for intent in state.get("intents", ())
             if intent.get("state") != "stopped"
         }
         intents = []
@@ -933,9 +984,9 @@ class AssessmentPlanner:
                 body = args.get("body")
                 if not isinstance(query, dict) or not isinstance(headers, dict):
                     raise _ToolArgumentsError(message, call, {"query": "must be an object", "headers": "must be an object"})
-                if body_kind not in {"none", "json", "form"} or (body_kind == "none" and body is not None):
+                if body_kind != "none" or body is not None:
                     raise _ToolArgumentsError(message, call, {"body_kind": "invalid body/body_kind combination"})
-                if isinstance(method, str) and method.strip().upper() in _UNSUPPORTED_HTTP_METHODS and not self.scope.destructive_actions:
+                if isinstance(method, str) and method.strip().upper() in _UNSUPPORTED_HTTP_METHODS:
                     # A recognised HTTP method other than GET/HEAD is something this product does not offer: refused,
                     # recorded as a product limit (not a policy decision), and the rest of the plan goes on. Anything that
                     # is not an HTTP method at all is a malformed proposal and is handled as one, below.
@@ -945,7 +996,7 @@ class AssessmentPlanner:
                         {"kind": "unsupported_http_request", "method": method.strip().upper()[:12], "url": url,
                          "purpose": purpose}, ensure_ascii=False, sort_keys=True), "url": url}]
                     continue
-                if not isinstance(method, str) or method not in {"GET", "HEAD", "POST", "PUT", "PATCH"}:
+                if not isinstance(method, str) or method not in {"GET", "HEAD"}:
                     raise _ToolArgumentsError(
                         "HTTP 진단 도구는 GET 또는 HEAD만 허용합니다", call,
                         {"method": "must be GET or HEAD"},
@@ -1035,9 +1086,10 @@ class AssessmentPlanner:
                 raise _ToolArgumentsError(
                     "등록되지 않은 Planner 도구입니다", call, {"tool_name": "unregistered tool"},
                 )
-            if summary in seen:
+            signature = _request_identity(summary)
+            if signature in seen:
                 continue
-            seen.add(summary)
+            seen.add(signature)
             def text_list(name):
                 value = args.get(name, ())
                 if not isinstance(value, list) or any(not isinstance(item, str) or not item.strip() for item in value):
@@ -1080,7 +1132,7 @@ class AssessmentPlanner:
                         if asset.startswith(("http://", "https://")):
                             self._check_url(asset)
                 except _PlanValidationError as exc:
-                    seen.discard(summary)
+                    seen.discard(signature)
                     self._refuse_call(call, args, f"asset_scope: {exc}", dropped_ids)
                     continue
             request = IntentRequest(
@@ -1129,11 +1181,11 @@ class AssessmentPlanner:
         """The same read proposed again while it is still open or running (for instance waiting for a person's approval) is not
         new work: it would queue another copy of the same action and another approval card. Dropped; a read that already finished
         is left to the scheduler's own duplicate penalty."""
-        queued = {action_signature(item.get("text")) for item in state.get("intents", ())
+        queued = {_request_identity(item.get("text", "")) for item in state.get("intents", ())
                   if item.get("state") in ("open", "running")} - {None}
         kept, batch = [], set()
         for request in intents:
-            signature = action_signature(request.summary)
+            signature = _request_identity(request.summary)
             if signature is not None and (signature in queued or signature in batch):
                 continue
             if signature is not None:
@@ -1149,13 +1201,13 @@ class AssessmentPlanner:
         existing = {item["intent_id"] for item in state.get("intents", ()) if item.get("intent_id")}
         if not existing:
             return list(intents)
-        known = {action_signature(item.get("text")) for item in state.get("intents", ())
+        known = {_request_identity(item.get("text", "")) for item in state.get("intents", ())
                  if item.get("state") != "stopped"} - {None}
         referenced = {dependency for request in intents for dependency in request.depends_on}
         kept = []
         for request in intents:
             if request.intent_id in existing:
-                signature = action_signature(request.summary)
+                signature = _request_identity(request.summary)
                 if signature is not None and signature in known:
                     continue
                 if request.intent_id not in referenced:
@@ -1206,12 +1258,12 @@ class AssessmentPlanner:
 
     def _context(self, state: dict) -> dict:
         facts = []
-        for fact in state["facts"]:
-            if fact["state"] != "confirmed":
-                continue
+        confirmed = [fact for fact in state["facts"] if fact["state"] == "confirmed"]
+        selected = confirmed[-_PLANNER_CONTEXT_FACT_LIMIT:]
+        for fact in selected:
             item = {
                 "id": fact["id"],
-                "summary": fact["text"],
+                "summary": _planner_text(fact["text"]),
                 "source_intent_ids": [
                     edge["source"] for edge in state.get("edges", ())
                     if edge["relation"] == "yields" and edge["target"] == fact["id"]
@@ -1221,15 +1273,26 @@ class AssessmentPlanner:
             if match:
                 body = self.evidence.read(match[1])
                 # Keep the planner's task-local evidence useful without replaying large low-value bodies every turn.
-                item["filtered_excerpt"] = body[:1024].decode("utf-8", errors="replace")
+                item["filtered_excerpt"] = body[:_PLANNER_CONTEXT_EXCERPT_LIMIT].decode("utf-8", errors="replace")
             meta = _META_DIGEST.search(fact["text"])
             if meta:
                 from tempera.roe_rs.header_policy import model_view
                 try:
                     item["response"] = model_view(json.loads(self.evidence.read(meta[1])))
+                    headers = item["response"].get("headers", {})
+                    item["response"]["headers"] = {name: _planner_text(value, 160)
+                                                       for name, value in list(headers.items())[:12]}
+                    item["response"]["headers_truncated"] = len(headers) > 12 or any(
+                        len(value) > 160 for value in headers.values())
                 except (ValueError, OSError):
                     item["response"] = {"headers_captured": False}
             facts.append(item)
+        # Facts and intents are durable in the task store; the Planner only
+        # needs a bounded working set. Replaying the entire history on every
+        # turn was the main source of token growth in long assessments.
+        facts_total = len(confirmed)
+        if len(facts) > _PLANNER_CONTEXT_FACT_LIMIT:
+            facts = facts[-_PLANNER_CONTEXT_FACT_LIMIT:]
         artifacts = []
         if self.artifact_directory is not None:
             try:
@@ -1244,32 +1307,48 @@ class AssessmentPlanner:
                     if isinstance(item, dict) and isinstance(item.get("name"), str)
                     and isinstance(item.get("sha256"), str) and type(item.get("size")) is int
                 ]
+        intents_total = len(state["intents"])
+        cited = {source for fact in facts for source in fact["source_intent_ids"]}
+        intents = [item for item in state["intents"] if item["id"] in cited
+                   or item["state"] in ("open", "running")]
+        ids = {item["id"] for item in intents}
+        intents += [item for item in state["intents"][-_PLANNER_CONTEXT_INTENT_LIMIT:]
+                    if item["id"] not in ids]
+        goal = state["goal"]
+        if isinstance(goal, str):
+            goal = _planner_text(goal, 2400)
+        elif isinstance(goal, dict):
+            goal = dict(goal)
+            if isinstance(goal.get("description"), str):
+                goal["description"] = _planner_text(goal["description"], 2400)
+            if isinstance(goal.get("goals"), list):
+                goal["goals"] = [_planner_text(item, 240) for item in goal["goals"]]
         return {
-            "goal": state["goal"],
+            "goal": goal,
             "configured_target": self.target,
             "constraints": [{"kind": c["kind"], "text": c["text"]}
                             for c in state.get("constraints", ())],
             "open_goals": [{"id": g["id"], "text": g["text"]}
                            for g in state["goals"] if g["state"] == "open"],
             # The contract fields let a re-plan refer to existing intents (depends_on) and see why one was not completed.
-            "intents": [{"id": i["id"], "state": i["state"], "summary": i["text"],
+            "intents": [{"id": i["id"], "state": i["state"], "summary": _planner_text(i["text"]),
                          **({"intent_id": i["intent_id"]} if i.get("intent_id") else {}),
                          **({"depends_on": i["depends_on"]} if i.get("depends_on") else {}),
                          **({"completion_conditions": i["completion_conditions"]} if i.get("completion_conditions") else {}),
                          **({"objective_id": i["objective_id"]} if i.get("objective_id") else {}),
                          **({"covers": i["covers"]} if i.get("covers") else {}),
                          **({"status_reason": i["status_reason"]} if i.get("status_reason") else {})}
-                        for i in state["intents"]],
+                        for i in intents],
             # Customer objectives: what is covered, what is still a gap, and what evidence backs the coverage.
             "objectives": [{"objective_id": o["objective_id"], "goal_id": o["goal_id"], "text": o["text"],
                             "status": o["status"], "coverage_gaps": o["gaps"],
                             "asset_scope": o["asset_scope"], "evidence_refs": o["evidence_refs"]}
                            for o in state.get("objectives", ())],
             # Why the independent verifier refused a completion, what evidence is missing, and what it could not check.
-            **({"verification_feedback": state["verification_feedback"]} if state.get("verification_feedback") else {}),
+            **({"verification_feedback": _compact_feedback(state["verification_feedback"])} if state.get("verification_feedback") else {}),
             **({"stall": state["stall"]} if state.get("stall") else {}),
             # How the independent verifier judged the last completion claim on each open goal, and what is missing.
-            **({"goal_claim_feedback": state["goal_claim_feedback"]} if state.get("goal_claim_feedback") else {}),
+            **({"goal_claim_feedback": _compact_feedback(state["goal_claim_feedback"])} if state.get("goal_claim_feedback") else {}),
             # Proposals the validator dropped last turn (out of scope, unknown goal/evidence) and why: do not repeat them.
             **({"refused_last_turn": self.previous_refusals} if self.previous_refusals else {}),
             **({"operator_instructions": [{"id": i["id"], "instruction": i["text"]} for i in state["operator_instructions"]],
@@ -1279,6 +1358,10 @@ class AssessmentPlanner:
                                                if i["state"] == "applied"][-5:]}
                if any(i["state"] == "applied" for i in state.get("instruction_log", ())) else {}),
             "facts": facts,
+            "context_limits": {
+                "facts_in_context": len(facts), "facts_total": facts_total,
+                "intents_in_context": len(intents), "intents_total": intents_total,
+            },
             "findings": [{"id": f["id"], "summary": f["text"]}
                          for f in state["findings"] if f["state"] == "confirmed"],
             "artifacts": artifacts,
@@ -1293,7 +1376,7 @@ class AssessmentPlanner:
         if (not isinstance(answer, dict) or set(answer) != {"intents", "proofs"}
                 or not isinstance(answer["intents"], list)
                 or not isinstance(answer["proofs"], list)
-                or len(answer["intents"]) > 4):
+                or len(answer["intents"]) > _MAX_ACTION_TOOL_CALLS):
             raise _PlanValidationError("invalid assessment plan")
         seen = set()
         for existing in state["intents"]:

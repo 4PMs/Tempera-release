@@ -249,7 +249,9 @@ class PlannerContracts(unittest.TestCase):
                                  [get(b, "/fixtures/probe", intent_id="p", depends_on=["m"])]],
                       model=lambda b: Spy([[get(b, "/metrics", intent_id="m", completion_conditions=["status_code:200"])],
                                            [get(b, "/fixtures/probe", intent_id="p", depends_on=["m"])]]))
-        self.assertTrue(any('"intent_id": "m"' in text for text in seen[1:]), "the second planner call never saw intent 'm'")
+        import json
+        self.assertTrue(any(any(item.get("intent_id") == "m" for item in json.loads(text)["intents"])
+                            for text in seen[1:]), "the second planner call never saw intent 'm'")
         rows, deps = contracts(self.root)
         by = {r["intent_id"]: r["nid"] for r in rows}
         self.assertIn((by["m"], by["p"]), deps)

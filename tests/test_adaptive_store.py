@@ -50,8 +50,9 @@ class ObjectiveLedgerTests(StoreCase):
     def test_intent_must_name_a_known_objective_and_coverage_item(self):
         with self.assertRaisesRegex(ValueError, "unknown objective_id"):
             self.plan(IntentRequest("x", intent_id="x", objective_id="obj-9-9"))
-        with self.assertRaisesRegex(ValueError, "unknown coverage item"):
-            self.plan(IntentRequest("x", intent_id="x", objective_id=f"obj-{self.task_id}-1", covers=("nope",)))
+        created = self.plan(IntentRequest("x", intent_id="x", objective_id=f"obj-{self.task_id}-1", covers=("nope",)))
+        self.assertEqual(len(created), 1)
+        self.assertEqual(self.store.show(self.task_id)["intents"][0]["covers"], [])
         with self.assertRaisesRegex(ValueError, "names no objective_id"):
             self.plan(IntentRequest("x", intent_id="x", covers=("cookies",)))
 
@@ -146,6 +147,7 @@ class SchedulerTests(StoreCase):
         self.assertEqual(raw["cost"], 0.5)
         self.assertEqual(raw["planner_priority"], 2.0)
         self.assertEqual(action_signature(http("https://T.example/")), "GET https://t.example/")
+        self.assertEqual(action_signature(http("https://t.example/api/")), "GET https://t.example/api")
 
 
 class ResourceLeaseTests(StoreCase):

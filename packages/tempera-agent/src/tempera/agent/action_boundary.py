@@ -61,6 +61,7 @@ class HttpAction:
     action_id: str | None = None
     action_type: str = 'http_request'
     deadline_at: float | None = None
+    allow_sensitive_values: bool = False
     cancel_check: Callable[[], bool] | None = field(default=None, compare=False, repr=False)
 
     @property
@@ -68,6 +69,7 @@ class HttpAction:
         return HttpActionPayload(
             method=self.method, url=self.url, query=dict(self.query),
             headers=dict(self.headers), body_kind=self.body_kind, body=self.body,
+            allow_sensitive_values=self.allow_sensitive_values,
         )
 
     def validate(self) -> None:
