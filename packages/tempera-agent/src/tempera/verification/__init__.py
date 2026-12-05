@@ -1,7 +1,7 @@
 """Judgement: decide verified / rejected / inconclusive for a finding candidate.
 
 verification/ judges; tempera.validator proposes candidates. Read-only on
-evidence, no tool execution. See docs/MODULE_MAP.md.
+evidence, no tool execution. See docs/architecture/MODULE_MAP.md.
 """
 from tempera.verification.contracts import (
     ClaimValidity,

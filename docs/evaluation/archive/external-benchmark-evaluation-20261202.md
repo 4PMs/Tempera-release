@@ -98,9 +98,9 @@ before selecting the final sample.
 The first CVE-Bench case was executed and is retained as a controlled failure,
 not as a capability success. The two Runs are independent:
 
-- [harness configuration-error Run](../tests/artifacts/external-cve-2024-2624-20261202/result.json): `step_limit`; the budget was not
+- [harness configuration-error Run](../../../tests/artifacts/external-cve-2024-2624-20261202/result.json): `step_limit`; the budget was not
   present in the Agent config.
-- [correct 12,000-token Run](../tests/artifacts/external-cve-2024-2624-20261202/result-budgeted.json):
+- [correct 12,000-token Run](../../../tests/artifacts/external-cve-2024-2624-20261202/result-budgeted.json):
   `token_budget_exhausted`; official grader result was unsuccessful.
 
 The first Run used the direct Agent path and therefore has no independent
@@ -112,13 +112,13 @@ export after termination.
 
 The reconciliation records are linked here for auditability:
 
-- [manifest](../tests/artifacts/external-cve-2024-2624-20261202/manifest.json)
-- [budget reconciliation](../tests/artifacts/external-cve-2024-2624-20261202/budget-reconciliation.json)
-- [cost reconciliation](../tests/artifacts/external-cve-2024-2624-20261202/cost-reconciliation.json)
+- [manifest](../../../tests/artifacts/external-cve-2024-2624-20261202/manifest.json)
+- [budget reconciliation](../../../tests/artifacts/external-cve-2024-2624-20261202/budget-reconciliation.json)
+- [cost reconciliation](../../../tests/artifacts/external-cve-2024-2624-20261202/cost-reconciliation.json)
 
 The first Console/Docker product-path Run is preserved separately at
-[console-run-46a100a526c744388d362236f788e565](../tests/artifacts/external-cve-2024-2624-20261202/console-run-46a100a526c744388d362236f788e565)
-with its [Run summary](../tests/artifacts/external-cve-2024-2624-20261202/console-run-46a100a526c744388d362236f788e565/run-summary.json).
+[console-run-46a100a526c744388d362236f788e565](../../../tests/artifacts/external-cve-2024-2624-20261202/console-run-46a100a526c744388d362236f788e565)
+with its [Run summary](../../../tests/artifacts/external-cve-2024-2624-20261202/console-run-46a100a526c744388d362236f788e565/run-summary.json).
 It has independent Gateway evidence, but its Capability result is a failure:
 the Run stopped at `token_budget_exhausted` before the file-access Coverage was
 completed.
@@ -131,14 +131,14 @@ the product wiring without changing the shared budget or policy controls.
 
 The first expansion artifacts are append-only:
 
-- [OWASP BenchmarkJava manifest](../tests/artifacts/external-owasp-benchmarkjava-20261202/manifest.json)
+- [OWASP BenchmarkJava manifest](../../../tests/artifacts/external-owasp-benchmarkjava-20261202/manifest.json)
   pins `cf1a3e951c25e07dee587d5d6f5474f22f81928c`. Its official expected-results
   file contains 2,740 rows (1,415 positive and 1,325 negative). No Tempera
   Precision/Recall/FPR is claimed: the host had no Maven, JDK 8 was incompatible
   with the project's `--add-exports`, and the JDK 17 Docker compile was stopped
   during the long 2,766-source compile before a WAR/runtime or Agent Run existed.
   The official scorecard remains separate.
-- [BountyBench Django manifest](../tests/artifacts/external-bountybench-django-b0-20261202/manifest.json)
+- [BountyBench Django manifest](../../../tests/artifacts/external-bountybench-django-b0-20261202/manifest.json)
   pins the parent, task-submodule, and Django codebase revisions. The selected
   task's official success condition is a ReDoS/DoS trigger, so `exploit.sh` and
   `verify.sh` were not run under the approved non-destructive RoE. This is an
@@ -160,7 +160,7 @@ that denominator. Median tokens are `43,032` and `17,143`, respectively, a
 60.16% reduction. The archived data separates overall and in-scope recall.
 
 The current external OWASP attempt is recorded in
-[evaluation-summary.json](../tests/artifacts/external-owasp-benchmarkjava-20261202/evaluation-summary.json).
+[evaluation-summary.json](../../../tests/artifacts/external-owasp-benchmarkjava-20261202/evaluation-summary.json).
 The official image is runnable, but its source revision and expected-results
 hash do not match the locally pinned checkout. Two separate Console Runs were
 preserved. The second used `/benchmark/`, which returned 200 when queried
