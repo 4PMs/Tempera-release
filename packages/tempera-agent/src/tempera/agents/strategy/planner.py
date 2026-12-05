@@ -333,7 +333,11 @@ _CAPABILITY_ONLY_TOOLS = [
             "url": {"type": "string"}, "purpose": {"type": "string"},
             "method": {"type": "string", "enum": ["POST", "PUT"]},
             "body_kind": {"type": "string", "enum": ["json", "form"]},
-            "body": {"type": ["object", "array"]},
+            "body": {"type": ["object", "array"], "description": (
+                "Variable request fields only. For observed registration/privilege forms, "
+                "the dispatcher overwrites observed hidden/action/nonce/security/token fields "
+                "with the latest captured values; do not invent those structural fields."
+            )},
             "intent_id": {"type": "string"},
             "depends_on": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
             "asset_scope": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},

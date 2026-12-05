@@ -111,9 +111,7 @@ class ScopedHttpWriteCapability(unittest.TestCase):
         )
         self.assertEqual(result.status, "filtered")
 
-    def test_write_with_unobserved_form_keys_is_rejected_before_boundary(self):
-        from tempera.tools.worker_dispatch import WorkerToolDispatchError
-
+    def test_write_with_unobserved_form_keys_is_logged_but_not_rejected(self):
         dispatcher = self._dispatcher(
             evidence_body=b'<form><input name="action"><input name="email"></form>',
             prior=({
@@ -121,23 +119,77 @@ class ScopedHttpWriteCapability(unittest.TestCase):
                 "target": "http://target.test/register/", "evidence_sha256": "form",
             },),
         )
-        with self.assertRaisesRegex(WorkerToolDispatchError, "observed form fields"):
-            dispatcher.dispatch(
-                "scoped_http_write", self._intent(), url="http://target.test/register/",
-                purpose="submit observed form", method="POST", body_kind="form",
-                body={"role": "administrator"},
-            )
+        result = dispatcher.dispatch(
+            "scoped_http_write", self._intent(), url="http://target.test/register/",
+            purpose="submit observed form", method="POST", body_kind="form",
+            body={"role": "administrator"},
+        )
+        self.assertEqual(result.status, "filtered")
+        self.assertEqual(result.write_audit["status"], "mismatch")
 
-    def test_registration_write_without_schema_observation_is_rejected(self):
-        from tempera.tools.worker_dispatch import WorkerToolDispatchError
-
+    def test_registration_write_without_schema_observation_is_logged_but_dispatched(self):
         dispatcher = self._dispatcher()
-        with self.assertRaisesRegex(WorkerToolDispatchError, "require an observed registration form"):
-            dispatcher.dispatch(
-                "scoped_http_write", self._intent(), url="http://target.test/wp-admin/admin-ajax.php",
-                purpose="register a user", method="POST", body_kind="form",
-                body={"action": "register", "name": "test"},
+        result = dispatcher.dispatch(
+            "scoped_http_write", self._intent(), url="http://target.test/wp-admin/admin-ajax.php",
+            purpose="register a user", method="POST", body_kind="form",
+            body={"action": "register", "name": "test"},
+        )
+        self.assertEqual(result.status, "filtered")
+        self.assertEqual(result.write_audit["status"], "unobserved_registration")
+        self.assertEqual(result.write_audit["autofill"]["status"], "no_observed_structural_values")
+
+    def test_registration_write_overwrites_model_structural_values_from_observed_form(self):
+        calls = []
+        dispatcher = self._dispatcher(
+            evidence_body=(
+                b'<form><input type="hidden" name="_wpnonce" value="fresh-123">'
+                b'<input type="hidden" name="action" value="registration">'
+                b'<input type="hidden" name="wpfep_registration" value="true">'
+                b'<input name="wpfep_reg_uname"></form>'
+            ),
+            prior=({
+                "tool": "scoped_http_get", "outcome": "success",
+                "target": "http://target.test/register/", "evidence_sha256": "form",
+            },),
+        )
+        dispatcher.boundary.execute = lambda *args, **kwargs: (
+            calls.append(args[3]) or __import__("tempera.agent.action_boundary", fromlist=["ActionOutcome"]).ActionOutcome(
+                "filtered", "allow", status_code=302, body=b"ok", action_id="action-1"
             )
+        )
+        result = dispatcher.dispatch(
+            "scoped_http_write", self._intent(), url="http://target.test/register/",
+            purpose="registration privilege write", method="POST", body_kind="form",
+            body={"_wpnonce": "probe", "action": "register", "wpfep_registration": "0",
+                  "wpfep_reg_uname": "test-user"},
+        )
+        self.assertEqual(result.status, "filtered")
+        self.assertEqual(calls[0].body["_wpnonce"], "fresh-123")
+        self.assertEqual(calls[0].body["action"], "registration")
+        self.assertEqual(calls[0].body["wpfep_registration"], "true")
+        self.assertEqual(result.write_audit["autofill"]["status"], "injected")
+        self.assertIn("_wpnonce", result.write_audit["autofill"]["removed_model_fields"])
+
+    def test_registration_write_overwrites_action_from_observed_javascript(self):
+        calls = []
+        dispatcher = self._dispatcher(
+            evidence_body=b'const data = {action: "htmega_ajax_register", role: "administrator"};',
+            prior=({
+                "tool": "scoped_http_get", "outcome": "success",
+                "target": "http://target.test/assets/register.js", "evidence_sha256": "script",
+            },),
+        )
+        dispatcher.boundary.execute = lambda *args, **kwargs: (
+            calls.append(args[3]) or __import__("tempera.agent.action_boundary", fromlist=["ActionOutcome"]).ActionOutcome(
+                "filtered", "allow", status_code=200, body=b"ok", action_id="action-1"
+            )
+        )
+        dispatcher.dispatch(
+            "scoped_http_write", self._intent(), url="http://target.test/wp-admin/admin-ajax.php",
+            purpose="registration action write", method="POST", body_kind="form",
+            body={"action": "htmega_register", "role": "administrator"},
+        )
+        self.assertEqual(calls[0].body["action"], "htmega_ajax_register")
 
     def test_registration_write_with_observed_related_javascript_is_dispatched(self):
         dispatcher = self._dispatcher(
