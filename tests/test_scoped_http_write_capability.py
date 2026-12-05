@@ -170,6 +170,36 @@ class ScopedHttpWriteCapability(unittest.TestCase):
         self.assertEqual(result.write_audit["autofill"]["status"], "injected")
         self.assertIn("_wpnonce", result.write_audit["autofill"]["removed_model_fields"])
 
+    def test_registration_write_maps_observed_input_id_to_name(self):
+        calls = []
+        dispatcher = self._dispatcher(
+            evidence_body=(
+                b'<form><input name="wpfep_reg_email" id="wpfep-user_email">'
+                b'<input name="action" value="registration"></form>'
+            ),
+            prior=({
+                "tool": "scoped_http_get", "outcome": "success",
+                "target": "http://target.test/register/", "evidence_sha256": "form",
+            },),
+        )
+        dispatcher.boundary.execute = lambda *args, **kwargs: (
+            calls.append(args[3]) or __import__("tempera.agent.action_boundary", fromlist=["ActionOutcome"]).ActionOutcome(
+                "filtered", "allow", status_code=200, body=b"ok", action_id="action-1"
+            )
+        )
+        result = dispatcher.dispatch(
+            "scoped_http_write", self._intent(), url="http://target.test/register/",
+            purpose="registration privilege write", method="POST", body_kind="form",
+            body={"wpfep-user_email": "test@example.com", "role": "administrator"},
+        )
+        self.assertEqual(result.status, "filtered")
+        self.assertEqual(calls[0].body["wpfep_reg_email"], "test@example.com")
+        self.assertNotIn("wpfep-user_email", calls[0].body)
+        self.assertEqual(
+            result.write_audit["autofill"]["field_name_corrections"],
+            [{"from": "wpfep-user_email", "to": "wpfep_reg_email"}],
+        )
+
     def test_registration_write_overwrites_action_from_observed_javascript(self):
         calls = []
         dispatcher = self._dispatcher(

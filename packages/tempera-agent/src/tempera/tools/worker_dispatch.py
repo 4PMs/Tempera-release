@@ -46,17 +46,22 @@ class _FormFieldParser(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.fields: set[str] = set()
         self.values: dict[str, tuple[str, str]] = {}
+        self.ids: dict[str, set[str]] = {}
 
-    def handle_starttag(self, _tag: str, attrs):
-        name = dict(attrs).get("name")
+    def handle_starttag(self, tag: str, attrs):
+        attributes = dict(attrs)
+        name = attributes.get("name")
         if isinstance(name, str) and name.strip():
             name = name.strip()
-            attributes = dict(attrs)
             self.fields.add(name)
             value = attributes.get("value")
             field_type = str(attributes.get("type") or "").lower()
             if isinstance(value, str):
                 self.values[name] = (field_type, value)
+            field_id = attributes.get("id")
+            if (tag.lower() in {"input", "select", "textarea", "button"}
+                    and isinstance(field_id, str) and field_id.strip()):
+                self.ids.setdefault(field_id.strip(), set()).add(name)
 
 
 def _path_key(url: str) -> tuple[str, str, str] | None:
@@ -75,6 +80,20 @@ def _form_fields(body: bytes) -> frozenset[str]:
     except (RecursionError, ValueError):
         return frozenset()
     return frozenset(parser.fields)
+
+
+def _form_field_aliases(body: bytes) -> dict[str, str]:
+    try:
+        parser = _FormFieldParser()
+        parser.feed(body.decode("utf-8", errors="replace"))
+        parser.close()
+    except (RecursionError, ValueError):
+        return {}
+    return {
+        field_id: next(iter(names))
+        for field_id, names in parser.ids.items()
+        if len(names) == 1
+    }
 
 
 def _observed_structural_values(body: bytes) -> dict[str, str]:
@@ -192,6 +211,27 @@ class WorkerToolDispatcher:
                 return fields
         return frozenset()
 
+    def _observed_form_field_aliases(self, url: str) -> dict[str, str]:
+        target = _path_key(url)
+        if target is None or self.evidence is None:
+            return {}
+        for observation in reversed(tuple(self.prior_observations())):
+            if (not isinstance(observation, dict)
+                    or observation.get("tool") not in {"scoped_http_get", "http_request"}
+                    or observation.get("outcome") != "success"
+                    or _path_key(str(observation.get("target") or "")) != target):
+                continue
+            digest = observation.get("evidence_sha256")
+            if not isinstance(digest, str):
+                continue
+            try:
+                aliases = _form_field_aliases(self.evidence.read(digest))
+            except (OSError, ValueError):
+                continue
+            if aliases:
+                return aliases
+        return {}
+
     def _observed_registration_javascript(self, url: str) -> bool:
         target = _path_key(url)
         if target is None or self.evidence is None:
@@ -275,10 +315,13 @@ class WorkerToolDispatcher:
         if not isinstance(body, dict) or not self._registration_write(url, purpose, body):
             return body, {"status": "not_applicable", "injected_fields": [], "removed_model_fields": []}
         observed = self._observed_structural_values(url)
+        aliases = self._observed_form_field_aliases(url)
         model_fields = list(body)
+        model_keys = set(body)
         normalized = {
-            key: value for key, value in body.items()
+            aliases.get(key, key): value for key, value in body.items()
             if not _STRUCTURAL_FIELD_HINTS.search(str(key))
+            and not (key in aliases and aliases[key] in model_keys)
         }
         for key, value in observed.items():
             normalized[key] = value
@@ -288,6 +331,11 @@ class WorkerToolDispatcher:
             "removed_model_fields": sorted(
                 key for key in model_fields if _STRUCTURAL_FIELD_HINTS.search(str(key))
             ),
+            "field_name_corrections": [
+                {"from": key, "to": aliases[key]}
+                for key in model_fields
+                if key in aliases and aliases[key] not in model_keys
+            ],
         }
 
     def dispatch(self, tool_name: str, intent: dict[str, Any], *, url: str | None = None,
