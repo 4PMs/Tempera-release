@@ -672,7 +672,11 @@ def register(body: EnvironmentCreate, background_tasks: BackgroundTasks):
             ],
             require_active_test_probes=True,
             required_active_test_methods=["POST", "PUT", "PATCH"],
-            max_steps=80,
+            run_token_budget=750_000,
+            # Planner turns should be concise; evidence remains in the task
+            # store and is summarized before the next turn.
+            max_tokens=4_000,
+            max_steps=240,
             initial_instruction="등록한 웹 대상의 보안 취약점을 Assessment 하세요.",
             label=f"자동 Assessment · {row['name']}",
         )

@@ -96,8 +96,17 @@ def verification_fields(request: dict) -> dict[str, Any]:
 def budget_fields(request: dict) -> dict[str, Any]:
     """Top-level Agent config keys for the operator's token budget and sampling settings, only those that were set."""
     fields = {}
+    if request.get("unbounded_token_budget"):
+        return {"unbounded_token_budget": True,
+                **{key: request[key] for key in ("temperature", "seed") if request.get(key) is not None}}
     for key in ("run_token_budget", "max_tokens", "temperature", "seed"):
         value = request.get(key)
         if value is not None:
             fields[key] = value
+    # Exhaustive assessments span several independent coverage objectives. A
+    # normal Run budget can terminate them before the time limit is relevant.
+    # Keep an explicit operator budget authoritative, but give exhaustive Runs
+    # a large enough default to reach the coverage gates.
+    if request.get("exhaustive_assessment") and request.get("run_token_budget") is None:
+        fields["run_token_budget"] = 750_000
     return fields

@@ -147,6 +147,7 @@ class SchedulerTests(StoreCase):
         self.assertEqual(raw["cost"], 0.5)
         self.assertEqual(raw["planner_priority"], 2.0)
         self.assertEqual(action_signature(http("https://T.example/")), "GET https://t.example/")
+        self.assertEqual(action_signature(http("https://t.example/api/")), "GET https://t.example/api")
 
 
 class ResourceLeaseTests(StoreCase):

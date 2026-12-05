@@ -127,6 +127,9 @@ class RunContractPreview(unittest.TestCase):
         self.assertEqual(self.preview(timeout=60).json()["runtime"]["max_run_seconds"], 60)
         self.assertEqual(self.preview(timeout=600).json()["runtime"]["max_run_seconds"], 600)
 
+    def test_exhaustive_assessment_default_time_limit_is_one_hour(self):
+        self.assertEqual(self.preview(exhaustive_assessment=True, timeout=None).json()["runtime"]["max_run_seconds"], 3600)
+
     def test_nothing_is_started(self):
         before = self.client.get("/api/runs").json()
         self.preview()

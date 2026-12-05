@@ -77,6 +77,14 @@ class Config(unittest.TestCase):
         self.assertNotIn("objectives", config["goal"])
         self.assertNotIn("run_token_budget", config)
 
+    def test_exhaustive_assessment_gets_a_large_default_token_budget(self):
+        config = self.build(exhaustive_assessment=True)
+        self.assertEqual(config["run_token_budget"], 750_000)
+
+    def test_explicit_exhaustive_token_budget_remains_authoritative(self):
+        config = self.build(exhaustive_assessment=True, run_token_budget=75_000)
+        self.assertEqual(config["run_token_budget"], 75_000)
+
     def test_capability_only_conditions_reach_the_agent_config(self):
         config = self.build(run_profile="assessment", http_test_mode="active_test", enforce_policy=False)
         self.assertEqual((config["run_profile"], config["http_test_mode"], config["enforce_policy"]),

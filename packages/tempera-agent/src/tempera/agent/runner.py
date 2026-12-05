@@ -481,7 +481,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
     planner = AssessmentPlanner(summary["target"], scope, evidence, budgeted_provider,
                                 artifact_directory=run_dir, expected_http_status=expected_http_status,
                                 response_policy=response_policy,
-                                unbounded_tokens=summary.get("unbounded_steps", False),
+                                unbounded_tokens=bool(config.get("unbounded_token_budget", False)),
                                 capability_only=capability_only)
     roe_snapshot = config.get("roe_policy_snapshot")
     if not isinstance(roe_snapshot, dict):
