@@ -1661,12 +1661,6 @@ def _prepare_run_payload(config: RunConfig) -> dict:
     """What start_batch and the draft endpoint both need resolved before the orchestrator ever sees the request: the
     provider key (never returned to the browser or written to the run directory as plain text) and the RoE filter text."""
     payload = config.model_dump(mode="json", exclude_none=True)
-    # Legacy ROE-RS request fields are accepted for client compatibility but
-    # intentionally ignored: response screening is disabled for every Run.
-    payload.pop("roe_rs_model", None)
-    payload.pop("roe_rs_base_url", None)
-    payload.pop("roe_rs_masking_mode", None)
-    payload.pop("roe_rs_benchmark_approved", None)
     if config.provider_api_key is not None:
         payload["provider_api_key"] = config.provider_api_key.get_secret_value()
     else:

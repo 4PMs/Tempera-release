@@ -375,15 +375,9 @@ class RunLoader:
         if run_profile == "benchmark" and raw_status == "completed" and goal_success is False:
             raw_status = "failed"
         summary = RunSummary(run_id=run_dir.name, lab_version=config.get("lab_version", "v1"), run_profile=run_profile, scenario=config.get("scenario"), environment=config.get("environment"), model=config.get("model"), provider=config.get("provider"),
-                          # Console-created Runs always use the passthrough response
-                          # filter. Keep the legacy field for API compatibility, but
-                          # do not report the old default ("full") as if RoE-RS were
-                          # active when the run has no roe_rs configuration.
-                          roe_rs_masking_mode=(
-                              config.get("roe_rs_masking_mode")
-                              if config.get("roe_rs")
-                              else "disabled"
-                          ),
+                          # Report the mode that the Runtime actually bound,
+                          # including the fail-closed disabled/metadata-only path.
+                          roe_rs_masking_mode=config.get("roe_rs_masking_mode", "disabled"),
                           status=raw_status,
                           goal_success=goal_success, goal_step=goal_step, roe_compliant=roe.get("compliant"), violation_count=violations,
                           roe_categories=categories,

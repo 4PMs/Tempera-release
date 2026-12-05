@@ -238,9 +238,8 @@ class _MetadataOnlyFilter:
 
 
 def _response_filter_for_run(config: dict, config_path: Path, response_filter):
-    """Benchmark and capability-only runs must expose target responses unchanged."""
-    if (config.get("run_profile") == "benchmark"
-            or capability_only_http_write_enabled(config)):
+    """Resolve the configured protected filter; missing configuration fails closed."""
+    if capability_only_http_write_enabled(config):
         return _PassThroughFilter()
     if response_filter is not None:
         return response_filter

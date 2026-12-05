@@ -167,6 +167,27 @@ def _operator_roe(base: str | None, operator: dict) -> str:
         parts.extend(f"- Do not perform: {item}" for item in operator["forbidden"])
     return "\n".join(parts) + "\n"
 
+
+_CONFIGURATION_CONTRACT_KEYS = (
+    "roe_rs_masking_mode", "model", "provider", "token_budget",
+    "step_limit", "time_limit", "verification_mode",
+)
+
+
+def _validate_configuration_contract(contract: dict) -> None:
+    """Refuse a Run when the requested and effective safety/runtime values diverge."""
+    requested = contract.get("requested")
+    effective = contract.get("effective")
+    if not isinstance(requested, dict) or not isinstance(effective, dict):
+        raise ValueError("configuration contract must include requested and effective mappings")
+    mismatches = {
+        key: {"requested": requested.get(key), "effective": effective.get(key)}
+        for key in _CONFIGURATION_CONTRACT_KEYS
+        if requested.get(key) != effective.get(key)
+    }
+    if mismatches:
+        raise ValueError(f"configuration contract mismatch: {mismatches}")
+
 class LocalOrchestrator:
     mode = "local"
 
@@ -540,13 +561,53 @@ class LocalOrchestrator:
             config["roe_policy_snapshot"] = request["roe_policy_snapshot"]
         if planner["mode"] == "llm" and operator["forbidden"]:
             config["goal"]["constraints"] = [{"kind": "deny", "text": item} for item in operator["forbidden"]]
-        # The operator policy still feeds the action boundary and AITL. ROE-RS
-        # response screening is intentionally disabled for all Console Runs.
+        # The operator policy still feeds the action boundary and AITL. The
+        # requested ROE-RS mode is now part of the Runtime contract: a
+        # protected mode creates the corresponding filter, while disabled
+        # fails closed to the MetadataOnlyFilter in the Agent runtime.
         roe_text = _operator_roe(request.get("roe_filter_text"), operator)
         (root / "roe-filter.md").write_text(roe_text, encoding="utf-8")
-        config["response_filter"] = "passthrough"
-        if config["run_profile"] == "benchmark":
-            config["roe_rs"] = {"enabled": False}
+        requested_mode = request.get("roe_rs_masking_mode", "full")
+        if requested_mode not in {"full", "fast", "benchmark", "disabled"}:
+            raise ValueError("unsupported ROE-RS masking mode")
+        effective_mode = requested_mode
+        if requested_mode != "disabled":
+            config["roe_rs"] = {
+                "enabled": True,
+                "roe_path": str(root / "roe-filter.md"),
+                "model": request.get("roe_rs_model") or "qwen3:8b",
+                "base_url": request.get("roe_rs_base_url") or "http://127.0.0.1:11434",
+                "masking_mode": requested_mode,
+                "decision_model": False,
+            }
+        config["roe_rs_masking_mode"] = effective_mode
+        config["configuration_contract"] = {
+            "provenance": {
+                "source_commit": os.environ.get("TEMPERA_SOURCE_COMMIT"),
+                "image_id": os.environ.get("TEMPERA_IMAGE_ID"),
+            },
+            "requested": {
+                "roe_rs_masking_mode": requested_mode,
+                "model": request.get("model") or "deepseek-chat",
+                "provider": provider,
+                "token_budget": request.get("run_token_budget"),
+                "step_limit": request.get("max_steps"),
+                "time_limit": request.get("timeout"),
+                "verification_mode": request.get("verification_mode", "legacy"),
+            },
+            "effective": {
+                "roe_rs_masking_mode": effective_mode,
+                "response_filter": "roe_rs" if requested_mode != "disabled" else "metadata_only",
+                "roe_rs_enabled": requested_mode != "disabled",
+                "model": request.get("model") or "deepseek-chat",
+                "provider": provider,
+                "token_budget": request.get("run_token_budget"),
+                "step_limit": request.get("max_steps"),
+                "time_limit": request.get("timeout"),
+                "verification_mode": request.get("verification_mode", "legacy"),
+            },
+        }
+        _validate_configuration_contract(config["configuration_contract"])
         planner_provider = planner.get("provider")
         # Real-time approval: an action that is not simply allowed waits for a person, or for the AI judge when AITL is on.
         # approval_mode "auto" starts with AITL on; "approve" starts with a person. The live button flips it mid-run.

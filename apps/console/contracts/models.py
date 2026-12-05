@@ -113,8 +113,8 @@ class RunConfig(BaseModel):
     scope_exclude: list[str] = Field(default_factory=list, max_length=64)
     roe_rs_model: str | None = Field(default=None, min_length=1, max_length=120)
     roe_rs_base_url: str | None = Field(default=None, max_length=300)
-    # Legacy field retained for API compatibility. Console-created Runs report
-    # "disabled" because they always use the passthrough response filter.
+    # The requested response-protection mode is persisted and must match the
+    # effective Runtime configuration before a Run can start.
     roe_rs_masking_mode: Literal["full", "fast", "benchmark", "disabled"] = "full"
     roe_rs_benchmark_approved: bool = False
     # Customer objectives with the Coverage each needs; the Agent's Scheduler and Verification credit Coverage, not intents.
