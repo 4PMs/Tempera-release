@@ -371,7 +371,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         transport = RequestsHttpTransport(
             timeout_seconds=float(runtime.get("request_timeout_seconds", 10)),
         )
-    # With gateway.enabled every request carries its action id and the Gateway control header (see docs/GATEWAY_CORRELATION_CONTRACT.md).
+    # With gateway.enabled every request carries its action id and the Gateway control header (see docs/architecture/GATEWAY_CORRELATION_CONTRACT.md).
     transport = wrap_gateway_transport(config, transport)
     if planner_mode == "llm" and model_provider is None:
         load_dotenv()

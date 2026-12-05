@@ -379,4 +379,4 @@ python -m pytest -q tests/test_finding_state.py tests/test_finding_verdict.py te
 - `docs/assessment/README.md`
 - `docs/multiworker.md`
 - `docs/recon/README.md`
-- `docs/SAFE_EXECUTION.md`
+- `docs/architecture/SAFE_EXECUTION.md`

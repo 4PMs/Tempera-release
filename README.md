@@ -62,4 +62,4 @@ docker compose build
 .\scripts\build-installer.ps1
 ```
 
-설치와 데이터 보관 방법은 [사용자 가이드](docs/user-guide.md)에 정리했습니다. 실행 모드는 [실행 계약](docs/SAFE_EXECUTION.md)과 [Coordinator 연동 문서](docs/EXECUTION_PLANE.md)에서 확인할 수 있습니다.
+설치와 데이터 보관 방법은 [사용자 가이드](docs/guides/user-guide.md)에 정리했습니다. 실행 모드는 [실행 계약](docs/architecture/SAFE_EXECUTION.md)과 [Coordinator 연동 문서](docs/architecture/EXECUTION_PLANE.md)에서 확인할 수 있습니다.

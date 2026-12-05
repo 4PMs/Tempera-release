@@ -39,7 +39,7 @@ class ImpactPolicyOnTheRoePage(unittest.TestCase):
         cls.addClassCleanup(lambda: [os.environ.__setitem__(k, v) if v is not None else os.environ.pop(k, None) for k, v in saved.items()])
         for key in keys[:3]:
             os.environ[key] = str(root / key.split("_")[1].lower())
-        # The one-time launcher token (see docs/operator-control.md): set before import so the module reads it,
+        # The one-time launcher token (see docs/guides/operator-control.md): set before import so the module reads it,
         # then redeemed below exactly as the real launcher's browser does (`GET ?control=<token>`), never by
         # weakening the gate itself (TEMPERA_CONTROL_GATE stays unset: the page is tested under the same auth
         # policy a release runs under).

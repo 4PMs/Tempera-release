@@ -32,7 +32,7 @@ BODY_CAP = 2500
 MAX_OBS = 12
 QUOTA = (("MITRE CWE", 3), ("OWASP WSTG", 2), ("OWASP ASVS", 1), ("OWASP Cheat Sheet", 1))
 CHUNK_CHARS = 900
-# DeepSeek list price, docs/TOKENOMICS_PRICING.md (USD per 1M tokens): hit, miss, output
+# DeepSeek list price, docs/architecture/TOKENOMICS_PRICING.md (USD per 1M tokens): hit, miss, output
 RATES = {"peak": (0.006, 0.3, 1.2), "offpeak": (0.003, 0.15, 0.6)}
 
 # ---- observations (stored evidence only) -----------------------------------------------------------------------------

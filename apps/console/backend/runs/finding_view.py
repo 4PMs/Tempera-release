@@ -23,16 +23,19 @@ POSTRUN_OBSERVATION_SCOPE = ("Agent-cited observation checked against Gateway-ca
 
 
 def _verdict_for(rows: list[dict[str, Any]], cwe_id: str | None, title: str | None) -> dict[str, Any] | None:
+    cwe_match = None
     for row in rows:
         finding = row.get("finding") if isinstance(row.get("finding"), dict) else {}
         verdict = row.get("verdict") if isinstance(row.get("verdict"), dict) else None
         if not verdict:
             continue
-        if cwe_id and verdict.get("cwe_id") == cwe_id:
+        title_matches = title and finding.get("name") == title
+        cwe_matches = not cwe_id or not verdict.get("cwe_id") or verdict.get("cwe_id") == cwe_id
+        if title_matches and cwe_matches:
             return {**row, "finding": finding, "verdict": verdict}
-        if title and finding.get("name") == title:
-            return {**row, "finding": finding, "verdict": verdict}
-    return None
+        if cwe_match is None and cwe_id and verdict.get("cwe_id") == cwe_id:
+            cwe_match = {**row, "finding": finding, "verdict": verdict}
+    return cwe_match
 
 
 def build(*, run_id: str, weaknesses: list[dict[str, Any]], verification: dict[str, Any],

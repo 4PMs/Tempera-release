@@ -2,7 +2,7 @@
 
     PYTHONPATH=packages/tempera-agent/src;. python tests/benchmark/score_console_eval.py <records dir> [--json out.json]
 
-Cost applies the rates recorded in docs/TOKENOMICS_PRICING.md to each call at the time it was made; it is calculated, not billed.
+Cost applies the rates recorded in docs/architecture/TOKENOMICS_PRICING.md to each call at the time it was made; it is calculated, not billed.
 A finding counts as true only when its target URL is a planted exposure.
 """
 from __future__ import annotations

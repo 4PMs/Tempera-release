@@ -26,7 +26,7 @@ Get-FileHash .\TemperaSetup-20261202.4-rc2.exe -Algorithm SHA256   # 위 값과 
 
 **변경 권한:** 로그인이나 운영자 토큰 없이 로컬 Console을 바로 사용할 수 있습니다. 동일 출처 검사와 제품의 승인·RoE·Gateway 통제는 계속 적용됩니다.
 
-개발 PC에서 이미 확인한 것과 하지 못한 것은 `docs/release-20261202.4.md`. 아래 표는 **깨끗한 PC에서 수행하세요.**
+개발 PC에서 이미 확인한 것과 하지 못한 것은 `docs/release/release-20261202.4.md`. 아래 표는 **깨끗한 PC에서 수행하세요.**
 
 ## A. Docker가 없는 PC
 
@@ -75,4 +75,4 @@ Get-FileHash .\TemperaSetup-20261202.4-rc2.exe -Algorithm SHA256   # 위 값과 
 
 ## 이 PC에서 이미 수행한 것 (참고)
 
-이 RC(`20261202.4-rc2`)에서 개발 PC로 확인한 항목과 하지 못한 항목은 `docs/release-20261202.4.md`에 있습니다. 위 표는 **깨끗한 Windows PC에서 아직 수행하지 않았습니다**.
+이 RC(`20261202.4-rc2`)에서 개발 PC로 확인한 항목과 하지 못한 항목은 `docs/release/release-20261202.4.md`에 있습니다. 위 표는 **깨끗한 Windows PC에서 아직 수행하지 않았습니다**.
