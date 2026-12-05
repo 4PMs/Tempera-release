@@ -30,19 +30,33 @@ _REGISTRATION_WRITE_HINTS = re.compile(
 _REGISTRATION_JS_HINTS = re.compile(
     r"(?:ajax|fetch|formdata|serialize|admin-ajax|xhr)", re.IGNORECASE,
 )
+_STRUCTURAL_FIELD_HINTS = re.compile(
+    r"(?:^action$|nonce|csrf|security|token)", re.IGNORECASE,
+)
+_STRUCTURAL_PAIR = re.compile(
+    r"(?:[\"'](?P<quoted_key>[A-Za-z_][\w-]*)[\"']|(?P<bare_key>[A-Za-z_][\w-]*))\s*"
+    r"(?:[:=])\s*[\"'](?P<value>[^\"']+)[\"']",
+)
 
 
 class _FormFieldParser(HTMLParser):
-    """Extract names only; response bytes remain untrusted target data."""
+    """Extract form names/values; response bytes remain untrusted target data."""
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.fields: set[str] = set()
+        self.values: dict[str, tuple[str, str]] = {}
 
     def handle_starttag(self, _tag: str, attrs):
         name = dict(attrs).get("name")
         if isinstance(name, str) and name.strip():
-            self.fields.add(name.strip())
+            name = name.strip()
+            attributes = dict(attrs)
+            self.fields.add(name)
+            value = attributes.get("value")
+            field_type = str(attributes.get("type") or "").lower()
+            if isinstance(value, str):
+                self.values[name] = (field_type, value)
 
 
 def _path_key(url: str) -> tuple[str, str, str] | None:
@@ -61,6 +75,28 @@ def _form_fields(body: bytes) -> frozenset[str]:
     except (RecursionError, ValueError):
         return frozenset()
     return frozenset(parser.fields)
+
+
+def _observed_structural_values(body: bytes) -> dict[str, str]:
+    """Return deterministic hidden/action/nonce values from one observation."""
+    text = body.decode("utf-8", errors="replace")
+    values: dict[str, str] = {}
+    try:
+        parser = _FormFieldParser()
+        parser.feed(text)
+        parser.close()
+    except (RecursionError, ValueError):
+        parser = None
+    if parser is not None:
+        for name, (field_type, value) in parser.values.items():
+            if value and (field_type == "hidden" or _STRUCTURAL_FIELD_HINTS.search(name)):
+                values[name] = value
+    for match in _STRUCTURAL_PAIR.finditer(text):
+        name = match.group("quoted_key") or match.group("bare_key")
+        value = match.group("value")
+        if name and value and _STRUCTURAL_FIELD_HINTS.search(name):
+            values[name] = value
+    return values
 
 
 def _related_registration_javascript(body: bytes) -> bool:
@@ -93,6 +129,7 @@ class WorkerToolResult:
     # The evidence object holding the response metadata ActionBoundary released (method, status, body_state, policy-
     # filtered headers). Stored next to the filtered body; never raw header values.
     response_meta_sha256: str | None = None
+    write_audit: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -112,6 +149,7 @@ class WorkerToolResult:
             "policy_ref": self.policy_ref,
             "policy_reason": self.policy_reason,
             "response_meta_sha256": self.response_meta_sha256,
+            "write_audit": self.write_audit,
         }
 
 
@@ -178,6 +216,36 @@ class WorkerToolDispatcher:
                 return True
         return False
 
+    def _observed_structural_values(self, url: str) -> dict[str, str]:
+        target = _path_key(url)
+        if target is None or self.evidence is None:
+            return {}
+        observations = tuple(self.prior_observations())
+        values: dict[str, str] = {}
+        # Prefer the newest observation of the exact target path, then fill missing fields from related JS.
+        for same_path in (True, False):
+            for observation in reversed(observations):
+                if (not isinstance(observation, dict)
+                        or observation.get("tool") not in {"scoped_http_get", "http_request"}
+                        or observation.get("outcome") != "success"):
+                    continue
+                observed_url = str(observation.get("target") or "")
+                observed = _path_key(observed_url)
+                if observed is None or (observed == target) != same_path:
+                    continue
+                if not same_path and (observed[:2] != target[:2] or not observed[2].lower().endswith(".js")):
+                    continue
+                digest = observation.get("evidence_sha256")
+                if not isinstance(digest, str):
+                    continue
+                try:
+                    observed_values = _observed_structural_values(self.evidence.read(digest))
+                except (OSError, ValueError):
+                    continue
+                for key, value in observed_values.items():
+                    values.setdefault(key, value)
+        return values
+
     @staticmethod
     def _registration_write(url: str, purpose: str, body: Any) -> bool:
         values = [url, purpose]
@@ -186,24 +254,41 @@ class WorkerToolDispatcher:
             values.extend(str(value) for value in body.values())
         return bool(_REGISTRATION_WRITE_HINTS.search(" ".join(values)))
 
-    def _validate_write_schema(self, url: str, purpose: str, body: Any) -> None:
+    def _write_schema_audit(self, url: str, purpose: str, body: Any) -> dict[str, Any]:
         observed = self._observed_form_fields(url)
         if observed:
             payload_keys = frozenset(body) if isinstance(body, dict) else frozenset()
             matched = payload_keys & observed
             ratio = len(matched) / len(payload_keys) if payload_keys else 0.0
-            if not payload_keys or not matched or ratio < _WRITE_SCHEMA_THRESHOLD:
-                raise WorkerToolDispatchError(
-                    "write payload rejected: observed form fields are "
-                    f"{sorted(observed)}; payload keys must match the observed schema "
-                    f"(matched {len(matched)}/{len(payload_keys)})"
-                )
-            return
+            return {
+                "status": "matched" if payload_keys and matched and ratio >= _WRITE_SCHEMA_THRESHOLD else "mismatch",
+                "observed_fields": sorted(observed),
+                "payload_fields": sorted(payload_keys),
+                "matched_fields": sorted(matched),
+                "match_ratio": ratio,
+            }
         if self._registration_write(url, purpose, body) and not self._observed_registration_javascript(url):
-            raise WorkerToolDispatchError(
-                "write payload rejected: registration or privilege-related writes "
-                "require an observed registration form or related JavaScript first"
-            )
+            return {"status": "unobserved_registration", "observed_fields": [], "payload_fields": sorted(body) if isinstance(body, dict) else []}
+        return {"status": "not_applicable", "observed_fields": [], "payload_fields": sorted(body) if isinstance(body, dict) else []}
+
+    def _autofill_write_body(self, url: str, purpose: str, body: Any) -> tuple[Any, dict[str, Any]]:
+        if not isinstance(body, dict) or not self._registration_write(url, purpose, body):
+            return body, {"status": "not_applicable", "injected_fields": [], "removed_model_fields": []}
+        observed = self._observed_structural_values(url)
+        model_fields = list(body)
+        normalized = {
+            key: value for key, value in body.items()
+            if not _STRUCTURAL_FIELD_HINTS.search(str(key))
+        }
+        for key, value in observed.items():
+            normalized[key] = value
+        return normalized, {
+            "status": "injected" if observed else "no_observed_structural_values",
+            "injected_fields": sorted(observed),
+            "removed_model_fields": sorted(
+                key for key in model_fields if _STRUCTURAL_FIELD_HINTS.search(str(key))
+            ),
+        }
 
     def dispatch(self, tool_name: str, intent: dict[str, Any], *, url: str | None = None,
                  purpose: str = "", method: str = "GET", name: str | None = None,
@@ -287,8 +372,14 @@ class WorkerToolDispatcher:
             if body_kind not in {"json", "form"} or body is None:
                 raise WorkerToolDispatchError("scoped_http_write requires a validated request body")
 
+        write_audit = None
         if method in {"POST", "PUT"} and body_kind in {"json", "form"} and body is not None:
-            self._validate_write_schema(url, purpose, body)
+            if tool_name == "scoped_http_write":
+                body, autofill = self._autofill_write_body(url, purpose, body)
+            else:
+                autofill = {"status": "not_applicable", "injected_fields": [], "removed_model_fields": []}
+            write_audit = self._write_schema_audit(url, purpose, body)
+            write_audit["autofill"] = autofill
 
         outcome = self.boundary.execute(
             self.task_id, intent_id, owner,
@@ -331,6 +422,7 @@ class WorkerToolDispatcher:
                 detail=detail,
                 policy_ref=outcome.policy_ref,
                 policy_reason=outcome.policy_reason,
+                write_audit=write_audit,
             )
         if not self.store.worker_still_active(
                 self.task_id, intent_id, owner,
@@ -341,6 +433,7 @@ class WorkerToolDispatcher:
                 methodology_version=methodology_version, source="worker_lifecycle",
                 outcome=outcome_kind, observation_status=observation_status,
                 action_id=outcome.action_id,
+                write_audit=write_audit,
             )
         digest = self.evidence.put_response(outcome)
         meta_digest = None
@@ -366,6 +459,7 @@ class WorkerToolDispatcher:
             observation_status="observed",
             action_id=outcome.action_id,
             response_meta_sha256=meta_digest,
+            write_audit=write_audit,
         )
 
     @staticmethod
