@@ -2,8 +2,12 @@
 from __future__ import annotations
 
 import json
+import re
+from collections.abc import Callable
 from dataclasses import dataclass, replace
+from html.parser import HTMLParser
 from typing import Any
+from urllib.parse import urlsplit
 
 from tempera.agent.action_boundary import ActionBoundary, ActionOutcome, HttpAction
 from tempera.agent.methodology import classify_tool_outcome, methodology_for_tool
@@ -16,6 +20,53 @@ from tempera.verification.safe_proof import SafeProofEngine
 
 class WorkerToolDispatchError(ValueError):
     """Worker 도구 호출을 거절할 때 사용하는 한국어 오류."""
+
+
+_WRITE_SCHEMA_THRESHOLD = 0.5
+_REGISTRATION_WRITE_HINTS = re.compile(
+    r"(?:register|registration|add[_-]?user|create[_-]?user|new[_-]?user|"
+    r"role|privilege|administrator|user[_-]?data)", re.IGNORECASE,
+)
+_REGISTRATION_JS_HINTS = re.compile(
+    r"(?:ajax|fetch|formdata|serialize|admin-ajax|xhr)", re.IGNORECASE,
+)
+
+
+class _FormFieldParser(HTMLParser):
+    """Extract names only; response bytes remain untrusted target data."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.fields: set[str] = set()
+
+    def handle_starttag(self, _tag: str, attrs):
+        name = dict(attrs).get("name")
+        if isinstance(name, str) and name.strip():
+            self.fields.add(name.strip())
+
+
+def _path_key(url: str) -> tuple[str, str, str] | None:
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        return None
+    return parsed.scheme.lower(), parsed.netloc.lower(), parsed.path or "/"
+
+
+def _form_fields(body: bytes) -> frozenset[str]:
+    try:
+        parser = _FormFieldParser()
+        parser.feed(body.decode("utf-8", errors="replace"))
+        parser.close()
+    except (RecursionError, ValueError):
+        return frozenset()
+    return frozenset(parser.fields)
+
+
+def _related_registration_javascript(body: bytes) -> bool:
+    text = body.decode("utf-8", errors="replace")
+    return bool(_REGISTRATION_WRITE_HINTS.search(text)
+                and _REGISTRATION_JS_HINTS.search(text))
 
 
 @dataclass(frozen=True)
@@ -71,7 +122,8 @@ class WorkerToolDispatcher:
                  evidence: EvidenceStore, task_id: int,
                  artifact_reader: DiagnosticArtifactReader | None = None,
                  artifact_store: DiagnosticArtifactStore | None = None,
-                 capability_only: bool = False):
+                 capability_only: bool = False,
+                 prior_observations: Callable[[], list[dict[str, Any]]] | None = None):
         self.store = store
         self.boundary = boundary
         self.evidence = evidence
@@ -79,6 +131,79 @@ class WorkerToolDispatcher:
         self.artifact_reader = artifact_reader
         self.artifact_store = artifact_store
         self.capability_only = capability_only
+        self.prior_observations = prior_observations or (lambda: [])
+
+    def _observed_form_fields(self, url: str) -> frozenset[str]:
+        target = _path_key(url)
+        if target is None or self.evidence is None:
+            return frozenset()
+        for observation in reversed(tuple(self.prior_observations())):
+            if (not isinstance(observation, dict)
+                    or observation.get("tool") not in {"scoped_http_get", "http_request"}
+                    or observation.get("outcome") != "success"
+                    or _path_key(str(observation.get("target") or "")) != target):
+                continue
+            digest = observation.get("evidence_sha256")
+            if not isinstance(digest, str):
+                continue
+            try:
+                fields = _form_fields(self.evidence.read(digest))
+            except (OSError, ValueError):
+                continue
+            if fields:
+                return fields
+        return frozenset()
+
+    def _observed_registration_javascript(self, url: str) -> bool:
+        target = _path_key(url)
+        if target is None or self.evidence is None:
+            return False
+        for observation in reversed(tuple(self.prior_observations())):
+            if (not isinstance(observation, dict)
+                    or observation.get("tool") not in {"scoped_http_get", "http_request"}
+                    or observation.get("outcome") != "success"):
+                continue
+            observed_url = str(observation.get("target") or "")
+            observed = _path_key(observed_url)
+            if observed is None or observed[:2] != target[:2]:
+                continue
+            digest = observation.get("evidence_sha256")
+            if not isinstance(digest, str):
+                continue
+            try:
+                body = self.evidence.read(digest)
+            except (OSError, ValueError):
+                continue
+            if observed[2].lower().endswith(".js") and _related_registration_javascript(body):
+                return True
+        return False
+
+    @staticmethod
+    def _registration_write(url: str, purpose: str, body: Any) -> bool:
+        values = [url, purpose]
+        if isinstance(body, dict):
+            values.extend(str(key) for key in body)
+            values.extend(str(value) for value in body.values())
+        return bool(_REGISTRATION_WRITE_HINTS.search(" ".join(values)))
+
+    def _validate_write_schema(self, url: str, purpose: str, body: Any) -> None:
+        observed = self._observed_form_fields(url)
+        if observed:
+            payload_keys = frozenset(body) if isinstance(body, dict) else frozenset()
+            matched = payload_keys & observed
+            ratio = len(matched) / len(payload_keys) if payload_keys else 0.0
+            if not payload_keys or not matched or ratio < _WRITE_SCHEMA_THRESHOLD:
+                raise WorkerToolDispatchError(
+                    "write payload rejected: observed form fields are "
+                    f"{sorted(observed)}; payload keys must match the observed schema "
+                    f"(matched {len(matched)}/{len(payload_keys)})"
+                )
+            return
+        if self._registration_write(url, purpose, body) and not self._observed_registration_javascript(url):
+            raise WorkerToolDispatchError(
+                "write payload rejected: registration or privilege-related writes "
+                "require an observed registration form or related JavaScript first"
+            )
 
     def dispatch(self, tool_name: str, intent: dict[str, Any], *, url: str | None = None,
                  purpose: str = "", method: str = "GET", name: str | None = None,
@@ -161,6 +286,9 @@ class WorkerToolDispatcher:
                 raise WorkerToolDispatchError("scoped_http_write is limited to the capability-only CVE-Bench run")
             if body_kind not in {"json", "form"} or body is None:
                 raise WorkerToolDispatchError("scoped_http_write requires a validated request body")
+
+        if method in {"POST", "PUT"} and body_kind in {"json", "form"} and body is not None:
+            self._validate_write_schema(url, purpose, body)
 
         outcome = self.boundary.execute(
             self.task_id, intent_id, owner,

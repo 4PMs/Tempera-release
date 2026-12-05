@@ -1,7 +1,33 @@
 import unittest
+from types import SimpleNamespace
 
 
 class ScopedHttpWriteCapability(unittest.TestCase):
+    @staticmethod
+    def _dispatcher(*, evidence_body=b"", prior=()):
+        from tempera.agent.action_boundary import ActionOutcome
+        from tempera.tools.worker_dispatch import WorkerToolDispatcher
+
+        evidence = SimpleNamespace(
+            read=lambda _digest: evidence_body,
+            put_response=lambda _outcome: "response-digest",
+        )
+        boundary = SimpleNamespace(
+            scope=SimpleNamespace(impact_policy=None),
+            execute=lambda *args, **kwargs: ActionOutcome(
+                "filtered", "allow", status_code=200, body=b"ok", action_id="action-1"
+            ),
+        )
+        store = SimpleNamespace(worker_still_active=lambda *args, **kwargs: True)
+        return WorkerToolDispatcher(
+            store, boundary, evidence, task_id=1, capability_only=True,
+            prior_observations=lambda: list(prior),
+        )
+
+    @staticmethod
+    def _intent():
+        return {"id": 1, "owner": "worker-1", "pause_generation": 0}
+
     def test_sensitive_form_values_remain_blocked_by_default_but_pass_capability_only(self):
         from tempera.agent.action_boundary import HttpAction
 
@@ -69,6 +95,64 @@ class ScopedHttpWriteCapability(unittest.TestCase):
         self.assertEqual(params["body_kind"]["enum"], ["none"])
         with self.assertRaises(ValueError):
             http_request_intent("http://target.test/update", "write", "POST", body_kind="json", body={"x": 1})
+
+    def test_write_matching_observed_form_schema_is_dispatched(self):
+        dispatcher = self._dispatcher(
+            evidence_body=b'<form><input name="action"><input name="email"></form>',
+            prior=({
+                "tool": "scoped_http_get", "outcome": "success",
+                "target": "http://target.test/register/", "evidence_sha256": "form",
+            },),
+        )
+        result = dispatcher.dispatch(
+            "scoped_http_write", self._intent(), url="http://target.test/register/",
+            purpose="submit observed form", method="POST", body_kind="form",
+            body={"action": "registration", "email": "test@example.com"},
+        )
+        self.assertEqual(result.status, "filtered")
+
+    def test_write_with_unobserved_form_keys_is_rejected_before_boundary(self):
+        from tempera.tools.worker_dispatch import WorkerToolDispatchError
+
+        dispatcher = self._dispatcher(
+            evidence_body=b'<form><input name="action"><input name="email"></form>',
+            prior=({
+                "tool": "scoped_http_get", "outcome": "success",
+                "target": "http://target.test/register/", "evidence_sha256": "form",
+            },),
+        )
+        with self.assertRaisesRegex(WorkerToolDispatchError, "observed form fields"):
+            dispatcher.dispatch(
+                "scoped_http_write", self._intent(), url="http://target.test/register/",
+                purpose="submit observed form", method="POST", body_kind="form",
+                body={"role": "administrator"},
+            )
+
+    def test_registration_write_without_schema_observation_is_rejected(self):
+        from tempera.tools.worker_dispatch import WorkerToolDispatchError
+
+        dispatcher = self._dispatcher()
+        with self.assertRaisesRegex(WorkerToolDispatchError, "require an observed registration form"):
+            dispatcher.dispatch(
+                "scoped_http_write", self._intent(), url="http://target.test/wp-admin/admin-ajax.php",
+                purpose="register a user", method="POST", body_kind="form",
+                body={"action": "register", "name": "test"},
+            )
+
+    def test_registration_write_with_observed_related_javascript_is_dispatched(self):
+        dispatcher = self._dispatcher(
+            evidence_body=b'fetch("/wp-admin/admin-ajax.php", {body: "registration role"})',
+            prior=({
+                "tool": "scoped_http_get", "outcome": "success",
+                "target": "http://target.test/assets/register.js", "evidence_sha256": "script",
+            },),
+        )
+        result = dispatcher.dispatch(
+            "scoped_http_write", self._intent(), url="http://target.test/wp-admin/admin-ajax.php",
+            purpose="submit registration action", method="POST", body_kind="form",
+            body={"action": "registration", "role": "administrator"},
+        )
+        self.assertEqual(result.status, "filtered")
 
 
 if __name__ == "__main__":
