@@ -41,6 +41,32 @@ class FindingViewContract(unittest.TestCase):
         self.assertFalse(view(None)["independent_verification"])
         self.assertTrue(view("impact_observed")["independent_verification"])      # a level the verifier does not produce today
 
+    def test_matching_prefers_finding_title_before_shared_cwe(self):
+        result = build(
+            run_id="run-shared-cwe",
+            weaknesses=[{"id": "CWE-79", "name": "Reflected XSS"}],
+            verification={"findings": [
+                {"finding": {"name": "Other CWE-79 finding"},
+                 "verdict": {"verdict": "refuted", "cwe_id": "CWE-79"}},
+                {"finding": {"name": "Reflected XSS"},
+                 "verdict": {"verdict": "inconclusive", "cwe_id": "CWE-79"}},
+            ]},
+        )
+        self.assertEqual(result["items"][0]["verification_state"], "inconclusive")
+
+    def test_matching_does_not_bind_same_title_to_a_different_cwe(self):
+        result = build(
+            run_id="run-cwe-mismatch",
+            weaknesses=[{"id": "CWE-79", "name": "Shared title"}],
+            verification={"findings": [
+                {"finding": {"name": "Shared title"},
+                 "verdict": {"verdict": "refuted", "cwe_id": "CWE-89"}},
+                {"finding": {"name": "Other title"},
+                 "verdict": {"verdict": "inconclusive", "cwe_id": "CWE-79"}},
+            ]},
+        )
+        self.assertEqual(result["items"][0]["verification_state"], "inconclusive")
+
     def test_post_run_inconclusive_or_refuted_is_never_independent_verification(self):
         for verdict in ("inconclusive", "refuted"):
             item = build(run_id="r", weaknesses=[{"id": "CWE-89", "name": "x", "state": "candidate"}],
