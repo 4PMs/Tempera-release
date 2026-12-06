@@ -419,6 +419,7 @@ export const en: Record<string, string> = {
   "저장하지 못했습니다 · 오류 {n}개": "Not saved · {n} errors",
   "필수 {n}개 남음": "{n} required left",
   "기본값": "default",
+  "하나라도 해당하면 중지": "Stop when any one applies",
   "지원 안 됨": "Not supported",
   "아직 적용되지 않는 범주": "Categories not applied yet",
   "안전한 검증과 테스트 승인": "Safe proof and test approvals",

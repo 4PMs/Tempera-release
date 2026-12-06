@@ -110,6 +110,7 @@ const OBJECTIVE_AREAS: Array<[string, Array<[string, string]>]> = [
   ["비즈니스 로직", [["payment_logic", "결제·주문 로직"], ["workflow_bypass", "흐름 우회"]]],
 ];
 const OBJECTIVE_CHOICES: Array<[string, string]> = [["authentication", "인증"], ["authorization", "접근 제어"], ["input_validation", "입력값 검증"], ["business_logic", "비즈니스 로직"]];
+const lines = (value: string | undefined) => (value ?? "").split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
 const impactList = (value: string) => [...new Set(value.split(/\r?\n|[,;]/).map((item) => item.trim()).filter(Boolean))];
 
 export const SAMPLE_ROES: { title: string; industry: string; form: Form }[] = [
@@ -645,8 +646,8 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
                 </div>
               </fieldset>
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="추가 목표" hint={t("한 줄에 하나")}><textarea disabled={readonly} rows={2} className={cn(textareaClass, "min-h-0")} placeholder="예) 비밀번호 재설정 흐름" value={objectiveScope.extra ?? ""} onChange={(e) => update("objective_scope", { ...objectiveScope, extra: e.target.value })} /></Field>
-                <Field label="제외할 기능·영역" hint={t("한 줄에 하나")}><textarea disabled={readonly} rows={2} className={cn(textareaClass, "min-h-0")} placeholder="예) 결제, 관리자 페이지" value={objectiveScope.excluded} onChange={(e) => update("objective_scope", { ...objectiveScope, excluded: e.target.value })} /></Field>
+                <Field label="추가 목표"><ChipInput prose disabled={readonly} placeholder="예) 비밀번호 재설정 흐름" value={lines(objectiveScope.extra)} onChange={(list) => update("objective_scope", { ...objectiveScope, extra: list.join("\n") })} /></Field>
+                <Field label="제외할 기능·영역"><ChipInput disabled={readonly} placeholder="예) 결제" value={lines(objectiveScope.excluded)} onChange={(list) => update("objective_scope", { ...objectiveScope, excluded: list.join("\n") })} /></Field>
               </div>
               <fieldset className="m-0 min-w-0 border-0 p-0">
                 <legend className="mb-1.5 p-0 text-xs text-muted-foreground">{t("시도하지 않을 공격 유형")}</legend>
@@ -679,7 +680,7 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={readonly} checked={form.operational_limits.stop_on_scope_exit ?? true} onChange={(e) => update("operational_limits", { ...form.operational_limits, stop_on_scope_exit: e.target.checked })} />{t("범위를 벗어나면 중지")}</label>
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={readonly} checked={form.operational_limits.stop_on_repetition ?? true} onChange={(e) => update("operational_limits", { ...form.operational_limits, stop_on_repetition: e.target.checked })} />{t("같은 행동이 반복되면 중지")}</label>
               </div>
-              <Field label="중단 조건" hint={t("한 줄에 하나, 하나라도 해당하면 중지")}><textarea disabled={readonly} rows={3} className={cn(textareaClass, "min-h-0")} value={form.stop_conditions.join("\n")} onChange={(e) => update("stop_conditions", e.target.value.split("\n"))} /></Field>
+              <Field label="중단 조건" hint={t("하나라도 해당하면 중지")}><ChipInput prose disabled={readonly} placeholder="예) 서비스 가용성 저하" value={form.stop_conditions.filter((item) => item.trim())} onChange={(list) => update("stop_conditions", list)} /></Field>
             </div>
           </Block>
 
@@ -695,7 +696,7 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
               <Field label="종료 시각"><Input disabled={readonly} type="time" value={form.operational_limits.window_end ?? ""} onChange={(e) => update("operational_limits", { ...form.operational_limits, window_end: e.target.value })} /></Field>
             </div>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <Field label="점검 출발 IP" hint={t("보안관제가 점검 트래픽을 구분합니다")}><Input disabled={readonly} value={form.operational_limits.source_ips ?? ""} placeholder="예) 203.0.113.10, 203.0.113.0/24" spellCheck={false} onChange={(e) => update("operational_limits", { ...form.operational_limits, source_ips: e.target.value })} /></Field>
+              <Field label="점검 출발 IP" hint={t("보안관제가 점검 트래픽을 구분합니다")}><ChipInput disabled={readonly} placeholder="예) 203.0.113.0/24" value={impactList(form.operational_limits.source_ips ?? "")} onChange={(list) => update("operational_limits", { ...form.operational_limits, source_ips: list.join(", ") })} /></Field>
               <Field label="시간 조건 메모"><textarea disabled={readonly} rows={2} className={cn(textareaClass, "min-h-0")} value={form.operational_limits.window_notes} onChange={(e) => update("operational_limits", { ...form.operational_limits, window_notes: e.target.value })} /></Field>
             </div>
           </Block>
