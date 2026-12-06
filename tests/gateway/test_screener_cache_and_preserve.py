@@ -118,7 +118,7 @@ class DecisionMemory(unittest.TestCase):
         return ModelClient(model=kwargs.pop("model", "m"), **kwargs)
 
     def units(self, text="not found"):
-        from tests.test_local_mask_and_screener import unit
+        from tests.gateway.test_local_mask_and_screener import unit
         return (unit(text),)
 
     def test_the_policy_the_model_and_the_content_are_all_part_of_the_key(self):

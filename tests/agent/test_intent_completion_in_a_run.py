@@ -4,7 +4,7 @@ import json
 import unittest
 
 from tempera.intents.completion import judge_completion
-from tests.test_planner_intent_contracts import PlannerContracts, get
+from tests.agent.test_planner_intent_contracts import PlannerContracts, get
 
 
 def intent(**kw):

@@ -87,7 +87,7 @@ def test_remediation_is_never_verified_from_an_assessment_without_findings():
     assert result["goal"]["baseline_reached"] is False       # a finished assessment is not a reached weakness
 
 
-STORED = Path(__file__).parent / "artifacts" / "external-owasp-benchmarkjava-20261203" / "raw-p6"
+STORED = Path(__file__).resolve().parents[1] / "artifacts" / "external-owasp-benchmarkjava-20261203" / "raw-p6"
 
 
 @pytest.mark.skipif(not STORED.is_dir(), reason="stored p6 records not present")

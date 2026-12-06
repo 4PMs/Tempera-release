@@ -13,8 +13,8 @@ import json
 import unittest
 from pathlib import Path
 
-from tests.test_pipeline_continuity import GOAL, PipelineContinuity, fact_for, prove
-from tests.test_planner_intent_contracts import get
+from tests.agent.test_pipeline_continuity import GOAL, PipelineContinuity, fact_for, prove
+from tests.agent.test_planner_intent_contracts import get
 
 COVERED_GOAL = {"description": "Review the exposure of the public pages.", "goals": ["public pages reviewed"],
                 "objectives": [{"coverage": ["metrics", "probe"]}]}
@@ -299,7 +299,7 @@ class JudgeInputs(unittest.TestCase):
 
 class ConsoleGoalText(unittest.TestCase):
     def test_the_goal_the_judge_reads_is_the_operators_instruction_not_the_planner_guidance(self):
-        from tests.test_console_coverage_config import console_config
+        from tests.console.test_console_coverage_config import console_config
         config = console_config(initial_instruction="Review the security headers of the login page")
         self.assertEqual(config["goal"]["goals"], ["Review the security headers of the login page"])
         self.assertIn("report_finding", config["goal"]["description"])          # guidance stays with the Planner

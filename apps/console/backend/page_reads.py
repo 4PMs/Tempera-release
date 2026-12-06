@@ -28,6 +28,10 @@ class RoeActiveUpdate(BaseModel):
 class ImpactPreview(BaseModel):
     impact_policy: dict | None = None
 
+
+class EnforcementPreview(BaseModel):
+    rules: dict = {}
+
 from .scenario_domain.catalog import ControlCatalog
 from .security.taxonomy import ScenarioTaxonomy
 from .security import alerts, findings
@@ -131,9 +135,10 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
         limits = rules.get("operational_limits") if isinstance(rules.get("operational_limits"), dict) else {}
         compiled = rules.get("compiled_policy")
         impact = rules.get("impact_policy")
+        extras = {key: rules[key] for key in ("objective_scope", "required_protections") if rules.get(key)}
         if isinstance(compiled, dict) and compiled.get("schema_version") == "1.0":
-            return {**compiled, "impact_policy": impact} if isinstance(impact, dict) else compiled
-        return {**({"impact_policy": impact} if isinstance(impact, dict) else {}),
+            return {**compiled, **extras, **({"impact_policy": impact} if isinstance(impact, dict) else {})}
+        return {**({"impact_policy": impact} if isinstance(impact, dict) else {}), **extras,
             "schema_version": "1.0",
             "environment_id": row.get("environment_id"),
             "validity": {
@@ -159,6 +164,8 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
         """Refuse a policy the Agent could not apply, when it is saved, not when a Run starts."""
         try:
             roe_contract.validate_impact_policy(rules.get("impact_policy"))
+            roe_contract.validate_objective_scope(rules.get("objective_scope"))
+            roe_contract.validate_required_protections(rules.get("required_protections"))
         except roe_contract.PolicyContractError as exc:
             raise HTTPException(422, str(exc)) from None
 
@@ -205,6 +212,7 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
         limits["concurrency"] = (raw.get("operational_limits") or {}).get("max_concurrency", limits["concurrency"])
         result["rules"] = rules
         result["rules"]["compiled_policy"] = _compiled_policy(row)
+        result["enforcement"] = roe_contract.describe_enforcement(raw)
         return result
 
     @app.post("/api/roe/impact-preview")
@@ -212,6 +220,12 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
         """What the Agent would apply for this Impact policy, read with the same validation a save uses. Nothing is stored."""
         _checked_impact_policy({"impact_policy": body.impact_policy})
         return {"impact_policy": roe_contract.describe_impact_policy(body.impact_policy)}
+
+    @app.post("/api/roe/enforcement-preview")
+    def enforcement_preview(body: EnforcementPreview):
+        """What each setting of this RoE does today, from the backend's own support list. Nothing is stored."""
+        _checked_impact_policy(body.rules)
+        return roe_contract.describe_enforcement(body.rules)
 
     @app.post("/api/roe")
     def create_roe(body: RoeSave):
@@ -241,6 +255,9 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
         for index, current in enumerate(rows):
             if int(current.get("id", 0)) != roe_id:
                 continue
+            if current.get("status") in ("approved", "retired"):
+                # An approved version is what Runs were admitted under: a change is a new version, never an edit in place.
+                raise HTTPException(409, "an approved RoE version cannot be edited; create a new version")
             row = body.model_dump(mode="json")
             row.update({
                 "id": roe_id,

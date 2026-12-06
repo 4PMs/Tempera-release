@@ -4,7 +4,7 @@ import zipfile
 from unittest import TestCase
 from unittest.mock import patch
 
-from tests import test_product
+from tests.console import test_product
 from console.backend.roe.contract import content_hash
 
 

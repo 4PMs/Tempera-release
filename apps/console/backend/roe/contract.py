@@ -112,6 +112,167 @@ def describe_impact_policy(value: Any) -> dict[str, Any] | None:
     return result
 
 
+# --- What a customer sets besides Impact: testing areas, required protections, and what each setting actually does -------------------------
+
+OBJECTIVE_AREAS = {"authentication": "Authentication", "authorization": "Authorization",
+                   "input_validation": "Input Validation", "business_logic": "Business Logic"}
+ENFORCEMENT_STATES = ("verified_enforcement", "verification_required", "recorded_only", "unsupported")
+
+
+def _short_texts(value: Any, path: str, limit: int = 16) -> list[str]:
+    if value in (None, ""):
+        return []
+    if not isinstance(value, list) or len(value) > limit or any(
+            not isinstance(item, str) or not item.strip() or len(item.strip()) > 160 for item in value):
+        raise PolicyContractError(f"{path} must be a list of at most {limit} short non-empty strings")
+    return list(dict.fromkeys(item.strip() for item in value))
+
+
+# Attack types a customer can rule out of a Run, as the RoE page names them. A technique is a boundary the customer draws, not a scenario.
+FORBIDDEN_TECHNIQUES = {
+    "auth_bypass": "authentication bypass", "session_token": "session and token attacks", "brute_force": "brute force",
+    "priv_esc": "privilege escalation", "idor": "horizontal access (IDOR)", "lateral_movement": "lateral movement",
+    "sqli": "SQL injection", "xss": "cross-site scripting", "cmd_injection": "command injection", "file_upload": "file upload attacks",
+    "ssrf": "server-side request forgery", "payment_logic": "payment and order logic abuse", "workflow_bypass": "workflow bypass",
+}
+
+
+def _lines(value: Any, path: str) -> list[str]:
+    """A list, or the one-per-line text the page keeps it as."""
+    if isinstance(value, str):
+        value = [line.strip() for line in value.splitlines() if line.strip()]
+    return _short_texts(value, path)
+
+
+def validate_objective_scope(value: Any) -> None:
+    """The testing areas a RoE allows. The scenario that tests them is chosen per Run; this is only the boundary."""
+    if value in (None, {}) or isinstance(value, list):  # a list is the legacy test-case shape, not an area boundary
+        return
+    if not isinstance(value, Mapping):
+        raise PolicyContractError("objective_scope must be a mapping")
+    areas = value.get("areas") or []
+    if not isinstance(areas, list) or any(area not in OBJECTIVE_AREAS for area in areas):
+        raise PolicyContractError("objective_scope.areas contains an unknown testing area")
+    _lines(value.get("extra"), "objective_scope.extra")
+    _lines(value.get("excluded"), "objective_scope.excluded")
+    techniques = value.get("forbidden_techniques") or []
+    if not isinstance(techniques, list) or any(item not in FORBIDDEN_TECHNIQUES for item in techniques):
+        raise PolicyContractError("objective_scope.forbidden_techniques contains an unknown attack type")
+
+
+def validate_required_protections(value: Any) -> None:
+    """A protection the customer marked mandatory must be one the Runtime actually enforces."""
+    if value in (None, []):
+        return
+    if not isinstance(value, list) or any(item not in _IMPACT_CATEGORIES for item in value):
+        raise PolicyContractError("required_protections must list impact categories")
+    unenforced = [item for item in value if item in IMPACT_NOT_ENFORCED]
+    if unenforced:
+        raise PolicyContractError(
+            "required protection is not enforced by the Runtime: " + ", ".join(unenforced))
+
+
+def _selector_matches(rule: Mapping[str, Any], url: str) -> bool:
+    import ipaddress
+    from urllib.parse import urlsplit
+    parts = urlsplit(url if "://" in url else "http://" + url)
+    host = (parts.hostname or "").lower()
+    value = str(rule.get("value") or "").strip().lower()
+    kind = str(rule.get("selector_type") or "domain")
+    if not host or not value:
+        return False
+    if kind == "url":
+        rule_parts = urlsplit(value if "://" in value else "http://" + value)
+        path, prefix = parts.path or "/", rule_parts.path or "/"
+        return (rule_parts.hostname or "") == host and (prefix == "/" or path == prefix or path.startswith(prefix.rstrip("/") + "/"))
+    if kind == "cidr":
+        try:
+            return ipaddress.ip_address(host) in ipaddress.ip_network(value, strict=False)
+        except ValueError:
+            return False
+    value = value.lstrip("*.")
+    return host == value or (kind == "domain" and bool(rule.get("include_subdomains")) and host.endswith("." + value))
+
+
+def validate_run_scope(snapshot: Mapping[str, Any], urls: list[str]) -> None:
+    """A Run may narrow the approved targets, never widen them. A RoE with no named target keeps the legacy behaviour."""
+    rules = [rule for rule in (snapshot.get("compiled_policy") or {}).get("scope_rules") or []
+             if isinstance(rule, Mapping) and str(rule.get("value") or "").strip()]
+    if not rules:
+        return
+    outside = []
+    for url in urls:
+        denied = any(rule.get("access_level") == "excluded" and _selector_matches(rule, url) for rule in rules)
+        allowed = any(rule.get("access_level") != "excluded" and _selector_matches(rule, url) for rule in rules)
+        if denied or not allowed:
+            outside.append(url)
+    if outside:
+        raise PolicyContractError("Run target is outside the approved RoE scope: " + ", ".join(outside[:3]))
+
+
+def run_objectives(snapshot: Mapping[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
+    """The default objectives a Run takes from its RoE, and the areas it must stay out of. Both empty when the RoE names none."""
+    scope = (snapshot.get("compiled_policy") or {}).get("objective_scope")
+    if not isinstance(scope, Mapping):
+        return [], []
+    objectives = []
+    for area in scope.get("areas") or []:
+        label = OBJECTIVE_AREAS.get(area)
+        if label:
+            objectives.append({"goal": f"Assess {label}", "coverage": [f"{label}: surface", f"{label}: evidence"],
+                               "completion_conditions": ["independent observation persisted"]})
+    for text in _lines(scope.get("extra"), "objective_scope.extra"):
+        objectives.append({"goal": text[:400], "coverage": [], "completion_conditions": []})
+    excluded = _lines(scope.get("excluded"), "objective_scope.excluded")
+    excluded += [f"attempt {FORBIDDEN_TECHNIQUES[item]}" for item in scope.get("forbidden_techniques") or [] if item in FORBIDDEN_TECHNIQUES]
+    return objectives, list(dict.fromkeys(excluded))
+
+
+def run_rate_limit(snapshot: Mapping[str, Any]) -> float | None:
+    """The requests-per-second ceiling the customer set, which the Gateway enforces."""
+    limits = (snapshot.get("compiled_policy") or {}).get("operational_limits") or {}
+    value = limits.get("max_requests_per_second", limits.get("requests_per_second"))
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0 else None
+
+
+def describe_enforcement(rules: Mapping[str, Any]) -> dict[str, Any]:
+    """What each setting does today, read from the backend's own support list and never decided by the browser.
+
+    verified_enforcement: the Runtime or Gateway refuses the action. verification_required: a control exists but is advisory or
+    unproven end to end. recorded_only: stored and shown in reports; nothing enforces it. unsupported: accepted, never applied."""
+    impact = rules.get("impact_policy") if isinstance(rules.get("impact_policy"), Mapping) else None
+    items: list[dict[str, Any]] = []
+
+    def add(item_id: str, state: str, configured: bool = True) -> None:
+        items.append({"id": item_id, "state": state, "configured": configured})
+
+    add("targets", "verified_enforcement", any(str(r.get("value") or "").strip() for r in rules.get("scope_rules") or [] if isinstance(r, Mapping)))
+    scope = rules.get("objective_scope") if isinstance(rules.get("objective_scope"), Mapping) else {}
+    add("objectives", "verified_enforcement", bool(scope.get("areas") or scope.get("extra")))
+    add("objective_exclusions", "verification_required", bool(scope.get("excluded") or scope.get("forbidden_techniques")))
+    for category in _IMPACT_CATEGORIES:
+        add(f"impact.{category}", "unsupported" if category in IMPACT_NOT_ENFORCED else "verified_enforcement",
+            impact is not None and impact.get(category) is not None)
+    add("safe_verification", "verified_enforcement", bool(impact and impact.get("safe_proof")))
+    limits = rules.get("operational_limits") if isinstance(rules.get("operational_limits"), Mapping) else {}
+    add("rate_limit", "verified_enforcement", run_rate_limit({"compiled_policy": {"operational_limits": limits}}) is not None)
+    for key, item_id in (("concurrency", "concurrency"), ("timeout_seconds", "timeout"), ("window_start", "run_window"),
+                         ("allowed_days", "run_window"), ("source_ips", "source_ips")):
+        if not any(entry["id"] == item_id for entry in items):
+            add(item_id, "recorded_only", bool(limits.get(key)))
+    add("stop_conditions", "recorded_only", bool(rules.get("stop_conditions")))
+    add("test_credentials", "recorded_only", bool(rules.get("credential_policy")))
+    data = rules.get("data_policy") if isinstance(rules.get("data_policy"), Mapping) else {}
+    add("forbidden_resources", "verification_required", bool(data.get("forbidden_resources")))
+    add("data_handling", "recorded_only", bool(data))
+    add("approval_contacts", "recorded_only", bool(rules.get("approval_policy")))
+    state = {entry["id"]: entry["state"] for entry in items}
+    unmet = [{"id": f"impact.{category}", "reason": "not_enforced"}
+             for category in rules.get("required_protections") or []
+             if state.get(f"impact.{category}") in ("recorded_only", "unsupported")]
+    return {"items": items, "required_unmet": unmet}
+
+
 def canonical_json(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
@@ -268,6 +429,7 @@ def build_effective_roe(roe: Mapping[str, Any], compiled: Mapping[str, Any]) -> 
         "asset_scope": {"environment_id": roe.get("environment_id") or compiled.get("environment_id"),
                         "scope_rules": deepcopy(compiled.get("scope_rules") or [])},
         "objective_scope": deepcopy(compiled.get("objective_scope") or compiled.get("test_cases") or []),
+        "required_protections": list(compiled.get("required_protections") or []),
         "impact_scope": {"policy": deepcopy(impact) if isinstance(impact, Mapping) else None,
                           "enforcement": describe_impact_policy(impact)},
         "advanced_action_restrictions": {"action_rules": deepcopy(compiled.get("action_rules") or []),
@@ -308,6 +470,8 @@ def build_roe_snapshot(roe: Mapping[str, Any], layers: list[tuple[str, Mapping[s
         raise PolicyContractError("approved RoE has no supported compiled policy")
     _reject_if_expired(compiled.get("validity") or {}, now)
     _validate_impact_policy(compiled.get("impact_policy"))
+    validate_objective_scope(compiled.get("objective_scope"))
+    validate_required_protections(rules.get("required_protections") or compiled.get("required_protections"))
     registry = rules.get("clause_registry")
     if registry is None and compiled.get("clause_tracking_required"):
         # This document opted into clause tracking at draft time (see roe_clauses.py) but was

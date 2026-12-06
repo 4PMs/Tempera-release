@@ -11,8 +11,8 @@ import json
 import unittest
 from pathlib import Path
 
-from tests.test_pipeline_continuity import PipelineContinuity
-from tests.test_planner_intent_contracts import get
+from tests.agent.test_pipeline_continuity import PipelineContinuity
+from tests.agent.test_planner_intent_contracts import get
 
 OUT = "http://elsewhere.invalid"
 GOAL_TEXT = "Review the metrics page and also the vendor portal on another host."
@@ -297,7 +297,7 @@ class CapabilityContractMatchesCode(unittest.TestCase):
         self.assertIn("governed", active_test["note"])
 
     def test_the_run_result_carries_the_contract(self):
-        runner = (Path(__file__).resolve().parents[1] / "packages/tempera-agent/src/tempera/agent/runner.py").read_text(encoding="utf8")
+        runner = (Path(__file__).resolve().parents[2] / "packages/tempera-agent/src/tempera/agent/runner.py").read_text(encoding="utf8")
         self.assertIn('"capability_contract"', runner)
 
 

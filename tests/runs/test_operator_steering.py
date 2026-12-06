@@ -91,7 +91,7 @@ class InARun(unittest.TestCase):
     while the first plan is being made, and the instruction has to reach the next Strategy call and come out the other side."""
 
     def scenario(self, steer_text, second_plan):
-        from tests.test_planner_intent_contracts import PlannerContracts, Scripted, get
+        from tests.agent.test_planner_intent_contracts import PlannerContracts, Scripted, get
         base_case = PlannerContracts("scenario")
         base_case.addCleanup = self.addCleanup
         prompts = []
@@ -118,7 +118,7 @@ class InARun(unittest.TestCase):
         return store.show(1)["instruction_log"], {i["intent_id"]: i for i in store.show(1)["intents"]}
 
     def test_an_instruction_given_mid_run_reaches_strategy_and_its_plan_is_applied_first(self):
-        from tests.test_planner_intent_contracts import get
+        from tests.agent.test_planner_intent_contracts import get
         result, prompts = self.scenario("look at the legacy pages only",
                                         lambda b: [get(b, "/legacy/", intent_id="legacy")])
         rows, intents = self.instructions()
@@ -129,7 +129,7 @@ class InARun(unittest.TestCase):
         self.assertNotEqual(result.get("status"), "failed", result)
 
     def test_an_instruction_that_leads_outside_the_scope_is_rejected_and_the_task_goes_on(self):
-        from tests.test_planner_intent_contracts import get
+        from tests.agent.test_planner_intent_contracts import get
         result, _ = self.scenario("also test http://other.example/admin",
                                   lambda b: [("scoped_http_get", {"url": "http://other.example/admin", "purpose": "x",
                                                                   "intent_id": "out"})])

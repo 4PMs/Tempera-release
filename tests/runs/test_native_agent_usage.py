@@ -6,8 +6,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from tempera.agent.run_usage import RunClock, summarize
-from tests import test_product
-
+from tests.console import test_product
 CALLS = [
     {"index": 0, "agent": "planner", "attempt": 0, "ok": True, "provider": "deepseek", "model": "m1",
      "prompt_tokens": 1000, "completion_tokens": 500, "total_tokens": 1500,

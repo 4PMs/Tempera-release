@@ -10,14 +10,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "apps" / "gateway" / "observer"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "apps" / "gateway" / "observer"))
 
 from console.backend.runs import gateway_closure as closure  # noqa: E402
 from tempera.verification.post_run import verify_run_with_gateway  # noqa: E402
-from tests.test_gateway_seal import ACTION, native_event  # noqa: E402
-from tests.test_post_run_verification import METRICS, PostRun  # noqa: E402
+from tests.gateway.test_gateway_seal import ACTION, native_event  # noqa: E402
+from tests.verification.test_post_run_verification import METRICS, PostRun  # noqa: E402
 
-_spec = importlib.util.spec_from_file_location("seal_for_closure_tests", Path(__file__).resolve().parents[1] / "apps" / "gateway" / "observer" / "tempera_gateway" / "seal.py")
+_spec = importlib.util.spec_from_file_location("seal_for_closure_tests", Path(__file__).resolve().parents[2] / "apps" / "gateway" / "observer" / "tempera_gateway" / "seal.py")
 _seal = importlib.util.module_from_spec(_spec)
 sys.modules["seal_for_closure_tests"] = _seal
 _spec.loader.exec_module(_seal)

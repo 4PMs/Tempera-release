@@ -11,8 +11,8 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from tests.test_console_coverage_config import console_config
-from tests.test_roe_impact_policy_page import POLICY, save
+from tests.console.test_console_coverage_config import console_config
+from tests.roe.test_roe_impact_policy_page import POLICY, save
 
 
 def load_app(gate):

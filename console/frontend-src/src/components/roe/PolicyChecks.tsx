@@ -8,7 +8,7 @@ import type { TestResult } from "./evaluate";
 import type { Problem, Section } from "./problems";
 import { Mark } from "./RoeSimulator";
 
-const SECTION_WORD: Record<Section, string> = { basic: "기본 정보", targets: "대상 범위", limits: "운영 제한", exceptions: "예외 규칙", tests: "테스트" };
+const SECTION_WORD: Record<Section, string> = { basic: "점검 정보", impact: "영향 제한", targets: "점검 대상", limits: "실행 제한", exceptions: "예외 규칙", tests: "테스트" };
 const WORD = POLICY_VERDICT_LABEL;
 type TestFilter = "all" | "passed" | "failed";
 

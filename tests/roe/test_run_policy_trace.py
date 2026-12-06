@@ -11,7 +11,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from console.backend.runs import policy_trace
-from tests.test_run_contract_preview import load_app
+from tests.roe.test_run_contract_preview import load_app
 
 
 def observation(n, **fields):

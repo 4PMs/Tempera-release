@@ -16,7 +16,7 @@ from tempera.agent.run_usage import BudgetedProvider, MeteredProvider, UsageLog
 from tempera.evidence.store import EvidenceStore
 from tempera.db.tasks import TaskStore
 from tempera.verification.post_run import verify_run_with_gateway
-from tests.test_persisted_verification_and_shadow import Reporter, _Quiet
+from tests.verification.test_persisted_verification_and_shadow import Reporter, _Quiet
 
 
 class NoClaimReporter(Reporter):

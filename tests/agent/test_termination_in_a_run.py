@@ -4,7 +4,7 @@ import time
 import unittest
 from types import SimpleNamespace
 
-from tests.test_planner_intent_contracts import PlannerContracts, Scripted, get
+from tests.agent.test_planner_intent_contracts import PlannerContracts, Scripted, get
 
 
 class Timed(Scripted):

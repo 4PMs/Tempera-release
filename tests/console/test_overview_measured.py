@@ -5,9 +5,7 @@ from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
 
-from tests import test_product
-
-
+from tests.console import test_product
 def export(root: Path, run_id: str, *, tokens=None) -> None:
     folder = root / "agent-runs" / run_id
     folder.mkdir(parents=True)

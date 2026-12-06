@@ -15,9 +15,7 @@ from uuid import uuid4
 
 import httpx
 
-from tests import test_product
-
-
+from tests.console import test_product
 @unittest.skipUnless(hasattr(socket, "AF_UNIX"), "requires Unix domain sockets")
 class ReplayGatewayIntegration(unittest.TestCase):
     @classmethod

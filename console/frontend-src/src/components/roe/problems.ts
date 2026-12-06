@@ -1,7 +1,7 @@
 import { matches, parseTarget, runTests } from "./evaluate.ts";
 import { actionName, POLICY_VERDICT_LABEL, type Policy, type ScopeRule } from "./model.ts";
 
-export type Section = "basic" | "targets" | "limits" | "exceptions" | "tests";
+export type Section = "basic" | "impact" | "targets" | "limits" | "exceptions" | "tests";
 /** What is wrong with a RoE before it is saved: an error stops an approval, a warning is something that will not do what it looks like. */
 export type Problem = { id: string; section: Section; level: "error" | "warning"; text: string; fields?: string[] };
 

@@ -1,5 +1,5 @@
 from tempera.runtime.config import resolve_runtime_configuration
-from tests.test_console_coverage_config import console_config
+from tests.console.test_console_coverage_config import console_config
 
 
 def test_omitted_timeout_uses_default_and_explicit_120_is_not_a_sentinel():

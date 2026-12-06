@@ -10,8 +10,7 @@ from unittest.mock import patch
 from console.backend.runs import environment_link
 from tempera.agent.run_identity import environment_id, run_identity
 from tempera.db.tasks import TaskStore
-from tests import test_product
-
+from tests.console import test_product
 TARGET = "http://10.0.0.5:8080/"
 
 

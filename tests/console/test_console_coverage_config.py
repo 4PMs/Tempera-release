@@ -11,8 +11,8 @@ import yaml
 
 from console.backend.runs import coverage_config
 from console.backend.runs.local_orchestrator import LocalOrchestrator
-from tests.test_planner_intent_contracts import PlannerContracts, get
-from tests.test_three_agents_in_a_run import Recording
+from tests.agent.test_planner_intent_contracts import PlannerContracts, get
+from tests.agent.test_three_agents_in_a_run import Recording
 
 
 def console_config(**extra):

@@ -6,8 +6,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from console.backend.runs import finding_verification
-from tests import test_product
-
+from tests.console import test_product
 DIGEST = "a" * 64
 
 

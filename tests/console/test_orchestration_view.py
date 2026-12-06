@@ -11,7 +11,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from console.backend.runs import orchestration_view
-from tests.test_planner_intent_contracts import PlannerContracts, get
+from tests.agent.test_planner_intent_contracts import PlannerContracts, get
 
 
 class Capture(PlannerContracts):

@@ -420,7 +420,7 @@ class GatewayRelay(unittest.TestCase):
     def test_the_relayed_response_carries_only_the_targets_headers(self):
         import http.client
         import sys
-        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "apps/gateway/observer"))
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "apps/gateway/observer"))
         from werkzeug.serving import make_server
         from tempera_gateway.session import RelayRequestHandler
 

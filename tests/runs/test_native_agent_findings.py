@@ -8,9 +8,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from tempera.db.tasks import TaskStore
-from tests import test_product
-
-
+from tests.console import test_product
 def native_export(root: Path, run_id: str, *, with_finding: bool) -> None:
     folder = root / "agent-runs" / run_id
     folder.mkdir(parents=True)

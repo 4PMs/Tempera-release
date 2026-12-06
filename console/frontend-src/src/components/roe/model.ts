@@ -60,7 +60,7 @@ export const accessName = (id: string) => (id === "excluded" ? "명시적 제외
 export type RoeRecord = {
   id: number; company_id: string; engagement_id: string; version: number; label: string;
   status: "draft" | "approved" | "retired"; lifecycle_status: string; environment_id: string;
-  valid_from?: string; valid_until?: string; timezone: string; rules: Record<string, any>;
+  valid_from?: string; valid_until?: string; timezone: string; rules: Record<string, any>; enforcement?: import("./enforcement.ts").EnforcementReport;
   original_filename?: string; original_sha256?: string; approved_by?: string; approved_at?: string; created_at?: string;
 };
 export const statusWord = (item: Pick<RoeRecord, "status" | "lifecycle_status">) => (item.status === "approved" ? "승인" : item.status === "retired" ? "폐기" : item.lifecycle_status === "review" ? "검토 대기" : "초안");

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from tests.test_console_coverage_config import console_config
+from tests.console.test_console_coverage_config import console_config
 
 POLICY = {
     "data_integrity": {"decision": "deny", "paths": ["/app/records"]},
@@ -81,14 +81,16 @@ class ImpactPolicyOnTheRoePage(unittest.TestCase):
         row = self.make({"impact_policy": POLICY})
         self.assertEqual(self.client.put(f"/api/roe/{row['id']}", json=save({"impact_policy": {"no_signal": "never"}})).status_code, 422)
 
-    def test_an_edit_needs_approval_again_and_keeps_the_new_policy(self):
+    def test_an_approved_version_cannot_be_edited_in_place_and_a_new_version_needs_approval(self):
         row = self.make({"impact_policy": POLICY})
         self.assertEqual(self.approve(row["id"])["status"], "approved")
         changed = {**POLICY, "data_integrity": {"decision": "require_approval", "paths": ["/app/records", "/app/orders"]}}
-        edited = self.client.put(f"/api/roe/{row['id']}", json=save({"impact_policy": changed})).json()
-        self.assertEqual(edited["status"], "draft")
-        self.assertEqual(edited["version"], row["version"] + 1)
-        self.assertEqual(edited["rules"]["impact_policy"], changed)
+        refused = self.client.put(f"/api/roe/{row['id']}", json=save({"impact_policy": changed}))
+        self.assertEqual(refused.status_code, 409)
+        kept = next(item for item in self.client.get("/api/roe").json() if item["id"] == row["id"])
+        self.assertEqual((kept["status"], kept["version"], kept["rules"]["impact_policy"]), ("approved", row["version"], POLICY))
+        created = self.client.post("/api/roe", json=save({"impact_policy": changed})).json()
+        self.assertEqual((created["status"], created["rules"]["impact_policy"]), ("draft", changed))
 
     def test_the_approved_policy_is_the_one_a_new_run_is_admitted_under(self):
         row = self.approve(self.make({"impact_policy": POLICY})["id"])
@@ -103,14 +105,22 @@ class ImpactPolicyOnTheRoePage(unittest.TestCase):
         self.assertEqual((policy.safe_proof_methods, policy.safe_proof_resources, policy.safe_proof_techniques),
                          (("GET", "HEAD"), ("/app/status",), ("verify exposure",)))
 
-    def test_an_unapproved_edit_cannot_be_bound_to_a_run(self):
+    def test_a_draft_cannot_be_bound_to_a_run(self):
         from console.backend.roe.contract import PolicyContractError, build_roe_snapshot
-        row = self.approve(self.make({"impact_policy": POLICY})["id"])
-        self.client.put(f"/api/roe/{row['id']}", json=save({"impact_policy": {"unknown": "deny"}}))
-        current = next(item for item in self.client.get("/api/roe").json() if item["id"] == row["id"])
-        self.assertEqual(current["status"], "draft")
-        with self.assertRaises(PolicyContractError):      # the Run would have taken the edit before a person approved it
-            build_roe_snapshot(current)
+        row = self.make({"impact_policy": POLICY})
+        with self.assertRaises(PolicyContractError):      # a person has not approved it
+            build_roe_snapshot(row)
+
+    def test_the_page_reads_what_each_setting_does_from_the_backend(self):
+        shown = self.client.post("/api/roe/enforcement-preview", json={"rules": {"impact_policy": POLICY}}).json()
+        states = {item["id"]: item["state"] for item in shown["items"]}
+        self.assertEqual((states["impact.data_integrity"], states["impact.system_changes"], states["concurrency"]),
+                         ("verified_enforcement", "unsupported", "recorded_only"))
+        refused = self.client.post("/api/roe/enforcement-preview", json={"rules": {"required_protections": ["system_changes"]}})
+        self.assertEqual(refused.status_code, 422)
+        row = self.make({"impact_policy": POLICY})
+        self.assertIn("enforcement", row)
+        self.assertEqual(row["enforcement"]["required_unmet"], [])
 
     def test_a_roe_without_an_impact_policy_has_none(self):
         policy = self.snapshot_policy(self.approve(self.make({"scope_rules": []})["id"]))

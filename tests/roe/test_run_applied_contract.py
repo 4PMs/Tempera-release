@@ -3,8 +3,8 @@ import unittest
 
 from fastapi.testclient import TestClient
 
-from tests.test_roe_impact_policy_page import POLICY, save
-from tests.test_run_contract_preview import REQUEST, load_app
+from tests.roe.test_roe_impact_policy_page import POLICY, save
+from tests.roe.test_run_contract_preview import REQUEST, load_app
 
 
 class AppliedContract(unittest.TestCase):
@@ -42,9 +42,10 @@ class AppliedContract(unittest.TestCase):
         row = self.approved_roe(POLICY)
         run_id = self.draft(roe_id=row["id"])
         before = self.client.get(f"/api/runs/{run_id}/contract").json()["roe"]
-        changed = self.client.put(f"/api/roe/{row['id']}", json=save({"impact_policy": {**POLICY, "data_integrity": "allow"}}))
-        self.assertEqual(changed.status_code, 200)
-        self.client.post(f"/api/roe/{row['id']}/approve", json={"approved_by": "operator"})
+        edited = {**POLICY, "data_integrity": "allow"}
+        self.assertEqual(self.client.put(f"/api/roe/{row['id']}", json=save({"impact_policy": edited})).status_code, 409)
+        newer = self.client.post("/api/roe", json=save({"impact_policy": edited})).json()
+        self.client.post(f"/api/roe/{newer['id']}/approve", json={"approved_by": "operator"})
         after = self.client.get(f"/api/runs/{run_id}/contract").json()["roe"]
         self.assertEqual(after, before)
         self.assertEqual(after["impact_policy"]["categories"]["data_integrity"]["decision"], "deny")

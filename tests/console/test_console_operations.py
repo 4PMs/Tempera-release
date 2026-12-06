@@ -8,9 +8,7 @@ from unittest.mock import patch
 from docx import Document
 
 from console.backend.notifications import notifier, notify
-from tests import test_product
-
-
+from tests.console import test_product
 class ConsoleOperations(TestCase):
     setUpClass = classmethod(test_product.Product.setUpClass.__func__)
     make_run = test_product.Product.make_run

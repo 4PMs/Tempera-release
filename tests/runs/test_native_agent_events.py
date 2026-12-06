@@ -5,9 +5,7 @@ from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
 
-from tests import test_product
-
-
+from tests.console import test_product
 class NativeAgentEvents(TestCase):
     setUpClass = classmethod(test_product.Product.setUpClass.__func__)
 

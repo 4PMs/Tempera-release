@@ -6,19 +6,19 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "apps" / "gateway" / "observer"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "apps" / "gateway" / "observer"))
 
 from tempera.db.tasks import TaskStore  # noqa: E402
 from tempera.verification.post_run import PostRunError, RESULT_FILE, SOURCE_FILE, verify_run_with_gateway  # noqa: E402
 import importlib.util  # noqa: E402
 
 # seal.py needs only the standard library; load it by path so the Gateway's web dependencies are not required here.
-_spec = importlib.util.spec_from_file_location("tempera_gateway_seal", Path(__file__).resolve().parents[1] / "apps" / "gateway" / "observer" / "tempera_gateway" / "seal.py")
+_spec = importlib.util.spec_from_file_location("tempera_gateway_seal", Path(__file__).resolve().parents[2] / "apps" / "gateway" / "observer" / "tempera_gateway" / "seal.py")
 _seal = importlib.util.module_from_spec(_spec)
 sys.modules["tempera_gateway_seal"] = _seal
 _spec.loader.exec_module(_seal)
 seal_export = _seal.seal_export
-from tests.test_gateway_seal import ACTION, native_event  # noqa: E402
+from tests.gateway.test_gateway_seal import ACTION, native_event  # noqa: E402
 
 METRICS = b"# HELP http_requests_total Total\n# TYPE http_requests_total counter\nhttp_requests_total 12\n"
 HEALTH = b'{"status":"ok"}'

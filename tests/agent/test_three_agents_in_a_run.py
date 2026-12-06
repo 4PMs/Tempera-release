@@ -8,7 +8,7 @@ import unittest
 from datetime import datetime
 from types import SimpleNamespace
 
-from tests.test_planner_intent_contracts import PlannerContracts, Scripted, contracts, get
+from tests.agent.test_planner_intent_contracts import PlannerContracts, Scripted, contracts, get
 
 
 class _Quiet(PlannerContracts):

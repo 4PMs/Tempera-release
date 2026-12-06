@@ -1,7 +1,7 @@
 import type { Policy } from "./model.ts";
 
 const DECISIONS = ["allow", "deny", "require_approval"];
-const KEYS = ["company_id", "engagement_id", "label", "environment_id", "valid_from", "valid_until", "timezone", "scope_rules", "action_rules", "operational_limits", "credential_policy", "data_policy", "approval_policy", "stop_conditions", "test_cases", "exceptions"] as const;
+const KEYS = ["company_id", "engagement_id", "label", "environment_id", "valid_from", "valid_until", "timezone", "scope_rules", "action_rules", "operational_limits", "credential_policy", "data_policy", "approval_policy", "objective_scope", "stop_conditions", "test_cases", "exceptions"] as const;
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 /**

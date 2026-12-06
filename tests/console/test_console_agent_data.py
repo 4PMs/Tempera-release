@@ -6,8 +6,8 @@ import unittest
 from pathlib import Path
 
 from console.backend.runs import orchestration_view
-from tests.test_planner_intent_contracts import get
-from tests.test_three_agents_in_a_run import GOAL, Recording, ThreeAgents
+from tests.agent.test_planner_intent_contracts import get
+from tests.agent.test_three_agents_in_a_run import GOAL, Recording, ThreeAgents
 
 
 class ViewData(ThreeAgents):

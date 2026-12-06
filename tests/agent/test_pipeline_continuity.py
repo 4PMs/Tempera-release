@@ -8,7 +8,7 @@ import json
 import unittest
 from types import SimpleNamespace
 
-from tests.test_planner_intent_contracts import PlannerContracts, get
+from tests.agent.test_planner_intent_contracts import PlannerContracts, get
 
 # A benchmark-style goal: no Coverage items, so only a proof can meet it.
 GOAL = {"description": "Read the exposed metrics page.", "goals": ["metrics page content confirmed"]}

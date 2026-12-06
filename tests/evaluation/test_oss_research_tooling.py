@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 OSS_DIR = ROOT / "scripts" / "oss-research"
 if str(OSS_DIR) not in sys.path:
     sys.path.insert(0, str(OSS_DIR))

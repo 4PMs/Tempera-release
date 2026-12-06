@@ -1690,8 +1690,14 @@ def _prepare_run_payload(config: RunConfig) -> dict:
             try:
                 payload["roe_policy_snapshot"] = build_roe_snapshot(selected_roe)
                 roe_contract.validate_run_binding(payload["roe_policy_snapshot"], payload.get("environment"))
+                snapshot = payload["roe_policy_snapshot"]
+                # A Run may narrow the approved targets, never widen them.
+                requested = [item for item in (payload.get("target_url"), payload.get("target"), payload.get("upstream"),
+                                               *(payload.get("scope_include") or [])) if isinstance(item, str) and item.strip()]
+                roe_contract.validate_run_scope(snapshot, requested)
             except PolicyContractError as exc:
                 raise HTTPException(409, str(exc)) from exc
+            _apply_roe_defaults(payload, snapshot)
             payload["roe_filter_text"] = product_roe_filter_text(selected_roe)
         elif (text := active_roe_filter_text(payload.get("roe_tier"))):
             payload["roe_filter_text"] = text
@@ -1796,6 +1802,20 @@ def add_run_prompt(run_id: str, body: RunPrompt):
         raise HTTPException(404, "run not found") from None
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from None
+
+
+def _apply_roe_defaults(payload: dict, snapshot: dict) -> None:
+    """What the approved RoE contributes to a Run request: its testing areas as objectives (when the Run names none), the areas it
+    excludes as prohibitions, and its request-rate ceiling (the stricter of the two when the Run also sets one)."""
+    objectives, excluded = roe_contract.run_objectives(snapshot)
+    if objectives and not payload.get("objectives"):
+        payload["objectives"] = objectives
+    if excluded:
+        payload["excluded_actions"] = list(dict.fromkeys([*(payload.get("excluded_actions") or []), *excluded]))
+    ceiling = roe_contract.run_rate_limit(snapshot)
+    if ceiling is not None:
+        requested = payload.get("max_requests_per_second")
+        payload["max_requests_per_second"] = min(ceiling, requested) if requested else ceiling
 
 
 def selected_product_roe(roe_id: int | None) -> dict | None:

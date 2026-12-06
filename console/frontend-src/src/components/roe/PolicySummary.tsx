@@ -1,0 +1,37 @@
+import { t } from "@/i18n";
+import { cn } from "@/lib/utils";
+import { STATE_LABEL, STATE_ORDER, type EnforcementState } from "./enforcement";
+
+export type SummaryRow = { label: string; value: string };
+export type SummaryIssue = { id: string; text: string; onGo?: () => void };
+
+/**
+ * The policy as it will run, beside the form: what the customer has set, how much of it the Runtime enforces, the approval state and what
+ * still has to be fixed before a Run can use it. It states and counts; the form is where anything is changed.
+ */
+export function PolicySummary({ title, status, rows, counts, issues }: {
+  title: string; status: string; rows: SummaryRow[]; counts: Record<EnforcementState, number> | undefined; issues: SummaryIssue[];
+}) {
+  return (
+    <section aria-label={t(title)} className="rounded-lg border border-border bg-card">
+      <header className="flex items-center justify-between gap-2 px-4 pt-3"><h3 className="m-0 text-sm font-medium">{t(title)}</h3><span className="text-xs text-muted-foreground">{status}</span></header>
+      <dl className="m-0 grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 px-4 py-3 text-sm">
+        {rows.map((row) => <div key={row.label} className="contents"><dt className="text-muted-foreground">{t(row.label)}</dt><dd className="m-0 min-w-0 break-words">{row.value}</dd></div>)}
+      </dl>
+      {counts && <div className="border-t border-border px-4 py-3">
+        <h4 className="m-0 mb-1.5 text-xs font-medium text-muted-foreground">{t("정책 집행")}</h4>
+        <ul className="m-0 grid list-none grid-cols-2 gap-x-3 gap-y-1 p-0 text-sm">
+          {STATE_ORDER.map((state) => <li key={state} className={cn("flex items-baseline justify-between", counts[state] === 0 && "text-muted-foreground")}><span>{t(STATE_LABEL[state])}</span><span className="tabular-nums">{counts[state]}</span></li>)}
+        </ul>
+      </div>}
+      <div className="border-t border-border px-4 py-3" aria-live="polite">
+        <h4 className="m-0 mb-1.5 text-xs font-medium text-muted-foreground">{t("실행 전 해결할 것")}</h4>
+        {issues.length === 0
+          ? <p className="m-0 text-sm text-muted-foreground">{t("해결할 문제가 없습니다")}</p>
+          : <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-sm">{issues.map((issue) => <li key={issue.id}>{issue.onGo
+            ? <button type="button" onClick={issue.onGo} className="w-full rounded-sm text-left text-destructive underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{issue.text}</button>
+            : <span className="text-destructive">{issue.text}</span>}</li>)}</ul>}
+      </div>
+    </section>
+  );
+}

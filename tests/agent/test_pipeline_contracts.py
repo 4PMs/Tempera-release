@@ -8,13 +8,13 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from tempera.evidence.gateway_correlation import _normalize_url_for_comparison, correlate_gateway_events  # noqa: E402
 from tempera.verification.claims import CLAIM_PARAMETER, claim_parameter_errors  # noqa: E402
 from tempera.verification.post_run import RESULT_FILE, SOURCE_FILE, _declared_actions, verify_run_with_gateway  # noqa: E402
-from tests.test_gateway_seal import ACTION, native_event, seal_export  # noqa: E402
-from tests.test_post_run_verification import ENDPOINT, METRICS, PostRun  # noqa: E402
+from tests.gateway.test_gateway_seal import ACTION, native_event, seal_export  # noqa: E402
+from tests.verification.test_post_run_verification import ENDPOINT, METRICS, PostRun  # noqa: E402
 
 SQL_ERROR = b"HTTP 500 org.springframework.jdbc.BadSqlGrammarException: bad SQL grammar [SELECT ... PASSWORD=''']"
 
@@ -230,7 +230,7 @@ class UrlComparison(unittest.TestCase):
     def test_three_of_the_four_preserved_url_mismatches_were_only_percent_encoding_and_one_is_a_real_difference(self):
         """The 4 `url_mismatch` rows of the 34 stored post-run files. Decoded comparison matches the 3 encoding cases and leaves
         the fourth - the Agent declared a duplicated parameter (Area=1 ... Area=3), the Gateway observed only Area=3 - a mismatch."""
-        root = Path(__file__).parent / "artifacts" / "external-owasp-benchmarkjava-20261203" / "raw"
+        root = Path(__file__).resolve().parents[1] / "artifacts" / "external-owasp-benchmarkjava-20261203" / "raw"
         rows = [m for f in sorted(root.glob("*/verification-gateway.json"))
                 for m in json.loads(f.read_text(encoding="utf-8"))["correlation"]["matches"] if m["match_status"] == "url_mismatch"]
         self.assertEqual(len(rows), 4)
@@ -242,7 +242,7 @@ class UrlComparison(unittest.TestCase):
         self.assertNotIn("Area=1", different[0]["observed_url"])
 
     def test_the_preserved_method_mismatches_are_all_get_declared_for_a_head_observation(self):
-        root = Path(__file__).parent / "artifacts" / "external-owasp-benchmarkjava-20261203" / "raw"
+        root = Path(__file__).resolve().parents[1] / "artifacts" / "external-owasp-benchmarkjava-20261203" / "raw"
         pairs = {(m["declared_method"], m["observed_method"]) for f in sorted(root.glob("*/verification-gateway.json"))
                  for m in json.loads(f.read_text(encoding="utf-8"))["correlation"]["matches"] if m["match_status"] == "method_mismatch"}
         self.assertEqual(pairs, {("GET", "HEAD")})
@@ -250,7 +250,7 @@ class UrlComparison(unittest.TestCase):
 
 from types import SimpleNamespace  # noqa: E402
 
-from tests.test_persisted_verification_and_shadow import Reporter, _Quiet  # noqa: E402
+from tests.verification.test_persisted_verification_and_shadow import Reporter, _Quiet  # noqa: E402
 
 
 def _reporter_with(**extra):

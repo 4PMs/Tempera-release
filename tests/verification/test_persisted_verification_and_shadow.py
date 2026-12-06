@@ -9,8 +9,8 @@ from types import SimpleNamespace
 from tempera.agent.coordination import IntentRequest, PlanResult, TaskCoordinator, WorkerResult
 from tempera.agents.verification import VerificationAgent
 from tempera.db.tasks import TaskStore
-from tests.test_planner_intent_contracts import PlannerContracts, Scripted, get
-from tests.test_verification_followup import observation, read
+from tests.agent.test_planner_intent_contracts import PlannerContracts, Scripted, get
+from tests.verification.test_verification_followup import observation, read
 
 
 class Persistence(unittest.TestCase):

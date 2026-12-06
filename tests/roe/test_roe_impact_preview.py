@@ -8,7 +8,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from tests.test_roe_impact_policy_page import POLICY
+from tests.roe.test_roe_impact_policy_page import POLICY
 
 
 class ImpactPreview(unittest.TestCase):

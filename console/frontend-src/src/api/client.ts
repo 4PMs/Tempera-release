@@ -407,6 +407,7 @@ export const api={
  createRoe:(body:unknown)=>postJson('/api/roe',body),
  updateRoe:(id:number,body:unknown)=>putJson(`/api/roe/${id}`,body),
  previewRoeImpact:(impact_policy:unknown)=>postJson('/api/roe/impact-preview',{impact_policy}),
+ previewRoeEnforcement:(rules:unknown)=>postJson('/api/roe/enforcement-preview',{rules}),
  getRoeApprovalAccess:()=>getJson('/api/roe/approval-access'),
  approveRoe:(id:number)=>postJson(`/api/roe/${id}/approve`,{}),
  getEnvironmentTopology:(environmentId:string)=>dedupJson<any>(`${API_BASE_URL}/api/environments/${encodeURIComponent(environmentId)}/topology`),

@@ -6,9 +6,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from console.backend.runs import finding_verification, native_coverage
-from tests import test_product
-
-
+from tests.console import test_product
 def export(root: Path, run_id: str, *, status="step_limit", extra=None, post_run=None) -> Path:
     folder = root / "agent-runs" / run_id
     folder.mkdir(parents=True)
