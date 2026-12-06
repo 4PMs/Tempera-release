@@ -9,7 +9,7 @@ test means covered by the local suite; external means Docker or a real model was
 
 | Requirement | Runtime | Test | Evidence | Remaining gap |
 |---|---|---|---|---|
-| Objective Ledger | Yes | Yes | `storage/objective_ledger.py`, `TaskStore.show`, `tests/test_adaptive_store.py` | Docker/Console export validation |
+| Objective Ledger | Yes | Yes | `storage/objective_ledger.py`, `TaskStore.show`, `tests/agent/test_adaptive_store.py` | Docker/Console export validation |
 | Task Admission | Yes | Yes | `TaskStore.apply_plan` validates IDs, dependencies, cycles, objective and coverage links | External admission/load test |
 | Priority calculation | Yes | Yes | `intents/scheduling.py`; `claim_next(...weights=...)` records rationale | Cost/risk calibration experiment |
 | Resource Lease | Yes | Yes | `objective_ledger.lease_*`, `TaskStore.claim_next`; lease survives in-flight actions | Docker concurrency proof |

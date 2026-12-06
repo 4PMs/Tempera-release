@@ -8,10 +8,10 @@ The Phase 3-3/3-4 DOM replacement Extensions were removed after QA review. The p
 
 ## Verified
 
-- The Console regression set remains **47 passed, 5 skipped**. Every skip is the existing `rule-based verifier not implemented yet` test at `tests/test_finding_verdict.py:197,201,205,209,213`; no assertion was removed or weakened.
+- The Console regression set remains **47 passed, 5 skipped**. Every skip is the existing `rule-based verifier not implemented yet` test at `tests/verification/test_finding_verdict.py:197,201,205,209,213`; no assertion was removed or weakened.
 - Retest migration is idempotent and preserves legacy rows. Missing `original_finding_id`/`retest_finding_id` columns are added without inventing values.
 - Retest create/link now rejects a Finding ID that is not present in the selected baseline or retest Run (`422`). A stored identifier is not used as proof of `Fixed`; the existing verifier still requires verification evidence.
-- Existing Environment/Asset API coverage remains the isolated test path: register, update, delete, asset CRUD, links, topology, run linking, and environment isolation are covered by `tests/test_environment_link.py` (`13 passed, 6 subtests`).
+- Existing Environment/Asset API coverage remains the isolated test path: register, update, delete, asset CRUD, links, topology, run linking, and environment isolation are covered by `tests/gateway/test_environment_link.py` (`13 passed, 6 subtests`).
 - Existing DOCX checks open the downloaded artifact as a ZIP/XML document and assert report sections, evidence text, cost/usage labels, and `Not measured`. No PDF route exists.
 
 ## Browser and data provenance

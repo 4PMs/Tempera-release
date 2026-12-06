@@ -73,7 +73,7 @@ not credited as coverage or success.
   while a run is read from SQLite.
 - `apps/console/backend/runs/local_orchestrator.py`: removes finding-to-goal
   success synthesis.
-- `tests/test_adaptive_store.py`: protects the completed-intent/partial-goal
+- `tests/agent/test_adaptive_store.py`: protects the completed-intent/partial-goal
   distinction.
 
 ## Verification status and limits
@@ -83,7 +83,7 @@ isolated Python 3.12 environment with the repository's declared dependencies:
 
 ```powershell
 $env:PYTHONPATH = 'packages/tempera-agent/src'
-python -m pytest -q tests/test_adaptive_store.py tests/test_intent_completion.py tests/test_intent_completion_in_a_run.py tests/test_console_coverage_config.py tests/test_native_coverage_and_post_run_view.py
+python -m pytest -q tests/agent/test_adaptive_store.py tests/agent/test_intent_completion.py tests/agent/test_intent_completion_in_a_run.py tests/console/test_console_coverage_config.py tests/runs/test_native_coverage_and_post_run_view.py
 ```
 
 This is scripted/mock and integration coverage; no real-model validation was

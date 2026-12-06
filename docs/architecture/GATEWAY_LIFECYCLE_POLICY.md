@@ -58,7 +58,7 @@ If the export changes after it was verified against, the stored verdict becomes 
 What is **not** protected: if the Gateway's own evidence volume is writable by the Agent process, nothing here can tell. The compose
 file must mount it read-only into the Console container. That is a deployment property, checked outside this module.
 
-## Checked against the real Gateway observer (`tests/test_gateway_headers.py`)
+## Checked against the real Gateway observer (`tests/gateway/test_gateway_headers.py`)
 
 - The control token authorises the Gateway and is **not** forwarded to the target.
 - A request without the token, or with a wrong one, never reaches the target (401).

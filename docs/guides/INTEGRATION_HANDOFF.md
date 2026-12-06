@@ -4,7 +4,7 @@ Everything below was committed without touching files that carry someone else's 
 (`runner.py`, `planner.py`, `coordination.py`, `db/tasks.py`, `local_orchestrator.py`, `local_gateway.py`, Docker files, `apps/gateway/controller/*`).
 
 ## Already working in a real Run (tested with the real runner, planner, dispatcher and boundary, scripted model)
-- Impact policy: held/denied actions never reach the target (`tests/test_safe_proof_in_a_run.py`).
+- Impact policy: held/denied actions never reach the target (`tests/verification/test_safe_proof_in_a_run.py`).
 - Safe Proof: a held action triggers the policy's pre-approved alternatives. They are re-evaluated by the same boundary, run as their own intent, and the original stays `policy_restricted` / blocked. No alternatives in the policy means nothing else is sent.
 
 ## Runner owner (`packages/tempera-agent/src/tempera/agent/runner.py`)

@@ -42,7 +42,7 @@ target data were added to the repository, Docker image, logs or tests.
 ## Single source and what a Run reports (Phase 4)
 
 The supported set is defined once, in `tempera/agents/capability.py` (`CONTRACT`), and is written into every Run result as
-`capability_contract`. Checks in `tests/test_objective_feasibility.py` compare it with
+`capability_contract`. Checks in `tests/agent/test_objective_feasibility.py` compare it with
 the tools the Strategy Agent offers and the Pentest Agent executes. Rows above marked "Existing, not connected" are **not**
 current support, and the Console and reports must not show them as such.
 

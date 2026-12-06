@@ -15,7 +15,7 @@ the session environment). No result below is a measured RAG effect. Nothing here
 |---|---|
 | `kb_build.py` | Builds `rag-eval/kb.sqlite3` from MITRE CWE v5.0 XML, OWASP ASVS 5.0, WSTG, Cheat Sheet Series (pinned commits in `kb-manifest.json`; 4,541 chunks: CWE 956, ASVS 345, WSTG 1,120, Cheat Sheets 2,120). Each chunk keeps source, version/commit, doc id, URL. Aborts if any chunk mentions `BenchmarkTest`/`expectedresults`/`BenchmarkJava`. |
 | `offline_eval.py` | `prepare` (no key), `run` (needs key), `score`. Reads only stored observations (`state-p6/*/tasks.sqlite3` traffic + evidence blobs), never the Run's earlier findings. |
-| `../../tests/test_rag_feasibility.py` | Guards: ground truth only read in `cmd_score`/`load_cases`; knowledge marked non-evidence; KB has no Benchmark material. |
+| `../../tests/agent/test_rag_feasibility.py` | Guards: ground truth only read in `cmd_score`/`load_cases`; knowledge marked non-evidence; KB has no Benchmark material. |
 
 Arms: `off`; `on` (retrieval from case-specific observation tokens); `on_hyp` (candidate CWE ids/titles from the OFF output → exact
 CWE definition lookup + BM25). `--mask-category` strips `/benchmark/<category>-NN/` and the case id from observations: the

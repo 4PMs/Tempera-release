@@ -6,7 +6,7 @@ Base: origin/main `9b045d3` plus the uncommitted changes listed in section 6. Mo
 ## 1. Capability contract
 Supported in a Run: GET/HEAD reads of one operator-approved origin (`scoped_http_get`) and diagnostic artifact reads. Defined once
 in `tempera/agents/capability.py`, written into every Run result as `capability_contract`, and checked against the Strategy tools
-and the Pentest Agent's tool set in `tests/test_objective_feasibility.py`. Implemented but not connected (typed `http_request`,
+and the Pentest Agent's tool set in `tests/agent/test_objective_feasibility.py`. Implemented but not connected (typed `http_request`,
 HTTP sessions, container shell, executor router) are listed separately and are not current support.
 
 ## 2. Cause of the scope-limited Runs (3 of 3 real DeepSeek Runs, 78-88k tokens)

@@ -1,5 +1,5 @@
 """Intent completion inside a real run (scripted model, local throw-away target), plus the rules that are not covered by
-tests/test_intent_completion.py. The in-run cases read what the TaskStore and the run result actually hold."""
+tests/agent/test_intent_completion.py. The in-run cases read what the TaskStore and the run result actually hold."""
 import json
 import unittest
 

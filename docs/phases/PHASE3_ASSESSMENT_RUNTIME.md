@@ -41,7 +41,7 @@ Phase 3에서는 그 원인이 된 Runtime 결함을 고치고, 승인된 격리
 | withheld | 그 밖의 모든 헤더 | `[not retained]` (있다는 사실만 공개) |
 
 헤더 값은 ROE-RS 스크리너 모델로 보내지 않는다. 허용 목록의 구조적 값만 남기고 규칙 마스킹을 적용한다.
-`tests/test_response_metadata.py::ThroughTheRun`은 실제 runner 경로로 Run을 돌린 뒤, Run 산출물 어디에도(SQLite, evidence, 보고서, 로그)
+`tests/gateway/test_response_metadata.py::ThroughTheRun`은 실제 runner 경로로 Run을 돌린 뒤, Run 산출물 어디에도(SQLite, evidence, 보고서, 로그)
 쿠키·토큰 원문이 남지 않았는지 검사한다.
 
 ## 2. Goal Completion 정합성
@@ -168,7 +168,7 @@ Phase 2 최종 결과는 자유 형식 inconclusive, coverage partially_met 3/4(
 - 명령: `<venv>/python -m pytest -q -p no:cacheprovider tests`
   - Python 3.13 venv, `apps/console/requirements.txt` + `packages/tempera-agent/requirements.txt` + flask/werkzeug 3.
 - 최종 결과: **723 passed, 0 failed, 11 skipped**. Phase 2 종료 시점은 643 passed / 66 failed였다.
-- 신규 `tests/test_response_metadata.py` (24개):
+- 신규 `tests/gateway/test_response_metadata.py` (24개):
   - 헤더 정책
   - ActionBoundary 공개/보류
   - 실제 runner 경로의 비밀값 미저장

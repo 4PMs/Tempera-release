@@ -69,9 +69,9 @@ Run 세션이 끝나면(운영자 일시정지 제외) 열린 목표는 `inconcl
 
 ## 5. 검증
 
-- 신규: `tests/test_goal_completion.py` (21개). 7절의 거짓 완료, 정상·부분 완료, 검증·정책·오류·운영자 중단 사례마다
+- 신규: `tests/agent/test_goal_completion.py` (21개). 7절의 거짓 완료, 정상·부분 완료, 검증·정책·오류·운영자 중단 사례마다
   Goal/Objective/Intent/판정/종료 사유를 각각 확인한다.
-- 갱신: `tests/test_pipeline_continuity.py` — 주장이 판정을 통과해야 완료된다.
+- 갱신: `tests/agent/test_pipeline_continuity.py` — 주장이 판정을 통과해야 완료된다.
 - 모델과 의미 판정자는 스크립트다(`metrics_judge`: 인용 관측 발췌에 메트릭 본문이 있을 때만 satisfied). 판정 경로의
   배선을 검증하며, 실제 모델의 계획·판정 품질은 검증하지 않는다.
 
