@@ -28,7 +28,11 @@ from tempera.db.tasks import TaskStore
 from tempera.evidence.store import EvidenceStore
 from tempera.roe_rs.response_filter import parse_filter_settings, read_filter_config
 from tempera.scope.target_scope import derive_target_scope, validate_legacy_http_scope
-from tempera.runtime.config import merge_console_run_config, resolve_verification_mode
+from tempera.runtime.config import (
+    merge_console_run_config,
+    resolve_runtime_configuration,
+    resolve_verification_mode,
+)
 from tempera_defense.agent import KIND as DEFENSE_AGENT
 from tempera_defense.agent import DefenseAgent, show_agent_task
 from tempera_defense.investigation_agent import KIND as DEFENSE_INVESTIGATION
@@ -470,9 +474,16 @@ def _inspect_loaded(
     unbounded_steps = runtime.get("unbounded_steps", configured_max_steps is None)
     if type(unbounded_steps) is not bool:
         raise TypeError("runtime.unbounded_steps must be a boolean")
+    # Reuse the shared contract for the Console/Runtime boundary field. Keep
+    # the existing CLI validation order for the remaining operational fields.
+    timeout_config = {
+        "runtime": {
+            "request_timeout_seconds": runtime["request_timeout_seconds"]
+        }
+    } if "request_timeout_seconds" in runtime else {"runtime": {}}
+    resolve_runtime_configuration(timeout_config)
     for field, default, minimum in (("worker_count", 1, 1),
-                                    ("max_run_seconds", 900, 1),
-                                    ("request_timeout_seconds", 10, 1)):
+                                    ("max_run_seconds", 900, 1)):
         value = runtime.get(field, default)
         if type(value) is not int or value < minimum:
             raise ValueError(f"runtime.{field} must be an integer >= {minimum}")

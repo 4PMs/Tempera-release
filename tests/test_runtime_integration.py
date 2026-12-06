@@ -8,6 +8,8 @@ import pytest
 
 from tempera.agent.run_usage import BudgetedProvider, TokenBudgetExceeded, UsageLog
 from tempera.runtime.config import merge_console_run_config
+from tempera_agent_cli.cli import inspect_config
+from console.backend.runs.local_orchestrator import LocalOrchestrator
 
 
 class _Response:
@@ -42,6 +44,29 @@ def test_console_public_run_settings_reach_runtime_without_secrets(tmp_path: Pat
     assert result["verification"]["mode"] == "shadow"
     assert result["gateway"]["enabled"] is True
     assert "provider_api_key" not in result
+
+
+def test_console_agent_config_is_accepted_by_runtime_cli(tmp_path: Path):
+    run_root = tmp_path / "run"
+    run_root.mkdir()
+    orchestrator = LocalOrchestrator(tmp_path / "runs", tmp_path / "keys")
+    saved, _key = orchestrator._build_config(run_root, {
+        "target_url": "http://127.0.0.1:9",
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "provider_api_key": "test-only-provider-key",
+        "initial_instruction": "review",
+        "timeout": 120,
+    })
+    config = saved["_config"]
+    config_path = tmp_path / "agent-config.json"
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+
+    summary = inspect_config(config_path)
+
+    assert summary["target"] == config["target"]["url"]
+    assert config["runtime"]["request_timeout_seconds"] == 10
+    assert type(config["runtime"]["request_timeout_seconds"]) is int
 
 
 def test_budgeted_provider_reserves_and_settles_actual_usage():

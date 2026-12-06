@@ -24,7 +24,7 @@ ROE_EXECUTION_PROFILES = frozenset({"roe", "read_only_first"})
 
 # Operational defaults live here so Console and Runtime cannot silently drift.
 # Safety invariants remain in their existing policy/scope validators.
-DEFAULT_REQUEST_TIMEOUT_SECONDS = 10.0
+DEFAULT_REQUEST_TIMEOUT_SECONDS = 10
 DEFAULT_PROVIDER_REQUEST_TIMEOUT_SECONDS = 180
 DEFAULT_PLANNER_REQUEST_TIMEOUT_SECONDS = 30
 DEFAULT_OLLAMA_CONNECT_TIMEOUT_SECONDS = 120
@@ -45,7 +45,7 @@ class RuntimeConfiguration:
     unbounded_steps: bool
     worker_count: int
     max_run_seconds: int | float
-    request_timeout_seconds: int | float
+    request_timeout_seconds: int
     planner_heartbeat_seconds: int | float
     planner_coalesce_seconds: int | float
     stall_rounds: int
@@ -78,6 +78,12 @@ def resolve_runtime_configuration(config: dict[str, Any]) -> RuntimeConfiguratio
             raise ValueError(f"runtime.{name} must be {'nonnegative' if allow_zero else 'positive'}")
         return value
 
+    def positive_integer(name: str, default: int) -> int:
+        value = runtime.get(name, default)
+        if type(value) is not int or value < 1:
+            raise ValueError(f"runtime.{name} must be an integer >= 1")
+        return value
+
     worker_count = runtime.get("worker_count", DEFAULT_WORKER_COUNT)
     if type(worker_count) is not int or worker_count < 1:
         raise ValueError("runtime.worker_count must be an integer >= 1")
@@ -92,7 +98,9 @@ def resolve_runtime_configuration(config: dict[str, Any]) -> RuntimeConfiguratio
         unbounded_steps=unbounded,
         worker_count=worker_count,
         max_run_seconds=positive_number("max_run_seconds", DEFAULT_MAX_RUN_SECONDS, allow_zero=True),
-        request_timeout_seconds=positive_number("request_timeout_seconds", DEFAULT_REQUEST_TIMEOUT_SECONDS),
+        request_timeout_seconds=positive_integer(
+            "request_timeout_seconds", DEFAULT_REQUEST_TIMEOUT_SECONDS
+        ),
         planner_heartbeat_seconds=positive_number("planner_heartbeat_seconds", DEFAULT_PLANNER_HEARTBEAT_SECONDS, allow_zero=True),
         planner_coalesce_seconds=positive_number("planner_coalesce_seconds", DEFAULT_PLANNER_COALESCE_SECONDS, allow_zero=True),
         stall_rounds=stall_rounds,
