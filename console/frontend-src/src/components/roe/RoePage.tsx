@@ -22,6 +22,8 @@ import { COMMON_INDUSTRIES } from "./industry";
 import { RoeHistory } from "./RoeHistory";
 import { RoeExceptions } from "./RoeExceptions";
 import { TemplateMap } from "./TemplateMap";
+import { ChipInput } from "./ChipInput";
+import { DecisionControl } from "./DecisionControl";
 import { PolicySummary, type SummaryIssue, type SummarySection } from "./PolicySummary";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { countConfigured, notEnforced, stateOf, STATE_LABEL, type EnforcementReport } from "./enforcement";
@@ -772,59 +774,93 @@ function Block({ id, title, aside, children }: { id?: string; title: string; asi
   );
 }
 
+/** What each protected category covers, in the words a customer uses, and the list of things that makes a request count as that category. */
+const IMPACT_CARD: Record<string, { about: string; list?: { field: "paths" | "fields"; caption: string; placeholder: string } }> = {
+  data_integrity: { about: "데이터를 바꾸거나 지우는 요청", list: { field: "paths", caption: "변경으로 보는 경로", placeholder: "예) /api/users" } },
+  business_side_effects: { about: "주문·결제처럼 업무에 영향을 주는 요청", list: { field: "paths", caption: "부작용으로 보는 경로", placeholder: "예) /checkout" } },
+  sensitive_data: { about: "개인정보·인증정보가 오가는 요청", list: { field: "fields", caption: "민감정보 필드", placeholder: "예) password, card_number" } },
+};
+
 function ImpactScope({ policy, preview, report, required, readonly, onChange, onRequired }: { policy: ImpactPolicy | null; preview?: ImpactPreview; report?: EnforcementReport; required: string[]; readonly: boolean; onChange: (next: ImpactPolicy | null) => void; onRequired: (list: string[]) => void }) {
-  // Always open: with no policy yet the table shows the defaults, and the first change you make saves them as the policy.
+  // Always open: with no policy yet the form shows the defaults, and the first change you make saves them as the policy.
   const current: ImpactPolicy = policy ?? { data_integrity: { decision: "deny" }, business_side_effects: { decision: "require_approval" }, sensitive_data: { decision: "require_approval" }, unknown: "require_approval", no_signal: "allow" };
   const set = (key: string, value: unknown) => onChange({ ...current, [key]: value });
   const proof = current.safe_proof || {};
   const category = (key: string) => current[key];
   const listOf = (key: string, field: string): string[] => { const value = category(key); const list = value && typeof value === "object" ? (value as Record<string, unknown>)[field] : undefined; return Array.isArray(list) ? list.filter((item): item is string => typeof item === "string") : []; };
   const setList = (key: string, field: string, list: string[]) => { const value = category(key); set(key, { ...(value && typeof value === "object" ? value as object : { decision: impactDecision(value, IMPACT_DEFAULTS[key]) }), [field]: list }); };
-  return <Block id="impact" title="영향 제한">
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-sm">
-        <thead><tr className="text-left text-xs text-muted-foreground"><th className="px-1 pb-2 font-medium">{t("범주")}</th><th className="px-1 pb-2 font-medium">{t("요청이 들어오면")}</th><th className="px-1 pb-2 font-medium">{t("필수")}</th><th className="px-1 pb-2 font-medium">{t("적용")}</th></tr></thead>
-        <tbody>{IMPACT_CATEGORIES.map(([key, label]) => {
-          const state = stateOf(report, `impact.${key}`);
-          const applied = state === "verified_enforcement" || (state === undefined && (preview?.categories?.[key]?.enforced ?? false));
-          const wanted = required.includes(key);
-          return <tr key={key} className="border-t border-border align-top">
-            <td className="px-1 py-2 font-medium">{t(label)}</td>
-            <td className="min-w-64 px-1 py-2"><RadioGroup label={t(label)} disabled={readonly || !applied} value={applied || state === undefined ? impactDecision(category(key), IMPACT_DEFAULTS[key]) : ""} onChange={(value) => set(key, { ...(category(key) && typeof category(key) === "object" ? category(key) as object : {}), decision: value })} options={[{ value: "allow", label: t("허용") }, { value: "require_approval", label: t("승인 필요") }, { value: "deny", label: t("차단") }]} /></td>
-            <td id={`roe-field-required.${key}`} className="px-1 py-2"><Checkbox disabled={readonly} checked={wanted} onChange={(on) => onRequired(on ? [...required, key] : required.filter((item) => item !== key))}>{t("필수")}</Checkbox></td>
-            <td className={cn("px-1 py-2 text-xs", wanted && !applied ? "text-destructive" : "text-muted-foreground")}>{state ? t(STATE_LABEL[state]) : "—"}{!applied && state ? ` · ${t("적용되지 않음")}` : ""}</td>
-          </tr>;
-        })}
-        <tr><td colSpan={4} className="px-1 pb-1 pt-5 text-xs text-muted-foreground">{t("그 밖의 요청")}</td></tr>
-        {([["unknown", "분류되지 않은 요청", "require_approval"], ["no_signal", "영향 신호 없음", "allow"]] as const).map(([key, label, fallback]) => <tr key={key} className="border-t border-border align-top">
-          <td className="px-1 py-2 font-medium">{t(label)}</td>
-          <td className="min-w-64 px-1 py-2"><RadioGroup label={t(label)} disabled={readonly} value={impactDecision(current[key], fallback)} onChange={(value) => set(key, value)} options={[{ value: "allow", label: t("허용") }, { value: "require_approval", label: t("승인 필요") }, { value: "deny", label: t("차단") }]} /></td>
-          <td /><td />
-        </tr>)}
-        </tbody>
-      </table>
+  const setDecision = (key: string, decision: string) => set(key, { ...(category(key) && typeof category(key) === "object" ? category(key) as object : {}), decision });
+  const toggleRequired = (key: string) => (on: boolean) => onRequired(on ? [...required, key] : required.filter((item) => item !== key));
+  // A category is a card with a decision when the Runtime applies it; until the report arrives, the three that carry a list are shown as cards.
+  const rows = IMPACT_CATEGORIES.map(([key, label]) => {
+    const state = stateOf(report, `impact.${key}`);
+    const applied = state === "verified_enforcement" || (state === undefined && (preview?.categories?.[key]?.enforced ?? false));
+    return { key, label, state, applied, card: applied || (state === undefined && key in IMPACT_CARD) };
+  });
+  const cards = rows.filter((row) => row.card);
+  const unsupported = rows.filter((row) => !row.card);
+  const group = "m-0 min-w-0 border-0 p-0";
+  const legend = "mb-2 p-0 text-xs font-medium text-muted-foreground";
+  const caption = "pt-1 text-xs text-muted-foreground";
+  const line = "grid items-start gap-x-3 gap-y-1 px-3 py-2.5 sm:grid-cols-[7.5rem_minmax(0,1fr)]";
+  const decisionRow = (key: "unknown" | "no_signal", label: string, fallback: ImpactDecision) => (
+    <div key={key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-2.5">
+      <span className="font-medium">{t(label)}</span>
+      <DecisionControl label={t(label)} disabled={readonly} value={impactDecision(current[key], fallback)} onChange={(value) => set(key, value)} />
     </div>
-    <div className="mt-6 flex flex-col gap-6">
-      <fieldset className="m-0 min-w-0 border-0 p-0">
-        <legend className="mb-1.5 p-0 text-xs text-muted-foreground">{t("영향으로 보는 범위")}</legend>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="데이터 변경으로 보는 경로"><ListArea disabled={readonly} className={cn(textareaClass, "min-h-16")} placeholder="예) /api/users" value={listOf("data_integrity", "paths")} onChange={(list) => setList("data_integrity", "paths", list)} /></Field>
-          <Field label="업무 부작용으로 보는 경로"><ListArea disabled={readonly} className={cn(textareaClass, "min-h-16")} placeholder="예) /checkout" value={listOf("business_side_effects", "paths")} onChange={(list) => setList("business_side_effects", "paths", list)} /></Field>
-          <Field label="민감정보로 보는 필드"><ListArea disabled={readonly} className={cn(textareaClass, "min-h-16")} placeholder="예) password, card_number" value={listOf("sensitive_data", "fields")} onChange={(list) => setList("sensitive_data", "fields", list)} /></Field>
+  );
+  return <Block id="impact" title="영향 제한">
+    <div className="flex flex-col gap-6">
+      <fieldset className={group}>
+        <legend className={legend}>{t("요청이 들어오면")}</legend>
+        <div className="flex flex-col gap-3">
+          {cards.map(({ key, label, state, applied }) => {
+            const info = IMPACT_CARD[key];
+            return <div key={key} data-impact={key} className="rounded-lg border border-border">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-2.5">
+                <div className="min-w-0">
+                  <div className="flex items-baseline gap-2"><span className="font-medium">{t(label)}</span>{state && <span className="text-xs text-muted-foreground">{t(STATE_LABEL[state])}</span>}</div>
+                  {info && <p className="m-0 text-xs text-muted-foreground">{t(info.about)}</p>}
+                </div>
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                  <DecisionControl label={t(label)} disabled={readonly || !applied} value={impactDecision(category(key), IMPACT_DEFAULTS[key])} onChange={(value) => setDecision(key, value)} />
+                  <span id={`roe-field-required.${key}`}><Checkbox disabled={readonly} checked={required.includes(key)} onChange={toggleRequired(key)}>{t("필수")}</Checkbox></span>
+                </div>
+              </div>
+              {info?.list && <div className={cn(line, "border-t border-border")}>
+                <span className={caption}>{t(info.list.caption)}</span>
+                <ChipInput disabled={readonly} aria-label={t(info.list.caption)} placeholder={info.list.placeholder} value={listOf(key, info.list.field)} onChange={(list) => setList(key, info.list!.field, list)} />
+              </div>}
+            </div>;
+          })}
+          <div className="divide-y divide-border rounded-lg border border-border">
+            <div className="px-3 pt-2.5 text-xs text-muted-foreground">{t("그 밖의 요청")}</div>
+            {decisionRow("unknown", "분류되지 않은 요청", "require_approval")}
+            {decisionRow("no_signal", "영향 신호 없음", "allow")}
+          </div>
         </div>
       </fieldset>
-      <fieldset className="m-0 min-w-0 border-0 p-0">
-        <legend className="mb-1.5 p-0 text-xs text-muted-foreground">{t("안전한 검증")}</legend>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="안전한 검증 방식"><Input disabled={readonly} value={(proof.methods || []).join(", ")} onChange={(event) => set("safe_proof", { ...proof, methods: impactList(event.target.value).map((item) => item.toUpperCase()) })} placeholder="GET, HEAD" /></Field>
-          <Field label="안전한 검증 대상 경로"><ListArea disabled={readonly} className={cn(textareaClass, "min-h-16")} value={proof.resources || []} onChange={(list) => set("safe_proof", { ...proof, resources: list })} /></Field>
-          <Field label="안전한 검증 확인 항목"><ListArea disabled={readonly} className={cn(textareaClass, "min-h-16")} value={proof.techniques || []} onChange={(list) => set("safe_proof", { ...proof, techniques: list })} /></Field>
+      {unsupported.length > 0 && <fieldset className={group}>
+        <legend className={legend}>{t("아직 적용되지 않는 범주")}</legend>
+        <div className="divide-y divide-border rounded-lg border border-border">
+          {unsupported.map(({ key, label }) => {
+            const wanted = required.includes(key);
+            return <div key={key} data-impact={key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2">
+              <span className="flex items-baseline gap-2"><span className="font-medium text-muted-foreground">{t(label)}</span><span className={cn("text-xs", wanted ? "text-destructive" : "text-muted-foreground")}>{t("지원 안 됨")}</span></span>
+              <span id={`roe-field-required.${key}`}><Checkbox disabled={readonly} checked={wanted} onChange={toggleRequired(key)}>{t("필수")}</Checkbox></span>
+            </div>;
+          })}
+        </div>
+      </fieldset>}
+      <fieldset className={group}>
+        <legend className={legend}>{t("안전한 검증과 테스트 승인")}</legend>
+        <div className="divide-y divide-border rounded-lg border border-border">
+          <div className={line}><span className={caption}>{t("허용 방식")}</span><ChipInput disabled={readonly} aria-label={t("허용 방식")} placeholder="예) GET" suggestions={["GET", "HEAD", "OPTIONS"]} transform={(item) => item.toUpperCase()} value={proof.methods || []} onChange={(list) => set("safe_proof", { ...proof, methods: list })} /></div>
+          <div className={line}><span className={caption}>{t("대상 경로")}</span><ChipInput disabled={readonly} aria-label={t("대상 경로")} placeholder="예) /health" value={proof.resources || []} onChange={(list) => set("safe_proof", { ...proof, resources: list })} /></div>
+          <div className={line}><span className={caption}>{t("확인 항목")}</span><ChipInput disabled={readonly} aria-label={t("확인 항목")} placeholder="예) status code" value={proof.techniques || []} onChange={(list) => set("safe_proof", { ...proof, techniques: list })} /></div>
+          <div className={line}><span className={caption}>{t("승인한 항목")}</span><div className="flex min-w-0 flex-col gap-1"><ChipInput disabled={readonly} aria-label={t("테스트용으로 승인한 항목")} placeholder="예) test-user-01" value={current.approved_test_resources || []} onChange={(list) => set("approved_test_resources", list)} />{!readonly && <p className="m-0 text-xs text-muted-foreground">{t("명시적 deny와 사람 전용 승인을 우회하지 않습니다.")}</p>}</div></div>
         </div>
       </fieldset>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="테스트용으로 승인한 항목"><ListArea disabled={readonly} className={cn(textareaClass, "min-h-16")} value={current.approved_test_resources || []} onChange={(list) => set("approved_test_resources", list)} /></Field>
-        <p className="m-0 text-xs text-muted-foreground sm:col-span-2 sm:pt-6">명시적 deny와 사람 전용 승인을 우회하지 않습니다.</p>
-      </div>
     </div>
   </Block>;
 }
