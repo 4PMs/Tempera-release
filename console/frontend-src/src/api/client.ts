@@ -512,6 +512,7 @@ export const api={
  createReportVersion:(id:string,description:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/report/versions`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({description})}).then(json),
  getActions:(id:string)=>dedupJson<any[]>(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/actions`),
  getArtifacts:(id:string)=>dedupJson<any[]>(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/artifacts`),
+ getRunContract:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/contract`).then(json),
  getPacketCapture:(id:string,name:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/packet-captures/${name.split('/').map(encodeURIComponent).join('/')}`).then(json),
  getAlbum:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/album`).then(json),
  getOverlay:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/overlay`).then(json),

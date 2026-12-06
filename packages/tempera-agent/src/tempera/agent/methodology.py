@@ -7,6 +7,7 @@ authorizes an action.
 from __future__ import annotations
 
 from collections import Counter
+from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit
@@ -234,7 +235,7 @@ class WorkerObservation:
             if getattr(self, key) is not None:
                 record[key] = getattr(self, key)
         if self.safe_proof is not None:
-            record["safe_proof"] = self.safe_proof
+            record["safe_proof"] = deepcopy(self.safe_proof)
         return record
 
     def _base_dict(self) -> dict[str, Any]:
@@ -253,7 +254,7 @@ class WorkerObservation:
             "status_code": self.status_code,
             "action_id": self.action_id,
             "detail": self.detail,
-            "context": self.context,
+            "context": deepcopy(self.context),
             "inference": self.inference,
         }
 

@@ -14,8 +14,9 @@ const text = (value: unknown) => (value == null || value === "" ? "—" : typeof
  * What the Run was given, as Pentera's Details & Input page keeps it: the settings it started with, the instruction the agent got, and the
  * files that were kept for it (each one downloadable). Read from the Run's own config, so it is what ran, not what is configured now.
  */
-export function InputTab({ runId, config, artifacts }: { runId: string; config?: RunConfig; artifacts: RunDetailArtifact[] }) {
+export function InputTab({ runId, config, contract, artifacts }: { runId: string; config?: RunConfig; contract?: Record<string, unknown>; artifacts: RunDetailArtifact[] }) {
   const prompt = typeof config?.prompt_content === "string" ? config.prompt_content : null;
+  const effectiveConfiguration = contract?.effective_configuration;
   const tools = Array.isArray(config?.command_tools) ? (config.command_tools as unknown[]).map(String) : [];
   const download = (name: string) => `/api/runs/${encodeURIComponent(runId)}/artifacts/${encodeURIComponent(name)}/download`;
   return (
@@ -45,6 +46,15 @@ export function InputTab({ runId, config, artifacts }: { runId: string; config?:
           )}
         </CardContent>
       </Card>
+
+      {Boolean(effectiveConfiguration) && (
+        <Card className="gap-3 py-4">
+          <CardHeader className="px-4"><CardTitle>{t("Effective Configuration")}</CardTitle></CardHeader>
+          <CardContent className="px-4">
+            <pre className="m-0 overflow-x-auto rounded-lg border border-border bg-muted/40 p-3 font-mono text-xs">{JSON.stringify(effectiveConfiguration, null, 2) as string}</pre>
+          </CardContent>
+        </Card>
+      )}
 
       {prompt && (
         <Card className="gap-3 py-4">

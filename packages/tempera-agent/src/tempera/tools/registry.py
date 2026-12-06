@@ -10,12 +10,18 @@ KaliToolExecutor 같은 별도 컴포넌트가 나중에 담당한다(아직 없
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from tempera.state.surface import SurfaceCandidate
 
 RISK_ORDER: dict[str, int] = {"low": 0, "medium": 1, "high": 2}
+
+
+def _copy_capability(capability: ToolCapability) -> ToolCapability:
+    return replace(capability,
+                   supported_surface_types=list(capability.supported_surface_types),
+                   notes=list(capability.notes))
 
 
 @dataclass
@@ -205,14 +211,14 @@ _TOOL_CAPABILITIES: list[ToolCapability] = [
 
 def list_tool_capabilities() -> list[ToolCapability]:
     """등록된 전체 ToolCapability 목록을 반환한다."""
-    return list(_TOOL_CAPABILITIES)
+    return [_copy_capability(capability) for capability in _TOOL_CAPABILITIES]
 
 
 def get_tool_capability(name: str) -> ToolCapability | None:
     """이름으로 ToolCapability를 조회한다. 없으면 None을 반환한다."""
     for capability in _TOOL_CAPABILITIES:
         if capability.name == name:
-            return capability
+            return _copy_capability(capability)
     return None
 
 
@@ -237,7 +243,7 @@ def recommend_tools_for_surface_type(surface_type: str) -> list[ToolCapability]:
         for capability in _TOOL_CAPABILITIES
         if surface_type in capability.supported_surface_types
     ]
-    return sorted(candidates, key=_sort_key)
+    return [_copy_capability(capability) for capability in sorted(candidates, key=_sort_key)]
 
 
 def recommend_tools_for_surface(surface: SurfaceCandidate) -> list[ToolCapability]:

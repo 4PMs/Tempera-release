@@ -45,7 +45,7 @@ export function RunAnalysisPage({ run, title, onBack, onOpenReport, onOpenBrowse
   const [copied, setCopied] = useState(false);
   const { isBookmarked, toggle } = useRunBookmarks();
   const analysis = useRunAnalysis(run.run_id);
-  const { rows, stages, stats, moments, usage, weaknesses, config, actions, artifacts, loading } = analysis;
+  const { rows, stages, stats, moments, usage, contract, weaknesses, config, actions, artifacts, loading } = analysis;
 
   useEffect(() => { setSelected(undefined); }, [run.run_id]);
   // The first step worth a look, or else the first step, so the Steps and the Map open on something.
@@ -110,7 +110,7 @@ export function RunAnalysisPage({ run, title, onBack, onOpenReport, onOpenBrowse
           <TabsContent value="steps" className="flex min-h-0 flex-1 flex-col"><StepsTab rows={rows} stages={stages} selected={current} onSelect={setSelected} /></TabsContent>
           <TabsContent value="tree" className="flex min-h-0 flex-1 flex-col"><AgentTreeTab stages={stages} onOpenStep={(seq) => open(seq)} /></TabsContent>
           <TabsContent value="evidence" className="min-h-0 flex-1 overflow-y-auto"><div className="flex flex-col gap-4 p-4 md:p-6"><PacketCaptureTab runId={run.run_id} artifacts={packetArtifacts} actions={actions} onOpenStep={(seq) => open(seq)} /><EvidenceTab runId={run.run_id} artifacts={artifacts.filter((artifact) => artifact.viewable)} /></div></TabsContent>
-          <TabsContent value="input" className="min-h-0 flex-1 overflow-y-auto"><InputTab runId={run.run_id} config={config} artifacts={artifacts} /></TabsContent>
+          <TabsContent value="input" className="min-h-0 flex-1 overflow-y-auto"><InputTab runId={run.run_id} config={config} contract={contract} artifacts={artifacts} /></TabsContent>
           <TabsContent value="model" className="min-h-0 flex-1 overflow-y-auto"><ModelLogTab runId={run.run_id} onOpenStep={(seq) => open(seq)} /></TabsContent>
         </Tabs>
       )}

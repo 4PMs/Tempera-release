@@ -64,6 +64,15 @@ class PlanResult:
     proofs: tuple[tuple[int, int], ...] = ()
     findings: tuple[FindingRequest, ...] = ()
 
+    def __post_init__(self) -> None:
+        for name, value in (("intents", self.intents), ("proofs", self.proofs), ("findings", self.findings)):
+            if not isinstance(value, tuple):
+                raise TypeError(f"PlanResult.{name} must be a tuple")
+        for proof in self.proofs:
+            if (not isinstance(proof, tuple) or len(proof) != 2
+                    or any(type(item) is not int or item < 1 for item in proof)):
+                raise ValueError("PlanResult.proofs must contain positive fact/goal id pairs")
+
 
 @dataclass(frozen=True)
 class WorkerResult:
@@ -73,6 +82,19 @@ class WorkerResult:
     # Indexes refer to facts followed by findings created by this result.
     proofs: tuple[tuple[int, int], ...] = ()
     completion_reason: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.state not in {"done", "blocked", "stopped"}:
+            raise ValueError("WorkerResult.state must be done, blocked, or stopped")
+        for name, value in (("facts", self.facts), ("findings", self.findings), ("proofs", self.proofs)):
+            if not isinstance(value, tuple):
+                raise TypeError(f"WorkerResult.{name} must be a tuple")
+        if any(not isinstance(item, str) or not item.strip() for item in (*self.facts, *self.findings)):
+            raise ValueError("WorkerResult facts and findings must be nonempty strings")
+        for proof in self.proofs:
+            if (not isinstance(proof, tuple) or len(proof) != 2
+                    or any(type(item) is not int or item < 0 for item in proof)):
+                raise ValueError("WorkerResult.proofs must contain nonnegative fact/finding index pairs")
 
 
 @dataclass(frozen=True)
