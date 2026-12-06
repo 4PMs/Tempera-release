@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from fastapi import Body, HTTPException, Query
+from fastapi import Body, HTTPException, Query, Request
 
 from .archive_kev import ArchivedKev
 from .archive_memory import ArchiveMemory
@@ -160,12 +160,16 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
             "stop_conditions": rules.get("stop_conditions") or [],
         }
 
+    def _is_operator(request: Request) -> bool:
+        check = getattr(request.app.state, "operator_check", None)
+        return bool(check and check(request))
+
     def _checked_impact_policy(rules: dict) -> None:
         """Refuse a policy the Agent could not apply, when it is saved, not when a Run starts."""
         try:
             roe_contract.validate_impact_policy(rules.get("impact_policy"))
             roe_contract.validate_objective_scope(rules.get("objective_scope"))
-            roe_contract.validate_required_protections(rules.get("required_protections"))
+            roe_contract.validate_required_protections(rules.get("required_protections"), enforceable=False)
         except roe_contract.PolicyContractError as exc:
             raise HTTPException(422, str(exc)) from None
 
@@ -224,7 +228,8 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
     @app.post("/api/roe/enforcement-preview")
     def enforcement_preview(body: EnforcementPreview):
         """What each setting of this RoE does today, from the backend's own support list. Nothing is stored."""
-        _checked_impact_policy(body.rules)
+        # A mandatory protection the Runtime cannot apply is reported as unmet here, not refused: the page shows it before the save does.
+        _checked_impact_policy({key: value for key, value in body.rules.items() if key != "required_protections"})
         return roe_contract.describe_enforcement(body.rules)
 
     @app.post("/api/roe")
@@ -288,7 +293,10 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
         raise HTTPException(404, "RoE not found")
 
     @app.post("/api/roe/{roe_id}/approve")
-    def approve_roe(roe_id: int, body: RoeApproval):
+    def approve_roe(roe_id: int, body: RoeApproval, request: Request):
+        # The Console's operator-control session is what authorises an approval; `approved_by` is only the name shown beside it.
+        if not _is_operator(request):
+            raise HTTPException(403, "승인은 운영자 제어 권한이 있는 Console 세션에서만 할 수 있습니다.")
         rows = _roe_rows()
         for row in rows:
             if int(row.get("id", 0)) != roe_id:
@@ -303,15 +311,15 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
             except roe_contract.PolicyContractError as exc:
                 raise HTTPException(409, str(exc)) from exc
             approved_at = datetime.now(timezone.utc).isoformat()
-            row.update({"status": "approved", "lifecycle_status": "approved", "approved_by": body.approved_by,
+            row.update({"status": "approved", "lifecycle_status": "approved", "approved_by": body.approved_by, "approved_via": "operator_control",
                         "approved_at": approved_at, "updated_at": approved_at, "rules": candidate["rules"]})
             store.set_setting("product_roe_agreements", json.dumps(rows, ensure_ascii=False))
             return _roe_response(row)
         raise HTTPException(404, "RoE not found")
 
     @app.get("/api/roe/approval-access")
-    def approval_access():
-        return {"can_approve": True}
+    def approval_access(request: Request):
+        return {"can_approve": _is_operator(request)}
 
     @app.get("/api/meta/roe-tiers")
     def roe_tiers():

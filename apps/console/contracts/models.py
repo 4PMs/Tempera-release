@@ -119,6 +119,8 @@ class RunConfig(BaseModel):
     roe_rs_benchmark_approved: bool = False
     # Customer objectives with the Coverage each needs; the Agent's Scheduler and Verification credit Coverage, not intents.
     objectives: list[ObjectiveSpec] = Field(default_factory=list, max_length=8)
+    # Free-text objectives an operator confirmed although the approved RoE does not name them. Never widens an area the RoE excludes or does not approve.
+    confirmed_objectives: list[str] = Field(default_factory=list, max_length=8)
     # "shadow" records the Verification Agent's verdicts beside the findings (advisory only). The model stages are opt-in:
     # verification_semantic judges Findings (advisory); verification_intent_semantic can refuse an intent's completion.
     verification_mode: Literal["legacy", "shadow"] = "legacy"

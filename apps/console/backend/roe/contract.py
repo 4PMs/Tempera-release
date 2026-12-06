@@ -74,7 +74,7 @@ validate_impact_policy = _validate_impact_policy
 
 
 # What the Agent's ActionBoundary enforces today, and what it only accepts. The Console states this next to a saved policy so a setting is
-# never shown as protecting something it does not. Mirrors tempera.restraint.impact_policy; tests/test_roe_impact_preview.py keeps them equal.
+# never shown as protecting something it does not. Mirrors tempera.restraint.impact_policy; tests/roe/test_roe_impact_preview.py keeps them equal.
 IMPACT_ENFORCED = ("data_integrity", "business_side_effects", "sensitive_data")
 IMPACT_NOT_ENFORCED = ("service_availability", "residual_changes", "system_changes")
 _IMPACT_DEFAULTS = {"data_integrity": "deny", "business_side_effects": "require_approval", "sensitive_data": "require_approval",
@@ -160,12 +160,17 @@ def validate_objective_scope(value: Any) -> None:
         raise PolicyContractError("objective_scope.forbidden_techniques contains an unknown attack type")
 
 
-def validate_required_protections(value: Any) -> None:
-    """A protection the customer marked mandatory must be one the Runtime actually enforces."""
+def validate_required_protections(value: Any, *, enforceable: bool = True) -> None:
+    """A protection the customer marked mandatory must be one the Runtime actually enforces.
+
+    A draft may keep a requirement the Runtime cannot meet yet (`enforceable=False` checks only its shape): the customer's requirement is
+    preserved and shown as an error to fix, and approval and Run admission, which check enforceability, refuse it."""
     if value in (None, []):
         return
     if not isinstance(value, list) or any(item not in _IMPACT_CATEGORIES for item in value):
         raise PolicyContractError("required_protections must list impact categories")
+    if not enforceable:
+        return
     unenforced = [item for item in value if item in IMPACT_NOT_ENFORCED]
     if unenforced:
         raise PolicyContractError(
@@ -194,10 +199,22 @@ def _selector_matches(rule: Mapping[str, Any], url: str) -> bool:
     return host == value or (kind == "domain" and bool(rule.get("include_subdomains")) and host.endswith("." + value))
 
 
+def _named_scope_rules(snapshot: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    return [rule for rule in (snapshot.get("compiled_policy") or {}).get("scope_rules") or []
+            if isinstance(rule, Mapping) and str(rule.get("value") or "").strip()]
+
+
+def _absolute(value: str, target: str) -> str:
+    from urllib.parse import urljoin
+    text = value.strip()
+    if text.startswith("/"):
+        return urljoin(target, text)
+    return text if "://" in text else "http://" + text
+
+
 def validate_run_scope(snapshot: Mapping[str, Any], urls: list[str]) -> None:
     """A Run may narrow the approved targets, never widen them. A RoE with no named target keeps the legacy behaviour."""
-    rules = [rule for rule in (snapshot.get("compiled_policy") or {}).get("scope_rules") or []
-             if isinstance(rule, Mapping) and str(rule.get("value") or "").strip()]
+    rules = _named_scope_rules(snapshot)
     if not rules:
         return
     outside = []
@@ -208,6 +225,126 @@ def validate_run_scope(snapshot: Mapping[str, Any], urls: list[str]) -> None:
             outside.append(url)
     if outside:
         raise PolicyContractError("Run target is outside the approved RoE scope: " + ", ".join(outside[:3]))
+
+
+def resolve_run_scope(snapshot: Mapping[str, Any], *, target: str | None, includes: list[str] | None = None,
+                      excludes: list[str] | None = None, environment_url: str | None = None) -> dict[str, Any]:
+    """The scope a contract-bound Run actually runs with: what the approved RoE allows, narrowed by what the Run asked for.
+
+    The Run's own target wins; without one the registered environment's address is the target. Either must sit inside the approved
+    scope, an exclusion beats an inclusion, and a Run that names no scope of its own inherits the approved paths. When no target can be
+    found the scope is undecidable and the Run does not start. Returns `target`, `scope_include` and `scope_exclude` for the Run request;
+    these reach the Agent's ScopeGuard unchanged, so the tool path enforces what was decided here.
+    """
+    from urllib.parse import urlsplit
+    chosen = (target or "").strip() or (environment_url or "").strip()
+    if not chosen:
+        raise PolicyContractError("the effective scope cannot be decided: the Run names no target and its environment has no address")
+    chosen = chosen if "://" in chosen else "http://" + chosen
+    if not (target or "").strip():
+        # The environment's address is the root of its host. A RoE that approves only paths of that host narrows the target to the first one.
+        from urllib.parse import urlsplit as _split
+        base = _split(chosen)
+        paths = [_absolute(str(rule["value"]), chosen) for rule in _named_scope_rules(snapshot)
+                 if rule.get("access_level") != "excluded" and str(rule.get("selector_type") or "") == "url"
+                 and _split(_absolute(str(rule["value"]), chosen)).hostname == base.hostname]
+        try:
+            validate_run_scope(snapshot, [chosen])
+        except PolicyContractError:
+            if not paths:
+                raise
+            chosen = paths[0]
+    asked = [_absolute(item, chosen) for item in includes or [] if isinstance(item, str) and item.strip()]
+    validate_run_scope(snapshot, [chosen, *asked])
+    rules = _named_scope_rules(snapshot)
+    parts = urlsplit(chosen)
+    origin = f"{parts.scheme}://{parts.netloc}"
+    here = [rule for rule in rules if _selector_matches(rule, chosen)]
+    exclude: list[str] = [item for item in excludes or [] if isinstance(item, str) and item.strip()]
+    include = list(includes or [])
+    if rules:
+        for rule in rules:
+            if rule.get("access_level") == "excluded" and str(rule.get("selector_type") or "") == "url":
+                prefix = urlsplit(_absolute(str(rule["value"]), chosen))
+                if prefix.hostname == parts.hostname and (prefix.path or "/") != "/":
+                    exclude.append(f"{origin}{prefix.path}")
+        if not include:
+            allowed = [rule for rule in here if rule.get("access_level") != "excluded"]
+            whole_host = any(str(rule.get("selector_type") or "domain") != "url" or (urlsplit(_absolute(str(rule["value"]), chosen)).path or "/") == "/"
+                             for rule in allowed)
+            if allowed and not whole_host:
+                include = [f"{origin}{urlsplit(_absolute(str(rule['value']), chosen)).path}" for rule in allowed]
+    return {"target": chosen, "scope_include": list(dict.fromkeys(include)), "scope_exclude": list(dict.fromkeys(exclude))}
+
+
+class ObjectiveNeedsConfirmation(PolicyContractError):
+    """A free-text objective the RoE neither approves nor contradicts: an operator has to confirm it before the Run starts."""
+
+
+# What each approved area is called in an objective. Used to tell which area a free-text objective is about, never to widen one.
+_AREA_WORDS = {
+    "authentication": ("authentication", "login", "password", "credential", "인증", "로그인", "비밀번호"),
+    "authorization": ("authorization", "access control", "privilege", "idor", "permission", "인가", "권한", "접근 제어"),
+    "input_validation": ("input validation", "injection", "sql", "xss", "sanitiz", "입력값", "인젝션"),
+    "business_logic": ("business logic", "workflow", "payment", "order", "비즈니스 로직", "결제", "주문"),
+}
+
+
+def _mentions(text: str, area: str) -> bool:
+    return any(word in text for word in _AREA_WORDS[area])
+
+
+def check_run_objectives(snapshot: Mapping[str, Any], objectives: list[Mapping[str, Any]] | None,
+                         confirmed: list[str] | None = None) -> None:
+    """The RoE's testing areas are the ceiling; a Run chooses a subset of them.
+
+    An objective is accepted when it is an approved area or approved text, or reads as about only approved areas. It is refused when it
+    touches an area the RoE does not approve or one it excludes. Anything else is free text the contract neither approves nor rules out,
+    so it needs an operator's confirmation (`confirmed_objectives`) and is never allowed automatically. A RoE that approves no areas
+    sets no ceiling and keeps the legacy behaviour.
+    """
+    scope = (snapshot.get("compiled_policy") or {}).get("objective_scope")
+    if not isinstance(scope, Mapping) or not objectives:
+        return
+    approved = [area for area in scope.get("areas") or [] if area in OBJECTIVE_AREAS]
+    approved_text = {text.casefold() for text in _lines(scope.get("extra"), "objective_scope.extra")}
+    if not approved and not approved_text:
+        return
+    excluded = [text.casefold() for text in _lines(scope.get("excluded"), "objective_scope.excluded")]
+    excluded += [FORBIDDEN_TECHNIQUES[item].casefold() for item in scope.get("forbidden_techniques") or [] if item in FORBIDDEN_TECHNIQUES]
+    confirmed_text = {text.strip().casefold() for text in confirmed or [] if isinstance(text, str)}
+    needs = []
+    for item in objectives:
+        goal = str(item.get("goal") or "").strip()
+        text = goal.casefold()
+        if not text:
+            continue
+        if any(term and term in text for term in excluded):
+            raise PolicyContractError(f"objective conflicts with what the RoE excludes: {goal[:80]}")
+        outside = [area for area in OBJECTIVE_AREAS if area not in approved and _mentions(text, area)]
+        if outside:
+            raise PolicyContractError(f"objective is outside the approved RoE objectives ({', '.join(outside)}): {goal[:80]}")
+        if text in approved_text or any(text == f"assess {OBJECTIVE_AREAS[area]}".casefold() for area in approved) \
+                or any(_mentions(text, area) for area in approved):
+            continue
+        if text in confirmed_text:
+            continue
+        needs.append(goal[:80])
+    if needs:
+        raise ObjectiveNeedsConfirmation("an operator must confirm objectives the RoE does not name: " + "; ".join(needs))
+
+
+def with_area_coverage(snapshot: Mapping[str, Any], objectives: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A Run that picks an approved area by name (`Assess Authentication`) gets that area's Coverage when it named none."""
+    approved = {f"assess {OBJECTIVE_AREAS[area]}".casefold(): OBJECTIVE_AREAS[area]
+                for area in ((snapshot.get("compiled_policy") or {}).get("objective_scope") or {}).get("areas") or [] if area in OBJECTIVE_AREAS}
+    result = []
+    for item in objectives:
+        label = approved.get(str(item.get("goal") or "").strip().casefold())
+        if label and not item.get("coverage") and not item.get("preset"):
+            item = {**item, "coverage": [f"{label}: surface", f"{label}: evidence"]}
+        result.append(item)
+    return result
 
 
 def run_objectives(snapshot: Mapping[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
@@ -235,6 +372,13 @@ def run_rate_limit(snapshot: Mapping[str, Any]) -> float | None:
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0 else None
 
 
+def run_concurrency(snapshot: Mapping[str, Any]) -> int | None:
+    """The most parallel workers a Run may use, which the Agent's worker pool is sized from."""
+    limits = (snapshot.get("compiled_policy") or {}).get("operational_limits") or {}
+    value = limits.get("max_concurrency", limits.get("concurrency"))
+    return int(value) if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 1 else None
+
+
 def describe_enforcement(rules: Mapping[str, Any]) -> dict[str, Any]:
     """What each setting does today, read from the backend's own support list and never decided by the browser.
 
@@ -256,7 +400,8 @@ def describe_enforcement(rules: Mapping[str, Any]) -> dict[str, Any]:
     add("safe_verification", "verified_enforcement", bool(impact and impact.get("safe_proof")))
     limits = rules.get("operational_limits") if isinstance(rules.get("operational_limits"), Mapping) else {}
     add("rate_limit", "verified_enforcement", run_rate_limit({"compiled_policy": {"operational_limits": limits}}) is not None)
-    for key, item_id in (("concurrency", "concurrency"), ("timeout_seconds", "timeout"), ("window_start", "run_window"),
+    add("concurrency", "verified_enforcement", run_concurrency({"compiled_policy": {"operational_limits": limits}}) is not None)
+    for key, item_id in (("timeout_seconds", "timeout"), ("window_start", "run_window"),
                          ("allowed_days", "run_window"), ("source_ips", "source_ips")):
         if not any(entry["id"] == item_id for entry in items):
             add(item_id, "recorded_only", bool(limits.get(key)))
@@ -264,6 +409,7 @@ def describe_enforcement(rules: Mapping[str, Any]) -> dict[str, Any]:
     add("test_credentials", "recorded_only", bool(rules.get("credential_policy")))
     data = rules.get("data_policy") if isinstance(rules.get("data_policy"), Mapping) else {}
     add("forbidden_resources", "verification_required", bool(data.get("forbidden_resources")))
+    add("external_ai", "recorded_only", bool(data.get("external_ai")))
     add("data_handling", "recorded_only", bool(data))
     add("approval_contacts", "recorded_only", bool(rules.get("approval_policy")))
     state = {entry["id"]: entry["state"] for entry in items}

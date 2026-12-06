@@ -98,11 +98,16 @@ class EnforcementReport(unittest.TestCase):
         for item in contract.describe_enforcement({})["items"]:
             self.assertIn(item["state"], contract.ENFORCEMENT_STATES)
 
+    def test_external_ai_choice_is_recorded_only(self):
+        report = contract.describe_enforcement({"data_policy": {"external_ai": "forbidden"}})
+        item = next(i for i in report["items"] if i["id"] == "external_ai")
+        self.assertEqual((item["state"], item["configured"]), ("recorded_only", True))
+
     def test_what_the_runtime_does_not_apply_is_not_reported_as_enforced(self):
         states = self.states({})
         for key in ("impact.service_availability", "impact.residual_changes", "impact.system_changes"):
             self.assertEqual(states[key], "unsupported")
-        for key in ("concurrency", "timeout", "run_window", "source_ips", "stop_conditions", "test_credentials", "approval_contacts"):
+        for key in ("timeout", "run_window", "source_ips", "stop_conditions", "test_credentials", "approval_contacts"):
             self.assertEqual(states[key], "recorded_only", key)
         self.assertEqual(states["impact.data_integrity"], "verified_enforcement")
         self.assertEqual(states["objective_exclusions"], "verification_required")

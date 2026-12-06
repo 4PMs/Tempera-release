@@ -1691,10 +1691,8 @@ def _prepare_run_payload(config: RunConfig) -> dict:
                 payload["roe_policy_snapshot"] = build_roe_snapshot(selected_roe)
                 roe_contract.validate_run_binding(payload["roe_policy_snapshot"], payload.get("environment"))
                 snapshot = payload["roe_policy_snapshot"]
-                # A Run may narrow the approved targets, never widen them.
-                requested = [item for item in (payload.get("target_url"), payload.get("target"), payload.get("upstream"),
-                                               *(payload.get("scope_include") or [])) if isinstance(item, str) and item.strip()]
-                roe_contract.validate_run_scope(snapshot, requested)
+                _bind_run_scope(payload, snapshot)
+                roe_contract.check_run_objectives(snapshot, payload.get("objectives"), payload.get("confirmed_objectives"))
             except PolicyContractError as exc:
                 raise HTTPException(409, str(exc)) from exc
             _apply_roe_defaults(payload, snapshot)
@@ -1804,18 +1802,45 @@ def add_run_prompt(run_id: str, body: RunPrompt):
         raise HTTPException(409, str(exc)) from None
 
 
+def _bind_run_scope(payload: dict, snapshot: dict) -> None:
+    """Decide the scope an approved-RoE Run runs with, from the RoE and the registered environment, and write it into the request.
+
+    A Run that omits its URL takes the environment's address; a Run that names URLs may only narrow the approved scope. The result reaches
+    the Agent as `scope_include`/`scope_exclude`, which its ScopeGuard enforces on every action."""
+    explicit = next((payload[key] for key in ("target_url", "target", "upstream")
+                     if isinstance(payload.get(key), str) and payload[key].strip()), None)
+    environment_name = payload.get("environment") or snapshot.get("environment_id")
+    environment = store.get_environment(str(environment_name)) if environment_name else None
+    decided = roe_contract.resolve_run_scope(
+        snapshot, target=explicit, includes=payload.get("scope_include"), excludes=payload.get("scope_exclude"),
+        environment_url=(environment or {}).get("base_url"))
+    if explicit is None:
+        payload["target_url"] = decided["target"]
+        # RunConfig fills a URL-less Run's ad-hoc assets with the placeholder "target"; the decided address replaces it.
+        adhoc = payload.get("adhoc")
+        if isinstance(adhoc, dict) and adhoc.get("assets") in (["target"], [payload.get("target_id")]):
+            adhoc["assets"] = [decided["target"]]
+    payload["scope_include"] = decided["scope_include"]
+    payload["scope_exclude"] = decided["scope_exclude"]
+
+
 def _apply_roe_defaults(payload: dict, snapshot: dict) -> None:
     """What the approved RoE contributes to a Run request: its testing areas as objectives (when the Run names none), the areas it
     excludes as prohibitions, and its request-rate ceiling (the stricter of the two when the Run also sets one)."""
     objectives, excluded = roe_contract.run_objectives(snapshot)
     if objectives and not payload.get("objectives"):
         payload["objectives"] = objectives
+    elif payload.get("objectives"):
+        payload["objectives"] = roe_contract.with_area_coverage(snapshot, payload["objectives"])
     if excluded:
         payload["excluded_actions"] = list(dict.fromkeys([*(payload.get("excluded_actions") or []), *excluded]))
     ceiling = roe_contract.run_rate_limit(snapshot)
     if ceiling is not None:
         requested = payload.get("max_requests_per_second")
         payload["max_requests_per_second"] = min(ceiling, requested) if requested else ceiling
+    workers = roe_contract.run_concurrency(snapshot)
+    if workers is not None:
+        payload["parallel_workers"] = min(workers, int(payload.get("parallel_workers") or 1))
 
 
 def selected_product_roe(roe_id: int | None) -> dict | None:
@@ -3133,6 +3158,7 @@ app.include_router(remediations.create_router(store, directory, run_bundle, lamb
 app.include_router(roe.create_router(store))
 app.include_router(defense_replays.router)
 
+app.state.operator_check = _has_control
 from console.backend.page_reads import register_page_reads
 register_page_reads(app, store, STATE, loader, summary, analysis_directory, actions, rows, agent_log, in_period, scenario_catalog)
 

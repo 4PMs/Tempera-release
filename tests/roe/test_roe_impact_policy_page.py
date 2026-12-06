@@ -114,10 +114,13 @@ class ImpactPolicyOnTheRoePage(unittest.TestCase):
     def test_the_page_reads_what_each_setting_does_from_the_backend(self):
         shown = self.client.post("/api/roe/enforcement-preview", json={"rules": {"impact_policy": POLICY}}).json()
         states = {item["id"]: item["state"] for item in shown["items"]}
-        self.assertEqual((states["impact.data_integrity"], states["impact.system_changes"], states["concurrency"]),
+        self.assertEqual((states["impact.data_integrity"], states["impact.system_changes"], states["timeout"]),
                          ("verified_enforcement", "unsupported", "recorded_only"))
-        refused = self.client.post("/api/roe/enforcement-preview", json={"rules": {"required_protections": ["system_changes"]}})
-        self.assertEqual(refused.status_code, 422)
+        unmet = self.client.post("/api/roe/enforcement-preview", json={"rules": {"required_protections": ["system_changes"]}})
+        self.assertEqual(unmet.json()["required_unmet"], [{"id": "impact.system_changes", "reason": "not_enforced"}])
+        saved = self.client.post("/api/roe", json=save({"required_protections": ["system_changes"]}))
+        self.assertEqual(saved.status_code, 200)          # a draft keeps the customer's requirement...
+        self.assertEqual(self.client.post(f"/api/roe/{saved.json()['id']}/approve", json={"approved_by": "operator"}).status_code, 409)  # ...approval refuses it
         row = self.make({"impact_policy": POLICY})
         self.assertIn("enforcement", row)
         self.assertEqual(row["enforcement"]["required_unmet"], [])
