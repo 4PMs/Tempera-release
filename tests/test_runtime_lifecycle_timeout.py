@@ -80,6 +80,18 @@ class RuntimeLifecycleTimeout(unittest.TestCase):
         self.assertEqual(result["termination_reason"], "time_limit")
         self.assertFalse(result["goal_met"])
         self.assertTrue(result["open_goals"], "the unmet goal must stay open, not be silently closed")
+        timing = result.get("timing") or {}
+        usage = result.get("usage") or {}
+        self.assertGreater(timing.get("duration_sec", 0), 0)
+        self.assertGreater(usage.get("total_tokens", 0), 0)
+
+        reports = list((root / "out" / "runs").glob("*/report.json"))
+        self.assertEqual(len(reports), 1)
+        persisted = json.loads(reports[0].read_text(encoding="utf-8"))
+        self.assertEqual(persisted["termination_reason"], "time_limit")
+        self.assertFalse(persisted["goal_met"])
+        self.assertGreater(persisted["timing"]["duration_sec"], 0)
+        self.assertGreater(persisted["usage"]["total_tokens"], 0)
 
 
 if __name__ == "__main__":

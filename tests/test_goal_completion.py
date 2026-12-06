@@ -11,6 +11,7 @@ real model plans or judges.
 import glob
 import json
 import unittest
+from pathlib import Path
 
 from tests.test_pipeline_continuity import GOAL, PipelineContinuity, fact_for, prove
 from tests.test_planner_intent_contracts import get
@@ -35,6 +36,25 @@ class _Base(PipelineContinuity):
 
 
 class FalseCompletion(_Base):
+    def test_agent_goal_failure_is_recorded_separately_from_a_time_limit(self):
+        result, _ = self.run_with([lambda b, c: [get(b, "/metrics")]])
+
+        self.assertEqual(result["termination_reason"], "no_executable_intent")
+        self.assertNotEqual(result["termination_reason"], "time_limit")
+        self.assertFalse(result["goal_met"])
+        self.assertTrue(result["open_goals"])
+        self.assertEqual(goal_state(result)["state"], "inconclusive")
+        self.assertGreater((result.get("timing") or {}).get("duration_sec", 0), 0)
+        self.assertGreater((result.get("usage") or {}).get("total_tokens", 0), 0)
+
+        reports = list((Path(self.root) / "out" / "runs").glob("*/report.json"))
+        self.assertEqual(len(reports), 1)
+        persisted = json.loads(reports[0].read_text(encoding="utf-8"))
+        self.assertEqual(persisted["termination_reason"], "no_executable_intent")
+        self.assertFalse(persisted["goal_met"])
+        self.assertTrue(persisted["open_goals"])
+        self.assertGreater(persisted["usage"]["total_tokens"], 0)
+
     def test_a_claim_citing_an_unrelated_fact_is_refused(self):
         # The fact cited is the landing page ("ok"), not the metrics page the goal is about.
         result, model = self.run_with([
