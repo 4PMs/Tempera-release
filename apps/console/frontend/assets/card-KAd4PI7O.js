@@ -1,1 +1,0 @@
-import"./rolldown-runtime-DoHqwKmD.js";import{Jo as e,Mi as t,Ni as n}from"./index-POKxx7EI.js";e();var r=t();function i({className:e,...t}){return(0,r.jsx)(`div`,{className:n(`surface`,e),...t})}export{i as t};
