@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { confirm } from "@/components/ui/confirm";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { Field as FormField, Checkbox } from "@/components/ui/field";
+import { Checkbox } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Segmented } from "@/components/ui/segmented";
 import { cn } from "@/lib/utils";
@@ -575,6 +575,7 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
     const info = READ[found.field]; const id = info?.id ?? found.field; const seen = readGroups.get(id);
     if (seen) seen.confidence = Math.min(seen.confidence, found.confidence); else readGroups.set(id, { info, quote: found.source_excerpt, confidence: found.confidence });
   }
+  const quoteOf = (id: string) => readGroups.get(id)?.quote;
   const readItem = ([id, group]: [string, { info?: (typeof READ)[string]; quote: string; confidence: number }]): ReviewItem => ({ id, label: group.info?.label ?? id, value: group.info ? group.info.value(form) : "", quote: group.quote, go: () => void goTo((group.info?.section ?? "basic") as ProblemSection, group.info?.field) });
   const documentLoaded = Boolean(file || selected?.original_filename || form.source_evidence.length > 0 || analyzing);
   const reviewTaken = [...readGroups].filter(([, group]) => group.confidence >= 0.9).map(readItem);
@@ -610,133 +611,103 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
     </div>}
     {tab === "settings" && editor === "form" && <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
       <div className="flex min-w-0 flex-col gap-4">
-        <RoeReview key={`${selected?.id ?? "new"}|${file?.name ?? ""}`} fileName={file?.name || selected?.original_filename} analyzing={analyzing} readonly={readonly} open={reviewOpen} taken={reviewTaken} onFile={onFile} />
+        <RoeReview key={`${selected?.id ?? "new"}|${file?.name ?? ""}`} fileName={file?.name || selected?.original_filename} analyzing={analyzing} readonly={readonly} open={reviewOpen} filled={reviewTaken.length} onFile={onFile} />
           {!readonly && !file && !selected?.original_filename && !editorReady && <div className="mt-3 flex flex-wrap items-center gap-2"><span className="text-xs text-muted-foreground">{t("문서가 없다면")}</span><Button variant="outline" size="sm" onClick={() => { setEditorReady(true); setMessage("문서 없이 수동 입력을 시작했습니다."); }}>문서 없이 직접 입력</Button></div>}
 
         {editorReady && <>
-          <Block id="basic" title="점검 정보" aside={<span className="text-xs text-muted-foreground">{t("* 필수")}</span>}>
-            <div className="flex flex-col gap-5">
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                <Field label="회사 식별자 *" name="company_id" error={errorFor("company_id")} reveal={showErrors}><Input disabled={readonly} value={form.company_id} onChange={(e) => update("company_id", e.target.value)} placeholder="예) tempera-corp" /></Field>
-                <Field label="프로젝트 식별자 *" name="engagement_id" error={errorFor("engagement_id")} reveal={showErrors}><Input disabled={readonly} value={form.engagement_id} onChange={(e) => update("engagement_id", e.target.value)} placeholder="예) 2026-commerce-redteam" /></Field>
-                <Field label="RoE 이름 *" name="label" error={errorFor("label")} reveal={showErrors}><Input disabled={readonly} value={form.label} onChange={(e) => update("label", e.target.value)} placeholder="예) 상반기 커머스 교전 규칙" /></Field>
-              </div>
-              <div className="grid gap-3 border-t border-border pt-4 sm:grid-cols-2 xl:grid-cols-3">
-                <Field label="적용 환경 *" name="environment_id" error={errorFor("environment_id")} reveal={showErrors}><Select disabled={readonly || Boolean(environmentId)} value={form.environment_id} onChange={(e) => update("environment_id", e.target.value)}><option value="">환경 선택</option>{environments.map((env) => <option key={env.name} value={env.name}>{env.name}</option>)}</Select></Field>
-                <Field label="테스트 유형"><Select disabled={readonly} value={form.test_type} onChange={(e) => update("test_type", e.target.value)}><option value="web">웹·API</option><option value="network">네트워크</option><option value="cloud">클라우드</option><option value="redteam">레드팀</option></Select></Field>
-                <Field label="테스트 목적"><Input disabled={readonly} value={form.purpose} onChange={(e) => update("purpose", e.target.value)} /></Field>
-                <Field label="담당자"><Input disabled={readonly} value={form.owner} onChange={(e) => update("owner", e.target.value)} /></Field>
-                <Field label="검토자"><Input disabled={readonly} value={form.reviewer} onChange={(e) => update("reviewer", e.target.value)} /></Field>
-              </div>
-            </div>
-          </Block>
-
-          <Block id="targets" title="점검 대상" aside={<Button variant="outline" size="sm" disabled={readonly} onClick={() => update("scope_rules", [...form.scope_rules, { selector_type: "domain", value: "", access_level: "active_test", include_subdomains: true, source_reference: "" }])}><Plus />대상 추가</Button>}>
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-sm">
-                <thead><tr className="text-left text-xs text-muted-foreground">
-                  <th className="w-28 px-1 pb-1.5 font-medium">{t("선택자")}</th><th className="px-1 pb-1.5 font-medium">{t("대상")}</th><th className="w-44 px-1 pb-1.5 font-medium">{t("허용 수준")}</th><th className="w-14 px-1 pb-1.5 text-center font-medium" title={t("하위 도메인까지")}>{t("하위")}</th><th className="w-36 px-1 pb-1.5 font-medium">{t("근거 위치")}</th><th className="w-9" />
-                </tr></thead>
-                <tbody>
-                  {form.scope_rules.map((rule, index) => {
-                    const set = (patch: Partial<ScopeRule>) => { const rows = [...form.scope_rules]; rows[index] = { ...rule, ...patch }; update("scope_rules", rows); };
-                    const subs = ["domain", "url", "api"].includes(rule.selector_type);
-                    return (
-                      <tr key={index} className="border-t border-border">
-                        <td className="px-1 py-1"><Select className="h-8" disabled={readonly} value={rule.selector_type} onChange={(e) => set({ selector_type: e.target.value })}><option value="domain">도메인</option><option value="url">URL</option><option value="ip">IP</option><option value="cidr">CIDR</option><option value="api">API</option><option value="cloud">클라우드</option></Select></td>
-                        <td className="px-1 py-1"><Input className="h-8" disabled={readonly} value={rule.value} onChange={(e) => set({ value: e.target.value })} placeholder="예) shop.example.com" spellCheck={false} /></td>
-                        <td className="px-1 py-1"><span className="flex items-center gap-2"><LevelLadder level={rule.access_level} /><Select className="h-8" disabled={readonly} value={rule.access_level} onChange={(e) => set({ access_level: e.target.value })}>{ACCESS_LEVELS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}<option value="excluded">명시적 제외</option></Select></span></td>
-                        <td className="px-1 py-1 text-center"><input type="checkbox" disabled={readonly || !subs} checked={subs && rule.include_subdomains} onChange={(e) => set({ include_subdomains: e.target.checked })} aria-label={`${rule.value} ${t("하위 도메인 포함")}`} /></td>
-                        <td className="px-1 py-1"><Input className="h-8" disabled={readonly} value={rule.source_reference} onChange={(e) => set({ source_reference: e.target.value })} placeholder="예) 계약서 3.2절" /></td>
-                        <td className="px-1 py-1"><Button aria-label="범위 삭제" variant="ghost" size="icon" className="size-8" disabled={readonly || form.scope_rules.length === 1} onClick={() => update("scope_rules", form.scope_rules.filter((_, i) => i !== index))}><Trash2 /></Button></td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </Block>
-
-          <Block id="validity" title="유효 기간">
-            <div className="grid gap-3 sm:grid-cols-2">
-                <Field label={`유효 시작 * (${form.timezone})`} name="valid_from" error={errorFor("valid_from")} reveal={showErrors}><Input disabled={readonly} type="datetime-local" value={form.valid_from} onChange={(e) => update("valid_from", e.target.value)} /></Field>
-                <Field label={`유효 종료 * (${form.timezone})`} name="valid_until" error={errorFor("valid_until")} reveal={showErrors}><Input disabled={readonly} type="datetime-local" value={form.valid_until} onChange={(e) => update("valid_until", e.target.value)} /></Field>
-            </div>
-          </Block>
-
-          <Block id="objectives" title="점검 목표" aside={<span className="text-xs text-muted-foreground">{t("시나리오는 실행할 때 고릅니다")}</span>}>
-            <div className="flex flex-col gap-4">
-              <fieldset className="m-0 min-w-0 border-0 p-0">
-                <legend className="mb-1.5 p-0 text-xs text-muted-foreground">{t("점검할 영역")}</legend>
-                <div className="flex flex-wrap gap-x-6 gap-y-2">
-                  {OBJECTIVE_CHOICES.map(([id, label]) => <Checkbox key={id} disabled={readonly} checked={(form.objective_scope?.areas ?? []).includes(id)} onChange={(on) => update("objective_scope", { ...objectiveScope, areas: on ? [...(objectiveScope.areas ?? []), id] : (objectiveScope.areas ?? []).filter((item) => item !== id) })}>{t(label)}</Checkbox>)}
-                </div>
-              </fieldset>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="추가 목표"><ChipInput prose disabled={readonly} placeholder="예) 비밀번호 재설정 흐름" value={lines(objectiveScope.extra)} onChange={(list) => update("objective_scope", { ...objectiveScope, extra: list.join("\n") })} /></Field>
-                <Field label="제외할 기능·영역"><ChipInput disabled={readonly} placeholder="예) 결제" value={lines(objectiveScope.excluded)} onChange={(list) => update("objective_scope", { ...objectiveScope, excluded: list.join("\n") })} /></Field>
-              </div>
-              <fieldset className="m-0 min-w-0 border-0 p-0">
-                <legend className="mb-1.5 p-0 text-xs text-muted-foreground">{t("시도하지 않을 공격 유형")}</legend>
-                <div className="flex flex-col gap-2">
-                  {OBJECTIVE_AREAS.map(([area, techniques]) => (
-                    <div key={area} className="grid items-start gap-2 sm:grid-cols-[7rem_minmax(0,1fr)]">
-                      <span className="pt-1.5 text-sm text-muted-foreground">{t(area)}</span>
-                      <div className="flex flex-wrap gap-2">
-                        {techniques.map(([id, label]) => {
-                          const on = objectiveScope.forbidden_techniques.includes(id);
-                          return <button key={id} type="button" aria-pressed={on} disabled={readonly} onClick={() => update("objective_scope", { ...objectiveScope, forbidden_techniques: on ? objectiveScope.forbidden_techniques.filter((item) => item !== id) : [...objectiveScope.forbidden_techniques, id] })} className={cn("inline-flex h-7 items-center rounded-lg border bg-card px-2 text-xs hover:bg-accent/40 disabled:opacity-60", on ? "border-destructive/60 text-destructive" : "border-border text-muted-foreground")}>{t(label)}</button>;
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </fieldset>
-            </div>
-          </Block>
-
-          <ImpactScope policy={form.impact_policy} preview={impactPreview} report={report} required={form.required_protections ?? []} readonly={readonly} onChange={(next) => update("impact_policy", next)} onRequired={(list) => update("required_protections", list)} />
-
-          <Block id="approval" title="승인과 중단" aside={recordedNote("approval")}>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="범위를 넓히려 할 때"><RadioGroup label="범위를 넓히려 할 때" disabled={readonly} value={form.approval_policy.scope_expansion === "deny" ? "deny" : "require_approval"} onChange={(value) => update("approval_policy", { ...form.approval_policy, scope_expansion: value })} options={[{ value: "require_approval", label: t("승인 필요") }, { value: "deny", label: t("차단") }]} /></Field>
-              <Field label="비상 연락처"><Input disabled={readonly} value={form.approval_policy.emergency_contact} placeholder="예) soc@company.example, 010-0000-0000" onChange={(e) => update("approval_policy", { ...form.approval_policy, emergency_contact: e.target.value })} /></Field>
-            </div>
-            <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4">
-              <div className="flex flex-wrap gap-x-6 gap-y-2">
-                <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={readonly} checked={form.operational_limits.stop_on_scope_exit ?? true} onChange={(e) => update("operational_limits", { ...form.operational_limits, stop_on_scope_exit: e.target.checked })} />{t("범위를 벗어나면 중지")}</label>
-                <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={readonly} checked={form.operational_limits.stop_on_repetition ?? true} onChange={(e) => update("operational_limits", { ...form.operational_limits, stop_on_repetition: e.target.checked })} />{t("같은 행동이 반복되면 중지")}</label>
-              </div>
-              <Field label="중단 조건" hint={t("하나라도 해당하면 중지")}><ChipInput prose disabled={readonly} placeholder="예) 서비스 가용성 저하" value={form.stop_conditions.filter((item) => item.trim())} onChange={(list) => update("stop_conditions", list)} /></Field>
-            </div>
-          </Block>
-
-          <Block id="limits" title="실행 제한" aside={recordedNote("limits")}>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Field label="초당 요청"><UnitInput unit="회/초" disabled={readonly} min="1" value={form.operational_limits.requests_per_second} onChange={(e) => update("operational_limits", { ...form.operational_limits, requests_per_second: Number(e.target.value) })} /></Field>
-              <Field label="동시 실행"><UnitInput unit="개" disabled={readonly} min="1" value={form.operational_limits.concurrency} onChange={(e) => update("operational_limits", { ...form.operational_limits, concurrency: Number(e.target.value) })} /></Field>
-              <Field label="타임아웃"><UnitInput unit="초" disabled={readonly} min="1" value={form.operational_limits.timeout_seconds} onChange={(e) => update("operational_limits", { ...form.operational_limits, timeout_seconds: Number(e.target.value) })} /></Field>
-            </div>
-            <div className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-3">
-              <Field label="허용 요일"><Input disabled={readonly} value={form.operational_limits.allowed_days ?? ""} placeholder="예) 월~금" onChange={(e) => update("operational_limits", { ...form.operational_limits, allowed_days: e.target.value })} /></Field>
-              <Field label="시작 시각"><Input disabled={readonly} type="time" value={form.operational_limits.window_start ?? ""} onChange={(e) => update("operational_limits", { ...form.operational_limits, window_start: e.target.value })} /></Field>
-              <Field label="종료 시각"><Input disabled={readonly} type="time" value={form.operational_limits.window_end ?? ""} onChange={(e) => update("operational_limits", { ...form.operational_limits, window_end: e.target.value })} /></Field>
-            </div>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <Field label="점검 출발 IP" hint={t("보안관제가 점검 트래픽을 구분합니다")}><ChipInput disabled={readonly} placeholder="예) 203.0.113.0/24" value={impactList(form.operational_limits.source_ips ?? "")} onChange={(list) => update("operational_limits", { ...form.operational_limits, source_ips: list.join(", ") })} /></Field>
-              <Field label="시간 조건 메모"><textarea disabled={readonly} rows={2} className={cn(textareaClass, "min-h-0")} value={form.operational_limits.window_notes} onChange={(e) => update("operational_limits", { ...form.operational_limits, window_notes: e.target.value })} /></Field>
-            </div>
-          </Block>
-
-          <Block id="credentials" title="테스트 계정과 데이터" aside={recordedNote("credentials")}>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              <Field label="테스트 계정 사용"><Select disabled={readonly} value={form.credential_policy.use} onChange={(e) => update("credential_policy", { ...form.credential_policy, use: e.target.value })}><option value="provided_only">제공 계정만</option><option value="generated_test_only">시험 계정만</option><option value="discovery_allowed">발견 계정 사용 허용</option><option value="deny">사용 금지</option></Select></Field>
-              <Field label="민감정보 열람"><Select disabled={readonly} value={form.data_policy.viewing} onChange={(e) => update("data_policy", { ...form.data_policy, viewing: e.target.value })}><option value="proof_only">존재 증명만</option><option value="masked_sample">마스킹 표본</option><option value="approved_sample">승인된 표본</option><option value="deny">열람 금지</option></Select></Field>
-              <Field label="데이터 반출"><Select disabled={readonly} value={form.data_policy.export} onChange={(e) => update("data_policy", { ...form.data_policy, export: e.target.value })}><option value="deny">금지</option><option value="redacted_only">비식별 자료만</option><option value="require_approval">사전 승인</option></Select></Field>
-              <Field label="보존 기간"><UnitInput unit="일" disabled={readonly} min="0" value={form.data_policy.retention_days} onChange={(e) => update("data_policy", { ...form.data_policy, retention_days: Number(e.target.value) })} /></Field>
-              <Field label="외부 AI 모델로 전송"><Select disabled={readonly} value={form.data_policy.external_ai ?? "masked_only"} onChange={(e) => update("data_policy", { ...form.data_policy, external_ai: e.target.value })}><option value="deny">금지</option><option value="masked_only">마스킹 후 허용</option><option value="allow">허용</option></Select></Field>
-            </div>
-          </Block>
+          <Block id="basic" title="점검 정보" rows>
+            <Field label="RoE 이름 *" name="label" error={errorFor("label")} reveal={showErrors} source={quoteOf("label")}><Input disabled={readonly} value={form.label} onChange={(e) => update("label", e.target.value)} placeholder="예) 상반기 커머스 교전 규칙" /></Field>
+            <Field label="회사 식별자 *" name="company_id" error={errorFor("company_id")} reveal={showErrors} source={quoteOf("company")}><Input disabled={readonly} value={form.company_id} onChange={(e) => update("company_id", e.target.value)} placeholder="예) tempera-corp" /></Field>
+            <Field label="프로젝트 식별자 *" name="engagement_id" error={errorFor("engagement_id")} reveal={showErrors} source={quoteOf("engagement")}><Input disabled={readonly} value={form.engagement_id} onChange={(e) => update("engagement_id", e.target.value)} placeholder="예) 2026-commerce-redteam" /></Field>
+            <Field label="적용 환경 *" name="environment_id" error={errorFor("environment_id")} reveal={showErrors}><Select disabled={readonly || Boolean(environmentId)} value={form.environment_id} onChange={(e) => update("environment_id", e.target.value)}><option value="">환경 선택</option>{environments.map((env) => <option key={env.name} value={env.name}>{env.name}</option>)}</Select></Field>
+            <Field label="테스트 유형"><Select disabled={readonly} value={form.test_type} onChange={(e) => update("test_type", e.target.value)}><option value="web">웹·API</option><option value="network">네트워크</option><option value="cloud">클라우드</option><option value="redteam">레드팀</option></Select></Field>
+            <Field label="테스트 목적" source={quoteOf("purpose")}><Input disabled={readonly} value={form.purpose} onChange={(e) => update("purpose", e.target.value)} /></Field>
+            <Field label="담당자" source={quoteOf("owner")}><Input disabled={readonly} value={form.owner} onChange={(e) => update("owner", e.target.value)} /></Field>
+            <Field label="검토자" source={quoteOf("reviewer")}><Input disabled={readonly} value={form.reviewer} onChange={(e) => update("reviewer", e.target.value)} /></Field>
+          </Block>
+
+          <Block id="targets" title="점검 대상" aside={<Button variant="outline" size="sm" disabled={readonly} onClick={() => update("scope_rules", [...form.scope_rules, { selector_type: "domain", value: "", access_level: "active_test", include_subdomains: true, source_reference: "" }])}><Plus />대상 추가</Button>}>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-sm">
+                <thead><tr className="text-left text-xs text-muted-foreground">
+                  <th className="w-28 px-1 pb-1.5 font-medium">{t("선택자")}</th><th className="px-1 pb-1.5 font-medium">{t("대상")}</th><th className="w-44 px-1 pb-1.5 font-medium">{t("허용 수준")}</th><th className="w-14 px-1 pb-1.5 text-center font-medium" title={t("하위 도메인까지")}>{t("하위")}</th><th className="w-36 px-1 pb-1.5 font-medium">{t("근거 위치")}</th><th className="w-9" />
+                </tr></thead>
+                <tbody>
+                  {form.scope_rules.map((rule, index) => {
+                    const set = (patch: Partial<ScopeRule>) => { const rows = [...form.scope_rules]; rows[index] = { ...rule, ...patch }; update("scope_rules", rows); };
+                    const subs = ["domain", "url", "api"].includes(rule.selector_type);
+                    return (
+                      <tr key={index} className="border-t border-border">
+                        <td className="px-1 py-1"><Select className="h-8" disabled={readonly} value={rule.selector_type} onChange={(e) => set({ selector_type: e.target.value })}><option value="domain">도메인</option><option value="url">URL</option><option value="ip">IP</option><option value="cidr">CIDR</option><option value="api">API</option><option value="cloud">클라우드</option></Select></td>
+                        <td className="px-1 py-1"><Input className="h-8" disabled={readonly} value={rule.value} onChange={(e) => set({ value: e.target.value })} placeholder="예) shop.example.com" spellCheck={false} /></td>
+                        <td className="px-1 py-1"><span className="flex items-center gap-2"><LevelLadder level={rule.access_level} /><Select className="h-8" disabled={readonly} value={rule.access_level} onChange={(e) => set({ access_level: e.target.value })}>{ACCESS_LEVELS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}<option value="excluded">명시적 제외</option></Select></span></td>
+                        <td className="px-1 py-1 text-center"><input type="checkbox" disabled={readonly || !subs} checked={subs && rule.include_subdomains} onChange={(e) => set({ include_subdomains: e.target.checked })} aria-label={`${rule.value} ${t("하위 도메인 포함")}`} /></td>
+                        <td className="px-1 py-1"><Input className="h-8" disabled={readonly} value={rule.source_reference} onChange={(e) => set({ source_reference: e.target.value })} placeholder="예) 계약서 3.2절" /></td>
+                        <td className="px-1 py-1"><Button aria-label="범위 삭제" variant="ghost" size="icon" className="size-8" disabled={readonly || form.scope_rules.length === 1} onClick={() => update("scope_rules", form.scope_rules.filter((_, i) => i !== index))}><Trash2 /></Button></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Block>
+
+          <Block id="validity" title="유효 기간" rows>
+            <Field label={`유효 시작 * (${form.timezone})`} name="valid_from" error={errorFor("valid_from")} reveal={showErrors} source={quoteOf("valid")}><Input disabled={readonly} type="datetime-local" value={form.valid_from} onChange={(e) => update("valid_from", e.target.value)} /></Field>
+            <Field label={`유효 종료 * (${form.timezone})`} name="valid_until" error={errorFor("valid_until")} reveal={showErrors}><Input disabled={readonly} type="datetime-local" value={form.valid_until} onChange={(e) => update("valid_until", e.target.value)} /></Field>
+          </Block>
+
+          <Block id="objectives" title="점검 목표" rows>
+            <Row label="점검할 영역"><div className="flex flex-wrap gap-x-6 gap-y-2 pt-1.5">
+              {OBJECTIVE_CHOICES.map(([id, label]) => <Checkbox key={id} disabled={readonly} checked={(form.objective_scope?.areas ?? []).includes(id)} onChange={(on) => update("objective_scope", { ...objectiveScope, areas: on ? [...(objectiveScope.areas ?? []), id] : (objectiveScope.areas ?? []).filter((item) => item !== id) })}>{t(label)}</Checkbox>)}
+            </div></Row>
+            <Field label="추가 목표"><ChipInput prose disabled={readonly} placeholder="예) 비밀번호 재설정 흐름" value={lines(objectiveScope.extra)} onChange={(list) => update("objective_scope", { ...objectiveScope, extra: list.join("\n") })} /></Field>
+            <Field label="제외할 기능·영역"><ChipInput disabled={readonly} placeholder="예) 결제" value={lines(objectiveScope.excluded)} onChange={(list) => update("objective_scope", { ...objectiveScope, excluded: list.join("\n") })} /></Field>
+            <Row label="시도하지 않을 공격 유형"><div className="flex flex-col gap-2">
+              {OBJECTIVE_AREAS.map(([area, techniques]) => (
+                <div key={area} className="grid items-start gap-2 sm:grid-cols-[6rem_minmax(0,1fr)]">
+                  <span className="pt-1.5 text-sm text-muted-foreground">{t(area)}</span>
+                  <div className="flex flex-wrap gap-2">
+                    {techniques.map(([id, label]) => {
+                      const on = objectiveScope.forbidden_techniques.includes(id);
+                      return <button key={id} type="button" aria-pressed={on} disabled={readonly} onClick={() => update("objective_scope", { ...objectiveScope, forbidden_techniques: on ? objectiveScope.forbidden_techniques.filter((item) => item !== id) : [...objectiveScope.forbidden_techniques, id] })} className={cn("inline-flex h-7 items-center rounded-lg border bg-card px-2 text-xs hover:bg-accent/40 disabled:opacity-60", on ? "border-destructive/60 text-destructive" : "border-border text-muted-foreground")}>{t(label)}</button>;
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div></Row>
+          </Block>
+
+          <ImpactScope policy={form.impact_policy} preview={impactPreview} report={report} required={form.required_protections ?? []} readonly={readonly} onChange={(next) => update("impact_policy", next)} onRequired={(list) => update("required_protections", list)} />
+
+          <Block id="approval" title="승인과 중단" aside={recordedNote("approval")} rows>
+            <Field label="범위를 넓히려 할 때"><RadioGroup label="범위를 넓히려 할 때" disabled={readonly} value={form.approval_policy.scope_expansion === "deny" ? "deny" : "require_approval"} onChange={(value) => update("approval_policy", { ...form.approval_policy, scope_expansion: value })} options={[{ value: "require_approval", label: t("승인 필요") }, { value: "deny", label: t("차단") }]} /></Field>
+            <Field label="비상 연락처" source={quoteOf("contact")}><Input disabled={readonly} value={form.approval_policy.emergency_contact} placeholder="예) soc@company.example, 010-0000-0000" onChange={(e) => update("approval_policy", { ...form.approval_policy, emergency_contact: e.target.value })} /></Field>
+            <Row label="자동 중지"><div className="flex flex-wrap gap-x-6 gap-y-2 pt-1.5">
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={readonly} checked={form.operational_limits.stop_on_scope_exit ?? true} onChange={(e) => update("operational_limits", { ...form.operational_limits, stop_on_scope_exit: e.target.checked })} />{t("범위를 벗어나면")}</label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={readonly} checked={form.operational_limits.stop_on_repetition ?? true} onChange={(e) => update("operational_limits", { ...form.operational_limits, stop_on_repetition: e.target.checked })} />{t("같은 행동이 반복되면")}</label>
+            </div></Row>
+            <Field label="중단 조건" source={quoteOf("stops")}><ChipInput prose disabled={readonly} placeholder="예) 서비스 가용성 저하" value={form.stop_conditions.filter((item) => item.trim())} onChange={(list) => update("stop_conditions", list)} /></Field>
+          </Block>
+
+          <Block id="limits" title="실행 제한" aside={recordedNote("limits")} rows>
+            <Field label="초당 요청"><UnitInput unit="회/초" className="max-w-40" disabled={readonly} min="1" value={form.operational_limits.requests_per_second} onChange={(e) => update("operational_limits", { ...form.operational_limits, requests_per_second: Number(e.target.value) })} /></Field>
+            <Field label="동시 실행"><UnitInput unit="개" className="max-w-40" disabled={readonly} min="1" value={form.operational_limits.concurrency} onChange={(e) => update("operational_limits", { ...form.operational_limits, concurrency: Number(e.target.value) })} /></Field>
+            <Field label="타임아웃"><UnitInput unit="초" className="max-w-40" disabled={readonly} min="1" value={form.operational_limits.timeout_seconds} onChange={(e) => update("operational_limits", { ...form.operational_limits, timeout_seconds: Number(e.target.value) })} /></Field>
+            <Field label="허용 요일"><Input disabled={readonly} value={form.operational_limits.allowed_days ?? ""} placeholder="예) 월~금" onChange={(e) => update("operational_limits", { ...form.operational_limits, allowed_days: e.target.value })} /></Field>
+            <Field label="시작 시각"><Input className="max-w-40" disabled={readonly} type="time" value={form.operational_limits.window_start ?? ""} onChange={(e) => update("operational_limits", { ...form.operational_limits, window_start: e.target.value })} /></Field>
+            <Field label="종료 시각"><Input className="max-w-40" disabled={readonly} type="time" value={form.operational_limits.window_end ?? ""} onChange={(e) => update("operational_limits", { ...form.operational_limits, window_end: e.target.value })} /></Field>
+            <Field label="점검 출발 IP"><ChipInput disabled={readonly} placeholder="예) 203.0.113.0/24" value={impactList(form.operational_limits.source_ips ?? "")} onChange={(list) => update("operational_limits", { ...form.operational_limits, source_ips: list.join(", ") })} /></Field>
+            <Field label="시간 조건 메모"><textarea disabled={readonly} rows={2} className={cn(textareaClass, "min-h-0")} value={form.operational_limits.window_notes} onChange={(e) => update("operational_limits", { ...form.operational_limits, window_notes: e.target.value })} /></Field>
+          </Block>
+
+          <Block id="credentials" title="테스트 계정과 데이터" aside={recordedNote("credentials")} rows>
+            <Field label="테스트 계정 사용"><Select disabled={readonly} value={form.credential_policy.use} onChange={(e) => update("credential_policy", { ...form.credential_policy, use: e.target.value })}><option value="provided_only">제공 계정만</option><option value="generated_test_only">시험 계정만</option><option value="discovery_allowed">발견 계정 사용 허용</option><option value="deny">사용 금지</option></Select></Field>
+            <Field label="민감정보 열람"><Select disabled={readonly} value={form.data_policy.viewing} onChange={(e) => update("data_policy", { ...form.data_policy, viewing: e.target.value })}><option value="proof_only">존재 증명만</option><option value="masked_sample">마스킹 표본</option><option value="approved_sample">승인된 표본</option><option value="deny">열람 금지</option></Select></Field>
+            <Field label="데이터 반출"><Select disabled={readonly} value={form.data_policy.export} onChange={(e) => update("data_policy", { ...form.data_policy, export: e.target.value })}><option value="deny">금지</option><option value="redacted_only">비식별 자료만</option><option value="require_approval">사전 승인</option></Select></Field>
+            <Field label="보존 기간"><UnitInput unit="일" className="max-w-40" disabled={readonly} min="0" value={form.data_policy.retention_days} onChange={(e) => update("data_policy", { ...form.data_policy, retention_days: Number(e.target.value) })} /></Field>
+            <Field label="외부 AI 모델로 전송"><Select disabled={readonly} value={form.data_policy.external_ai ?? "masked_only"} onChange={(e) => update("data_policy", { ...form.data_policy, external_ai: e.target.value })}><option value="deny">금지</option><option value="masked_only">마스킹 후 허용</option><option value="allow">허용</option></Select></Field>
+          </Block>
         </>}
       </div>
       {editorReady && <aside className="flex flex-col gap-4 xl:sticky xl:top-3">
@@ -793,11 +764,11 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
 }
 
 /** A block of the editor: its name and, at the right, the one control that belongs to it. What it is for is in the labels, not a paragraph. */
-function Block({ id, title, aside, children }: { id?: string; title: string; aside?: ReactNode; children: ReactNode }) {
+function Block({ id, title, aside, rows = false, children }: { id?: string; title: string; aside?: ReactNode; rows?: boolean; children: ReactNode }) {
   return (
     <section id={id ? `roe-section-${id}` : undefined} className="scroll-mt-4 rounded-lg border border-border bg-card">
       <header className="flex min-h-9 flex-wrap items-center justify-between gap-2 px-4 pt-3"><h3 className="m-0 text-sm font-medium">{t(title)}</h3><span className="flex items-center gap-2">{aside}</span></header>
-      <div className="px-4 pb-4 pt-2">{children}</div>
+      <div className={rows ? "divide-y divide-border px-4 pb-1 pt-1" : "px-4 pb-4 pt-2"}>{children}</div>
     </section>
   );
 }
@@ -828,7 +799,6 @@ function ImpactScope({ policy, preview, report, required, readonly, onChange, on
   const cards = rows.filter((row) => row.card);
   const unsupported = rows.filter((row) => !row.card);
   const group = "m-0 min-w-0 border-0 p-0";
-  const legend = "mb-2 p-0 text-xs font-medium text-muted-foreground";
   const caption = "pt-1 text-xs text-muted-foreground";
   const line = "grid items-start gap-x-3 gap-y-1 px-3 py-2.5 sm:grid-cols-[7.5rem_minmax(0,1fr)]";
   const decisionRow = (key: "unknown" | "no_signal", label: string, fallback: ImpactDecision) => (
@@ -840,7 +810,6 @@ function ImpactScope({ policy, preview, report, required, readonly, onChange, on
   return <Block id="impact" title="영향 제한">
     <div className="flex flex-col gap-6">
       <fieldset className={group}>
-        <legend className={legend}>{t("요청이 들어오면")}</legend>
         <div className="flex flex-col gap-3">
           {cards.map(({ key, label, state, applied }) => {
             const info = IMPACT_CARD[key];
@@ -862,14 +831,12 @@ function ImpactScope({ policy, preview, report, required, readonly, onChange, on
             </div>;
           })}
           <div className="divide-y divide-border rounded-lg border border-border">
-            <div className="px-3 pt-2.5 text-xs text-muted-foreground">{t("그 밖의 요청")}</div>
             {decisionRow("unknown", "분류되지 않은 요청", "require_approval")}
             {decisionRow("no_signal", "영향 신호 없음", "allow")}
           </div>
         </div>
       </fieldset>
       {unsupported.length > 0 && <fieldset className={group}>
-        <legend className={legend}>{t("아직 적용되지 않는 범주")}</legend>
         <div className="divide-y divide-border rounded-lg border border-border">
           {unsupported.map(({ key, label }) => {
             const wanted = required.includes(key);
@@ -881,7 +848,6 @@ function ImpactScope({ policy, preview, report, required, readonly, onChange, on
         </div>
       </fieldset>}
       <fieldset className={group}>
-        <legend className={legend}>{t("안전한 검증과 테스트 승인")}</legend>
         <div className="divide-y divide-border rounded-lg border border-border">
           <div className={line}><span className={caption}>{t("허용 방식")}</span><ChipInput disabled={readonly} aria-label={t("허용 방식")} placeholder="예) GET" suggestions={["GET", "HEAD", "OPTIONS"]} transform={(item) => item.toUpperCase()} value={proof.methods || []} onChange={(list) => set("safe_proof", { ...proof, methods: list })} /></div>
           <div className={line}><span className={caption}>{t("대상 경로")}</span><ChipInput disabled={readonly} aria-label={t("대상 경로")} placeholder="예) /health" value={proof.resources || []} onChange={(list) => set("safe_proof", { ...proof, resources: list })} /></div>
@@ -903,36 +869,50 @@ function ListArea({ value, onChange, ...props }: { value: string[]; onChange: (n
 
 /** A number input with its unit written inside the box at the right, so the label is only a name. */
 function UnitInput({ unit, className, ...props }: Omit<ComponentProps<typeof Input>, "type"> & { unit: string }) {
-  return <div className="relative"><Input {...props} type="number" className={cn("pr-14 tabular-nums", className)} /><span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">{t(unit)}</span></div>;
+  return <div className={cn("relative", className)}><Input {...props} type="number" className="pr-14 tabular-nums" /><span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">{t(unit)}</span></div>;
 }
 
 /** True while an approved or retired version is shown: values are read, not entered, so an empty one says so and an input hint has no use. */
 const ReadOnlyView = createContext(false);
 const isEmptyValue = (value: unknown) => value === "" || value == null || (Array.isArray(value) && value.length === 0);
 
-function Field({ label, name, error, reveal = false, hint, children }: {
-  label: string; name?: string; error?: string; reveal?: boolean; hint?: ReactNode;
-  children: ReactElement<{ id?: string; className?: string; "aria-label"?: string; "aria-invalid"?: boolean; "aria-required"?: boolean; "aria-describedby"?: string }>;
-}) {
-  const id = useId();
-  const reading = useContext(ReadOnlyView);
-  const [touched, setTouched] = useState(false);
-  const invalid = Boolean(error && (reveal || touched));
-  if (reading && "value" in children.props && isEmptyValue((children.props as { value?: unknown }).value)) {
-    return <FormField label={label}><span className="inline-flex h-[30px] items-center text-sm text-muted-foreground">—</span></FormField>;
-  }
-  const hintId = `${id}-help`;
-  return <div onBlurCapture={() => setTouched(true)}><FormField label={label} hint={invalid || (hint && !reading) ? <span id={hintId} role={invalid ? "alert" : undefined} className={invalid ? "text-destructive" : undefined}>{invalid ? error : hint}</span> : undefined}>
-    {cloneElement(children, {
-      id: name ? `roe-field-${name}` : children.props.id ?? id,
-      "aria-label": children.props["aria-label"] ?? label.replace(/\s*\*$/, ""),
-      "aria-required": label.endsWith("*") || undefined,
-      "aria-invalid": invalid || undefined,
-      "aria-describedby": [children.props["aria-describedby"], (invalid || hint) && hintId].filter(Boolean).join(" ") || undefined,
-      className: cn(children.props.className, invalid && "border-destructive focus-visible:ring-destructive"),
-    })}
-  </FormField></div>;
-}
+/** One setting as a line: its name at the left, its value to the right, and under the value the sentence of the source document it was read from. */
+function Row({ label, source, children }: { label: string; source?: string; children: ReactNode }) {
+  return (
+    <div className="grid items-start gap-x-4 gap-y-1 py-2.5 sm:grid-cols-[9rem_minmax(0,1fr)]">
+      <span className="pt-1.5 text-sm text-muted-foreground">{t(label)}</span>
+      <div className="flex min-w-0 flex-col gap-1">
+        {children}
+        {source && <p title={source} className="m-0 flex items-baseline gap-1.5 text-xs text-muted-foreground"><FileCheck2 className="size-3 shrink-0 translate-y-0.5" aria-hidden /><span className="truncate">“{source}”</span></p>}
+      </div>
+    </div>
+  );
+}
+
+function Field({ label, name, error, reveal = false, source, children }: {
+  label: string; name?: string; error?: string; reveal?: boolean; source?: string;
+  children: ReactElement<{ id?: string; className?: string; "aria-label"?: string; "aria-invalid"?: boolean; "aria-required"?: boolean; "aria-describedby"?: string }>;
+}) {
+  const id = useId();
+  const reading = useContext(ReadOnlyView);
+  const [touched, setTouched] = useState(false);
+  const invalid = Boolean(error && (reveal || touched));
+  if (reading && "value" in children.props && isEmptyValue((children.props as { value?: unknown }).value)) {
+    return <Row label={label}><span className="inline-flex h-[30px] items-center text-sm text-muted-foreground">—</span></Row>;
+  }
+  const hintId = `${id}-help`;
+  return <div onBlurCapture={() => setTouched(true)}><Row label={label} source={source}>
+    {cloneElement(children, {
+      id: name ? `roe-field-${name}` : children.props.id ?? id,
+      "aria-label": children.props["aria-label"] ?? label.replace(/\s*\*$/, ""),
+      "aria-required": label.endsWith("*") || undefined,
+      "aria-invalid": invalid || undefined,
+      "aria-describedby": [children.props["aria-describedby"], invalid && hintId].filter(Boolean).join(" ") || undefined,
+      className: cn(children.props.className, invalid && "border-destructive focus-visible:ring-destructive"),
+    })}
+    {invalid && <span id={hintId} role="alert" className="text-xs text-destructive">{error}</span>}
+  </Row></div>;
+}
 /** How far a target is opened, as five steps from looking to exploiting; a target left out is a closed square. */
 function LevelLadder({ level }: { level: string }) {
   const rank = ACCESS_LEVELS.findIndex(([id]) => id === level);
