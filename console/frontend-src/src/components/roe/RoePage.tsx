@@ -27,7 +27,7 @@ import { DecisionControl } from "./DecisionControl";
 import { RoeReview, type ReviewItem } from "./RoeReview";
 import { PolicySummary, type SummaryIssue, type SummarySection } from "./PolicySummary";
 import { RadioGroup } from "@/components/ui/radio-group";
-import { countConfigured, notEnforced, stateOf, STATE_LABEL, type EnforcementReport } from "./enforcement";
+import { countConfigured, notEnforced, stateOf, type EnforcementReport } from "./enforcement";
 import { PolicyChecks } from "./PolicyChecks";
 import { findProblems, type Problem, type Section as ProblemSection } from "./problems";
 import { parsePolicyJson } from "./policyJson";
@@ -437,7 +437,7 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
   }, [visibleItems, selected, form]);
   const problems = useMemo(() => [...findProblems(form), ...(report?.required_unmet ?? []).map((item): Problem => ({
     id: `required-${item.id}`, section: "impact", level: "error", fields: [`required.${item.id.replace("impact.", "")}`],
-    text: `필수 보호 "${IMPACT_CATEGORIES.find(([key]) => `impact.${key}` === item.id)?.[1] ?? item.id}"는 아직 집행되지 않습니다`,
+    text: `필수 보호 "${IMPACT_CATEGORIES.find(([key]) => `impact.${key}` === item.id)?.[1] ?? item.id}"는 아직 적용되지 않습니다`,
   }))], [form, report]);
   const errors = problems.filter((problem) => problem.level === "error");
   const errorFor = (field: string) => errors.find((problem) => problem.fields?.includes(field))?.text;
@@ -528,7 +528,7 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
   const recordedNote = (section: string): ReactNode => {
     const items = SECTION_ITEMS[section] ?? [];
     const names = notEnforced(report, items.map(([id]) => id)).map((id) => t(items.find(([key]) => key === id)?.[1] ?? id));
-    return names.length ? <span className="text-xs text-muted-foreground">{t("기록만")}: {names.join(", ")}</span> : null;
+    return names.length ? <span className="text-xs text-muted-foreground">{t("적용 안 됨")}: {names.join(", ")}</span> : null;
   };
   const impactRows = (["data_integrity", "business_side_effects", "sensitive_data"] as const).map((key) => impactDecision(form.impact_policy?.[key], IMPACT_DEFAULTS[key]));
   const fresh = blank();
@@ -547,7 +547,7 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
     { id: "targets", label: "점검 대상", value: targetsMissing ? t("허용 대상 필요") : t("허용 {a}개 · 제외 {b}개", { a: form.scope_rules.filter((rule) => rule.value.trim() && rule.access_level !== "excluded").length, b: form.scope_rules.filter((rule) => rule.value.trim() && rule.access_level === "excluded").length }), state: targetsMissing ? "required" : "done", onGo: jump("targets") },
     { id: "validity", label: "유효 기간", value: validityMissing ? t("필수 {n}개 남음", { n: validityMissing }) : form.valid_from && form.valid_until ? `${form.valid_from.slice(0, 10)} ~ ${form.valid_until.slice(0, 10)}` : t("정해지지 않음"), state: validityMissing ? "required" : "done", onGo: jump("validity", firstMissing(["valid_from", "valid_until"])) },
     { id: "objectives", label: "점검 목표", value: areaCount + forbiddenCount === 0 && !(objectiveScope.extra ?? "").trim() ? t("실행할 때 고름") : [areaCount ? t("영역 {n}개", { n: areaCount }) : "", forbiddenCount ? t("금지 {n}개", { n: forbiddenCount }) : ""].filter(Boolean).join(" · ") || t("추가 목표"), state: same(form.objective_scope, fresh.objective_scope) ? "default" : "done", onGo: jump("objectives") },
-    { id: "impact", label: "영향 제한", value: (report?.required_unmet?.length ?? 0) > 0 ? t("필수 보호 미집행") : withDefault(t("차단 {a} · 승인 필요 {b} · 허용 {c}", { a: impactRows.filter((value) => value === "deny").length, b: impactRows.filter((value) => value === "require_approval").length, c: impactRows.filter((value) => value === "allow").length }), form.impact_policy == null), state: (report?.required_unmet?.length ?? 0) > 0 ? "error" : form.impact_policy == null ? "default" : "done", onGo: jump("impact") },
+    { id: "impact", label: "영향 제한", value: (report?.required_unmet?.length ?? 0) > 0 ? t("필수 보호 적용 안 됨") : withDefault(t("차단 {a} · 승인 필요 {b} · 허용 {c}", { a: impactRows.filter((value) => value === "deny").length, b: impactRows.filter((value) => value === "require_approval").length, c: impactRows.filter((value) => value === "allow").length }), form.impact_policy == null), state: (report?.required_unmet?.length ?? 0) > 0 ? "error" : form.impact_policy == null ? "default" : "done", onGo: jump("impact") },
     { id: "approval", label: "승인과 중단", value: withDefault(form.approval_policy.scope_expansion === "deny" ? t("범위 확대 차단") : t("범위 확대 승인 필요"), same([form.approval_policy, form.stop_conditions, form.operational_limits.stop_on_scope_exit, form.operational_limits.stop_on_repetition], [fresh.approval_policy, fresh.stop_conditions, fresh.operational_limits.stop_on_scope_exit, fresh.operational_limits.stop_on_repetition])), state: same([form.approval_policy, form.stop_conditions, form.operational_limits.stop_on_scope_exit, form.operational_limits.stop_on_repetition], [fresh.approval_policy, fresh.stop_conditions, fresh.operational_limits.stop_on_scope_exit, fresh.operational_limits.stop_on_repetition]) ? "default" : "done", onGo: jump("approval") },
     { id: "limits", label: "실행 제한", value: withDefault(t("초당 {n}회", { n: form.operational_limits.requests_per_second }), same(form.operational_limits, fresh.operational_limits)), state: same(form.operational_limits, fresh.operational_limits) ? "default" : "done", onGo: jump("limits") },
     { id: "credentials", label: "테스트 계정과 데이터", value: withDefault(t("보존 {n}일", { n: form.data_policy.retention_days }), same([form.credential_policy, form.data_policy], [fresh.credential_policy, fresh.data_policy])), state: same([form.credential_policy, form.data_policy], [fresh.credential_policy, fresh.data_policy]) ? "default" : "done", onGo: jump("credentials") },
@@ -774,12 +774,19 @@ function Block({ id, title, aside, rows = false, children }: { id?: string; titl
 }
 
 /** What each protected category covers, in the words a customer uses, and the list of things that makes a request count as that category. */
-const IMPACT_CARD: Record<string, { about: string; list?: { field: "paths" | "fields"; caption: string; placeholder: string } }> = {
-  data_integrity: { about: "데이터를 바꾸거나 지우는 요청", list: { field: "paths", caption: "변경으로 보는 경로", placeholder: "예) /api/users" } },
-  business_side_effects: { about: "주문·결제처럼 업무에 영향을 주는 요청", list: { field: "paths", caption: "부작용으로 보는 경로", placeholder: "예) /checkout" } },
-  sensitive_data: { about: "개인정보·인증정보가 오가는 요청", list: { field: "fields", caption: "민감정보 필드", placeholder: "예) password, card_number" } },
-};
-
+const IMPACT_CARD: Record<string, { title: string; list?: { field: "paths" | "fields"; caption: string; placeholder: string } }> = {
+  data_integrity: { title: "데이터 변경·삭제", list: { field: "paths", caption: "변경으로 보는 경로", placeholder: "예) /api/users" } },
+  business_side_effects: { title: "주문·결제 등 업무 영향", list: { field: "paths", caption: "부작용으로 보는 경로", placeholder: "예) /checkout" } },
+  sensitive_data: { title: "개인정보·인증정보 접근", list: { field: "fields", caption: "민감정보 필드", placeholder: "예) password, card_number" } },
+};
+
+/** Ready-made answers for the five decisions, so a customer picks a stance and then changes only what differs. The lists of paths and fields are not touched. */
+const IMPACT_PROFILES: Array<{ id: string; label: string; decisions: Record<"data_integrity" | "business_side_effects" | "sensitive_data" | "unknown" | "no_signal", ImpactDecision> }> = [
+  { id: "strict", label: "보수적", decisions: { data_integrity: "deny", business_side_effects: "deny", sensitive_data: "deny", unknown: "deny", no_signal: "allow" } },
+  { id: "standard", label: "표준", decisions: { data_integrity: "deny", business_side_effects: "require_approval", sensitive_data: "require_approval", unknown: "require_approval", no_signal: "allow" } },
+  { id: "open", label: "개방적", decisions: { data_integrity: "require_approval", business_side_effects: "allow", sensitive_data: "require_approval", unknown: "allow", no_signal: "allow" } },
+];
+
 function ImpactScope({ policy, preview, report, required, readonly, onChange, onRequired }: { policy: ImpactPolicy | null; preview?: ImpactPreview; report?: EnforcementReport; required: string[]; readonly: boolean; onChange: (next: ImpactPolicy | null) => void; onRequired: (list: string[]) => void }) {
   // Always open: with no policy yet the form shows the defaults, and the first change you make saves them as the policy.
   const current: ImpactPolicy = policy ?? { data_integrity: { decision: "deny" }, business_side_effects: { decision: "require_approval" }, sensitive_data: { decision: "require_approval" }, unknown: "require_approval", no_signal: "allow" };
@@ -807,17 +814,26 @@ function ImpactScope({ policy, preview, report, required, readonly, onChange, on
       <DecisionControl label={t(label)} disabled={readonly} value={impactDecision(current[key], fallback)} onChange={(value) => set(key, value)} />
     </div>
   );
-  return <Block id="impact" title="영향 제한">
+  const decided = (key: keyof (typeof IMPACT_PROFILES)[number]["decisions"]) => impactDecision(current[key], key === "unknown" ? "require_approval" : key === "no_signal" ? "allow" : IMPACT_DEFAULTS[key]);
+  const profile = IMPACT_PROFILES.find((item) => (Object.keys(item.decisions) as Array<keyof typeof item.decisions>).every((key) => decided(key) === item.decisions[key]))?.id ?? "custom";
+  const applyProfile = (id: string) => {
+    const chosen = IMPACT_PROFILES.find((item) => item.id === id);
+    if (!chosen) return;
+    const next: ImpactPolicy = { ...current };
+    for (const key of ["data_integrity", "business_side_effects", "sensitive_data"] as const) next[key] = { ...(current[key] && typeof current[key] === "object" ? current[key] as object : {}), decision: chosen.decisions[key] };
+    next.unknown = chosen.decisions.unknown; next.no_signal = chosen.decisions.no_signal;
+    onChange(next);
+  };
+  return <Block id="impact" title="영향 제한" aside={readonly ? null : <Segmented label={t("영향 제한 프로필")} size="sm" value={profile} onChange={applyProfile} options={[...IMPACT_PROFILES.map((item) => ({ value: item.id, label: t(item.label) })), ...(profile === "custom" ? [{ value: "custom", label: t("직접 설정") }] : [])]} />}>
     <div className="flex flex-col gap-6">
       <fieldset className={group}>
         <div className="flex flex-col gap-3">
-          {cards.map(({ key, label, state, applied }) => {
+          {cards.map(({ key, label, applied }) => {
             const info = IMPACT_CARD[key];
             return <div key={key} data-impact={key} className="rounded-lg border border-border">
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-2.5">
                 <div className="min-w-0">
-                  <div className="flex items-baseline gap-2"><span className="font-medium">{t(label)}</span>{state && <span className="text-xs text-muted-foreground">{t(STATE_LABEL[state])}</span>}</div>
-                  {info && <p className="m-0 text-xs text-muted-foreground">{t(info.about)}</p>}
+                  <span className="font-medium">{t(info?.title ?? label)}</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
                   <DecisionControl label={t(label)} disabled={readonly || !applied} value={impactDecision(category(key), IMPACT_DEFAULTS[key])} onChange={(value) => setDecision(key, value)} />
@@ -831,8 +847,8 @@ function ImpactScope({ policy, preview, report, required, readonly, onChange, on
             </div>;
           })}
           <div className="divide-y divide-border rounded-lg border border-border">
-            {decisionRow("unknown", "분류되지 않은 요청", "require_approval")}
-            {decisionRow("no_signal", "영향 신호 없음", "allow")}
+            {decisionRow("unknown", "유형을 알 수 없는 요청", "require_approval")}
+            {decisionRow("no_signal", "영향이 없어 보이는 요청", "allow")}
           </div>
         </div>
       </fieldset>
@@ -841,7 +857,7 @@ function ImpactScope({ policy, preview, report, required, readonly, onChange, on
           {unsupported.map(({ key, label }) => {
             const wanted = required.includes(key);
             return <div key={key} data-impact={key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2">
-              <span className="flex items-baseline gap-2"><span className="font-medium text-muted-foreground">{t(label)}</span><span className={cn("text-xs", wanted ? "text-destructive" : "text-muted-foreground")}>{t("지원 안 됨")}</span></span>
+              <span className="flex items-baseline gap-2"><span className="font-medium text-muted-foreground">{t(label)}</span><span className={cn("text-xs", wanted ? "text-destructive" : "text-muted-foreground")}>{t("적용 안 됨")}</span></span>
               <span id={`roe-field-required.${key}`}><Checkbox disabled={readonly} checked={wanted} onChange={toggleRequired(key)}>{t("필수")}</Checkbox></span>
             </div>;
           })}
@@ -852,7 +868,7 @@ function ImpactScope({ policy, preview, report, required, readonly, onChange, on
           <div className={line}><span className={caption}>{t("허용 방식")}</span><ChipInput disabled={readonly} aria-label={t("허용 방식")} placeholder="예) GET" suggestions={["GET", "HEAD", "OPTIONS"]} transform={(item) => item.toUpperCase()} value={proof.methods || []} onChange={(list) => set("safe_proof", { ...proof, methods: list })} /></div>
           <div className={line}><span className={caption}>{t("대상 경로")}</span><ChipInput disabled={readonly} aria-label={t("대상 경로")} placeholder="예) /health" value={proof.resources || []} onChange={(list) => set("safe_proof", { ...proof, resources: list })} /></div>
           <div className={line}><span className={caption}>{t("확인 항목")}</span><ChipInput disabled={readonly} aria-label={t("확인 항목")} placeholder="예) status code" value={proof.techniques || []} onChange={(list) => set("safe_proof", { ...proof, techniques: list })} /></div>
-          <div className={line}><span className={caption}>{t("승인한 항목")}</span><div className="flex min-w-0 flex-col gap-1"><ChipInput disabled={readonly} aria-label={t("테스트용으로 승인한 항목")} placeholder="예) test-user-01" value={current.approved_test_resources || []} onChange={(list) => set("approved_test_resources", list)} />{!readonly && <p className="m-0 text-xs text-muted-foreground">{t("명시적 deny와 사람 전용 승인을 우회하지 않습니다.")}</p>}</div></div>
+          <div className={line}><span className={caption}>{t("승인한 항목")}</span><ChipInput disabled={readonly} aria-label={t("테스트용으로 승인한 항목")} placeholder="예) test-user-01" value={current.approved_test_resources || []} onChange={(list) => set("approved_test_resources", list)} /></div>
         </div>
       </fieldset>
     </div>

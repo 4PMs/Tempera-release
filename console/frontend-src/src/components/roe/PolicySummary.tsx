@@ -1,6 +1,6 @@
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { STATE_LABEL, STATE_ORDER, type EnforcementState } from "./enforcement";
+import type { EnforcementState } from "./enforcement";
 
 /** One section of the form: how far it is (`done`, still `required`, left at its `default`, or in `error`) and where to go to change it. */
 export type SummarySection = { id: string; label: string; value: string; state: "done" | "required" | "default" | "error"; onGo: () => void };
@@ -34,12 +34,10 @@ export function PolicySummary({ title, status, sections, counts, issues }: {
           </button></li>;
         })}
       </ul>
-      {counts && <div className="border-t border-border px-4 py-3">
-        <h4 className="m-0 mb-1.5 text-xs font-medium text-muted-foreground">{t("정책 집행")}</h4>
-        <ul className="m-0 grid list-none grid-cols-2 gap-x-3 gap-y-1 p-0 text-sm">
-          {STATE_ORDER.map((state) => <li key={state} className={cn("flex items-baseline justify-between", counts[state] === 0 && "text-muted-foreground")}><span>{t(STATE_LABEL[state])}</span><span className="tabular-nums">{counts[state]}</span></li>)}
-        </ul>
-      </div>}
+      {counts && counts.recorded_only + counts.unsupported + counts.verification_required > 0 && <ul className="m-0 flex list-none flex-col gap-1 border-t border-border px-4 py-3 text-sm">
+        {counts.verification_required > 0 && <li className="flex items-baseline justify-between"><span>{t("확인 필요")}</span><span className="tabular-nums">{counts.verification_required}</span></li>}
+        {counts.recorded_only + counts.unsupported > 0 && <li className="flex items-baseline justify-between"><span>{t("적용 안 됨")}</span><span className="tabular-nums">{counts.recorded_only + counts.unsupported}</span></li>}
+      </ul>}
       {issues.some((issue) => !issue.quiet) || issues.length === 0 ? <div className="border-t border-border px-4 py-3" aria-live="polite">
         <h4 className="m-0 mb-1.5 text-xs font-medium text-muted-foreground">{t("실행 전 해결할 것")}</h4>
         {issues.length === 0
