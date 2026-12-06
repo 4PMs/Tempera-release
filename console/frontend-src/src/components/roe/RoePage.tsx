@@ -790,25 +790,41 @@ function ImpactScope({ policy, preview, report, required, readonly, onChange, on
           const wanted = required.includes(key);
           return <tr key={key} className="border-t border-border align-top">
             <td className="px-1 py-2 font-medium">{t(label)}</td>
-            <td className="min-w-64 px-1 py-2"><RadioGroup label={t(label)} disabled={readonly || !applied} value={applied ? impactDecision(category(key), IMPACT_DEFAULTS[key]) : ""} onChange={(value) => set(key, { ...(category(key) && typeof category(key) === "object" ? category(key) as object : {}), decision: value })} options={[{ value: "allow", label: t("허용") }, { value: "require_approval", label: t("승인 필요") }, { value: "deny", label: t("차단") }]} /></td>
+            <td className="min-w-64 px-1 py-2"><RadioGroup label={t(label)} disabled={readonly || !applied} value={applied || state === undefined ? impactDecision(category(key), IMPACT_DEFAULTS[key]) : ""} onChange={(value) => set(key, { ...(category(key) && typeof category(key) === "object" ? category(key) as object : {}), decision: value })} options={[{ value: "allow", label: t("허용") }, { value: "require_approval", label: t("승인 필요") }, { value: "deny", label: t("차단") }]} /></td>
             <td id={`roe-field-required.${key}`} className="px-1 py-2"><Checkbox disabled={readonly} checked={wanted} onChange={(on) => onRequired(on ? [...required, key] : required.filter((item) => item !== key))}>{t("필수")}</Checkbox></td>
             <td className={cn("px-1 py-2 text-xs", wanted && !applied ? "text-destructive" : "text-muted-foreground")}>{state ? t(STATE_LABEL[state]) : "—"}{!applied && state ? ` · ${t("적용되지 않음")}` : ""}</td>
           </tr>;
-        })}</tbody>
+        })}
+        <tr><td colSpan={4} className="px-1 pb-1 pt-5 text-xs text-muted-foreground">{t("그 밖의 요청")}</td></tr>
+        {([["unknown", "분류되지 않은 요청", "require_approval"], ["no_signal", "영향 신호 없음", "allow"]] as const).map(([key, label, fallback]) => <tr key={key} className="border-t border-border align-top">
+          <td className="px-1 py-2 font-medium">{t(label)}</td>
+          <td className="min-w-64 px-1 py-2"><RadioGroup label={t(label)} disabled={readonly} value={impactDecision(current[key], fallback)} onChange={(value) => set(key, value)} options={[{ value: "allow", label: t("허용") }, { value: "require_approval", label: t("승인 필요") }, { value: "deny", label: t("차단") }]} /></td>
+          <td /><td />
+        </tr>)}
+        </tbody>
       </table>
     </div>
-    <div className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-3">
-      <Field label="데이터 변경으로 보는 경로"><ListArea disabled={readonly} className={cn(textareaClass, "min-h-16")} placeholder="예) /api/users" value={listOf("data_integrity", "paths")} onChange={(list) => setList("data_integrity", "paths", list)} /></Field>
-      <Field label="업무 부작용으로 보는 경로"><ListArea disabled={readonly} className={cn(textareaClass, "min-h-16")} placeholder="예) /checkout" value={listOf("business_side_effects", "paths")} onChange={(list) => setList("business_side_effects", "paths", list)} /></Field>
-      <Field label="민감정보로 보는 필드"><ListArea disabled={readonly} className={cn(textareaClass, "min-h-16")} placeholder="예) password, card_number" value={listOf("sensitive_data", "fields")} onChange={(list) => setList("sensitive_data", "fields", list)} /></Field>
-    </div>
-    <div className="mt-4 grid gap-3 sm:grid-cols-2">
-      <Field label="분류되지 않은 요청"><Select disabled={readonly} value={impactDecision(current.unknown, "require_approval")} onChange={(event) => set("unknown", event.target.value)}><option value="allow">허용</option><option value="require_approval">사람 승인 필요</option><option value="deny">차단</option></Select></Field>
-      <Field label="영향 신호 없음"><Select disabled={readonly} value={impactDecision(current.no_signal, "allow")} onChange={(event) => set("no_signal", event.target.value)}><option value="allow">허용</option><option value="require_approval">사람 승인 필요</option><option value="deny">차단</option></Select></Field>
-      <Field label="테스트용으로 승인한 항목" hint="명시적 deny와 사람 전용 승인을 우회하지 않습니다."><ListArea disabled={readonly} className={cn(textareaClass, "min-h-16")} value={current.approved_test_resources || []} onChange={(list) => set("approved_test_resources", list)} /></Field>
-      <Field label="안전한 검증 방식"><Input disabled={readonly} value={(proof.methods || []).join(", ")} onChange={(event) => set("safe_proof", { ...proof, methods: impactList(event.target.value).map((item) => item.toUpperCase()) })} placeholder="GET, HEAD" /></Field>
-      <Field label="안전한 검증 대상 경로"><ListArea disabled={readonly} className={cn(textareaClass, "min-h-16")} value={proof.resources || []} onChange={(list) => set("safe_proof", { ...proof, resources: list })} /></Field>
-      <Field label="안전한 검증 확인 항목"><ListArea disabled={readonly} className={cn(textareaClass, "min-h-16")} value={proof.techniques || []} onChange={(list) => set("safe_proof", { ...proof, techniques: list })} /></Field>
+    <div className="mt-6 flex flex-col gap-6">
+      <fieldset className="m-0 min-w-0 border-0 p-0">
+        <legend className="mb-1.5 p-0 text-xs text-muted-foreground">{t("영향으로 보는 범위")}</legend>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="데이터 변경으로 보는 경로"><ListArea disabled={readonly} className={cn(textareaClass, "min-h-16")} placeholder="예) /api/users" value={listOf("data_integrity", "paths")} onChange={(list) => setList("data_integrity", "paths", list)} /></Field>
+          <Field label="업무 부작용으로 보는 경로"><ListArea disabled={readonly} className={cn(textareaClass, "min-h-16")} placeholder="예) /checkout" value={listOf("business_side_effects", "paths")} onChange={(list) => setList("business_side_effects", "paths", list)} /></Field>
+          <Field label="민감정보로 보는 필드"><ListArea disabled={readonly} className={cn(textareaClass, "min-h-16")} placeholder="예) password, card_number" value={listOf("sensitive_data", "fields")} onChange={(list) => setList("sensitive_data", "fields", list)} /></Field>
+        </div>
+      </fieldset>
+      <fieldset className="m-0 min-w-0 border-0 p-0">
+        <legend className="mb-1.5 p-0 text-xs text-muted-foreground">{t("안전한 검증")}</legend>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="안전한 검증 방식"><Input disabled={readonly} value={(proof.methods || []).join(", ")} onChange={(event) => set("safe_proof", { ...proof, methods: impactList(event.target.value).map((item) => item.toUpperCase()) })} placeholder="GET, HEAD" /></Field>
+          <Field label="안전한 검증 대상 경로"><ListArea disabled={readonly} className={cn(textareaClass, "min-h-16")} value={proof.resources || []} onChange={(list) => set("safe_proof", { ...proof, resources: list })} /></Field>
+          <Field label="안전한 검증 확인 항목"><ListArea disabled={readonly} className={cn(textareaClass, "min-h-16")} value={proof.techniques || []} onChange={(list) => set("safe_proof", { ...proof, techniques: list })} /></Field>
+        </div>
+      </fieldset>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Field label="테스트용으로 승인한 항목"><ListArea disabled={readonly} className={cn(textareaClass, "min-h-16")} value={current.approved_test_resources || []} onChange={(list) => set("approved_test_resources", list)} /></Field>
+        <p className="m-0 text-xs text-muted-foreground sm:col-span-2 sm:pt-6">명시적 deny와 사람 전용 승인을 우회하지 않습니다.</p>
+      </div>
     </div>
   </Block>;
 }
