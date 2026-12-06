@@ -1,7 +1,7 @@
 import { Breadcrumbs, Button as KitButton, Heading, TabBar } from "@/components/ui/kit";
 import { PAGE_BODY } from "../layout/PageHeader";
 import { t } from "@/i18n";
-import { cloneElement, useCallback, useEffect, useId, useMemo, useRef, useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
+import { cloneElement, createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
 import { AlertTriangle, ArrowLeft, FileCheck2, ShieldCheck, Trash2, Upload, Plus } from "@/components/ui/icons";
 import { api } from "@/api/client";
 import { ALL_ENVIRONMENTS, useEnvironment } from "@/app/environment";
@@ -555,13 +555,14 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
     { label: "승인", value: selected ? `${statusWord(selected)}${selected.approved_by ? ` · ${selected.approved_by}` : ""}` : t("저장 전") },
   ];
   const summaryIssues: SummaryIssue[] = problems.filter((problem) => problem.level === "error").map((problem) => ({ id: problem.id, text: problem.text, quiet: !showErrors && !problem.id.startsWith("required-"), onGo: () => void goTo(problem.section, problem.fields?.[0]) }));
+  const missingFieldsMessage = saveState === "error" && message.startsWith("저장하지 못했습니다. 다음 항목");
   const editorBody = (
     <>
-    <fieldset disabled={busy || analyzing} className={cn("m-0 flex min-w-0 flex-col gap-4 border-0 p-0", readonly && "roe-readonly")}>
+    <ReadOnlyView.Provider value={readonly}><fieldset disabled={busy || analyzing} className={cn("m-0 flex min-w-0 flex-col gap-4 border-0 p-0", readonly && "roe-readonly")}>
     {readonly && <p className="m-0 text-sm text-muted-foreground">{t("승인·폐기된 버전은 읽기 전용입니다. 수정하려면 새 버전을 만드세요.")}</p>}
     {selected?.status === "draft" && selected.lifecycle_status === "review" && !canApprove && <p className="m-0 text-sm text-muted-foreground">{t("승인은 권한이 위임된 로그인 계정에서만 가능합니다.")}</p>}
-    {message && <div role={saveState === "error" ? "alert" : "status"} className={cn("flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm", saveState === "error" ? "border-destructive/40 text-destructive" : saveState === "saved" ? "border-success-solid/30 bg-success-solid/10 text-success" : "border-border bg-secondary/50 text-foreground")}><AlertTriangle className="size-4" />{message}</div>}
-    {showErrors && errors.length > 0 && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive-solid/30 bg-destructive-solid/10 px-4 py-3 text-sm text-destructive"><span>{t("오류 {n}개", { n: errors.length })}</span><Button variant="ghost" size="sm" onClick={() => goTo(errors[0].section, errors[0].fields?.[0])}>{t("첫 오류로 이동")}</Button></div>}
+    {message && !(missingFieldsMessage && showErrors && errors.length > 0) && <div role={saveState === "error" ? "alert" : "status"} className={cn("flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm", saveState === "error" ? "border-destructive/40 text-destructive" : saveState === "saved" ? "border-success-solid/30 bg-success-solid/10 text-success" : "border-border bg-secondary/50 text-foreground")}><AlertTriangle className="size-4" />{message}</div>}
+    {showErrors && errors.length > 0 && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive-solid/30 bg-destructive-solid/10 px-4 py-3 text-sm text-destructive"><span>{missingFieldsMessage ? t("저장하지 못했습니다 · 오류 {n}개", { n: errors.length }) : t("오류 {n}개", { n: errors.length })}</span><Button variant="outline" size="sm" onClick={() => goTo(errors[0].section, errors[0].fields?.[0])}>{t("첫 오류로 이동")}</Button></div>}
 
     {tab === "simulate" && <RoeSimulator key={`${simPolicies.map((item) => item.id).join()}|${trace?.seq ?? 0}`} initial={trace} policies={simPolicies} />}
     {tab === "history" && <RoeHistory versions={versions} openId={selected?.id} onRestore={restore} onDuplicate={duplicate} />}
@@ -720,7 +721,7 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
         <PolicyChecks problems={problems.filter((problem) => problem.level === "warning")} tests={tests} onGo={goTo} onTrace={(test) => { setTrace({ target: test.target, action: test.action, at: test.at, seq: Date.now() }); setTab("simulate"); }} />
       </aside>}
     </div>}
-    </fieldset>
+    </fieldset></ReadOnlyView.Provider>
     <AlertDialog open={approvalOpen} onOpenChange={setApprovalOpen}>
       <AlertDialogContent>
         <AlertDialogHeader>
@@ -832,15 +833,23 @@ function UnitInput({ unit, className, ...props }: Omit<ComponentProps<typeof Inp
   return <div className="relative"><Input {...props} type="number" className={cn("pr-14 tabular-nums", className)} /><span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">{t(unit)}</span></div>;
 }
 
+/** True while an approved or retired version is shown: values are read, not entered, so an empty one says so and an input hint has no use. */
+const ReadOnlyView = createContext(false);
+const isEmptyValue = (value: unknown) => value === "" || value == null || (Array.isArray(value) && value.length === 0);
+
 function Field({ label, name, error, reveal = false, hint, children }: {
   label: string; name?: string; error?: string; reveal?: boolean; hint?: ReactNode;
   children: ReactElement<{ id?: string; className?: string; "aria-label"?: string; "aria-invalid"?: boolean; "aria-required"?: boolean; "aria-describedby"?: string }>;
 }) {
   const id = useId();
+  const reading = useContext(ReadOnlyView);
   const [touched, setTouched] = useState(false);
   const invalid = Boolean(error && (reveal || touched));
+  if (reading && "value" in children.props && isEmptyValue((children.props as { value?: unknown }).value)) {
+    return <FormField label={label}><span className="inline-flex h-[30px] items-center text-sm text-muted-foreground">—</span></FormField>;
+  }
   const hintId = `${id}-help`;
-  return <div onBlurCapture={() => setTouched(true)}><FormField label={label} hint={invalid || hint ? <span id={hintId} role={invalid ? "alert" : undefined} className={invalid ? "text-destructive" : undefined}>{invalid ? error : hint}</span> : undefined}>
+  return <div onBlurCapture={() => setTouched(true)}><FormField label={label} hint={invalid || (hint && !reading) ? <span id={hintId} role={invalid ? "alert" : undefined} className={invalid ? "text-destructive" : undefined}>{invalid ? error : hint}</span> : undefined}>
     {cloneElement(children, {
       id: name ? `roe-field-${name}` : children.props.id ?? id,
       "aria-label": children.props["aria-label"] ?? label.replace(/\s*\*$/, ""),

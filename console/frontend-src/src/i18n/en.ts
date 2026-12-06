@@ -416,6 +416,7 @@ export const en: Record<string, string> = {
   "문제와 테스트 결과": "Problems and test results",
   "테스트 결과": "Test results",
   "오류 {n}개": "{n} errors",
+  "저장하지 못했습니다 · 오류 {n}개": "Not saved · {n} errors",
   "필수 {n}개 남음": "{n} required left",
   "새 문서": "New document",
   "경고만 있음": "Warnings only",
