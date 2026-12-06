@@ -1,0 +1,1 @@
+import{Mi as e,Ni as t}from"./index-CVVfARxu.js";var n=e();function r({children:e,action:r,className:i}){return(0,n.jsxs)(`div`,{className:t(`flex flex-col items-center gap-3 rounded-lg border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground`,i),children:[(0,n.jsx)(`p`,{className:`m-0`,children:e}),r]})}export{r as t};

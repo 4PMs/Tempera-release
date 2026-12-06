@@ -584,10 +584,6 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
             </div>
           </Block>
 
-          <Block id="objectives" title="Objective Scope">
-            <p className="m-0 text-sm text-muted-foreground">실행 목표와 Coverage는 New Run에서 관리됩니다. 현재 RoE 저장 계약에는 별도의 Objective Scope 값이 없어 이 화면에서 임의로 복사하지 않습니다.</p>
-          </Block>
-
           <ImpactScope policy={form.impact_policy} preview={impactPreview} readonly={readonly} onChange={(next) => update("impact_policy", next)} />
 
           <Block id="effective-roe" title="Effective RoE">
@@ -693,7 +689,7 @@ function ImpactScope({ policy, preview, readonly, onChange }: { policy: ImpactPo
   const set = (key: string, value: unknown) => onChange({ ...policy, [key]: value });
   const proof = policy.safe_proof || {};
   const category = (key: string) => policy[key];
-  return <Block id="impact" title="Impact Scope" aside={<span className="text-xs text-muted-foreground">고객 설정 · Runtime 집행 · 측정 가능성</span>}>
+  return <Block id="impact" title="Impact Scope">
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-sm">
         <thead><tr className="text-left text-xs text-muted-foreground"><th className="px-1 pb-2 font-medium">범주</th><th className="px-1 pb-2 font-medium">고객 설정</th><th className="px-1 pb-2 font-medium">Runtime</th><th className="px-1 pb-2 font-medium">관측</th></tr></thead>
