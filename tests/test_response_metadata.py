@@ -152,6 +152,36 @@ class BoundaryRelease(unittest.TestCase):
         outcome, _ = self.execute("GET", RawResponse(200, "text/html", b"x"))
         self.assertFalse(outcome.response_meta["captured"])
 
+    def test_a_governed_filter_that_rejects_truncated_input_fails_closed_not_filtered(self):
+        # The real RoE-RS filter (roe_rs.response_filter.RoeRsResponseFilter) raises on truncated input before
+        # body_state is ever computed. A truncated response must stay distinguishable from a successful
+        # observation on this path too, not just on the operator-chosen metadata-only/passthrough path covered
+        # by test_a_truncated_response_is_not_recorded_as_a_real_empty_response.
+        from tempera.roe_rs.response_filter import FILTER_INPUT_REJECTED, ResponseFilterError
+
+        def strict_filter(body, content_type, *, truncated, encoding=None):
+            if truncated:
+                raise ResponseFilterError(FILTER_INPUT_REJECTED)
+            return body
+
+        from tempera.agent.action_boundary import RawResponse
+        outcome, store = self.execute("GET", RawResponse(200, "text/plain", b"", truncated=True),
+                                       body_filter=strict_filter)
+        self.assertEqual(outcome.status, "filter_failed")
+        self.assertEqual(outcome.filter_error, FILTER_INPUT_REJECTED)
+        self.assertIsNone(outcome.response_meta)
+        self.assertEqual(store.finished, "filter_failed")
+
+    def test_an_unrelated_filter_rejection_is_recorded_with_its_own_code_not_as_truncation(self):
+        from tempera.roe_rs.response_filter import FILTER_UNSUPPORTED_CONTENT, ResponseFilterError
+
+        def rejecting_filter(body, content_type, *, truncated, encoding=None):
+            raise ResponseFilterError(FILTER_UNSUPPORTED_CONTENT)
+
+        outcome, _ = self.execute("GET", self.raw(), body_filter=rejecting_filter)
+        self.assertEqual(outcome.status, "filter_failed")
+        self.assertEqual(outcome.filter_error, FILTER_UNSUPPORTED_CONTENT)
+
     def test_a_header_policy_failure_withholds_the_whole_response(self):
         outcome, store = self.execute("GET", self.raw(headers=(("Bad\nName", "x"),)))
         self.assertEqual(outcome.status, "filter_failed")

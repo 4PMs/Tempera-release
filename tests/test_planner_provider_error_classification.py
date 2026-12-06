@@ -73,6 +73,27 @@ class ProviderErrorClassification(unittest.TestCase):
         exc = self._run(generate)
         self.assertEqual(exc.code, "planner_provider_call_failed")
 
+    def test_classification_never_exposes_the_providers_response_body(self):
+        # The body is read only to tell quota exhaustion apart from an ordinary rate limit; it must never reach
+        # the raised error's own message, since that message is what a log, report or CLI surface ultimately shows.
+        secret = "sk-live-do-not-leak-1234567890"
+        for status, body in (
+            (429, f'{{"error":{{"message":"You exceeded your current quota","api_key":"{secret}"}}}}'),
+            (401, f"invalid api key: {secret}"),
+            (503, f"upstream failure, trace={secret}"),
+        ):
+            def generate(system_prompt, user_prompt, max_tokens=None, _status=status, _body=body):
+                raise PlannerProviderError("failed", http_status=_status, body=_body)
+            exc = self._run(generate)
+            self.assertNotIn(secret, str(exc))
+            self.assertNotIn(secret, exc.code)
+
+    def test_a_body_over_300_characters_is_truncated_before_classification_even_sees_it(self):
+        oversized = "x" * 10_000 + "insufficient_quota"  # the matching phrase falls outside the stored 300 chars
+        exc = PlannerProviderError("failed", http_status=429, body=oversized)
+        self.assertLessEqual(len(exc.body), 300)
+        self.assertNotIn("insufficient_quota", exc.body)
+
 
 if __name__ == "__main__":
     unittest.main()

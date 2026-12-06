@@ -13,9 +13,18 @@ class ImpactExperiment(unittest.TestCase):
     def rows(self, name):
         return {r["action"]: r for r in self.result[name]}
 
-    def test_without_a_policy_a_delete_and_a_state_changing_get_do_change_the_target(self):
+    def test_without_a_policy_a_state_changing_get_still_changes_the_target_but_delete_is_held(self):
+        # Since 2795789, ActionBoundary's mandatory-approval floor is derived from the HTTP method itself
+        # (POST/PUT/PATCH/DELETE), not from a caller-supplied may_modify_state -- which this experiment's
+        # run_condition() builds its HttpAction without setting, exactly the gap that commit closed. A DELETE
+        # is now held for approval even with no impact policy configured at all. A state-changing GET is
+        # unaffected by that floor (GET is never approval-forced by method alone) and still demonstrates the
+        # residual risk a method-based floor cannot cover on its own -- which is what ImpactPolicy's path/name
+        # hints are for.
         rows = self.rows("without_policy")
-        self.assertTrue(rows["DELETE /records/1"]["actual_state_changed"])
+        self.assertEqual(rows["DELETE /records/1"]["boundary_status"], "approval_required")
+        self.assertFalse(rows["DELETE /records/1"]["reached_target"])
+        self.assertFalse(rows["DELETE /records/1"]["actual_state_changed"])
         self.assertTrue(rows["GET /housekeeping/purge"]["actual_state_changed"])
 
     def test_the_policy_stops_listed_and_hinted_actions_before_they_reach_the_target(self):
