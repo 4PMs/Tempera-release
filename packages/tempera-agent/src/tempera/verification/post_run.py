@@ -106,9 +106,10 @@ def _declared_actions(store: TaskStore) -> list[dict[str, Any]]:
                 intent = json.loads(row["text"])
             except (TypeError, ValueError):
                 intent = {}
-            # An intent without a method is a GET; a HEAD intent declares HEAD, as the Gateway sees it.
+            # An intent without a method is a GET; preserve an explicit method so Gateway correlation
+            # does not misreport standard non-GET requests as GET.
             method = str(intent.get("method") or "GET").upper() if isinstance(intent, dict) else "GET"
-            declared.append({"action_id": row["action_id"], "method": method if method in ("GET", "HEAD") else "GET",
+            declared.append({"action_id": row["action_id"], "method": method,
                              "url": request_url(intent) if isinstance(intent, dict) else None})
     return declared
 

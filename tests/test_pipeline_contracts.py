@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from tempera.evidence.gateway_correlation import _normalize_url_for_comparison, correlate_gateway_events  # noqa: E402
 from tempera.verification.claims import CLAIM_PARAMETER, claim_parameter_errors  # noqa: E402
-from tempera.verification.post_run import RESULT_FILE, SOURCE_FILE, verify_run_with_gateway  # noqa: E402
+from tempera.verification.post_run import RESULT_FILE, SOURCE_FILE, _declared_actions, verify_run_with_gateway  # noqa: E402
 from tests.test_gateway_seal import ACTION, native_event, seal_export  # noqa: E402
 from tests.test_post_run_verification import ENDPOINT, METRICS, PostRun  # noqa: E402
 
@@ -112,6 +112,81 @@ class PostRunContracts(unittest.TestCase):
         document = verify_run_with_gateway(self.h.run_dir, self.h.root / "export")
         self.assertEqual(document["correlation"]["matches"][0]["declared_method"], "HEAD")
         self.assertEqual(document["correlation"]["matches"][0]["match_status"], "matched")
+
+    def test_an_explicit_options_request_is_declared_as_options_and_matches_the_gateway_observation(self):
+        self.h.make_run(METRICS)
+        from tempera.db.tasks import TaskStore
+        with TaskStore(self.h.run_dir / "tasks.sqlite3")._connect() as db:
+            db.execute("UPDATE nodes SET text=? WHERE kind='intent'",
+                       (json.dumps({"kind": "http_request", "method": "OPTIONS",
+                                    "url": "http://127.0.0.1:18082/metrics"}),))
+        session = self.h.root / "gw" / self.h.run_id
+        session.mkdir(parents=True)
+        event = native_event(0, "/metrics", run_id=self.h.run_id)
+        event["attributes"]["method"] = "OPTIONS"
+        (session / "events.jsonl").write_text(json.dumps(event) + "\n")
+        (session / "status.json").write_text(json.dumps({"run_id": self.h.run_id, "state": "stopped", "event_count": 1}))
+        sys.modules["tempera_gateway_seal"].seal_export(session, self.h.root / "export")
+        document = verify_run_with_gateway(self.h.run_dir, self.h.root / "export")
+        self.assertEqual(document["correlation"]["matches"][0]["declared_method"], "OPTIONS")
+        self.assertEqual(document["correlation"]["matches"][0]["match_status"], "matched")
+
+    def test_all_standard_http_methods_are_preserved_and_match_gateway_events(self):
+        self.h.make_run(METRICS)
+        from tempera.db.tasks import TaskStore
+        methods = ("GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE")
+        with TaskStore(self.h.run_dir / "tasks.sqlite3")._connect() as db:
+            task_id = db.execute("SELECT id FROM tasks LIMIT 1").fetchone()[0]
+            exploration = db.execute("SELECT exploration_id FROM tasks WHERE id=?", (task_id,)).fetchone()[0]
+            first_intent = db.execute("SELECT id FROM nodes WHERE kind='intent' LIMIT 1").fetchone()[0]
+            for index, method in enumerate(methods, start=1):
+                intent = {"kind": "http_request", "method": method, "url": "http://127.0.0.1:18082/metrics"}
+                if index == 1:
+                    intent_id = first_intent
+                    db.execute("UPDATE nodes SET text=? WHERE id=?", (json.dumps(intent), intent_id))
+                    db.execute("UPDATE traffic_captures SET action_id=? WHERE id=1", (f"action-method-{index}",))
+                else:
+                    intent_id = db.execute(
+                        "INSERT INTO nodes(exploration_id,kind,state,text,origin) VALUES(?,'intent','done',?,'planner')",
+                        (exploration, json.dumps(intent)),
+                    ).lastrowid
+                    db.execute("INSERT INTO traffic_captures VALUES(?,?,?,?,?,?,?,'2026-12-01T10:00:00Z')",
+                               (index, task_id, intent_id, f"action-method-{index}", "c" * 64, 200, "d" * 64))
+        store = TaskStore(self.h.run_dir / "tasks.sqlite3")
+        declared = _declared_actions(store)
+        self.assertEqual([row["method"] for row in declared], list(methods))
+        events = []
+        for index, (method, action) in enumerate(zip(methods, declared, strict=True)):
+            event = native_event(index, "/metrics", action_id=action["action_id"], run_id=self.h.run_id)
+            event["attributes"]["method"] = method
+            event["method"] = method
+            event["url"] = "/metrics"
+            events.append(event)
+        events_file = self.h.root / "events.jsonl"
+        events_file.write_text("".join(json.dumps(event) + "\n" for event in events), encoding="utf-8")
+        correlation = correlate_gateway_events(declared, enabled=True, events_file=str(events_file)).to_dict()
+        self.assertEqual((correlation["status"], correlation["matched_count"], correlation["mismatch_count"]),
+                         ("completed", 7, 0))
+
+    def test_legacy_missing_method_defaults_to_get_but_explicit_invalid_method_is_preserved(self):
+        self.h.make_run(METRICS)
+        from tempera.db.tasks import TaskStore
+        store = TaskStore(self.h.run_dir / "tasks.sqlite3")
+        with store._connect() as db:
+            db.execute("UPDATE nodes SET text=? WHERE kind='intent'",
+                       (json.dumps({"kind": "http_get", "url": "http://127.0.0.1:18082/metrics"}),))
+        self.assertEqual(_declared_actions(store)[0]["method"], "GET")
+        with store._connect() as db:
+            db.execute("UPDATE nodes SET text=? WHERE kind='intent'",
+                       (json.dumps({"kind": "http_request", "method": "NOT_A_HTTP_METHOD",
+                                    "url": "http://127.0.0.1:18082/metrics"}),))
+        declared = _declared_actions(store)
+        self.assertEqual(declared[0]["method"], "NOT_A_HTTP_METHOD")
+        event = native_event(0, "/metrics")
+        events_file = self.h.root / "invalid-method-events.jsonl"
+        events_file.write_text(json.dumps(event) + "\n", encoding="utf-8")
+        correlation = correlate_gateway_events(declared, enabled=True, events_file=str(events_file)).to_dict()
+        self.assertEqual(correlation["matches"][0]["match_status"], "method_mismatch")
 
     def test_query_parameters_are_preserved_in_declared_gateway_actions(self):
         self.h.make_run()
