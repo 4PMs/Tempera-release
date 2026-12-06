@@ -113,6 +113,25 @@ class PlannerContracts(unittest.TestCase):
         self.assertEqual([finding.claim_spec.parameters for finding in findings],
                          [(("status_code", "200"),), (("status_code", "404"),)])
 
+    def test_report_finding_rejects_fact_ids_not_generated_by_the_intent_with_detail(self):
+        from tempera.agent.provider import PlannerToolCall
+        from tempera.agents.strategy.planner import AssessmentPlanner, _ToolArgumentsError
+
+        planner = AssessmentPlanner.__new__(AssessmentPlanner)
+        call = PlannerToolCall("report_finding", {
+            "intent_id": 1, "fact_ids": [99], "name": "Exposure", "severity": "medium",
+            "summary": "The response exposes a sensitive resource.",
+        })
+        with self.assertRaises(_ToolArgumentsError) as error:
+            planner._finding_tool_calls((call,), {
+                "intents": [{"id": 1, "state": "done",
+                             "text": json.dumps({"kind": "http_get", "url": "http://example.test/item"})}],
+                "facts": [{"id": 2, "state": "confirmed", "text": "HTTP 200"}],
+                "edges": [{"source": 1, "target": 2, "relation": "yields"}],
+            })
+        self.assertIn("invalid fact ids [99]", error.exception.field_errors["fact_ids"])
+        self.assertIn("available fact ids for intent 1: [2]", error.exception.field_errors["fact_ids"])
+
     def scenario(self, make_turns, *, runtime=None, extra=None, model=None):
         from tempera.agent.runner import run_assessment
         from tempera_agent_cli.cli import _inspect_loaded

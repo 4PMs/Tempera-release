@@ -998,9 +998,14 @@ class AssessmentPlanner:
                     citation_message, call,
                     {"intent_id": "must identify a completed HTTP GET intent"},
                 )
-            if not set(fact_ids) <= confirmed_facts & yielded_facts:
+            available_fact_ids = sorted(confirmed_facts & yielded_facts)
+            invalid_fact_ids = sorted(set(fact_ids) - set(available_fact_ids))
+            if invalid_fact_ids:
                 raise _ToolArgumentsError(
-                    citation_message, call, {"fact_ids": "must refer to confirmed facts from the cited intent"},
+                    citation_message, call, {"fact_ids": (
+                        f"invalid fact ids {invalid_fact_ids}; "
+                        f"available fact ids for intent {args['intent_id']}: {available_fact_ids}"
+                    )},
                 )
             cwe_id = _finding_cwe(args.get("cwe_id"))
             key = (
