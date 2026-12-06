@@ -796,9 +796,9 @@ function ImpactScope({ policy, preview, report, required, readonly, onChange, on
           const wanted = required.includes(key);
           return <tr key={key} className="border-t border-border align-top">
             <td className="px-1 py-2 font-medium">{t(label)}</td>
-            <td className="min-w-64 px-1 py-2"><RadioGroup label={t(label)} disabled={readonly || !applied} value={impactDecision(category(key), IMPACT_DEFAULTS[key])} onChange={(value) => set(key, { ...(category(key) && typeof category(key) === "object" ? category(key) as object : {}), decision: value })} options={[{ value: "allow", label: t("허용") }, { value: "require_approval", label: t("승인 필요") }, { value: "deny", label: t("차단") }]} /></td>
+            <td className="min-w-64 px-1 py-2"><RadioGroup label={t(label)} disabled={readonly || !applied} value={applied ? impactDecision(category(key), IMPACT_DEFAULTS[key]) : ""} onChange={(value) => set(key, { ...(category(key) && typeof category(key) === "object" ? category(key) as object : {}), decision: value })} options={[{ value: "allow", label: t("허용") }, { value: "require_approval", label: t("승인 필요") }, { value: "deny", label: t("차단") }]} /></td>
             <td id={`roe-field-required.${key}`} className="px-1 py-2"><Checkbox disabled={readonly} checked={wanted} onChange={(on) => onRequired(on ? [...required, key] : required.filter((item) => item !== key))}>{t("필수")}</Checkbox></td>
-            <td className={cn("px-1 py-2 text-xs", wanted && !applied ? "text-destructive" : "text-muted-foreground")}>{state ? t(STATE_LABEL[state]) : "—"}{!applied && state ? ` · ${t("설정해도 적용되지 않습니다")}` : ""}</td>
+            <td className={cn("px-1 py-2 text-xs", wanted && !applied ? "text-destructive" : "text-muted-foreground")}>{state ? t(STATE_LABEL[state]) : "—"}{!applied && state ? ` · ${t("적용되지 않음")}` : ""}</td>
           </tr>;
         })}</tbody>
       </table>

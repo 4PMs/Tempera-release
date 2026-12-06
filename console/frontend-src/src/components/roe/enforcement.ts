@@ -12,10 +12,10 @@ export const STATE_ORDER: EnforcementState[] = ["verified_enforcement", "verific
 
 export const stateOf = (report: EnforcementReport | undefined, id: string): EnforcementState | undefined => report?.items.find((item) => item.id === id)?.state;
 
-/** How many of the settings the customer actually filled in stand in each state. A setting left empty is not counted: it asks for nothing. */
+/** How many settings stand in each state: the ones the customer filled in, and every setting the Runtime cannot apply at all, so the count matches the rows the page marks "unsupported". A setting left empty is otherwise not counted: it asks for nothing. */
 export function countConfigured(report: EnforcementReport | undefined): Record<EnforcementState, number> {
   const counts: Record<EnforcementState, number> = { verified_enforcement: 0, verification_required: 0, recorded_only: 0, unsupported: 0 };
-  for (const item of report?.items ?? []) if (item.configured) counts[item.state] += 1;
+  for (const item of report?.items ?? []) if (item.configured || item.state === "unsupported") counts[item.state] += 1;
   return counts;
 }
 

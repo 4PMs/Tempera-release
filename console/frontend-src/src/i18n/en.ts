@@ -56,7 +56,7 @@ export const en: Record<string, string> = {
   "경고 없음": "No warnings",
   "경고가 없습니다": "No warnings",
   "범주": "Category",
-  "설정해도 적용되지 않습니다": "Not applied even if set",
+  "적용되지 않음": "Not applied",
   "승인 필요": "Approval required",
   "시나리오는 실행할 때 고릅니다": "The scenario is chosen when you run",
   "시도하지 않을 공격 유형": "Attack types not to attempt",
