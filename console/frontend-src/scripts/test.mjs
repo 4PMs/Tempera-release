@@ -22,6 +22,7 @@ const tests = [
   ["src/components/scenario-builder/flowModel.test.mjs", true],
   ["src/components/scenario-builder/catalogModel.test.mjs", true],
   ["src/components/run-start/batchPlan.test.mjs", true],
+  ["src/components/run-start/roeChoice.test.mjs", true],
   ["src/components/run-start/costEstimate.test.mjs", true],
   ["src/components/run-start/runIntensity.test.mjs", true],
   ["src/components/run-start/targetAddress.test.mjs", true],

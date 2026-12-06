@@ -27,16 +27,16 @@ export function PolicyChecks({ problems, tests, onGo, onTrace }: { problems: Pro
     <section aria-label={t("문제와 테스트 결과")} className="rounded-lg border border-border bg-card">
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
         <Segmented size="sm" label={t("문제와 테스트 결과")} value={view} onChange={setView} options={[
-          { value: "problems", label: t("문제"), count: problems.length },
+          { value: "problems", label: t("경고"), count: problems.length },
           { value: "tests", label: t("테스트 결과"), count: tests.length > 0 ? `${passed}/${tests.length}` : 0 },
         ]} />
         <span className={cn("ml-auto text-xs", errors > 0 ? "text-destructive" : "text-muted-foreground")} role="status">
-          {errors > 0 ? t("오류 {n}개", { n: errors }) : problems.length > 0 ? t("경고만 있음") : t("문제 없음")}
+          {errors > 0 ? t("오류 {n}개", { n: errors }) : problems.length > 0 ? t("경고만 있음") : t("경고 없음")}
         </span>
       </div>
       <div className="max-h-72 overflow-auto">
         {view === "problems" ? (
-          problems.length === 0 ? <p className="m-0 px-4 py-6 text-center text-sm text-muted-foreground">{t("승인을 막는 문제가 없습니다")}</p> : (
+          problems.length === 0 ? <p className="m-0 px-4 py-6 text-center text-sm text-muted-foreground">{t("경고가 없습니다")}</p> : (
             <ul className="m-0 list-none p-0">
               {problems.map((problem) => (
                 <li key={problem.id} className="border-b border-border last:border-b-0">

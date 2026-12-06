@@ -12,6 +12,7 @@ import { AdhocPanel } from "./AdhocPanel";
 import { adhocTargets } from "./adhocModel.ts";
 import { addressHint } from "./addressHints.ts";
 import { BATCH_CONFIRM_THRESHOLD } from "./batchPlan";
+import { AREA_LABEL, keptAreas } from "./roeChoice.ts";
 import { launchChecks, type CheckSection } from "./launchChecks.ts";
 import { LaunchSummary } from "./LaunchSummary";
 import { MemoryPreview } from "./MemoryPreview";
@@ -113,6 +114,33 @@ function IntensityPicker({ form }: { form: Form }) {
       <span className="text-xs tabular-nums text-muted-foreground">
         {current === "custom" && <>{t("직접 설정")} · </>}{form.maxSteps || t("기본")} {t("단계")} · {form.budget ? Number(form.budget).toLocaleString() : "∞"} {t("토큰")} · {form.timeout || "∞"}{t("초")}
       </span>
+    </div>
+  );
+}
+
+/** The RoE the Run starts under, and which of the testing areas it approves this Run keeps. The RoE is the ceiling: areas can be dropped here, never added. */
+function RoeChoice({ form }: { form: Form }) {
+  if (form.roes.length === 0) return null;
+  const kept = keptAreas(form.roeAreas, form.roePicked);
+  const toggle = (id: string, on: boolean) => form.setRoePicked(on ? [...new Set([...kept, id])] : kept.filter((item) => item !== id));
+  return (
+    <div className="mb-4 flex flex-col gap-3 border-b border-border pb-4">
+      <Field label={t("적용할 RoE")}>
+        <div className="max-w-sm">
+          <Select value={form.roeId} onChange={(_event: unknown, change: { value?: string | number | boolean }) => form.chooseRoe(String(change.value ?? ""))}>
+            <Select.Option value="" label={t("사용 안 함")} />
+            {form.roes.map((row) => <Select.Option key={row.id} value={String(row.id)} label={`${row.label ?? row.id} · v${row.version ?? 1}`} />)}
+          </Select>
+        </div>
+      </Field>
+      {form.roe && form.roeAreas.length > 0 && (
+        <div role="group" aria-label={t("이 Run에서 점검할 영역")} className="flex flex-col gap-2">
+          <span className="text-sm font-medium">{t("이 Run에서 점검할 영역")}</span>
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            {form.roeAreas.map((id) => <Checkbox key={id} checked={kept.includes(id)} disabled={kept.length === 1 && kept.includes(id)} onChange={(on) => toggle(id, on)}>{t(AREA_LABEL[id])}</Checkbox>)}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -279,6 +307,7 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
             id="section-scope" title={t("범위와 교전 규칙")} need="optional" open={scopeOpen} onToggle={() => setScopeOpen(!scopeOpen)} tone={!adhocMode && errors + toConfirm > 0 ? "attention" : undefined}
             status={!adhocMode && errors > 0 ? t("시작 불가 {n}건", { n: errors }) : !adhocMode && toConfirm > 0 ? t("확인 필요 {n}건", { n: toConfirm }) : !adhocMode && form.scenarioIds.length === 0 ? t("시나리오를 고르면 표시됩니다") : <span className="inline-flex items-center gap-1"><Check className="size-3.5" aria-hidden />{t("대상 {a} · 제외 {b} · 금지 {c}", { a: included, b: adhocMode ? 0 : targets.filter((x) => x.state === "left-out").length, c: forbidden })}</span>}
           >
+            <RoeChoice form={form} />
             {adhocMode
               ? <AdhocScope form={form} />
               : form.scenarioIds.length === 0

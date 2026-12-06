@@ -1,3 +1,4 @@
+import { AREA_LABEL, keptAreas } from "./roeChoice.ts";
 import { useState, type ReactNode } from "react";
 import { BookmarkPlus, CalendarClock, ShieldAlert, TriangleAlert } from "@/components/ui/icons";
 import { t } from "@/i18n";
@@ -104,6 +105,7 @@ export function LaunchSummary({ form, targets, checks, authorized, onAuthorized,
         <Row label={t("범위")}><span className="tabular-nums">{t("대상 {a} · 제외 {b} · 금지 {c}", { a: count("included"), b: count("left-out"), c: count("forbidden") })}</span></Row>
         {cost && cost.usd > 0 && <Row label={t("최대 비용")}><span className="tabular-nums">{t("약 ${usd}", { usd: cost.usd < 1 ? cost.usd.toFixed(2) : cost.usd.toFixed(0) })}</span>{cost.unpriced.length > 0 && <span className="block text-xs text-muted-foreground">{t("{models}는 단가를 몰라 뺐습니다", { models: cost.unpriced.join(", ") })}</span>}<span className="block text-xs text-muted-foreground">{t("토큰 한도를 모두 쓴다고 보고 계산한 상한입니다")}</span></Row>}
         {(form.label.trim() || form.tags.trim()) && <Row label={t("이름·태그")}>{[form.label.trim(), tagList(form.tags).join(" ")].filter(Boolean).join(" · ")}</Row>}
+        {form.roe && <Row label={t("RoE")}>{form.roe.label} · v{form.roe.version}{form.roeAreas.length > 0 && ` · ${keptAreas(form.roeAreas, form.roePicked).map((id) => t(AREA_LABEL[id])).join(", ")}`}</Row>}
         {form.authProfile && <Row label={t("로그인")}>{form.authProfile}</Row>}
         {(form.stopOnGoal || form.stopViolations) && <Row label={t("중단 조건")}>{[form.stopOnGoal ? t("목표 도달") : "", form.stopViolations ? t("RoE 위반 {n}회", { n: form.stopViolations }) : ""].filter(Boolean).join(" · ")}</Row>}
         <Row label={t("실행 강도")}><span className="tabular-nums">{level === "custom" ? t("직접 설정") : t(INTENSITY_LABEL[INTENSITIES.find((item) => item.id === level)!.id])} · {form.maxSteps || t("기본")} {t("단계")} · {form.budget ? Number(form.budget).toLocaleString() : "∞"} {t("토큰")} · {form.timeout || "∞"}{t("초")}</span></Row>

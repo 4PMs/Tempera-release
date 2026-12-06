@@ -385,7 +385,7 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
     if (!canApprove || !selected || selected.status !== "draft" || selected.lifecycle_status !== "review" || dirty || busy) return;
     setApprovalOpen(false);
     setBusy(true);
-    try { const saved = await api.approveRoe(selected.id); await load(); setSelected(saved); const next = fromRecord(saved); setForm(next); setBaseline(JSON.stringify(next)); setSaveState("saved"); setMessage("승인된 실행 정책을 게시했습니다."); }
+    try { const saved = await api.approveRoe(selected.id, author.trim() || "operator"); await load(); setSelected(saved); const next = fromRecord(saved); setForm(next); setBaseline(JSON.stringify(next)); setSaveState("saved"); setMessage("승인된 실행 정책을 게시했습니다."); }
     catch (error) { setMessage(error instanceof Error ? error.message : "승인하지 못했습니다."); } finally { setBusy(false); }
   };
   const applyExtractedForm = (extracted: Record<string, any>) => {
@@ -449,7 +449,7 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
     return !Number.isNaN(from) && !Number.isNaN(until) && (now.getTime() < from || now.getTime() > until) ? new Date(from) : now;
   }, [form.valid_from, form.valid_until, now]);
   const problems = useMemo(() => [...findProblems(form), ...(report?.required_unmet ?? []).map((item): Problem => ({
-    id: `required-${item.id}`, section: "impact", level: "error",
+    id: `required-${item.id}`, section: "impact", level: "error", fields: [`required.${item.id.replace("impact.", "")}`],
     text: `필수 보호 "${IMPACT_CATEGORIES.find(([key]) => `impact.${key}` === item.id)?.[1] ?? item.id}"는 아직 집행되지 않습니다`,
   }))], [form, report]);
   const errors = problems.filter((problem) => problem.level === "error");
@@ -464,7 +464,7 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
     window.setTimeout(() => {
       const control = field ? document.getElementById(`roe-field-${field}`) : undefined;
       (control ?? document.getElementById(`roe-section-${section}`))?.scrollIntoView({ behavior: "smooth", block: "center" });
-      control?.focus({ preventScroll: true });
+      (control?.matches("input,select,textarea,button") ? control : control?.querySelector<HTMLElement>("input,select,textarea,button"))?.focus({ preventScroll: true });
     }, 50);
   };
   const leaveEditor = async () => {
@@ -717,7 +717,7 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
       </div>
       {editorReady && <aside className="flex flex-col gap-4 xl:sticky xl:top-3">
         <PolicySummary title="적용될 정책" status={selected ? statusWord(selected) : t("초안")} rows={summaryRows} counts={report ? countConfigured(report) : undefined} issues={summaryIssues} />
-        <PolicyChecks problems={problems} tests={tests} onGo={goTo} onTrace={(test) => { setTrace({ target: test.target, action: test.action, at: test.at, seq: Date.now() }); setTab("simulate"); }} />
+        <PolicyChecks problems={problems.filter((problem) => problem.level === "warning")} tests={tests} onGo={goTo} onTrace={(test) => { setTrace({ target: test.target, action: test.action, at: test.at, seq: Date.now() }); setTab("simulate"); }} />
       </aside>}
     </div>}
     </fieldset>
@@ -797,7 +797,7 @@ function ImpactScope({ policy, preview, report, required, readonly, onChange, on
           return <tr key={key} className="border-t border-border align-top">
             <td className="px-1 py-2 font-medium">{t(label)}</td>
             <td className="min-w-64 px-1 py-2"><RadioGroup label={t(label)} disabled={readonly || !applied} value={impactDecision(category(key), IMPACT_DEFAULTS[key])} onChange={(value) => set(key, { ...(category(key) && typeof category(key) === "object" ? category(key) as object : {}), decision: value })} options={[{ value: "allow", label: t("허용") }, { value: "require_approval", label: t("승인 필요") }, { value: "deny", label: t("차단") }]} /></td>
-            <td className="px-1 py-2"><Checkbox disabled={readonly} checked={wanted} onChange={(on) => onRequired(on ? [...required, key] : required.filter((item) => item !== key))}>{t("필수")}</Checkbox></td>
+            <td id={`roe-field-required.${key}`} className="px-1 py-2"><Checkbox disabled={readonly} checked={wanted} onChange={(on) => onRequired(on ? [...required, key] : required.filter((item) => item !== key))}>{t("필수")}</Checkbox></td>
             <td className={cn("px-1 py-2 text-xs", wanted && !applied ? "text-destructive" : "text-muted-foreground")}>{state ? t(STATE_LABEL[state]) : "—"}{!applied && state ? ` · ${t("설정해도 적용되지 않습니다")}` : ""}</td>
           </tr>;
         })}</tbody>

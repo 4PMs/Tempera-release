@@ -53,6 +53,8 @@ export const en: Record<string, string> = {
   "테스트 케이스": "Test case",
   "* 필수": "* Required",
   "선택 사항": "Optional",
+  "경고 없음": "No warnings",
+  "경고가 없습니다": "No warnings",
   "범주": "Category",
   "설정해도 적용되지 않습니다": "Not applied even if set",
   "승인 필요": "Approval required",
@@ -4803,4 +4805,6 @@ export const en: Record<string, string> = {
   "상세 기록을 불러오지 못했습니다.": "Could not load detailed records.",
   "worker 실행 상태 기록입니다. 원본 로그 내용은 표시하지 않습니다.": "Worker lifecycle records. Raw log contents are not shown.",
   "Run을 불러오는 중": "Loading Run",
+  "적용할 RoE": "RoE to apply",
+  "이 Run에서 점검할 영역": "Areas to test in this Run",
 };
