@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { activeExceptions, evaluate, parseTarget, runTests } from "./evaluate.ts";
+import { activeExceptions, evaluate, parseTarget } from "./evaluate.ts";
 
 const policy = {
   company_id: "c", engagement_id: "e", label: "l", environment_id: "env",
@@ -61,16 +61,6 @@ assert.equal(run("shop.naru.example", "web_api_test", new Date("2026-11-09T00:00
 assert.equal(run("shop.naru.example", "web_api_test", at, { ...policy, valid_until: "" }).verdict, "deny");
 // every check is listed, in order
 assert.deepEqual(run("shop.naru.example", "web_api_test").steps.map((step) => step.id), ["input", "period", "deny-list", "scope", "level", "action", "exception", "limits"]);
-// test cases: asked at the start of the period when they name no time, so they stay true after it ends
-const withTests = { ...policy, test_cases: [
-  { id: "1", target: "shop.naru.example", action: "web_api_test", expect: "allow", at: "", note: "" },
-  { id: "2", target: "admin.shop.naru.example", action: "web_api_test", expect: "deny", at: "", note: "" },
-  { id: "3", target: "shop.naru.example", action: "exploit_execution", expect: "hold", at: "", note: "wrong on purpose" },
-] };
-const results = runTests(withTests);
-assert.deepEqual(results.map((item) => item.passed), [true, true, false]);
-assert.equal(results[2].got, "deny");
-assert.deepEqual(runTests(policy), []);
 // exceptions: an allow lifts a hold, only inside its period, and never a deny; a deny blocks
 const exc = (patch) => ({ id: "x", effect: "allow", target: "shop.naru.example", action: "exploit_execution", from: "2026-11-11T00:00", until: "2026-11-13T00:00", memo: "승인 1234", author: "kim", ...patch });
 assert.equal(run("shop.naru.example", "exploit_execution", at, { ...open, exceptions: [] }).verdict, "hold");

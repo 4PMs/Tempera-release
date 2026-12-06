@@ -4,7 +4,13 @@ import { GRID, chartTooltip, withAlpha, type ChartPalette } from "@/components/u
 import { t } from "@/i18n";
 import { accessName, type Policy } from "./model";
 import { exposureOf } from "./charts";
-import { Mark } from "./RoeSimulator";
+import { VERDICT_SHAPE } from "../run-analysis/AttackTimeline";
+import { cn } from "@/lib/utils";
+import type { Verdict } from "./evaluate";
+
+/** Allow is the dot, deny the square, as in every view of a Run; a hold is the square left open. */
+const SHAPE: Record<Verdict, string> = { allow: VERDICT_SHAPE.allowed, deny: VERDICT_SHAPE.blocked, hold: "size-2.5 rounded-[2px] border-2 border-foreground" };
+const Mark = ({ verdict }: { verdict: Verdict }) => <span className={cn("inline-grid place-items-center", "size-4")}><i className={cn("block", SHAPE[verdict])} aria-hidden /></span>;
 
 const clip = (name: string, max: number) => (name.length > max ? `${name.slice(0, max - 1)}…` : name);
 

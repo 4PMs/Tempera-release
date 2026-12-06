@@ -13,8 +13,6 @@ import { Field as FormField, Checkbox } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Segmented } from "@/components/ui/segmented";
 import { cn } from "@/lib/utils";
-import { RoeSimulator, type SimPolicy } from "./RoeSimulator";
-import { RoeTestCases } from "./RoeTestCases";
 import { RoeList } from "./RoeList";
 import { RoeTemplates, type StartPoint } from "./RoeTemplates";
 import { Sheet } from "@/components/ui/sheet";
@@ -29,7 +27,6 @@ import { RadioGroup } from "@/components/ui/radio-group";
 import { countConfigured, notEnforced, stateOf, STATE_LABEL, type EnforcementReport } from "./enforcement";
 import { PolicyChecks } from "./PolicyChecks";
 import { findProblems, type Problem, type Section as ProblemSection } from "./problems";
-import { runTests } from "./evaluate";
 import { parsePolicyJson } from "./policyJson";
 import { ACCESS_LEVELS, ACTIONS, groupKeyOf, statusWord, type ActionRule, type Decision, type Policy, type RoeException, type RoeRecord, type ScopeRule, type TestCase } from "./model";
 
@@ -68,7 +65,7 @@ type ImpactPolicy = {
   [key: string]: unknown;
 };
 type ImpactPreview = { categories?: Record<string, { decision?: string | null; enforced?: boolean }>; not_enforced_set?: string[] };
-type Tab = "settings" | "simulate" | "history" | "exceptions" | "template";
+type Tab = "settings" | "history" | "exceptions" | "template";
 
 const textareaClass = "min-h-24 w-full resize-y rounded-md border border-border bg-card px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring";
 const blank = (): Form => ({
@@ -179,7 +176,6 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
   const [editor, setEditor] = useState<"form" | "json">("form");
   const [jsonText, setJsonText] = useState("");
   const [jsonError, setJsonError] = useState("");
-  const [trace, setTrace] = useState<{ target: string; action: string; at: string; seq: number }>();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [autosave, setAutosave] = useState<"idle" | "pending" | "saving" | "saved" | "failed">("idle");
@@ -234,7 +230,7 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
     setLoading(false); setLoadedOnce(true);
   };
   useEffect(() => { void load().catch((error) => setMessage(error instanceof Error ? error.message : "RoE를 불러오지 못했습니다.")); }, []);
-  const open = (next: Form, record: RoeRecord | undefined, ready: boolean, notice = "") => { editorGeneration.current += 1; activeId.current = record?.id; lastSavedForm.current = JSON.stringify(next); setAutosave("idle"); setSelected(record); setForm(next); setBaseline(JSON.stringify(next)); setSaveState("idle"); setShowErrors(false); setFile(undefined); setEditorReady(ready); setAutoCreateEnabled(false); setExtraction(undefined); setTab("settings"); setEditor("form"); setTrace(undefined); setMode("edit"); setMessage(notice); };
+  const open = (next: Form, record: RoeRecord | undefined, ready: boolean, notice = "") => { editorGeneration.current += 1; activeId.current = record?.id; lastSavedForm.current = JSON.stringify(next); setAutosave("idle"); setSelected(record); setForm(next); setBaseline(JSON.stringify(next)); setSaveState("idle"); setShowErrors(false); setFile(undefined); setEditorReady(ready); setAutoCreateEnabled(false); setExtraction(undefined); setTab("settings"); setEditor("form"); setMode("edit"); setMessage(notice); };
   const choose = (item: RoeRecord) => open(fromRecord(item), item, true);
   const blankRoe = () => open({ ...blank(), environment_id: environmentId || "" }, undefined, true);
   const createNew = () => open({ ...blank(), environment_id: environmentId || "" }, undefined, false);
@@ -431,30 +427,16 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
     reader.readAsDataURL(chosen);
   };
 
-  // The versions a request can be tried against: what is being edited first, then the stored ones, approved and newest first.
-  const simPolicies = useMemo<SimPolicy[]>(() => {
-    const ranked = [...visibleItems].sort((a, b) => Number(b.status === "approved") - Number(a.status === "approved") || b.version - a.version);
-    const hash = (item: RoeRecord) => (item.original_sha256 ? `sha256 ${item.original_sha256.slice(0, 8)}` : "");
-    const stored = ranked.map((item) => ({ id: String(item.id), label: `${item.label} · v${item.version} · ${statusWord(item)}`, policy: fromRecord(item), meta: [`${item.label} v${item.version}`, statusWord(item), item.approved_by, hash(item)].filter(Boolean).join(" · ") }));
-    return editorReady ? [{ id: "editing", label: "편집 중 (저장 전)", policy: form, meta: selected ? `${selected.label} v${selected.version} · 편집 중` : "새 RoE · 편집 중" }, ...stored] : stored;
-  }, [visibleItems, editorReady, form, readonly, selected]);
   const versions = useMemo(() => {
     const key = groupKeyOf(selected ?? form);
     return visibleItems.filter((item) => groupKeyOf(item) === key).map((item) => ({ record: item, policy: fromRecord(item) }));
   }, [visibleItems, selected, form]);
-  const now = useMemo(() => new Date(), []);
-  const chartAt = useMemo(() => {
-    const from = new Date(form.valid_from).getTime();
-    const until = new Date(form.valid_until).getTime();
-    return !Number.isNaN(from) && !Number.isNaN(until) && (now.getTime() < from || now.getTime() > until) ? new Date(from) : now;
-  }, [form.valid_from, form.valid_until, now]);
   const problems = useMemo(() => [...findProblems(form), ...(report?.required_unmet ?? []).map((item): Problem => ({
     id: `required-${item.id}`, section: "impact", level: "error", fields: [`required.${item.id.replace("impact.", "")}`],
     text: `필수 보호 "${IMPACT_CATEGORIES.find(([key]) => `impact.${key}` === item.id)?.[1] ?? item.id}"는 아직 집행되지 않습니다`,
   }))], [form, report]);
   const errors = problems.filter((problem) => problem.level === "error");
   const errorFor = (field: string) => errors.find((problem) => problem.fields?.includes(field))?.text;
-  const tests = useMemo(() => runTests(form), [form]);
   /** The checks point at where the thing is: a section of the form, or another tab. */
   const goTo = async (section: ProblemSection, field?: string) => {
     if (editor === "json" && jsonText !== JSON.stringify(form, null, 2) && !(await confirm({ title: t("적용하지 않은 JSON 변경을 취소할까요?"), destructive: true }))) return;
@@ -525,7 +507,6 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
       </div>
       <TabBar activeTabId={tab} onChange={(_event: unknown, change: { selectedTabId?: string }) => setTab(String(change.selectedTabId) as Tab)}>
         <TabBar.Tab tabId="settings" label={t("설정")} />
-        <TabBar.Tab tabId="simulate" label={t("시뮬레이터")} />
         <TabBar.Tab tabId="history" label={`${t("버전 이력")}${versions.length ? ` ${versions.length}` : ""}`} />
         <TabBar.Tab tabId="exceptions" label={`${t("예외 규칙")}${form.exceptions.length ? ` ${form.exceptions.length}` : ""}`} />
         <TabBar.Tab tabId="template" label={t("OWASP 대조")} />
@@ -577,7 +558,6 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
     {message && !(missingFieldsMessage && showErrors && errors.length > 0) && <div role={saveState === "error" ? "alert" : "status"} className={cn("flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm", saveState === "error" ? "border-destructive/40 text-destructive" : saveState === "saved" ? "border-success-solid/30 bg-success-solid/10 text-success" : "border-border bg-secondary/50 text-foreground")}><AlertTriangle className="size-4" />{message}</div>}
     {showErrors && errors.length > 0 && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive-solid/30 bg-destructive-solid/10 px-4 py-3 text-sm text-destructive"><span>{missingFieldsMessage ? t("저장하지 못했습니다 · 오류 {n}개", { n: errors.length }) : t("오류 {n}개", { n: errors.length })}</span><Button variant="outline" size="sm" onClick={() => goTo(errors[0].section, errors[0].fields?.[0])}>{t("첫 오류로 이동")}</Button></div>}
 
-    {tab === "simulate" && <RoeSimulator key={`${simPolicies.map((item) => item.id).join()}|${trace?.seq ?? 0}`} initial={trace} policies={simPolicies} />}
     {tab === "history" && <RoeHistory versions={versions} openId={selected?.id} onRestore={restore} onDuplicate={duplicate} />}
     {tab === "exceptions" && <RoeExceptions exceptions={form.exceptions} readonly={readonly} author={author} onChange={(next) => update("exceptions", next)} />}
     {tab === "template" && <TemplateMap policy={form} />}
@@ -727,14 +707,11 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
               <Field label="외부 AI 모델로 전송"><Select disabled={readonly} value={form.data_policy.external_ai ?? "masked_only"} onChange={(e) => update("data_policy", { ...form.data_policy, external_ai: e.target.value })}><option value="deny">금지</option><option value="masked_only">마스킹 후 허용</option><option value="allow">허용</option></Select></Field>
             </div>
           </Block>
-          <Block id="tests" title="테스트 케이스">
-            <RoeTestCases tests={form.test_cases} readonly={readonly} onChange={(testCases) => update("test_cases", testCases)} />
-          </Block>
         </>}
       </div>
       {editorReady && <aside className="flex flex-col gap-4 xl:sticky xl:top-3">
         <PolicySummary title="적용될 정책" status={selected ? statusWord(selected) : t("초안")} sections={summarySections} counts={report ? countConfigured(report) : undefined} issues={summaryIssues} />
-        <PolicyChecks problems={problems.filter((problem) => problem.level === "warning")} tests={tests} onGo={goTo} onTrace={(test) => { setTrace({ target: test.target, action: test.action, at: test.at, seq: Date.now() }); setTab("simulate"); }} />
+        <PolicyChecks problems={problems.filter((problem) => problem.level === "warning")} onGo={goTo} />
       </aside>}
     </div>}
     </fieldset></ReadOnlyView.Provider>

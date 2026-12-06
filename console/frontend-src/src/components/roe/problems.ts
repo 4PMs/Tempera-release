@@ -1,16 +1,15 @@
-import { matches, parseTarget, runTests } from "./evaluate.ts";
-import { actionName, POLICY_VERDICT_LABEL, type Policy, type ScopeRule } from "./model.ts";
+import { matches, parseTarget } from "./evaluate.ts";
+import { actionName, type Policy, type ScopeRule } from "./model.ts";
 
-export type Section = "basic" | "impact" | "targets" | "limits" | "exceptions" | "tests";
+export type Section = "basic" | "impact" | "targets" | "limits" | "exceptions";
 /** What is wrong with a RoE before it is saved: an error stops an approval, a warning is something that will not do what it looks like. */
 export type Problem = { id: string; section: Section; level: "error" | "warning"; text: string; fields?: string[] };
 
 const key = (rule: ScopeRule) => `${rule.selector_type}:${rule.value.trim().toLowerCase()}`;
-const VERDICT_WORD = POLICY_VERDICT_LABEL;
 
 /**
  * The problems panel of a policy editor (Cerbos lists compile errors by file and line; a RoE has sections). Whatever the approval
- * would refuse comes first as an error, then what would be silently wrong, then the tests that no longer pass.
+ * would refuse comes first as an error, then what would be silently wrong.
  */
 export function findProblems(policy: Policy, now: Date = new Date()): Problem[] {
   const out: Problem[] = [];
@@ -54,8 +53,5 @@ export function findProblems(policy: Policy, now: Date = new Date()): Problem[] 
     }
   }
 
-  for (const result of runTests(policy)) {
-    if (!result.passed) add("tests", "error", `테스트 실패 · ${result.test.target} · ${actionName(result.test.action)}: 기대 ${VERDICT_WORD[result.test.expect]}, 실제 ${VERDICT_WORD[result.got]}`);
-  }
   return out.sort((a, b) => Number(a.level === "warning") - Number(b.level === "warning"));
 }

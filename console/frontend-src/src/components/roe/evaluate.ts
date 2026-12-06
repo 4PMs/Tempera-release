@@ -1,4 +1,4 @@
-import { ACCESS_LEVELS, actionName, accessName, stricter, type Policy, type RoeException, type ScopeRule, type TestCase } from "./model.ts";
+import { ACCESS_LEVELS, actionName, accessName, stricter, type Policy, type RoeException, type ScopeRule } from "./model.ts";
 
 export type Verdict = "allow" | "hold" | "deny";
 /** pass: the check let the request on. hit: the check decided (deny, hold or allow). skip: an earlier check already denied. info: read, decides nothing. */
@@ -201,15 +201,4 @@ export function evaluate(policy: Policy, request: Request): Evaluation {
   if (verdict == null && hold) { verdict = "hold"; applied = hold; }
   if (verdict == null) { verdict = "allow"; applied = lifted || (included ? `허용 대상 ${matches(included, target!)} · ${actionName(request.action)} 허용` : "허용"); }
   return { verdict, applied, steps };
-}
-
-export type TestResult = { test: TestCase; got: Verdict; passed: boolean; evaluation: Evaluation };
-
-/** Every test case of a RoE, asked of that RoE. A case without a time is asked at the start of the validity period, so it does not go stale when the period ends. */
-export function runTests(policy: Policy): TestResult[] {
-  return (policy.test_cases ?? []).map((test) => {
-    const at = new Date(test.at || policy.valid_from || Date.now());
-    const evaluation = evaluate(policy, { target: test.target, action: test.action, at });
-    return { test, got: evaluation.verdict, passed: evaluation.verdict === test.expect, evaluation };
-  });
 }

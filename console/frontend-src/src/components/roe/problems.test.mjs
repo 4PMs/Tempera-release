@@ -43,7 +43,4 @@ assert.ok(texts({ ...good, exceptions: [exc({ until: "2026-11-11T00:00" })] }).s
 assert.ok(texts({ ...good, exceptions: [exc({ target: "evil.example" })] }).some((text) => text.includes("허용 대상이 아니라 쓰이지 않습니다")));
 assert.ok(texts({ ...good, exceptions: [exc({ action: "persistence" })] }).some((text) => text.includes("금지는 예외로 풀 수 없습니다")));
 
-// a test that no longer passes is an error
-const failing = { ...good, test_cases: [{ id: "1", target: "shop.naru.example", action: "web_api_test", expect: "deny", at: "", note: "" }] };
-assert.ok(texts(failing).includes("error:tests:테스트 실패 · shop.naru.example · 웹·API 테스트: 기대 차단, 실제 허용"));
 console.log("roe problems tests passed");
