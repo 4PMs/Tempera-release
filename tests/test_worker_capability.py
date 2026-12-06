@@ -42,6 +42,30 @@ class WorkerCapabilityTests(unittest.TestCase):
         self.assertEqual(context["scope"]["allowed_hosts"], ["example.test"])
         self.assertEqual(context["prior_fact_ids"], [3])
 
+    def test_context_exposes_observed_script_sources(self):
+        context = build_worker_context(
+            {"task_id": 7, "goal": "observe"},
+            {"id": 11, "text": "GET http://example.test/"},
+            [],
+            type("Scope", (), {"allowed_hosts": ("example.test",),
+                                "allowed_protocols": ("http",),
+                                "allowed_ports": (80,)})(),
+            methodology=methodology_for_tool("scoped_http_get"),
+            worker_observations=[{
+                "observation_id": "obs-1",
+                "tool": "scoped_http_get",
+                "methodology_id": "http_surface_observation",
+                "target": "http://example.test/",
+                "outcome": "success",
+                "observation_status": "observed",
+                "observed_scripts": ["/assets/app.js?ver=1"],
+            }],
+        )
+        self.assertEqual(
+            context["related_observations"][0]["observed_scripts"],
+            ["/assets/app.js?ver=1"],
+        )
+
     def test_failure_is_not_absence_and_success_requires_observation(self):
         self.assertEqual(classify_tool_outcome("filter_failed", status_code=200),
                          ("response_error", "partial"))

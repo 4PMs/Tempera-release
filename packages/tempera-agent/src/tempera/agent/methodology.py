@@ -122,7 +122,8 @@ def build_worker_context(state: dict[str, Any], intent: dict[str, Any],
         {
             key: item.get(key)
             for key in ("observation_id", "tool", "methodology_id", "target", "outcome",
-                        "observation_status", "evidence_sha256", "action_id", "status_code")
+                        "observation_status", "evidence_sha256", "action_id", "status_code",
+                        "observed_scripts")
             if item.get(key) is not None
         }
         for item in worker_observations[-6:]
@@ -226,6 +227,7 @@ class WorkerObservation:
     policy_reason: str | None = None
     # The evidence object with the response metadata (method, status, body_state, policy-filtered headers).
     response_meta_sha256: str | None = None
+    observed_scripts: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         record = self._base_dict()
@@ -235,6 +237,8 @@ class WorkerObservation:
                 record[key] = getattr(self, key)
         if self.safe_proof is not None:
             record["safe_proof"] = self.safe_proof
+        if self.observed_scripts:
+            record["observed_scripts"] = list(self.observed_scripts)
         return record
 
     def _base_dict(self) -> dict[str, Any]:
@@ -265,7 +269,11 @@ class WorkerObservation:
         text = (f"Observed {method or 'GET'} {url or '<endpoint>'} returned HTTP "
                 f"{self.status_code}; filtered evidence sha256={self.evidence_sha256}")
         # Not labelled sha256=: finding and claim parsers treat every sha256= in a fact as a captured response body.
-        return text + (f"; response metadata digest={self.response_meta_sha256}" if self.response_meta_sha256 else "")
+        if self.response_meta_sha256:
+            text += f"; response metadata digest={self.response_meta_sha256}"
+        if self.observed_scripts:
+            text += "; observed script sources: " + ", ".join(self.observed_scripts)
+        return text
 
 
 def classify_tool_outcome(status: str, *, status_code: int | None = None) -> tuple[str, str]:

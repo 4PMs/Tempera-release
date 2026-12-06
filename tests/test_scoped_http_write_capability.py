@@ -4,6 +4,21 @@ from types import SimpleNamespace
 
 
 class ScopedHttpWriteCapability(unittest.TestCase):
+    def test_html_observation_extracts_unique_script_sources(self):
+        from tempera.tools.worker_dispatch import _observed_scripts
+
+        body = (
+            b'<script src="/wp-content/plugins/ht-mega-pro-for-elementor/assets/js/xyz.js?ver=1.2.3"></script>'
+            b'<script src="/same.js"></script><script src="/same.js"></script>'
+        )
+        self.assertEqual(
+            _observed_scripts(body),
+            (
+                "/wp-content/plugins/ht-mega-pro-for-elementor/assets/js/xyz.js?ver=1.2.3",
+                "/same.js",
+            ),
+        )
+
     @staticmethod
     def _dispatcher(*, evidence_body=b"", prior=()):
         from tempera.agent.action_boundary import ActionOutcome
