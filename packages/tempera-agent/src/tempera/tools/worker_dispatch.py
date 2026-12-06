@@ -289,6 +289,9 @@ class WorkerToolResult:
     # were never evaluated against policy and must not be read as if they were.
     policy_ref: str | None = None
     policy_reason: str | None = None
+    response_source: str | None = None
+    communication_status: str | None = None
+    filter_status: str | None = None
     # The evidence object holding the response metadata ActionBoundary released (method, status, body_state, policy-
     # filtered headers). Stored next to the filtered body; never raw header values.
     response_meta_sha256: str | None = None
@@ -318,6 +321,9 @@ class WorkerToolResult:
             "safe_proof": self.safe_proof,
             "policy_ref": self.policy_ref,
             "policy_reason": self.policy_reason,
+            "response_source": self.response_source,
+            "communication_status": self.communication_status,
+            "filter_status": self.filter_status,
             "response_meta_sha256": self.response_meta_sha256,
             "write_audit": self.write_audit,
             "observed_scripts": list(self.observed_scripts),
@@ -662,6 +668,9 @@ class WorkerToolDispatcher:
                 detail=detail,
                 policy_ref=outcome.policy_ref,
                 policy_reason=outcome.policy_reason,
+                response_source=outcome.response_source,
+                communication_status=outcome.communication_status,
+                filter_status=outcome.filter_status,
                 write_audit=write_audit,
                 write_action=_write_action(normalized_method, body),
                 request_field_set=tuple(sorted(body)) if isinstance(body, dict) else (),
@@ -702,6 +711,9 @@ class WorkerToolDispatcher:
             outcome="success",
             observation_status="observed",
             action_id=outcome.action_id,
+            response_source=outcome.response_source,
+            communication_status=outcome.communication_status,
+            filter_status=outcome.filter_status,
             response_meta_sha256=meta_digest,
             write_audit=write_audit,
             observed_scripts=(

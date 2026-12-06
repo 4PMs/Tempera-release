@@ -50,3 +50,19 @@ def test_http_completion_requires_evidence_hash():
     )
     assert not result.complete
     assert result.reason == "no_observation_for_this_intent"
+
+
+def test_gateway_unavailable_does_not_count_as_observed_completion():
+    result = judge_completion(
+        _intent(), [_observation(
+            status_code=502,
+            observation_status="unknown",
+            outcome="execution_error",
+            evidence_sha256=None,
+            communication_status="upstream_unavailable",
+            response_source="gateway",
+        )],
+        worker_done=True, worker_produced_output=True, stored_action=True,
+    )
+    assert not result.complete
+    assert result.reason == "no_observation_for_this_intent"

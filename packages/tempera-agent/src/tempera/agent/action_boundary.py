@@ -110,6 +110,9 @@ class RawResponse:
     # Every (name, value) pair as received, duplicates kept. None means the transport did not capture headers, which is
     # recorded as such and never read as "the response had no headers". Released only through roe_rs.header_policy.
     headers: tuple[tuple[str, str], ...] | None = None
+    # Distinguishes a real target response from a Gateway-generated unavailable response.
+    response_source: str = "target"
+    communication_status: str = "response_received"
 
 
 @dataclass(frozen=True)
@@ -131,6 +134,10 @@ class ActionOutcome:
     # The response metadata ActionBoundary released with a filtered body: method, status, body_state and the
     # header-policy view of the headers. Never raw header values.
     response_meta: dict | None = None
+    response_source: str | None = None
+    communication_status: str | None = None
+    filter_status: str | None = None
+    transport_error: str | None = None
 
 
 def _raw_headers(response) -> tuple[tuple[str, str], ...]:
@@ -438,13 +445,37 @@ class ActionBoundary:
                 task_id=task_id, intent_id=intent_id, attempt_key=key,
                 action=action, final_body=wire_body, raw=raw_response,
             )
-            return ActionOutcome('transport_failed', DecisionOutcome.ALLOW.value)
+            return ActionOutcome(
+                'transport_failed', DecisionOutcome.ALLOW.value,
+                action_id=action.action_id, response_source="transport",
+                communication_status="transport_error", filter_status="not_run",
+                transport_error="transport_failed",
+            )
         self._record_wire_audit(
             task_id=task_id, intent_id=intent_id, attempt_key=key,
             action=action, final_body=wire_body, raw=raw_response,
         )
         if cancelled():
             return cancelled_outcome()
+        if raw.communication_status == "policy_blocked":
+            self.store.finish_action(task_id, key, status='denied', status_code=raw.status_code)
+            return ActionOutcome(
+                'denied', DecisionOutcome.DENY.value,
+                status_code=raw.status_code, action_id=action.action_id,
+                response_source=raw.response_source,
+                communication_status=raw.communication_status,
+                filter_status="not_run", policy_ref="gateway_operator",
+                policy_reason="Gateway operator blocked the request.",
+            )
+        if raw.communication_status != "response_received":
+            self.store.finish_action(task_id, key, status='transport_failed', status_code=raw.status_code)
+            return ActionOutcome(
+                'transport_failed', DecisionOutcome.ALLOW.value,
+                status_code=raw.status_code, action_id=action.action_id,
+                response_source=raw.response_source,
+                communication_status=raw.communication_status,
+                filter_status="not_run", transport_error=raw.communication_status,
+            )
         filter_error = None
         try:
             response_body = b'' if action.method == 'HEAD' else raw.body
@@ -476,7 +507,8 @@ class ActionBoundary:
             return ActionOutcome(
                 'filter_failed', DecisionOutcome.ALLOW.value,
                 status_code=raw.status_code, filter_error=filter_error,
-                action_id=action.action_id,
+                action_id=action.action_id, response_source=raw.response_source,
+                communication_status=raw.communication_status, filter_status="failed",
             )
         if cancelled():
             return cancelled_outcome()
@@ -500,6 +532,9 @@ class ActionBoundary:
         return ActionOutcome('filtered', DecisionOutcome.ALLOW.value,
                              status_code=raw.status_code, body=filtered,
                              filter_error=filter_error, action_id=action.action_id,
+                             response_source=raw.response_source,
+                             communication_status=raw.communication_status,
+                             filter_status="filtered",
                              impact_categories=impact.categories if impact else (),
                              impact_reason=impact.reason if impact else None,
                              response_meta=response_meta)

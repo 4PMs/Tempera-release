@@ -13,10 +13,11 @@ import yaml
 
 import requests
 
-from tempera.agent.action_boundary import HttpAction, RequestsHttpTransport
+from tempera.agent.action_boundary import HttpAction, RawResponse, RequestsHttpTransport
 from tempera.agent.gateway_link import (
     ACTION_ID_HEADER,
     CONTROL_HEADER,
+    GATEWAY_UPSTREAM_STATUS_HEADER,
     GatewaySession,
     GatewayTransport,
     wrap_gateway_transport,
@@ -67,6 +68,18 @@ class Wrapper(unittest.TestCase):
         with patch.object(requests.Session, "request") as send, self.assertRaises(RuntimeError):
             transport(self.action())
         send.assert_not_called()
+
+    def test_gateway_unavailable_marker_is_mapped_and_not_released_to_the_agent(self):
+        with patch.dict(os.environ, {TOKEN_ENV: TOKEN}), \
+             patch.object(RequestsHttpTransport, "__call__", return_value=RawResponse(
+                 502, "text/plain", b"upstream unavailable",
+                 headers=((GATEWAY_UPSTREAM_STATUS_HEADER, "unavailable"),),
+             )):
+            transport = GatewayTransport(RequestsHttpTransport(), control_token_env=TOKEN_ENV)
+            raw = transport(self.action())
+        self.assertEqual(raw.response_source, "gateway")
+        self.assertEqual(raw.communication_status, "upstream_unavailable")
+        self.assertNotIn(GATEWAY_UPSTREAM_STATUS_HEADER, dict(raw.headers or ()))
 
     def test_the_token_never_appears_in_the_representation(self):
         with patch.dict(os.environ, {TOKEN_ENV: TOKEN}):

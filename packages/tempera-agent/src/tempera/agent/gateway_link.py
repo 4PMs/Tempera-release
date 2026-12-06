@@ -25,6 +25,7 @@ from tempera.agent.action_boundary import HttpAction, RawResponse, RequestsHttpT
 ACTION_ID_HEADER = "X-Tempera-Action-Id"
 CONTROL_HEADER = "X-Tempera-Gateway-Control"
 _DEFAULT_TOKEN_ENV = "TEMPERA_GATEWAY_CONTROL_TOKEN"
+GATEWAY_UPSTREAM_STATUS_HEADER = "X-Tempera-Gateway-Upstream-Status"
 
 
 class GatewaySession(requests.Session):
@@ -79,7 +80,26 @@ class GatewayTransport:
                                                               target.path or "/", target.query, "")))
             one_request = RequestsHttpTransport(timeout_seconds=self.inner.timeout_seconds,
                                                 body_limit=self.inner.body_limit, session=session)
-            return one_request(wire_action)
+            raw = one_request(wire_action)
+            marker = next(
+                (value for name, value in (raw.headers or ())
+                 if name.casefold() == GATEWAY_UPSTREAM_STATUS_HEADER.casefold()),
+                None,
+            )
+            headers = tuple(
+                (name, value) for name, value in (raw.headers or ())
+                if name.casefold() != GATEWAY_UPSTREAM_STATUS_HEADER.casefold()
+            ) if raw.headers is not None else None
+            if marker == "unavailable":
+                return replace(raw, headers=headers, response_source="gateway",
+                               communication_status="upstream_unavailable")
+            if marker == "blocked":
+                return replace(raw, headers=headers, response_source="gateway",
+                               communication_status="policy_blocked")
+            if marker == "response":
+                return replace(raw, headers=headers, response_source="target",
+                               communication_status="response_received")
+            return replace(raw, headers=headers)
         finally:
             session.close()
 
