@@ -120,15 +120,15 @@ class RunContractPreview(unittest.TestCase):
         # the same refusals as the preview
         self.assertEqual(self.client.post("/api/runs/draft", json={**REQUEST, "objectives": [{"goal": "x", "asset_scope": ["http://elsewhere.example"]}]}).status_code, 422)
 
-    def test_the_default_time_limit_is_900_and_an_explicit_120_is_preserved(self):
+    def test_the_default_time_limit_is_unlimited_and_an_explicit_120_is_preserved(self):
         # An omitted value receives the default; an operator-entered 120 remains distinguishable.
-        self.assertEqual(self.preview(timeout=None).json()["runtime"]["max_run_seconds"], 900)
+        self.assertEqual(self.preview(timeout=None).json()["runtime"]["max_run_seconds"], 0)
         self.assertEqual(self.preview(timeout=120).json()["runtime"]["max_run_seconds"], 120)
         self.assertEqual(self.preview(timeout=60).json()["runtime"]["max_run_seconds"], 60)
         self.assertEqual(self.preview(timeout=600).json()["runtime"]["max_run_seconds"], 600)
 
-    def test_exhaustive_assessment_default_time_limit_is_one_hour(self):
-        self.assertEqual(self.preview(exhaustive_assessment=True, timeout=None).json()["runtime"]["max_run_seconds"], 3600)
+    def test_exhaustive_assessment_default_time_limit_is_unlimited(self):
+        self.assertEqual(self.preview(exhaustive_assessment=True, timeout=None).json()["runtime"]["max_run_seconds"], 0)
 
     def test_nothing_is_started(self):
         before = self.client.get("/api/runs").json()

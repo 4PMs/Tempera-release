@@ -3,7 +3,7 @@ from tests.test_console_coverage_config import console_config
 
 
 def test_omitted_timeout_uses_default_and_explicit_120_is_not_a_sentinel():
-    assert resolve_runtime_configuration({"runtime": {}}).max_run_seconds == 900
+    assert resolve_runtime_configuration({"runtime": {}}).max_run_seconds == 0
     assert resolve_runtime_configuration({"runtime": {"max_run_seconds": 120}}).max_run_seconds == 120
 
 

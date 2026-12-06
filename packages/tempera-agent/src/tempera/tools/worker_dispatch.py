@@ -5,6 +5,7 @@ import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from difflib import SequenceMatcher
 from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import urlsplit
@@ -37,6 +38,11 @@ _STRUCTURAL_PAIR = re.compile(
     r"(?:[\"'](?P<quoted_key>[A-Za-z_][\w-]*)[\"']|(?P<bare_key>[A-Za-z_][\w-]*))\s*"
     r"(?:[:=])\s*[\"'](?P<value>[^\"']+)[\"']",
 )
+_OBSERVED_TEXT_KEY = re.compile(
+    r"(?:[\"'](?P<quoted_key>[A-Za-z_][\w-]*)[\"']|(?P<bare_key>[A-Za-z_][\w-]*))\s*"
+    r"(?:[:=]|,)"
+)
+_NON_FIELD_TEXT_KEYS = frozenset({"class", "href", "id", "name", "src", "style", "type", "value"})
 
 
 class _FormFieldParser(HTMLParser):
@@ -133,6 +139,43 @@ def _observed_structural_values(body: bytes) -> dict[str, str]:
         if name and value and _STRUCTURAL_FIELD_HINTS.search(name):
             values[name] = value
     return values
+
+
+def _observed_text_field_keys(body: bytes) -> frozenset[str]:
+    """Return field-like literals from an observed response, including JavaScript bodies."""
+    text = body.decode("utf-8", errors="replace")
+    keys: set[str] = set()
+    for match in _OBSERVED_TEXT_KEY.finditer(text):
+        key = match.group("quoted_key") or match.group("bare_key")
+        if (key and key not in _NON_FIELD_TEXT_KEYS
+                and ("_" in key or "-" in key
+                     or re.search(r"(?:action|email|name|password|role|token|user)", key, re.IGNORECASE))):
+            keys.add(key)
+    return frozenset(keys)
+
+
+def _field_key_alias(model_key: str, observed_keys: frozenset[str], model_keys: set[str]) -> str | None:
+    """Choose one unambiguous observed field name; leave weak or ambiguous matches alone."""
+    candidates = observed_keys - model_keys
+    if not candidates or _STRUCTURAL_FIELD_HINTS.search(model_key):
+        return None
+    model_normalized = re.sub(r"[^a-z0-9]", "", model_key.lower())
+    model_tokens = set(re.split(r"[_-]+", model_key.lower()))
+    scored: list[tuple[float, str]] = []
+    for candidate in candidates:
+        candidate_normalized = re.sub(r"[^a-z0-9]", "", candidate.lower())
+        ratio = SequenceMatcher(None, model_normalized, candidate_normalized).ratio()
+        candidate_tokens = set(re.split(r"[_-]+", candidate.lower()))
+        shared_tokens = {token for token in model_tokens & candidate_tokens if len(token) >= 4}
+        same_prefix = model_key.lower().split("_", 1)[0] == candidate.lower().split("_", 1)[0]
+        if ratio >= 0.75 and (shared_tokens or same_prefix):
+            scored.append((ratio, candidate))
+    if not scored:
+        return None
+    scored.sort(reverse=True)
+    if len(scored) > 1 and scored[0][0] == scored[1][0]:
+        return None
+    return scored[0][1]
 
 
 def _related_registration_javascript(body: bytes) -> bool:
@@ -251,6 +294,30 @@ class WorkerToolDispatcher:
                 return aliases
         return {}
 
+    def _observed_text_field_keys(self, url: str) -> frozenset[str]:
+        target = _path_key(url)
+        if target is None or self.evidence is None:
+            return frozenset()
+        keys: set[str] = set()
+        for observation in reversed(tuple(self.prior_observations())):
+            if (not isinstance(observation, dict)
+                    or observation.get("tool") not in {"scoped_http_get", "http_request"}
+                    or observation.get("outcome") != "success"):
+                continue
+            observed = _path_key(str(observation.get("target") or ""))
+            if observed is None or not (
+                    observed == target
+                    or (observed[:2] == target[:2] and observed[2].lower().endswith(".js"))):
+                continue
+            digest = observation.get("evidence_sha256")
+            if not isinstance(digest, str):
+                continue
+            try:
+                keys.update(_observed_text_field_keys(self.evidence.read(digest)))
+            except (OSError, ValueError):
+                continue
+        return frozenset(keys)
+
     def _observed_registration_javascript(self, url: str) -> bool:
         target = _path_key(url)
         if target is None or self.evidence is None:
@@ -335,8 +402,16 @@ class WorkerToolDispatcher:
             return body, {"status": "not_applicable", "injected_fields": [], "removed_model_fields": []}
         observed = self._observed_structural_values(url)
         aliases = self._observed_form_field_aliases(url)
+        observed_text_keys = self._observed_text_field_keys(url)
         model_fields = list(body)
         model_keys = set(body)
+        text_aliases = {
+            key: alias
+            for key in model_fields
+            if key not in aliases and not _STRUCTURAL_FIELD_HINTS.search(str(key))
+            if (alias := _field_key_alias(str(key), observed_text_keys, model_keys)) is not None
+        }
+        aliases = {**aliases, **text_aliases}
         normalized = {
             aliases.get(key, key): value for key, value in body.items()
             if not _STRUCTURAL_FIELD_HINTS.search(str(key))

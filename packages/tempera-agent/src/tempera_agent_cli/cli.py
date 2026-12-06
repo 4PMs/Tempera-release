@@ -29,6 +29,7 @@ from tempera.evidence.store import EvidenceStore
 from tempera.roe_rs.response_filter import parse_filter_settings, read_filter_config
 from tempera.scope.target_scope import derive_target_scope, validate_legacy_http_scope
 from tempera.runtime.config import (
+    DEFAULT_MAX_RUN_SECONDS,
     merge_console_run_config,
     resolve_runtime_configuration,
     resolve_verification_mode,
@@ -145,6 +146,19 @@ def _ask(label: str, default: str = "") -> str:
     suffix = f" [{default}]" if default else ""
     value = input(f"{label}{suffix}: ").strip()
     return value or default
+
+
+def _ask_nonnegative_int(label: str, default: int) -> int:
+    while True:
+        try:
+            parsed = int(_ask(label, str(default)))
+        except ValueError:
+            print(f"{label} must be a nonnegative integer.")
+            continue
+        if parsed < 0:
+            print(f"{label} must be a nonnegative integer.")
+            continue
+        return parsed
 
 
 def _ask_positive_int(label: str, default: int) -> int:
@@ -316,7 +330,7 @@ def interactive_launcher(parser: argparse.ArgumentParser) -> int:
             return 0
         execution_profile = EXECUTION_PROFILES[profile_choice]
         worker_count = _ask_positive_int("Parallel workers", 4)
-        max_run_seconds = _ask_positive_int("Max run seconds", 900)
+        max_run_seconds = _ask_nonnegative_int("Max run seconds (0 = unlimited)", DEFAULT_MAX_RUN_SECONDS)
         request_timeout_seconds = _ask_positive_int("Request timeout seconds", 10)
         return _init(
             argparse.Namespace(
@@ -353,7 +367,7 @@ def _starter_config(
     execution_profile: str = "autonomous",
     max_steps: int | None = None,
     worker_count: int = 4,
-    max_run_seconds: int = 900,
+    max_run_seconds: int = DEFAULT_MAX_RUN_SECONDS,
     request_timeout_seconds: int = 10,
     roe_path: str | None = None,
 ) -> dict[str, Any]:
@@ -364,11 +378,12 @@ def _starter_config(
         )
     for name, value in (
         ("worker_count", worker_count),
-        ("max_run_seconds", max_run_seconds),
         ("request_timeout_seconds", request_timeout_seconds),
     ):
         if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
             raise ValueError(f"{name} must be a positive integer")
+    if isinstance(max_run_seconds, bool) or not isinstance(max_run_seconds, int) or max_run_seconds < 0:
+        raise ValueError("max_run_seconds must be a nonnegative integer (0 = unlimited)")
     if max_steps is not None and (isinstance(max_steps, bool) or not isinstance(max_steps, int) or max_steps <= 0):
         raise ValueError("max_steps must be a positive integer or None")
     planner_config: dict[str, Any] = {"mode": planner}
@@ -483,7 +498,7 @@ def _inspect_loaded(
     } if "request_timeout_seconds" in runtime else {"runtime": {}}
     resolve_runtime_configuration(timeout_config)
     for field, default, minimum in (("worker_count", 1, 1),
-                                    ("max_run_seconds", 900, 1)):
+                                    ("max_run_seconds", DEFAULT_MAX_RUN_SECONDS, 0)):
         value = runtime.get(field, default)
         if type(value) is not int or value < minimum:
             raise ValueError(f"runtime.{field} must be an integer >= {minimum}")
@@ -607,7 +622,7 @@ def _init(args: argparse.Namespace) -> int:
         execution_profile=getattr(args, "execution_profile", "autonomous"),
         max_steps=getattr(args, "max_steps", None),
         worker_count=getattr(args, "worker_count", 4),
-        max_run_seconds=getattr(args, "max_run_seconds", 900),
+        max_run_seconds=getattr(args, "max_run_seconds", DEFAULT_MAX_RUN_SECONDS),
         request_timeout_seconds=getattr(args, "request_timeout_seconds", 10),
         roe_path=roe_output.name,
     )
@@ -798,7 +813,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     init.add_argument("--max-steps", type=int, default=10)
     init.add_argument("--worker-count", type=int, default=4)
-    init.add_argument("--max-run-seconds", type=int, default=900)
+    init.add_argument("--max-run-seconds", type=int, default=DEFAULT_MAX_RUN_SECONDS,
+                      help="0 = unlimited")
     init.add_argument("--request-timeout-seconds", type=int, default=10)
     init.add_argument("--force", action="store_true", help="replace an existing config file")
 

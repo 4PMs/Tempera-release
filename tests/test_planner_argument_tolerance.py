@@ -129,3 +129,22 @@ def test_field_errors_are_kept_and_reason_is_added():
         call = PlannerToolCall(call_id="c", name="diagnostic_read_artifact", arguments=json.dumps({"name": "d.json", "url": "x"}))
         record = json.loads(next((_run_planner([call], directory)).glob("tool-arguments-*.json")).read_text(encoding="utf-8"))
         assert record["field_errors"] == {"url": "unexpected field"} and record["reason"]
+
+
+def test_unexpected_planner_validation_error_keeps_traceback():
+    with tempfile.TemporaryDirectory() as directory:
+        scope = ActionScope(allowed_hosts=("t.example",), allowed_protocols=("https",), allowed_ports=(18443,))
+        planner = AssessmentPlanner(
+            "https://t.example:18443/benchmark/x/", scope, evidence=None,
+            model=_Model([PlannerToolCall(call_id="c", name="scoped_http_get", arguments="{}")]),
+            artifact_directory=Path(directory),
+        )
+
+        def raise_type_error(*_args, **_kwargs):
+            raise TypeError("synthetic planner failure")
+
+        planner._tool_call_plan = raise_type_error
+        with pytest.raises(AssessmentPlannerError, match="TypeError"):
+            planner(_state())
+        trace = next((Path(directory) / "planner-errors").glob("planner-validation-*.traceback.txt"))
+        assert "TypeError: synthetic planner failure" in trace.read_text(encoding="utf-8")

@@ -246,6 +246,34 @@ class ScopedHttpWriteCapability(unittest.TestCase):
         )
         self.assertEqual(calls[0].body["action"], "htmega_ajax_register")
 
+    def test_registration_write_maps_similar_field_name_from_observed_javascript(self):
+        calls = []
+        dispatcher = self._dispatcher(
+            evidence_body=b'formData.append("reg_name", username); formData.append("reg_email", email);',
+            prior=(
+                {
+                    "tool": "scoped_http_get", "outcome": "success",
+                    "target": "http://target.test/assets/register.js", "evidence_sha256": "script",
+                },
+            ),
+        )
+        dispatcher.boundary.execute = lambda *args, **kwargs: (
+            calls.append(args[3]) or __import__("tempera.agent.action_boundary", fromlist=["ActionOutcome"]).ActionOutcome(
+                "filtered", "allow", status_code=200, body=b"ok", action_id="action-1"
+            )
+        )
+        result = dispatcher.dispatch(
+            "scoped_http_write", self._intent(), url="http://target.test/wp-admin/admin-ajax.php",
+            purpose="registration write", method="POST", body_kind="form",
+            body={"reg_username": "test-user", "reg_email": "test@example.com"},
+        )
+        self.assertEqual(calls[0].body["reg_name"], "test-user")
+        self.assertNotIn("reg_username", calls[0].body)
+        self.assertEqual(
+            result.write_audit["autofill"]["field_name_corrections"],
+            [{"from": "reg_username", "to": "reg_name"}],
+        )
+
     def test_registration_write_with_observed_related_javascript_is_dispatched(self):
         dispatcher = self._dispatcher(
             evidence_body=b'fetch("/wp-admin/admin-ajax.php", {body: "registration role"})',

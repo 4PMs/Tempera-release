@@ -19,11 +19,13 @@ from tempera.policy.open_ended_summary import OpenEndedAssessmentSummary
 from tempera.report.report_writer import render_report
 from tempera.runtime.assessment_binding import bound_config
 from tempera.runtime.config import (
+    DEFAULT_MAX_RUN_SECONDS,
     build_initial_state,
     generate_run_id,
     inventory_target,
     load_config,
     resolve_execution_profile,
+    run_seconds_or_unbounded,
 )
 from tempera.state.agent_state import AgentState
 from tempera.state.operation import _verified_report
@@ -125,13 +127,16 @@ class LocalRun:
         self._pre_report = deepcopy(pre_report)
         self.execution_profile = resolve_execution_profile(self.config)
         runtime = self.config["runtime"]
-        self.max_run_seconds = runtime.get("max_run_seconds", 900)
+        configured_seconds = runtime.get("max_run_seconds", DEFAULT_MAX_RUN_SECONDS)
+        if configured_seconds is None:
+            configured_seconds = DEFAULT_MAX_RUN_SECONDS
         if (
-            type(self.max_run_seconds) not in (int, float)
-            or not math.isfinite(self.max_run_seconds)
-            or self.max_run_seconds <= 0
+            type(configured_seconds) not in (int, float)
+            or not math.isfinite(configured_seconds)
+            or configured_seconds < 0
         ):
-            raise ValueError("runtime.max_run_seconds must be a finite positive number")
+            raise ValueError("runtime.max_run_seconds must be a finite nonnegative number")
+        self.max_run_seconds = run_seconds_or_unbounded(configured_seconds)
         refs, self._secrets = _session_metadata(runtime.get("http_sessions", {}))
         self.state.available_session_refs = refs
         self.state._known_secrets = self._secrets

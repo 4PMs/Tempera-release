@@ -11,6 +11,7 @@ import json
 import logging
 import os
 import re
+import traceback
 from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -670,6 +671,11 @@ class AssessmentPlanner:
             else:
                 plan = PlanResult()
         except (ValueError, TypeError, AttributeError, RecursionError) as exc:
+            if not isinstance(exc, _PlanValidationError):
+                self._save_invalid_response(
+                    f"planner-validation-{uuid4().hex}.traceback.txt",
+                    traceback.format_exc(),
+                )
             if isinstance(exc, _ToolArgumentsError):
                 diagnostic = {
                     "tool_name": exc.call.name,

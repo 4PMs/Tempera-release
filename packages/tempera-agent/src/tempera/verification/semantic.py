@@ -12,11 +12,12 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from tempera.evidence.finding_recorder import PreparedFinding
+from tempera.runtime.config import DEFAULT_VERIFICATION_BODY_CHARS
 from tempera.verification.contracts import (
     ClaimValidity, EvidenceCorrelation, EvidenceIntegrity, EvidenceProvenance, FindingVerdict, Verdict,
 )
 
-MAX_BODY_CHARS = 6000
+MAX_BODY_CHARS = DEFAULT_VERIFICATION_BODY_CHARS  # None = the whole stored body
 SYSTEM = ("You check one claim about one stored HTTP response. Answer with JSON only: "
           '{"decision": "supports" | "does_not_support" | "unclear", '
           '"sufficiency": "sufficient" | "partial" | "insufficient", '

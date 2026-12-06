@@ -28,14 +28,17 @@ from tempera.evidence.gateway_correlation import (
     GatewayHttpCorrelationAdapter,
 )
 from tempera.evidence.redaction import redact, redact_text, redact_url
-from tempera.runtime.config import resolve_runtime_configuration
+from tempera.runtime.config import (
+    DEFAULT_RESPONSE_BODY_LIMIT,
+    resolve_runtime_configuration,
+    run_seconds_or_unbounded,
+)
 from tempera.executor.container_shell_executor import (
     ContainerShellExecutionResult,
     ContainerShellExecutor,
 )
 from tempera.executor.http_executor import (
     ANALYSIS_BODY_PREVIEW_LIMIT,
-    RESPONSE_BODY_LIMIT,
     HttpExecutionAuthorization,
     HttpExecutor,
 )
@@ -126,10 +129,10 @@ class PolicyGate:
             isinstance(max_run_seconds, bool)
             or not isinstance(max_run_seconds, (int, float))
             or not math.isfinite(max_run_seconds)
-            or max_run_seconds <= 0
+            or max_run_seconds < 0
         ):
-            raise ValueError("runtime.max_run_seconds must be a finite positive number")
-        self.max_run_seconds = float(max_run_seconds)
+            raise ValueError("runtime.max_run_seconds must be a finite nonnegative number")
+        self.max_run_seconds = run_seconds_or_unbounded(max_run_seconds)
         self._clock = time.monotonic
         self._run_deadline: float | None = None
         base_artifact_dir = Path(runtime_config.get("artifact_dir") or DEFAULT_ARTIFACT_DIR)
@@ -218,7 +221,7 @@ class PolicyGate:
             verify_tls=self.verify_tls,
             proxy_url=runtime_config.get("http_proxy_url"),
             response_body_limit=runtime_config.get(
-                "response_body_limit", RESPONSE_BODY_LIMIT
+                "response_body_limit", DEFAULT_RESPONSE_BODY_LIMIT
             ),
             response_diff_ignored_json_keys=tuple(
                 runtime_config.get("response_diff_ignored_json_keys", [])

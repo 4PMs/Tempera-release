@@ -28,8 +28,13 @@ DEFAULT_REQUEST_TIMEOUT_SECONDS = 10
 DEFAULT_PROVIDER_REQUEST_TIMEOUT_SECONDS = 180
 DEFAULT_PLANNER_REQUEST_TIMEOUT_SECONDS = 30
 DEFAULT_OLLAMA_CONNECT_TIMEOUT_SECONDS = 120
-DEFAULT_MAX_RUN_SECONDS = 900
-DEFAULT_EXHAUSTIVE_MAX_RUN_SECONDS = 3600
+# 0 means "no run-time limit"; an operator may still set a positive number of seconds.
+DEFAULT_MAX_RUN_SECONDS = 0
+DEFAULT_EXHAUSTIVE_MAX_RUN_SECONDS = 0
+# None means "no byte/char limit"; an operator may still set a positive integer.
+DEFAULT_RESPONSE_BODY_LIMIT: int | None = None
+DEFAULT_TRANSPORT_BODY_LIMIT: int | None = None
+DEFAULT_VERIFICATION_BODY_CHARS: int | None = None
 DEFAULT_WORKER_COUNT = 1
 DEFAULT_PLANNER_HEARTBEAT_SECONDS = 5.0
 DEFAULT_PLANNER_COALESCE_SECONDS = 0.0
@@ -53,6 +58,13 @@ class RuntimeConfiguration:
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+
+def run_seconds_or_unbounded(seconds: int | float | None) -> float:
+    """Convert a configured run duration to seconds; 0/None mean unbounded (infinity)."""
+    if seconds is None or seconds == 0:
+        return math.inf
+    return float(seconds)
 
 
 def resolve_runtime_configuration(config: dict[str, Any]) -> RuntimeConfiguration:

@@ -11,11 +11,11 @@ def test_explicit_zero_is_preserved_as_no_timeout():
 
 
 def test_missing_key_falls_back_to_default():
-    assert _resolved_max_run_seconds({}) == 900
+    assert _resolved_max_run_seconds({}) == 0
 
 
 def test_explicit_null_falls_back_to_default():
-    assert _resolved_max_run_seconds({"max_run_seconds": None}) == 900
+    assert _resolved_max_run_seconds({"max_run_seconds": None}) == 0
 
 
 def test_explicit_positive_value_is_preserved():

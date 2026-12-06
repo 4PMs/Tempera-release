@@ -30,7 +30,7 @@ from tempera.roe_rs.response_filter import (
 from tempera.scope.scope_guard import ScopeGuard
 from tempera.state.http_action import HttpActionPayload
 from tempera.state.web_url import format_http_action_identity
-from tempera.runtime.config import DEFAULT_REQUEST_TIMEOUT_SECONDS
+from tempera.runtime.config import DEFAULT_REQUEST_TIMEOUT_SECONDS, DEFAULT_TRANSPORT_BODY_LIMIT
 
 
 # The approval floor below never trusts a caller-supplied may_modify_state alone: every action-creation path (the normal
@@ -181,9 +181,9 @@ def _attempt_key(action: HttpAction, scope: ActionScope) -> str:
 class RequestsHttpTransport:
     """Single request transport; redirects, proxy environment and retries are disabled."""
 
-    def __init__(self, *, timeout_seconds: float = DEFAULT_REQUEST_TIMEOUT_SECONDS, body_limit: int = 65536,
+    def __init__(self, *, timeout_seconds: float = DEFAULT_REQUEST_TIMEOUT_SECONDS, body_limit: int | None = DEFAULT_TRANSPORT_BODY_LIMIT,
                  session: requests.Session | None = None):
-        if timeout_seconds <= 0 or body_limit < 1:
+        if timeout_seconds <= 0 or (body_limit is not None and body_limit < 1):
             raise ValueError('transport limits must be positive')
         self.timeout_seconds = timeout_seconds
         self.body_limit = body_limit
@@ -221,7 +221,7 @@ class RequestsHttpTransport:
                     if action.deadline_at is not None and time.time() >= action.deadline_at:
                         raise TimeoutError('task deadline elapsed during HTTP response')
                     body.extend(chunk)
-                    if len(body) > self.body_limit:
+                    if self.body_limit is not None and len(body) > self.body_limit:
                         return RawResponse(response.status_code, response.headers.get('Content-Type'),
                                            b'', truncated=True, encoding=response.encoding,
                                            headers=_raw_headers(response))

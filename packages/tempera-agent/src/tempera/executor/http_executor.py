@@ -29,6 +29,7 @@ from tempera.executor.request_budget import RequestBudget, RequestBudgetError
 from tempera.roe_rs.core.decision_unit import JsonMember, JsonObject
 from tempera.roe_rs.json.json_tree import serialize_json
 from tempera.roe_rs.response_filter import ResponseFilterError, RoeRsResponseFilter
+from tempera.runtime.config import DEFAULT_RESPONSE_BODY_LIMIT
 from tempera.state.agent_state import ActionProposal
 
 # 응답 본문을 Evidence에 통째로 저장하면 파일이 지나치게 커질 수 있어
@@ -44,7 +45,7 @@ BODY_PREVIEW_LIMIT = 1000
 # Store/AgentState 어디에도 저장되지 않는다 (아래 HttpExecutionResult
 # docstring 참고).
 ANALYSIS_BODY_PREVIEW_LIMIT = 512 * 1024
-RESPONSE_BODY_LIMIT = 512 * 1024
+RESPONSE_BODY_LIMIT = DEFAULT_RESPONSE_BODY_LIMIT
 RETRYABLE_READONLY_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
 RETRYABLE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 def _empty_response_info() -> dict[str, Any]:
@@ -125,10 +126,39 @@ def _decode_body(body: bytes, encoding: str | None) -> str:
         return body.decode("utf-8", errors="replace")
 
 
+def _read_unbounded_body(response: requests.Response) -> tuple[bytes, bool, str | None]:
+    iterator = getattr(response, "iter_content", None)
+    if callable(iterator):
+        captured = bytearray()
+        try:
+            for chunk in iterator(chunk_size=8192):
+                if chunk:
+                    captured.extend(chunk)
+        except requests.RequestException as exc:
+            return bytes(captured), True, str(exc)
+        return bytes(captured), False, None
+    try:
+        content = getattr(response, "content", None)
+        if isinstance(content, bytes):
+            return content, False, None
+        text = getattr(response, "text", "")
+    except requests.RequestException as exc:
+        return b"", True, str(exc)
+    try:
+        return str(text).encode(getattr(response, "encoding", None) or "utf-8", errors="replace"), False, None
+    except LookupError:
+        return str(text).encode("utf-8", errors="replace"), False, None
+
+
 def _read_bounded_body(
-    response: requests.Response, limit: int
+    response: requests.Response, limit: int | None
 ) -> tuple[bytes, bool, str | None]:
-    """Read at most limit bytes from a streamed response, plus one truncation sentinel."""
+    """Read at most limit bytes from a streamed response, plus one truncation sentinel.
+
+    ``limit=None`` reads the whole body.
+    """
+    if limit is None:
+        return _read_unbounded_body(response)
     iterator = getattr(response, "iter_content", None)
     if callable(iterator):
         captured = bytearray()
@@ -301,7 +331,7 @@ class HttpExecutor:
         verify_tls: bool = True,
         session_manager: HttpSessionManager | None = None,
         proxy_url: str | None = None,
-        response_body_limit: int = RESPONSE_BODY_LIMIT,
+        response_body_limit: int | None = RESPONSE_BODY_LIMIT,
         response_diff_ignored_json_keys: tuple[str, ...] = (),
         request_budget: RequestBudget | None = None,
         retry_action_id_factory: Callable[[], str] | None = None,
@@ -312,12 +342,12 @@ class HttpExecutor:
         self.analysis_body_preview_limit = analysis_body_preview_limit
         self.verify_tls = verify_tls
         self.session_manager = session_manager or HttpSessionManager(proxy_url=proxy_url)
-        if (
+        if response_body_limit is not None and (
             isinstance(response_body_limit, bool)
             or not isinstance(response_body_limit, int)
             or response_body_limit <= 0
         ):
-            raise ValueError("response_body_limit must be a positive integer")
+            raise ValueError("response_body_limit must be a positive integer or None (unbounded)")
         if not all(isinstance(key, str) and key for key in response_diff_ignored_json_keys):
             raise ValueError("response diff ignored JSON keys must be non-empty strings")
         self.response_body_limit = response_body_limit
