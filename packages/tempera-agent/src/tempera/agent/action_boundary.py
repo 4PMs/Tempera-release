@@ -135,11 +135,18 @@ def _raw_headers(response) -> tuple[tuple[str, str], ...]:
     return tuple((str(name), str(value)) for name, value in items)
 
 
-def _body_state(method: str, raw_body: bytes, filtered: bytes) -> str:
-    """What the stored body means: a HEAD has none by design, an empty body is a real empty response, and a body the
-    filter reduced to nothing is not the same as one the target never sent."""
+def _body_state(method: str, raw_body: bytes, filtered: bytes, truncated: bool = False) -> str:
+    """What the stored body means: a HEAD has none by design, an empty body is a real empty response, a body the
+    filter reduced to nothing is not the same as one the target never sent, and a body the transport discarded for
+    exceeding its size limit (raw_body is empty only because of that, not because the target sent nothing) must
+    stay distinguishable from a real empty response -- RequestsHttpTransport returns an empty body with
+    truncated=True on overflow, so raw_body alone cannot tell the two apart. The governed RoE-RS filter already
+    fails this response closed (filter_failed) before body_state is computed; this only matters for the
+    operator-chosen metadata-only/passthrough filters, which accept a truncated input."""
     if method == 'HEAD':
         return 'not_requested'
+    if truncated:
+        return 'truncated_by_limit'
     if not raw_body:
         return 'empty'
     return 'present' if filtered else 'removed_by_filter'
@@ -392,7 +399,7 @@ class ActionBoundary:
             # response exactly like a body filter failure.
             response_meta = {
                 'method': action.method, 'status_code': raw.status_code,
-                'body_state': _body_state(action.method, response_body, filtered),
+                'body_state': _body_state(action.method, response_body, filtered, raw.truncated),
                 'body_bytes': len(filtered),
                 **filter_response_headers(raw.headers),
             }

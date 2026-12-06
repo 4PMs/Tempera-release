@@ -136,6 +136,17 @@ class BoundaryRelease(unittest.TestCase):
         empty, _ = self.execute("GET", self.raw(body=b""))
         self.assertEqual(empty.response_meta["body_state"], "empty")
 
+    def test_a_truncated_response_is_not_recorded_as_a_real_empty_response(self):
+        # RequestsHttpTransport discards the body and sets truncated=True when a response exceeds its size
+        # limit, so raw_body alone cannot tell a genuine empty response apart from a discarded oversized one.
+        # The governed RoE-RS filter already fails such a response closed; an operator-chosen metadata-only or
+        # passthrough filter (simulated here by the default body_filter, which lets the empty truncated body
+        # through unchanged) must still record it as truncated, not as the target having sent nothing.
+        from tempera.agent.action_boundary import RawResponse
+        outcome, _ = self.execute("GET", RawResponse(200, "text/plain", b"", truncated=True))
+        self.assertEqual(outcome.status, "filtered")
+        self.assertEqual(outcome.response_meta["body_state"], "truncated_by_limit")
+
     def test_a_transport_that_does_not_capture_headers_is_recorded_as_unknown(self):
         from tempera.agent.action_boundary import RawResponse
         outcome, _ = self.execute("GET", RawResponse(200, "text/html", b"x"))
