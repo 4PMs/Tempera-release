@@ -51,6 +51,8 @@ export const en: Record<string, string> = {
   "묶음 기준": "Group by",
   "Run, 시나리오, 모델 검색": "Search Runs, scenarios, models",
   "테스트 케이스": "Test case",
+  "* 필수": "* Required",
+  "선택 사항": "Optional",
   "검색에서 제외": "Excluded from search",
   "높음 이상": "High or above",
   "예: 심각도 중간 이상만": "Example: Medium severity or above",

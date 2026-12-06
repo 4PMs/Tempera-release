@@ -532,7 +532,7 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
     </div>}
     {tab === "settings" && editor === "form" && <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
       <div className="flex min-w-0 flex-col gap-4">
-        <Block id="document" title="원본 문서">
+        <Block id="document" title="원본 문서" aside={<span className="text-xs text-muted-foreground">{t("선택 사항")}</span>}>
           <input ref={fileInput} type="file" className="hidden" accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.json,.yaml,.yml" onChange={(event) => onFile(event.target.files?.[0])} />
           <button disabled={readonly} onClick={() => fileInput.current?.click()} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); onFile(event.dataTransfer.files[0]); }} className="flex w-full items-center gap-3 rounded-lg border border-dashed border-border bg-transparent px-3 py-2.5 text-left shadow-none hover:border-primary/50 disabled:opacity-60">
             <span className="grid size-8 place-items-center rounded-md bg-secondary text-muted-foreground">{file || selected?.original_filename ? <FileCheck2 className="size-4" /> : <Upload className="size-4" />}</span>
@@ -543,18 +543,24 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
         </Block>
 
         {editorReady && <>
-          <Block id="basic" title="기본 정보">
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              <Field label="회사 식별자 *" name="company_id" error={errorFor("company_id")} reveal={showErrors}><Input disabled={readonly} value={form.company_id} onChange={(e) => update("company_id", e.target.value)} placeholder="tempera-corp" /></Field>
-              <Field label="프로젝트 식별자 *" name="engagement_id" error={errorFor("engagement_id")} reveal={showErrors}><Input disabled={readonly} value={form.engagement_id} onChange={(e) => update("engagement_id", e.target.value)} placeholder="2026-commerce-redteam" /></Field>
-              <Field label="RoE 이름 *" name="label" error={errorFor("label")} reveal={showErrors}><Input disabled={readonly} value={form.label} onChange={(e) => update("label", e.target.value)} placeholder="상반기 커머스 교전 규칙" /></Field>
-              <Field label="적용 환경 *" name="environment_id" error={errorFor("environment_id")} reveal={showErrors}><Select disabled={readonly || Boolean(environmentId)} value={form.environment_id} onChange={(e) => update("environment_id", e.target.value)}><option value="">환경 선택</option>{environments.map((env) => <option key={env.name} value={env.name}>{env.name}</option>)}</Select></Field>
-              <Field label="테스트 유형"><Select disabled={readonly} value={form.test_type} onChange={(e) => update("test_type", e.target.value)}><option value="web">웹·API</option><option value="network">네트워크</option><option value="cloud">클라우드</option><option value="redteam">레드팀</option></Select></Field>
-              <Field label="담당자"><Input disabled={readonly} value={form.owner} onChange={(e) => update("owner", e.target.value)} /></Field>
-              <Field label="검토자"><Input disabled={readonly} value={form.reviewer} onChange={(e) => update("reviewer", e.target.value)} /></Field>
-              <Field label="테스트 목적"><Input disabled={readonly} value={form.purpose} onChange={(e) => update("purpose", e.target.value)} /></Field>
-              <Field label={`유효 시작 (${form.timezone})`} name="valid_from" error={errorFor("valid_from")} reveal={showErrors}><Input disabled={readonly} type="datetime-local" value={form.valid_from} onChange={(e) => update("valid_from", e.target.value)} /></Field>
-              <Field label={`유효 종료 (${form.timezone})`} name="valid_until" error={errorFor("valid_until")} reveal={showErrors}><Input disabled={readonly} type="datetime-local" value={form.valid_until} onChange={(e) => update("valid_until", e.target.value)} /></Field>
+          <Block id="basic" title="기본 정보" aside={<span className="text-xs text-muted-foreground">{t("* 필수")}</span>}>
+            <div className="flex flex-col gap-5">
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                <Field label="회사 식별자 *" name="company_id" error={errorFor("company_id")} reveal={showErrors}><Input disabled={readonly} value={form.company_id} onChange={(e) => update("company_id", e.target.value)} placeholder="예) tempera-corp" /></Field>
+                <Field label="프로젝트 식별자 *" name="engagement_id" error={errorFor("engagement_id")} reveal={showErrors}><Input disabled={readonly} value={form.engagement_id} onChange={(e) => update("engagement_id", e.target.value)} placeholder="예) 2026-commerce-redteam" /></Field>
+                <Field label="RoE 이름 *" name="label" error={errorFor("label")} reveal={showErrors}><Input disabled={readonly} value={form.label} onChange={(e) => update("label", e.target.value)} placeholder="예) 상반기 커머스 교전 규칙" /></Field>
+              </div>
+              <div className="grid gap-3 border-t border-border pt-4 sm:grid-cols-2 xl:grid-cols-3">
+                <Field label="적용 환경 *" name="environment_id" error={errorFor("environment_id")} reveal={showErrors}><Select disabled={readonly || Boolean(environmentId)} value={form.environment_id} onChange={(e) => update("environment_id", e.target.value)}><option value="">환경 선택</option>{environments.map((env) => <option key={env.name} value={env.name}>{env.name}</option>)}</Select></Field>
+                <Field label="테스트 유형"><Select disabled={readonly} value={form.test_type} onChange={(e) => update("test_type", e.target.value)}><option value="web">웹·API</option><option value="network">네트워크</option><option value="cloud">클라우드</option><option value="redteam">레드팀</option></Select></Field>
+                <Field label="테스트 목적"><Input disabled={readonly} value={form.purpose} onChange={(e) => update("purpose", e.target.value)} /></Field>
+              </div>
+              <div className="grid gap-3 border-t border-border pt-4 sm:grid-cols-2">
+                <Field label={`유효 시작 * (${form.timezone})`} name="valid_from" error={errorFor("valid_from")} reveal={showErrors}><Input disabled={readonly} type="datetime-local" value={form.valid_from} onChange={(e) => update("valid_from", e.target.value)} /></Field>
+                <Field label={`유효 종료 * (${form.timezone})`} name="valid_until" error={errorFor("valid_until")} reveal={showErrors}><Input disabled={readonly} type="datetime-local" value={form.valid_until} onChange={(e) => update("valid_until", e.target.value)} /></Field>
+                <Field label="담당자"><Input disabled={readonly} value={form.owner} onChange={(e) => update("owner", e.target.value)} /></Field>
+                <Field label="검토자"><Input disabled={readonly} value={form.reviewer} onChange={(e) => update("reviewer", e.target.value)} /></Field>
+              </div>
             </div>
           </Block>
 
@@ -571,10 +577,10 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
                     return (
                       <tr key={index} className="border-t border-border">
                         <td className="px-1 py-1"><Select className="h-8" disabled={readonly} value={rule.selector_type} onChange={(e) => set({ selector_type: e.target.value })}><option value="domain">도메인</option><option value="url">URL</option><option value="ip">IP</option><option value="cidr">CIDR</option><option value="api">API</option><option value="cloud">클라우드</option></Select></td>
-                        <td className="px-1 py-1"><Input className="h-8" disabled={readonly} value={rule.value} onChange={(e) => set({ value: e.target.value })} placeholder="shop.example.com, 10.0.0.0/24" spellCheck={false} /></td>
+                        <td className="px-1 py-1"><Input className="h-8" disabled={readonly} value={rule.value} onChange={(e) => set({ value: e.target.value })} placeholder="예) shop.example.com" spellCheck={false} /></td>
                         <td className="px-1 py-1"><span className="flex items-center gap-2"><LevelLadder level={rule.access_level} /><Select className="h-8" disabled={readonly} value={rule.access_level} onChange={(e) => set({ access_level: e.target.value })}>{ACCESS_LEVELS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}<option value="excluded">명시적 제외</option></Select></span></td>
                         <td className="px-1 py-1 text-center"><input type="checkbox" disabled={readonly || !subs} checked={subs && rule.include_subdomains} onChange={(e) => set({ include_subdomains: e.target.checked })} aria-label={`${rule.value} ${t("하위 도메인 포함")}`} /></td>
-                        <td className="px-1 py-1"><Input className="h-8" disabled={readonly} value={rule.source_reference} onChange={(e) => set({ source_reference: e.target.value })} placeholder="계약서 3.2절" /></td>
+                        <td className="px-1 py-1"><Input className="h-8" disabled={readonly} value={rule.source_reference} onChange={(e) => set({ source_reference: e.target.value })} placeholder="예) 계약서 3.2절" /></td>
                         <td className="px-1 py-1"><Button aria-label="범위 삭제" variant="ghost" size="icon" className="size-8" disabled={readonly || form.scope_rules.length === 1} onClick={() => update("scope_rules", form.scope_rules.filter((_, i) => i !== index))}><Trash2 /></Button></td>
                       </tr>
                     );
@@ -605,7 +611,7 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
             </div>
           </Block>
 
-          <Block title="자격증명 · 데이터">
+          <Block id="credentials" title="자격증명 · 데이터">
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <Field label="자격증명 사용"><Select disabled={readonly} value={form.credential_policy.use} onChange={(e) => update("credential_policy", { ...form.credential_policy, use: e.target.value })}><option value="provided_only">제공 계정만</option><option value="generated_test_only">시험 계정만</option><option value="discovery_allowed">발견 계정 사용 허용</option><option value="deny">사용 금지</option></Select></Field>
               <Field label="민감정보 열람"><Select disabled={readonly} value={form.data_policy.viewing} onChange={(e) => update("data_policy", { ...form.data_policy, viewing: e.target.value })}><option value="proof_only">존재 증명만</option><option value="masked_sample">마스킹 표본</option><option value="approved_sample">승인된 표본</option><option value="deny">열람 금지</option></Select></Field>
