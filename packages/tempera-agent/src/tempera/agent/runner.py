@@ -95,6 +95,16 @@ from tempera.verification import GatewayEvidenceReader, RuleBasedVerifier, TaskE
 from tempera.verification.semantic import HybridVerifier, SemanticUsage
 
 _DATABASE = "tasks.sqlite3"
+_DEFAULT_MAX_RUN_SECONDS = 900
+
+
+def _resolved_max_run_seconds(runtime: dict) -> int:
+    """TaskStore treats a task's stored timeout_seconds==0 as no deadline (see storage/task_store.py:649),
+    and the Console/scenario paths already pass an explicit 0 through unchanged. Only an absent or
+    explicitly-null runtime.max_run_seconds should fall back to the default; a configured 0 must stay 0,
+    not be silently coerced into the default by an `or` short-circuit."""
+    value = runtime.get("max_run_seconds", _DEFAULT_MAX_RUN_SECONDS)
+    return _DEFAULT_MAX_RUN_SECONDS if value is None else int(value)
 
 
 class _SemanticCache:
@@ -406,7 +416,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         task_id = store.create(
             summary.get("task_description") or f"HTTP assessment of {summary['target']}",
             summary["goal"],
-            timeout_seconds=int(runtime.get("max_run_seconds", 900) or 900),
+            timeout_seconds=_resolved_max_run_seconds(runtime),
         )
         store.admit(task_id, ready=True)
         store.bootstrap(task_id, goals=goals, constraints=constraints, objectives=objectives)
@@ -439,7 +449,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             task_id = store.create(
                 summary.get("task_description") or f"HTTP assessment of {summary['target']}",
                 summary["goal"],
-                timeout_seconds=int(runtime.get("max_run_seconds", 900) or 900),
+                timeout_seconds=_resolved_max_run_seconds(runtime),
             )
             store.admit(task_id, ready=True, limit_enabled=False)
             store.bootstrap(task_id, goals=goals, constraints=constraints, objectives=objectives)
