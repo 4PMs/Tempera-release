@@ -57,7 +57,7 @@ function ExecutionContract({ status, contract, usage }: { status?: import("../..
   const step = status?.step;
   const maxSteps = status?.max_steps ?? runtime.max_steps;
   const goal = status?.goal_status ?? (status?.goal_success === true ? "met" : status?.goal_success === false ? "unmet" : "in_progress");
-  const reason = status?.termination_reason ?? (status?.state && !["running", "queued", "paused"].includes(status.state) ? status.state : "—");
+  const reason = status?.termination_reason ?? (status?.state === "paused" ? "operator_paused" : status?.state && !["running", "queued"].includes(status.state) ? status.state : "—");
   return <section aria-label={t("Run execution contract")} className="mx-4 mb-3 rounded-lg border border-border bg-background px-3 py-2.5 text-xs">
     <div className="mb-2 flex items-center justify-between gap-2 font-medium"><span>{t("Run execution contract")}</span><span className="text-muted-foreground">{t("Effective values")}</span></div>
     <div className="grid grid-cols-2 gap-x-4 gap-y-2 md:grid-cols-4">
