@@ -24,6 +24,7 @@ import { RoeExceptions } from "./RoeExceptions";
 import { TemplateMap } from "./TemplateMap";
 import { ChipInput } from "./ChipInput";
 import { DecisionControl } from "./DecisionControl";
+import { RoeReview, type ReviewItem } from "./RoeReview";
 import { PolicySummary, type SummaryIssue, type SummarySection } from "./PolicySummary";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { countConfigured, notEnforced, stateOf, STATE_LABEL, type EnforcementReport } from "./enforcement";
@@ -418,11 +419,11 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
     const reader = new FileReader();
     reader.onload = async () => {
       const uploaded = { name: chosen.name, type: chosen.type || "application/octet-stream", content: String(reader.result).split(",")[1] || "" };
-      setFile(uploaded); setEditorReady(true); setAutoCreateEnabled(true); setAnalyzing(true); setExtraction(undefined); setMessage("문서를 읽고 교전 규칙을 구조화하고 있습니다.");
+      setFile(uploaded); setEditorReady(true); setAutoCreateEnabled(true); setAnalyzing(true); setExtraction(undefined); setMessage("");
       try {
         const result = await api.extractRoe({ filename: uploaded.name, mime_type: uploaded.type, content_base64: uploaded.content });
         applyExtractedForm(result.form || {}); setForm((current) => ({ ...current, source_evidence: result.evidence || [], extraction_warnings: result.warnings || [] })); setExtraction(result);
-        setMessage(`문서 분석을 완료했습니다. ${result.evidence?.length || 0}개의 원문 근거와 함께 자동 입력했습니다. 필수 정보가 채워지면 DB에 자동 저장됩니다.`);
+        setMessage("");
       } catch (error) {
         setMessage(error instanceof Error ? error.message : "문서를 분석하지 못했습니다. 직접 입력할 수 있습니다.");
       } finally { setAnalyzing(false); }
@@ -484,7 +485,7 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
           <TabBar.Tab tabId="templates" label={`${t("템플릿")} ${starts.length}`} />
         </TabBar>
         {listView === "roes"
-          ? <RoeList items={visibleItems} policyOf={policyOf} loadError={loadError} onOpen={choose} onDuplicate={duplicate} onRefresh={() => void load()} onBlank={blankRoe} onDocument={createNew} onTemplates={() => setListView("templates")} />
+          ? <RoeList items={visibleItems} policyOf={policyOf} loadError={loadError} onOpen={choose} onDuplicate={duplicate} onRefresh={() => void load()} onBlank={blankRoe} onUpload={(chosen) => { createNew(); onFile(chosen); }} onTemplates={() => setListView("templates")} />
           : <RoeTemplates starts={starts} onStart={fromTemplate} onRename={(id, name, industry) => void renameTemplate(id, name, industry)} onDelete={(id) => void deleteTemplate(id)} onDeleteMany={(ids) => void deleteTemplates(ids)} />}
       </>}
     </>);
@@ -552,6 +553,39 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
     { id: "credentials", label: "테스트 계정과 데이터", value: withDefault(t("보존 {n}일", { n: form.data_policy.retention_days }), same([form.credential_policy, form.data_policy], [fresh.credential_policy, fresh.data_policy])), state: same([form.credential_policy, form.data_policy], [fresh.credential_policy, fresh.data_policy]) ? "default" : "done", onGo: jump("credentials") },
   ];
   const summaryIssues: SummaryIssue[] = problems.filter((problem) => problem.level === "error").map((problem) => ({ id: problem.id, text: problem.text, quiet: !showErrors && !problem.id.startsWith("required-"), onGo: () => void goTo(problem.section, problem.fields?.[0]) }));
+  const FIELD_NAME: Record<string, string> = { company_id: "회사 식별자", engagement_id: "프로젝트 식별자", label: "RoE 이름", environment_id: "적용 환경", valid_from: "유효 시작", valid_until: "유효 종료" };
+  const dates = (f: Form) => (f.valid_from && f.valid_until ? `${f.valid_from.replace("T", " ")} ~ ${f.valid_until.replace("T", " ")}` : "");
+  const READ: Record<string, { id: string; label: string; value: (f: Form) => string; section: string; field?: string }> = {
+    label: { id: "label", label: "RoE 이름", value: (f) => f.label, section: "basic", field: "label" },
+    company_name: { id: "company", label: "회사", value: (f) => f.company_id, section: "basic", field: "company_id" },
+    company_id: { id: "company", label: "회사", value: (f) => f.company_id, section: "basic", field: "company_id" },
+    engagement_name: { id: "engagement", label: "프로젝트", value: (f) => f.engagement_id, section: "basic", field: "engagement_id" },
+    engagement_id: { id: "engagement", label: "프로젝트", value: (f) => f.engagement_id, section: "basic", field: "engagement_id" },
+    purpose: { id: "purpose", label: "테스트 목적", value: (f) => f.purpose, section: "basic" },
+    owner: { id: "owner", label: "담당자", value: (f) => f.owner, section: "basic" },
+    reviewer: { id: "reviewer", label: "검토자", value: (f) => f.reviewer, section: "basic" },
+    valid_from: { id: "valid", label: "유효 기간", value: dates, section: "validity", field: "valid_from" },
+    valid_until: { id: "valid", label: "유효 기간", value: dates, section: "validity", field: "valid_from" },
+    emergency_contact: { id: "contact", label: "비상 연락처", value: (f) => f.approval_policy.emergency_contact, section: "approval" },
+    stop_conditions: { id: "stops", label: "중단 조건", value: (f) => f.stop_conditions.filter((item) => item.trim()).join(" · "), section: "approval" },
+    scope_rules: { id: "scope", label: "점검 대상", value: (f) => f.scope_rules.filter((rule) => rule.value.trim() && rule.access_level !== "excluded").map((rule) => rule.value).join(", "), section: "targets" },
+  };
+  const readGroups = new Map<string, { info?: (typeof READ)[string]; quote: string; confidence: number }>();
+  for (const found of form.source_evidence) {
+    const info = READ[found.field]; const id = info?.id ?? found.field; const seen = readGroups.get(id);
+    if (seen) seen.confidence = Math.min(seen.confidence, found.confidence); else readGroups.set(id, { info, quote: found.source_excerpt, confidence: found.confidence });
+  }
+  const readItem = ([id, group]: [string, { info?: (typeof READ)[string]; quote: string; confidence: number }]): ReviewItem => ({ id, label: group.info?.label ?? id, value: group.info ? group.info.value(form) : "", quote: group.quote, go: () => void goTo((group.info?.section ?? "basic") as ProblemSection, group.info?.field) });
+  const documentLoaded = Boolean(file || selected?.original_filename || form.source_evidence.length > 0 || analyzing);
+  const reviewTaken = [...readGroups].filter(([, group]) => group.confidence >= 0.9).map(readItem);
+  const reviewOpen: ReviewItem[] = documentLoaded && !readonly ? [
+    ...errors.filter((problem) => problem.section !== "exceptions").map((problem): ReviewItem => {
+      const field = problem.fields?.[0];
+      const named = field && FIELD_NAME[field] ? FIELD_NAME[field] : problem.section === "targets" ? "점검 대상" : undefined;
+      return { id: problem.id, label: named ?? "영향 제한", value: named ? "" : problem.text, go: () => void goTo(problem.section, field) };
+    }),
+    ...[...readGroups].filter(([, group]) => group.confidence < 0.9).map(readItem),
+  ] : [];
   const missingFieldsMessage = saveState === "error" && message.startsWith("저장하지 못했습니다. 다음 항목");
   const editorBody = (
     <>
@@ -576,15 +610,8 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
     </div>}
     {tab === "settings" && editor === "form" && <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
       <div className="flex min-w-0 flex-col gap-4">
-        <Block id="document" title="원본 문서" aside={<span className="text-xs text-muted-foreground">{t("선택 사항")}</span>}>
-          <input ref={fileInput} type="file" className="hidden" accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.json,.yaml,.yml" onChange={(event) => onFile(event.target.files?.[0])} />
-          <button disabled={readonly} onClick={() => fileInput.current?.click()} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); onFile(event.dataTransfer.files[0]); }} className="flex w-full items-center gap-3 rounded-lg border border-dashed border-border bg-transparent px-3 py-2.5 text-left shadow-none hover:border-primary/50 disabled:opacity-60">
-            <span className="grid size-8 place-items-center rounded-md bg-secondary text-muted-foreground">{file || selected?.original_filename ? <FileCheck2 className="size-4" /> : <Upload className="size-4" />}</span>
-            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{analyzing ? "문서 분석 중…" : file?.name || selected?.original_filename || "정책 문서 올리기"}</span><span className="block text-xs text-muted-foreground">PDF, DOCX, XLSX, CSV, TXT, MD, JSON, YAML · 20MB</span></span>
-          </button>
+        <RoeReview key={`${selected?.id ?? "new"}|${file?.name ?? ""}`} fileName={file?.name || selected?.original_filename} analyzing={analyzing} readonly={readonly} open={reviewOpen} taken={reviewTaken} onFile={onFile} />
           {!readonly && !file && !selected?.original_filename && !editorReady && <div className="mt-3 flex flex-wrap items-center gap-2"><span className="text-xs text-muted-foreground">{t("문서가 없다면")}</span><Button variant="outline" size="sm" onClick={() => { setEditorReady(true); setMessage("문서 없이 수동 입력을 시작했습니다."); }}>문서 없이 직접 입력</Button></div>}
-          {(extraction || form.source_evidence.length > 0 || form.extraction_warnings.length > 0) && <div className="mt-3 space-y-3 rounded-lg border bg-muted/15 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">자동 분석 결과</strong><span className="text-xs text-muted-foreground">{extraction?.method} · {extraction?.text_length.toLocaleString()}자</span></div>{form.source_evidence.length > 0 && <div className="grid gap-2 md:grid-cols-2">{form.source_evidence.slice(0, 6).map((item, index) => <div key={`${item.field}-${index}`} className="rounded-md bg-card p-3 text-xs"><div className="mb-1 font-medium">{item.field} · {Math.round(item.confidence * 100)}%</div><div className="line-clamp-2 text-muted-foreground">“{item.source_excerpt}”</div></div>)}</div>}{form.extraction_warnings.length > 0 && <ul className="space-y-1 text-xs text-warning">{form.extraction_warnings.map((warning, index) => <li key={index}>• {warning}</li>)}</ul>}</div>}
-        </Block>
 
         {editorReady && <>
           <Block id="basic" title="점검 정보" aside={<span className="text-xs text-muted-foreground">{t("* 필수")}</span>}>

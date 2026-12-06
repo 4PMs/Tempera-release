@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Button, Search, Table } from "@/components/ui/kit";
 import { FacetSelect } from "@/components/ui/facet-select";
 import { RefreshCw } from "@/components/ui/icons";
+import { Upload } from "lucide-react";
 import { periodText, shortTime } from "./format";
 import { groupKeyOf, statusWord, type Policy, type RoeRecord } from "./model";
 
@@ -24,21 +25,18 @@ function StateMark({ item }: { item: RoeRecord }) {
 }
 
 /** What a RoE goes through before it is enforced, as the editor has it: written, tried against requests, then reviewed and approved. */
-const FLOW: string[][] = [
-  ["작성", "대상 · 행위 권한", "운영 제한 · 예외"],
-  ["검증", "시뮬레이터", "테스트 케이스"],
-  ["승인 · 게시", "검토 요청 뒤 승인", "승인된 버전은 읽기 전용"],
-];
 
 /**
  * The RoEs, one row each (its newest version), laid out as the other analysis lists are: search and filter on the left, the one action on
  * the right, a table with sortable headers whose row opens the RoE. With none, the page is what a RoE goes through and the ways to begin.
  */
-export function RoeList({ items, policyOf, loadError, onOpen, onDuplicate, onRefresh, onBlank, onDocument, onTemplates }: {
+export function RoeList({ items, policyOf, loadError, onOpen, onDuplicate, onRefresh, onBlank, onUpload, onTemplates }: {
   items: RoeRecord[]; policyOf: (item: RoeRecord) => Policy; loadError: boolean;
   onOpen: (item: RoeRecord) => void; onDuplicate: (item: RoeRecord) => void; onRefresh: () => void;
-  /** An empty RoE to fill in. */ onBlank: () => void; /** An editor that opens on the document to read. */ onDocument: () => void; /** Opens the templates page. */ onTemplates: () => void;
+  /** An empty RoE to fill in. */ onBlank: () => void; /** A RoE that starts from a policy document, read at once. */ onUpload: (file?: File) => void; /** Opens the templates page. */ onTemplates: () => void;
 }) {
+  const pick = useRef<HTMLInputElement>(null);
+  const picker = <input ref={pick} type="file" className="hidden" accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.json,.yaml,.yml" onChange={(event) => { onUpload(event.target.files?.[0]); event.target.value = ""; }} />;
   const [query, setQuery] = useState("");
   const [states, setStates] = useState<Set<string>>(new Set());
   const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" } | null>(null);
@@ -85,21 +83,16 @@ export function RoeList({ items, policyOf, loadError, onOpen, onDuplicate, onRef
       );
     }
     return (
-      <div className="flex min-h-[58vh] flex-col items-center justify-center gap-10 px-4 py-10 text-center">
-        <span className="text-base font-medium">{t("아직 RoE가 없습니다")}</span>
-        <ol className="m-0 grid w-full max-w-3xl list-none grid-cols-1 gap-6 p-0 text-left sm:grid-cols-3">
-          {FLOW.map(([title, ...lines], index) => (
-            <li key={title} className="flex flex-col gap-1.5 border-t border-foreground/30 pt-3">
-              <span className="text-xs tabular-nums text-muted-foreground">{index + 1}</span>
-              <span className="text-sm font-medium">{t(title)}</span>
-              {lines.map((line) => <span key={line} className="text-xs text-muted-foreground">{t(line)}</span>)}
-            </li>
-          ))}
-        </ol>
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          <Button appearance="primary" label={t("새 RoE")} onClick={onBlank} />
-          <Button appearance="secondary" label={t("템플릿에서 시작")} onClick={onTemplates} />
-          <Button appearance="subtle" label={t("문서에서 시작")} onClick={onDocument} />
+      <div className="flex min-h-[58vh] flex-col items-center justify-center gap-5 px-4 py-10">
+        {picker}
+        <button type="button" onClick={() => pick.current?.click()} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); onUpload(event.dataTransfer.files[0]); }} className="flex w-full max-w-xl flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-transparent px-6 py-12 shadow-none hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          <Upload className="size-6 text-muted-foreground" aria-hidden />
+          <span className="text-base font-medium">{t("정책 문서 올리기")}</span>
+          <span className="text-xs text-muted-foreground">PDF, DOCX, XLSX, CSV, TXT, MD, JSON, YAML · 20MB</span>
+        </button>
+        <div className="flex items-center gap-5 text-sm">
+          <button type="button" onClick={onTemplates} className="border-0 bg-transparent p-0 text-muted-foreground shadow-none underline-offset-2 hover:text-foreground hover:underline">{t("템플릿에서 시작")}</button>
+          <button type="button" onClick={onBlank} className="border-0 bg-transparent p-0 text-muted-foreground shadow-none underline-offset-2 hover:text-foreground hover:underline">{t("새 RoE")}</button>
         </div>
       </div>
     );
@@ -108,6 +101,7 @@ export function RoeList({ items, policyOf, loadError, onOpen, onDuplicate, onRef
   const count = (state: State) => rows.filter((row) => STATE_OF(row.latest) === state).length;
   return (
     <>
+      {picker}
       <div className="flex flex-wrap items-center gap-2">
         <Search inline value={query} onChange={(_event: unknown, change: { value: string }) => setQuery(change.value)} placeholder={t("RoE, 환경, 회사 검색")} style={{ width: 260, flex: "none" }} />
         <FacetSelect label={t("상태")} options={(["approved", "open", "retired"] as State[]).map((state) => ({ value: state, label: t(STATE_WORD[state]), count: count(state) }))} selected={states} onChange={setStates} />
@@ -115,7 +109,8 @@ export function RoeList({ items, policyOf, loadError, onOpen, onDuplicate, onRef
         <div className="ml-auto flex items-center gap-2">
           <Button appearance="subtle" icon={<RefreshCw />} label={t("새로 고침")} onClick={onRefresh} />
           <Button appearance="secondary" label={t("템플릿")} onClick={onTemplates} />
-          <Button appearance="primary" label={t("새 RoE")} onClick={onBlank} />
+          <Button appearance="secondary" label={t("새 RoE")} onClick={onBlank} />
+          <Button appearance="primary" label={t("문서 올리기")} onClick={() => pick.current?.click()} />
         </div>
       </div>
       {shown.length === 0 ? (
