@@ -86,10 +86,37 @@ def test_pentest_agent_selects_general_http_request_for_all_methods():
         result = agent.execute({"task_id": 1}, {"id": len(selected) + 1, "text": text})
         assert result.facts == ("fact",)
     assert selected == [
-        ("scoped_http_get", "GET", "none"), ("http_request", "HEAD", "none"),
+        ("scoped_http_get", "GET", "none"), ("scoped_http_get", "HEAD", "none"),
         ("http_request", "OPTIONS", "none"), ("http_request", "POST", "json"),
         ("http_request", "PUT", "json"), ("http_request", "PATCH", "json"),
         ("http_request", "DELETE", "none"),
+    ]
+
+
+def test_generic_read_only_http_intents_use_the_legacy_read_path():
+    selected = []
+
+    class Dispatcher:
+        def dispatch(self, tool, intent, **kwargs):
+            selected.append((tool, kwargs["method"], kwargs["query"], kwargs["headers"]))
+            return SimpleNamespace(tool=tool, status="filtered", outcome="success")
+
+    agent = PentestAgent(
+        task_id=1, dispatcher=Dispatcher(), constraint_reviewer=SimpleNamespace(allows=lambda *a, **k: True),
+        scope=SimpleNamespace(), task_assets=[], record_observation=lambda *a, **k: SimpleNamespace(
+            fact_text=lambda **fields: "fact"), prior_observations=lambda: [], capability_only=False,
+    )
+    for method in ("GET", "HEAD"):
+        text = http_request_intent(
+            "http://127.0.0.1:18080/fixture", "legacy read compatibility", method,
+            query={"probe": "1"}, headers={"Accept": "text/plain"},
+        )
+        assert json.loads(text)["kind"] == "http_request"
+        result = agent.execute({"task_id": 1}, {"id": len(selected) + 1, "text": text})
+        assert result.facts == ("fact",)
+    assert selected == [
+        ("scoped_http_get", "GET", {"probe": "1"}, {"Accept": "text/plain"}),
+        ("scoped_http_get", "HEAD", {"probe": "1"}, {"Accept": "text/plain"}),
     ]
 
 
