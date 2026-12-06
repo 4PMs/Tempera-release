@@ -38,6 +38,7 @@ _STRUCTURAL_PAIR = re.compile(
     r"(?:[\"'](?P<quoted_key>[A-Za-z_][\w-]*)[\"']|(?P<bare_key>[A-Za-z_][\w-]*))\s*"
     r"(?:[:=])\s*[\"'](?P<value>[^\"']+)[\"']",
 )
+_FORM_START_TAG = re.compile(r"<form\b[^>]*>", re.IGNORECASE)
 _OBSERVED_TEXT_KEY = re.compile(
     r"(?:[\"'](?P<quoted_key>[A-Za-z_][\w-]*)[\"']|(?P<bare_key>[A-Za-z_][\w-]*))\s*"
     r"(?:[:=]|,)"
@@ -133,7 +134,8 @@ def _observed_structural_values(body: bytes) -> dict[str, str]:
         for name, (field_type, value) in parser.values.items():
             if value and (field_type == "hidden" or _STRUCTURAL_FIELD_HINTS.search(name)):
                 values[name] = value
-    for match in _STRUCTURAL_PAIR.finditer(text):
+    # A form's action is its submit URL, not a body field value.
+    for match in _STRUCTURAL_PAIR.finditer(_FORM_START_TAG.sub("", text)):
         name = match.group("quoted_key") or match.group("bare_key")
         value = match.group("value")
         if name and value and _STRUCTURAL_FIELD_HINTS.search(name):

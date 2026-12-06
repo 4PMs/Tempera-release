@@ -97,12 +97,12 @@ export function AssetRelationsPage({ onOpenEnv, environmentId }: { onOpenEnv?: (
 
   if (failed) return <div className="p-6"><Message type="error">{t("자산 그래프를 불러오지 못했습니다.")}</Message></div>;
   if (!data) return <div className="grid h-full place-items-center"><WaitSpinner size="large" /></div>;
-  if (data.length === 0) return <div className="p-6"><Message type="info">{t("등록된 환경이 없습니다. 환경을 등록하면 그래프가 나타납니다.")}</Message></div>;
 
   return (
     <div className="relative flex h-full min-h-[32rem] w-full flex-col overflow-hidden bg-background" role="region" aria-label={t("자산 그래프")}>
       <div className="relative min-h-0 flex-1 w-full">
         <GraphCanvas ref={canvas} model={model} positions={positions} selected={selected} pathNodes={pathNodes} pathEdges={pathEdges} hiddenKinds={hidden} showLabels={labels} onSelect={setSelected} />
+        {data.length === 0 && <p className="pointer-events-none absolute inset-x-0 bottom-6 m-0 text-center text-sm text-muted-foreground">{t("등록된 환경이 없습니다. 환경을 등록하면 그래프가 나타납니다.")}</p>}
         <div className="pointer-events-none absolute inset-0 flex items-start justify-between gap-3 p-4">
           <SearchPanel model={model} onPick={pick} path={path} onFindPath={findPath} onClearPath={clearPath} from={from} to={to} onFrom={setFrom} onTo={setTo} />
           {node && <InfoPanel model={model} adjacency={adjacency} node={node} onPick={pick} onClose={() => setSelected(null)} onFrom={(id) => { setFrom(id); }} onTo={(id) => { setTo(id); }} onOpenEnv={onOpenEnv} />}

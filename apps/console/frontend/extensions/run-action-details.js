@@ -23,7 +23,6 @@
       action.reason ? ["판정 근거", action.reason] : null,
       action.technique ? ["ATT&CK", `${action.technique.id || ""}${action.technique.name ? ` · ${action.technique.name}` : ""}`] : null,
       action.categories?.length ? ["교전 규칙", action.categories.join(", ")] : null,
-      action.response_meta ? ["HTTP 메타데이터", JSON.stringify(action.response_meta, null, 2)] : null,
       linked ? ["연결된 취약점", `${linked.id || ""}${linked.name ? ` · ${linked.name}` : ""}`] : null,
       linked?.description ? ["취약점 설명", linked.description] : null,
       linked?.recommendation ? ["권고", linked.recommendation] : null,

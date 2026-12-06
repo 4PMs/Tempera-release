@@ -19,6 +19,19 @@ class ScopedHttpWriteCapability(unittest.TestCase):
             ),
         )
 
+    def test_structural_action_uses_hidden_input_value_not_form_submit_url(self):
+        from tempera.tools.worker_dispatch import _observed_structural_values
+
+        body = (
+            b'<form action="http://target.test/register/" method="post">'
+            b'<input type="hidden" name="action" value="registration">'
+            b'</form>'
+        )
+        self.assertEqual(
+            _observed_structural_values(body)["action"],
+            "registration",
+        )
+
     @staticmethod
     def _dispatcher(*, evidence_body=b"", prior=()):
         from tempera.agent.action_boundary import ActionOutcome

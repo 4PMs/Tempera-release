@@ -147,7 +147,20 @@ export function EnvironmentsPage({ onOpen, onOpenDetail, onRegisterOpenChange }:
             ))}
           </div>
         ) : shown.length === 0 ? (
-          <Message type="info">{(environments ?? []).length === 0 ? t("등록된 환경이 없습니다. 환경 등록으로 대상 주소를 추가하세요.") : statusFilter !== "all" ? t("이 상태의 환경이 없습니다.") : t("검색 결과가 없습니다.")}</Message>
+          <div className="overflow-hidden rounded-lg border border-border">
+            <Table headType="inline">
+              <Table.Head>
+                <Table.HeadCell>{t("환경")}</Table.HeadCell>
+                <Table.HeadCell>{t("단계")}</Table.HeadCell>
+                <Table.HeadCell>{t("연결")}</Table.HeadCell>
+                <Table.HeadCell align="right">{t("확인된 취약점")}</Table.HeadCell>
+                <Table.HeadCell align="right">{t("RoE 위반")}</Table.HeadCell>
+                <Table.HeadCell align="right">{t("마지막 Run")}</Table.HeadCell>
+              </Table.Head>
+              <Table.Body>{null}</Table.Body>
+            </Table>
+            <p className="m-0 border-t border-border px-4 py-10 text-center text-sm text-muted-foreground">{(environments ?? []).length === 0 ? t("등록된 환경이 없습니다. 환경 등록으로 대상 주소를 추가하세요.") : statusFilter !== "all" ? t("이 상태의 환경이 없습니다.") : t("검색 결과가 없습니다.")}</p>
+          </div>
         ) : (
           <Table stripeRows headType="inline">
             <Table.Head>

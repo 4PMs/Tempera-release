@@ -1,1 +1,0 @@
-import{Vo as e}from"./index-DJM0tt2v.js";var t={critical:e(`치명적`),high:e(`높음`),medium:e(`중간`),low:e(`낮음`)},n=e=>e&&e.evaluated>0?`${e.reached}/${e.evaluated}`:`—`,r=e=>e&&e.evaluated>0?e.reached/e.evaluated:null;export{n,r,t};

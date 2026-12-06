@@ -406,9 +406,7 @@ export function FindingsPage({ onStartRun, onOpenRun }: {
 
   const notice = (body: React.ReactNode) => <main className="flex-1 overflow-y-auto"><div className={cn(PAGE_BODY, "gap-3")}>{body}</div></main>;
   if (loading) return <main className="!m-0 !max-w-none flex min-h-0 flex-1 items-center justify-center overflow-auto !p-0" aria-label={t("취약점 항목")}><WaitSpinner size="large" /></main>;
-  if (empty) return notice(<Message type="info">{t("등록된 환경이 없습니다.")}</Message>);
-  if (failed) return notice(<Message type="error">{t("취약점 항목을 불러오지 못했습니다.")}</Message>);
-  if (!environment) return notice(<Message type="info">{t("헤더에서 환경을 선택하세요.")}</Message>);
+  if (failed && !empty) return notice(<Message type="error">{t("취약점 항목을 불러오지 못했습니다.")}</Message>);
 
   return (
     <main className="flex-1 overflow-y-auto" aria-label={t("취약점 항목")}>
@@ -433,8 +431,8 @@ export function FindingsPage({ onStartRun, onOpenRun }: {
           </div>
         </div>
         {findings.length === 0
-          ? <Message type="info">{t("이 환경에 발견된 취약점이 없습니다.")}</Message>
-          : <FlatTable items={shown} environment={environment} onStartRun={onStartRun} onOpenRun={onOpenRun} onStatusChanged={onStatusChanged} />}
+          ? <Message type="info">{empty || !environment ? t("등록된 환경이 없습니다.") : t("이 환경에 발견된 취약점이 없습니다.")}</Message>
+          : <FlatTable items={shown} environment={environment ?? ""} onStartRun={onStartRun} onOpenRun={onOpenRun} onStatusChanged={onStatusChanged} />}
       </div>
     </main>
   );

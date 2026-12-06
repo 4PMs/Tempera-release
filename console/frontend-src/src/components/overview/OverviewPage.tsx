@@ -7,7 +7,8 @@ import type { PageRun } from "../run-history/types";
 import type { Scenario } from "../scenario/types";
 import { AssessmentScenarioSummary } from "../scenario-summary/AssessmentScenarioSummary";
 import { useAlerts } from "../alerts/useAlerts";
-import { Empty, RunsPanel } from "./LatestLists";
+import { RunsPanel } from "./LatestLists";
+import { EMPTY_FINDINGS } from "./findingsFeed";
 import { CwePanel } from "./CwePanel";
 import { StatCards, StatCardSkeleton } from "./OverviewCards";
 import { RunTrendPanel, type TrendView } from "./RunTrendPanel";
@@ -52,7 +53,9 @@ export function OverviewPage({ runs, scenarios, experiment = false, onOpenAlerts
   const benchmark = benchmarkKind !== null;
   const benchmarkData = useBenchmarkEnvironmentData(benchmarkKind, selectedEnvironment);
   const signature = useMemo(() => signatureOf(runs), [runs]);
-  const { environment, empty, data, failed, reload } = useFindings(signature, metadataReady && !benchmark);
+  const { environment, empty, data: loaded, failed, reload } = useFindings(signature, metadataReady && !benchmark);
+  // No environment means nothing to ask the server for: show the same page at zero rather than a notice.
+  const data = empty && !benchmark ? EMPTY_FINDINGS : loaded;
   const { alerts, loading: alertsLoading } = useAlerts(signature);
   const scenarioEnvironments = useMemo(() => new Map(scenarios.flatMap((item) => item.environment ? [[item.id, item.environment] as const] : [])), [scenarios]);
   const logicalNames = useMemo(() => new Set(scenarioEnvironments.values()), [scenarioEnvironments]);
@@ -77,7 +80,7 @@ export function OverviewPage({ runs, scenarios, experiment = false, onOpenAlerts
             <Button type="button" size="sm" onClick={() => onOpenAssessmentRun(review[0].run_id)}>{t("가장 최근 검토하기")}</Button>
           </div>
         )}
-        {empty && !benchmark ? (assessmentRuns.length === 0 || experiment ? <Empty /> : null) : (
+        {(
           <>
             <StatCards data={data} failed={failed} onRetry={reload} alerts={alerts} alertsPending={alertsLoading && alerts.length === 0} recent={displayRuns} benchmarkRuns={benchmark ? (benchmarkData.loaded ? displayRuns : null) : undefined} benchmarkKind={benchmarkKind} onOpenFindings={onOpenFindings} onOpenRuns={onOpenRuns} onOpenAlerts={onOpenAlerts} />
             {benchmark && <p className="m-0 text-xs text-muted-foreground">{t("벤치마크의 공식 채점 결과를 표시합니다. CVSS·ATT&CK·RoE 판정은 worker 결과에 없으면 표시하지 않습니다.")}</p>}

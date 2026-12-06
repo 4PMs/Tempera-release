@@ -24,7 +24,6 @@ import { COMMON_INDUSTRIES } from "./industry";
 import { RoeHistory } from "./RoeHistory";
 import { RoeExceptions } from "./RoeExceptions";
 import { TemplateMap } from "./TemplateMap";
-import { ActionMatrix } from "./ActionMatrix";
 import { ExposureChart } from "./ExposureChart";
 import { ValidityTimeline } from "./ValidityTimeline";
 import { PolicyChecks } from "./PolicyChecks";
@@ -174,7 +173,6 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
   const [message, setMessage] = useState("");
   const [autosave, setAutosave] = useState<"idle" | "pending" | "saving" | "saved" | "failed">("idle");
   const [impactPreview, setImpactPreview] = useState<ImpactPreview>();
-  const [advancedActionsOpen, setAdvancedActionsOpen] = useState(false);
   const lastSavedForm = useRef("");
   const activeId = useRef<number | undefined>(selected?.id);
   activeId.current = selected?.id;
@@ -597,11 +595,6 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
               <div><div className="text-xs text-muted-foreground">고객 설정</div><div>{form.impact_policy ? "Impact Policy 설정됨" : "Impact Policy 미설정"}</div></div>
               <div><div className="text-xs text-muted-foreground">Runtime 적용</div><div>{selected?.status === "approved" ? "승인된 Snapshot에 반영" : "승인 전 · 아직 Run에 적용되지 않음"}</div></div>
             </div>
-            <p className="mt-3 mb-0 text-xs text-muted-foreground">미지원 범주는 저장될 수 있지만 Runtime 집행을 의미하지 않습니다. Action Matrix는 아래 고급 설정에서 호환성 데이터로 유지됩니다.</p>
-          </Block>
-
-          <Block id="actions" title="고급 행위 제한" aside={<div className="flex items-center gap-3 text-xs text-muted-foreground"><span title={t("규칙 칸은 누를 때마다 허용 → 사전 승인 → 금지")}>catalog_only · Runtime 직접 집행 아님</span><Button variant="outline" size="sm" aria-expanded={advancedActionsOpen} onClick={() => setAdvancedActionsOpen((open) => !open)}>{advancedActionsOpen ? "접기" : "펼치기"}</Button></div>}>
-            {advancedActionsOpen ? <ActionMatrix actionRules={form.action_rules} scopeRules={form.scope_rules} readonly={readonly} onChange={(patch) => setForm((current) => ({ ...current, ...(patch.action_rules ? { action_rules: patch.action_rules } : {}), ...(patch.scope_rules ? { scope_rules: patch.scope_rules } : {}) }))} /> : <p className="m-0 text-sm text-muted-foreground">15개 행위 규칙은 저장되어 있으며 기본 화면에서는 접혀 있습니다. 펼치면 기존 설정을 확인하거나 수정할 수 있습니다.</p>}
           </Block>
 
           <Block id="limits" title="운영 제한">

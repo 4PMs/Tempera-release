@@ -1,7 +1,7 @@
 import { matches, parseTarget, runTests } from "./evaluate.ts";
 import { actionName, POLICY_VERDICT_LABEL, type Policy, type ScopeRule } from "./model.ts";
 
-export type Section = "basic" | "targets" | "actions" | "limits" | "exceptions" | "tests";
+export type Section = "basic" | "targets" | "limits" | "exceptions" | "tests";
 /** What is wrong with a RoE before it is saved: an error stops an approval, a warning is something that will not do what it looks like. */
 export type Problem = { id: string; section: Section; level: "error" | "warning"; text: string; fields?: string[] };
 
@@ -35,17 +35,9 @@ export function findProblems(policy: Policy, now: Date = new Date()): Problem[] 
     seen.add(key(rule));
   }
   for (const rule of named) {
-    for (const [action, decision] of Object.entries(rule.actions ?? {})) {
-      const given = policy.action_rules.find((item) => item.action === action)?.decision;
-      if (rule.access_level === "excluded") add("targets", "warning", `제외 대상 ${rule.value.trim()}의 행위별 규칙은 쓰이지 않습니다`);
-      else if (given === "deny" && decision !== "deny") add("actions", "warning", `${rule.value.trim()} · ${actionName(action)}: 전체 규칙이 금지라 대상별 규칙으로 풀 수 없습니다`);
-    }
+    if (rule.access_level === "excluded" && Object.keys(rule.actions ?? {}).length > 0) add("targets", "warning", `제외 대상 ${rule.value.trim()}의 행위별 규칙은 쓰이지 않습니다`);
   }
 
-  const known = new Set(policy.action_rules.map((rule) => rule.action));
-  if (policy.action_rules.length === 0) add("actions", "error", "행위 규칙이 하나도 없습니다");
-  const missing = ["passive_recon", "port_scan", "vulnerability_scan", "web_api_test", "credential_testing", "credential_spraying", "exploit_execution", "code_execution", "privilege_escalation", "lateral_movement", "persistence", "configuration_change", "sensitive_data_read", "data_exfiltration", "service_disruption"].filter((id) => !known.has(id));
-  if (policy.action_rules.length > 0 && missing.length > 0) add("actions", "warning", `규칙이 없는 행위 ${missing.length}개는 차단됩니다`);
   if (policy.operational_limits.requests_per_second < 1 || policy.operational_limits.concurrency < 1) add("limits", "warning", "초당 요청과 동시 실행은 1 이상이어야 합니다");
 
   const targets = named.filter((rule) => rule.access_level !== "excluded");

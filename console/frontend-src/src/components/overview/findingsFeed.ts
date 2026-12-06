@@ -35,6 +35,22 @@ export type EnvironmentFindings = {
   roe: { violations: number; evaluated: number };
 };
 
+/** What the home shows when there is no environment yet: every figure at zero, so the page keeps its shape instead of being replaced by a notice. */
+export const EMPTY_FINDINGS: EnvironmentFindings = {
+  environment: "",
+  patches: [],
+  patch_id: null,
+  patched_at: null,
+  counts: { open: 0, fixed: 0, awaiting_retest: 0 },
+  risk: { score: null, band: null, scored: 0, by_band: { critical: 0, high: 0, medium: 0, low: 0 } },
+  findings: [],
+  overall: { before: { reached: 0, evaluated: 0 }, after: null },
+  techniques: [],
+  daily: [],
+  objective: { reached: 0, steps_median: null, steps_recorded: 0, duration_median_sec: null, duration_recorded: 0 },
+  roe: { violations: 0, evaluated: 0 },
+};
+
 export const BAND_LABEL: Record<ScoreBand, string> = { critical: msg("치명적"), high: msg("높음"), medium: msg("중간"), low: msg("낮음") };
 
 /** "5/6", or a dash when nothing was evaluated: no evidence is not a zero. */

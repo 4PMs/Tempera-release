@@ -164,7 +164,7 @@ export function RunListPage({ runs, historyLoaded, titleOf, onOpen }: Props) {
     className: sort.key === key ? undefined : "[&_svg]:opacity-0 hover:[&_svg]:opacity-60 focus-within:[&_svg]:opacity-60",
   });
 
-  if (sorted.length === 0) return <main className="flex-1 overflow-y-auto" aria-label={t("Run 분석")}><div className={PAGE_BODY}>{benchmarkError && <Message type="error">{benchmarkError}</Message>}{historyLoaded && benchmarkLoaded ? <Message type="info">{t("끝난 Run이 없습니다.")}</Message> : <WaitSpinner size="large" />}</div></main>;
+  if (sorted.length === 0 && !(historyLoaded && benchmarkLoaded)) return <main className="flex-1 overflow-y-auto" aria-label={t("Run 분석")}><div className={PAGE_BODY}>{benchmarkError && <Message type="error">{benchmarkError}</Message>}<WaitSpinner size="large" /></div></main>;
   return (
     <main className="flex-1 overflow-y-auto" aria-label={t("Run 분석")}>
       <div className={`${PAGE_BODY} gap-3`}>
@@ -184,7 +184,7 @@ export function RunListPage({ runs, historyLoaded, titleOf, onOpen }: Props) {
           <span className="text-muted-foreground">{t("{n}개 중 {m}개 Run", { n: scoped.length, m: rows.length })}{rows.length > PAGE_SIZE ? ` · ${at * PAGE_SIZE + 1}–${at * PAGE_SIZE + shown.length}` : ""}</span>
           {QUEUES.reduce((sum, id) => sum + counts[id], 0) > scoped.length && <span className="text-xs text-muted-foreground/80">{t("한 Run은 여러 큐에 속할 수 있습니다")}</span>}
         </div>
-        {rows.length === 0 ? <Message type="info">{t("조건에 맞는 Run이 없습니다.")}</Message> : (
+        {(
           <Table stripeRows headType="inline" className="[&_td]:px-2 [&_th]:px-2">
             <Table.Head>
               <Table.HeadCell>{t("환경")}</Table.HeadCell>
@@ -226,6 +226,7 @@ export function RunListPage({ runs, historyLoaded, titleOf, onOpen }: Props) {
             </Table.Body>
           </Table>
         )}
+        {rows.length === 0 && <p className="m-0 rounded-lg border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">{sorted.length === 0 ? t("끝난 Run이 없습니다.") : t("조건에 맞는 Run이 없습니다.")}</p>}
         {pages > 1 && <Paginator current={at + 1} totalPages={pages} onChange={(_event: unknown, data: { page: number }) => setPage(data.page - 1)} />}
       </div>
     </main>
