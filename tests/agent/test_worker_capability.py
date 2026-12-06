@@ -66,6 +66,39 @@ class WorkerCapabilityTests(unittest.TestCase):
             ["/assets/app.js?ver=1"],
         )
 
+    def test_context_exposes_structured_write_observations_and_attempt_history(self):
+        context = build_worker_context(
+            {"task_id": 7, "goal": "observe"},
+            {"id": 11, "text": "POST http://example.test/register/"},
+            [],
+            type("Scope", (), {"allowed_hosts": ("example.test",),
+                                "allowed_protocols": ("http",),
+                                "allowed_ports": (80,)})(),
+            methodology=methodology_for_tool("scoped_http_get"),
+            worker_observations=[{
+                "observation_id": "obs-1",
+                "tool": "scoped_http_write",
+                "methodology_id": "http_surface_observation",
+                "target": "http://example.test/register/",
+                "outcome": "success",
+                "observation_status": "observed",
+                "observed_action": {"value": "registration", "source": "html_hidden_input"},
+                "observed_fields": [{"name": "role", "source": "html_input"}],
+                "observed_role_fields": [{"name": "role", "source": "html_input"}],
+                "write_action": "registration",
+                "request_field_set": ["role"],
+                "response_summary": "invalid role",
+                "attempt_history": [{"field_set": ["role"], "response_status": 400,
+                                     "response_summary": "invalid role"}],
+                "attempt_history_hint": "already attempted",
+            }],
+        )
+        observation = context["related_observations"][0]
+        self.assertEqual(observation["observed_action"]["value"], "registration")
+        self.assertEqual(observation["observed_role_fields"][0]["name"], "role")
+        self.assertEqual(observation["attempt_history"][0]["response_status"], 400)
+        self.assertIn("already", observation["attempt_history_hint"])
+
     def test_failure_is_not_absence_and_success_requires_observation(self):
         self.assertEqual(classify_tool_outcome("filter_failed", status_code=200),
                          ("response_error", "partial"))

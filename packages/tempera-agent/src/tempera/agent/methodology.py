@@ -124,7 +124,9 @@ def build_worker_context(state: dict[str, Any], intent: dict[str, Any],
             key: item.get(key)
             for key in ("observation_id", "tool", "methodology_id", "target", "outcome",
                         "observation_status", "evidence_sha256", "action_id", "status_code",
-                        "observed_scripts")
+                        "observed_scripts", "observed_action", "observed_fields",
+                        "observed_role_fields", "write_action", "request_field_set",
+                        "response_summary", "attempt_history", "attempt_history_hint")
             if item.get(key) is not None
         }
         for item in worker_observations[-6:]
@@ -229,6 +231,14 @@ class WorkerObservation:
     # The evidence object with the response metadata (method, status, body_state, policy-filtered headers).
     response_meta_sha256: str | None = None
     observed_scripts: tuple[str, ...] = ()
+    observed_action: dict[str, Any] | None = None
+    observed_fields: tuple[dict[str, Any], ...] = ()
+    observed_role_fields: tuple[dict[str, Any], ...] = ()
+    write_action: str | None = None
+    request_field_set: tuple[str, ...] = ()
+    response_summary: str = ""
+    attempt_history: tuple[dict[str, Any], ...] = ()
+    attempt_history_hint: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         record = self._base_dict()
@@ -240,6 +250,22 @@ class WorkerObservation:
             record["safe_proof"] = deepcopy(self.safe_proof)
         if self.observed_scripts:
             record["observed_scripts"] = list(self.observed_scripts)
+        if self.observed_action is not None:
+            record["observed_action"] = deepcopy(self.observed_action)
+        if self.observed_fields:
+            record["observed_fields"] = deepcopy(list(self.observed_fields))
+        if self.observed_role_fields:
+            record["observed_role_fields"] = deepcopy(list(self.observed_role_fields))
+        if self.write_action is not None:
+            record["write_action"] = self.write_action
+        if self.request_field_set:
+            record["request_field_set"] = list(self.request_field_set)
+        if self.response_summary:
+            record["response_summary"] = self.response_summary
+        if self.attempt_history:
+            record["attempt_history"] = deepcopy(list(self.attempt_history))
+        if self.attempt_history_hint:
+            record["attempt_history_hint"] = self.attempt_history_hint
         return record
 
     def _base_dict(self) -> dict[str, Any]:
@@ -274,6 +300,12 @@ class WorkerObservation:
             text += f"; response metadata digest={self.response_meta_sha256}"
         if self.observed_scripts:
             text += "; observed script sources: " + ", ".join(self.observed_scripts)
+        if self.observed_action is not None:
+            text += "; observed action: " + str(self.observed_action.get("value", ""))
+        if self.observed_fields:
+            text += "; observed fields: " + ", ".join(
+                str(item.get("name")) for item in self.observed_fields[:32]
+            )
         return text
 
 

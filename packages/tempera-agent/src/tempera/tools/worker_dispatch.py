@@ -5,6 +5,7 @@ import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from difflib import SequenceMatcher
 from html.parser import HTMLParser
 from typing import Any
@@ -44,6 +45,7 @@ _OBSERVED_TEXT_KEY = re.compile(
     r"(?:[:=]|,)"
 )
 _NON_FIELD_TEXT_KEYS = frozenset({"class", "href", "id", "name", "src", "style", "type", "value"})
+_ROLE_FIELD_HINTS = re.compile(r"(?:role|permission|privilege|admin|capability)", re.IGNORECASE)
 
 
 class _FormFieldParser(HTMLParser):
@@ -186,6 +188,86 @@ def _related_registration_javascript(body: bytes) -> bool:
                 and _REGISTRATION_JS_HINTS.search(text))
 
 
+def _response_summary(body: bytes, detail: str | None = None) -> str:
+    text = body.decode("utf-8", errors="replace") if body else (detail or "")
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    return " | ".join(lines[:2])[:320]
+
+
+def _write_action(method: str, body: Any) -> str | None:
+    if isinstance(body, dict) and isinstance(body.get("action"), str) and body["action"].strip():
+        return body["action"].strip()
+    return method.upper() if isinstance(body, dict) else None
+
+
+def _field_candidate(value: object) -> bool:
+    return isinstance(value, str) and bool(re.fullmatch(r"[A-Za-z_][\w-]{1,127}", value)) and (
+        "_" in value or "-" in value
+        or re.search(r"(?:action|email|name|password|role|token|user|permission)", value, re.IGNORECASE)
+    )
+
+
+def _structured_observations(body: bytes) -> tuple[dict[str, Any] | None, tuple[dict[str, Any], ...], tuple[dict[str, Any], ...]]:
+    """Extract facts from released response text without selecting or injecting any request value."""
+    timestamp = datetime.now(UTC).isoformat()
+    text = body.decode("utf-8", errors="replace")
+    fields: list[dict[str, Any]] = []
+    actions: list[dict[str, Any]] = []
+    try:
+        parser = _FormFieldParser()
+        parser.feed(text)
+        parser.close()
+    except (RecursionError, ValueError):
+        parser = None
+    if parser is not None:
+        for name in sorted(parser.fields):
+            field_type = parser.values.get(name, ("", ""))[0]
+            source = "html_hidden_input" if field_type == "hidden" else "html_input"
+            fields.append({"name": name, "source": source, "confidence": "observed", "timestamp": timestamp})
+            if name.lower() == "action" and field_type == "hidden":
+                value = parser.values[name][1]
+                if value:
+                    actions.append({"value": value, "source": source, "confidence": "observed", "timestamp": timestamp})
+    for name in sorted(_observed_text_field_keys(body)):
+        fields.append({"name": name, "source": "javascript", "confidence": "observed", "timestamp": timestamp})
+    for match in _STRUCTURAL_PAIR.finditer(_FORM_START_TAG.sub("", text)):
+        name = match.group("quoted_key") or match.group("bare_key")
+        value = match.group("value")
+        if name and name.lower() == "action" and value:
+            actions.append({"value": value, "source": "javascript", "confidence": "observed", "timestamp": timestamp})
+
+    try:
+        decoded = json.loads(text)
+    except (TypeError, ValueError, RecursionError):
+        decoded = None
+    if decoded is not None:
+        json_names: set[str] = set()
+
+        def visit(value: object) -> None:
+            if isinstance(value, dict):
+                for key, item in value.items():
+                    if _field_candidate(key):
+                        json_names.add(key)
+                        if key.lower() == "action" and isinstance(item, str) and item:
+                            actions.append({"value": item, "source": "response_json", "confidence": "observed", "timestamp": timestamp})
+                    visit(item)
+            elif isinstance(value, list):
+                for item in value:
+                    if _field_candidate(item):
+                        json_names.add(item)
+                    visit(item)
+
+        visit(decoded)
+        fields.extend({"name": name, "source": "response_json", "confidence": "observed", "timestamp": timestamp}
+                      for name in sorted(json_names))
+
+    unique_fields = {(item["name"], item["source"]): item for item in fields}
+    observed_fields = tuple(unique_fields[key] for key in sorted(unique_fields))
+    role_fields = tuple(item for item in observed_fields if _ROLE_FIELD_HINTS.search(item["name"]))
+    observed_action = actions[0] if actions else None
+    return observed_action, observed_fields, role_fields
+
+
 @dataclass(frozen=True)
 class WorkerToolResult:
     tool: str
@@ -212,6 +294,12 @@ class WorkerToolResult:
     response_meta_sha256: str | None = None
     write_audit: dict[str, Any] | None = None
     observed_scripts: tuple[str, ...] = ()
+    observed_action: dict[str, Any] | None = None
+    observed_fields: tuple[dict[str, Any], ...] = ()
+    observed_role_fields: tuple[dict[str, Any], ...] = ()
+    write_action: str | None = None
+    request_field_set: tuple[str, ...] = ()
+    response_summary: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -233,6 +321,12 @@ class WorkerToolResult:
             "response_meta_sha256": self.response_meta_sha256,
             "write_audit": self.write_audit,
             "observed_scripts": list(self.observed_scripts),
+            "observed_action": self.observed_action,
+            "observed_fields": list(self.observed_fields),
+            "observed_role_fields": list(self.observed_role_fields),
+            "write_action": self.write_action,
+            "request_field_set": list(self.request_field_set),
+            "response_summary": self.response_summary,
         }
 
 
@@ -569,6 +663,9 @@ class WorkerToolDispatcher:
                 policy_ref=outcome.policy_ref,
                 policy_reason=outcome.policy_reason,
                 write_audit=write_audit,
+                write_action=_write_action(normalized_method, body),
+                request_field_set=tuple(sorted(body)) if isinstance(body, dict) else (),
+                response_summary=_response_summary(b"", detail),
             )
         if not self.store.worker_still_active(
                 self.task_id, intent_id, owner,
@@ -591,6 +688,7 @@ class WorkerToolDispatcher:
             artifact_ref = self.artifact_store.register(
                 f"diagnostic-{intent_id}.json", outcome.body or b"",
             )
+        observed_action, observed_fields, observed_role_fields = _structured_observations(outcome.body or b"")
         return WorkerToolResult(
             tool=tool_name,
             status=outcome.status,
@@ -610,6 +708,12 @@ class WorkerToolDispatcher:
                 _observed_scripts(outcome.body or b"")
                 if normalized_method == "GET" else ()
             ),
+            observed_action=observed_action,
+            observed_fields=observed_fields,
+            observed_role_fields=observed_role_fields,
+            write_action=_write_action(normalized_method, body),
+            request_field_set=tuple(sorted(body)) if isinstance(body, dict) else (),
+            response_summary=_response_summary(outcome.body or b"", outcome.filter_error),
         )
 
     @staticmethod
