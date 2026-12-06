@@ -473,8 +473,12 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
     approval_gate = None if capability_only else _build_approval_gate(config, run_dir)
     if approval_gate is not None and getattr(approval_gate, "judge", None) is not None:
         approval_gate.judge.usage_log = usage_log
-    boundary = ActionBoundary(store, scope, response_filter, transport,
-                              approval_gate=approval_gate, capability_only=capability_only)
+    boundary = ActionBoundary(
+        store, scope, response_filter, transport,
+        approval_gate=approval_gate,
+        capability_only=capability_only,
+        wire_audit_path=run_dir / "write-wire-audit.jsonl",
+    )
     evidence = EvidenceStore(run_dir / "evidence", store)
     worker_observations: list[dict[str, object]] = []
     worker_observation_lock = Lock()
@@ -580,12 +584,29 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             observation_id = f"obs-{run_dir.name}-{intent.get('id')}-{len(worker_observations) + 1}"
             attempt = sum(1 for item in worker_observations if item.get("intent_id") == intent.get("id")) + 1
             intent_ref = intent.get("intent_id")
+            target_value = target
+            write_action = getattr(tool_result, "write_action", None)
+            attempt_history = []
+            if target_value and write_action is not None:
+                for prior in worker_observations:
+                    if (prior.get("target") == target_value
+                            and prior.get("write_action") == write_action):
+                        attempt_history.append({
+                            "field_set": list(prior.get("request_field_set") or ()),
+                            "response_status": prior.get("status_code"),
+                            "response_summary": prior.get("response_summary", ""),
+                        })
+                attempt_history.append({
+                    "field_set": list(getattr(tool_result, "request_field_set", ()) or ()),
+                    "response_status": getattr(tool_result, "status_code", None),
+                    "response_summary": getattr(tool_result, "response_summary", ""),
+                })
             observation = WorkerObservation(
                 observation_id=observation_id,
                 task_id=task_id,
                 intent_id=intent.get("id"),
                 tool=getattr(tool_result, "tool", "worker_constraint"),
-                target=target,
+                target=target_value,
                 methodology_id=getattr(tool_result, "methodology_id", None),
                 methodology_version=getattr(tool_result, "methodology_version", None),
                 source=source or getattr(tool_result, "source", "worker"),
@@ -603,6 +624,17 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                 policy_reason=getattr(tool_result, "policy_reason", None),
                 response_meta_sha256=getattr(tool_result, "response_meta_sha256", None),
                 observed_scripts=tuple(getattr(tool_result, "observed_scripts", ()) or ()),
+                observed_action=getattr(tool_result, "observed_action", None),
+                observed_fields=tuple(getattr(tool_result, "observed_fields", ()) or ()),
+                observed_role_fields=tuple(getattr(tool_result, "observed_role_fields", ()) or ()),
+                write_action=write_action,
+                request_field_set=tuple(getattr(tool_result, "request_field_set", ()) or ()),
+                response_summary=getattr(tool_result, "response_summary", ""),
+                attempt_history=tuple(attempt_history),
+                attempt_history_hint=(
+                    "This endpoint/action combination has already been attempted; use a different field set unless retrying is intentional."
+                    if len(attempt_history) > 1 else None
+                ),
                 run_id=run_dir.name,
                 objective_id=intent.get("objective_id"),
                 intent_ref=intent_ref,

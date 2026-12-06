@@ -1,5 +1,7 @@
 import json
 import unittest
+import tempfile
+from pathlib import Path
 from types import SimpleNamespace
 
 
@@ -301,6 +303,75 @@ class ScopedHttpWriteCapability(unittest.TestCase):
             body={"action": "registration", "role": "administrator"},
         )
         self.assertEqual(result.status, "filtered")
+
+    def test_latest_structural_observation_wins(self):
+        calls = []
+        dispatcher = self._dispatcher(
+            evidence_body=b'<input type="hidden" name="_wpnonce" value="fresh-2">',
+            prior=(
+                {"tool": "scoped_http_get", "outcome": "success",
+                 "target": "http://target.test/register/", "evidence_sha256": "old"},
+                {"tool": "scoped_http_get", "outcome": "success",
+                 "target": "http://target.test/register/", "evidence_sha256": "new"},
+            ),
+        )
+        # The helper reads each digest through the same test evidence object; make the newest value distinct.
+        dispatcher.evidence.read = lambda digest: (
+            b'<input type="hidden" name="_wpnonce" value="fresh-1">'
+            if digest == "old" else b'<input type="hidden" name="_wpnonce" value="fresh-2">'
+        )
+        dispatcher.boundary.execute = lambda *args, **kwargs: (
+            calls.append(args[3]) or __import__("tempera.agent.action_boundary", fromlist=["ActionOutcome"]).ActionOutcome(
+                "filtered", "allow", status_code=200, body=b"ok", action_id="action-1"
+            )
+        )
+        dispatcher.dispatch(
+            "scoped_http_write", self._intent(), url="http://target.test/register/",
+            purpose="registration write", method="POST", body_kind="form",
+            body={"_wpnonce": "model-value", "role": "administrator"},
+        )
+        self.assertEqual(calls[0].body["_wpnonce"], "fresh-2")
+
+    def test_wire_audit_captures_final_body_and_response_metadata(self):
+        from tempera.agent.action_boundary import ActionBoundary, HttpAction, RawResponse
+
+        with tempfile.TemporaryDirectory() as directory:
+            boundary = object.__new__(ActionBoundary)
+            boundary.wire_audit_path = Path(directory) / "write-wire-audit.jsonl"
+            import threading
+            boundary._wire_audit_lock = threading.Lock()
+            boundary._record_wire_audit(
+                task_id=1, intent_id=2, attempt_key="attempt-1",
+                action=HttpAction(
+                    "POST", "http://target.test/register/", "write", body_kind="form",
+                    body={"action": "registration", "_wpnonce": "fresh"},
+                ),
+                final_body="action=registration&_wpnonce=fresh",
+                raw=RawResponse(
+                    302, "text/html", b"", headers=(("Location", "/done"), ("Set-Cookie", "redacted")),
+                ),
+            )
+            record = json.loads(boundary.wire_audit_path.read_text(encoding="utf-8"))
+            self.assertEqual(record["final_body"], "action=registration&_wpnonce=fresh")
+            self.assertEqual(record["status"], 302)
+            self.assertEqual(record["location"], "/done")
+            self.assertTrue(record["set_cookie_present"])
+
+    def test_wire_audit_failure_does_not_block_dispatch(self):
+        from tempera.agent.action_boundary import ActionBoundary, HttpAction
+
+        with tempfile.TemporaryDirectory() as directory:
+            audit_path = Path(directory) / "write-wire-audit.jsonl"
+            audit_path.mkdir()
+            boundary = object.__new__(ActionBoundary)
+            boundary.wire_audit_path = audit_path
+            import threading
+            boundary._wire_audit_lock = threading.Lock()
+            boundary._record_wire_audit(
+                task_id=1, intent_id=2, attempt_key="attempt-1",
+                action=HttpAction("POST", "http://target.test/", "write", body_kind="json", body={"x": "y"}),
+                final_body='{"x":"y"}', raw=None,
+            )
 
 
 if __name__ == "__main__":

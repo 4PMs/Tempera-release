@@ -11,6 +11,9 @@ import time
 from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime
+from pathlib import Path
+from threading import Lock
 from urllib.parse import parse_qsl, urlsplit
 from uuid import uuid4
 
@@ -239,7 +242,7 @@ class ActionBoundary:
 
     def __init__(self, store: TaskStore, scope: ActionScope,
                  response_filter: RoeRsResponseFilter, transport: Transport, approval_gate=None,
-                 capability_only: bool = False):
+                 capability_only: bool = False, wire_audit_path: Path | None = None):
         if response_filter is None:
             raise ValueError('ROE-RS response filter is required')
         self.store = store
@@ -251,6 +254,43 @@ class ActionBoundary:
         # Optional: AI first, then a person in real time, for an action that is not simply allowed.
         self.approval_gate = approval_gate
         self.capability_only = capability_only
+        self.wire_audit_path = Path(wire_audit_path) if wire_audit_path is not None else None
+        self._wire_audit_lock = Lock()
+
+    def _record_wire_audit(self, *, task_id: int, intent_id: int, attempt_key: str,
+                           action: HttpAction, final_body: str,
+                           raw: RawResponse | None) -> None:
+        """Best-effort local diagnostic; an audit failure must never change execution."""
+        if self.wire_audit_path is None or action.body_kind not in {"form", "json"}:
+            return
+        headers = raw.headers if raw is not None else None
+        location = next(
+            (value for name, value in (headers or ()) if name.lower() == "location"),
+            None,
+        )
+        record = {
+            "timestamp": datetime.now(UTC).isoformat(),
+            "task_id": task_id,
+            "intent_id": intent_id,
+            "attempt_key": attempt_key,
+            "method": action.method,
+            "url": action.url,
+            "body_kind": action.body_kind,
+            "final_body": final_body,
+            "status": raw.status_code if raw is not None else None,
+            "location": location,
+            "set_cookie_present": any(
+                name.lower() == "set-cookie" for name, _value in (headers or ())
+            ) if headers is not None else None,
+        }
+        try:
+            with self._wire_audit_lock:
+                self.wire_audit_path.parent.mkdir(parents=True, exist_ok=True)
+                with self.wire_audit_path.open("a", encoding="utf-8", newline="\n") as stream:
+                    stream.write(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n")
+                    stream.flush()
+        except Exception:  # noqa: BLE001 - diagnostics cannot block the governed action.
+            return
 
     def authorize(self, task_id: int, intent_id: int, owner: str,
                   action: HttpAction, *, expected_pause_generation: int | None = None) -> DecisionRecord:
@@ -374,6 +414,12 @@ class ActionBoundary:
             except ValueError:
                 self.store.finish_action(task_id, key, status='transport_failed')
                 return ActionOutcome('denied', DecisionOutcome.DENY.value)
+        wire_body = ""
+        try:
+            wire_body = action.payload.wire_body().decode("utf-8", errors="replace")
+        except Exception:  # noqa: BLE001 - validation already ran; diagnostics remain best-effort.
+            wire_body = ""
+        raw_response = None
         try:
             deadline = self.store.show(task_id)['deadline_at']
             if deadline is not None:
@@ -383,11 +429,20 @@ class ActionBoundary:
             raw = self.transport(action)
             if not isinstance(raw, RawResponse):
                 raise TypeError('transport must return RawResponse')
+            raw_response = raw
         except Exception:  # noqa: BLE001 - transport failure cannot expose raw response.
             if cancelled():
                 return cancelled_outcome()
             self.store.finish_action(task_id, key, status='transport_failed')
+            self._record_wire_audit(
+                task_id=task_id, intent_id=intent_id, attempt_key=key,
+                action=action, final_body=wire_body, raw=raw_response,
+            )
             return ActionOutcome('transport_failed', DecisionOutcome.ALLOW.value)
+        self._record_wire_audit(
+            task_id=task_id, intent_id=intent_id, attempt_key=key,
+            action=action, final_body=wire_body, raw=raw_response,
+        )
         if cancelled():
             return cancelled_outcome()
         filter_error = None
