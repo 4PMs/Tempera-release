@@ -3155,7 +3155,39 @@ app.include_router(notifications.create_router(store))
 app.include_router(remediations.create_router(store, directory, run_bundle, lambda run_id: {
     item.get("id") for item in run_findings(run_id).get("items", []) if item.get("id")
 }))
-app.include_router(roe.create_router(store))
+def roe_llm_complete(system: str, user: str) -> str | None:
+    """One answer from the registered LLM (the active profile of the LLM page), or None when none is usable. Used to read RoE documents."""
+    row, key = provider_credentials()
+    if row:
+        provider, model, endpoint = (row["provider"] or "").strip().lower(), (row["model"] or "").strip(), (row["endpoint"] or "").strip().rstrip("/")
+    else:
+        key = local_deepseek_key(None)
+        provider, model, endpoint = DEFAULT_DEEPSEEK_PROFILE["provider"], DEFAULT_DEEPSEEK_PROFILE["model"], DEFAULT_DEEPSEEK_PROFILE["endpoint"]
+    endpoint = endpoint or {"openai": "https://api.openai.com/v1", "anthropic": "https://api.anthropic.com", "deepseek": "https://api.deepseek.com"}.get(provider, "")
+    if not (model and endpoint) or (not key and provider in ("openai", "anthropic", "deepseek")):
+        return None
+    try:
+        with httpx.Client(timeout=120, follow_redirects=False, trust_env=False) as client:
+            if provider == "anthropic":
+                url = endpoint + ("/messages" if endpoint.endswith("/v1") else "/v1/messages")
+                response = client.post(url, headers={"x-api-key": key or "", "anthropic-version": "2023-06-01"},
+                                       json={"model": model, "max_tokens": 4096, "temperature": 0, "system": system,
+                                             "messages": [{"role": "user", "content": user}]})
+                response.raise_for_status()
+                return "".join(part.get("text", "") for part in response.json().get("content", []) if isinstance(part, dict))
+            url = endpoint + "/chat/completions" if (urlsplit(endpoint).path.strip("/") or provider == "deepseek") else endpoint + "/v1/chat/completions"
+            headers = {"Authorization": f"Bearer {key}"} if key else {}
+            response = client.post(url, headers=headers, json={"model": model, "temperature": 0, "messages": [
+                {"role": "system", "content": system}, {"role": "user", "content": user}]})
+            response.raise_for_status()
+            return response.json()["choices"][0]["message"]["content"] or ""
+    except httpx.HTTPStatusError as exc:
+        raise RuntimeError(f"LLM 호출 실패: HTTP {exc.response.status_code}") from None
+    except (httpx.RequestError, KeyError, IndexError, ValueError) as exc:
+        raise RuntimeError(f"LLM 호출 실패: {type(exc).__name__}") from None
+
+
+app.include_router(roe.create_router(store, roe_llm_complete))
 app.include_router(defense_replays.router)
 
 app.state.operator_check = _has_control

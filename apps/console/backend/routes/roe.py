@@ -1,6 +1,6 @@
 from contextlib import contextmanager
 from fastapi import APIRouter, HTTPException
-from ..roe import extraction
+from ..roe import extraction, llm_extraction
 from console.contracts.models import RoeDocumentExtract
 from pydantic import BaseModel, Field
 from ..roe.templates import RoeTemplates, TemplateError
@@ -29,7 +29,7 @@ class RoeTemplateRename(BaseModel):
     industry: str | None = Field(default=None, max_length=80)
 
 
-def create_router(store):
+def create_router(store, llm_complete=None):
     router = APIRouter()
 
     @contextmanager
@@ -74,7 +74,24 @@ def create_router(store):
             # Document parsers use different exception classes for malformed containers.
             detail = str(exc) if isinstance(exc, ValueError) else "문서 형식을 확인하세요."
             raise HTTPException(422, detail) from exc
-        return {**extraction.heuristic_interpretation(text, body.filename), "parser": parser,
-                "method": parser + "+heuristic", "text_length": len(text), "text_preview": text[:2000]}
+        result = extraction.heuristic_interpretation(text, body.filename)
+        method = parser + "+heuristic"
+
+        def ask(system, user):
+            answer = llm_complete(system, user) if llm_complete else None
+            if answer is None:
+                raise LookupError("no model")
+            return answer
+        try:
+            read = llm_extraction.interpret(text, ask)
+            result = {**result, **llm_extraction.merge(result, read)}
+            method = parser + "+llm"
+        except LookupError:
+            result["warnings"].append("등록된 LLM이 없어 정해진 형식의 항목만 읽었습니다.")
+        except RuntimeError as exc:
+            result["warnings"].append(f"{exc}. 정해진 형식의 항목만 읽었습니다.")
+        except ValueError:
+            result["warnings"].append("LLM의 답을 읽지 못해 정해진 형식의 항목만 읽었습니다.")
+        return {**result, "parser": parser, "method": method, "text_length": len(text), "text_preview": text[:2000]}
 
     return router
