@@ -226,6 +226,9 @@ class WorkerObservation:
     boundary_status: str | None = None
     policy_ref: str | None = None
     policy_reason: str | None = None
+    response_source: str | None = None
+    communication_status: str | None = None
+    filter_status: str | None = None
     # The evidence object with the response metadata (method, status, body_state, policy-filtered headers).
     response_meta_sha256: str | None = None
     observed_scripts: tuple[str, ...] = ()
@@ -233,7 +236,8 @@ class WorkerObservation:
     def to_dict(self) -> dict[str, Any]:
         record = self._base_dict()
         for key in ("run_id", "objective_id", "intent_ref", "worker_id", "attempt_id",
-                    "boundary_status", "policy_ref", "policy_reason", "response_meta_sha256"):
+                    "boundary_status", "policy_ref", "policy_reason", "response_source",
+                    "communication_status", "filter_status", "response_meta_sha256"):
             if getattr(self, key) is not None:
                 record[key] = getattr(self, key)
         if self.safe_proof is not None:

@@ -10,7 +10,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from tempera.agent.action_boundary import ActionBoundary, ActionScope, HttpAction
+from tempera.agent.action_boundary import ActionBoundary, ActionScope, HttpAction, RawResponse
 from tempera.decision.models import DecisionOutcome, DecisionRecord, DecisionStage
 
 
@@ -87,6 +87,73 @@ class ActionOutcomeClassificationTests(unittest.TestCase):
         self.assertEqual(outcome.status, "task_unavailable")
         self.assertIsNone(outcome.policy_ref)
         self.assertIsNone(outcome.policy_reason)
+
+    def test_gateway_upstream_unavailable_is_not_observed_or_filtered(self):
+        store = _Store()
+        filter_called = []
+        boundary = ActionBoundary(
+            store,
+            ActionScope(("target.test",), ("http",), (80,)),
+            SimpleNamespace(filter=lambda *a, **k: filter_called.append(True)),
+            lambda action: RawResponse(
+                502, "text/plain", b"upstream unavailable",
+                response_source="gateway", communication_status="upstream_unavailable",
+            ),
+        )
+        boundary.scope_guard.evaluate = lambda *args: SimpleNamespace(outcome=DecisionOutcome.ALLOW)
+        boundary.restraint.decide = lambda *args: SimpleNamespace(outcome=DecisionOutcome.ALLOW)
+        with patch("tempera.agent.action_boundary.AssetStore") as assets, \
+             patch("tempera.agent.intercept.review_action", return_value=("allow", None)):
+            assets.return_value.action_in_scope.return_value = True
+            outcome = boundary.execute(1, 1, "w1", HttpAction("GET", "http://target.test/ok", "probe"))
+        self.assertEqual(outcome.status, "transport_failed")
+        self.assertEqual(outcome.response_source, "gateway")
+        self.assertEqual(outcome.communication_status, "upstream_unavailable")
+        self.assertEqual(outcome.filter_status, "not_run")
+        self.assertFalse(filter_called)
+
+    def test_real_target_5xx_remains_an_observed_filtered_response(self):
+        store = _Store()
+        boundary = ActionBoundary(
+            store,
+            ActionScope(("target.test",), ("http",), (80,)),
+            SimpleNamespace(filter=lambda body, *a, **k: body),
+            lambda action: RawResponse(503, "text/plain", b"real target error"),
+        )
+        boundary.scope_guard.evaluate = lambda *args: SimpleNamespace(outcome=DecisionOutcome.ALLOW)
+        boundary.restraint.decide = lambda *args: SimpleNamespace(outcome=DecisionOutcome.ALLOW)
+        with patch("tempera.agent.action_boundary.AssetStore") as assets, \
+             patch("tempera.agent.intercept.review_action", return_value=("allow", None)), \
+             patch("tempera.agent.traffic.record_filtered_traffic"):
+            assets.return_value.action_in_scope.return_value = True
+            outcome = boundary.execute(1, 1, "w1", HttpAction("GET", "http://target.test/ok", "probe"))
+        self.assertEqual(outcome.status, "filtered")
+        self.assertEqual(outcome.status_code, 503)
+        self.assertEqual(outcome.response_source, "target")
+        self.assertEqual(outcome.communication_status, "response_received")
+        self.assertEqual(outcome.filter_status, "filtered")
+
+    def test_gateway_operator_block_is_a_policy_outcome_without_target_observation(self):
+        store = _Store()
+        boundary = ActionBoundary(
+            store,
+            ActionScope(("target.test",), ("http",), (80,)),
+            SimpleNamespace(filter=lambda *a, **k: (_ for _ in ()).throw(AssertionError("must not filter"))),
+            lambda action: RawResponse(
+                403, "text/plain", b"blocked",
+                response_source="gateway", communication_status="policy_blocked",
+            ),
+        )
+        boundary.scope_guard.evaluate = lambda *args: SimpleNamespace(outcome=DecisionOutcome.ALLOW)
+        boundary.restraint.decide = lambda *args: SimpleNamespace(outcome=DecisionOutcome.ALLOW)
+        with patch("tempera.agent.action_boundary.AssetStore") as assets, \
+             patch("tempera.agent.intercept.review_action", return_value=("allow", None)):
+            assets.return_value.action_in_scope.return_value = True
+            outcome = boundary.execute(1, 1, "w1", HttpAction("GET", "http://target.test/ok", "probe"))
+        self.assertEqual(outcome.status, "denied")
+        self.assertEqual(outcome.policy_ref, "gateway_operator")
+        self.assertEqual(outcome.communication_status, "policy_blocked")
+        self.assertEqual(outcome.filter_status, "not_run")
 
 
 if __name__ == "__main__":
