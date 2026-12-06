@@ -41,6 +41,36 @@ function StatusMark({ live, ended, paused }: { live: boolean; ended: boolean; pa
   return <CircleStop className="size-4 shrink-0 text-muted-foreground" aria-hidden />;
 }
 
+function seconds(value: number | null | undefined) {
+  if (value == null || !Number.isFinite(Number(value))) return "—";
+  const total = Math.max(0, Math.round(Number(value)));
+  const minutes = Math.floor(total / 60);
+  return minutes ? `${minutes}m ${total % 60}s` : `${total}s`;
+}
+
+function ExecutionContract({ status, contract, usage }: { status?: import("../../types/live").LiveStatus; contract?: Record<string, any>; usage?: Record<string, any> }) {
+  const runtime = contract?.effective_configuration?.runtime ?? contract?.runtime ?? {};
+  const budgets = contract?.budgets ?? {};
+  const maxSeconds = status?.max_run_seconds ?? runtime.max_run_seconds;
+  const tokenBudget = status?.token_budget ?? usage?.budget ?? budgets.run_token_budget;
+  const tokens = status?.tokens_used ?? usage?.total_tokens;
+  const step = status?.step;
+  const maxSteps = status?.max_steps ?? runtime.max_steps;
+  const goal = status?.goal_status ?? (status?.goal_success === true ? "met" : status?.goal_success === false ? "unmet" : "in_progress");
+  const reason = status?.termination_reason ?? (status?.state && !["running", "queued", "paused"].includes(status.state) ? status.state : "—");
+  return <section aria-label={t("Run execution contract")} className="mx-4 mb-3 rounded-lg border border-border bg-background px-3 py-2.5 text-xs">
+    <div className="mb-2 flex items-center justify-between gap-2 font-medium"><span>{t("Run execution contract")}</span><span className="text-muted-foreground">{t("Effective values")}</span></div>
+    <div className="grid grid-cols-2 gap-x-4 gap-y-2 md:grid-cols-4">
+      <div><div className="text-muted-foreground">{t("Deadline")}</div><div>{seconds(maxSeconds)}</div></div>
+      <div><div className="text-muted-foreground">{t("Elapsed / remaining")}</div><div>{seconds(status?.elapsed_sec)} / {seconds(status?.remaining_sec)}</div></div>
+      <div><div className="text-muted-foreground">{t("Token budget / used")}</div><div>{tokenBudget == null ? "—" : Number(tokenBudget).toLocaleString()} / {tokens == null ? "—" : Number(tokens).toLocaleString()}</div></div>
+      <div><div className="text-muted-foreground">{t("Steps")}</div><div>{step == null ? "—" : step} / {maxSteps == null ? t("unbounded") : maxSteps}</div></div>
+      <div><div className="text-muted-foreground">{t("Goal")}</div><div>{goal}{status?.open_goals != null ? ` · ${status.open_goals} ${t("open")}` : ""}</div></div>
+      <div><div className="text-muted-foreground">{t("Stop reason")}</div><div>{reason}</div></div>
+    </div>
+  </section>;
+}
+
 /**
  * A Run as a pentagi Flow page: the title with its state and a Report menu on top; on the left what the agent is doing as messages
  * (search, filter, a card per step) with the box under them to give it more instructions or stop it; on the right the tabs (tasks,
@@ -51,7 +81,7 @@ export function LiveRunPage({ runId, run, title, onStop, onRerun, onTogglePane }
   const active = run ? isActiveRunStatus(run.status) : true;
   const live = active && token !== "stopping" && token !== "finalizing";
   const ended = token === "completed" || token === "partial" || token === "failed";
-  const { status, actions, overlay, log, shell, loaded } = useRunMonitor(runId, active);
+  const { status, contract, usage, actions, overlay, log, shell, loaded } = useRunMonitor(runId, active);
   const trace = useBrowserTrace(runId, live);
   const prompts = useLiveRun(runId, run?.status ?? "running");
   const runControl = useRunControl(runId, active);
@@ -111,6 +141,7 @@ export function LiveRunPage({ runId, run, title, onStop, onRerun, onTogglePane }
   const feed = (
     <section aria-label={t("진행")} className="flex h-full min-h-0 flex-col">
       <StepFeed steps={steps} operator={operator} live={live} loading={!loaded} pictureOf={pictureOf} waiting={{ latest: log.at(-1)?.text, latestAt: log.at(-1)?.timestamp, startedAt: run?.started_at }} />
+      <ExecutionContract status={status} contract={contract} usage={usage} />
       {pending && <div role="alert" className="mx-4 mb-2 flex shrink-0 items-center gap-3 rounded-lg border border-warning/40 bg-warning-solid/10 px-3 py-2 text-sm"><ShieldCheck className="size-4 shrink-0 text-warning" aria-hidden /><div className="min-w-0 flex-1"><p className="m-0 font-medium">{t("도구 실행 승인 대기")}</p><p className="m-0 truncate text-xs text-muted-foreground">{pending.action?.method || t("요청")} {pending.action?.path || ""}</p></div><button type="button" disabled={runControl.busy} onClick={() => void runControl.decide(pending.step, false)} className="inline-flex h-7 items-center gap-1 rounded-md border-0 bg-transparent px-2 text-sm font-medium shadow-none hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"><ShieldX className="size-3.5" />{t("실행 거부")}</button><button type="button" disabled={runControl.busy} onClick={() => void runControl.decide(pending.step, true)} className="inline-flex h-7 items-center gap-1 rounded-md bg-primary px-2 text-sm font-medium text-primary-foreground shadow-none hover:bg-primary/90 disabled:opacity-50"><ShieldCheck className="size-3.5" />{t("실행 승인")}</button></div>}
       {paused && <div role="status" className="mx-4 mb-2 flex shrink-0 items-center gap-2 rounded-lg border border-warning/40 bg-warning-solid/10 px-3 py-2 text-sm"><CirclePause className="size-4 shrink-0 text-warning" aria-hidden /><span className="min-w-0 flex-1">{runControl.control?.hold_reason ? `${t("Supervisor Hold")} — ${runControl.control.hold_reason}` : t("일시정지됨 — 지금 하던 단계를 마치고 멈춥니다")}{pausedFor(runControl.control?.paused_at, now) && ` · ${pausedFor(runControl.control?.paused_at, now)}`}</span><button type="button" disabled={runControl.busy} onClick={() => void runControl.resume()} className="inline-flex h-7 items-center gap-1.5 rounded-md border-0 bg-transparent px-2 text-sm font-medium shadow-none hover:bg-accent disabled:opacity-50 [&_svg]:size-3.5"><Play />{t("재개")}</button></div>}
       {active && <form className="shrink-0 px-4 pb-4" onSubmit={(event) => { event.preventDefault(); void send(); }}>

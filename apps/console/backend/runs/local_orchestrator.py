@@ -27,6 +27,7 @@ from console.backend.runs.aitl_review import review_assessment
 from console.backend.runs.coverage_config import budget_fields, goal_fields, verification_fields
 from console.backend.runs.gateway_closure import close_run_evidence
 from console.backend.runs import steering
+from console.backend.runs.loader import usage_for_run
 from console.backend.runs.local_gateway import (
     GatewayControllerClient,
     independent_gateway_evidence,
@@ -1673,13 +1674,63 @@ class LocalOrchestrator:
             raise KeyError(job_id)
         status = json.loads((root / "status.json").read_text(encoding="utf-8")) if (root / "status.json").is_file() else {}
         config = json.loads((root / "config.json").read_text(encoding="utf-8")) if (root / "config.json").is_file() else {}
+        agent_config = json.loads((root / "agent-config.json").read_text(encoding="utf-8")) if (root / "agent-config.json").is_file() else {}
         state = status.get("state", "queued")
         agent = status.get("agent") or {}
+        runtime = agent_config.get("runtime") if isinstance(agent_config.get("runtime"), dict) else {}
+        effective = agent_config.get("effective_configuration") if isinstance(agent_config.get("effective_configuration"), dict) else {}
+        effective_runtime = effective.get("runtime") if isinstance(effective.get("runtime"), dict) else runtime
+        max_run_seconds = effective_runtime.get("max_run_seconds")
+        token_budget = agent_config.get("run_token_budget")
+        result = json.loads((root / "result.json").read_text(encoding="utf-8")) if (root / "result.json").is_file() else {}
+        terminal = state in {"completed", "failed", "stopped", "invalid", "partial", "interrupted"}
+        started_at = status.get("started_at")
+        ended_at = status.get("updated_at") if terminal else None
+        elapsed_sec = None
+        if isinstance(started_at, str):
+            try:
+                started = datetime.fromisoformat(started_at.replace("Z", "+00:00"))
+                ended = datetime.fromisoformat(ended_at.replace("Z", "+00:00")) if isinstance(ended_at, str) else datetime.now(timezone.utc)
+                elapsed_sec = max(0.0, (ended - started).total_seconds())
+            except ValueError:
+                pass
+        deadline_at = None
+        open_goals = None
+        goal_status = None
+        database = sorted((root / "agent" / "runs").glob("*/tasks.sqlite3"))
+        if database:
+            try:
+                with closing(sqlite3.connect(database[-1], timeout=0.2)) as db:
+                    db.row_factory = sqlite3.Row
+                    task = db.execute("SELECT timeout_seconds, first_run_at, deadline_at FROM tasks ORDER BY id DESC LIMIT 1").fetchone()
+                    if task is not None:
+                        deadline_at = task["deadline_at"]
+                    goals = db.execute("SELECT state FROM nodes WHERE kind='goal'").fetchall()
+                    if goals:
+                        open_goals = sum(row["state"] != "met" for row in goals)
+                        goal_status = "met" if open_goals == 0 else ("unmet" if terminal else "in_progress")
+            except sqlite3.Error:
+                pass
+        goal_success = result.get("goal_met") if isinstance(result.get("goal_met"), bool) else (True if goal_status == "met" else False if terminal and goal_status == "unmet" else None)
+        usage = usage_for_run(root)
+        tokens_used = usage.get("total_tokens") if isinstance(usage.get("total_tokens"), int) else None
+        if tokens_used is None:
+            calls = usage.get("calls") if isinstance(usage.get("calls"), list) else []
+            values = [call.get("total_tokens") for call in calls if isinstance(call, dict) and isinstance(call.get("total_tokens"), int)]
+            tokens_used = sum(values) if values and len(values) == len(calls) else None
+        remaining_sec = None
+        if isinstance(deadline_at, (int, float)):
+            remaining_sec = max(0.0, deadline_at - time.time()) if not terminal else max(0.0, deadline_at - (datetime.fromisoformat(ended_at.replace("Z", "+00:00")).timestamp() if isinstance(ended_at, str) else time.time()))
+        termination_reason = (status.get("termination") or {}).get("reason") or result.get("termination_reason")
         row = {"run_id": job_id, "scenario": config.get("scenario"), "model": config.get("model"),
                "provider": config.get("provider"), "state": state, "status": state,
                "step": agent.get("current_step"), "max_steps": agent.get("max_steps"),
+               "tokens_used": tokens_used, "token_budget": token_budget,
+               "max_run_seconds": max_run_seconds, "elapsed_sec": elapsed_sec,
+               "remaining_sec": remaining_sec, "goal_success": goal_success,
+               "goal_status": goal_status, "open_goals": open_goals,
+               "termination_reason": termination_reason,
                "updated_at": status.get("updated_at"), "error": status.get("error")}
-        terminal = state in {"completed", "failed", "stopped", "invalid", "partial", "interrupted"}
         return {"job_id": job_id, "run_id": job_id, "status": state,
                 "execution_mode": self.mode, "error": status.get("error"),
                 "total": 1, "running": int(state in {"running", "stopping"}),

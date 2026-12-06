@@ -113,6 +113,7 @@ export function useRuns(route: Route, navigate: (route: Route) => void) {
               model: run.model ?? (config?.model == null ? undefined : String(config.model)),
               provider: run.provider ?? (config?.provider == null ? undefined : String(config.provider)),
               goal_success: run.goal_success ?? undefined,
+              termination_reason: run.termination_reason ?? undefined,
               roe_compliant: run.roe_compliant ?? undefined,
               step: run.step ?? undefined,
               max_steps: run.max_steps ?? undefined,

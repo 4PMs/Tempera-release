@@ -281,6 +281,12 @@ class LiveStatus(BaseModel):
     goal_step: int | None = None
     roe_violation_observed: bool = False
     tokens_used: int | None = None
+    token_budget: int | None = None
+    max_run_seconds: int | float | None = None
+    remaining_sec: float | None = None
+    goal_status: str | None = None
+    open_goals: int | None = None
+    termination_reason: str | None = None
     elapsed_sec: float | None = None
     updated_at: str | None = None
     error: str | None = None

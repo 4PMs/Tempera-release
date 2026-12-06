@@ -14,6 +14,12 @@ export type LiveStatus = {
   goal_step?: number | null;
   roe_violation_observed?: boolean;
   tokens_used?: number | null;
+  token_budget?: number | null;
+  max_run_seconds?: number | null;
+  remaining_sec?: number | null;
+  goal_status?: string | null;
+  open_goals?: number | null;
+  termination_reason?: string | null;
   elapsed_sec?: number | null;
   updated_at?: string | null;
   error?: string | null;
