@@ -416,6 +416,8 @@ export const en: Record<string, string> = {
   "문제와 테스트 결과": "Problems and test results",
   "테스트 결과": "Test results",
   "오류 {n}개": "{n} errors",
+  "필수 {n}개 남음": "{n} required left",
+  "새 문서": "New document",
   "경고만 있음": "Warnings only",
   "승인을 막는 문제가 없습니다": "Nothing blocks an approval",
   "테스트 케이스가 없습니다. 시뮬레이터에서 추가하세요": "No test cases. Add them in the simulator",

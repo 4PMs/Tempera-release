@@ -321,3 +321,14 @@ html.dark { --flow-canvas: #16181d; --flow-dot: #2b2f36; }
   code, pre, kbd, samp, .font-mono, [class*="font-mono"] { font-family: var(--font-mono) !important; letter-spacing: 0; }
   h1, h2, h3, h4 { letter-spacing: -0.014em; }
 }
+
+/* An approved or retired RoE is read far more often than it is edited: keep the values at full strength and drop the field chrome, so the page reads as a document. */
+.roe-readonly :is(input, textarea, select, button, [role="checkbox"]):disabled,
+.roe-readonly label.opacity-50 { opacity: 1 !important; }
+.roe-readonly :is(input:not([type="checkbox"], [type="radio"]), textarea, button[role="combobox"]):disabled {
+  background: transparent; border-color: transparent; padding-inline: 0; color: var(--foreground); -webkit-text-fill-color: currentColor; resize: none;
+}
+.roe-readonly :is(input, textarea)::placeholder { color: transparent; }
+.roe-readonly button[role="combobox"]:disabled svg { display: none; }
+.roe-readonly input[type="radio"]:disabled:not(:checked) { opacity: 0.45; }
+.roe-readonly label:has(input[type="radio"]:checked) { font-weight: 600; }

@@ -514,7 +514,7 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-baseline gap-3"><Heading level={2}>{form.label || t("새 RoE")}</Heading><span className="whitespace-nowrap text-sm text-muted-foreground">{selected ? `v${selected.version} · ${t(statusWord(selected))}${selected.approved_by ? ` · ${selected.approved_by}` : ""}` : ""}</span></div>
         <div className="flex flex-wrap items-center gap-2">
-          <span role="status" aria-live="polite" className="text-xs text-muted-foreground">{busy || autosave === "saving" ? t("저장 중…") : autosave === "failed" ? t("저장 실패") : readonly ? t("읽기 전용") : dirty ? t("저장하지 않은 변경") : saveState === "saved" || autosave === "saved" ? t("저장됨") : t("변경 없음")}</span>
+          <span role="status" aria-live="polite" className="text-xs text-muted-foreground">{busy || autosave === "saving" ? t("저장 중…") : autosave === "failed" ? t("저장 실패") : readonly ? t("읽기 전용") : dirty && !selected && JSON.stringify(form) === baseline ? t("새 문서") : dirty ? t("저장하지 않은 변경") : saveState === "saved" || autosave === "saved" ? t("저장됨") : t("변경 없음")}</span>
           {editorReady && <KitButton appearance="secondary" disabled={busy || analyzing} label={t("템플릿으로 저장")} onClick={() => setSaveTemplate({ name: form.label, industry: "" })} />}
           {selected && <KitButton appearance="secondary" disabled={busy || analyzing} label={t("새 버전")} onClick={async () => { if (!dirty || await confirm({ title: t("저장하지 않은 변경을 취소할까요?"), destructive: true })) restore(selected); }} />}
           {!readonly && dirty && <KitButton appearance="subtle" disabled={busy || analyzing} label={t("변경 취소")} onClick={discardChanges} />}
@@ -554,10 +554,10 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
     { label: "요청 제한", value: t("초당 {n}회", { n: form.operational_limits.requests_per_second }) },
     { label: "승인", value: selected ? `${statusWord(selected)}${selected.approved_by ? ` · ${selected.approved_by}` : ""}` : t("저장 전") },
   ];
-  const summaryIssues: SummaryIssue[] = problems.filter((problem) => problem.level === "error").map((problem) => ({ id: problem.id, text: problem.text, onGo: () => void goTo(problem.section, problem.fields?.[0]) }));
+  const summaryIssues: SummaryIssue[] = problems.filter((problem) => problem.level === "error").map((problem) => ({ id: problem.id, text: problem.text, quiet: !showErrors && !problem.id.startsWith("required-"), onGo: () => void goTo(problem.section, problem.fields?.[0]) }));
   const editorBody = (
     <>
-    <fieldset disabled={busy || analyzing} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
+    <fieldset disabled={busy || analyzing} className={cn("m-0 flex min-w-0 flex-col gap-4 border-0 p-0", readonly && "roe-readonly")}>
     {readonly && <p className="m-0 text-sm text-muted-foreground">{t("승인·폐기된 버전은 읽기 전용입니다. 수정하려면 새 버전을 만드세요.")}</p>}
     {selected?.status === "draft" && selected.lifecycle_status === "review" && !canApprove && <p className="m-0 text-sm text-muted-foreground">{t("승인은 권한이 위임된 로그인 계정에서만 가능합니다.")}</p>}
     {message && <div role={saveState === "error" ? "alert" : "status"} className={cn("flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm", saveState === "error" ? "border-destructive/40 text-destructive" : saveState === "saved" ? "border-success-solid/30 bg-success-solid/10 text-success" : "border-border bg-secondary/50 text-foreground")}><AlertTriangle className="size-4" />{message}</div>}

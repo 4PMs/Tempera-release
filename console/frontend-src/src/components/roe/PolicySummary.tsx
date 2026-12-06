@@ -3,7 +3,8 @@ import { cn } from "@/lib/utils";
 import { STATE_LABEL, STATE_ORDER, type EnforcementState } from "./enforcement";
 
 export type SummaryRow = { label: string; value: string };
-export type SummaryIssue = { id: string; text: string; onGo?: () => void };
+/** `quiet`: still to be filled in, not yet attempted; it is counted in one neutral line until the customer saves or asks to be taken to it. */
+export type SummaryIssue = { id: string; text: string; quiet?: boolean; onGo?: () => void };
 
 /**
  * The policy as it will run, beside the form: what the customer has set, how much of it the Runtime enforces, the approval state and what
@@ -12,6 +13,7 @@ export type SummaryIssue = { id: string; text: string; onGo?: () => void };
 export function PolicySummary({ title, status, rows, counts, issues }: {
   title: string; status: string; rows: SummaryRow[]; counts: Record<EnforcementState, number> | undefined; issues: SummaryIssue[];
 }) {
+  const quiet = issues.filter((issue) => issue.quiet);
   return (
     <section aria-label={t(title)} className="rounded-lg border border-border bg-card">
       <header className="flex items-center justify-between gap-2 px-4 pt-3"><h3 className="m-0 text-sm font-medium">{t(title)}</h3><span className="text-xs text-muted-foreground">{status}</span></header>
@@ -28,7 +30,7 @@ export function PolicySummary({ title, status, rows, counts, issues }: {
         <h4 className="m-0 mb-1.5 text-xs font-medium text-muted-foreground">{t("실행 전 해결할 것")}</h4>
         {issues.length === 0
           ? <p className="m-0 text-sm text-muted-foreground">{t("해결할 문제가 없습니다")}</p>
-          : <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-sm">{issues.map((issue) => <li key={issue.id}>{issue.onGo
+          : <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-sm">{quiet.length > 0 && <li><button type="button" onClick={quiet[0].onGo} className="w-full rounded-sm text-left text-muted-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{t("필수 {n}개 남음", { n: quiet.length })}</button></li>}{issues.filter((issue) => !issue.quiet).map((issue) => <li key={issue.id}>{issue.onGo
             ? <button type="button" onClick={issue.onGo} className="w-full rounded-sm text-left text-destructive underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{issue.text}</button>
             : <span className="text-destructive">{issue.text}</span>}</li>)}</ul>}
       </div>
