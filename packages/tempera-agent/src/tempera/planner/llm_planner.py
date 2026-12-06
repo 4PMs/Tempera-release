@@ -49,11 +49,12 @@ from tempera.planner.model_response import (
 )
 from tempera.planner.response_interpreter import PlannerResponseInterpreter
 from tempera.state.agent_state import ActionProposal, AgentState
+from tempera.runtime.config import DEFAULT_PLANNER_REQUEST_TIMEOUT_SECONDS
 
 # 기존 코드/문서가 참조할 수 있는 이름을 그대로 유지한다(backward compat).
 DEEPSEEK_CHAT_COMPLETIONS_URL = "https://api.deepseek.com/chat/completions"
 DEFAULT_MODEL = DEEPSEEK_DEFAULT_MODEL
-REQUEST_TIMEOUT_SECONDS = 30
+REQUEST_TIMEOUT_SECONDS = DEFAULT_PLANNER_REQUEST_TIMEOUT_SECONDS
 
 SYSTEM_PROMPT = """너는 보안 검증 Agent의 Planner다.
 

@@ -30,6 +30,7 @@ from tempera.roe_rs.response_filter import (
 from tempera.scope.scope_guard import ScopeGuard
 from tempera.state.http_action import HttpActionPayload
 from tempera.state.web_url import format_http_action_identity
+from tempera.runtime.config import DEFAULT_REQUEST_TIMEOUT_SECONDS
 
 
 # The approval floor below never trusts a caller-supplied may_modify_state alone: every action-creation path (the normal
@@ -180,7 +181,7 @@ def _attempt_key(action: HttpAction, scope: ActionScope) -> str:
 class RequestsHttpTransport:
     """Single request transport; redirects, proxy environment and retries are disabled."""
 
-    def __init__(self, *, timeout_seconds: float = 10, body_limit: int = 65536,
+    def __init__(self, *, timeout_seconds: float = DEFAULT_REQUEST_TIMEOUT_SECONDS, body_limit: int = 65536,
                  session: requests.Session | None = None):
         if timeout_seconds <= 0 or body_limit < 1:
             raise ValueError('transport limits must be positive')

@@ -17,7 +17,6 @@ from tempera.restraint.impact_policy import ImpactPolicy
 from tempera.scope.target_scope import derive_target_scope, validate_legacy_http_scope
 from tempera.state.agent_state import AgentState, InventoryTarget, Scope, Target
 from tempera.state.operation import _vm_id
-from tempera.verification.state import VERIFICATION_MODES
 
 RUN_ID_FORMAT = "%Y%m%d-%H%M%S"
 AUTONOMOUS_EXECUTION_PROFILE = "autonomous"
@@ -26,6 +25,9 @@ ROE_EXECUTION_PROFILES = frozenset({"roe", "read_only_first"})
 # Operational defaults live here so Console and Runtime cannot silently drift.
 # Safety invariants remain in their existing policy/scope validators.
 DEFAULT_REQUEST_TIMEOUT_SECONDS = 10.0
+DEFAULT_PROVIDER_REQUEST_TIMEOUT_SECONDS = 180
+DEFAULT_PLANNER_REQUEST_TIMEOUT_SECONDS = 30
+DEFAULT_OLLAMA_CONNECT_TIMEOUT_SECONDS = 120
 DEFAULT_MAX_RUN_SECONDS = 900
 DEFAULT_EXHAUSTIVE_MAX_RUN_SECONDS = 3600
 DEFAULT_WORKER_COUNT = 1
@@ -165,6 +167,8 @@ def resolve_execution_profile(config: dict[str, Any]) -> str:
 
 def resolve_verification_mode(config: dict[str, Any]) -> str:
     """Resolve the finding-verification migration mode without breaking old configs."""
+    from tempera.verification.state import VERIFICATION_MODES
+
     verification = config.get("verification", {})
     if not isinstance(verification, dict):
         raise TypeError("verification must be a mapping")
