@@ -24,7 +24,7 @@ import { COMMON_INDUSTRIES } from "./industry";
 import { RoeHistory } from "./RoeHistory";
 import { RoeExceptions } from "./RoeExceptions";
 import { TemplateMap } from "./TemplateMap";
-import { PolicySummary, type SummaryIssue, type SummaryRow } from "./PolicySummary";
+import { PolicySummary, type SummaryIssue, type SummarySection } from "./PolicySummary";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { countConfigured, notEnforced, stateOf, STATE_LABEL, type EnforcementReport } from "./enforcement";
 import { PolicyChecks } from "./PolicyChecks";
@@ -546,13 +546,26 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
     return names.length ? <span className="text-xs text-muted-foreground">{t("기록만")}: {names.join(", ")}</span> : null;
   };
   const impactRows = (["data_integrity", "business_side_effects", "sensitive_data"] as const).map((key) => impactDecision(form.impact_policy?.[key], IMPACT_DEFAULTS[key]));
-  const summaryRows: SummaryRow[] = [
-    { label: "점검 대상", value: t("허용 {a}개 · 제외 {b}개", { a: form.scope_rules.filter((rule) => rule.value.trim() && rule.access_level !== "excluded").length, b: form.scope_rules.filter((rule) => rule.value.trim() && rule.access_level === "excluded").length }) },
-    { label: "점검 목표", value: [...(objectiveScope.areas ?? []).map((id) => t(OBJECTIVE_CHOICES.find(([key]) => key === id)?.[1] ?? id)), ...((objectiveScope.extra ?? "").split("\n").filter((line) => line.trim()).length ? [t("추가 {n}개", { n: (objectiveScope.extra ?? "").split("\n").filter((line) => line.trim()).length })] : [])].join(" · ") || t("실행할 때 고름") },
-    { label: "기간", value: form.valid_from && form.valid_until ? `${form.valid_from.replace("T", " ")} ~ ${form.valid_until.replace("T", " ")} (${form.timezone})` : t("정해지지 않음") },
-    { label: "영향 제한", value: t("차단 {a} · 승인 필요 {b} · 허용 {c}", { a: impactRows.filter((value) => value === "deny").length, b: impactRows.filter((value) => value === "require_approval").length, c: impactRows.filter((value) => value === "allow").length }) },
-    { label: "요청 제한", value: t("초당 {n}회", { n: form.operational_limits.requests_per_second }) },
-    { label: "승인", value: selected ? `${statusWord(selected)}${selected.approved_by ? ` · ${selected.approved_by}` : ""}` : t("저장 전") },
+  const fresh = blank();
+  const same = (left: unknown, right: unknown) => JSON.stringify(left) === JSON.stringify(right);
+  const missingIn = (fields: string[]) => errors.filter((problem) => problem.fields?.some((field) => fields.includes(field))).length;
+  const jump = (section: string, field?: string) => () => void goTo(section as ProblemSection, field);
+  const basicMissing = missingIn(["company_id", "engagement_id", "label", "environment_id"]);
+  const targetsMissing = errors.filter((problem) => problem.section === "targets").length;
+  const validityMissing = missingIn(["valid_from", "valid_until"]);
+  const firstMissing = (fields: string[]) => errors.find((problem) => problem.fields?.some((field) => fields.includes(field)))?.fields?.[0];
+  const forbiddenCount = objectiveScope.forbidden_techniques.length + (objectiveScope.excluded ?? "").split("\n").filter((line) => line.trim()).length;
+  const areaCount = (objectiveScope.areas ?? []).length;
+  const withDefault = (value: string, isDefault: boolean) => isDefault ? `${value} · ${t("기본값")}` : value;
+  const summarySections: SummarySection[] = [
+    { id: "basic", label: "점검 정보", value: basicMissing ? t("필수 {n}개 남음", { n: basicMissing }) : form.label, state: basicMissing ? "required" : "done", onGo: jump("basic", firstMissing(["company_id", "engagement_id", "label", "environment_id"])) },
+    { id: "targets", label: "점검 대상", value: targetsMissing ? t("허용 대상 필요") : t("허용 {a}개 · 제외 {b}개", { a: form.scope_rules.filter((rule) => rule.value.trim() && rule.access_level !== "excluded").length, b: form.scope_rules.filter((rule) => rule.value.trim() && rule.access_level === "excluded").length }), state: targetsMissing ? "required" : "done", onGo: jump("targets") },
+    { id: "validity", label: "유효 기간", value: validityMissing ? t("필수 {n}개 남음", { n: validityMissing }) : form.valid_from && form.valid_until ? `${form.valid_from.slice(0, 10)} ~ ${form.valid_until.slice(0, 10)}` : t("정해지지 않음"), state: validityMissing ? "required" : "done", onGo: jump("validity", firstMissing(["valid_from", "valid_until"])) },
+    { id: "objectives", label: "점검 목표", value: areaCount + forbiddenCount === 0 && !(objectiveScope.extra ?? "").trim() ? t("실행할 때 고름") : [areaCount ? t("영역 {n}개", { n: areaCount }) : "", forbiddenCount ? t("금지 {n}개", { n: forbiddenCount }) : ""].filter(Boolean).join(" · ") || t("추가 목표"), state: same(form.objective_scope, fresh.objective_scope) ? "default" : "done", onGo: jump("objectives") },
+    { id: "impact", label: "영향 제한", value: (report?.required_unmet?.length ?? 0) > 0 ? t("필수 보호 미집행") : withDefault(t("차단 {a} · 승인 필요 {b} · 허용 {c}", { a: impactRows.filter((value) => value === "deny").length, b: impactRows.filter((value) => value === "require_approval").length, c: impactRows.filter((value) => value === "allow").length }), form.impact_policy == null), state: (report?.required_unmet?.length ?? 0) > 0 ? "error" : form.impact_policy == null ? "default" : "done", onGo: jump("impact") },
+    { id: "approval", label: "승인과 중단", value: withDefault(form.approval_policy.scope_expansion === "deny" ? t("범위 확대 차단") : t("범위 확대 승인 필요"), same([form.approval_policy, form.stop_conditions, form.operational_limits.stop_on_scope_exit, form.operational_limits.stop_on_repetition], [fresh.approval_policy, fresh.stop_conditions, fresh.operational_limits.stop_on_scope_exit, fresh.operational_limits.stop_on_repetition])), state: same([form.approval_policy, form.stop_conditions, form.operational_limits.stop_on_scope_exit, form.operational_limits.stop_on_repetition], [fresh.approval_policy, fresh.stop_conditions, fresh.operational_limits.stop_on_scope_exit, fresh.operational_limits.stop_on_repetition]) ? "default" : "done", onGo: jump("approval") },
+    { id: "limits", label: "실행 제한", value: withDefault(t("초당 {n}회", { n: form.operational_limits.requests_per_second }), same(form.operational_limits, fresh.operational_limits)), state: same(form.operational_limits, fresh.operational_limits) ? "default" : "done", onGo: jump("limits") },
+    { id: "credentials", label: "테스트 계정과 데이터", value: withDefault(t("보존 {n}일", { n: form.data_policy.retention_days }), same([form.credential_policy, form.data_policy], [fresh.credential_policy, fresh.data_policy])), state: same([form.credential_policy, form.data_policy], [fresh.credential_policy, fresh.data_policy]) ? "default" : "done", onGo: jump("credentials") },
   ];
   const summaryIssues: SummaryIssue[] = problems.filter((problem) => problem.level === "error").map((problem) => ({ id: problem.id, text: problem.text, quiet: !showErrors && !problem.id.startsWith("required-"), onGo: () => void goTo(problem.section, problem.fields?.[0]) }));
   const missingFieldsMessage = saveState === "error" && message.startsWith("저장하지 못했습니다. 다음 항목");
@@ -602,10 +615,6 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
                 <Field label="적용 환경 *" name="environment_id" error={errorFor("environment_id")} reveal={showErrors}><Select disabled={readonly || Boolean(environmentId)} value={form.environment_id} onChange={(e) => update("environment_id", e.target.value)}><option value="">환경 선택</option>{environments.map((env) => <option key={env.name} value={env.name}>{env.name}</option>)}</Select></Field>
                 <Field label="테스트 유형"><Select disabled={readonly} value={form.test_type} onChange={(e) => update("test_type", e.target.value)}><option value="web">웹·API</option><option value="network">네트워크</option><option value="cloud">클라우드</option><option value="redteam">레드팀</option></Select></Field>
                 <Field label="테스트 목적"><Input disabled={readonly} value={form.purpose} onChange={(e) => update("purpose", e.target.value)} /></Field>
-              </div>
-              <div className="grid gap-3 border-t border-border pt-4 sm:grid-cols-2">
-                <Field label={`유효 시작 * (${form.timezone})`} name="valid_from" error={errorFor("valid_from")} reveal={showErrors}><Input disabled={readonly} type="datetime-local" value={form.valid_from} onChange={(e) => update("valid_from", e.target.value)} /></Field>
-                <Field label={`유효 종료 * (${form.timezone})`} name="valid_until" error={errorFor("valid_until")} reveal={showErrors}><Input disabled={readonly} type="datetime-local" value={form.valid_until} onChange={(e) => update("valid_until", e.target.value)} /></Field>
                 <Field label="담당자"><Input disabled={readonly} value={form.owner} onChange={(e) => update("owner", e.target.value)} /></Field>
                 <Field label="검토자"><Input disabled={readonly} value={form.reviewer} onChange={(e) => update("reviewer", e.target.value)} /></Field>
               </div>
@@ -635,6 +644,13 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
                   })}
                 </tbody>
               </table>
+            </div>
+          </Block>
+
+          <Block id="validity" title="유효 기간">
+            <div className="grid gap-3 sm:grid-cols-2">
+                <Field label={`유효 시작 * (${form.timezone})`} name="valid_from" error={errorFor("valid_from")} reveal={showErrors}><Input disabled={readonly} type="datetime-local" value={form.valid_from} onChange={(e) => update("valid_from", e.target.value)} /></Field>
+                <Field label={`유효 종료 * (${form.timezone})`} name="valid_until" error={errorFor("valid_until")} reveal={showErrors}><Input disabled={readonly} type="datetime-local" value={form.valid_until} onChange={(e) => update("valid_until", e.target.value)} /></Field>
             </div>
           </Block>
 
@@ -671,6 +687,20 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
 
           <ImpactScope policy={form.impact_policy} preview={impactPreview} report={report} required={form.required_protections ?? []} readonly={readonly} onChange={(next) => update("impact_policy", next)} onRequired={(list) => update("required_protections", list)} />
 
+          <Block id="approval" title="승인과 중단" aside={recordedNote("approval")}>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="범위를 넓히려 할 때"><RadioGroup label="범위를 넓히려 할 때" disabled={readonly} value={form.approval_policy.scope_expansion === "deny" ? "deny" : "require_approval"} onChange={(value) => update("approval_policy", { ...form.approval_policy, scope_expansion: value })} options={[{ value: "require_approval", label: t("승인 필요") }, { value: "deny", label: t("차단") }]} /></Field>
+              <Field label="비상 연락처"><Input disabled={readonly} value={form.approval_policy.emergency_contact} placeholder="예) soc@company.example, 010-0000-0000" onChange={(e) => update("approval_policy", { ...form.approval_policy, emergency_contact: e.target.value })} /></Field>
+            </div>
+            <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4">
+              <div className="flex flex-wrap gap-x-6 gap-y-2">
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={readonly} checked={form.operational_limits.stop_on_scope_exit ?? true} onChange={(e) => update("operational_limits", { ...form.operational_limits, stop_on_scope_exit: e.target.checked })} />{t("범위를 벗어나면 중지")}</label>
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={readonly} checked={form.operational_limits.stop_on_repetition ?? true} onChange={(e) => update("operational_limits", { ...form.operational_limits, stop_on_repetition: e.target.checked })} />{t("같은 행동이 반복되면 중지")}</label>
+              </div>
+              <Field label="중단 조건" hint={t("한 줄에 하나, 하나라도 해당하면 중지")}><textarea disabled={readonly} rows={3} className={cn(textareaClass, "min-h-0")} value={form.stop_conditions.join("\n")} onChange={(e) => update("stop_conditions", e.target.value.split("\n"))} /></Field>
+            </div>
+          </Block>
+
           <Block id="limits" title="실행 제한" aside={recordedNote("limits")}>
             <div className="grid gap-3 sm:grid-cols-3">
               <Field label="초당 요청"><UnitInput unit="회/초" disabled={readonly} min="1" value={form.operational_limits.requests_per_second} onChange={(e) => update("operational_limits", { ...form.operational_limits, requests_per_second: Number(e.target.value) })} /></Field>
@@ -697,27 +727,13 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
               <Field label="외부 AI 모델로 전송"><Select disabled={readonly} value={form.data_policy.external_ai ?? "masked_only"} onChange={(e) => update("data_policy", { ...form.data_policy, external_ai: e.target.value })}><option value="deny">금지</option><option value="masked_only">마스킹 후 허용</option><option value="allow">허용</option></Select></Field>
             </div>
           </Block>
-
-          <Block id="approval" title="승인과 중단" aside={recordedNote("approval")}>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="범위를 넓히려 할 때"><RadioGroup label="범위를 넓히려 할 때" disabled={readonly} value={form.approval_policy.scope_expansion === "deny" ? "deny" : "require_approval"} onChange={(value) => update("approval_policy", { ...form.approval_policy, scope_expansion: value })} options={[{ value: "require_approval", label: t("승인 필요") }, { value: "deny", label: t("차단") }]} /></Field>
-              <Field label="비상 연락처"><Input disabled={readonly} value={form.approval_policy.emergency_contact} placeholder="예) soc@company.example, 010-0000-0000" onChange={(e) => update("approval_policy", { ...form.approval_policy, emergency_contact: e.target.value })} /></Field>
-            </div>
-            <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4">
-              <div className="flex flex-wrap gap-x-6 gap-y-2">
-                <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={readonly} checked={form.operational_limits.stop_on_scope_exit ?? true} onChange={(e) => update("operational_limits", { ...form.operational_limits, stop_on_scope_exit: e.target.checked })} />{t("범위를 벗어나면 중지")}</label>
-                <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={readonly} checked={form.operational_limits.stop_on_repetition ?? true} onChange={(e) => update("operational_limits", { ...form.operational_limits, stop_on_repetition: e.target.checked })} />{t("같은 행동이 반복되면 중지")}</label>
-              </div>
-              <Field label="중단 조건" hint={t("한 줄에 하나, 하나라도 해당하면 중지")}><textarea disabled={readonly} rows={3} className={cn(textareaClass, "min-h-0")} value={form.stop_conditions.join("\n")} onChange={(e) => update("stop_conditions", e.target.value.split("\n"))} /></Field>
-            </div>
-          </Block>
           <Block id="tests" title="테스트 케이스">
             <RoeTestCases tests={form.test_cases} readonly={readonly} onChange={(testCases) => update("test_cases", testCases)} />
           </Block>
         </>}
       </div>
       {editorReady && <aside className="flex flex-col gap-4 xl:sticky xl:top-3">
-        <PolicySummary title="적용될 정책" status={selected ? statusWord(selected) : t("초안")} rows={summaryRows} counts={report ? countConfigured(report) : undefined} issues={summaryIssues} />
+        <PolicySummary title="적용될 정책" status={selected ? statusWord(selected) : t("초안")} sections={summarySections} counts={report ? countConfigured(report) : undefined} issues={summaryIssues} />
         <PolicyChecks problems={problems.filter((problem) => problem.level === "warning")} tests={tests} onGo={goTo} onTrace={(test) => { setTrace({ target: test.target, action: test.action, at: test.at, seq: Date.now() }); setTab("simulate"); }} />
       </aside>}
     </div>}
