@@ -32,6 +32,13 @@ from tempera.state.http_action import HttpActionPayload
 from tempera.state.web_url import format_http_action_identity
 
 
+# The approval floor below never trusts a caller-supplied may_modify_state alone: every action-creation path (the normal
+# Worker dispatch, a scenario step, a safe-proof alternative) gets the same mandatory-approval floor for these methods,
+# regardless of what may_modify_state it happened to set. GET/HEAD/OPTIONS stay unaffected; this only ever adds the floor
+# POST already had, never removes it.
+_STATE_CHANGING_METHODS = frozenset({'POST', 'PUT', 'PATCH', 'DELETE'})
+
+
 @dataclass(frozen=True)
 class ActionScope:
     allowed_hosts: tuple[str, ...]
@@ -301,7 +308,7 @@ class ActionBoundary:
         # An Impact-aware RoE `require_approval` is for a person alone; the AI judge may only comment on it.
         human_only = decision.outcome == DecisionOutcome.REQUIRE_APPROVAL and decision.policy_ref == 'impact_aware_roe'
         mandatory_approval = (decision.outcome == DecisionOutcome.REQUIRE_APPROVAL
-                              or action.method == 'POST' or action.may_modify_state
+                              or action.method.upper() in _STATE_CHANGING_METHODS or action.may_modify_state
                               or action.risk == 'high')
         if (self.capability_only and mandatory_approval and self.approval_gate is None and self.scope.destructive_actions
                 and (impact is None or impact.decision != DecisionOutcome.REQUIRE_APPROVAL.value)):
