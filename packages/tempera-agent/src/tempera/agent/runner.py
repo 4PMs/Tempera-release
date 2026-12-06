@@ -84,7 +84,12 @@ from tempera.evidence.finding_recorder import FindingRecorder
 from tempera.evidence.store import EvidenceStore
 from tempera.report.report import publish
 from tempera.roe_rs.response_filter import RoeRsResponseFilter, build_response_filter
-from tempera.runtime.config import capability_only_http_write_enabled, resolve_impact_policy, resolve_verification_mode
+from tempera.runtime.config import (
+    capability_only_http_write_enabled,
+    resolve_impact_policy,
+    resolve_runtime_configuration,
+    resolve_verification_mode,
+)
 from tempera.tools.diagnostic_artifact import (
     DiagnosticArtifactReader,
     DiagnosticArtifactStore,
@@ -95,16 +100,12 @@ from tempera.verification import GatewayEvidenceReader, RuleBasedVerifier, TaskE
 from tempera.verification.semantic import HybridVerifier, SemanticUsage
 
 _DATABASE = "tasks.sqlite3"
-_DEFAULT_MAX_RUN_SECONDS = 900
-
-
 def _resolved_max_run_seconds(runtime: dict) -> int:
     """TaskStore treats a task's stored timeout_seconds==0 as no deadline (see storage/task_store.py:649),
     and the Console/scenario paths already pass an explicit 0 through unchanged. Only an absent or
     explicitly-null runtime.max_run_seconds should fall back to the default; a configured 0 must stay 0,
     not be silently coerced into the default by an `or` short-circuit."""
-    value = runtime.get("max_run_seconds", _DEFAULT_MAX_RUN_SECONDS)
-    return _DEFAULT_MAX_RUN_SECONDS if value is None else int(value)
+    return int(resolve_runtime_configuration({"runtime": runtime}).max_run_seconds)
 
 
 class _SemanticCache:
@@ -323,31 +324,26 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                                    or any(not isinstance(item, dict) for item in objectives)):
         raise ValueError("goal.objectives must be a list of objects aligned with goal.goals")
     runtime = config["runtime"]
+    runtime_config = resolve_runtime_configuration(config)
     verification_mode = summary.get("verification_mode") or resolve_verification_mode(config)
     if verification_mode == "enforced":
         raise ValueError(
             "verification.mode=enforced requires the VerificationAgent to be connected"
         )
-    stall_rounds = runtime.get("stall_rounds", 4)
-    if type(stall_rounds) is not int or stall_rounds < 1:
-        raise ValueError("runtime.stall_rounds must be an integer >= 1")
+    stall_rounds = runtime_config.stall_rounds
     # Emergency ceiling for runs without a step count. It is a safety setting, reported as safety_step_limit,
     # and never the normal way a run ends.
-    safety_step_ceiling = runtime.get("safety_step_ceiling", 1000)
-    if type(safety_step_ceiling) is not int or safety_step_ceiling < 1:
-        raise ValueError("runtime.safety_step_ceiling must be an integer >= 1")
+    safety_step_ceiling = runtime_config.safety_step_ceiling
     schedule_weights = runtime.get("schedule_weights")
     if schedule_weights is not None and (not isinstance(schedule_weights, dict) or any(
             type(value) not in (int, float) for value in schedule_weights.values())):
         raise ValueError("runtime.schedule_weights must map weight names to numbers")
-    worker_count = runtime.get("worker_count", 1)
-    if type(worker_count) is not int or worker_count < 1:
-        raise ValueError("runtime.worker_count must be an integer >= 1")
-    coalesce = runtime.get("planner_coalesce_seconds", 0.0)
+    worker_count = runtime_config.worker_count
+    coalesce = runtime_config.planner_coalesce_seconds
     if (type(coalesce) not in (int, float) or not isfinite(coalesce)
             or not 0 <= coalesce <= 1):
         raise ValueError("runtime.planner_coalesce_seconds must be between 0 and 1")
-    heartbeat = runtime.get("planner_heartbeat_seconds", 0.0)
+    heartbeat = runtime_config.planner_heartbeat_seconds
     if (type(heartbeat) not in (int, float) or not isfinite(heartbeat)
             or heartbeat < 0):
         raise ValueError("Planner heartbeat 간격은 0 이상 유한한 숫자여야 합니다")
@@ -378,7 +374,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         raise ValueError("policy.review_planner_response requires an LLM planner and enabled roe_rs")
     if transport is None:
         transport = RequestsHttpTransport(
-            timeout_seconds=float(runtime.get("request_timeout_seconds", 10)),
+            timeout_seconds=float(runtime_config.request_timeout_seconds),
         )
     # With gateway.enabled every request carries its action id and the Gateway control header (see docs/architecture/GATEWAY_CORRELATION_CONTRACT.md).
     transport = wrap_gateway_transport(config, transport)

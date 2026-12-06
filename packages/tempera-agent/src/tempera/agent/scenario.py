@@ -17,7 +17,7 @@ from tempera.agent.runner import _MetadataOnlyFilter, _PassThroughFilter
 from tempera.db.tasks import TaskStore
 from tempera.evidence.store import EvidenceStore
 from tempera.roe_rs.response_filter import build_response_filter
-from tempera.runtime.config import resolve_impact_policy
+from tempera.runtime.config import resolve_impact_policy, resolve_runtime_configuration
 
 
 def _steps(manifest: dict) -> list[dict]:
@@ -38,6 +38,11 @@ def _steps(manifest: dict) -> list[dict]:
     return steps
 
 
+def _runtime(config: dict) -> dict:
+    """Use the shared runtime defaults while retaining scenario-only settings."""
+    return {**config["runtime"], **resolve_runtime_configuration(config).as_dict()}
+
+
 def run_readonly_scenario(config_path: Path, config: dict, summary: dict, manifest: dict,
                           *, transport=None, response_filter=None) -> dict:
     steps = _steps(manifest)
@@ -56,14 +61,14 @@ def run_readonly_scenario(config_path: Path, config: dict, summary: dict, manife
     if response_filter is None:
         response_filter = _MetadataOnlyFilter()
     if transport is None:
-        transport = RequestsHttpTransport(timeout_seconds=float(
-            config["runtime"].get("request_timeout_seconds", 10)))
+        runtime = _runtime(config)
+        transport = RequestsHttpTransport(timeout_seconds=float(runtime["request_timeout_seconds"]))
     root = Path(config["runtime"].get("artifact_dir") or ".run_results")
     run_dir = root / "runs" / uuid4().hex
     run_dir.mkdir(parents=True, exist_ok=False)
     store = TaskStore(run_dir / "tasks.sqlite3")
     task_id = store.create("Read-only scenario", summary["goal"],
-                           timeout_seconds=int(config["runtime"].get("max_run_seconds", 0)))
+                           timeout_seconds=int(runtime["max_run_seconds"]))
     store.admit(task_id, ready=True)
     store.bootstrap(task_id, goals=[], constraints=goal_constraints(config))
     store.stamp_first_run(task_id)
@@ -165,7 +170,7 @@ def run_http_scenario(config_path: Path, config: dict, summary: dict, manifest: 
     run_dir.mkdir(parents=True, exist_ok=False)
     store = TaskStore(run_dir / "tasks.sqlite3")
     task_id = store.create("HTTP scenario", summary["goal"],
-                           timeout_seconds=int(config["runtime"].get("max_run_seconds", 0)))
+                           timeout_seconds=int(_runtime(config)["max_run_seconds"]))
     store.admit(task_id, ready=True)
     store.bootstrap(task_id, goals=[], constraints=goal_constraints(config))
     store.stamp_first_run(task_id)
@@ -209,8 +214,8 @@ def resume_http_scenario(run_dir: Path, config_path: Path, config: dict, summary
             config.get("roe_rs"), base_dir=Path(config_path).resolve().parent,
         ) or (_PassThroughFilter() if config.get("response_filter") == "passthrough" else _MetadataOnlyFilter())
     if transport is None:
-        transport = RequestsHttpTransport(timeout_seconds=float(
-            config["runtime"].get("request_timeout_seconds", 10)))
+        runtime = _runtime(config)
+        transport = RequestsHttpTransport(timeout_seconds=float(runtime["request_timeout_seconds"]))
     boundary = ActionBoundary(store, scope, response_filter, transport)
     evidence = EvidenceStore(run_dir / "evidence", store)
     try:

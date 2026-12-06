@@ -28,6 +28,7 @@ from tempera.evidence.gateway_correlation import (
     GatewayHttpCorrelationAdapter,
 )
 from tempera.evidence.redaction import redact, redact_text, redact_url
+from tempera.runtime.config import resolve_runtime_configuration
 from tempera.executor.container_shell_executor import (
     ContainerShellExecutionResult,
     ContainerShellExecutor,
@@ -117,9 +118,10 @@ class PolicyGate:
             self.state.operation_plan = operation_plan
 
         runtime_config = self.config["runtime"]
+        effective_runtime = resolve_runtime_configuration(self.config)
         self.max_steps: int = runtime_config["max_steps"]
-        self.timeout_seconds = runtime_config["request_timeout_seconds"]
-        max_run_seconds = runtime_config.get("max_run_seconds", 900)
+        self.timeout_seconds = effective_runtime.request_timeout_seconds
+        max_run_seconds = effective_runtime.max_run_seconds
         if (
             isinstance(max_run_seconds, bool)
             or not isinstance(max_run_seconds, (int, float))

@@ -34,7 +34,8 @@ export const DEFAULT_SETTINGS: RunSettings = {
   budget: "20000",
   temp: "0.2",
   seed: "42",
-  timeout: "120",
+  // Empty means unset; the backend records the effective default. A typed 120 is explicit.
+  timeout: "",
   maxRps: "",
   reset: true,
   enforcePolicy: false,

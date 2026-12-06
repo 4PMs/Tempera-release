@@ -32,6 +32,13 @@ from console.backend.runs.local_gateway import (
     independent_gateway_evidence,
     seal_gateway_export,
 )
+from tempera.runtime.config import (
+    DEFAULT_EXHAUSTIVE_MAX_RUN_SECONDS,
+    DEFAULT_MAX_RUN_SECONDS,
+    DEFAULT_REQUEST_TIMEOUT_SECONDS,
+    DEFAULT_PLANNER_HEARTBEAT_SECONDS,
+    resolve_runtime_configuration,
+)
 
 
 def _now() -> str:
@@ -475,6 +482,14 @@ class LocalOrchestrator:
                    "provider": provider, "model": request.get("model") or "deepseek-chat"}
         if base_url and provider in {"openai", "ollama"}:
             planner["base_url"] = _container_target(base_url)
+        # None means omitted. Any number, including the historical UI value 120,
+        # is an explicit operator choice and must survive the Console boundary.
+        configured_timeout = request.get("timeout")
+        max_run_seconds = (
+            configured_timeout
+            if configured_timeout is not None
+            else (DEFAULT_EXHAUSTIVE_MAX_RUN_SECONDS if request.get("exhaustive_assessment") else DEFAULT_MAX_RUN_SECONDS)
+        )
         config = {
             "target": {"url": target},
             "http_test_mode": request.get("http_test_mode", "read_only"),
@@ -499,14 +514,15 @@ class LocalOrchestrator:
                 "max_steps": request.get("max_steps"),
                 "unbounded_steps": bool(request.get("autonomous_unbounded", False)
                                          or request.get("max_steps") is None),
-                "worker_count": request.get("parallel_workers") or 1,
-                "max_run_seconds": request.get("timeout") if request.get("timeout") not in (None, 120)
-                # Exhaustive assessments need enough wall-clock time to close
-                # all coverage gates instead of being cut off mid-objective.
-                else (3600 if request.get("exhaustive_assessment") else 900),
-                "request_timeout_seconds": 10,
+                "worker_count": request.get("parallel_workers")
+                if request.get("parallel_workers") is not None
+                else 1,
+                "max_run_seconds": max_run_seconds,
+                "request_timeout_seconds": DEFAULT_REQUEST_TIMEOUT_SECONDS,
                 "resident_planner": request.get("resident_planner", False),
-                "planner_heartbeat_seconds": request.get("planner_heartbeat_seconds") or 5,
+                "planner_heartbeat_seconds": request.get("planner_heartbeat_seconds")
+                if request.get("planner_heartbeat_seconds") is not None
+                else DEFAULT_PLANNER_HEARTBEAT_SECONDS,
                 "artifact_dir": str(root / "agent"),
             },
             "planner": planner,
@@ -556,6 +572,17 @@ class LocalOrchestrator:
             config["goal"]["goals"] = [operator["goal"].strip()]
         config.update(budget_fields(request))
         config.update(verification_fields(request))
+        effective_runtime = resolve_runtime_configuration(config)
+        config["effective_configuration"] = {
+            "schema_version": 1,
+            "runtime": effective_runtime.as_dict(),
+            "safety": {
+                "execution_profile": config["policy"]["execution_profile"],
+                "destructive_actions": config["scope"]["destructive_actions"],
+                "enforce_policy": config["enforce_policy"],
+                "http_test_mode": config["http_test_mode"],
+            },
+        }
         # The approved RoE bound to this Run: the Agent reads its Impact-aware policy from this snapshot.
         if request.get("roe_policy_snapshot"):
             config["roe_policy_snapshot"] = request["roe_policy_snapshot"]

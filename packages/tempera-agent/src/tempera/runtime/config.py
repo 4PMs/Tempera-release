@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 from datetime import datetime
+from dataclasses import asdict, dataclass
 import json
+import math
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -20,6 +22,80 @@ from tempera.verification.state import VERIFICATION_MODES
 RUN_ID_FORMAT = "%Y%m%d-%H%M%S"
 AUTONOMOUS_EXECUTION_PROFILE = "autonomous"
 ROE_EXECUTION_PROFILES = frozenset({"roe", "read_only_first"})
+
+# Operational defaults live here so Console and Runtime cannot silently drift.
+# Safety invariants remain in their existing policy/scope validators.
+DEFAULT_REQUEST_TIMEOUT_SECONDS = 10.0
+DEFAULT_MAX_RUN_SECONDS = 900
+DEFAULT_EXHAUSTIVE_MAX_RUN_SECONDS = 3600
+DEFAULT_WORKER_COUNT = 1
+DEFAULT_PLANNER_HEARTBEAT_SECONDS = 5.0
+DEFAULT_PLANNER_COALESCE_SECONDS = 0.0
+DEFAULT_STALL_ROUNDS = 4
+DEFAULT_SAFETY_STEP_CEILING = 1000
+
+
+@dataclass(frozen=True)
+class RuntimeConfiguration:
+    """Validated operational settings with explicit units and effective values."""
+
+    max_steps: int | None
+    unbounded_steps: bool
+    worker_count: int
+    max_run_seconds: int | float
+    request_timeout_seconds: int | float
+    planner_heartbeat_seconds: int | float
+    planner_coalesce_seconds: int | float
+    stall_rounds: int
+    safety_step_ceiling: int
+
+    def as_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def resolve_runtime_configuration(config: dict[str, Any]) -> RuntimeConfiguration:
+    """Resolve runtime settings once; omitted and explicit values are distinct."""
+    runtime = config.get("runtime", {})
+    if not isinstance(runtime, dict):
+        raise TypeError("runtime must be a mapping")
+
+    max_steps = runtime.get("max_steps")
+    if max_steps is not None and (type(max_steps) is not int or max_steps <= 0):
+        raise ValueError("runtime.max_steps must be a positive integer or null")
+    unbounded = runtime.get("unbounded_steps", max_steps is None)
+    if type(unbounded) is not bool:
+        raise ValueError("runtime.unbounded_steps must be a boolean")
+
+    def positive_number(name: str, default: int | float, *, allow_zero: bool = False):
+        value = runtime.get(name, default)
+        if value is None:
+            value = default
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise ValueError(f"runtime.{name} must be a finite number")
+        if value < 0 or (value == 0 and not allow_zero):
+            raise ValueError(f"runtime.{name} must be {'nonnegative' if allow_zero else 'positive'}")
+        return value
+
+    worker_count = runtime.get("worker_count", DEFAULT_WORKER_COUNT)
+    if type(worker_count) is not int or worker_count < 1:
+        raise ValueError("runtime.worker_count must be an integer >= 1")
+    stall_rounds = runtime.get("stall_rounds", DEFAULT_STALL_ROUNDS)
+    if type(stall_rounds) is not int or stall_rounds < 1:
+        raise ValueError("runtime.stall_rounds must be an integer >= 1")
+    safety_step_ceiling = runtime.get("safety_step_ceiling", DEFAULT_SAFETY_STEP_CEILING)
+    if type(safety_step_ceiling) is not int or safety_step_ceiling < 1:
+        raise ValueError("runtime.safety_step_ceiling must be an integer >= 1")
+    return RuntimeConfiguration(
+        max_steps=max_steps,
+        unbounded_steps=unbounded,
+        worker_count=worker_count,
+        max_run_seconds=positive_number("max_run_seconds", DEFAULT_MAX_RUN_SECONDS, allow_zero=True),
+        request_timeout_seconds=positive_number("request_timeout_seconds", DEFAULT_REQUEST_TIMEOUT_SECONDS),
+        planner_heartbeat_seconds=positive_number("planner_heartbeat_seconds", DEFAULT_PLANNER_HEARTBEAT_SECONDS, allow_zero=True),
+        planner_coalesce_seconds=positive_number("planner_coalesce_seconds", DEFAULT_PLANNER_COALESCE_SECONDS, allow_zero=True),
+        stall_rounds=stall_rounds,
+        safety_step_ceiling=safety_step_ceiling,
+    )
 
 
 def merge_console_run_config(config_path: Path, config: dict[str, Any]) -> dict[str, Any]:
