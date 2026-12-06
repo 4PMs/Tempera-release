@@ -47,9 +47,16 @@ class _FormFieldParser(HTMLParser):
         self.fields: set[str] = set()
         self.values: dict[str, tuple[str, str]] = {}
         self.ids: dict[str, set[str]] = {}
+        self.scripts: list[str] = []
 
     def handle_starttag(self, tag: str, attrs):
         attributes = dict(attrs)
+        if tag.lower() == "script":
+            script_src = attributes.get("src")
+            if isinstance(script_src, str) and script_src.strip():
+                script_src = script_src.strip()
+                if script_src not in self.scripts:
+                    self.scripts.append(script_src)
         name = attributes.get("name")
         if isinstance(name, str) and name.strip():
             name = name.strip()
@@ -94,6 +101,16 @@ def _form_field_aliases(body: bytes) -> dict[str, str]:
         for field_id, names in parser.ids.items()
         if len(names) == 1
     }
+
+
+def _observed_scripts(body: bytes) -> tuple[str, ...]:
+    try:
+        parser = _FormFieldParser()
+        parser.feed(body.decode("utf-8", errors="replace"))
+        parser.close()
+    except (RecursionError, ValueError):
+        return ()
+    return tuple(parser.scripts)
 
 
 def _observed_structural_values(body: bytes) -> dict[str, str]:
@@ -149,6 +166,7 @@ class WorkerToolResult:
     # filtered headers). Stored next to the filtered body; never raw header values.
     response_meta_sha256: str | None = None
     write_audit: dict[str, Any] | None = None
+    observed_scripts: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -169,6 +187,7 @@ class WorkerToolResult:
             "policy_reason": self.policy_reason,
             "response_meta_sha256": self.response_meta_sha256,
             "write_audit": self.write_audit,
+            "observed_scripts": list(self.observed_scripts),
         }
 
 
@@ -510,6 +529,10 @@ class WorkerToolDispatcher:
             action_id=outcome.action_id,
             response_meta_sha256=meta_digest,
             write_audit=write_audit,
+            observed_scripts=(
+                _observed_scripts(outcome.body or b"")
+                if normalized_method == "GET" else ()
+            ),
         )
 
     @staticmethod
