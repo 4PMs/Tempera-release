@@ -34,9 +34,13 @@ SUPPORTED_PROVIDERS = ("deepseek", "ollama", "openai")
 class PlannerProviderError(Exception):
     """Provider 호출 중 발생한 오류. credential/secret 문자열을 담지 않는다."""
 
-    def __init__(self, message: str, *, http_status: int | None = None):
+    def __init__(self, message: str, *, http_status: int | None = None, body: str | None = None):
         super().__init__(message)
         self.http_status = http_status
+        # Bounded (≤300 chars) failure-body excerpt, used only to tell a genuine quota/balance
+        # exhaustion apart from an ordinary transient rate limit (see planner.py's classification).
+        # Error response bodies do not echo request credentials; still kept short defensively.
+        self.body = body[:300] if isinstance(body, str) else None
 
 
 class PlannerProviderResponseError(PlannerProviderError):
@@ -401,7 +405,7 @@ class OpenAIProvider:
         if not (200 <= response.status_code < 300):
             raise PlannerProviderError(
                 f"OpenAI returned a failed status: status_code={response.status_code}",
-                http_status=response.status_code,
+                http_status=response.status_code, body=response.text,
             )
         try:
             data = response.json()
@@ -578,7 +582,7 @@ class OllamaProvider:
             raise PlannerProviderError(
                 "Ollama Cloud가 실패 status를 반환했습니다: "
                 f"status_code={response.status_code}",
-                http_status=response.status_code,
+                http_status=response.status_code, body=response.text,
             )
 
         try:
