@@ -145,6 +145,10 @@ export function RunListPage({ runs, historyLoaded, titleOf, onOpen }: Props) {
   const at = Math.min(page, pages - 1);
   const shown = useMemo(() => rows.slice(at * PAGE_SIZE, (at + 1) * PAGE_SIZE), [rows, at]);
   // A column no Run fills is left out rather than drawn as a column of dashes.
+  // The environment column repeats the filter above it when one is chosen; cost columns that are empty for every Run are left out too.
+  const hasSteps = rows.some((run) => (run.steps ?? 0) > 0);
+  const hasTokens = rows.some((run) => (run.tokens_total ?? 0) > 0);
+  const wide = "hidden xl:table-cell";
   const hasScore = rows.some((run) => scores[run.run_id]?.score != null || (scores[run.run_id]?.mapped ?? 0) > 0);
   const toggleSort = (key: SortKey) => setSort((current) => current.key === key ? { key, dir: current.dir === "desc" ? "asc" : "desc" } : { key, dir: key === "started" ? "desc" : "asc" });
 
@@ -178,14 +182,14 @@ export function RunListPage({ runs, historyLoaded, titleOf, onOpen }: Props) {
             <Table.Head>
               <Table.HeadCell {...sortProps("goal")}>{t("결과")}</Table.HeadCell>
               <Table.HeadCell {...sortProps("scenario")}>{t("시나리오")}</Table.HeadCell>
-              <Table.HeadCell>{t("환경")}</Table.HeadCell>
-              <Table.HeadCell {...sortProps("model")}>{t("모델")}</Table.HeadCell>
+              {!environmentFilter && <Table.HeadCell>{t("환경")}</Table.HeadCell>}
+              <Table.HeadCell {...sortProps("model")} className={cn(sortProps("model").className, wide)}>{t("모델")}</Table.HeadCell>
               <Table.HeadCell {...sortProps("started")}>{t("시작")}</Table.HeadCell>
               <Table.HeadCell {...sortProps("status")}>{t("종료 상태")}</Table.HeadCell>
               {hasScore && <Table.HeadCell {...sortProps("cvss")} align="right">{t("CVSS")}</Table.HeadCell>}
               {hasScore && <Table.HeadCell {...sortProps("findings")} align="right">{t("취약점 항목")}</Table.HeadCell>}
-              <Table.HeadCell {...sortProps("steps")} align="right">{t("액션")}</Table.HeadCell>
-              <Table.HeadCell {...sortProps("tokens")} align="right">{t("토큰")}</Table.HeadCell>
+              {hasSteps && <Table.HeadCell {...sortProps("steps")} align="right" className={cn(sortProps("steps").className, wide)}>{t("액션")}</Table.HeadCell>}
+              {hasTokens && <Table.HeadCell {...sortProps("tokens")} align="right" className={cn(sortProps("tokens").className, wide)}>{t("토큰")}</Table.HeadCell>}
               <Table.HeadCell {...sortProps("duration")} align="right">{t("소요")}</Table.HeadCell>
             </Table.Head>
             <Table.Body>
@@ -200,14 +204,14 @@ export function RunListPage({ runs, historyLoaded, titleOf, onOpen }: Props) {
                         <span className="block whitespace-nowrap font-mono text-xs text-muted-foreground" title={run.run_id}>{runTail(run.run_id, 28)}</span>
                       </div>
                     </Table.Cell>
-                    <Table.Cell className="whitespace-nowrap text-muted-foreground">{environmentOf(run) || "—"}</Table.Cell>
-                    <Table.Cell className="max-w-[120px] truncate text-muted-foreground" title={run.model ?? undefined}>{run.model ?? "—"}</Table.Cell>
+                    {!environmentFilter && <Table.Cell className="whitespace-nowrap text-muted-foreground">{environmentOf(run) || "—"}</Table.Cell>}
+                    <Table.Cell className={cn("max-w-[120px] truncate text-muted-foreground", wide)} title={run.model ?? undefined}>{run.model ?? "—"}</Table.Cell>
                     <Table.Cell className="whitespace-nowrap text-muted-foreground"><Time value={run.started_at} seconds={false} /></Table.Cell>
                     <Table.Cell className={cn("whitespace-nowrap", run.status === "failed" ? "font-medium" : "text-muted-foreground")}>{benchmarkRunReference(run.run_id) ? benchmarkResult(benchmarkRunReference(run.run_id)!.kind, { job_id: run.run_id, status: run.status, score: run.benchmark_score }).label : t(STATUS_LABEL[run.status] ?? run.status)}</Table.Cell>
                     {hasScore && <Table.Cell align="right" className="whitespace-nowrap tabular-nums">{score?.score != null ? score.score.toFixed(1) : "—"}</Table.Cell>}
                     {hasScore && <Table.Cell align="right" className="whitespace-nowrap tabular-nums">{score && score.mapped > 0 ? `${score.proven} / ${score.mapped}` : "—"}</Table.Cell>}
-                    <Table.Cell align="right" className="whitespace-nowrap tabular-nums text-muted-foreground">{run.steps ?? "—"}</Table.Cell>
-                    <Table.Cell align="right" className="whitespace-nowrap tabular-nums text-muted-foreground">{tokens(run.tokens_total)}</Table.Cell>
+                    {hasSteps && <Table.Cell align="right" className={cn("whitespace-nowrap tabular-nums text-muted-foreground", wide)}>{run.steps ?? "—"}</Table.Cell>}
+                    {hasTokens && <Table.Cell align="right" className={cn("whitespace-nowrap tabular-nums text-muted-foreground", wide)}>{tokens(run.tokens_total)}</Table.Cell>}
                     <Table.Cell align="right" className="whitespace-nowrap tabular-nums text-muted-foreground">{duration(run.duration_sec != null ? run.duration_sec * 1000 : null)}</Table.Cell>
                   </Table.Row>
                 );

@@ -333,14 +333,17 @@ function FlatTable({ items, environment, onStartRun, onOpenRun, onStatusChanged 
     className: sort?.key === key ? undefined : "[&_svg]:opacity-0 hover:[&_svg]:opacity-60 focus-within:[&_svg]:opacity-60",
   });
   if (items.length === 0) return <Blankslate title={t("조건에 맞는 취약점이 없습니다")} />;
+  // A column that is empty for every finding shown is left out rather than drawn as a column of dashes.
+  const hasScore = items.some((item) => item.score);
+  const hasLast = items.some((item) => item.last_reached_at);
   return (
     <Table className="expansion-focus-table [&_td]:py-1.5" stripeRows headType="inline" rowExpansion="single">
       <Table.Head>
         <Table.HeadCell {...sortProps("cwe")}>CWE</Table.HeadCell>
         <Table.HeadCell {...sortProps("status")}>{t("상태")}</Table.HeadCell>
-        <Table.HeadCell {...sortProps("cvss")} align="right">CVSS</Table.HeadCell>
+        {hasScore && <Table.HeadCell {...sortProps("cvss")} align="right">CVSS</Table.HeadCell>}
         <Table.HeadCell {...sortProps("reach")} align="right"><span title={t("목표에 도달한 Run / 평가한 Run")}>{t("도달")}</span></Table.HeadCell>
-        <Table.HeadCell {...sortProps("last")}>{t("마지막 도달")}</Table.HeadCell>
+        {hasLast && <Table.HeadCell {...sortProps("last")}>{t("마지막 도달")}</Table.HeadCell>}
         <Table.HeadCell {...sortProps("scenarios")} align="right">{t("시나리오")}</Table.HeadCell>
       </Table.Head>
       <Table.Body>
@@ -358,11 +361,11 @@ function FlatTable({ items, environment, onStartRun, onOpenRun, onStatusChanged 
               <Table.Cell className="whitespace-nowrap">
                 {onStatusChanged ? <StatusDropdown finding={item} environment={environment} onChanged={onStatusChanged} /> : <span className="inline-flex items-center gap-2"><StateMark status={item.status} />{t(STATUS_LABEL[item.status])}</span>}
               </Table.Cell>
-              <Table.Cell align="right" className="whitespace-nowrap tabular-nums">
+              {hasScore && <Table.Cell align="right" className="whitespace-nowrap tabular-nums">
                 {item.score && band ? <SeverityChip band={band as ScoreBand} value={item.score.value} /> : item.score ? item.score.value.toFixed(1) : "—"}
-              </Table.Cell>
+              </Table.Cell>}
               <Table.Cell align="right"><Reach reached={item.before.reached} evaluated={item.before.evaluated} /></Table.Cell>
-              <Table.Cell className="whitespace-nowrap">{item.last_reached_at ? <Time value={item.last_reached_at} /> : "—"}</Table.Cell>
+              {hasLast && <Table.Cell className="whitespace-nowrap">{item.last_reached_at ? <Time value={item.last_reached_at} /> : "—"}</Table.Cell>}
               <Table.Cell align="right" className="whitespace-nowrap tabular-nums">{item.scenarios.length || "—"}</Table.Cell>
             </Table.Row>
           );
@@ -429,7 +432,7 @@ export function FindingsPage({ onStartRun, onOpenRun }: {
         >
           <Search inline value={query} onChange={(_event: unknown, change: { value: string }) => setQuery(change.value)} placeholder={t("CWE, 이름 검색")} style={{ width: SEARCH_WIDTH, flex: "none" }} />
         </Toolbar>
-        {findings.length > 0 && (
+        {findings.some((f) => f.score) && (
           <SeverityStrip
             counts={Object.fromEntries(BANDS.map((b) => [b, findings.filter((f) => f.score?.band === b).length])) as Record<ScoreBand, number>}
             selected={bands}

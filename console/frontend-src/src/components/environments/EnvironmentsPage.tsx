@@ -105,7 +105,7 @@ export function EnvironmentsPage({ onOpen, onOpenDetail, onRegisterOpenChange }:
   // A column that is empty for every environment shown is not drawn: an empty column is a blank band with a heading.
   const cols = useMemo(() => {
     const of = (name: string) => targets[name] ?? singleCoordinatorTarget;
-    return { approval: shown.some((name) => of(name)?.approval), readiness: shown.some((name) => of(name)?.readiness), scope: shown.some((name) => of(name)?.registered) };
+    return { approval: shown.some((name) => of(name)?.approval), readiness: shown.some((name) => of(name)?.readiness), scope: shown.some((name) => of(name)?.registered && (of(name)?.scope?.allowed.length ?? 0) > 0) };
   }, [shown, targets, singleCoordinatorTarget]);
   const forget = async (name: string) => {
     if (!(await confirm({ title: t("{name} 환경을 삭제할까요?", { name }), description: t("등록만 지웁니다. 이 환경의 Run과 취약점 기록은 그대로 남습니다."), confirmLabel: t("삭제"), destructive: true }))) return;
@@ -157,7 +157,7 @@ export function EnvironmentsPage({ onOpen, onOpenDetail, onRegisterOpenChange }:
               <Table.HeadCell {...head("stage")}>{t("단계")}</Table.HeadCell>
               {cols.approval && <Table.HeadCell>{t("승인")}</Table.HeadCell>}
               {cols.readiness && <Table.HeadCell>{t("준비 상태")}</Table.HeadCell>}
-              {cols.scope && <Table.HeadCell>{t("대상 범위")}</Table.HeadCell>}
+              {cols.scope && <Table.HeadCell className="hidden xl:table-cell">{t("대상 범위")}</Table.HeadCell>}
               <Table.HeadCell align="right" {...head("open")}>{t("확인된 취약점")}</Table.HeadCell>
               <Table.HeadCell align="right" {...head("roe")}>{t("RoE 위반")}</Table.HeadCell>
               <Table.HeadCell>{" "}</Table.HeadCell>
@@ -188,7 +188,7 @@ function environmentRow({ name, cols, target, row, current, onOpen, onDetail, on
   const meta = [target?.tenant, target?.base_url, assetType !== "—" ? assetType : null].filter(Boolean).join(" · ");
   return (
     <Table.Row key={name} data={name} className="group/row" onClick={activate}>
-      <Table.Cell>
+      <Table.Cell className="max-w-[20rem]">
         <div className="min-w-0">
           <span className="flex items-center gap-2">
             <span className="font-medium underline-offset-4 group-hover/row:underline">{name}</span>
@@ -206,7 +206,7 @@ function environmentRow({ name, cols, target, row, current, onOpen, onDetail, on
       </Table.Cell>
       <Table.Cell style={nowrap}>
         {target?.stage ? <Badge tone={STAGE_TONE[target.stage]}>{t(STAGE_LABEL[target.stage])}</Badge> : <Badge tone="neutral" title={t("Coordinator가 관리하는 대상입니다. 승인과 범위는 직접 등록한 환경에만 둡니다.")}>{t("관리형")}</Badge>}
-        {registered && <span style={{ marginLeft: "0.4rem" }}><Badge tone="neutral" title={t("이 환경에는 연동된 컨트롤러가 없습니다. Gateway가 트래픽을 관찰해 간접적으로만 정보를 얻습니다.")}>{t("간접 관찰")}</Badge></span>}
+        {registered && <span className="ml-1.5 hidden xl:inline"><Badge tone="neutral" title={t("이 환경에는 연동된 컨트롤러가 없습니다. Gateway가 트래픽을 관찰해 간접적으로만 정보를 얻습니다.")}>{t("간접 관찰")}</Badge></span>}
       </Table.Cell>
 
       {cols.approval && <Table.Cell style={nowrap}>{target?.approval ? <><Badge tone={APPROVAL_TONE[target.approval.state]}>{t(APPROVAL_LABEL[target.approval.state])}</Badge>{target.approval.valid_until && <span style={{ display: "block", opacity: 0.7 }}>~ {target.approval.valid_until.slice(0, 10)}</span>}</> : null}</Table.Cell>}
@@ -217,7 +217,7 @@ function environmentRow({ name, cols, target, row, current, onOpen, onDetail, on
           </Badge>
         ) : null}
       </Table.Cell>}
-      {cols.scope && <Table.Cell style={nowrap}>
+      {cols.scope && <Table.Cell style={nowrap} className="hidden xl:table-cell">
         {registered ? (scope?.allowed.length ? `${t("{h}개 호스트", { h: scope.host_count ?? 0 })}${scope.ports ? ` · ${scope.ports}` : ""}` : t("합의된 범위 없음")) : null}
       </Table.Cell>}
       <Table.Cell align="right" style={nowrap}>
