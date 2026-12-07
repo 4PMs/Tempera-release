@@ -559,6 +559,7 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
   const dates = (f: Form) => (f.valid_from && f.valid_until ? `${f.valid_from.replace("T", " ")} ~ ${f.valid_until.replace("T", " ")}` : "");
   const READ: Record<string, { id: string; label: string; value: (f: Form) => string; section: string; field?: string }> = {
     label: { id: "label", label: "RoE 이름", value: (f) => f.label, section: "basic", field: "label" },
+    test_type: { id: "test_type", label: "테스트 유형", value: (f) => ({ web: "웹·API", network: "네트워크", cloud: "클라우드", redteam: "레드팀" } as Record<string, string>)[f.test_type] ?? f.test_type, section: "basic", field: "test_type" },
     company_name: { id: "company", label: "회사", value: (f) => f.company_id, section: "basic", field: "company_id" },
     company_id: { id: "company", label: "회사", value: (f) => f.company_id, section: "basic", field: "company_id" },
     engagement_name: { id: "engagement", label: "프로젝트", value: (f) => f.engagement_id, section: "basic", field: "engagement_id" },
