@@ -41,6 +41,19 @@ export const CHECK_LABEL: Record<string, string> = {
   approval: msg("승인"), scope: msg("합의된 범위"), target_in_scope: msg("대상이 범위 안"), ports: msg("허용 포트"), window: msg("시험 가능 시간"),
   contact: msg("비상 연락처"), reachable: msg("대상 응답"), services: msg("플랫폼 서비스"),
 };
+/** The checks that keep an environment from "ready", worst first: the ones that refuse a Run, then the other failures, then the warnings. */
+export function readinessReasons(readiness: { blocking: string[]; checks?: { id: string; status: CheckStatus }[] }): string[] {
+  const of = (status: CheckStatus) => (readiness.checks ?? []).filter((check) => check.status === status).map((check) => check.id);
+  return [...new Set([...readiness.blocking, ...of("fail"), ...of("warn")])];
+}
+
+/** "시작 불가 · 승인", "확인 필요 · 허용 포트 외 1": the state and the first reason, so the row says why instead of how many. */
+export function readinessWords(state: ReadinessState, reasons: string[]): { text: string; title: string } {
+  if (state === "ready" || reasons.length === 0) return { text: t(READINESS_LABEL[state]), title: "" };
+  const names = reasons.map((id) => t(CHECK_LABEL[id] ?? id));
+  return { text: `${t(READINESS_LABEL[state])} · ${names.length > 1 ? t("{name} 외 {n}", { name: names[0], n: names.length - 1 }) : names[0]}`, title: names.join(" · ") };
+}
+
 export const CHECK_STATUS_LABEL: Record<CheckStatus, string> = { pass: msg("통과"), warn: msg("확인"), fail: msg("실패"), skip: msg("해당 없음") };
 export const CHECK_STATUS_TONE: Record<CheckStatus, Tone> = { pass: "success", warn: "warning", fail: "danger", skip: "neutral" };
 /** Failed checks that refuse a Run (the server refuses the same ones). */

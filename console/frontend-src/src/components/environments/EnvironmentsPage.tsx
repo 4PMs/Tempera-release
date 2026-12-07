@@ -17,7 +17,7 @@ import { formatRelativeTime } from "../../utils/format";
 import type { EnvironmentTarget } from "../run-start/useRunForm";
 import { RegisterEnvironmentDialog } from "./RegisterEnvironmentDialog";
 import type { EnvironmentFindings } from "../overview/findingsFeed";
-import { APPROVAL_LABEL, APPROVAL_TONE, ASSET_LABEL, READINESS_LABEL, READINESS_TONE, STAGE_LABEL, STAGE_TONE, type ApprovalState, type ReadinessState, type Scope, type Stage } from "./envModel";
+import { APPROVAL_LABEL, APPROVAL_TONE, ASSET_LABEL, READINESS_LABEL, READINESS_TONE, STAGE_LABEL, STAGE_TONE, readinessReasons, readinessWords, type ApprovalState, type CheckStatus, type ReadinessState, type Scope, type Stage } from "./envModel";
 
 type Row = { environment: string; data: EnvironmentFindings | null; failed: boolean };
 type SortKey = "name" | "stage" | "status" | "open" | "roe" | "last";
@@ -25,7 +25,7 @@ type Sort = { key: SortKey; dir: "asc" | "desc" };
 const STATUS_ORDER = { active: 0, pending: 1, disabled: 2 } as const;
 /** A column opens in the direction a reader wants first: names A to Z, the figures biggest (or latest) first. */
 const FIRST_DIR: Record<SortKey, "asc" | "desc"> = { name: "asc", stage: "asc", status: "asc", open: "desc", roe: "desc", last: "desc" };
-type Target = EnvironmentTarget & { registered?: boolean; logical_environment?: string; stage?: Stage; scope?: Scope; approval?: { state: ApprovalState; valid_until?: string }; readiness?: { state: ReadinessState; failed: number; warned: number; blocking: string[] } };
+type Target = EnvironmentTarget & { registered?: boolean; logical_environment?: string; stage?: Stage; scope?: Scope; approval?: { state: ApprovalState; valid_until?: string }; readiness?: { state: ReadinessState; failed: number; warned: number; blocking: string[]; checks?: { id: string; status: CheckStatus }[] } };
 
 /** Every target environment on one table, so moving between them starts from where each one stands. Opening a row selects it. */
 export function EnvironmentsPage({ onOpen, onOpenDetail, onRegisterOpenChange }: { onOpen: () => void; onOpenDetail: (name: string) => void; onRegisterOpenChange?: (open: boolean) => void }) {
@@ -105,7 +105,7 @@ export function EnvironmentsPage({ onOpen, onOpenDetail, onRegisterOpenChange }:
   // A column that is empty for every environment shown is not drawn: an empty column is a blank band with a heading.
   const cols = useMemo(() => {
     const of = (name: string) => targets[name] ?? singleCoordinatorTarget;
-    return { approval: shown.some((name) => of(name)?.approval), readiness: shown.some((name) => of(name)?.readiness), scope: shown.some((name) => of(name)?.registered && (of(name)?.scope?.allowed.length ?? 0) > 0) };
+    return { approval: shown.some((name) => { const approval = of(name)?.approval; return approval != null && approval.state !== "draft"; }), readiness: shown.some((name) => of(name)?.readiness), scope: shown.some((name) => of(name)?.registered && (of(name)?.scope?.allowed.length ?? 0) > 0) };
   }, [shown, targets, singleCoordinatorTarget]);
   const forget = async (name: string) => {
     if (!(await confirm({ title: t("{name} 환경을 삭제할까요?", { name }), description: t("등록만 지웁니다. 이 환경의 Run과 취약점 기록은 그대로 남습니다."), confirmLabel: t("삭제"), destructive: true }))) return;
@@ -209,13 +209,12 @@ function environmentRow({ name, cols, target, row, current, onOpen, onDetail, on
         {registered && <span className="ml-1.5 hidden xl:inline"><Badge tone="neutral" title={t("이 환경에는 연동된 컨트롤러가 없습니다. Gateway가 트래픽을 관찰해 간접적으로만 정보를 얻습니다.")}>{t("간접 관찰")}</Badge></span>}
       </Table.Cell>
 
-      {cols.approval && <Table.Cell style={nowrap}>{target?.approval ? <><Badge tone={APPROVAL_TONE[target.approval.state]}>{t(APPROVAL_LABEL[target.approval.state])}</Badge>{target.approval.valid_until && <span style={{ display: "block", opacity: 0.7 }}>~ {target.approval.valid_until.slice(0, 10)}</span>}</> : null}</Table.Cell>}
+      {cols.approval && <Table.Cell style={nowrap}>{target?.approval && target.approval.state !== "draft" ? <><Badge tone={APPROVAL_TONE[target.approval.state]}>{t(APPROVAL_LABEL[target.approval.state])}</Badge>{target.approval.valid_until && <span style={{ display: "block", opacity: 0.7 }}>~ {target.approval.valid_until.slice(0, 10)}</span>}</> : null}</Table.Cell>}
       {cols.readiness && <Table.Cell style={nowrap}>
-        {target?.readiness ? (
-          <Badge tone={READINESS_TONE[target.readiness.state]} title={target.readiness.blocking.length ? target.readiness.blocking.join(", ") : undefined}>
-            {t(READINESS_LABEL[target.readiness.state])}{target.readiness.state !== "ready" && ` ${target.readiness.failed + target.readiness.warned}`}
-          </Badge>
-        ) : null}
+        {target?.readiness ? (() => {
+          const words = readinessWords(target.readiness.state, readinessReasons(target.readiness));
+          return <Badge tone={READINESS_TONE[target.readiness.state]} title={words.title || undefined}>{words.text}</Badge>;
+        })() : null}
       </Table.Cell>}
       {cols.scope && <Table.Cell style={nowrap} className="hidden xl:table-cell">
         {registered ? (scope?.allowed.length ? `${t("{h}개 호스트", { h: scope.host_count ?? 0 })}${scope.ports ? ` · ${scope.ports}` : ""}` : t("합의된 범위 없음")) : null}
