@@ -187,15 +187,15 @@ function Verification({ d, runId }: { d: Data; runId: string }) {
 }
 
 /**
- * Live Run, detail panel: the contract the Run was started under, the token ledger, the policy decisions with their Safe Proof steps and the
- * independent verification. Every value is a field of an endpoint the Console already has; a value the Run has not recorded reads as
- * not measured, never 0. Closed by default, and it asks only while it is open.
+ * The forensic half of a Run's detail: the contract it was started under, the token ledger, the policy decisions with their Safe
+ * Proof steps and the independent verification. Every value is a field of an endpoint the Console already has; a value the Run has
+ * not recorded reads as not measured, never 0. It is a section of a bigger disclosure owned by the caller, and asks only while
+ * that disclosure is open — not a disclosure of its own.
  */
-export function LiveRunDetails({ runId, waiting }: { runId: string; waiting?: number }) {
-  const [open, setOpen] = useState(false);
+export function LiveRunDetailsBody({ runId, open }: { runId: string; open: boolean }) {
   const [data, setData] = useState<Data | null>(null);
 
-  useEffect(() => { setData(null); setOpen(false); }, [runId]);
+  useEffect(() => { setData(null); }, [runId]);
   useEffect(() => {
     if (!open) return undefined;
     let active = true;
@@ -213,18 +213,16 @@ export function LiveRunDetails({ runId, waiting }: { runId: string; waiting?: nu
     return () => { active = false; window.clearTimeout(timer); };
   }, [runId, open]);
 
+  if (!open) return null;
   return (
-    <details className="shrink-0 border-b border-border px-4 py-1.5 text-xs leading-normal" onToggle={(event) => setOpen((event.currentTarget as HTMLDetailsElement).open)}>
-      <summary className="cursor-pointer">{t("Run 계약·토큰·정책 판정·검증 상세")}{waiting ? <span className="font-medium"> · {t("승인 대기")} {waiting}</span> : null}</summary>
-      <div className="max-h-[38vh] overflow-auto pb-2 pt-1">
-        {!data ? <Muted>{t("불러오는 중…")}</Muted> : <>
-          <Section title="시작 계약" note={t("시작할 때 고정")}><Contract c={data.contract} /></Section>
-          <Section title="토큰" note={t("소비와 예약")}><Tokens d={data} /></Section>
-          <Section title="Intent" note={<a href={`/analysis/${runId}/flow`} className="underline">{t("Run 분석")}</a>}><Intents view={data.view} /></Section>
-          <Section title="정책 판정과 Safe Proof"><Trace d={data} /></Section>
-          <Section title="독립 검증"><Verification d={data} runId={runId} /></Section>
-        </>}
-      </div>
-    </details>
+    <div className="pb-1 pt-2">
+      {!data ? <Muted>{t("불러오는 중…")}</Muted> : <>
+        <Section title="시작 계약" note={t("시작할 때 고정")}><Contract c={data.contract} /></Section>
+        <Section title="토큰" note={t("소비와 예약")}><Tokens d={data} /></Section>
+        <Section title="Intent" note={<a href={`/analysis/${runId}/flow`} className="underline">{t("Run 분석")}</a>}><Intents view={data.view} /></Section>
+        <Section title="정책 판정과 Safe Proof"><Trace d={data} /></Section>
+        <Section title="독립 검증"><Verification d={data} runId={runId} /></Section>
+      </>}
+    </div>
   );
 }

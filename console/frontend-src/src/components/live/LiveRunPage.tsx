@@ -1,7 +1,6 @@
 import { DraftModelPicker } from "./DraftModelPicker";
 import { AitlSwitch } from "./AitlSwitch";
-import { SessionSwitcher } from "./SessionSwitcher";
-import { LiveSummaryLine } from "./LiveSummaryLine";
+import { LiveRunStatus } from "./LiveRunStatus";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUp, CircleCheck, CirclePause, CircleStop, LoaderCircle, PanelLeft, Pause, Play, ShieldCheck, ShieldX, Sparkles, Square } from "@/components/ui/icons";
 import { Button as KitButton } from "@/components/ui/kit";
@@ -20,7 +19,7 @@ import { StepFeed } from "./StepFeed";
 import { showStepCard, takePendingStep } from "./pendingStep";
 import { pauseButton, pausedFor } from "./controlModel";
 import { useRunControl } from "./useRunControl";
-import { groupStages, toAgentSteps, type Step } from "./stageModel";
+import { toAgentSteps, type Step } from "./stageModel";
 import { useRunMonitor } from "./useRunMonitor";
 import { ModelLogo, logoFor } from "../run-start/ModelLogo";
 import { RunMonitorFrame } from "./RunMonitorFrame";
@@ -47,36 +46,6 @@ function StatusMark({ live, ended, paused }: { live: boolean; ended: boolean; pa
   return <CircleStop className="size-4 shrink-0 text-muted-foreground" aria-hidden />;
 }
 
-function seconds(value: number | null | undefined) {
-  if (value == null || !Number.isFinite(Number(value))) return "—";
-  const total = Math.max(0, Math.round(Number(value)));
-  const minutes = Math.floor(total / 60);
-  return minutes ? `${minutes}m ${total % 60}s` : `${total}s`;
-}
-
-function ExecutionContract({ status, contract, usage }: { status?: import("../../types/live").LiveStatus; contract?: Record<string, any>; usage?: Record<string, any> }) {
-  const runtime = contract?.effective_configuration?.runtime ?? contract?.runtime ?? {};
-  const budgets = contract?.budgets ?? {};
-  const maxSeconds = status?.max_run_seconds ?? runtime.max_run_seconds;
-  const tokenBudget = status?.token_budget ?? usage?.budget ?? budgets.run_token_budget;
-  const tokens = status?.tokens_used ?? usage?.total_tokens;
-  const step = status?.step;
-  const maxSteps = status?.max_steps ?? runtime.max_steps;
-  const goal = status?.goal_status ?? (status?.goal_success === true ? "met" : status?.goal_success === false ? "unmet" : "in_progress");
-  const reason = status?.termination_reason ?? (status?.state === "paused" ? "operator_paused" : status?.state && !["running", "queued"].includes(status.state) ? status.state : "—");
-  return <section aria-label={t("Run execution contract")} className="mx-4 mb-3 rounded-lg border border-border bg-background px-3 py-2.5 text-xs">
-    <div className="mb-2 flex items-center justify-between gap-2 font-medium"><span>{t("Run execution contract")}</span><span className="text-muted-foreground">{t("Effective values")}</span></div>
-    <div className="grid grid-cols-2 gap-x-4 gap-y-2 md:grid-cols-4">
-      <div><div className="text-muted-foreground">{t("Deadline")}</div><div>{seconds(maxSeconds)}</div></div>
-      <div><div className="text-muted-foreground">{t("Elapsed / remaining")}</div><div>{seconds(status?.elapsed_sec)} / {seconds(status?.remaining_sec)}</div></div>
-      <div><div className="text-muted-foreground">{t("Token budget / used")}</div><div>{tokenBudget == null ? "—" : Number(tokenBudget).toLocaleString()} / {tokens == null ? "—" : Number(tokens).toLocaleString()}</div></div>
-      <div><div className="text-muted-foreground">{t("Steps")}</div><div>{step == null ? "—" : step} / {maxSteps == null ? t("unbounded") : maxSteps}</div></div>
-      <div><div className="text-muted-foreground">{t("Goal")}</div><div>{goal}{status?.open_goals != null ? ` · ${status.open_goals} ${t("open")}` : ""}</div></div>
-      <div><div className="text-muted-foreground">{t("Stop reason")}</div><div>{reason}</div></div>
-    </div>
-  </section>;
-}
-
 /**
  * A Run as a pentagi Flow page: the title with its state and a Report menu on top; on the left what the agent is doing as messages
  * (search, filter, a card per step) with the box under them to give it more instructions or stop it; on the right the tabs (tasks,
@@ -89,7 +58,7 @@ export function LiveRunPage({ runId, run, title, onStop, onRerun, onTogglePane, 
   // A Run that has ended takes a follow-up instruction too: the server continues it from where it stopped.
   const sendable = live || !active;
   const ended = token === "completed" || token === "partial" || token === "failed";
-  const { status, contract, usage, actions, overlay, log, shell, loaded } = useRunMonitor(runId, active);
+  const { status, usage, actions, log, shell, loaded } = useRunMonitor(runId, active);
   const trace = useBrowserTrace(runId, live);
   const prompts = useLiveRun(runId, run?.status ?? "running");
   const runControl = useRunControl(runId, active);
@@ -98,6 +67,19 @@ export function LiveRunPage({ runId, run, title, onStop, onRerun, onTogglePane, 
   const button = pauseButton(runControl.control, live);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { if (!paused) return undefined; const timer = window.setInterval(() => setNow(Date.now()), 30000); return () => window.clearInterval(timer); }, [paused]);
+  // A deadline doesn't wait for a mouse: A approves, D denies the one pending action, as long as the operator isn't typing somewhere.
+  useEffect(() => {
+    if (!pending) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "TEXTAREA" || target.tagName === "INPUT" || target.isContentEditable)) return;
+      if (runControl.busy) return;
+      if (event.key === "a" || event.key === "A") { event.preventDefault(); void runControl.decide(pending.step, true); }
+      else if (event.key === "d" || event.key === "D") { event.preventDefault(); void runControl.decide(pending.step, false); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pending, runControl]);
   const [draft, setDraft] = useState("");
   const named = useRunLabels(runId)[runId];
   // Why the console ended the Run, when it did: asked once the Run is no longer going, since that is when the answer is settled.
@@ -110,7 +92,6 @@ export function LiveRunPage({ runId, run, title, onStop, onRerun, onTogglePane, 
   }, [runId, active]);
 
   const steps = useMemo(() => toAgentSteps(actions), [actions]);
-  const stages = useMemo(() => groupStages(steps, overlay?.capability_stages ?? [], live), [steps, overlay, live]);
   // The step the Run is on is what the feed shows. The count the server reports is refreshed every few seconds and trails the steps already on screen, so the
   // two would disagree ("step 8" in the feed, "5 / 8" below it); it is read as a floor only.
   const step = Math.max(status?.step ?? run?.step ?? run?.steps ?? 0, steps.length);
@@ -148,11 +129,13 @@ export function LiveRunPage({ runId, run, title, onStop, onRerun, onTogglePane, 
 
   const feed = (
     <section aria-label={t("진행")} className="flex h-full min-h-0 flex-col">
-      <SessionSwitcher runId={runId} live={live} />
       <StepFeed steps={steps} operator={operator} live={live} loading={!loaded} pictureOf={pictureOf} waiting={{ latest: log.at(-1)?.text, latestAt: log.at(-1)?.timestamp, startedAt: run?.started_at }} />
-      <ExecutionContract status={status} contract={contract} usage={usage} />
-      {pending && <div role="alert" className="mx-4 mb-2 flex shrink-0 items-center gap-3 rounded-lg border border-warning/40 bg-warning-solid/10 px-3 py-2 text-sm"><ShieldCheck className="size-4 shrink-0 text-warning" aria-hidden /><div className="min-w-0 flex-1"><p className="m-0 font-medium">{t("도구 실행 승인 대기")}</p><p className="m-0 truncate text-xs text-muted-foreground">{pending.action?.method || t("요청")} {pending.action?.path || ""}</p></div><button type="button" disabled={runControl.busy} onClick={() => void runControl.decide(pending.step, false)} className="inline-flex h-7 items-center gap-1 rounded-md border-0 bg-transparent px-2 text-sm font-medium shadow-none hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"><ShieldX className="size-3.5" />{t("실행 거부")}</button><button type="button" disabled={runControl.busy} onClick={() => void runControl.decide(pending.step, true)} className="inline-flex h-7 items-center gap-1 rounded-md bg-primary px-2 text-sm font-medium text-primary-foreground shadow-none hover:bg-primary/90 disabled:opacity-50"><ShieldCheck className="size-3.5" />{t("실행 승인")}</button></div>}
-      {paused && <div role="status" className="mx-4 mb-2 flex shrink-0 items-center gap-2 rounded-lg border border-warning/40 bg-warning-solid/10 px-3 py-2 text-sm"><CirclePause className="size-4 shrink-0 text-warning" aria-hidden /><span className="min-w-0 flex-1">{runControl.control?.hold_reason ? `${t("Supervisor Hold")} — ${runControl.control.hold_reason}` : t("일시정지됨 — 지금 하던 단계를 마치고 멈춥니다")}{pausedFor(runControl.control?.paused_at, now) && ` · ${pausedFor(runControl.control?.paused_at, now)}`}</span><button type="button" disabled={runControl.busy} onClick={() => void runControl.resume()} className="inline-flex h-7 items-center gap-1.5 rounded-md border-0 bg-transparent px-2 text-sm font-medium shadow-none hover:bg-accent disabled:opacity-50 [&_svg]:size-3.5"><Play />{t("재개")}</button></div>}
+      {/* One contextual banner at a time: an action waiting on the operator always outranks the paused notice, so the composer never has to compete with two. */}
+      {pending ? (
+        <div role="alert" className="mx-4 mb-2 flex shrink-0 items-center gap-3 rounded-lg border border-warning/40 bg-warning-solid/10 px-3 py-2 text-sm"><ShieldCheck className="size-4 shrink-0 text-warning" aria-hidden /><div className="min-w-0 flex-1"><p className="m-0 font-medium">{t("도구 실행 승인 대기")}</p><p className="m-0 truncate text-xs text-muted-foreground">{pending.action?.method || t("요청")} {pending.action?.path || ""}</p></div><button type="button" aria-label={t("실행 거부")} disabled={runControl.busy} onClick={() => void runControl.decide(pending.step, false)} className="inline-flex h-7 items-center gap-1 rounded-md border-0 bg-transparent px-2 text-sm font-medium shadow-none hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"><ShieldX className="size-3.5" />{t("실행 거부")} <kbd className="rounded border border-border px-1 text-[10px] font-normal text-muted-foreground">D</kbd></button><button type="button" aria-label={t("실행 승인")} disabled={runControl.busy} onClick={() => void runControl.decide(pending.step, true)} className="inline-flex h-7 items-center gap-1 rounded-md bg-primary px-2 text-sm font-medium text-primary-foreground shadow-none hover:bg-primary/90 disabled:opacity-50"><ShieldCheck className="size-3.5" />{t("실행 승인")} <kbd className="rounded border border-primary-foreground/30 px-1 text-[10px] font-normal text-primary-foreground/80">A</kbd></button></div>
+      ) : paused && (
+        <div role="status" className="mx-4 mb-2 flex shrink-0 items-center gap-2 rounded-lg border border-warning/40 bg-warning-solid/10 px-3 py-2 text-sm"><CirclePause className="size-4 shrink-0 text-warning" aria-hidden /><span className="min-w-0 flex-1">{runControl.control?.hold_reason ? `${t("Supervisor Hold")} — ${runControl.control.hold_reason}` : t("일시정지됨 — 지금 하던 단계를 마치고 멈춥니다")}{pausedFor(runControl.control?.paused_at, now) && ` · ${pausedFor(runControl.control?.paused_at, now)}`}</span><button type="button" disabled={runControl.busy} onClick={() => void runControl.resume()} className="inline-flex h-7 items-center gap-1.5 rounded-md border-0 bg-transparent px-2 text-sm font-medium shadow-none hover:bg-accent disabled:opacity-50 [&_svg]:size-3.5"><Play />{t("재개")}</button></div>
+      )}
       {onOpenRun && <DraftModelPicker runId={runId} onOpenRun={onOpenRun} />}
       <form className="shrink-0 px-4 pb-4" onSubmit={(event) => { event.preventDefault(); void send(); }}>
         <div className={cn("rounded-lg border border-input bg-background transition-colors focus-within:border-ring", active && !live && "opacity-60")}>
@@ -169,26 +152,26 @@ export function LiveRunPage({ runId, run, title, onStop, onRerun, onTogglePane, 
           />
           <div className="flex items-center gap-2 px-3 pb-2.5">
             {run?.model && <span className="inline-flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">{logoFor(run.model) ? <ModelLogo model={run.model} className="size-3.5" /> : <Sparkles className="size-3.5 shrink-0" aria-hidden />}<span className="truncate">{run.model}</span></span>}
-            <span className="ml-auto text-xs tabular-nums text-muted-foreground">{t("단계")} {step}{max ? ` / ${max}` : ""}</span>
-            {!stopping && button !== "none" && <button type="button" aria-label={button === "pause" ? t("일시정지") : t("재개")} title={button === "pause" ? t("일시정지") : t("재개")} disabled={runControl.busy} onClick={() => void (button === "pause" ? runControl.pause() : runControl.resume())} className="grid size-8 place-items-center rounded-lg border border-input bg-background text-foreground shadow-none transition-colors hover:bg-accent disabled:opacity-50">{button === "pause" ? <Pause className="size-3.5 fill-current" /> : <Play className="size-3.5 fill-current" />}</button>}
+            <span className="ml-auto flex items-center gap-2 text-xs tabular-nums text-muted-foreground">{draft.length > 3600 && <span className={draft.length >= 4000 ? "font-medium text-destructive" : undefined}>{draft.length}/4000</span>}{t("단계")} {step}{max ? ` / ${max}` : ""}</span>
+            {!stopping && button !== "none" && <button type="button" aria-label={button === "pause" ? t("일시정지") : t("재개")} title={button === "pause" ? t("일시정지") : t("재개")} disabled={runControl.busy} onClick={() => void (button === "pause" ? runControl.pause() : runControl.resume())} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-input bg-background px-2.5 text-xs font-medium text-foreground shadow-none transition-colors hover:bg-accent disabled:opacity-50">{button === "pause" ? <Pause className="size-3.5 fill-current" /> : <Play className="size-3.5 fill-current" />}{button === "pause" ? t("일시정지") : t("재개")}</button>}
             {stopping ? (
               <span role="status" className="inline-flex h-8 items-center gap-1.5 text-xs text-muted-foreground"><LoaderCircle className="size-3.5 animate-spin" aria-hidden />{t("중단하는 중")}</span>
             ) : live && !hasDraft ? (
-              <button type="button" aria-label={t("중단")} onClick={() => void stop()} className="grid size-8 place-items-center rounded-lg border-0 border border-border bg-background text-foreground shadow-none transition-colors hover:bg-accent"><Square className="size-3.5 fill-current" /></button>
+              <button type="button" aria-label={t("중단")} onClick={() => void stop()} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-foreground shadow-none transition-colors hover:bg-accent"><Square className="size-3.5 fill-current" />{t("중단")}</button>
             ) : (
               <button type="submit" aria-label={t("지시 보내기")} disabled={!sendable || prompts.sending || !hasDraft} className="grid size-8 place-items-center rounded-lg border-0 bg-primary text-primary-foreground shadow-none transition-colors hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"><ArrowUp className="size-4" /></button>
             )}
           </div>
         </div>
-        {runControl.error && <p role="alert" className="m-0 px-1 pt-1.5 text-xs text-destructive">{runControl.error}</p>}
-        {prompts.error && <p role="alert" className="m-0 px-1 pt-1.5 text-xs text-destructive">{prompts.error}</p>}
+        {runControl.error && <p role="alert" className="m-0 px-1 pt-1.5 text-xs text-destructive">{t("일시정지·재개·승인 요청 실패")} — {runControl.error}</p>}
+        {prompts.error && <p role="alert" className="m-0 px-1 pt-1.5 text-xs text-destructive">{t("지시 전송 실패")} — {prompts.error}</p>}
       </form>
     </section>
   );
-  const side = <SidePanels goalStep={run?.goal_step} runId={runId} title={title} live={live} loading={!loaded} ended={ended} stages={stages} steps={steps} step={step} max={max} log={log} shell={shell} trace={trace} />;
+  const side = <SidePanels runId={runId} live={live} log={log} shell={shell} trace={trace} />;
 
   return (
-    <RunMonitorFrame feed={feed} side={side} summary={<LiveSummaryLine runId={runId} live={live} />} header={<>
+    <RunMonitorFrame feed={feed} side={side} summary={<LiveRunStatus runId={runId} live={live} status={status} usage={usage} />} header={<>
         <button type="button" aria-label={t("Run 목록")} onClick={onTogglePane} className="grid size-8 shrink-0 place-items-center rounded-md border-0 bg-transparent p-0 text-muted-foreground shadow-none hover:bg-accent hover:text-foreground max-lg:hidden"><PanelLeft className="size-4" /></button>
         <StatusMark live={live} ended={ended} paused={paused} />
         <h1 className="m-0 min-w-0 truncate text-sm font-medium" title={runId}>{named?.label || title}</h1>

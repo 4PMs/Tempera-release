@@ -363,7 +363,7 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
         </SidebarInset>
       </SidebarProvider>
       </EnvironmentProvider>
-      {assistantEnabled && !(page === "environments" && environmentDialogOpen) && <AssistantWidget
+      {assistantEnabled && page !== "monitor" && !(page === "environments" && environmentDialogOpen) && <AssistantWidget
           page={page}
           runId={selected?.run_id}
           scenarioId={route.page === "detail" ? route.scenarioId : undefined}
