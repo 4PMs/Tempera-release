@@ -15,6 +15,7 @@ const tests = [
   ["src/components/dashboard/chartOptions.test.mjs", true],
   ["src/components/overview/findings.test.mjs", true],
   ["src/components/findings/findingVerification.test.mjs", true],
+  ["src/components/layout/runAgents.test.mjs", true],
   ["src/components/overview/kpiTrend.test.mjs", true],
   ["src/components/overview/trend.test.mjs", true],
   ["src/components/overview/runMix.test.mjs", true],

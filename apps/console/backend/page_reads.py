@@ -357,15 +357,20 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
         return {"rules": [asdict(rule) for rule in alerts.RULES], "severity_order": list(alerts.SEVERITY_ORDER),
                 "raised_to_critical": sorted(alerts.ESCALATING_RULES)}
 
-    def run_name(root: Path) -> str:
-        """Human title of a Run: the saved name, else one derived from what it was asked to do."""
+    def saved_name(root: Path) -> str:
+        """The name a person gave the Run, or empty."""
         saved = root / "name.txt"
         if saved.is_file():
             try:
-                if text := saved.read_text(encoding="utf-8").strip():
-                    return text[:80]
+                return saved.read_text(encoding="utf-8").strip()[:80]
             except OSError:
                 pass
+        return ""
+
+    def run_name(root: Path) -> str:
+        """Human title of a Run: the saved name, else one derived from what it was asked to do."""
+        if text := saved_name(root):
+            return text
         try:
             config = json.loads((root / "config.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -382,7 +387,8 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
     def labels():
         merged = dict(store.run_labels())
         for root in loader.dirs():
-            if merged.get(root.name, {}).get("label"):
+            # A name a person gave the Run wins over the label it was started with; the label wins over a derived title.
+            if not saved_name(root) and merged.get(root.name, {}).get("label"):
                 continue
             if name := run_name(root):
                 merged[root.name] = {"label": name, "tags": merged.get(root.name, {}).get("tags", [])}

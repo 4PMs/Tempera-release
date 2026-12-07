@@ -39,34 +39,6 @@ def evaluate(extension: str, expression: str):
 
 
 @unittest.skipUnless(NODE, "node is not installed")
-class KpiTrends(unittest.TestCase):
-    def test_reach_rate_ignores_runs_with_no_goal_flag(self):
-        runs = json.dumps([{"goal_success": True}, {"goal_success": False}, {"goal_success": None}, {}])
-        self.assertEqual(evaluate("kpi-trends.js", f"api.reachRate({runs})"), 50)
-
-    def test_reach_rate_is_unmeasured_not_zero_without_measured_runs(self):
-        self.assertIsNone(evaluate("kpi-trends.js", "api.reachRate([])"))
-        self.assertIsNone(evaluate("kpi-trends.js", "api.reachRate([{goal_success: null}, {}])"))
-
-    def test_only_accepted_confirmed_assessments_count_as_findings(self):
-        def count(assessment):
-            return evaluate("kpi-trends.js", f"api.confirmedFindingCount({json.dumps({'assessment': assessment})})")
-        findings = [{"cwe_id": "CWE-200"}, {"cwe_id": "CWE-79"}]
-        self.assertEqual(count({"conclusion": "finding_confirmed", "review_status": "accepted", "findings": findings}), 2)
-        self.assertEqual(count({"conclusion": "finding_confirmed", "review_status": "pending", "findings": findings}), 0)
-        self.assertEqual(count({"conclusion": "no_finding", "review_status": "accepted", "findings": findings}), 0)
-        self.assertEqual(evaluate("kpi-trends.js", "api.confirmedFindingCount({})"), 0)
-
-    def test_reach_trend_skips_unmeasured_runs(self):
-        runs = json.dumps([
-            {"started_at": "2026-12-01T00:00:00Z", "goal_success": True},
-            {"started_at": "2026-12-02T00:00:00Z", "goal_success": None},
-            {"started_at": "2026-12-03T00:00:00Z", "goal_success": False}])
-        points = evaluate("kpi-trends.js", f"api.pointsFor({runs}, [], 'reach').map(p => p.value)")
-        self.assertEqual(points, [100, 0])
-
-
-@unittest.skipUnless(NODE, "node is not installed")
 class TokenUsageTrend(unittest.TestCase):
     def test_average_covers_measured_runs_only(self):
         runs = json.dumps([{"tokens_total": 100}, {"tokens_total": 300}, {"tokens_total": None}, {}])

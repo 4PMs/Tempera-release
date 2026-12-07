@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from docx import Document
 
+from console.backend import archive_views
 from console.backend.notifications import notifier, notify
 from tests.console import test_product
 class ConsoleOperations(TestCase):
@@ -52,6 +53,19 @@ class ConsoleOperations(TestCase):
         self.assertEqual(self.client.post("/api/remediations", json={"baseline_run_id": run_id, "original_finding_id": "not-in-run", "scope": "target_fix", "title": "Invalid"}).status_code, 422)
         self.assertEqual(self.client.post(base + "/retests", json={"retest_run_id": retest_id, "retest_finding_id": "not-in-run"}).status_code, 422)
         self.assertEqual(self.client.get("/api/remediations", params={"baseline_run_id": run_id}).json()[0]["kind"], "applied")
+
+    def test_a_name_given_to_a_run_wins_over_the_label_it_started_with(self):
+        run_id = "renamed-label-fixture"
+        self.make_run(run_id)
+        self.client.post("/api/product/imports/" + run_id).raise_for_status()
+        started_with = {run_id: {"label": "started-as", "tags": ["web"]}}
+        with patch.object(archive_views.ArchiveViews, "run_labels", return_value=started_with):
+            self.assertEqual(self.client.get("/api/run-labels").json()["labels"][run_id]["label"], "started-as")
+            self.client.patch(f"/api/runs/{run_id}/name", json={"name": "  나루   점검 1차 "}).raise_for_status()
+            label = self.client.get("/api/run-labels").json()["labels"][run_id]
+            self.assertEqual((label["label"], label["tags"]), ("나루 점검 1차", ["web"]))
+            self.client.patch(f"/api/runs/{run_id}/name", json={"name": ""}).raise_for_status()
+            self.assertEqual(self.client.get("/api/run-labels").json()["labels"][run_id]["label"], "started-as", "an emptied name brings the label back")
 
     def test_notification_delivery(self):
         path = "/api/notifications"

@@ -230,7 +230,7 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
           />
           <div className="flex min-h-0 min-w-0 flex-1">
           {(page === "start" || (page === "monitor" && monitorPane)) && (
-            <RunPane runs={runs.filter((run) => !run.run_id.startsWith("ui-"))} kind={page === "start" ? startEnvironmentKind : route.page === "monitor" ? benchmarkRunReference(route.runId)?.kind ?? "js" : "js"} openRunId={route.page === "monitor" ? route.runId : undefined} titleOf={runTitle} onNew={() => openStart()} onOpen={(runId) => navigate({ page: "monitor", runId })} onStop={(run) => void stop(run)} />
+            <RunPane runs={runs.filter((run) => !run.run_id.startsWith("ui-"))} kind={page === "start" ? startEnvironmentKind : route.page === "monitor" ? benchmarkRunReference(route.runId)?.kind ?? "js" : "js"} openRunId={route.page === "monitor" ? route.runId : undefined} titleOf={runTitle} onNew={() => openStart()} onOpen={(runId) => navigate({ page: "monitor", runId })} onStop={(run) => void stop(run)} onDelete={async (run) => { await remove(run); if (route.page === "monitor" && route.runId === run.run_id) openStart(); }} />
           )}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <Suspense fallback={<PageFallback />}>

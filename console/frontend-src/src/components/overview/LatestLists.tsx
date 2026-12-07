@@ -8,6 +8,7 @@ import { STATUS_LABELS } from "../run/outcomes";
 import type { PageRun } from "../run-history/types";
 import type { Scenario } from "../scenario/types";
 import { formatRelativeTime } from "../../utils/format";
+import { useRunLabels } from "../live/useRunLabels";
 import { NoRuns, WidgetPending } from "./WidgetPending";
 import type { EnvironmentFindings } from "./findingsFeed";
 import { isActiveRun, latestRuns } from "./homeFeed";
@@ -24,6 +25,7 @@ type RunsProps = { data: EnvironmentFindings | null; runs: PageRun[]; scenarios:
  */
 export function RunsPanel({ data, runs, scenarios, benchmark = false, onOpenRun, onOpenRuns, onStart, failed, onRetry }: RunsProps) {
   const latest = benchmark ? [...runs].sort((a, b) => (b.started_at ?? "").localeCompare(a.started_at ?? "")) : latestRuns(runs, data?.findings ?? []);
+  const labels = useRunLabels(runs.length);
   const byId = useMemo(() => new Map(scenarios.map((scenario) => [scenario.id, scenario])), [scenarios]);
   if (!data && !benchmark) return <WidgetPending title={t("최근 Run")} className="lg:col-span-4" failed={failed} onRetry={onRetry} rows={7} />;
   return (
@@ -46,7 +48,7 @@ export function RunsPanel({ data, runs, scenarios, benchmark = false, onOpenRun,
                 <li key={run.run_id} className="border-t border-border first:border-t-0">
                   <button type="button" onClick={() => onOpenRun(run.run_id)} className={`-mx-2 grid min-h-12 w-[calc(100%+1rem)] ${COLUMNS} items-center gap-3 rounded-none border-0 bg-transparent px-2 py-2 text-left shadow-none outline-none hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring`}>
                     <span className="min-w-0">
-                      <code className="block truncate text-xs font-semibold">{scenario?.title ?? run.scenario ?? run.run_id}</code>
+                      <code className="block truncate text-xs font-semibold">{scenario?.title || run.scenario || labels[run.run_id]?.label || run.run_id}</code>
                       {description && description !== scenario?.title && <span className="block truncate text-xs text-muted-foreground" title={description}>{description}</span>}
                     </span>
                     <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground">
