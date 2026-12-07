@@ -62,3 +62,35 @@ def test_unbounded_steps_keep_planner_completion_limit():
     })
 
     assert model.max_tokens == [10000]
+
+
+def test_planner_context_keeps_open_goal_text_in_one_place():
+    planner = AssessmentPlanner(
+        "https://t.example:18443/benchmark/x/",
+        ActionScope(
+            allowed_hosts=("t.example",),
+            allowed_protocols=("https",),
+            allowed_ports=(18443,),
+        ),
+        evidence=None,
+        model=None,
+    )
+    context = planner._context({
+        "goal": "Review the workflow.", "constraints": [], "intents": [], "facts": [], "findings": [],
+        "goals": [
+            {"id": 1, "state": "open", "text": "Review the workflow."},
+            {"id": 2, "state": "met", "text": "Check the landing page."},
+        ],
+        "objectives": [
+            {"objective_id": "o1", "goal_id": 1, "text": "Review the workflow.", "status": "open",
+             "gaps": ["workflow"], "asset_scope": [], "evidence_refs": []},
+            {"objective_id": "o2", "goal_id": 2, "text": "Check the landing page.", "status": "met",
+             "gaps": [], "asset_scope": [], "evidence_refs": []},
+        ],
+        "edges": [], "open_goal_ids": [1], "final": False,
+    })
+
+    assert context["open_goals"] == [{"id": 1, "text": "Review the workflow."}]
+    assert "text" not in context["objectives"][0]
+    assert context["objectives"][1]["text"] == "Check the landing page."
+

@@ -1462,6 +1462,9 @@ class AssessmentPlanner:
         ids = {item["id"] for item in intents}
         intents += [item for item in state["intents"][-_PLANNER_CONTEXT_INTENT_LIMIT:]
                     if item["id"] not in ids]
+        open_goal_ids = {
+            goal["id"] for goal in state["goals"] if goal["state"] == "open"
+        }
         goal = state["goal"]
         if isinstance(goal, str):
             goal = _planner_text(goal, 2400)
@@ -1488,7 +1491,8 @@ class AssessmentPlanner:
                          **({"status_reason": i["status_reason"]} if i.get("status_reason") else {})}
                         for i in intents],
             # Customer objectives: what is covered, what is still a gap, and what evidence backs the coverage.
-            "objectives": [{"objective_id": o["objective_id"], "goal_id": o["goal_id"], "text": o["text"],
+            "objectives": [{"objective_id": o["objective_id"], "goal_id": o["goal_id"],
+                            **({"text": o["text"]} if o["goal_id"] not in open_goal_ids else {}),
                             "status": o["status"], "coverage_gaps": o["gaps"],
                             "asset_scope": o["asset_scope"], "evidence_refs": o["evidence_refs"]}
                            for o in state.get("objectives", ())],
