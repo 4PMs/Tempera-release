@@ -1,1 +1,0 @@
-import{Bn as e,Hi as t,In as n,zn as r}from"./index-rJybx-RN.js";var i=t();function a({value:t,className:a,seconds:o=!0}){return t?(0,i.jsx)(`time`,{dateTime:t,title:`${r(t)} · ${e(t)}`,className:a,children:n(t,o)}):(0,i.jsx)(`span`,{className:a,children:`—`})}export{a as t};
