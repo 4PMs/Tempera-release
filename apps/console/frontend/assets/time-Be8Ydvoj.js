@@ -1,0 +1,1 @@
+import{Fn as e,Pn as t,jn as n,na as r}from"./index-CjpWZc9E.js";var i=r();function a({value:r,className:a,seconds:o=!0}){return r?(0,i.jsx)(`time`,{dateTime:r,title:`${t(r)} · ${e(r)}`,className:a,children:n(r,o)}):(0,i.jsx)(`span`,{className:a,children:`—`})}export{a as t};
