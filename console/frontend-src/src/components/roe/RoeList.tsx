@@ -3,8 +3,7 @@ import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Button, Search, Table } from "@/components/ui/kit";
 import { FacetSelect } from "@/components/ui/facet-select";
-import { RefreshCw } from "@/components/ui/icons";
-import { Upload } from "lucide-react";
+import { RefreshCw, Upload } from "lucide-react";
 import { periodText, shortTime } from "./format";
 import { groupKeyOf, statusWord, type Policy, type RoeRecord } from "./model";
 
@@ -78,7 +77,7 @@ export function RoeList({ items, policyOf, loadError, onOpen, onDuplicate, onRef
       return (
         <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-border px-6 py-10">
           <span className="text-sm text-muted-foreground">{t("RoE 목록을 불러오지 못했습니다")}</span>
-          <Button appearance="secondary" icon={<RefreshCw />} label={t("다시 불러오기")} onClick={onRefresh} />
+          <Button appearance="secondary" icon={<RefreshCw className="size-4" />} label={t("다시 불러오기")} onClick={onRefresh} />
         </div>
       );
     }
@@ -98,6 +97,8 @@ export function RoeList({ items, policyOf, loadError, onOpen, onDuplicate, onRef
     );
   }
 
+  // A column no RoE fills is left out rather than drawn as a column of dashes.
+  const hasExceptions = shown.some((row) => (row.policy.exceptions ?? []).length > 0);
   const count = (state: State) => rows.filter((row) => STATE_OF(row.latest) === state).length;
   return (
     <>
@@ -107,7 +108,7 @@ export function RoeList({ items, policyOf, loadError, onOpen, onDuplicate, onRef
         <FacetSelect label={t("상태")} options={(["approved", "open", "retired"] as State[]).map((state) => ({ value: state, label: t(STATE_WORD[state]), count: count(state) }))} selected={states} onChange={setStates} />
         {shown.length !== rows.length && <span className="text-xs tabular-nums text-muted-foreground" role="status">{t("{n}개 중 {m}개", { n: rows.length, m: shown.length })}</span>}
         <div className="ml-auto flex items-center gap-2">
-          <Button appearance="subtle" icon={<RefreshCw />} label={t("새로 고침")} onClick={onRefresh} />
+          <Button appearance="subtle" aria-label={t("새로 고침")} title={t("새로 고침")} onClick={onRefresh}><RefreshCw className="size-4" strokeWidth={1.5} aria-hidden /></Button>
           <Button appearance="secondary" label={t("새 RoE")} onClick={onBlank} />
           <Button appearance="primary" label={t("문서 올리기")} onClick={() => pick.current?.click()} />
         </div>
@@ -123,7 +124,7 @@ export function RoeList({ items, policyOf, loadError, onOpen, onDuplicate, onRef
             <Table.HeadCell {...sortProps("version")} align="right">{t("버전")}</Table.HeadCell>
             <Table.HeadCell {...sortProps("targets")} align="right">{t("대상")}</Table.HeadCell>
             <Table.HeadCell>{t("허용 · 승인 · 금지")}</Table.HeadCell>
-            <Table.HeadCell align="right">{t("예외")}</Table.HeadCell>
+            {hasExceptions && <Table.HeadCell align="right">{t("예외")}</Table.HeadCell>}
             <Table.HeadCell {...sortProps("period")}>{t("유효 기간")}</Table.HeadCell>
             <Table.HeadCell {...sortProps("modified")}>{t("수정")}</Table.HeadCell>
             <Table.HeadCell aria-label={t("복제")} />
@@ -140,7 +141,7 @@ export function RoeList({ items, policyOf, loadError, onOpen, onDuplicate, onRef
                   <Table.Cell align="right"><span className="tabular-nums">v{latest.version}{row.count > 1 && <span className="text-muted-foreground"> · {row.count}</span>}</span></Table.Cell>
                   <Table.Cell align="right"><span className="tabular-nums">{policy.scope_rules.filter((rule) => rule.value.trim()).length}</span></Table.Cell>
                   <Table.Cell><span className="whitespace-nowrap tabular-nums">{decisions("allow")} · {decisions("require_approval")} · {decisions("deny")}</span></Table.Cell>
-                  <Table.Cell align="right"><span className="tabular-nums">{(policy.exceptions ?? []).length || "—"}</span></Table.Cell>
+                  {hasExceptions && <Table.Cell align="right"><span className="tabular-nums">{(policy.exceptions ?? []).length || "—"}</span></Table.Cell>}
                   <Table.Cell><span className="whitespace-nowrap tabular-nums text-muted-foreground">{periodText(latest.valid_from, latest.valid_until)}</span></Table.Cell>
                   <Table.Cell><span className="whitespace-nowrap tabular-nums text-muted-foreground">{shortTime(latest.created_at)}</span></Table.Cell>
                   <Table.Cell><span onClick={(event) => event.stopPropagation()}><Button appearance="subtle" label={t("복제")} onClick={() => onDuplicate(latest)} /></span></Table.Cell>
