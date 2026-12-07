@@ -1,5 +1,7 @@
 import { DraftModelPicker } from "./DraftModelPicker";
 import { AitlSwitch } from "./AitlSwitch";
+import { SessionSwitcher } from "./SessionSwitcher";
+import { LiveSummaryLine } from "./LiveSummaryLine";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUp, CircleCheck, CirclePause, CircleStop, LoaderCircle, PanelLeft, Pause, Play, ShieldCheck, ShieldX, Sparkles, Square } from "@/components/ui/icons";
 import { Button as KitButton } from "@/components/ui/kit";
@@ -146,6 +148,7 @@ export function LiveRunPage({ runId, run, title, onStop, onRerun, onTogglePane, 
 
   const feed = (
     <section aria-label={t("진행")} className="flex h-full min-h-0 flex-col">
+      <SessionSwitcher runId={runId} live={live} />
       <StepFeed steps={steps} operator={operator} live={live} loading={!loaded} pictureOf={pictureOf} waiting={{ latest: log.at(-1)?.text, latestAt: log.at(-1)?.timestamp, startedAt: run?.started_at }} />
       <ExecutionContract status={status} contract={contract} usage={usage} />
       {pending && <div role="alert" className="mx-4 mb-2 flex shrink-0 items-center gap-3 rounded-lg border border-warning/40 bg-warning-solid/10 px-3 py-2 text-sm"><ShieldCheck className="size-4 shrink-0 text-warning" aria-hidden /><div className="min-w-0 flex-1"><p className="m-0 font-medium">{t("도구 실행 승인 대기")}</p><p className="m-0 truncate text-xs text-muted-foreground">{pending.action?.method || t("요청")} {pending.action?.path || ""}</p></div><button type="button" disabled={runControl.busy} onClick={() => void runControl.decide(pending.step, false)} className="inline-flex h-7 items-center gap-1 rounded-md border-0 bg-transparent px-2 text-sm font-medium shadow-none hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"><ShieldX className="size-3.5" />{t("실행 거부")}</button><button type="button" disabled={runControl.busy} onClick={() => void runControl.decide(pending.step, true)} className="inline-flex h-7 items-center gap-1 rounded-md bg-primary px-2 text-sm font-medium text-primary-foreground shadow-none hover:bg-primary/90 disabled:opacity-50"><ShieldCheck className="size-3.5" />{t("실행 승인")}</button></div>}
@@ -185,7 +188,7 @@ export function LiveRunPage({ runId, run, title, onStop, onRerun, onTogglePane, 
   const side = <SidePanels goalStep={run?.goal_step} runId={runId} title={title} live={live} loading={!loaded} ended={ended} stages={stages} steps={steps} step={step} max={max} log={log} shell={shell} trace={trace} />;
 
   return (
-    <RunMonitorFrame feed={feed} side={side} header={<>
+    <RunMonitorFrame feed={feed} side={side} summary={<LiveSummaryLine runId={runId} live={live} />} header={<>
         <button type="button" aria-label={t("Run 목록")} onClick={onTogglePane} className="grid size-8 shrink-0 place-items-center rounded-md border-0 bg-transparent p-0 text-muted-foreground shadow-none hover:bg-accent hover:text-foreground max-lg:hidden"><PanelLeft className="size-4" /></button>
         <StatusMark live={live} ended={ended} paused={paused} />
         <h1 className="m-0 min-w-0 truncate text-sm font-medium" title={runId}>{named?.label || title}</h1>

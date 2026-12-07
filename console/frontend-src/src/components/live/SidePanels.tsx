@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { api, artifactDownloadUrl } from "../../api/client";
 import { LiveMirror } from "../browser-mirror/LiveMirror";
 import type { TraceModel } from "../browser-mirror/traceModel";
+import { ReportPanel } from "./ReportPanel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/shadcn/tabs";
 import { ClassificationPanel } from "./ClassificationPanel";
 import type { RunDetailArtifact } from "../run-detail/types";
@@ -162,6 +163,7 @@ export function SidePanels({ goalStep, runId, title, live, loading, ended, stage
           <TabsTrigger className="flex-none px-1" value="tasks">{t("단계")}</TabsTrigger>
           <TabsTrigger className="flex-none px-1" value="calls">{t("도구 호출")}</TabsTrigger>
           <TabsTrigger className="flex-none px-1" value="taxonomy">{t("분류")}</TabsTrigger>
+          <TabsTrigger className="flex-none px-1" value="report">{t("보고서")}</TabsTrigger>
           {!browser && screen}
           <TabsTrigger className="flex-none px-1" value="artifacts">{t("아티팩트")}</TabsTrigger>
           <TabsTrigger className="flex-none px-1" value="log">{t("로그")}</TabsTrigger>
@@ -173,6 +175,7 @@ export function SidePanels({ goalStep, runId, title, live, loading, ended, stage
         <TabsContent value="tasks"><Tasks goalStep={goalStep} title={title} stages={stages} steps={steps} live={live} loading={loading} step={step} max={max} ended={ended} /></TabsContent>
         <TabsContent value="calls"><ToolCalls steps={steps} /></TabsContent>
         <TabsContent value="taxonomy"><ClassificationPanel runId={runId} live={live} /></TabsContent>
+        <TabsContent value="report"><ReportPanel runId={runId} live={live} /></TabsContent>
         <TabsContent value="screen"><LiveMirror runId={runId} live={live} model={model} loaded={loaded} /></TabsContent>
         <TabsContent value="artifacts"><Artifacts runId={runId} /></TabsContent>
       </div>

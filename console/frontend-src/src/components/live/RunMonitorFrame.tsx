@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 
 /** The same split Run monitor for every execution adapter. */
-export function RunMonitorFrame({ header, feed, side }: { header: ReactNode; feed: ReactNode; side: ReactNode }) {
+export function RunMonitorFrame({ header, summary, feed, side }: { header: ReactNode; /** A row under the header, outside the split, for what the Run is doing at a glance. */ summary?: ReactNode; feed: ReactNode; side: ReactNode }) {
   const [wide, setWide] = useState(() => window.matchMedia("(min-width: 1024px)").matches);
   useEffect(() => {
     const media = window.matchMedia("(min-width: 1024px)");
@@ -12,6 +12,7 @@ export function RunMonitorFrame({ header, feed, side }: { header: ReactNode; fee
   }, []);
   return <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card">
     <header className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border px-4">{header}</header>
+    {summary}
     {wide ? <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
       <ResizablePanel defaultSize="50%" minSize="30%">{feed}</ResizablePanel>
       <ResizableHandle />

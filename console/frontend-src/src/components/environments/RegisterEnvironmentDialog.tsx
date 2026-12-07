@@ -30,10 +30,10 @@ export function addressProblem(value: string): boolean {
 
 const explain = (reason: unknown) => {
   const text = reason instanceof Error ? reason.message : "";
-  if (text.includes("already exists")) return "같은 이름의 환경이 이미 있습니다.";
-  if (text.includes("base_url")) return "주소는 IP, 호스트 또는 http(s) URL이어야 합니다.";
-  if (text.includes("name must")) return "이름에는 / \\ ? # %를 사용할 수 없습니다.";
-  return "환경을 등록하지 못했습니다.";
+  if (text.includes("already exists")) return t("같은 이름의 환경이 이미 있습니다.");
+  if (text.includes("base_url")) return t("주소는 IP, 호스트 또는 http(s) URL이어야 합니다.");
+  if (text.includes("name must")) return t("이름에는 / \\ ? # % 를 쓸 수 없습니다.");
+  return t("환경을 등록하지 못했습니다.");
 };
 
 /**
@@ -65,7 +65,7 @@ export function RegisterEnvironmentDialog({ open, onOpenChange, onRegistered }: 
   const kind = ASSET_TYPES.find((item) => item.value === assetType) ?? ASSET_TYPES[0];
   const autoRunAllowed = AUTO_RUN_TYPES.includes(assetType);
   const trimmed = name.trim();
-  const nameError = trimmed && (NAME_FORBIDDEN.test(trimmed) || trimmed === "__all__") ? t("이름에는 / \\ ? # %를 사용할 수 없습니다.") : "";
+  const nameError = trimmed && (NAME_FORBIDDEN.test(trimmed) || trimmed === "__all__") ? t("이름에는 / \\ ? # % 를 쓸 수 없습니다.") : "";
   const addressError = address.trim() && addressProblem(address) ? t("주소 형식이 올바르지 않습니다.") : "";
   const reconAddressError = autoRecon && address.trim() && !(address.trim().toLowerCase().startsWith("http://") || address.trim().toLowerCase().startsWith("https://")) && !/^(?:\d{1,3}\.){3}\d{1,3}$/.test(address.trim()) ? t("자동 recon에는 IP 또는 http(s):// 주소가 필요합니다. 호스트 이름은 http://를 붙이고, 포트는 recon이 찾습니다.") : "";
   const keyRequired = autoRecon && (keyStatus[reconProvider]?.requires_key ?? true) && !keyStatus[reconProvider]?.has_key;

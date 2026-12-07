@@ -22,6 +22,8 @@ const tests = [
   ["src/components/overview/kpiTrend.test.mjs", true],
   ["src/components/overview/trend.test.mjs", true],
   ["src/components/overview/tokenUsage.test.mjs", true],
+  ["src/components/live/orchestration.test.mjs", true],
+  ["src/components/live/sessions.test.mjs", true],
   ["src/components/environments/registerModel.test.mjs", true],
   ["src/components/overview/runMix.test.mjs", true],
   ["src/components/ui/chart/chartTheme.test.mjs", true],
