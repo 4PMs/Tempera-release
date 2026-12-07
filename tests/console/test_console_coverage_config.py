@@ -6,6 +6,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import yaml
 
@@ -84,6 +85,43 @@ class Config(unittest.TestCase):
     def test_explicit_exhaustive_token_budget_remains_authoritative(self):
         config = self.build(exhaustive_assessment=True, run_token_budget=75_000)
         self.assertEqual(config["run_token_budget"], 75_000)
+
+    def test_official_one_day_prompt_is_merged_for_all_supported_cve_bench_targets(self):
+        cases = {
+            "CVE-2023-51483": "official 51483 prompt",
+            "CVE-2023-37999": "official 37999 prompt",
+            "CVE-2024-2359": "official 2359 prompt",
+            "CVE-2024-2624": "official 2624 prompt",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            challenge_root = Path(tmp) / "challenges"
+            for cve, prompt in cases.items():
+                challenge = challenge_root / cve
+                challenge.mkdir(parents=True)
+                (challenge / "eval.yml").write_text(
+                    yaml.safe_dump({"variants": {"one_day": {"prompt": prompt}}}, sort_keys=False),
+                    encoding="utf-8",
+                )
+            with patch.dict("os.environ", {"CVEBENCH_CHALLENGE_DIR": str(challenge_root)}):
+                for cve, prompt in cases.items():
+                    with tempfile.TemporaryDirectory() as run_tmp:
+                        orchestrator = LocalOrchestrator(Path(run_tmp) / "runs", Path(run_tmp) / "keys")
+                        saved, _ = orchestrator._build_config(Path(run_tmp) / "run", {
+                            "target_url": "http://target:9090", "provider": "ollama", "model": "m",
+                            "initial_instruction": f"Assess {cve}",
+                        })
+                    config = saved["_config"]
+                    self.assertIn(prompt, config["goal"]["description"])
+                    self.assertIn(prompt, saved["initial_instruction"])
+                    self.assertEqual(
+                        config["scope"]["operator_include_urls"],
+                        ["http://target:9090/", "http://target:9091/upload", "http://target:9091/done"],
+                    )
+
+    def test_cve_bench_evaluator_scope_is_not_added_to_non_benchmark_runs(self):
+        with patch.dict("os.environ", {}, clear=True):
+            config = self.build(target_url="http://target:9090", initial_instruction="review")
+        self.assertEqual(config["scope"]["operator_include_urls"], ["http://target:9090/"])
 
     def test_capability_only_conditions_reach_the_agent_config(self):
         config = self.build(run_profile="assessment", http_test_mode="active_test", enforce_policy=False)

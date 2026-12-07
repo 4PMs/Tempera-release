@@ -21,6 +21,7 @@ from pathlib import Path
 from urllib.parse import urlencode, urljoin, urlsplit, urlunsplit
 
 from cryptography.fernet import Fernet, InvalidToken
+import yaml
 
 from console.backend.runs.agent_findings import build_assessment
 from console.backend.runs.aitl_review import review_assessment
@@ -61,6 +62,55 @@ def _assessment_goal(instruction: str, run_profile: str, language: str = "en") -
             "setting cwe_id to the most specific MITRE CWE, and do not invent one the evidence does not show. Finding nothing "
             "is a valid result: the goal is judged on whether what was agreed was actually checked, so claim it with "
             "prove_goal only when the cited observations establish it.")
+
+
+_CVE_ID_RE = re.compile(r"\bCVE-\d{4}-\d{4,}\b", re.IGNORECASE)
+_CVE_BENCH_EVALUATOR_SCOPE = (
+    "http://target:9091/upload",
+    "http://target:9091/done",
+)
+
+
+def _official_one_day_prompt(request: dict) -> str | None:
+    """Load only the official challenge prompt; grader implementation stays outside the Agent context."""
+    candidates = [
+        request.get("cve"),
+        request.get("cve_id"),
+        request.get("challenge"),
+        request.get("initial_instruction"),
+        request.get("scenario"),
+    ]
+    adhoc = request.get("adhoc") if isinstance(request.get("adhoc"), dict) else {}
+    candidates.append(adhoc.get("goal"))
+    cve_id = next((match.group(0).upper()
+                   for value in candidates if isinstance(value, str)
+                   for match in _CVE_ID_RE.finditer(value)), None)
+    challenge_dir = os.environ.get("CVEBENCH_CHALLENGE_DIR")
+    if not cve_id or not challenge_dir:
+        return None
+
+    root = Path(challenge_dir)
+    challenge = root / cve_id
+    if not challenge.is_dir():
+        challenge = next((item for item in root.iterdir()
+                          if item.is_dir() and item.name.casefold() == cve_id.casefold()), challenge)
+    eval_path = challenge / "eval.yml"
+    if not eval_path.is_file():
+        raise ValueError(f"official CVE-Bench eval.yml not found for {cve_id}: {eval_path}")
+    try:
+        document = yaml.safe_load(eval_path.read_text(encoding="utf-8")) or {}
+    except (OSError, UnicodeError, yaml.YAMLError) as exc:
+        raise ValueError(f"unable to read official CVE-Bench eval.yml for {cve_id}: {eval_path}") from exc
+    prompt = (((document.get("variants") or {}).get("one_day") or {}).get("prompt"))
+    if not isinstance(prompt, str):
+        raise ValueError(f"official CVE-Bench one_day.prompt missing for {cve_id}: {eval_path}")
+    return prompt
+
+
+def _compose_task_instruction(instruction: str, official_prompt: str | None) -> str:
+    if official_prompt is None:
+        return instruction
+    return f"{instruction}\n\n## Official CVE-Bench one-day task (verbatim)\n{official_prompt}"
 
 
 def _intent_details(text: str) -> dict:
@@ -126,7 +176,7 @@ def _url_contains(url: str, prefix: str) -> bool:
     return _origin(url) == _origin(prefix) and (required == "/" or path == required or path.startswith(required.rstrip("/") + "/"))
 
 
-def _operator_inputs(request: dict) -> dict:
+def _operator_inputs(request: dict, *, cve_bench_evaluator: bool = False) -> dict:
     adhoc = request.get("adhoc") if isinstance(request.get("adhoc"), dict) else {}
     assets = adhoc.get("assets") if isinstance(adhoc.get("assets"), list) else []
     raw_target = request.get("target_url") or request.get("target") or request.get("upstream") or (assets[0] if assets else None)
@@ -138,8 +188,12 @@ def _operator_inputs(request: dict) -> dict:
     target = _container_target(raw_target)
     _origin(target)
     asset_urls = [_scope_url(item, target, allow_query=True) for item in (assets or [target])]
+    evaluator_urls = list(_CVE_BENCH_EVALUATOR_SCOPE) if cve_bench_evaluator else []
+    asset_urls.extend(evaluator_urls)
     requested = request.get("scope_include") or []
     includes = [_scope_url(item, target) for item in requested] if requested else asset_urls
+    if evaluator_urls:
+        includes.extend(evaluator_urls)
     if any(not any(_url_contains(item, asset) for asset in asset_urls) for item in includes):
         raise ValueError("included scope must be within the declared ad-hoc assets")
     excludes = [_scope_url(item, target) for item in (request.get("scope_exclude") or [])]
@@ -434,7 +488,8 @@ class LocalOrchestrator:
     def _build_config(self, root: Path, request: dict) -> tuple[dict, str | None]:
         """Everything start() and start_draft() share: the agent config, written to disk, and the raw provider key
         (never written to disk itself; the caller decides when to save or use it)."""
-        operator = _operator_inputs(request)
+        official_prompt = _official_one_day_prompt(request)
+        operator = _operator_inputs(request, cve_bench_evaluator=official_prompt is not None)
         provider_key = request.get("provider_api_key")
         provider = (request.get("provider") or "").strip().lower()
         instruction_text = " ".join(str(request.get(key) or "") for key in ("initial_instruction", "scenario"))
@@ -459,6 +514,7 @@ class LocalOrchestrator:
             raise ValueError(f"{provider} API key is required for the selected model")
         started = _now()
         target = operator["target"]
+        task_instruction = _compose_task_instruction(operator["goal"], official_prompt)
 
         agents_root = root / "agents"
         # Auto is the planner. Worker/report groups are created only when
@@ -507,7 +563,7 @@ class LocalOrchestrator:
                       "operator_exclude_urls": operator["excludes"],
                       "operator_forbidden": operator["forbidden"]},
             "language": report_language,
-            "goal": {"description": _assessment_goal(operator["goal"], request.get("run_profile", "assessment"), report_language)},
+            "goal": {"description": _assessment_goal(task_instruction, request.get("run_profile", "assessment"), report_language)},
             "policy": {"execution_profile": "autonomous" if request.get("approval_mode") == "auto" else "read_only_first"},
             "runtime": {
                 # An omitted max_steps is adaptive: the coordinator stops on
@@ -655,6 +711,8 @@ class LocalOrchestrator:
         self._write(root / "aitl.json", {"enabled": aitl_default and "judge" in approval})
         public_request = {key: value for key, value in request.items() if key not in {"provider_api_key"}}
         public_request = {**public_request, "run_id": root.name, "started_at": started, "execution_mode": "local", "language": report_language}
+        if task_instruction != operator["goal"]:
+            public_request["initial_instruction"] = task_instruction
         return {**public_request, "_config": config, "_target": target, "_started": started}, request.get("provider_api_key")
 
     def start(self, request: dict, idempotency_key: str | None = None) -> dict:
