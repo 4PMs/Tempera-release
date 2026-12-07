@@ -322,6 +322,7 @@ RECON_DIR = STATE / "recon"
 RECON_ROOT = next((root for root in (INPUT / "agent", Path("/opt/tempera/recon")) if (root / "tempera_recon" / "__main__.py").is_file()),
                   Path("/opt/tempera/recon"))
 RECON_ENTRY = RECON_ROOT / "tempera_recon" / "__main__.py"
+_RECON_PROVIDERS = ("deepseek", "ollama", "openai", "anthropic", "litellm")
 _RECON_ENV_KEYS = {
     "ollama": ("OLLAMA_API_KEY",),
     "openai": ("OPENAI_API_KEY",),
@@ -371,7 +372,17 @@ def recon_key_status():
             for provider in providers}
 
 
-def recon_preflight(body: EnvironmentCreate) -> None:
+def active_recon_choice() -> tuple[str, str, str | None]:
+    """The active LLM as a recon provider, model and key, for a request that names none."""
+    row, key = provider_credentials()
+    provider = (row["provider"] if row else DEFAULT_DEEPSEEK_PROFILE["provider"]).strip().lower()
+    model = ((row["model"] if row else DEFAULT_DEEPSEEK_PROFILE["model"]) or "").strip()
+    if provider not in _RECON_PROVIDERS or not model:
+        raise HTTPException(422, "활성 LLM은 recon에서 쓸 수 없습니다. recon 제공자와 모델을 선택하세요.")
+    return provider, model, key
+
+
+def recon_preflight(body: EnvironmentCreate, active_key: str | None = None) -> None:
     if not (body.recon_provider and body.recon_model and body.recon_model.strip()):
         raise HTTPException(422, "recon 제공자와 모델을 선택하세요.")
     submitted_key = body.recon_api_key.get_secret_value() if body.recon_api_key is not None else ""
@@ -390,7 +401,7 @@ def recon_preflight(body: EnvironmentCreate) -> None:
                                  "tempera_recon 폴더를 /input/agent(호스트의 attacker 폴더)에 배치한 뒤 다시 시도하세요.")
     if body.recon_provider == "litellm" and not (os.getenv("LITELLM_PROXY_URL") or os.getenv("LITELLM_API_BASE")):
         raise HTTPException(422, "recon LiteLLM 모델의 LITELLM_PROXY_URL 설정이 필요합니다.")
-    if recon_requires_key(body.recon_provider) and not (submitted_key or recon_key(body.recon_provider)):
+    if recon_requires_key(body.recon_provider) and not (submitted_key or active_key or recon_key(body.recon_provider)):
         raise HTTPException(422, f"recon {body.recon_provider} 모델의 API 키를 입력하세요.")
 
 
@@ -404,7 +415,7 @@ def recon_status(job_id: str, **changes) -> None:
     temp.replace(path)
 
 
-def run_recon_job(job_id: str, target: str, provider: str, model: str) -> None:
+def run_recon_job(job_id: str, target: str, provider: str, model: str, active_key: str | None = None) -> None:
     recon_status(job_id, status="running")
     env = os.environ.copy()
     env["PYTHONPATH"] = str(RECON_ROOT) + os.pathsep + env.get("PYTHONPATH", "")
@@ -412,7 +423,7 @@ def run_recon_job(job_id: str, target: str, provider: str, model: str) -> None:
             "--database", str(RECON_DIR / f"{job_id}.sqlite"),
             "--provider", provider, "--model", model, "--max-scans", "3"]
     try:
-        api_key = recon_key(provider)
+        api_key = active_key or recon_key(provider)
         if provider == "deepseek":
             row = profile_row()
             if api_key:
@@ -622,8 +633,12 @@ def register(body: EnvironmentCreate, background_tasks: BackgroundTasks):
     if body.auto_run and body.asset_type not in ("web-app", "api"):
         # The automatic Assessment is a web test; a machine or a device would be tested as if it were a site.
         raise HTTPException(422, "자동 Assessment는 Web 앱과 API 환경에서만 사용할 수 있습니다.")
+    active_key = None
     if body.auto_recon:
-        recon_preflight(body)
+        if not body.recon_provider:
+            provider, model, active_key = active_recon_choice()
+            body = body.model_copy(update={"recon_provider": provider, "recon_model": model})
+        recon_preflight(body, active_key)
     row = store.add_environment(**values)
     if not row:
         raise HTTPException(409, "environment already exists")
@@ -636,7 +651,7 @@ def register(body: EnvironmentCreate, background_tasks: BackgroundTasks):
     if body.auto_recon:
         job_id = uuid.uuid4().hex
         recon_status(job_id, environment=row["name"], target=body.base_url.strip(), provider=body.recon_provider, model=body.recon_model.strip(), status="queued")
-        background_tasks.add_task(run_recon_job, job_id, body.base_url.strip(), body.recon_provider, body.recon_model.strip())
+        background_tasks.add_task(run_recon_job, job_id, body.base_url.strip(), body.recon_provider, body.recon_model.strip(), active_key)
         result["recon_job"] = {"id": job_id, "status": "queued"}
     if body.auto_run:
         if not orchestrator:

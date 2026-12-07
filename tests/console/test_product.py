@@ -368,6 +368,22 @@ class Product(unittest.TestCase):
         self.assertIn("환경은 등록됐지만", failed.json()["detail"])
         self.assertEqual(self.client.get("/api/environments/auto-fail").status_code, 200)
 
+    def test_automatic_recon_without_a_provider_uses_the_active_llm(self):
+        with tempfile.TemporaryDirectory() as temp:
+            entry = Path(temp) / "__main__.py"
+            entry.write_text("")
+            with patch.object(self.app, "RECON_ENTRY", entry), patch.object(self.app, "RECON_DIR", Path(temp)),                  patch.object(self.app, "provider_credentials", return_value=({"provider": "OpenAI", "model": "gpt-active"}, "sk-active")),                  patch.object(self.app, "run_recon_job") as job:
+                created = self.client.post("/api/environments", json={"name": "recon-active", "base_url": "http://192.0.2.50", "auto_recon": True})
+            self.assertEqual(created.status_code, 201)
+            self.assertEqual(created.json()["recon_job"]["status"], "queued")
+            self.assertEqual(job.call_args.args[2:], ("openai", "gpt-active", "sk-active"))
+
+    def test_automatic_recon_refuses_an_active_llm_it_cannot_use(self):
+        with patch.object(self.app, "provider_credentials", return_value=({"provider": "mystery", "model": "m"}, "k")):
+            refused = self.client.post("/api/environments", json={"name": "recon-none", "base_url": "http://192.0.2.51", "auto_recon": True})
+        self.assertEqual(refused.status_code, 422)
+        self.assertEqual(self.client.get("/api/environments/recon-none").status_code, 404)
+
     def test_automatic_assessment_is_only_for_web_environments(self):
         refused = self.client.post("/api/environments", json={"name": "vm-auto", "base_url": "192.0.2.44", "asset_type": "vm", "auto_run": True})
         self.assertEqual(refused.status_code, 422)
