@@ -23,3 +23,21 @@ export function verificationText(v: CweVerification | null | undefined): { parts
 
 /** The column is drawn only when some CWE has a record; otherwise it would repeat "no record" on every row. */
 export const hasVerification = (items: { verification?: CweVerification | null }[]) => items.some((item) => item.verification?.findings);
+
+/**
+ * The environment's trust in its own findings, from every CWE's independent-verification record: of the verdicts reached
+ * (verified or refuted — inconclusive and not-verified are not verdicts), what share matched. Null without a single verdict.
+ */
+export function aggregateVerification(items: { verification?: CweVerification | null }[]): { matchRate: number | null; verified: number; refuted: number; inconclusive: number; notVerified: number } {
+  let verified = 0, refuted = 0, inconclusive = 0, notVerified = 0;
+  for (const item of items) {
+    const v = item.verification;
+    if (!v?.findings) continue;
+    verified += v.verified ?? 0;
+    refuted += v.refuted ?? 0;
+    inconclusive += v.inconclusive ?? 0;
+    notVerified += v.not_verified ?? 0;
+  }
+  const verdicts = verified + refuted;
+  return { matchRate: verdicts > 0 ? Math.round((verified / verdicts) * 100) : null, verified, refuted, inconclusive, notVerified };
+}

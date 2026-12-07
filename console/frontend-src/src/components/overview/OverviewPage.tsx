@@ -5,11 +5,11 @@ import { Button } from "../ui/button";
 import { PAGE_BODY, PageHeader } from "../layout/PageHeader";
 import type { PageRun } from "../run-history/types";
 import type { Scenario } from "../scenario/types";
-import { AssessmentScenarioSummary } from "../scenario-summary/AssessmentScenarioSummary";
 import { useAlerts } from "../alerts/useAlerts";
 import { RunsPanel } from "./LatestLists";
 import { EMPTY_FINDINGS } from "./findingsFeed";
 import { CwePanel } from "./CwePanel";
+import { VerificationConfidencePanel } from "./VerificationConfidencePanel";
 import { StatCards, StatCardSkeleton } from "./OverviewCards";
 import { RunTrendPanel, type TrendView } from "./RunTrendPanel";
 import { RunMixPanel } from "./RunMixPanel";
@@ -76,7 +76,7 @@ export function OverviewPage({ runs, scenarios, experiment = false, onOpenAlerts
         {!experiment && review.length > 0 && (
           <div role="status" className="flex flex-wrap items-center gap-3 rounded-lg border border-warning/40 bg-warning/5 px-4 py-2.5 text-sm">
             <span className="min-w-0 flex-1"><b className="font-semibold">{t("사람 검토 대기 {n}건", { n: review.length })}</b></span>
-            <Button type="button" variant="outline" size="sm" onClick={() => document.getElementById("assessment-results")?.scrollIntoView({ behavior: "smooth", block: "start" })}>{t("목록 보기")}</Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => document.getElementById("verification-confidence")?.scrollIntoView({ behavior: "smooth", block: "start" })}>{t("목록 보기")}</Button>
             <Button type="button" size="sm" onClick={() => onOpenAssessmentRun(review[0].run_id)}>{t("가장 최근 검토하기")}</Button>
           </div>
         )}
@@ -98,11 +98,9 @@ export function OverviewPage({ runs, scenarios, experiment = false, onOpenAlerts
             </Row>
           </>
         )}
-        {!experiment && assessmentRuns.length > 0 && (
-          <div id="assessment-results" className="scroll-mt-4">
-            <Panel title={t("평가 결과")}>
-              <div className="px-4 pb-4"><AssessmentScenarioSummary runs={assessmentRuns} allRuns onOpenRun={(run) => onOpenAssessmentRun(run.run_id)} /></div>
-            </Panel>
+        {!experiment && !benchmark && data && (
+          <div id="verification-confidence" className="scroll-mt-4">
+            <VerificationConfidencePanel findings={data.findings} />
           </div>
         )}
       </div>
