@@ -50,7 +50,8 @@ export function StatCard({ label, icon: Icon, value, unit, badge, points, tone, 
         </span>
         {badge}
       </span>
-      {points.length >= 2 ? <SparkAreaChart data={points} index="date" categories={["value"]} colors={[tone]} className={compact ? "h-8 w-full" : "h-12 w-full"} /> : <div className={cn("border-b border-dashed border-border", compact ? "h-8" : "h-12")} />}
+      {/* A series of zeros is not a trend: it gets the same dashed place as a card with no series, not a flat line that looks like a measurement. */}
+      {points.length >= 2 && points.some((point) => point.value !== 0) ? <SparkAreaChart data={points} index="date" categories={["value"]} colors={[tone]} className={compact ? "h-8 w-full" : "h-12 w-full"} /> : <div className={cn("border-b border-dashed border-border", compact ? "h-8" : "h-12")} />}
       <span className="mt-auto flex flex-wrap items-center gap-x-2 text-xs tabular-nums text-muted-foreground">{footer}</span>
     </button>
   );
@@ -178,7 +179,7 @@ export function StatCards({ data, benchmarkRuns, benchmarkKind, failed, onRetry,
         badge={null}
         points={runSeries}
         tone="blue"
-        footer={runSeries.length > 0 ? <><span>{t("실행 기록")}</span><span>{runSeries[0].date} ~ {runSeries[runSeries.length - 1].date}</span></> : t("집계할 Run이 없습니다.")}
+        footer={runSeries.length > 0 ? <><span>{t("실행 기록")}</span><span>{runSeries[0].date} ~ {runSeries[runSeries.length - 1].date}</span></> : null}
         onOpen={onOpenRuns}
       />}
       {benchmarkRuns === null ? <StatCardSkeleton /> : <StatCard

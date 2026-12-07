@@ -66,6 +66,8 @@
   function draw(card, points, kind) {
     const chart = chartFor(card);
     if (!chart || !points.length) return;
+    // A series of zeros is no trend: the card keeps its dashed placeholder instead of a flat line that reads as a measurement.
+    if (points.every((point) => point.value === 0)) return;
     const signature = `${kind}:${points.map((point) => `${point.day}:${point.value}`).join("|")}`;
     if (chart.dataset.kpiTrendKey === signature) return;
     chart.dataset.kpiTrendKey = signature;
