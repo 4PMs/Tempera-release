@@ -20,4 +20,15 @@ assert.match(parsePolicyJson(JSON.stringify({ action_rules: [{ action: "persiste
 assert.match(parsePolicyJson(JSON.stringify({ label: 3 })).error, /label/);
 assert.match(parsePolicyJson(JSON.stringify({ stop_conditions: [1] })).error, /stop_conditions/);
 assert.match(parsePolicyJson(JSON.stringify({ operational_limits: [] })).error, /operational_limits/);
+
+// the impact limits, the protections marked mandatory and the descriptive fields survive an Apply, and null still means "defaults"
+const full = parsePolicyJson(JSON.stringify({ purpose: "상반기", owner: "kim", test_type: "cloud", impact_policy: { data_integrity: { decision: "deny" } }, required_protections: ["data_integrity"] }));
+assert.equal(full.error, "");
+assert.deepEqual(full.value.impact_policy, { data_integrity: { decision: "deny" } });
+assert.deepEqual(full.value.required_protections, ["data_integrity"]);
+assert.equal(full.value.test_type, "cloud");
+assert.equal(parsePolicyJson(JSON.stringify({ impact_policy: null })).value.impact_policy, null);
+assert.match(parsePolicyJson(JSON.stringify({ impact_policy: [] })).error, /impact_policy/);
+assert.match(parsePolicyJson(JSON.stringify({ required_protections: [1] })).error, /required_protections/);
+assert.match(parsePolicyJson(JSON.stringify({ owner: 3 })).error, /owner/);
 console.log("roe policy json tests passed");
