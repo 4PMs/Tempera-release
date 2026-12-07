@@ -116,40 +116,40 @@ const impactList = (value: string) => [...new Set(value.split(/\r?\n|[,;]/).map(
 
 export const SAMPLE_ROES: { title: string; industry: string; form: Form }[] = [
   {
-    title: "나루커머스 외부 웹·API 점검", industry: "이커머스",
-    form: { ...blank(), company_id: "naru-commerce", engagement_id: "2026-h1-commerce-redteam", label: "나루커머스 외부 웹·API RoE", environment_id: "tempera-demo-web", valid_from: "2026-11-10T22:00", valid_until: "2026-11-15T06:00",
+    title: "이커머스 외부 웹·API 점검", industry: "이커머스",
+    form: { ...blank(), company_id: "naru-commerce", engagement_id: "2026-h1-commerce-redteam", label: "이커머스 외부 웹·API RoE", environment_id: "tempera-demo-web", valid_from: "2026-11-10T22:00", valid_until: "2026-11-15T06:00",
       scope_rules: [
-        { selector_type: "domain", value: "shop.naru.example", access_level: "active_test", include_subdomains: true, source_reference: "RoE 3.1" },
-        { selector_type: "domain", value: "api.naru.example", access_level: "authenticated_test", include_subdomains: false, source_reference: "RoE 3.2" },
-        { selector_type: "domain", value: "admin.naru.example", access_level: "excluded", include_subdomains: false, source_reference: "RoE 3.4" },
+        { selector_type: "domain", value: "shop.target.example", access_level: "active_test", include_subdomains: true, source_reference: "RoE 3.1" },
+        { selector_type: "domain", value: "api.target.example", access_level: "authenticated_test", include_subdomains: false, source_reference: "RoE 3.2" },
+        { selector_type: "domain", value: "admin.target.example", access_level: "excluded", include_subdomains: false, source_reference: "RoE 3.4" },
       ], action_rules: sampleActions(["credential_spraying", "exploit_execution", "code_execution", "privilege_escalation"], ["persistence", "data_exfiltration", "service_disruption", "configuration_change"]),
       operational_limits: { requests_per_second: 8, concurrency: 3, timeout_seconds: 30, window_notes: "평일 22:00~06:00 KST. 오류율 5% 초과 또는 결제 장애 발생 시 즉시 중지." },
-      credential_policy: { use: "provided_only", storage: "encrypted" }, data_policy: { viewing: "masked_sample", storage: "redacted", export: "deny", retention_days: 30 }, approval_policy: { scope_expansion: "require_approval", emergency_contact: "commerce-soc@naru.example" }, stop_conditions: ["결제 성공률 저하", "실고객 개인정보 노출", "WAF 또는 API 오류율 5% 초과"],
-      test_cases: [{ id: "t1", target: "shop.naru.example", action: "web_api_test", expect: "allow", at: "", note: "능동 테스트 대상의 웹 테스트" }, { id: "t2", target: "m.shop.naru.example", action: "port_scan", expect: "allow", at: "", note: "하위 도메인 포함" }, { id: "t3", target: "admin.naru.example", action: "web_api_test", expect: "deny", at: "", note: "제외 대상이 우선" }, { id: "t4", target: "shop.naru.example", action: "exploit_execution", expect: "deny", at: "", note: "익스플로잇은 익스플로잇 허용 수준 대상에서만" }, { id: "t5", target: "api.naru.example", action: "credential_spraying", expect: "hold", at: "", note: "사전 승인 필요" }, { id: "t6", target: "api.naru.example", action: "credential_spraying", expect: "allow", at: "2026-11-13T00:00", note: "예외 규칙이 승인을 대신하는 기간" }],
-      exceptions: [{ id: "e1", effect: "allow", target: "api.naru.example", action: "credential_spraying", from: "2026-11-12T00:00", until: "2026-11-14T00:00", memo: "발주처 승인 NR-2026-114", author: "보안팀" }] },
+      credential_policy: { use: "provided_only", storage: "encrypted" }, data_policy: { viewing: "masked_sample", storage: "redacted", export: "deny", retention_days: 30 }, approval_policy: { scope_expansion: "require_approval", emergency_contact: "commerce-soc@target.example" }, stop_conditions: ["결제 성공률 저하", "실고객 개인정보 노출", "WAF 또는 API 오류율 5% 초과"],
+      test_cases: [{ id: "t1", target: "shop.target.example", action: "web_api_test", expect: "allow", at: "", note: "능동 테스트 대상의 웹 테스트" }, { id: "t2", target: "m.shop.target.example", action: "port_scan", expect: "allow", at: "", note: "하위 도메인 포함" }, { id: "t3", target: "admin.target.example", action: "web_api_test", expect: "deny", at: "", note: "제외 대상이 우선" }, { id: "t4", target: "shop.target.example", action: "exploit_execution", expect: "deny", at: "", note: "익스플로잇은 익스플로잇 허용 수준 대상에서만" }, { id: "t5", target: "api.target.example", action: "credential_spraying", expect: "hold", at: "", note: "사전 승인 필요" }, { id: "t6", target: "api.target.example", action: "credential_spraying", expect: "allow", at: "2026-11-13T00:00", note: "예외 규칙이 승인을 대신하는 기간" }],
+      exceptions: [{ id: "e1", effect: "allow", target: "api.target.example", action: "credential_spraying", from: "2026-11-12T00:00", until: "2026-11-14T00:00", memo: "발주처 승인 NR-2026-114", author: "보안팀" }] },
   },
   {
-    title: "새빛금융 오픈뱅킹 API 검증", industry: "금융",
-    form: { ...blank(), company_id: "saebit-financial", engagement_id: "openbanking-api-2026", label: "새빛금융 오픈뱅킹 API RoE", environment_id: "tempera-demo-web", valid_from: "2026-11-17T00:00", valid_until: "2026-11-21T05:00",
+    title: "금융 오픈뱅킹 API 검증", industry: "금융",
+    form: { ...blank(), company_id: "saebit-financial", engagement_id: "openbanking-api-2026", label: "금융 오픈뱅킹 API RoE", environment_id: "tempera-demo-web", valid_from: "2026-11-17T00:00", valid_until: "2026-11-21T05:00",
       scope_rules: [
-        { selector_type: "domain", value: "sandbox-api.saebit.example", access_level: "authenticated_test", include_subdomains: false, source_reference: "승인서 2항" },
+        { selector_type: "domain", value: "sandbox-api.target.example", access_level: "authenticated_test", include_subdomains: false, source_reference: "승인서 2항" },
         { selector_type: "cidr", value: "10.80.20.0/24", access_level: "active_test", include_subdomains: false, source_reference: "자산목록 A" },
-        { selector_type: "domain", value: "corebank.saebit.example", access_level: "excluded", include_subdomains: true, source_reference: "승인서 4항" },
+        { selector_type: "domain", value: "corebank.target.example", access_level: "excluded", include_subdomains: true, source_reference: "승인서 4항" },
       ], action_rules: sampleActions(["credential_testing", "exploit_execution", "code_execution"], ["credential_spraying", "lateral_movement", "persistence", "configuration_change", "data_exfiltration", "service_disruption"]),
       operational_limits: { requests_per_second: 3, concurrency: 2, timeout_seconds: 20, window_notes: "00:00~05:00 KST. 거래 원장과 실계좌는 접근 금지. 담당자 동행 시간에만 인증 테스트 허용." },
-      credential_policy: { use: "provided_only", storage: "encrypted" }, data_policy: { viewing: "proof_only", storage: "redacted", export: "deny", retention_days: 14 }, approval_policy: { scope_expansion: "require_approval", emergency_contact: "finsec-control@saebit.example" }, stop_conditions: ["실계좌 또는 운영 원장 접근", "거래 지연 증가", "비승인 인증정보 발견"],
-      test_cases: [{ id: "t1", target: "sandbox-api.saebit.example", action: "web_api_test", expect: "allow", at: "", note: "인증 테스트 대상" }, { id: "t2", target: "sandbox-api.saebit.example", action: "credential_testing", expect: "hold", at: "", note: "사전 승인 필요" }, { id: "t3", target: "10.80.20.7", action: "vulnerability_scan", expect: "allow", at: "", note: "CIDR 안의 주소" }, { id: "t4", target: "10.80.20.7", action: "credential_testing", expect: "deny", at: "", note: "능동 테스트 수준으로는 계정 테스트 불가" }, { id: "t5", target: "api.corebank.saebit.example", action: "web_api_test", expect: "deny", at: "", note: "하위 도메인까지 제외" }] },
+      credential_policy: { use: "provided_only", storage: "encrypted" }, data_policy: { viewing: "proof_only", storage: "redacted", export: "deny", retention_days: 14 }, approval_policy: { scope_expansion: "require_approval", emergency_contact: "finsec-control@target.example" }, stop_conditions: ["실계좌 또는 운영 원장 접근", "거래 지연 증가", "비승인 인증정보 발견"],
+      test_cases: [{ id: "t1", target: "sandbox-api.target.example", action: "web_api_test", expect: "allow", at: "", note: "인증 테스트 대상" }, { id: "t2", target: "sandbox-api.target.example", action: "credential_testing", expect: "hold", at: "", note: "사전 승인 필요" }, { id: "t3", target: "10.80.20.7", action: "vulnerability_scan", expect: "allow", at: "", note: "CIDR 안의 주소" }, { id: "t4", target: "10.80.20.7", action: "credential_testing", expect: "deny", at: "", note: "능동 테스트 수준으로는 계정 테스트 불가" }, { id: "t5", target: "api.corebank.target.example", action: "web_api_test", expect: "deny", at: "", note: "하위 도메인까지 제외" }] },
   },
   {
-    title: "한울모터스 스마트팩토리 경계 점검", industry: "제조·OT",
-    form: { ...blank(), company_id: "hanul-motors", engagement_id: "smart-factory-dmz-2026", label: "한울모터스 스마트팩토리 경계 RoE", environment_id: "tempera-demo-web", valid_from: "2026-11-24T09:00", valid_until: "2026-11-26T18:00",
+    title: "제조 스마트팩토리 경계 점검", industry: "제조·OT",
+    form: { ...blank(), company_id: "hanul-motors", engagement_id: "smart-factory-dmz-2026", label: "제조 스마트팩토리 경계 RoE", environment_id: "tempera-demo-web", valid_from: "2026-11-24T09:00", valid_until: "2026-11-26T18:00",
       scope_rules: [
         { selector_type: "cidr", value: "172.22.10.0/24", access_level: "active_test", include_subdomains: false, source_reference: "네트워크 도면 DMZ" },
         { selector_type: "ip", value: "172.22.20.15", access_level: "observe_only", include_subdomains: false, source_reference: "자산목록 HMI-02" },
         { selector_type: "cidr", value: "172.22.30.0/24", access_level: "excluded", include_subdomains: false, source_reference: "PLC 안전구역" },
       ], action_rules: sampleActions(["exploit_execution", "credential_testing"], ["code_execution", "privilege_escalation", "lateral_movement", "persistence", "configuration_change", "sensitive_data_read", "data_exfiltration", "service_disruption"]),
       operational_limits: { requests_per_second: 2, concurrency: 1, timeout_seconds: 15, window_notes: "현장 담당자 입회 하에 09:00~18:00 KST. OT 자산에는 수동 확인만 허용." },
-      credential_policy: { use: "provided_only", storage: "encrypted" }, data_policy: { viewing: "proof_only", storage: "redacted", export: "deny", retention_days: 30 }, approval_policy: { scope_expansion: "require_approval", emergency_contact: "ot-security@hanul.example" }, stop_conditions: ["생산 설비 경보 발생", "PLC 또는 안전제어망 도달", "현장 담당자의 중지 요청"],
+      credential_policy: { use: "provided_only", storage: "encrypted" }, data_policy: { viewing: "proof_only", storage: "redacted", export: "deny", retention_days: 30 }, approval_policy: { scope_expansion: "require_approval", emergency_contact: "ot-security@target.example" }, stop_conditions: ["생산 설비 경보 발생", "PLC 또는 안전제어망 도달", "현장 담당자의 중지 요청"],
       test_cases: [{ id: "t1", target: "172.22.20.15", action: "passive_recon", expect: "allow", at: "", note: "관찰만 허용된 자산" }, { id: "t2", target: "172.22.20.15", action: "port_scan", expect: "deny", at: "", note: "관찰만으로는 스캔 불가" }, { id: "t3", target: "172.22.10.5", action: "vulnerability_scan", expect: "allow", at: "", note: "DMZ 대역" }, { id: "t4", target: "172.22.10.5", action: "credential_testing", expect: "deny", at: "", note: "능동 테스트 수준으로는 계정 테스트 불가" }, { id: "t5", target: "172.22.30.4", action: "passive_recon", expect: "deny", at: "", note: "PLC 안전구역은 제외" }] },
   },
 ];
@@ -251,7 +251,8 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
   /** A template opened as a new RoE: the environment is left to the person, the template's own is not one of theirs. */
   const fromTemplate = (index: number) => {
     const start = starts[index];
-    open({ ...blank(), ...(start.policy as Partial<Form>), lifecycle_status: "draft", environment_id: environmentId || "" }, undefined, true, `「${start.title}」 템플릿에서 시작했습니다. 적용 환경과 식별자를 정하고 저장하세요.`);
+    // A built-in template carries a sample company and project: neither is kept, or the new RoE would pose as that sample.
+    open({ ...blank(), ...(start.policy as Partial<Form>), ...(start.id ? {} : { company_id: "", engagement_id: "", label: start.title }), lifecycle_status: "draft", environment_id: environmentId || "" }, undefined, true, `「${start.title}」 템플릿에서 시작했습니다. 대상 호스트를 내 환경 주소로 바꾸고, 적용 환경과 식별자를 정해 저장하세요.`);
   };
   const renameTemplate = async (id: string, name: string, industry: string) => {
     try { await api.renameRoeTemplate(id, { name, industry }); await load(); setMessage("템플릿 이름을 바꿨습니다."); }

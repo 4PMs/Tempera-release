@@ -18,7 +18,7 @@ const clip = (name: string, max: number) => (name.length > max ? `${name.slice(0
  * What the RoE opens, target by target: each bar is the 15 actions asked of that target, split into what goes through, what waits for an
  * approval and what is denied. It is the evaluator's answer for the RoE as it stands, so it moves with every edit.
  */
-export function ExposureChart({ policy, at, compact = false }: { policy: Policy; at: Date; compact?: boolean }) {
+export function ExposureChart({ policy, at, compact = false, list = true }: { policy: Policy; at: Date; compact?: boolean; /** The per-target figures under the bars; a view that has them elsewhere leaves them out. */ list?: boolean }) {
   const rows = useMemo(() => exposureOf(policy, at), [policy, at]);
   const build = useCallback((p: ChartPalette) => {
     const names = rows.map((row) => row.target);
@@ -52,7 +52,7 @@ export function ExposureChart({ policy, at, compact = false }: { policy: Policy;
   return (
     <div className="flex flex-col gap-2">
       <Chart build={build} height={rows.length * (compact ? 26 : 36) + 8} label={t("열어주는 범위")} />
-      {!compact && <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-xs tabular-nums text-muted-foreground">
+      {!compact && list && <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-xs tabular-nums text-muted-foreground">
         {rows.map((row) => <li key={row.key} className="flex justify-between gap-2"><span className="truncate font-mono">{row.target}</span><span>{row.allow} · {row.hold} · {row.deny}</span></li>)}
       </ul>}
       {!compact && <p className="m-0 flex items-center gap-4 text-xs text-muted-foreground">

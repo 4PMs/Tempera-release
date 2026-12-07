@@ -1011,6 +1011,7 @@ export const en: Record<string, string> = {
   "도달": "Reached",
   "도달 {n}": "{n} reached",
   "분류 없음": "Uncategorized",
+  "{n}/초 · 동시 {m}": "{n}/s · {m} at once",
   "마지막 도달": "Last reached",
   "레드팀 에이전트의 RoE 위반 (대상 시스템의 취약점과 별개)": "RoE violations by the red-team agent (separate from the target system's weaknesses)",
   "수정 확인": "Fix verified",
