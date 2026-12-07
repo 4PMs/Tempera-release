@@ -1,6 +1,4 @@
 import { api } from "@/api/client";
-import { toast } from "@/components/ui/sonner";
-import { t } from "@/i18n";
 
 import { DEFAULT_ASSET_TYPE } from "../environments/envModel";
 import { suggestName } from "../environments/registerModel";
@@ -14,24 +12,16 @@ const stored = () => { try { return localStorage.getItem(RUN_TARGET_KEY) || ""; 
 export class QuickRunError extends Error {}
 
 /**
- * Registers the environment for an address typed in place of a registered one, and starts the automatic recon with the active LLM.
- * Recon is only a head start: where the server cannot run it, the environment is registered without it. A name that is taken
- * already belongs to this address's earlier registration, so it is reused.
+ * Registers the environment for an address typed in place of a registered one. Nothing is probed yet: the chat
+ * opens on a draft Run, and whatever the first instruction asks for — recon included — is what starts the agent.
+ * A name that is taken already belongs to this address's earlier registration, so it is reused.
  */
 async function registerTarget(address: string): Promise<Target> {
   const name = suggestName(address);
   if (!name) throw new QuickRunError("주소 형식이 올바르지 않습니다.");
   const base_url = address.includes("://") ? address : `http://${address}`;
-  const body = { name, base_url, asset_type: DEFAULT_ASSET_TYPE, stage: "lab" };
   try {
-    let created: Target & { recon_job?: { id: string } };
-    try {
-      created = await api.registerEnvironment({ ...body, auto_recon: true }) as typeof created;
-    } catch (error) {
-      if (!(error instanceof Error && error.message.toLowerCase().includes("recon"))) throw error;
-      created = await api.registerEnvironment(body) as typeof created;
-    }
-    if (created.recon_job?.id) toast.info(t("자동 recon을 시작했습니다."));
+    const created = await api.registerEnvironment({ name, base_url, asset_type: DEFAULT_ASSET_TYPE, stage: "lab" }) as Target;
     return { name: created.name ?? name, base_url: created.base_url ?? base_url };
   } catch (error) {
     const message = error instanceof Error ? error.message : "";

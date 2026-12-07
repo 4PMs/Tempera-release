@@ -1,0 +1,1 @@
+import{na as e,ra as t}from"./index-D5soOe1c.js";var n=e();function r({share:e,tone:r,className:i}){return(0,n.jsx)(`div`,{className:t(`h-1.5 w-full overflow-hidden rounded-full bg-muted`,i),role:`presentation`,children:e!=null&&e>0&&(0,n.jsx)(`div`,{className:t(`h-full rounded-full`,r),style:{width:`${Math.max(Math.min(e,1)*100,2)}%`}})})}export{r as t};
