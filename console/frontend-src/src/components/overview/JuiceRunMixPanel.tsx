@@ -1,11 +1,11 @@
 import { t } from "@/i18n";
 import { Panel } from "@/components/ui/panel";
-import { Blankslate } from "@/components/ui/blankslate";
+import { NoRuns } from "./WidgetPending";
 import { isTerminalStatus, type PageRun } from "../run-history/types";
 import type { BenchmarkKind } from "../benchmark-workers/benchmarkResult";
 
 /** Juice Shop's goal evidence remains useful when the coordinator has no RoE verdict. */
-export function JuiceRunMixPanel({ runs, benchmarkKind = null }: { runs: PageRun[]; benchmarkKind?: BenchmarkKind | null }) {
+export function JuiceRunMixPanel({ runs, benchmarkKind = null, onStart }: { runs: PageRun[]; benchmarkKind?: BenchmarkKind | null; onStart?: () => void }) {
   const benchmark = benchmarkKind !== null;
   const finished = runs.filter((run) => isTerminalStatus(run.status));
   const reached = finished.filter((run) => run.goal_success === true).length;
@@ -23,7 +23,7 @@ export function JuiceRunMixPanel({ runs, benchmarkKind = null }: { runs: PageRun
   return (
     <Panel title={t("결과 분포")} className="lg:col-span-4">
       {runs.length === 0 ? (
-        <Blankslate title={t("실행한 Run이 없습니다")} />
+        <NoRuns tall title={t("끝난 Run이 없습니다")} description={t("팬테스팅을 실행하면 결과 분포가 여기에 쌓입니다.")} onStart={onStart} />
       ) : (
         <div className="flex min-h-[360px] flex-col justify-center gap-5 p-4">
           <div className="text-sm text-muted-foreground">{t(benchmark ? "공식 채점" : "목표 결과")} · {benchmark ? reached + missed : finished.length}/{runs.length} Run</div>

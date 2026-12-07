@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/kit";
 import { Blankslate } from "@/components/ui/blankslate";
 import { cweTitle } from "@/constants/cweNames";
 import { ShareBar } from "./ShareBar";
-import { WidgetPending } from "./WidgetPending";
+import { NoRuns, WidgetPending } from "./WidgetPending";
 import { BAND_LABEL, type EnvironmentFindings, type ScoreBand } from "./findingsFeed";
 import type { PageRun } from "../run-history/types";
 import type { BenchmarkTask } from "./useBenchmarkEnvironmentData";
@@ -57,7 +57,7 @@ export function CwePanel({ data, benchmark, footer, onOpenScenario, onStart, fai
   return (
     <Panel title={t("취약점별 도달")} className="lg:col-span-8">
       {rows.length === 0 ? (
-        <Blankslate title={t("시도한 취약점이 없습니다")} description={t("팬테스팅을 실행하면 취약점별 도달 결과가 여기에 쌓입니다.")} primary={<Button label={t("팬테스팅 시작")} onClick={onStart} />} />
+        <NoRuns title={t("시도한 취약점이 없습니다")} description={t("팬테스팅을 실행하면 취약점별 도달 결과가 여기에 쌓입니다.")} onStart={onStart} />
       ) : (
         <div>
           <div className={`grid ${COLUMNS} items-center gap-3 border-b border-border pb-2 text-xs text-muted-foreground`}>

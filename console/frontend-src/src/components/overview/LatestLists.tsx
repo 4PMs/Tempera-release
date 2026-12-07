@@ -8,7 +8,7 @@ import { STATUS_LABELS } from "../run/outcomes";
 import type { PageRun } from "../run-history/types";
 import type { Scenario } from "../scenario/types";
 import { formatRelativeTime } from "../../utils/format";
-import { WidgetPending } from "./WidgetPending";
+import { NoRuns, WidgetPending } from "./WidgetPending";
 import type { EnvironmentFindings } from "./findingsFeed";
 import { isActiveRun, latestRuns } from "./homeFeed";
 
@@ -29,7 +29,7 @@ export function RunsPanel({ data, runs, scenarios, benchmark = false, onOpenRun,
   return (
     <Panel className="lg:col-span-4" title={t("최근 Run")} action={<Button appearance="subtle" label={t("Run 전체")} onClick={onOpenRuns} />}>
       {latest.length === 0 ? (
-        <Blankslate title={t("아직 끝난 Run이 없습니다")} description={t("팬테스팅을 실행하면 시나리오별 결과가 여기에 나타납니다.")} primary={<Button label={t("팬테스팅 시작")} onClick={onStart} />} />
+        <NoRuns title={t("끝난 Run이 없습니다")} description={t("팬테스팅을 실행하면 시나리오별 결과가 여기에 쌓입니다.")} onStart={onStart} />
       ) : (
         <div>
           <div className={`grid ${COLUMNS} items-center gap-3 border-b border-border pb-2 text-xs text-muted-foreground`}>

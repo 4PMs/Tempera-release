@@ -4864,4 +4864,7 @@ export const en: Record<string, string> = {
   "적용할 RoE": "RoE to apply",
   "이 Run에서 점검할 영역": "Areas to test in this Run",
   "토큰이 기록된 Run이 없습니다.": "No Run has a token count.",
+  "기록된 Run이 없습니다": "No Runs recorded",
+  "팬테스팅을 실행하면 일별 결과가 여기에 쌓입니다.": "Daily results build up here once you run a pentest.",
+  "팬테스팅을 실행하면 결과 분포가 여기에 쌓입니다.": "The result mix builds up here once you run a pentest.",
 };

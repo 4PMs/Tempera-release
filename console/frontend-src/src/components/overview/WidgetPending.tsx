@@ -2,6 +2,7 @@ import { t } from "@/i18n";
 import { Panel } from "@/components/ui/panel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button, Message } from "@/components/ui/kit";
+import { Blankslate } from "@/components/ui/blankslate";
 
 /**
  * What a widget shows before it has data, on its own: its title stays, and the body is a skeleton while it loads (the shape of the real
@@ -35,4 +36,9 @@ export function WidgetError({ onRetry }: { onRetry?: () => void }) {
       </span>
     </Message>
   );
+}
+
+/** A panel with no Runs yet: every overview panel says it the same way, a title, one line on what will appear, and the way to start. `tall` for the panels that stand 360px high. */
+export function NoRuns({ title, description, onStart, tall = false }: { title: string; description: string; onStart?: () => void; tall?: boolean }) {
+  return <Blankslate tall={tall} title={title} description={description} primary={onStart && <Button label={t("팬테스팅 시작")} onClick={onStart} />} />;
 }

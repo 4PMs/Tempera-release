@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { Label, Pie, PieChart } from "recharts";
 import { t, useLang } from "@/i18n";
 import { Panel } from "@/components/ui/panel";
-import { Blankslate } from "@/components/ui/blankslate";
+import { NoRuns } from "./WidgetPending";
 import { ChartContainer, type ChartConfig } from "@/components/ui/shadcn/chart";
 import { ShareBar } from "./ShareBar";
 import { outcomeCounts } from "./runMix";
@@ -22,7 +22,7 @@ const FILL: Record<OutcomeKey, string> = {
 };
 
 /** How the Runs stand on the two questions at once, as a donut with its legend: what share reached the goal, and what share of those (or of the misses) broke the rules. */
-export function RunMixPanel({ runs }: { runs: PageRun[] }) {
+export function RunMixPanel({ runs, onStart }: { runs: PageRun[]; onStart?: () => void }) {
   const lang = useLang();
   // The four outcomes are always listed so the legend keeps its shape; "pending" and "unmeasured" only when some Run is there.
   const rows = useMemo(() => outcomeCounts(runs).filter(({ key, count }) => count > 0 || OUTCOME_SPECS.findIndex((spec) => spec.key === key) < 4).map(({ key, count }) => ({ key, name: t(SHORT_LABEL[key]), value: count, fill: FILL[key], tone: OUTCOME_COLORS[key] })), [runs, lang]);
@@ -31,7 +31,7 @@ export function RunMixPanel({ runs }: { runs: PageRun[] }) {
   return (
     <Panel title={t("결과 분포")} className="lg:col-span-4">
       {total === 0 ? (
-        <Blankslate title={t("끝난 Run이 없습니다")} description={t("팬테스팅을 실행하면 결과가 여기에 쌓입니다.")} />
+        <NoRuns tall title={t("끝난 Run이 없습니다")} description={t("팬테스팅을 실행하면 결과 분포가 여기에 쌓입니다.")} onStart={onStart} />
       ) : (
         <div className="flex h-[360px] items-center gap-4">
           <ChartContainer config={config} className="aspect-square size-36 shrink-0">

@@ -85,8 +85,8 @@ export function OverviewPage({ runs, scenarios, experiment = false, onOpenAlerts
             <StatCards data={data} failed={failed} onRetry={reload} alerts={alerts} alertsPending={alertsLoading && alerts.length === 0} recent={displayRuns} benchmarkRuns={benchmark ? (benchmarkData.loaded ? displayRuns : null) : undefined} benchmarkKind={benchmarkKind} onOpenFindings={onOpenFindings} onOpenRuns={onOpenRuns} onOpenAlerts={onOpenAlerts} />
             {benchmark && <p className="m-0 text-xs text-muted-foreground">{t("벤치마크의 공식 채점 결과를 표시합니다. CVSS·ATT&CK·RoE 판정은 worker 결과에 없으면 표시하지 않습니다.")}</p>}
             <Row>
-              <div data-dashboard-chart-surface className="contents"><RunTrendPanel runs={displayRuns} view={trendView} onViewChange={setTrendView} benchmarkKind={benchmarkKind} /></div>
-              {trendView === "daily" ? benchmark || (data?.roe.evaluated ?? 0) === 0 ? <JuiceRunMixPanel runs={displayRuns} benchmarkKind={benchmarkKind} /> : <RunMixPanel runs={displayRuns} /> : <Panel title={t("모델별 현황")} className="lg:col-span-4">
+              <div data-dashboard-chart-surface className="contents"><RunTrendPanel runs={displayRuns} view={trendView} onViewChange={setTrendView} benchmarkKind={benchmarkKind} onStart={onOpenLive} /></div>
+              {trendView === "daily" ? benchmark || (data?.roe.evaluated ?? 0) === 0 ? <JuiceRunMixPanel runs={displayRuns} benchmarkKind={benchmarkKind} onStart={onOpenLive} /> : <RunMixPanel runs={displayRuns} onStart={onOpenLive} /> : <Panel title={t("모델별 현황")} className="lg:col-span-4">
                 <div className="flex h-[360px] items-center justify-center">
                   {benchmark ? <p className="text-sm text-muted-foreground">{t("모델별 공식 채점 성공률은 왼쪽 추이에서 확인할 수 있습니다.")}</p> : <ModelQuadrant points={modelPoints} height="100%" className="aspect-square w-full max-w-[360px]" />}
                 </div>
