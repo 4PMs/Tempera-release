@@ -59,7 +59,7 @@ export function RoeList({ items, policyOf, loadError, onOpen, onDuplicate, onRef
         case "version": return row.latest.version;
         case "targets": return row.policy.scope_rules.filter((rule) => rule.value.trim()).length;
         case "period": return row.latest.valid_until ?? "";
-        default: return row.latest.created_at ?? "";
+        default: return row.latest.updated_at ?? row.latest.created_at ?? "";
       }
     };
     return [...kept].sort((a, b) => { const x = value(a); const y = value(b); const order = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y)); return sort.dir === "asc" ? order : -order; });
@@ -98,6 +98,7 @@ export function RoeList({ items, policyOf, loadError, onOpen, onDuplicate, onRef
   }
 
   // A column no RoE fills is left out rather than drawn as a column of dashes.
+  const hasApproval = shown.some((row) => row.latest.status === "approved" && row.latest.approved_at);
   const hasExceptions = shown.some((row) => (row.policy.exceptions ?? []).length > 0);
   const count = (state: State) => rows.filter((row) => STATE_OF(row.latest) === state).length;
   return (
@@ -126,6 +127,7 @@ export function RoeList({ items, policyOf, loadError, onOpen, onDuplicate, onRef
             <Table.HeadCell>{t("허용 · 승인 · 금지")}</Table.HeadCell>
             {hasExceptions && <Table.HeadCell align="right">{t("예외")}</Table.HeadCell>}
             <Table.HeadCell {...sortProps("period")}>{t("유효 기간")}</Table.HeadCell>
+            {hasApproval && <Table.HeadCell>{t("승인")}</Table.HeadCell>}
             <Table.HeadCell {...sortProps("modified")}>{t("수정")}</Table.HeadCell>
             <Table.HeadCell aria-label={t("복제")} />
           </Table.Head>
@@ -143,7 +145,8 @@ export function RoeList({ items, policyOf, loadError, onOpen, onDuplicate, onRef
                   <Table.Cell><span className="whitespace-nowrap tabular-nums">{decisions("allow")} · {decisions("require_approval")} · {decisions("deny")}</span></Table.Cell>
                   {hasExceptions && <Table.Cell align="right"><span className="tabular-nums">{(policy.exceptions ?? []).length || "—"}</span></Table.Cell>}
                   <Table.Cell><span className="whitespace-nowrap tabular-nums text-muted-foreground">{periodText(latest.valid_from, latest.valid_until)}</span></Table.Cell>
-                  <Table.Cell><span className="whitespace-nowrap tabular-nums text-muted-foreground">{shortTime(latest.created_at)}</span></Table.Cell>
+                  {hasApproval && <Table.Cell>{latest.status === "approved" && latest.approved_at ? <><span className="block whitespace-nowrap">{latest.approved_by || "—"}</span><span className="block whitespace-nowrap tabular-nums text-xs text-muted-foreground">{shortTime(latest.approved_at)}</span></> : null}</Table.Cell>}
+                  <Table.Cell><span className="whitespace-nowrap tabular-nums text-muted-foreground">{shortTime(latest.updated_at ?? latest.created_at)}</span></Table.Cell>
                   <Table.Cell><span onClick={(event) => event.stopPropagation()}><Button appearance="subtle" label={t("복제")} onClick={() => onDuplicate(latest)} /></span></Table.Cell>
                 </Table.Row>
               );
