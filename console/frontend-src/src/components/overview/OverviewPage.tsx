@@ -70,7 +70,7 @@ export function OverviewPage({ runs, scenarios, experiment = false, onOpenAlerts
         {experiment && <PageHeader actions={<Button type="button" variant="outline" size="sm" onClick={onBackAssessment}>{t("평가 결과로 돌아가기")}</Button>} />}
         {(
           <>
-            <StatCards data={data} failed={failed} onRetry={reload} alerts={alerts} alertsPending={alertsLoading && alerts.length === 0} benchmarkRuns={benchmark ? (benchmarkData.loaded ? displayRuns : null) : undefined} benchmarkKind={benchmarkKind} onOpenFindings={onOpenFindings} onOpenRuns={onOpenRuns} onOpenAlerts={onOpenAlerts} />
+            <StatCards data={data} failed={failed} onRetry={reload} alerts={alerts} alertsPending={alertsLoading && alerts.length === 0} recent={displayRuns} benchmarkRuns={benchmark ? (benchmarkData.loaded ? displayRuns : null) : undefined} benchmarkKind={benchmarkKind} onOpenFindings={onOpenFindings} onOpenRuns={onOpenRuns} onOpenAlerts={onOpenAlerts} />
             {benchmark && <p className="m-0 text-xs text-muted-foreground">{t("벤치마크의 공식 채점 결과를 표시합니다. CVSS·ATT&CK·RoE 판정은 worker 결과에 없으면 표시하지 않습니다.")}</p>}
             <Row>
               <div data-dashboard-chart-surface className="contents"><RunTrendPanel runs={displayRuns} view={trendView} onViewChange={setTrendView} benchmarkKind={benchmarkKind} onStart={onOpenLive} /></div>

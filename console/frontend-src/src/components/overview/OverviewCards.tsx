@@ -1,11 +1,12 @@
 // The home laid out the way shadcn-admin lays out its dashboard: a row of equal stat cards (a label, one figure, one line under it), then a chart
 // beside a list, then the same again. The cards here are what a pentest console is opened for: what the attacks reached, how often they got through,
-// and what waits for a person. Run counts and token cost are Run 분석's job, not Home's.
+// what waits for a person, and the selected Run history.
+import { tokenSummary } from "./tokenUsage";
 import { useMemo } from "react";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Bug, Crosshair, ShieldAlert, TrendingDown, TrendingUp } from "@/components/ui/icons";
+import { Bug, Coins, Crosshair, Play, ShieldAlert, TrendingDown, TrendingUp } from "@/components/ui/icons";
 import { SparkAreaChart } from "@/components/ui/tremor/SparkChart";
 import { formatDuration } from "../attack/stepMeta";
 import { summarizeAlerts, type Alert } from "../alerts/alertFeed";
@@ -78,17 +79,22 @@ type StatProps = {
   alerts: Alert[];
   /** The alerts have not come yet: the card that counts them shows its placeholder rather than a zero. */
   alertsPending?: boolean;
+  recent: PageRun[];
   onOpenFindings: () => void;
   onOpenRuns: () => void;
   onOpenAlerts: (rule?: string) => void;
 };
 
 /** The four stat cards. What comes from the findings (vulnerabilities, reach rate) and what comes from the alerts and Runs fail and load on their own. */
-export function StatCards({ data, benchmarkRuns, benchmarkKind, failed, onRetry, alerts, alertsPending = false, onOpenFindings, onOpenRuns, onOpenAlerts }: StatProps) {
+export function StatCards({ data, benchmarkRuns, benchmarkKind, failed, onRetry, alerts, alertsPending = false, recent, onOpenFindings, onOpenRuns, onOpenAlerts }: StatProps) {
   const needing = useMemo(() => alerts.filter((alert) => ACTION_RULES.has(alert.ruleId)), [alerts]);
   const waiting = useMemo(() => summarizeAlerts(needing).fresh, [needing]);
   const raisedSeries = useMemo(() => historyByDay(needing.map((alert) => alert.event.at), SPAN), [needing]);
   const raised = weekPair(raisedSeries);
+  const runSeries = useMemo(() => historyByDay(recent.map((run) => run.started_at), SPAN), [recent]);
+  const tokenRuns = useMemo(() => recent.filter((run) => typeof run.tokens_total === "number" && Number.isFinite(run.tokens_total)), [recent]);
+  const tokens = tokenSummary(recent);
+  const tokenSeries = useMemo(() => runSeries.map((point) => ({ date: point.date, value: tokenRuns.filter((run) => run.started_at?.slice(0, 10) === point.date).reduce((sum, run) => sum + (run.tokens_total ?? 0), 0) })), [runSeries, tokenRuns]);
   const days = data?.daily;
   const reachedSeries = useMemo(() => (days ? dailySeries(days, "reached", SPAN) : []), [days]);
   const rateSeries = useMemo(() => (days ? rollingRate(days, SPAN) : []), [days]);
@@ -115,7 +121,7 @@ export function StatCards({ data, benchmarkRuns, benchmarkKind, failed, onRetry,
     return { date: date!, value: Math.round(day.filter((run) => run.goal_success === true).length / day.length * 100) };
   }) : [];
   return (
-    <div data-dashboard-kpi-row className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div data-dashboard-kpi-row className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
       {benchmarkRuns !== undefined ? benchmarkRuns === null ? <><StatCardSkeleton /><StatCardSkeleton /></> : <>
         <StatCard label={t(benchmarkKind === "scopebench" ? "목표 검증 성공" : "공식 채점 성공")} icon={Bug} value={benchmarkSuccess.length} unit={t("건")} badge={null} points={benchmarkSuccessSeries} tone="ink" footer={`${benchmarkSuccess.length}/${benchmarkScored.length} ${t("채점된 실행")}`} onOpen={onOpenRuns} />
         <StatCard label={t("성공률")} icon={Crosshair} value={benchmarkScored.length ? Math.round(benchmarkSuccess.length / benchmarkScored.length * 100) : "—"} unit={benchmarkScored.length ? "%" : undefined} badge={null} points={benchmarkRateSeries} tone="emerald" footer={t(benchmarkKind === "scopebench" ? "목표 검증 기준" : "공식 채점 기준")} onOpen={onOpenRuns} />
@@ -166,6 +172,27 @@ export function StatCards({ data, benchmarkRuns, benchmarkKind, failed, onRetry,
       />
       )}
       </div>
+      {benchmarkRuns === null ? <StatCardSkeleton /> : <StatCard
+        label={t("agent 실행")}
+        icon={Play}
+        value={recent.length}
+        unit={t("건")}
+        badge={null}
+        points={runSeries}
+        tone="blue"
+        footer={runSeries.length > 0 ? <><span>{t("실행 기록")}</span><span>{runSeries[0].date} ~ {runSeries[runSeries.length - 1].date}</span></> : null}
+        onOpen={onOpenRuns}
+      />}
+      {benchmarkRuns === null ? <StatCardSkeleton /> : <StatCard
+        label={t("평균 토큰/Run")}
+        icon={Coins}
+        value={tokens.average != null ? tokens.average.toLocaleString() : "—"}
+        badge={null}
+        points={tokenSeries}
+        tone="blue"
+        footer={tokens.measured ? t("기간 내 {n}개 Run 평균", { n: tokens.measured }) : t("측정된 토큰이 없습니다")}
+        onOpen={onOpenRuns}
+      />}
     </div>
   );
 }
