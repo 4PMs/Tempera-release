@@ -66,13 +66,15 @@
       .slice(-14);
     const signature = points.map(({ run, tokens }) => `${run.run_id || "run"}:${tokens}`).join("|") || "empty";
     if (chart.dataset.tokenTrendKey === signature) return;
-    chart.className = "h-12 w-full overflow-hidden";
     chart.dataset.tokenTrend = "true";
     chart.dataset.tokenTrendKey = signature;
     if (!points.length) {
+      // No Run with a token count: keep the dashed placeholder the other cards show, not an empty gap.
+      chart.className = "h-12 w-full border-b border-dashed border-border";
       chart.replaceChildren();
       return;
     }
+    chart.className = "h-12 w-full overflow-hidden";
     const width = 280;
     const height = 48;
     const padding = 4;

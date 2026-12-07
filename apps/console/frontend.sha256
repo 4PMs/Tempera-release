@@ -140,7 +140,7 @@ ab242bfcb9bdf1dda483f11cf12190bad17400db70a25c11e9f6c58b659ba793  ./extensions/r
 6bf708e5383706969f9a62f248aec603ca174be9673d2cbb961f25336ef9e967  ./extensions/run-orchestration.js
 60673d0ca909a1220f5c9d05ac3c82cb8b7d120c8d4aa87daa78adfce253aa10  ./extensions/run-pause-labels.js
 7164dbf3fb92b98ae0ccdd0c6f4b8ec4666eb2176756d48a8898c07bc348f080  ./extensions/run-roe-choice.js
-051da0263999416e09a84a7709bbf1d574b1faf7264e771322bab8aaab3033a9  ./extensions/token-usage-trend.js
+17c8897c1321a20ddfbe7929184c3c9e1e5d886cb201b36e6d0b0b082799df3d  ./extensions/token-usage-trend.js
 4aa57d969d1d3e7d894c9604b4a9646872c331d3e89f8c132c97a3edb0edd9f8  ./favicon.png
 e836088347c261e292c96e2f1982d8e5ac970a3fddc0242486cd1452bb0c16fd  ./fossflow-renderer.js
 7742dc5d2227a5ae34da3b340a4cf23f5856a056635976d1eda9a246dd4f636d  ./index.html
