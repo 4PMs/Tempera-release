@@ -1,12 +1,32 @@
 import { api } from "@/api/client";
 
-import { reviewBeforeStart } from "./contractReview";
+import { DEFAULT_ASSET_TYPE } from "../environments/envModel";
+import { suggestName } from "../environments/registerModel";
+import { CANCELLED, reviewBeforeStart } from "./contractReview";
+import { askTarget } from "./quickTarget";
 import { draftRequest, quickContext, type Target } from "./quickRunModel";
 
 const RUN_TARGET_KEY = "tempera-target-environment";
 const stored = () => { try { return localStorage.getItem(RUN_TARGET_KEY) || ""; } catch { return ""; } };
 
 export class QuickRunError extends Error {}
+
+/** Registers the environment for an address typed in place of a registered one. A name that is taken already belongs to this address's earlier registration, so it is reused. */
+async function registerTarget(address: string): Promise<Target> {
+  const name = suggestName(address);
+  if (!name) throw new QuickRunError("주소 형식이 올바르지 않습니다.");
+  try {
+    const created = await api.registerEnvironment({ name, base_url: address, asset_type: DEFAULT_ASSET_TYPE, stage: "lab" }) as Target;
+    return { name: created.name ?? name, base_url: created.base_url ?? address };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (message.includes("already exists")) {
+      const known = (await api.getEnvironments() as Target[]).find((item) => item.name === name);
+      if (known) return known;
+    }
+    throw new QuickRunError(`환경을 등록하지 못했습니다 · ${message}`);
+  }
+}
 
 /** Reserves a draft Run with the default model and environment; returns its id. A failure says what is missing. */
 export async function createQuickDraft(): Promise<string> {
@@ -18,8 +38,13 @@ export async function createQuickDraft(): Promise<string> {
     throw new QuickRunError(`환경/모델 정보를 불러오지 못했습니다 · ${error instanceof Error ? error.message : ""}`);
   }
   if (!context.model) throw new QuickRunError("모델이 설정되지 않았습니다 · LLM 페이지에서 먼저 등록하세요");
-  if (!context.environment) throw new QuickRunError("등록된 환경이 없습니다 · 환경을 먼저 추가하세요");
-  const request = draftRequest(context.model, context.environment);
+  let environment = context.environment;
+  if (!environment) {
+    const address = await askTarget();
+    if (!address) throw new QuickRunError(CANCELLED);
+    environment = await registerTarget(address);
+  }
+  const request = draftRequest(context.model, environment);
   const refused = await reviewBeforeStart(request, 1, true);
   if (refused) throw new QuickRunError(refused);
   try {
