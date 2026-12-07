@@ -653,8 +653,6 @@ class EnvironmentCreate(BaseModel):
     asset_type: EnvironmentType = "web-app"
     tags: list[str] = Field(default_factory=list, max_length=32)
     stage: Literal["production", "staging", "dev", "lab"] = "lab"
-    scope: EnvironmentScope | None = None
-    contacts: list[EnvironmentContact] = Field(default_factory=list, max_length=20)
     auto_run: bool = False
     auto_recon: bool = False
     recon_provider: Literal["deepseek", "ollama", "openai", "anthropic", "litellm"] | None = None

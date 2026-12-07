@@ -612,14 +612,13 @@ def environment_recon_assets(name: str):
 
 @app.post("/api/environments", status_code=201)
 def register(body: EnvironmentCreate, background_tasks: BackgroundTasks):
-    values = body.model_dump(exclude={"auto_run", "auto_recon", "recon_provider", "recon_model", "recon_api_key", "scope", "contacts"})
+    values = body.model_dump(exclude={"auto_run", "auto_recon", "recon_provider", "recon_model", "recon_api_key"})
     values["name"] = body.name.strip()
     if (not values["name"] or values["name"] in (".", "..", "__all__", "__shared__", "test-connection")
             or not values["name"].isprintable() or re.search(r"[/\\?#%]", values["name"])):
         raise HTTPException(422, "name must be valid URL path text")
     values["base_url"] = address(body.base_url, bare=True)
-    scope = body.scope.model_dump() if body.scope else None
-    validate_scope({**values, "scope": scope})
+    validate_scope(values)
     if body.auto_run and body.asset_type not in ("web-app", "api"):
         # The automatic Assessment is a web test; a machine or a device would be tested as if it were a site.
         raise HTTPException(422, "자동 Assessment는 Web 앱과 API 환경에서만 사용할 수 있습니다.")
@@ -628,9 +627,6 @@ def register(body: EnvironmentCreate, background_tasks: BackgroundTasks):
     row = store.add_environment(**values)
     if not row:
         raise HTTPException(409, "environment already exists")
-    kept = {key: value for key, value in (("scope", scope), ("contacts", [item.model_dump() for item in body.contacts])) if value}
-    if kept:
-        row = store.update_environment(row["name"], kept) or row
     if body.auto_recon and body.recon_api_key is not None:
         submitted_key = body.recon_api_key.get_secret_value()
         if submitted_key:
