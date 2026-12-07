@@ -551,6 +551,13 @@ _STEPS: tuple[Step, ...] = (
     )
     """,
     """
+    CREATE TABLE IF NOT EXISTS published_scenarios (
+        id TEXT PRIMARY KEY,
+        document_json TEXT NOT NULL,
+        published_at TEXT NOT NULL
+    )
+    """,
+    """
     CREATE TABLE IF NOT EXISTS scenario_control_links (
         scenario_id TEXT PRIMARY KEY,
         control_ids_json TEXT NOT NULL,
