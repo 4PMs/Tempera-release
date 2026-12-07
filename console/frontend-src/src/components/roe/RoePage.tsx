@@ -395,8 +395,8 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
       const matchedEnvironment = environments.find((item) => item.name.toLowerCase() === environmentHint || (environmentHint && item.name.toLowerCase().includes(environmentHint)));
       return {
         ...current,
-        company_id: extracted.company_id || extracted.company_name || current.company_id,
-        engagement_id: extracted.engagement_id || extracted.engagement_name || current.engagement_id,
+        company_id: extracted.company_id || slugOf(extracted.company_name) || current.company_id,
+        engagement_id: extracted.engagement_id || slugOf(extracted.engagement_name) || current.engagement_id,
         label: extracted.label || current.label,
         purpose: extracted.purpose || current.purpose, owner: extracted.owner || current.owner, reviewer: extracted.reviewer || current.reviewer, test_type: extracted.test_type || current.test_type,
         environment_id: environmentId || matchedEnvironment?.name || current.environment_id,
@@ -788,6 +788,12 @@ const IMPACT_CARD: Record<string, { title: string; list?: { field: "paths" | "fi
   data_integrity: { title: "데이터 변경·삭제", list: { field: "paths", caption: "변경으로 보는 경로", placeholder: "예) /api/users" } },
   business_side_effects: { title: "주문·결제 등 업무 영향", list: { field: "paths", caption: "부작용으로 보는 경로", placeholder: "예) /checkout" } },
   sensitive_data: { title: "개인정보·인증정보 접근", list: { field: "fields", caption: "민감정보 필드", placeholder: "예) password, card_number" } },
+};
+
+/** An identifier from a name found in a document: lower case, words joined by hyphens, cut at a word boundary within 32 characters. */
+const slugOf = (name?: string) => {
+  const slug = (name ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
+  return slug.length <= 32 ? slug : slug.slice(0, 32).replace(/-[^-]*$/, "") || slug.slice(0, 32);
 };
 
 const DEFAULT_IMPACT: ImpactPolicy = { data_integrity: { decision: "deny" }, business_side_effects: { decision: "require_approval" }, sensitive_data: { decision: "require_approval" }, unknown: "require_approval", no_signal: "allow" };

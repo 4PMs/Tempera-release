@@ -1,0 +1,1 @@
+import{Mi as e}from"./index-DRjNvHZl.js";var t=e(),n=`page-body mx-auto flex w-full max-w-[1440px] flex-col px-4 pb-8 pt-4 md:px-6`;function r({actions:e}){return e?(0,t.jsx)(`div`,{className:`flex flex-wrap items-center justify-end gap-3`,children:e}):null}export{r as n,n as t};
