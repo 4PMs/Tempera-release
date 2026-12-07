@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { api } from "../../api/client";
+import { LiveRunDetails } from "./LiveRunDetails";
 import { coverageOf, decisionChips, endedOnReservation, INSTRUCTION_STATE, instructionWhy, outcomeOf, tokensOf, troubled, working, type Instruction, type OrchestrationView, type Tone } from "./orchestration";
 
 const POLL_MS = 3000;
@@ -46,7 +47,7 @@ export function LiveSummaryLine({ runId, live }: { runId: string; live: boolean 
     return () => { active = false; window.clearTimeout(timer); };
   }, [runId, live]);
 
-  if (!snap) return null;
+  if (!snap) return <LiveRunDetails runId={runId} />;
   const { view, status, budget, instructions, counts, proofs } = snap;
   const [outcome, tone] = outcomeOf(view.termination, status);
   const [covered, total] = coverageOf(view);
@@ -61,6 +62,7 @@ export function LiveSummaryLine({ runId, live }: { runId: string; live: boolean 
   const muted = "text-muted-foreground";
   const row = "flex flex-wrap gap-x-4 gap-y-0.5";
   return (
+    <>
     <div role="status" aria-label={t("실행 구성 요약")} className="flex shrink-0 flex-col gap-0.5 border-b border-border px-4 py-1.5 text-xs leading-normal">
       <div className={cn(row, "items-center tabular-nums")}>
         <span className={muted}>{t("실행 구성")}</span>
@@ -89,5 +91,7 @@ export function LiveSummaryLine({ runId, live }: { runId: string; live: boolean 
         })}
       </div>}
     </div>
+    <LiveRunDetails runId={runId} waiting={counts.awaiting_approval} />
+    </>
   );
 }
