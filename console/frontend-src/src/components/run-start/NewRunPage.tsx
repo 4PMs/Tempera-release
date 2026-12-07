@@ -233,7 +233,7 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
 
   return (
     <main className="min-h-0 flex-1 overflow-y-auto" aria-label={t("팬테스팅")}>
-      <form onSubmit={(event) => event.preventDefault()} className="mx-auto grid max-w-[1180px] gap-5 px-6 py-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <form onSubmit={(event) => event.preventDefault()} className="mx-auto grid w-full max-w-[1440px] gap-5 px-4 pb-8 pt-4 md:px-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-4">
           <Section id="section-address" title={t("대상")} step={1} need="required" done={!form.addressMissing} open
             status={form.target.trim() ? <code className="text-xs">{form.target.trim()}</code> : form.managedEnvironment ? t("관리형 환경") : t("주소 입력 필요")}

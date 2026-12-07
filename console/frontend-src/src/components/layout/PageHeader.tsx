@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { t } from "@/i18n";
 import { Segmented, type SegmentOption } from "@/components/ui/segmented";
 
 /** Width shared by every page body. The shell applies the page padding once. */
@@ -9,6 +10,9 @@ export function PageHeader({ actions }: { actions?: ReactNode }) {
   if (!actions) return null;
   return <div className="flex flex-wrap items-center justify-end gap-3">{actions}</div>;
 }
+
+/** How every list page counts its rows: "N개" when nothing is filtered out, "shown / total" when something is. */
+export const listCount = (shown: number, total: number) => (shown === total ? t("{n}개", { n: total }) : `${shown} / ${total}`);
 
 /** Search box width every list page uses. */
 export const SEARCH_WIDTH = 260;

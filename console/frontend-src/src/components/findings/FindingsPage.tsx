@@ -9,7 +9,7 @@ import { FacetSelect } from "@/components/ui/facet-select";
 import { Button, Dropdown, Menu, Message, Search, Table, WaitSpinner } from "@/components/ui/kit";
 import { cweTitle, owaspTitle, techniqueTitle } from "../../constants/securityNames";
 import { Time } from "@/components/ui/time";
-import { PAGE_BODY, SEARCH_WIDTH, Toolbar } from "../layout/PageHeader";
+import { PAGE_BODY, SEARCH_WIDTH, Toolbar, listCount } from "../layout/PageHeader";
 import { Blankslate } from "../ui/blankslate";
 import { useFindings } from "../overview/useFindings";
 import { BAND_LABEL, type Finding, type FindingStatus, type ScoreBand } from "../overview/findingsFeed";
@@ -413,6 +413,7 @@ export function FindingsPage({ onStartRun, onOpenRun }: {
     <main className="flex-1 overflow-y-auto" aria-label={t("취약점 항목")}>
       <div className={cn(PAGE_BODY, "gap-3")}>
         <Toolbar
+          count={findings.length ? listCount(shown.length, findings.length) : undefined}
           filter={{ label: t("처리 상태"), value: statusFilter, onChange: setStatusFilter, options: [{ value: "all" as StatusFilter, label: t("전체"), count: findings.length }, ...STATUS_ORDER.filter((status) => countOf(status) > 0 || statusFilter === status).map((status) => ({ value: status as StatusFilter, label: t(STATUS_LABEL[status]), count: countOf(status) }))] }}
           actions={
             <Dropdown toggle={<Button appearance="secondary" isMenu label={t("내보내기")} />}>

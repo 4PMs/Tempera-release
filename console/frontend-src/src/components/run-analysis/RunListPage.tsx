@@ -6,7 +6,7 @@ import { api } from "../../api/client";
 import { BAND_LABEL } from "../overview/findingsFeed";
 import type { ScoreBand } from "../overview/findingsFeed";
 import { duration } from "../analysis/analysisModel";
-import { PAGE_BODY, SEARCH_WIDTH, Toolbar } from "../layout/PageHeader";
+import { PAGE_BODY, SEARCH_WIDTH, Toolbar, listCount } from "../layout/PageHeader";
 import { Blankslate } from "../ui/blankslate";
 import type { PageRun } from "../run-history/types";
 import { QUEUES, queueCounts, queueTrends, queuesOf, type Queue, type RunScore } from "./listModel";
@@ -172,7 +172,7 @@ export function RunListPage({ runs, historyLoaded, titleOf, onOpen }: Props) {
         {benchmarkError && <Message type="error">{benchmarkError}</Message>}
         <Toolbar
           filter={{ label: t("Run 분류"), value: (queue ?? "all") as "all" | Queue, onChange: (value) => setQueue(value === "all" ? null : value), options: [{ value: "all", label: t("전체"), count: scoped.length }, ...QUEUES.map((id) => ({ value: id, label: t(QUEUE_LABEL[id]), count: counts[id] }))] }}
-          count={<>{t("{n}개 중 {m}개 Run", { n: scoped.length, m: rows.length })}{rows.length > PAGE_SIZE ? ` · ${at * PAGE_SIZE + 1}–${at * PAGE_SIZE + shown.length}` : ""}</>}
+          count={<>{listCount(rows.length, scoped.length)}{rows.length > PAGE_SIZE ? ` · ${at * PAGE_SIZE + 1}–${at * PAGE_SIZE + shown.length}` : ""}</>}
         >
           <Search inline value={query} onChange={(_event: unknown, data: { value: string }) => setQuery(data.value)} placeholder={t("시나리오, Run ID, 모델 검색")} style={{ width: SEARCH_WIDTH, flex: "none" }} />
           <Select inline value={environmentFilter} onChange={(_event: unknown, change: { value?: string | number | boolean }) => setEnvironmentFilter(String(change.value ?? ""))} style={{ width: 170, flex: "none" }}>

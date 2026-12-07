@@ -309,6 +309,8 @@ export type KevEntry = {
 // Keep the browser origin consistent with the default OAuth callback host.
 // A localhost/127.0.0.1 split prevents the session cookie carrying OAuth state
 // from being sent on the callback, resulting in Authlib MismatchingStateError.
+export type LlmProfile={id:number;provider:string;model:string;base_url:string|null;has_key:boolean;created_at?:string};
+export type LlmProfileInput={provider:string;model:string;base_url:string|null;api_key:string|null};
 export const API_BASE_URL=import.meta.env.VITE_API_URL??'';
 // Export endpoints are served by the same backend instance as the other run
 // APIs. A separate default port caused Export links to target an unavailable
@@ -392,6 +394,12 @@ export const api={
  getTools:(environment?:string)=>request(`${API_BASE_URL}/api/tools${environment ? `?environment=${encodeURIComponent(environment)}` : ''}`).then(json) as Promise<{builtin:ToolMeta[];custom:ToolMeta[]}>,
  setToolEnabled:(name:string,enabled:boolean,environment?:string)=>request(`${API_BASE_URL}/api/tools/${encodeURIComponent(name)}${environment ? `?environment=${encodeURIComponent(environment)}` : ''}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled})}).then(json) as Promise<{name:string;enabled:boolean;environment?:string}>,
  createTool:(body:{name:string;description?:string;kind?:ToolKind;exec?:Record<string,unknown>})=>request(`${API_BASE_URL}/api/tools`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(json) as Promise<ToolMeta>,
+ llmProviders:()=>getJson('/api/llm-providers') as Promise<LlmProfile[]>,
+ activeProvider:()=>getJson('/api/product/provider') as Promise<{provider?:string;model?:string}>,
+ saveLlmProvider:(id:number|null,body:LlmProfileInput)=>jsonRequest(id==null?'POST':'PUT',id==null?'/api/llm-providers':`/api/llm-providers/${id}`,body),
+ deleteLlmProvider:(id:number)=>request(path(`/api/llm-providers/${id}`),{method:'DELETE'}).then((r)=>{if(!r.ok)return json(r);return null}),
+ activateLlmProvider:(id:number)=>jsonRequest('POST',`/api/llm-providers/${id}/activate`),
+ testLlmProvider:(body:LlmProfileInput)=>jsonRequest('POST','/api/llm-providers/test',body),
  deleteTool:(name:string)=>request(`${API_BASE_URL}/api/tools/${encodeURIComponent(name)}`,{method:'DELETE'}).then(json),
  getToolStats:(environment?:string)=>request(`${API_BASE_URL}/api/tools/stats${environment ? `?environment=${encodeURIComponent(environment)}` : ''}`).then(json) as Promise<{per_tool:Record<string,ToolStats>;runs_scanned:number}>,
  getEnvStatus:()=>optionalRequest(`${API_BASE_URL}/api/env/status`).then(json),

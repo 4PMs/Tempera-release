@@ -9,7 +9,7 @@ import { formatRelativeTime } from "../../utils/format";
 import { isCustomScenario, useScenarioAuthoring } from "./useScenarioAuthoring";
 import { useUrlParam } from "@/lib/useUrlParam";
 import { SCENARIO_CATEGORIES, UNKNOWN_ENVIRONMENT } from "../../constants/scenarioCategories";
-import { PAGE_BODY, SEARCH_WIDTH, Toolbar } from "../layout/PageHeader";
+import { PAGE_BODY, SEARCH_WIDTH, Toolbar, listCount } from "../layout/PageHeader";
 import { Blankslate } from "../ui/blankslate";
 import { ControlLinkSheet } from "../controls/ControlLinkSheet";
 import { ControlTags } from "../controls/ControlTags";
@@ -150,7 +150,7 @@ export function ScenarioLibraryPage({ scenarios, loading, error, onRetry, runs, 
 
         <Toolbar
           filter={{ label: t("시나리오 구분"), value: tier, onChange: setTier, options: TIERS.map((item) => ({ value: item.id, label: t(item.label) })) }}
-          count={filtering ? `${rows.length} / ${catalogScenarios.length}` : t("{n}개", { n: catalogScenarios.length })}
+          count={listCount(rows.length, catalogScenarios.length)}
         >
           <Search inline value={query} onChange={(_event: unknown, change: { value: string }) => setQuery(change.value)} placeholder={t("ID, 제목, 설명 검색")} style={{ width: SEARCH_WIDTH, flex: "none" }} />
           <Select inline value={category} onChange={(_event: unknown, change: { value?: string | number | boolean }) => setCategory(String(change.value))} style={{ width: 200, flex: "none" }}>
@@ -225,7 +225,7 @@ export function ScenarioLibraryPage({ scenarios, loading, error, onRetry, runs, 
                       {hasLinks && <Table.Cell><ControlTags ids={catalog.links[scenario.id] ?? []} byId={catalog.byId} max={1} className="flex-nowrap" /></Table.Cell>}
                       <Table.Cell style={nowrap}>
                         <span onClick={(event) => event.stopPropagation()} className="inline-flex items-center gap-1">
-                          <Button appearance="subtle" label={t("실행")} onClick={() => benchmarkKind ? onRunBenchmarkTask?.(scenario.id, benchmarkData.tasks?.find((task) => task.task === scenario.id)?.target_ip, environment ?? "") : onRun(scenario.id)} />
+                          <Button appearance="secondary" label={t("실행")} onClick={() => benchmarkKind ? onRunBenchmarkTask?.(scenario.id, benchmarkData.tasks?.find((task) => task.task === scenario.id)?.target_ip, environment ?? "") : onRun(scenario.id)} />
                           {!benchmarkKind && <Dropdown toggle={<Button appearance="subtle" aria-label={`${scenario.id} ${t("작업")}`} title={t("작업")}><MoreHorizontal className="size-4" aria-hidden /></Button>}>
                             <Menu>
                               <Menu.Item onClick={() => onOpenInBuilder(scenario.id, false)}>{t("조립에서 열기")}</Menu.Item>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type ToolKind, type ToolMeta, type ToolStats } from "@/api/client";
-import { PAGE_BODY, SEARCH_WIDTH, Toolbar } from "@/components/layout/PageHeader";
+import { PAGE_BODY, SEARCH_WIDTH, Toolbar, listCount } from "@/components/layout/PageHeader";
 import { Blankslate } from "@/components/ui/blankslate";
 import { Field } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
@@ -244,6 +244,7 @@ export function ToolCatalogPage() {
       <div className={`${PAGE_BODY} gap-3`}>
         {error && <Message type="error">{error}</Message>}
         <Toolbar
+          count={selectedEnvironment ? listCount(filtered.length, all.length) : undefined}
           filter={{ label: t("도구 구분"), value: section, onChange: setSection, options: [{ value: "all", label: t("전체"), count: all.length }, { value: "builtin", label: t("기본"), count: builtin.length }, { value: "custom", label: t("커스텀"), count: custom.length }] }}
           actions={<>
             <Button appearance="subtle" aria-label={t("새로 고침")} title={t("새로 고침")} disabled={loading || !selectedEnvironment} onClick={() => void load()}><RefreshCw className="size-4" strokeWidth={1.5} aria-hidden /></Button>

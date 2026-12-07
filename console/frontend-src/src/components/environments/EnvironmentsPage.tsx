@@ -9,7 +9,7 @@ import { toast } from "@/components/ui/sonner";
 import { api } from "../../api/client";
 import { useEnvironment } from "../../app/environment";
 import { rangeQuery, useTimeRange } from "../../lib/timeRange";
-import { PAGE_BODY, SEARCH_WIDTH, Toolbar } from "../layout/PageHeader";
+import { PAGE_BODY, SEARCH_WIDTH, Toolbar, listCount } from "../layout/PageHeader";
 import { Blankslate } from "../ui/blankslate";
 import { Button, Dropdown, Menu, Message, Search, Table } from "@/components/ui/kit";
 import { ShareBar } from "../overview/ShareBar";
@@ -131,7 +131,7 @@ export function EnvironmentsPage({ onOpen, onOpenDetail, onRegisterOpenChange }:
       <div className={`${PAGE_BODY} gap-3`}>
         <Toolbar
           filter={{ label: t("연결 상태"), value: statusFilter, onChange: setStatusFilter, options: tabs.map((tab) => ({ value: tab.value, label: tab.label, count: waiting ? undefined : tab.count })) }}
-          count={waiting ? null : t("{n}개 환경", { n: shown.length })}
+          count={waiting ? null : listCount(shown.length, environments?.length ?? 0)}
           actions={<Button appearance="primary" label={t("환경 등록")} onClick={() => { setRegistering(true); onRegisterOpenChange?.(true); }} />}
         >
           <Search inline value={query} onChange={(_event: unknown, change: { value: string }) => setQuery(change.value)} placeholder={t("검색")} style={{ width: SEARCH_WIDTH, flex: "none" }} />
