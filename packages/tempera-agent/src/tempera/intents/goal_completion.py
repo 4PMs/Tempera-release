@@ -98,6 +98,17 @@ def claim_evidence(state: dict, evidence_id: int) -> list[_Item]:
     return []
 
 
+def latest_http_status(state: dict, goal_id: int, evidence_id: int) -> int | None:
+    """Return the status of the latest stored HTTP observation behind a goal claim."""
+    cited = claim_evidence(state, evidence_id)
+    cited_ids = {item.fact_id for item in cited}
+    observations = [*cited, *goal_observations(state, goal_id, exclude=cited_ids)]
+    http = [item.status_code for item in observations
+            if item.method in {"GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"}
+            and item.status_code is not None]
+    return http[-1] if http else None
+
+
 def goal_observations(state: dict, goal_id: int, *, exclude=()) -> list[_Item]:
     """The confirmed observations that belong to this goal: facts yielded by intents of the goal's own objective, or, when
     the task has a single goal and an intent names no objective, by that intent. Facts of another goal's objective are

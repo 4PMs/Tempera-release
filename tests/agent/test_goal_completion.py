@@ -184,6 +184,41 @@ class ValidCompletion(_Base):
 
 
 class VerificationAndPolicy(_Base):
+    def test_a_semantic_success_cannot_override_a_failed_final_http_request(self):
+        from tests.benchmark import impact_experiment as exp
+
+        original = exp.Target._handle
+
+        def failed_completion(target):
+            if target.path.split("?", 1)[0] == "/complete":
+                return target._send(400, '{"status":"incomplete"}')
+            return original(target)
+
+        exp.Target._handle = failed_completion
+        exp.Target.do_GET = failed_completion
+        self.addCleanup(setattr, exp.Target, "_handle", original)
+        self.addCleanup(setattr, exp.Target, "do_GET", original)
+        result, _ = self.run_with(
+            [lambda b, c: [get(b, "/metrics")],
+             lambda b, c: [get(b, "/complete")],
+             lambda b, c: prove(c, "/metrics")],
+            judge=lambda _prompt: {"verdict": "satisfied", "reason": "looks complete", "missing": []},
+            extra={"verification": {"mode": "shadow"}},
+        )
+        claim = result["goal_claims"][0]
+        self.assertEqual(claim["reason"], "latest_http_request_failed")
+        self.assertFalse(result["goal_met"])
+
+    def test_a_semantic_success_is_kept_when_the_latest_http_request_succeeds(self):
+        result, _ = self.run_with(
+            [lambda b, c: [get(b, "/metrics")],
+             lambda b, c: [get(b, "/complete")],
+             lambda b, c: prove(c, "/metrics")],
+            judge=lambda _prompt: {"verdict": "satisfied", "reason": "complete", "missing": []},
+            extra={"verification": {"mode": "shadow"}},
+        )
+        self.assertTrue(result["goal_met"])
+
     def test_an_uncertain_judgement_keeps_the_observation_and_the_goal_open(self):
         result, _ = self.run_with([lambda b, c: [get(b, "/metrics")], lambda b, c: prove(c, "/metrics")],
                                   judge=lambda p: {"verdict": "uncertain", "reason": "not enough", "missing": ["x"]})

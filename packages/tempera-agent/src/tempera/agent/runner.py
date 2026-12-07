@@ -82,6 +82,7 @@ from tempera.db.assets import AssetStore
 from tempera.db.tasks import TaskStore
 from tempera.evidence.finding_recorder import FindingRecorder
 from tempera.evidence.store import EvidenceStore
+from tempera.intents.goal_completion import latest_http_status
 from tempera.report.report import publish
 from tempera.roe_rs.response_filter import RoeRsResponseFilter, build_response_filter
 from tempera.runtime.config import (
@@ -709,10 +710,16 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             if missing_methods:
                 return {"verdict": "refused", "reason": "active_test_methods_required",
                         "missing": missing_methods}
-        return verification_agent.verify_goal_claim(
+        report = verification_agent.verify_goal_claim(
             state, goal_id, evidence_id,
             excerpt=lambda digest: evidence.read(digest)[:2048].decode("utf-8", errors="replace"),
             cache=_SemanticCache(store, task_id, goal_id))
+        # A semantic judge cannot turn a failed final HTTP operation into a successful goal claim.
+        # 400 is intentionally narrow: 404 can be valid evidence for a negative assessment.
+        if report.get("verdict") == "verified" and latest_http_status(state, goal_id, evidence_id) == 400:
+            return {**report, "verdict": "refused", "reason": "latest_http_request_failed",
+                    "missing": ["latest HTTP observation returned status 400"]}
+        return report
 
     def roe_eligibility(intent: dict) -> str | None:
         """ROE is a hard constraint on assignment: an intent outside the declared scope is blocked, never scored."""
