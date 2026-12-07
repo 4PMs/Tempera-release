@@ -4,6 +4,7 @@ import { t } from "@/i18n";
 import { cloneElement, createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
 import { AlertTriangle, ArrowLeft, FileCheck2, ShieldCheck, Trash2, Upload, Plus, X } from "@/components/ui/icons";
 import { api } from "@/api/client";
+import { toast } from "sonner";
 import { ALL_ENVIRONMENTS, useEnvironment } from "@/app/environment";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
@@ -235,6 +236,12 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
   };
   useEffect(() => { void load().catch((error) => setMessage(error instanceof Error ? error.message : "RoE를 불러오지 못했습니다.")); }, []);
   const open = (next: Form, record: RoeRecord | undefined, ready: boolean, notice = "") => { editorGeneration.current += 1; activeId.current = record?.id; lastSavedForm.current = JSON.stringify(next); setAutosave("idle"); setSelected(record); setForm(next); setBaseline(JSON.stringify(next)); setSaveState("idle"); setShowErrors(false); setFile(undefined); setEditorReady(ready); setAutoCreateEnabled(false); setExtraction(undefined); setTab("settings"); setEditor("form"); setMode("edit"); setMessage(notice); };
+  const toggleActive = async (item: RoeRecord, active: boolean) => {
+    try {
+      const saved = await api.setRoeActive(item.id, active) as RoeRecord;
+      setItems((current) => current.map((entry) => (entry.id === item.id ? { ...entry, active: saved?.active ?? active, updated_at: saved?.updated_at ?? entry.updated_at } : entry)));
+    } catch (error) { toast.error(error instanceof Error ? error.message : t("RoE 상태를 저장하지 못했습니다.")); }
+  };
   const choose = (item: RoeRecord) => open(fromRecord(item), item, true);
   const blankRoe = () => open({ ...blank(), environment_id: environmentId || "" }, undefined, true);
   const createNew = () => open({ ...blank(), environment_id: environmentId || "" }, undefined, false);
@@ -488,7 +495,7 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
           <TabBar.Tab tabId="templates" label={`${t("템플릿")} ${starts.length}`} />
         </TabBar>
         {listView === "roes"
-          ? <RoeList items={visibleItems} policyOf={policyOf} loadError={loadError} onOpen={choose} onDuplicate={duplicate} onRefresh={() => void load()} onBlank={blankRoe} onUpload={(chosen) => { createNew(); onFile(chosen); }} onTemplates={() => setListView("templates")} />
+          ? <RoeList items={visibleItems} policyOf={policyOf} loadError={loadError} onOpen={choose} onDuplicate={duplicate} onRefresh={() => void load()} onToggle={toggleActive} onBlank={blankRoe} onUpload={(chosen) => { createNew(); onFile(chosen); }} onTemplates={() => setListView("templates")} />
           : <RoeTemplates starts={starts} onStart={fromTemplate} onRename={(id, name, industry) => void renameTemplate(id, name, industry)} onDelete={(id) => void deleteTemplate(id)} onDeleteMany={(ids) => void deleteTemplates(ids)} />}
       </>}
     </>);

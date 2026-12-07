@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { Button, Search, Table } from "@/components/ui/kit";
 import { FacetSelect } from "@/components/ui/facet-select";
 import { RefreshCw, Upload } from "lucide-react";
+import { Switch } from "@/components/ui/shadcn/switch";
 import { periodText, shortTime } from "./format";
 import { groupKeyOf, statusWord, type Policy, type RoeRecord } from "./model";
 
@@ -20,13 +21,20 @@ const phaseOf = (item: RoeRecord, now = Date.now()): "live" | "expired" | "upcom
   return !Number.isNaN(until) && until < now ? "expired" : !Number.isNaN(from) && from > now ? "upcoming" : "live";
 };
 const stateWord = (item: RoeRecord) => { const phase = phaseOf(item); return phase === "expired" ? "만료" : phase === "upcoming" ? "시작 전" : statusWord(item); };
-/** The on/off switch the list's extension puts before the word of a RoE that can run; the rest keep the same indent so the words line up. */
+/** A RoE that can be switched on or off; the rest keep the same indent so the words line up. */
 const hasSwitch = (item: RoeRecord) => item.status === "approved" || item.status === "retired";
 
-/** A RoE's state as a word. The switch that precedes it says whether the RoE is on; the word says what stage it is in. */
-function StateMark({ item, indent }: { item: RoeRecord; indent: boolean }) {
+/** A RoE's state: the switch that turns it on or off (the server refuses to start a Run on one that is off), then the word for what stage it is in. */
+function StateMark({ item, indent, busy, onToggle }: { item: RoeRecord; indent: boolean; busy: boolean; onToggle: (item: RoeRecord, active: boolean) => void }) {
   const muted = !(item.status === "approved" && phaseOf(item) === "live");
-  return <span className={cn("inline-block whitespace-nowrap", muted && "text-muted-foreground", indent && !hasSwitch(item) && "pl-9")}>{t(stateWord(item))}</span>;
+  const on = item.active !== false;
+  return (
+    <span className={cn("inline-flex items-center gap-2 whitespace-nowrap", muted && "text-muted-foreground", indent && !hasSwitch(item) && "pl-10")}>
+      {hasSwitch(item) && <span onClick={(event) => event.stopPropagation()} className="inline-flex"><Switch checked={on} disabled={busy} onCheckedChange={(value) => onToggle(item, value)} aria-label={t("{name} 활성화", { name: item.label })} title={on ? t("켜짐: 이 RoE로 Run을 시작할 수 있습니다") : t("꺼짐: 이 RoE로는 Run을 시작할 수 없습니다")} /></span>}
+      {t(stateWord(item))}
+      {hasSwitch(item) && !on && <span className="text-xs">{t("꺼짐")}</span>}
+    </span>
+  );
 }
 
 /** What a RoE limits, in the terms the editor uses: how many of the three impact categories are blocked and how many need approval. A RoE nobody has edited the limits of has only the defaults. */
@@ -49,13 +57,15 @@ const stamp = (value?: string | null) => { const text = shortTime(value); if (te
  * The RoEs, one row each (its newest version), laid out as the other analysis lists are: search and filter on the left, the one action on
  * the right, a table with sortable headers whose row opens the RoE. With none, the page is what a RoE goes through and the ways to begin.
  */
-export function RoeList({ items, policyOf, loadError, onOpen, onDuplicate, onRefresh, onBlank, onUpload, onTemplates }: {
+export function RoeList({ items, policyOf, loadError, onOpen, onDuplicate, onRefresh, onToggle, onBlank, onUpload, onTemplates }: {
   items: RoeRecord[]; policyOf: (item: RoeRecord) => Policy; loadError: boolean;
-  onOpen: (item: RoeRecord) => void; onDuplicate: (item: RoeRecord) => void; onRefresh: () => void;
+  onOpen: (item: RoeRecord) => void; onDuplicate: (item: RoeRecord) => void; onRefresh: () => void; /** Switches a RoE on or off. */ onToggle: (item: RoeRecord, active: boolean) => Promise<void>;
   /** An empty RoE to fill in. */ onBlank: () => void; /** A RoE that starts from a policy document, read at once. */ onUpload: (file?: File) => void; /** Opens the templates page. */ onTemplates: () => void;
 }) {
   const pick = useRef<HTMLInputElement>(null);
   const picker = <input ref={pick} type="file" className="hidden" accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.json,.yaml,.yml" onChange={(event) => { onUpload(event.target.files?.[0]); event.target.value = ""; }} />;
+  const [switching, setSwitching] = useState<number | null>(null);
+  const toggle = async (item: RoeRecord, active: boolean) => { setSwitching(item.id); try { await onToggle(item, active); } finally { setSwitching(null); } };
   const [query, setQuery] = useState("");
   const [states, setStates] = useState<Set<string>>(new Set());
   const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" } | null>(null);
@@ -138,7 +148,7 @@ export function RoeList({ items, policyOf, loadError, onOpen, onDuplicate, onRef
       {shown.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border px-6 py-14 text-center text-sm text-muted-foreground">{t("조건에 맞는 RoE가 없습니다")}</div>
       ) : (
-        <Table stripeRows headType="inline">
+        <Table stripeRows headType="inline" className="[&_td]:whitespace-nowrap">
           <Table.Head>
             <Table.HeadCell {...sortProps("state")}>{t("상태")}</Table.HeadCell>
             <Table.HeadCell {...sortProps("name")}>{t("RoE")}</Table.HeadCell>
@@ -157,8 +167,8 @@ export function RoeList({ items, policyOf, loadError, onOpen, onDuplicate, onRef
               const { latest, policy } = row;
               return (
                 <Table.Row key={row.key} data={row} onClick={() => onOpen(latest)}>
-                  <Table.Cell><StateMark item={latest} indent={indent} /></Table.Cell>
-                  <Table.Cell><span className="block font-medium">{latest.label}</span><span className="block font-mono text-xs text-muted-foreground">{latest.company_id} / {latest.engagement_id}</span></Table.Cell>
+                  <Table.Cell><StateMark item={latest} indent={indent} busy={switching === latest.id} onToggle={(item, active) => void toggle(item, active)} /></Table.Cell>
+                  <Table.Cell className="max-w-[16rem]"><span className="block truncate font-medium" title={latest.label}>{latest.label}</span><span className="block truncate font-mono text-xs text-muted-foreground">{latest.company_id} / {latest.engagement_id}</span></Table.Cell>
                   <Table.Cell>{latest.environment_id || "—"}</Table.Cell>
                   <Table.Cell align="right" className="hidden xl:table-cell"><span className="whitespace-nowrap tabular-nums">v{latest.version}{row.count > 1 && <span className="text-muted-foreground"> · {t("이력 {n}", { n: row.count })}</span>}</span></Table.Cell>
                   <Table.Cell align="right" className="hidden xl:table-cell"><span className="tabular-nums">{policy.scope_rules.filter((rule) => rule.value.trim()).length}</span></Table.Cell>

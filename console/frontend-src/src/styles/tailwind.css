@@ -332,3 +332,12 @@ html.dark { --flow-canvas: #16181d; --flow-dot: #2b2f36; }
 .roe-readonly button[role="combobox"]:disabled svg { display: none; }
 .roe-readonly input[type="radio"]:disabled:not(:checked) { opacity: 0.45; }
 .roe-readonly label:has(input[type="radio"]:checked) { font-weight: 600; }
+
+/* A table wider than its container shows a shadow at the edge that has more behind it. */
+.table-scroll-cue {
+  background:
+    linear-gradient(to right, var(--card) 30%, transparent) 0 0 / 24px 100% no-repeat local,
+    linear-gradient(to left, var(--card) 30%, transparent) 100% 0 / 24px 100% no-repeat local,
+    linear-gradient(to right, rgb(0 0 0 / 0.14), transparent) 0 0 / 10px 100% no-repeat scroll,
+    linear-gradient(to left, rgb(0 0 0 / 0.14), transparent) 100% 0 / 10px 100% no-repeat scroll;
+}
