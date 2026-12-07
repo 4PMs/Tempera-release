@@ -164,7 +164,7 @@ export function RunListPage({ runs, historyLoaded, titleOf, onOpen }: Props) {
         {benchmarkError && <Message type="error">{benchmarkError}</Message>}
         <Toolbar
           filter={{ label: t("Run 분류"), value: (queue ?? "all") as "all" | Queue, onChange: (value) => setQueue(value === "all" ? null : value), options: [{ value: "all", label: t("전체"), count: scoped.length }, ...QUEUES.map((id) => ({ value: id, label: t(QUEUE_LABEL[id]), count: counts[id] }))] }}
-          count={<>{listCount(rows.length, scoped.length)}{rows.length > PAGE_SIZE ? ` · ${at * PAGE_SIZE + 1}–${at * PAGE_SIZE + shown.length}` : ""}</>}
+          count={rows.length > PAGE_SIZE ? `${listCount(rows.length, scoped.length)} · ${at * PAGE_SIZE + 1}–${at * PAGE_SIZE + shown.length}` : listCount(rows.length, scoped.length)}
         >
           <Search inline value={query} onChange={(_event: unknown, data: { value: string }) => setQuery(data.value)} placeholder={t("시나리오, Run ID, 모델 검색")} style={{ width: SEARCH_WIDTH, flex: "none" }} />
           <Select inline value={environmentFilter} onChange={(_event: unknown, change: { value?: string | number | boolean }) => setEnvironmentFilter(String(change.value ?? ""))} style={{ width: 170, flex: "none" }}>

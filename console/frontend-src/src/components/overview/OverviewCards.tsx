@@ -130,10 +130,10 @@ export function StatCards({ data, benchmarkRuns, benchmarkKind, failed, onRetry,
             icon={Bug}
             value={confirmed}
             unit={t("건")}
-            badge={<Badge diff={reachedWeek.now - reachedWeek.before} what={t("도달")} />}
+            badge={confirmed === 0 && reachedWeek.now === reachedWeek.before ? null : <Badge diff={reachedWeek.now - reachedWeek.before} what={t("도달")} />}
             points={reachedSeries}
             tone="ink"
-            footer={[...bands.map((item) => `${BAND_WORD[item.band]} ${item.value}`), confirmed - scored > 0 ? `${t("점수 없음")} ${confirmed - scored}` : null].filter(Boolean).join(" · ") || t("확인된 취약점이 없습니다")}
+            footer={[...bands.map((item) => `${BAND_WORD[item.band]} ${item.value}`), confirmed - scored > 0 ? `${t("점수 없음")} ${confirmed - scored}` : null].filter(Boolean).join(" · ") || null}
             onOpen={onOpenFindings}
           />
           <StatCard
@@ -162,10 +162,10 @@ export function StatCards({ data, benchmarkRuns, benchmarkKind, failed, onRetry,
         icon={ShieldAlert}
         value={waiting}
         unit={t("건")}
-        badge={<Badge diff={raised.last - raised.before} worse="up" what={t("발생")} />}
+        badge={waiting === 0 && raised.last === raised.before ? null : <Badge diff={raised.last - raised.before} worse="up" what={t("발생")} />}
         points={raisedSeries}
         tone="red"
-        footer={raisedSeries.length > 0 ? <><span>{t("실행경고 발생 추이")}</span><span>{raisedSeries[0].date} ~ {raisedSeries[raisedSeries.length - 1].date}</span></> : t("이 범위에는 실행경고가 없습니다.")}
+        footer={raisedSeries.length > 0 ? <><span>{t("실행경고 발생 추이")}</span><span>{raisedSeries[0].date} ~ {raisedSeries[raisedSeries.length - 1].date}</span></> : null}
         onOpen={() => onOpenAlerts()}
       />
       )}

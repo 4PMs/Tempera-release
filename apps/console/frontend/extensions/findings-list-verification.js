@@ -1,10 +1,11 @@
 // A column of its own on /findings for what the independent verification says about each CWE, next to "상태" (the Console's own
 // review status). Values come from the `verification` object the findings endpoint now returns per CWE; this adds no data of its own.
-// A CWE nobody verified reads "검증 기록 없음": that is not refuted, not a false positive and not a verdict.
+// A CWE nobody verified reads "검증 기록 없음" (not refuted, not a false positive, not a verdict); when no CWE has a record the column is not drawn.
 (() => {
   "use strict";
   const MARK = "data-tp-verification";
   let byCwe = new Map();
+  let loaded = false;
 
   const nativeFetch = window.fetch;
   window.fetch = (input, init) => {
@@ -13,6 +14,7 @@
       const url = String(input instanceof Request ? input.url : input);
       if (/\/api\/environments\/[^/]+\/findings(\?|$)/.test(url)) {
         request.then((response) => response.clone().json()).then((data) => {
+          loaded = true;
           byCwe = new Map((data.findings || []).map((f) => [f.id, f.verification || null]));
           schedule();
         }).catch(() => {});
@@ -37,6 +39,12 @@
     const table = document.querySelector("table.expansion-focus-table");
     if (!table) return;
     const headRow = table.querySelector("thead tr");
+    // Until the answer is in, and when no CWE has a verification record, the column would only repeat "검증 기록 없음" on every row: it is left out.
+    if (!loaded || ![...byCwe.values()].some((v) => v && v.findings)) {
+      table.querySelectorAll(`[${MARK}]`).forEach((node) => node.remove());
+      table.querySelectorAll("td[data-tp-span]").forEach((node) => { node.removeAttribute("data-tp-span"); node.colSpan -= 1; });
+      return;
+    }
     const status = headRow && [...headRow.children].find((th) => th.textContent.trim() === "상태");
     if (!status) return;
     if (!headRow.querySelector(`[${MARK}]`)) {

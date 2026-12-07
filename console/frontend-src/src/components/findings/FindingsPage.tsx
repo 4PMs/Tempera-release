@@ -434,7 +434,6 @@ export function FindingsPage({ onStartRun, onOpenRun }: {
             counts={Object.fromEntries(BANDS.map((b) => [b, findings.filter((f) => f.score?.band === b).length])) as Record<ScoreBand, number>}
             selected={bands}
             onToggle={(band) => setBands((current) => { const next = new Set(current); if (next.has(band)) next.delete(band); else next.add(band); return next; })}
-            summary={t("열린 {n}건", { n: countOf("open") })}
           />
         )}
         {findings.length === 0
