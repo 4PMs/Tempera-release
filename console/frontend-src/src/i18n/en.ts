@@ -4918,4 +4918,5 @@ export const en: Record<string, string> = {
   "키 등록됨": "Key stored",
   "키 없음": "No key",
   "키는 서버에 암호화되어 저장되고 화면에는 다시 표시되지 않습니다": "The key is stored encrypted on the server and never shown again",
+  "{model} 편집": "Edit {model}",
 };

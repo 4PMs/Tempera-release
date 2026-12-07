@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { RefreshCw, Trash2 } from "lucide-react";
 import { api, type LlmProfile } from "@/api/client";
 import { t } from "@/i18n";
-import { Button, Search, Select as KitSelect, Table, WaitSpinner, Message } from "@/components/ui/kit";
+import { Button, Search, Select as KitSelect, WaitSpinner, Message } from "@/components/ui/kit";
 import { Blankslate } from "@/components/ui/blankslate";
 import { Field } from "@/components/ui/field";
 import { Input, Select } from "@/components/ui/input";
@@ -90,44 +90,32 @@ export function LlmPage() {
           : !profiles.length ? <Blankslate title={t("등록된 모델이 없습니다")} description={t("모델을 추가하면 이후 모든 Run에서 쓸 수 있습니다.")} />
           : !shown.length ? <Blankslate title={t("조건에 맞는 모델이 없습니다")} />
           : (
-            <Table stripeRows headType="inline">
-              <Table.Head>
-                <Table.HeadCell>{t("모델")}</Table.HeadCell>
-                <Table.HeadCell>{t("Provider")}</Table.HeadCell>
-                <Table.HeadCell>{t("Base URL")}</Table.HeadCell>
-                <Table.HeadCell>{t("API 키")}</Table.HeadCell>
-                <Table.HeadCell>{t("상태")}</Table.HeadCell>
-                <Table.HeadCell align="right">{" "}</Table.HeadCell>
-              </Table.Head>
-              <Table.Body>
-                {shown.map((item) => {
-                  const active = item.model === activeModel;
-                  const logo = logoFor(item);
-                  return (
-                    <Table.Row key={item.id} data={item} onClick={() => setEditing(item)}>
-                      <Table.Cell>
-                        <span className="flex items-center gap-2">
-                          <span className="grid size-6 shrink-0 place-items-center overflow-hidden rounded-md bg-muted" aria-hidden>{logo && <img src={`/model-logos/${logo}.png`} alt="" width={18} height={18} className={logo === "openai" ? "dark:invert" : undefined} />}</span>
-                          <span className="font-medium">{item.model}</span>
-                        </span>
-                      </Table.Cell>
-                      <Table.Cell>{providerName(item.provider)}</Table.Cell>
-                      <Table.Cell className="max-w-[260px] truncate font-mono text-xs" title={item.base_url ?? undefined}>{item.base_url ?? <span className="text-muted-foreground">{t("기본 주소")}</span>}</Table.Cell>
-                      <Table.Cell className={item.has_key ? undefined : "text-destructive"}>{item.has_key ? t("키 등록됨") : t("키 없음")}</Table.Cell>
-                      <Table.Cell>
-                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><i aria-hidden className={`size-1.5 rounded-full ${active ? "bg-foreground" : "bg-muted-foreground/40"}`} />{active ? t("사용 중") : t("대기")}</span>
-                      </Table.Cell>
-                      <Table.Cell align="right">
-                        <span className="inline-flex items-center gap-1.5" onClick={(event) => event.stopPropagation()}>
-                          {!active && <Button appearance="secondary" label={t("사용 지정")} onClick={() => void activate(item)} />}
-                          <Button appearance="subtle" aria-label={t("{model} 삭제", { model: item.model })} title={active ? t("사용 중인 모델은 삭제할 수 없습니다") : t("삭제")} disabled={active} onClick={() => void remove(item)}><Trash2 className="size-4" strokeWidth={1.5} aria-hidden /></Button>
-                        </span>
-                      </Table.Cell>
-                    </Table.Row>
-                  );
-                })}
-              </Table.Body>
-            </Table>
+            <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(18rem, 1fr))" }}>
+              {shown.map((item) => {
+                const active = item.model === activeModel;
+                const logo = logoFor(item);
+                return (
+                  <article key={item.id} className={`flex flex-col gap-3 rounded-lg border bg-card p-4 transition-colors hover:bg-accent/40 ${active ? "border-primary/60 ring-1 ring-primary/30" : "border-border"}`}>
+                    <button type="button" onClick={() => setEditing(item)} aria-label={t("{model} 편집", { model: item.model })} className="flex min-w-0 items-center gap-3 border-0 bg-transparent p-0 text-left shadow-none">
+                      <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted" aria-hidden>{logo && <img src={`/model-logos/${logo}.png`} alt="" width={24} height={24} className={logo === "openai" ? "dark:invert" : undefined} />}</span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-semibold">{item.model}</span>
+                        <span className="block truncate text-xs text-muted-foreground">{providerName(item.provider)}</span>
+                      </span>
+                    </button>
+                    <p className="m-0 truncate font-mono text-xs text-muted-foreground" title={item.base_url ?? undefined}>{item.base_url ?? t("기본 주소")}</p>
+                    <div className="mt-auto flex items-center gap-3 text-xs">
+                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-medium"><i aria-hidden className={`size-1.5 rounded-full ${active ? "bg-primary" : "bg-muted-foreground/40"}`} />{active ? t("사용 중") : t("대기")}</span>
+                      <span className={item.has_key ? "text-muted-foreground" : "text-destructive"}>{item.has_key ? t("키 등록됨") : t("키 없음")}</span>
+                      <span className="ml-auto inline-flex items-center gap-1.5">
+                        {!active && <Button appearance="secondary" label={t("사용 지정")} onClick={() => void activate(item)} />}
+                        <Button appearance="subtle" aria-label={t("{model} 삭제", { model: item.model })} title={active ? t("사용 중인 모델은 삭제할 수 없습니다") : t("삭제")} disabled={active} onClick={() => void remove(item)}><Trash2 className="size-4" strokeWidth={1.5} aria-hidden /></Button>
+                      </span>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
           )}
       </div>
       {editing && <ModelSheet profile={editing === "new" ? null : editing} isActive={editing !== "new" && editing.model === activeModel} onClose={() => setEditing(null)} onSaved={async (added) => { setEditing(null); toast(added ? t("모델을 추가했습니다") : t("모델을 저장했습니다")); await load(); }} />}

@@ -1,1 +1,0 @@
-import{Ln as e,Pn as t,Rn as n,zi as r}from"./index-Df7e8YJ9.js";var i=r();function a({value:r,className:a,seconds:o=!0}){return r?(0,i.jsx)(`time`,{dateTime:r,title:`${e(r)} · ${n(r)}`,className:a,children:t(r,o)}):(0,i.jsx)(`span`,{className:a,children:`—`})}export{a as t};
