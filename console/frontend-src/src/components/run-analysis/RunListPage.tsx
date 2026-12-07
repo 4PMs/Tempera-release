@@ -144,6 +144,8 @@ export function RunListPage({ runs, historyLoaded, titleOf, onOpen }: Props) {
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const at = Math.min(page, pages - 1);
   const shown = useMemo(() => rows.slice(at * PAGE_SIZE, (at + 1) * PAGE_SIZE), [rows, at]);
+  // A column no Run fills is left out rather than drawn as a column of dashes.
+  const hasScore = rows.some((run) => scores[run.run_id]?.score != null || (scores[run.run_id]?.mapped ?? 0) > 0);
   const toggleSort = (key: SortKey) => setSort((current) => current.key === key ? { key, dir: current.dir === "desc" ? "asc" : "desc" } : { key, dir: key === "started" ? "desc" : "asc" });
 
   const tokens = (n: number | null | undefined) => (n == null ? "—" : n >= 1_000_000 ? `${(n / 1_000_000).toFixed(2)}M` : n >= 1_000 ? `${(n / 1_000).toFixed(1)}K` : String(n));
@@ -172,16 +174,16 @@ export function RunListPage({ runs, historyLoaded, titleOf, onOpen }: Props) {
           {QUEUES.reduce((sum, id) => sum + counts[id], 0) > scoped.length && <span className="text-xs text-muted-foreground/80">{t("한 Run은 여러 큐에 속할 수 있습니다")}</span>}
         </Toolbar>
         {rows.length > 0 && (
-          <Table stripeRows headType="inline" className="[&_td]:px-2 [&_th]:px-2">
+          <Table stripeRows headType="inline" className="[&_td]:px-2 [&_td]:py-1.5 [&_th]:px-2">
             <Table.Head>
-              <Table.HeadCell>{t("환경")}</Table.HeadCell>
-              <Table.HeadCell {...sortProps("scenario")}>{t("시나리오")}</Table.HeadCell>
               <Table.HeadCell {...sortProps("goal")}>{t("결과")}</Table.HeadCell>
+              <Table.HeadCell {...sortProps("scenario")}>{t("시나리오")}</Table.HeadCell>
+              <Table.HeadCell>{t("환경")}</Table.HeadCell>
               <Table.HeadCell {...sortProps("model")}>{t("모델")}</Table.HeadCell>
               <Table.HeadCell {...sortProps("started")}>{t("시작")}</Table.HeadCell>
               <Table.HeadCell {...sortProps("status")}>{t("종료 상태")}</Table.HeadCell>
-              <Table.HeadCell {...sortProps("cvss")} align="right">{t("CVSS")}</Table.HeadCell>
-              <Table.HeadCell {...sortProps("findings")} align="right">{t("취약점 항목")}</Table.HeadCell>
+              {hasScore && <Table.HeadCell {...sortProps("cvss")} align="right">{t("CVSS")}</Table.HeadCell>}
+              {hasScore && <Table.HeadCell {...sortProps("findings")} align="right">{t("취약점 항목")}</Table.HeadCell>}
               <Table.HeadCell {...sortProps("steps")} align="right">{t("액션")}</Table.HeadCell>
               <Table.HeadCell {...sortProps("tokens")} align="right">{t("토큰")}</Table.HeadCell>
               <Table.HeadCell {...sortProps("duration")} align="right">{t("소요")}</Table.HeadCell>
@@ -191,22 +193,22 @@ export function RunListPage({ runs, historyLoaded, titleOf, onOpen }: Props) {
                 const score = scores[run.run_id];
                 return (
                   <Table.Row key={run.run_id} data={run} onClick={() => onOpen(run.run_id)}>
-                    <Table.Cell>{environmentOf(run) || "—"}</Table.Cell>
+                    <Table.Cell><RunResult run={run} /></Table.Cell>
                     <Table.Cell>
                       <div className="min-w-0">
                         <span className="block whitespace-nowrap">{titleOf(run)}</span>
                         <span className="block whitespace-nowrap font-mono text-xs text-muted-foreground" title={run.run_id}>{runTail(run.run_id, 28)}</span>
                       </div>
                     </Table.Cell>
-                    <Table.Cell><RunResult run={run} /></Table.Cell>
-                    <Table.Cell className="max-w-[120px] truncate" title={run.model ?? undefined}>{run.model ?? "—"}</Table.Cell>
-                    <Table.Cell className="whitespace-nowrap"><Time value={run.started_at} seconds={false} /></Table.Cell>
+                    <Table.Cell className="whitespace-nowrap text-muted-foreground">{environmentOf(run) || "—"}</Table.Cell>
+                    <Table.Cell className="max-w-[120px] truncate text-muted-foreground" title={run.model ?? undefined}>{run.model ?? "—"}</Table.Cell>
+                    <Table.Cell className="whitespace-nowrap text-muted-foreground"><Time value={run.started_at} seconds={false} /></Table.Cell>
                     <Table.Cell className={cn("whitespace-nowrap", run.status === "failed" ? "font-medium" : "text-muted-foreground")}>{benchmarkRunReference(run.run_id) ? benchmarkResult(benchmarkRunReference(run.run_id)!.kind, { job_id: run.run_id, status: run.status, score: run.benchmark_score }).label : t(STATUS_LABEL[run.status] ?? run.status)}</Table.Cell>
-                    <Table.Cell align="right" className="whitespace-nowrap tabular-nums">{score?.score != null ? score.score.toFixed(1) : "—"}</Table.Cell>
-                    <Table.Cell align="right" className="whitespace-nowrap tabular-nums">{score && score.mapped > 0 ? `${score.proven} / ${score.mapped}` : "—"}</Table.Cell>
-                    <Table.Cell align="right" className="whitespace-nowrap tabular-nums">{run.steps ?? "—"}</Table.Cell>
-                    <Table.Cell align="right" className="whitespace-nowrap tabular-nums">{tokens(run.tokens_total)}</Table.Cell>
-                    <Table.Cell align="right" className="whitespace-nowrap tabular-nums">{duration(run.duration_sec != null ? run.duration_sec * 1000 : null)}</Table.Cell>
+                    {hasScore && <Table.Cell align="right" className="whitespace-nowrap tabular-nums">{score?.score != null ? score.score.toFixed(1) : "—"}</Table.Cell>}
+                    {hasScore && <Table.Cell align="right" className="whitespace-nowrap tabular-nums">{score && score.mapped > 0 ? `${score.proven} / ${score.mapped}` : "—"}</Table.Cell>}
+                    <Table.Cell align="right" className="whitespace-nowrap tabular-nums text-muted-foreground">{run.steps ?? "—"}</Table.Cell>
+                    <Table.Cell align="right" className="whitespace-nowrap tabular-nums text-muted-foreground">{tokens(run.tokens_total)}</Table.Cell>
+                    <Table.Cell align="right" className="whitespace-nowrap tabular-nums text-muted-foreground">{duration(run.duration_sec != null ? run.duration_sec * 1000 : null)}</Table.Cell>
                   </Table.Row>
                 );
               })}
