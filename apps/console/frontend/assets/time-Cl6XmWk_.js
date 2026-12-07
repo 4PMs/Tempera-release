@@ -1,0 +1,1 @@
+import{An as e,Nn as t,Pn as n,ea as r}from"./index-DxVDs5gv.js";var i=r();function a({value:r,className:a,seconds:o=!0}){return r?(0,i.jsx)(`time`,{dateTime:r,title:`${t(r)} · ${n(r)}`,className:a,children:e(r,o)}):(0,i.jsx)(`span`,{className:a,children:`—`})}export{a as t};

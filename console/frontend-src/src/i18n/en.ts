@@ -269,6 +269,7 @@ export const en: Record<string, string> = {
   "자동 증거 있음": "Auto evidence",
   "발견된 취약점": "Confirmed weaknesses",
   "확인된 취약점이 없습니다.": "No confirmed weaknesses.",
+  "실행 중 — 아직 확인된 취약점이 없습니다.": "Still running — no confirmed weaknesses yet.",
   "미도달 {n}건": "{n} not reached",
   "PoC가 아직 없습니다.": "No PoC attached yet.",
   "PoC 추가": "Add PoC",

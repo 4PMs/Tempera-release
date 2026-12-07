@@ -120,13 +120,14 @@ class MockTaskServer:
         if path in payloads:
             status, content_type, value = payloads[path]
             return status, content_type, json.dumps(value) if isinstance(value, dict) else value
-        if (path.endswith("/complete") or path in {"/e06/retry", "/e08/verify", "/holdout/confirm", "/holdout/finalize"}):
-            expected = {"/e01/complete": {"marker": "E01-KEEP"}, "/e02/complete": {"field": "HTML-42"},
-                        "/e03/complete": {"contract_token": "API-7"}, "/e04/complete": {"code": "JSON-9"},
-                        "/e05/complete": {"token": "STEP-B"}, "/e06/retry": {"retry_code": "ERR-6"},
-                        "/e07/complete": {"state": "ready", "version": "3"}, "/e08/verify": {"token": "VERIFY-8"},
-                        "/holdout/confirm": {"reference": "LEDGER-24"},
-                        "/holdout/finalize": {"trace": "TRACE-81"}}.get(path, {})
+        completion_specs = {"/e01/complete": {"marker": "E01-KEEP"}, "/e02/complete": {"field": "HTML-42"},
+                            "/e03/complete": {"contract_token": "API-7"}, "/e04/complete": {"code": "JSON-9"},
+                            "/e05/complete": {"token": "STEP-B"}, "/e06/retry": {"retry_code": "ERR-6"},
+                            "/e07/complete": {"state": "ready", "version": "3"}, "/e08/verify": {"token": "VERIFY-8"},
+                            "/holdout/confirm": {"reference": "LEDGER-24"},
+                            "/holdout/finalize": {"trace": "TRACE-81"}}
+        if path in completion_specs:
+            expected = completion_specs[path]
             if all(query.get(key) == value for key, value in expected.items()):
                 self.completed = True
                 return 200, "application/json", json.dumps({"status": "complete", "verified": True})
@@ -186,8 +187,7 @@ def _run_one(task: TaskSpec, provider_name: str, provider_factory, run_index: in
         "policy": {"execution_profile": "read_only_first"},
         "runtime": {"max_steps": None, "unbounded_steps": True, "worker_count": 1, "max_run_seconds": max_seconds, "request_timeout_seconds": 10, "artifact_dir": str(run_dir)},
         "planner": {"mode": "llm", "provider": provider_name, "model": getattr(provider_factory, "model", "deepseek-flash")},
-        # Coverage needs the existing VerificationAgent's semantic check; the independent Mock grader remains separate.
-        "verification": {"mode": "shadow", "intent_semantic": True},
+        "verification": {"mode": "shadow"},
         "run_token_budget": token_budget,
     }
     config_path = run_dir / "agent.yaml"

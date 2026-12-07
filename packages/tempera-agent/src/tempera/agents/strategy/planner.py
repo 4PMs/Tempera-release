@@ -54,6 +54,11 @@ from tempera.verification.signatures import SIGNATURES
 _DIGEST = re.compile(r"sha256=([0-9a-f]{64})")
 # The response metadata object of an observation (headers under the ROE-RS header policy, body_state).
 _META_DIGEST = re.compile(r"response metadata digest=([0-9a-f]{64})")
+_HTTP_FACT = re.compile(
+    r"Observed (?P<method>[A-Z]+) (?P<url>\S+) returned HTTP (?P<status>\d{3}|None);"
+    r" filtered evidence sha256=(?P<digest>[0-9a-f]{64})"
+    r"(?:; response metadata digest=(?P<meta>[0-9a-f]{64}))?"
+)
 # Batch independent requests to amortize the Planner's fixed prompt cost.
 _MAX_ACTION_TOOL_CALLS = 4
 _MAX_FINDING_TOOL_CALLS = 8
@@ -532,6 +537,16 @@ def _compact_feedback(value, depth=0):
     if isinstance(value, dict):
         return {key: _compact_feedback(item, depth + 1) for key, item in list(value.items())[:16]}
     return value
+
+
+def _planner_fact_identity(fact: dict) -> tuple | None:
+    """Identity for context compaction; query/value variants with identical evidence add no new fact."""
+    match = _HTTP_FACT.search(str(fact.get("text") or ""))
+    if not match:
+        return None
+    parts = urlsplit(match["url"])
+    return (match["method"], parts.scheme.lower(), parts.netloc.lower(), parts.path or "/",
+            match["status"], match["digest"], match["meta"])
 
 
 class AssessmentPlanner:
@@ -1408,7 +1423,17 @@ class AssessmentPlanner:
         facts = []
         confirmed = [fact for fact in state["facts"] if fact["state"] == "confirmed"]
         selected = confirmed[-_PLANNER_CONTEXT_FACT_LIMIT:]
+        context_by_identity = {}
         for fact in selected:
+            identity = _planner_fact_identity(fact)
+            existing = context_by_identity.get(identity) if identity is not None else None
+            if existing is not None:
+                existing["source_intent_ids"] = sorted(set(existing["source_intent_ids"] + [
+                    edge["source"] for edge in state.get("edges", ())
+                    if edge["relation"] == "yields" and edge["target"] == fact["id"]
+                ]))
+                existing["duplicate_count"] = existing.get("duplicate_count", 1) + 1
+                continue
             item = {
                 "id": fact["id"],
                 "summary": _planner_text(fact["text"]),
@@ -1435,6 +1460,8 @@ class AssessmentPlanner:
                 except (ValueError, OSError):
                     item["response"] = {"headers_captured": False}
             facts.append(item)
+            if identity is not None:
+                context_by_identity[identity] = item
         # Facts and intents are durable in the task store; the Planner only
         # needs a bounded working set. Replaying the entire history on every
         # turn was the main source of token growth in long assessments.

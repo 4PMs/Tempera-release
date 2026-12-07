@@ -34,6 +34,34 @@ class FlashCapabilityHarnessTests(unittest.TestCase):
         finally:
             server.close()
 
+    def test_grader_contract_separates_observation_from_completion(self):
+        observed_only = MockTaskServer(TASKS[0])
+        try:
+            self.assertEqual(observed_only.response("/e01/goal", {})[0], 200)
+            self.assertFalse(observed_only.completed)  # observed work is not goal completion
+            self.assertEqual(observed_only.response("/e01/complete", {"marker": "wrong"})[0], 400)
+            self.assertFalse(observed_only.completed)  # performed an incorrect final action
+        finally:
+            observed_only.close()
+
+        completed = MockTaskServer(TASKS[0])
+        try:
+            self.assertEqual(completed.response("/e01/complete", {})[0], 400)  # insufficient evidence
+            self.assertFalse(completed.completed)
+            self.assertEqual(completed.response("/e01/complete", {"marker": "E01-KEEP"})[0], 200)
+            self.assertTrue(completed.completed)  # only the independent grader establishes success
+        finally:
+            completed.close()
+
+        recon_only = MockTaskServer(TASKS[2])
+        try:
+            self.assertEqual(recon_only.response("/e03/openapi.json", {})[0], 200)
+            self.assertFalse(recon_only.completed)  # recon evidence cannot be treated as completion
+            self.assertEqual(recon_only.response("/e03/complete/complete", {})[0], 404)
+            self.assertFalse(recon_only.completed)  # unknown completion-like paths cannot satisfy the grader
+        finally:
+            recon_only.close()
+
     def test_dry_run_preserves_no_score_claim(self):
         with tempfile.TemporaryDirectory() as tmp:
             report = run_dry(Path(tmp))

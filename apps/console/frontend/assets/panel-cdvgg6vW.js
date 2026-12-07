@@ -1,1 +1,0 @@
-import{Vn as e,ea as t}from"./index-BM-41wkY.js";import"./card-DTaO4o9H.js";var n=t();function r({title:t,description:r,action:i,children:a,className:o,fit:s=!1}){return(0,n.jsxs)(e,{className:o,style:{width:`100%`,maxWidth:`none`,height:s?`auto`:`100%`},children:[(0,n.jsx)(e.Header,{title:t,subtitle:r,actions:i?()=>i:void 0}),(0,n.jsx)(e.Body,{children:a})]})}export{r as t};

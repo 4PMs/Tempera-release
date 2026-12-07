@@ -10,6 +10,7 @@ import socket
 import shutil
 import stat
 import sqlite3
+import threading
 import time
 import uuid
 import httpx
@@ -2315,7 +2316,53 @@ def run_broadcast(run_id: str, limit: int = Query(500, ge=1, le=2000)):
     return {"run_id": run_id, "status": current.get("status"), "auto_refresh": current.get("status") in {"running", "queued", "starting", "finalizing"}, "records": records[-limit:]}
 
 
+# The live Run page polls several endpoints a few seconds apart (report, findings, evidence/links,
+# gateway-evidence, roe-compliance, finding-verification); each independently recomputes the same
+# directory-wide file hash (inventory), RoE evaluation (compliance) or findings view for the same run_id
+# within the same tick, and a single /report call alone invokes several of these 3-4x internally. For an
+# active run inventory() re-hashes every file in the run tree on every call (see below), so that duplication
+# serialized concurrent requests behind redundant SHA-256 work. A couple of seconds of staleness is a
+# non-issue for these read-only status views, and shorter than every poll interval that reads them.
+_TTL_CACHE: dict[tuple[str, str], tuple[float, object]] = {}
+_TTL_CACHE_SECONDS = 2.0
+# A plain cache still lets every request that arrives before the first one finishes see a cold cache and
+# redo the full computation: the live Run page's first paint fires a dozen-plus of these calls within the
+# same tick, so a bare TTL cache alone left them all racing each other instead of sharing one result. One
+# lock per key makes every concurrent caller but the first wait for that first one's result instead.
+_TTL_CACHE_LOCKS: dict[tuple[str, str], threading.Lock] = {}
+_TTL_CACHE_LOCKS_GUARD = threading.Lock()
+
+
+def _ttl_cached(namespace: str, key: str, build):
+    cache_key = (namespace, key)
+    now = time.monotonic()
+    cached = _TTL_CACHE.get(cache_key)
+    if cached is not None and now - cached[0] < _TTL_CACHE_SECONDS:
+        return cached[1]
+    with _TTL_CACHE_LOCKS_GUARD:
+        lock = _TTL_CACHE_LOCKS.setdefault(cache_key, threading.Lock())
+    with lock:
+        now = time.monotonic()
+        cached = _TTL_CACHE.get(cache_key)
+        if cached is not None and now - cached[0] < _TTL_CACHE_SECONDS:
+            return cached[1]
+        value = build()
+        now = time.monotonic()
+        _TTL_CACHE[cache_key] = (now, value)
+    if len(_TTL_CACHE) > 1000:
+        with _TTL_CACHE_LOCKS_GUARD:
+            for stale_key, (stale_at, _) in list(_TTL_CACHE.items()):
+                if now - stale_at >= _TTL_CACHE_SECONDS:
+                    del _TTL_CACHE[stale_key]
+                    _TTL_CACHE_LOCKS.pop(stale_key, None)
+    return value
+
+
 def inventory(root):
+    return _ttl_cached("inventory", str(root), lambda: _inventory_build(root))
+
+
+def _inventory_build(root):
     path = root / ".inventory.json"
     value = {}
     if path.is_file():
@@ -2757,6 +2804,10 @@ def record_assessment_review(run_id: str, decision: AssessmentDecision):
 
 @app.get("/api/runs/{run_id}/roe-compliance")
 def compliance(run_id: str):
+    return _ttl_cached("compliance", run_id, lambda: _compliance_build(run_id))
+
+
+def _compliance_build(run_id: str):
     if coordinator_run(run_id):
         detail = orchestrator.run_detail(run_id)
         remote_run = detail.get("run") if isinstance(detail, dict) else None
@@ -2892,6 +2943,10 @@ def run_finding_verification(run_id: str):
 @app.get("/api/runs/{run_id}/findings")
 def run_findings(run_id: str):
     """Normalized Findings contract for the Findings page; all sources stay labelled."""
+    return _ttl_cached("run_findings", run_id, lambda: _run_findings_build(run_id))
+
+
+def _run_findings_build(run_id: str):
     root = directory(run_id)
     audit = integrity(run_id)
     verification = finding_verification.read(root)
@@ -2905,6 +2960,10 @@ def run_findings(run_id: str):
 @app.get("/api/runs/{run_id}/evidence/links")
 def run_evidence_links(run_id: str):
     """Evidence lineage without exposing filtered request or response bodies."""
+    return _ttl_cached("run_evidence_links", run_id, lambda: _run_evidence_links_build(run_id))
+
+
+def _run_evidence_links_build(run_id: str):
     root = directory(run_id)
     audit = integrity(run_id)
     gateway = gateway_evidence(run_id)

@@ -2,7 +2,7 @@ name: tempera-flash-eval
 
 # Synthetic-only evaluation stack. Keep this project separate from the development
 # Compose project so its state cannot be shared accidentally.
-x-eval-image: &eval_image tempera-console@sha256:550baa3d5bc5fdafeaa57c1773ae71617c7dfcb9eadc701c79d3fc92ff19021d
+x-eval-image: &eval_image tempera-console@sha256:db676b1bf7e509470ef15d58d276195897729dbdafd6db14e350a273ecb4a3fa
 
 services:
   console:

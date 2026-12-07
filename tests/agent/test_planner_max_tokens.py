@@ -94,3 +94,35 @@ def test_planner_context_keeps_open_goal_text_in_one_place():
     assert "text" not in context["objectives"][0]
     assert context["objectives"][1]["text"] == "Check the landing page."
 
+
+def test_planner_context_compacts_identical_http_observations_but_keeps_sources():
+    planner = AssessmentPlanner(
+        "https://t.example:18443/benchmark/x/",
+        ActionScope(
+            allowed_hosts=("t.example",),
+            allowed_protocols=("https",),
+            allowed_ports=(18443,),
+        ),
+        evidence=type("Evidence", (), {"read": lambda _self, _digest: b""})(),
+        model=None,
+    )
+    digest = "a" * 64
+    text = f"Observed GET https://t.example:18443/verify?probe=x returned HTTP 400; filtered evidence sha256={digest}"
+    context = planner._context({
+        "goal": "Review the workflow.", "constraints": [], "intents": [], "findings": [],
+        "goals": [], "objectives": [], "open_goal_ids": [], "final": False,
+        "facts": [
+            {"id": 10, "state": "confirmed", "text": text},
+            {"id": 11, "state": "confirmed", "text": text.replace("probe=x", "probe=y")},
+        ],
+        "edges": [
+            {"relation": "yields", "source": 3, "target": 10},
+            {"relation": "yields", "source": 5, "target": 11},
+        ],
+    })
+
+    assert context["context_limits"] == {"facts_in_context": 1, "facts_total": 2,
+                                          "intents_in_context": 0, "intents_total": 0}
+    assert context["facts"][0]["duplicate_count"] == 2
+    assert context["facts"][0]["source_intent_ids"] == [3, 5]
+
