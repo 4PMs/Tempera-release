@@ -348,7 +348,7 @@ function FlatTable({ items, environment, onStartRun, onOpenRun, onStatusChanged 
   const hasScore = items.some((item) => item.score);
   const hasLast = items.some((item) => item.last_reached_at);
   const hasVerified = hasVerification(items);
-  const columns = 4 + Number(hasScore) + Number(hasLast) + Number(hasVerified);
+  const columns = 5 + Number(hasScore) + Number(hasLast) + Number(hasVerified);
   return (
     <Table className="expansion-focus-table [&_td]:py-1.5" stripeRows headType="inline" rowExpansion="single">
       <Table.Head>
