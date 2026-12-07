@@ -61,6 +61,29 @@ class LlmExtraction(unittest.TestCase):
         self.assertEqual(merged["form"]["company_name"], "Acme")
         self.assertIn("scope_rules", merged["form"])
 
+    def test_evidence_written_as_an_object_keyed_by_field_still_confirms(self):
+        text = "Acme tests shop.acme.example."
+        form = {"company_name": "Acme"}
+        for evidence in ({"company_name": "Acme tests shop.acme.example."}, {"company_name": {"source_excerpt": "Acme tests  shop.acme.example."}}):
+            entries = llm_extraction.evidence_for(form, {"evidence": evidence}, text)
+            self.assertGreaterEqual(entries[0]["confidence"], 0.9)
+
+    def test_what_the_document_never_says_is_dropped(self):
+        text = "Focus on injection flaws. Never change production customer records. Orders need approval."
+        form = {"objective_scope": {"areas": ["input_validation"], "forbidden_techniques": ["sqli"]},
+                "impact_policy": {"data_integrity": {"decision": "deny", "paths": ["/customers", "production customer records"]},
+                                  "business_side_effects": {"decision": "require_approval", "paths": ["/orders"]}}}
+        llm_extraction.ground(form, text)
+        self.assertNotIn("forbidden_techniques", form["objective_scope"])
+        self.assertNotIn("paths", form["impact_policy"]["data_integrity"])
+        self.assertNotIn("paths", form["impact_policy"]["business_side_effects"])
+        self.assertEqual(form["impact_policy"]["data_integrity"]["decision"], "deny")
+        both = {"impact_policy": {"data_integrity": {"decision": "deny", "paths": ["/checkout"]},
+                                  "business_side_effects": {"decision": "require_approval", "paths": ["/checkout"]}}}
+        llm_extraction.ground(both, "checkout /checkout needs approval")
+        self.assertNotIn("paths", both["impact_policy"]["data_integrity"])
+        self.assertEqual(both["impact_policy"]["business_side_effects"]["paths"], ["/checkout"])
+
     def test_an_answer_that_is_not_json_is_an_error(self):
         with self.assertRaises(ValueError):
             llm_extraction.interpret(DOC, lambda system, user: "I could not read it")
@@ -81,6 +104,12 @@ class Route(unittest.TestCase):
         self.assertTrue(result["method"].endswith("+llm"))
         self.assertEqual(len(result["form"]["scope_rules"]), 3)
         self.assertEqual(result["form"]["company_name"], "Acme")
+
+    def test_no_missing_period_warning_once_the_model_found_the_dates(self):
+        found = answer(valid_from="2026-12-01T00:00", valid_until="2027-03-31T23:59")
+        result = self.post(lambda system, user: json.dumps(found, ensure_ascii=False))
+        self.assertTrue(result["form"].get("valid_from") and result["form"].get("valid_until"))
+        self.assertFalse(any("유효 기간" in warning for warning in result["warnings"]))
 
     def test_without_a_registered_llm_the_fixed_format_is_still_read_and_the_page_is_told(self):
         result = self.post(lambda system, user: None)

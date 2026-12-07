@@ -40,7 +40,12 @@ Keys (all optional):
 - "operational_limits": {{"requests_per_second": number, "concurrency": number, "timeout_seconds": number, "allowed_days": text such as "월~금", "window_start": "HH:MM", "window_end": "HH:MM", "source_ips": [IP addresses or CIDRs the test traffic comes from]}}.
 - "data_policy": {{"retention_days": number, "viewing": one of ["proof_only","masked_sample","approved_sample","deny"], "export": one of ["deny","redacted_only","require_approval"], "external_ai": one of ["deny","masked_only","allow"]}}.
 - "credential_policy": {{"use": one of ["provided_only","generated_test_only","discovery_allowed","deny"]}}.
-- "evidence": for each key you filled, {{"field": the key name, "source_excerpt": ONE sentence or line copied exactly from the document that states it}}. Use the field names label, company_name, engagement_name, purpose, owner, reviewer, emergency_contact, valid_from, scope_rules, objective_scope, stop_conditions, impact_policy, operational_limits, data_policy, credential_policy. Copy the sentence character for character."""
+- "evidence": a list with one entry per key you filled, [{{"field": the key name, "source_excerpt": ONE sentence or line copied exactly from the document that states it}}]. Use the field names label, company_name, engagement_name, purpose, owner, reviewer, emergency_contact, valid_from, scope_rules, objective_scope, stop_conditions, impact_policy, operational_limits, data_policy, credential_policy. Copy the sentence character for character.
+Rules:
+- Copy values only from what the document states. A path or field name goes into "paths"/"fields" only if it is written in the document; if the document names none, leave the list out.
+- "forbidden_techniques" only for techniques the document explicitly prohibits. Areas the document asks testers to focus on belong in "objective_areas", never in "forbidden_techniques".
+- Give an "impact" decision only when the document states a rule for that category. A rule for one category says nothing about the others.
+- When unsure whether the document states something, leave the key out."""
 
 
 def _squash(text: str) -> str:
@@ -196,16 +201,28 @@ EVIDENCE_FIELDS = {
 }
 
 
+def _evidence_items(value: Any) -> list[tuple[str, Any]]:
+    """(field, quoted sentence) pairs from the model's evidence, which it writes as a list of objects or, some runs, as an object keyed by field."""
+    pairs: list[tuple[str, Any]] = []
+    if isinstance(value, dict):
+        for name, quoted in value.items():
+            pairs.append((name, quoted.get("source_excerpt") if isinstance(quoted, dict) else quoted))
+    elif isinstance(value, list):
+        for item in value:
+            if isinstance(item, dict) and isinstance(item.get("field"), str):
+                pairs.append((item["field"], item.get("source_excerpt")))
+    return [(name, quoted) for name, quoted in pairs if isinstance(name, str)]
+
+
 def evidence_for(form: dict[str, Any], answer: dict[str, Any], text: str) -> list[dict[str, Any]]:
     """One entry per value the model filled: the quoted sentence and a confidence that is high only when the sentence is really in the document."""
     haystack = _squash(text)
     quotes: dict[str, str] = {}
-    for item in answer.get("evidence") if isinstance(answer.get("evidence"), list) else []:
-        if isinstance(item, dict) and isinstance(item.get("field"), str):
-            excerpt = _text(item.get("source_excerpt"), 400)
-            if excerpt and _squash(excerpt) in haystack:
-                for field in EVIDENCE_FIELDS.get(item["field"], ()):
-                    quotes.setdefault(field, excerpt)
+    for name, quoted in _evidence_items(answer.get("evidence")):
+        excerpt = _text(quoted, 400)
+        if excerpt and _squash(excerpt) in haystack:
+            for field in EVIDENCE_FIELDS.get(name, ()):
+                quotes.setdefault(field, excerpt)
     entries = []
     for field in form:
         if field in quotes:
@@ -215,10 +232,48 @@ def evidence_for(form: dict[str, Any], answer: dict[str, Any], text: str) -> lis
     return entries
 
 
+TECHNIQUE_WORDS = {
+    "auth_bypass": ("auth bypass", "authentication bypass", "인증 우회"), "session_token": ("session", "token", "세션", "토큰"),
+    "brute_force": ("brute", "무차별", "브루트"), "priv_esc": ("privilege escalation", "priv esc", "권한 상승"),
+    "idor": ("idor", "insecure direct object"), "lateral_movement": ("lateral", "횡 이동", "횡이동"),
+    "sqli": ("sql",), "xss": ("xss", "cross-site scripting", "크로스 사이트"), "cmd_injection": ("command injection", "cmd injection", "명령어 주입", "명령 주입"),
+    "file_upload": ("file upload", "파일 업로드"), "ssrf": ("ssrf", "server-side request"), "payment_logic": ("payment", "결제 로직"),
+    "workflow_bypass": ("workflow", "워크플로"),
+}
+
+
+def ground(form: dict[str, Any], text: str) -> None:
+    """Drops what the document does not itself contain: a forbidden technique it never names, a path or field name it never writes."""
+    seen = _squash(text)
+    objective = form.get("objective_scope", {})
+    if "forbidden_techniques" in objective:
+        kept = [name for name in objective["forbidden_techniques"] if any(word in seen for word in TECHNIQUE_WORDS.get(name, ()))]
+        objective["forbidden_techniques"] = kept
+        if not kept:
+            del objective["forbidden_techniques"]
+        if not objective:
+            del form["objective_scope"]
+    for category, list_field in CATEGORIES.items():
+        entry = form.get("impact_policy", {}).get(category)
+        if not entry or list_field not in entry:
+            continue
+        entry[list_field] = [item for item in entry[list_field] if _squash(item) in seen and (list_field == "fields" or item.startswith("/"))]
+        if not entry[list_field]:
+            del entry[list_field]
+    # One path cannot be both a data change and an order or payment: the model tends to list it twice; it belongs to the side effect.
+    policy = form.get("impact_policy", {})
+    side, data = policy.get("business_side_effects", {}), policy.get("data_integrity", {})
+    if side.get("paths") and data.get("paths"):
+        data["paths"] = [path for path in data["paths"] if path not in side["paths"]]
+        if not data["paths"]:
+            del data["paths"]
+
+
 def interpret(text: str, complete: Complete) -> dict[str, Any]:
     """Ask the model to read the document. Raises when the model cannot be reached or does not answer with JSON."""
     answer = _json_object(complete(SYSTEM_PROMPT, text[:MAX_PROMPT_CHARS]))
     form = normalize(answer)
+    ground(form, text)
     return {"form": form, "evidence": evidence_for(form, answer, text)}
 
 

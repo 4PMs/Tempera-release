@@ -3177,8 +3177,10 @@ def roe_llm_complete(system: str, user: str) -> str | None:
                 return "".join(part.get("text", "") for part in response.json().get("content", []) if isinstance(part, dict))
             url = endpoint + "/chat/completions" if (urlsplit(endpoint).path.strip("/") or provider == "deepseek") else endpoint + "/v1/chat/completions"
             headers = {"Authorization": f"Bearer {key}"} if key else {}
+            # DeepSeek reasons for tens of seconds before answering unless told not to; reading a document does not need it.
+            extra = {"thinking": {"type": "disabled"}, "response_format": {"type": "json_object"}} if provider == "deepseek" else {}
             response = client.post(url, headers=headers, json={"model": model, "temperature": 0, "messages": [
-                {"role": "system", "content": system}, {"role": "user", "content": user}]})
+                {"role": "system", "content": system}, {"role": "user", "content": user}], **extra})
             response.raise_for_status()
             return response.json()["choices"][0]["message"]["content"] or ""
     except httpx.HTTPStatusError as exc:

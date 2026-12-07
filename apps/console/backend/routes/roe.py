@@ -86,6 +86,9 @@ def create_router(store, llm_complete=None):
             read = llm_extraction.interpret(text, ask)
             result = {**result, **llm_extraction.merge(result, read)}
             method = parser + "+llm"
+            form = result.get("form", {})
+            if form.get("valid_from") and form.get("valid_until"):
+                result["warnings"] = [w for w in result["warnings"] if w != "유효 기간을 확인하지 못했습니다."]
         except LookupError:
             result["warnings"].append("등록된 LLM이 없어 정해진 형식의 항목만 읽었습니다.")
         except RuntimeError as exc:
