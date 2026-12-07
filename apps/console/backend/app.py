@@ -619,6 +619,9 @@ def register(body: EnvironmentCreate, background_tasks: BackgroundTasks):
         raise HTTPException(422, "name must be valid URL path text")
     values["base_url"] = address(body.base_url, bare=True)
     validate_scope(values)
+    if body.auto_run and body.asset_type not in ("web-app", "api"):
+        # The automatic Assessment is a web test; a machine or a device would be tested as if it were a site.
+        raise HTTPException(422, "자동 Assessment는 Web 앱과 API 환경에서만 사용할 수 있습니다.")
     if body.auto_recon:
         recon_preflight(body)
     row = store.add_environment(**values)

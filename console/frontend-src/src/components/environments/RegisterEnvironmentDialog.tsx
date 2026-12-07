@@ -27,6 +27,8 @@ export function addressProblem(value: string): boolean {
 
 /** The marker the server puts on a failure that came after the environment was saved: the environment exists, only the automatic Run did not start. */
 const SAVED_ANYWAY = "환경은 등록됐지만";
+/** The automatic Assessment is a web test (endpoints, authentication, input handling, rate limits), so only a web app or an API can ask for it. */
+const AUTO_RUN_TYPES = ["web-app", "api"];
 const MAX_EXCLUDED = 64;
 const MAX_TAGS = 32;
 const listOf = (text: string, hash = false) => [...new Set(text.split(/[\n,]/).map((item) => (hash ? item.trim().replace(/^#/, "") : item.trim())).filter(Boolean))];
@@ -102,6 +104,7 @@ export function RegisterEnvironmentDialog({ open, onOpenChange, onRegistered }: 
     return () => { active = false; };
   }, [open, autoRecon]);
 
+  const autoRunAllowed = AUTO_RUN_TYPES.includes(assetType);
   const kind = ASSET_TYPES.find((item) => item.value === assetType) ?? ASSET_TYPES[0];
   const trimmed = name.trim();
   const nameError = trimmed && (NAME_FORBIDDEN.test(trimmed) || trimmed === "__all__") ? "이름에는 / \\ ? # %를 사용할 수 없습니다." : "";
@@ -124,9 +127,9 @@ export function RegisterEnvironmentDialog({ open, onOpenChange, onRegistered }: 
     try {
       const excluded = excludedList;
       const normalizedTags = tagList;
-      const created = await api.registerEnvironment({ name: trimmed, base_url: address.trim(), description: description.trim() || undefined, excluded_hosts: excluded, tenant: tenant.trim() || undefined, asset_type: assetType, tags: normalizedTags, stage, auto_run: autoRun, auto_recon: autoRecon, ...(autoRecon ? { recon_provider: reconProvider, recon_model: reconModel.trim(), ...(reconApiKey ? { recon_api_key: reconApiKey } : {}) } : {}) });
+      const created = await api.registerEnvironment({ name: trimmed, base_url: address.trim(), description: description.trim() || undefined, excluded_hosts: excluded, tenant: tenant.trim() || undefined, asset_type: assetType, tags: normalizedTags, stage, auto_run: autoRun && autoRunAllowed, auto_recon: autoRecon, ...(autoRecon ? { recon_provider: reconProvider, recon_model: reconModel.trim(), ...(reconApiKey ? { recon_api_key: reconApiKey } : {}) } : {}) });
       if (created.recon_job?.id) toast.info(t("자동 recon을 시작했습니다."));
-      if (created.run?.run_id) toast.info("Assessment Run을 시작했습니다.");
+      if (created.run?.run_id) toast.info(t("Assessment Run을 시작했습니다."));
       onRegistered(created.name); close();
     } catch (reason) {
       // The environment was saved and only the automatic Run failed: it is in the list now, and trying again would only say it exists.
@@ -157,7 +160,7 @@ export function RegisterEnvironmentDialog({ open, onOpenChange, onRegistered }: 
                 <Input value={name} maxLength={64} autoFocus placeholder="acme-staging" onChange={(event) => setName(event.target.value)} />
               </Field>
               <Field label={t("자산 유형")}>
-                <Select value={assetType} aria-label={t("자산 유형")} onChange={(event) => setAssetType(event.target.value)}>
+                <Select value={assetType} aria-label={t("자산 유형")} onChange={(event) => { setAssetType(event.target.value); if (!AUTO_RUN_TYPES.includes(event.target.value)) setAutoRun(false); }}>
                   {ASSET_TYPES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
                 </Select>
               </Field>
@@ -208,8 +211,10 @@ export function RegisterEnvironmentDialog({ open, onOpenChange, onRegistered }: 
           )}
 
           <div className="border-t border-border pt-4">
-            <Checkbox checked={autoRun} disabled={busy} onChange={setAutoRun}>등록 후 자동 Assessment 실행</Checkbox>
-            <p className="mb-2 mt-1 text-xs text-muted-foreground">활성화하면 현재 등록된 LLM 모델과 승인된 정책으로 이 URL을 즉시 점검합니다.</p>
+            {autoRunAllowed && <>
+              <Checkbox checked={autoRun} disabled={busy} onChange={setAutoRun}>{t("등록 후 자동 Assessment 실행")}</Checkbox>
+              <p className="mb-2 mt-1 text-xs text-muted-foreground">{t("활성화하면 현재 등록된 LLM 모델과 승인된 정책으로 이 URL을 즉시 점검합니다.")}</p>
+            </>}
             <Checkbox checked={autoRecon} disabled={busy} onChange={(value) => { setAutoRecon(value); if (!value) setReconApiKey(""); }}>{t("자동 recon 사용")}</Checkbox>
             <p className="mb-0 mt-1 text-xs text-muted-foreground">{t("동의하면 입력한 IP 또는 URL의 DNS에서 확인한 단일 IP에 TCP 포트·서비스 정찰을 시작합니다.")}</p>
           </div>

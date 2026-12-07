@@ -368,6 +368,11 @@ class Product(unittest.TestCase):
         self.assertIn("환경은 등록됐지만", failed.json()["detail"])
         self.assertEqual(self.client.get("/api/environments/auto-fail").status_code, 200)
 
+    def test_automatic_assessment_is_only_for_web_environments(self):
+        refused = self.client.post("/api/environments", json={"name": "vm-auto", "base_url": "192.0.2.44", "asset_type": "vm", "auto_run": True})
+        self.assertEqual(refused.status_code, 422)
+        self.assertEqual(self.client.get("/api/environments/vm-auto").status_code, 404)
+
     def test_environment(self):
         req = {"name":"qa","base_url":"192.0.2.42","tags":["qa"],"stage":"lab"}
         self.assertEqual(self.client.post("/api/environments",json=req).status_code,201)
