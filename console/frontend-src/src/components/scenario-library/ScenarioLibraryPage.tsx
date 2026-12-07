@@ -133,14 +133,9 @@ export function ScenarioLibraryPage({ scenarios, loading, error, onRetry, runs, 
     if (sort === "name") return grouped ? [...filtered].sort((a, b) => (groupOf(a) || "~").localeCompare(groupOf(b) || "~")) : filtered;
     return [...filtered].sort((a, b) => value(b) - value(a));
   }, [catalogScenarios, query, tier, category, sort, metrics, taxonomy, grouped]);
-  const groupStats = useMemo(() => {
-    const map = new Map<string, { count: number; max: number | null }>();
-    rows.forEach((scenario) => {
-      const key = groupOf(scenario);
-      const score = scoreOf(scenario.id);
-      const previous = map.get(key) ?? { count: 0, max: null };
-      map.set(key, { count: previous.count + 1, max: score !== null && (previous.max === null || score > previous.max) ? score : previous.max });
-    });
+  const groupCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    rows.forEach((scenario) => map.set(groupOf(scenario), (map.get(groupOf(scenario)) ?? 0) + 1));
     return map;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, taxonomy]);
@@ -209,11 +204,11 @@ export function ScenarioLibraryPage({ scenarios, loading, error, onRetry, runs, 
                   const taskScored = taskRuns.filter((run) => typeof run.goal_success === "boolean");
                   const taskSucceeded = taskScored.filter((run) => run.goal_success === true).length;
                   const conclusion = item?.last.assessment?.conclusion;
-                  // Korean shows the authored title and description; a scenario without one says what weakness it goes after instead.
+                  // Korean shows the authored title and description; the weakness column already names what a scenario goes after, so nothing repeats it here.
                   const copy = lang === "ko" ? SCENARIO_COPY[scenario.id] : undefined;
                   const title = copy?.title ?? builderText(scenario.title || scenario.summary || scenario.id);
-                  const blurb = copy?.summary ?? (lang === "ko" && weakness ? t("{name} 취약점을 검증합니다", { name: cweName(weakness.id) }) : "");
-                  const heading = grouped && (index === 0 || groupOf(visible[index - 1]) !== groupOf(scenario)) ? groupStats.get(groupOf(scenario)) : undefined;
+                  const blurb = copy?.summary ?? "";
+                  const heading = grouped && (index === 0 || groupOf(visible[index - 1]) !== groupOf(scenario)) ? groupCounts.get(groupOf(scenario)) : undefined;
                   return (
                     <Fragment key={scenario.id}>
                     {heading && (
@@ -221,8 +216,7 @@ export function ScenarioLibraryPage({ scenarios, loading, error, onRetry, runs, 
                         <Table.Cell colSpan={hasLinks ? 6 : 5}>
                           <span className="flex items-baseline gap-2 py-0.5">
                             <b className="font-medium">{groupOf(scenario) ? `${groupOf(scenario).slice(0, 3)} ${owaspName(groupOf(scenario))}` : t("분류 없음")}</b>
-                            <span className="tabular-nums text-muted-foreground">{t("{n}개", { n: heading.count })}</span>
-                            {heading.max !== null && <SeverityChip band={bandOf(heading.max) as ScoreBand} value={heading.max} />}
+                            <span className="tabular-nums text-muted-foreground">{t("{n}개", { n: heading })}</span>
                           </span>
                         </Table.Cell>
                       </Table.Row>
@@ -245,7 +239,7 @@ export function ScenarioLibraryPage({ scenarios, loading, error, onRetry, runs, 
                         {benchmarkKind ? <span className="text-muted-foreground">{scenario.category}</span> : weakness ? (
                           <div className="min-w-0 max-w-[18rem]" title={[cweName(weakness.id), owasp ? owaspName(owasp) : ""].filter(Boolean).join(" · ")}>
                             {cweName(weakness.id) !== weakness.id && <span className="block truncate">{cweName(weakness.id)}</span>}
-                            <span className="block truncate font-mono text-xs text-muted-foreground">{weakness.id}{info!.cwe.length > 1 ? ` +${info!.cwe.length - 1}` : ""}{owasp ? ` · ${owasp.slice(0, 3)}` : ""}</span>
+                            <span className="block truncate font-mono text-xs text-muted-foreground">{weakness.id}{info!.cwe.length > 1 ? ` +${info!.cwe.length - 1}` : ""}{owasp && !grouped ? ` · ${owasp.slice(0, 3)}` : ""}</span>
                           </div>
                         ) : <span className="text-muted-foreground/50">—</span>}
                       </Table.Cell>
