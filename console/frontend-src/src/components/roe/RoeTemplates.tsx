@@ -74,29 +74,14 @@ export function RoeTemplates({ starts, onStart, onRename, onDelete, onDeleteMany
       <div className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <Search inline value={query} onChange={(_event: unknown, change: { value: string }) => { setQuery(change.value); setPage(1); }} placeholder={t("이름, 업종")} style={{ width: 260, flex: "none" }} />
-          {filtersOn && industries.length > 1 && (
-            <span role="group" aria-label={t("업종")} className="flex flex-wrap items-center gap-1">
-              {industries.map((item) => (
-                <button key={item} type="button" aria-pressed={industry === item} onClick={() => { setIndustry(industry === item ? "" : item); setPage(1); }} className={cn("inline-flex h-[30px] items-center gap-1.5 rounded-lg border bg-card px-2.5 text-xs shadow-none transition-colors hover:bg-accent/40", industry === item ? "border-foreground/50 text-foreground" : "border-border text-muted-foreground")}>
-                  <IndustryIcon name={item} />{t(item)}
-                </button>
-              ))}
-            </span>
-          )}
-          {filtersOn && testTypes.length > 1 && (
-            <span role="group" aria-label={t("점검 유형")} className="flex flex-wrap items-center gap-1">
-              {testTypes.map((item) => (
-                <button key={item} type="button" aria-pressed={testType === item} onClick={() => { setTestType(testType === item ? "" : item); setPage(1); }} className={cn("inline-flex h-[30px] items-center rounded-lg border bg-card px-2.5 text-xs shadow-none transition-colors hover:bg-accent/40", testType === item ? "border-foreground/50 text-foreground" : "border-border text-muted-foreground")}>{t(testTypeName(item))}</button>
-              ))}
-            </span>
-          )}
+          {filtersOn && industries.length > 1 && <Segmented size="sm" label={t("업종")} value={industry} onChange={(next) => { setIndustry(industry === next ? "" : next); setPage(1); }} options={industries.map((item) => ({ value: item, label: t(item), icon: <IndustryIcon name={item} /> }))} />}
+          {filtersOn && testTypes.length > 1 && <Segmented size="sm" label={t("점검 유형")} value={testType} onChange={(next) => { setTestType(testType === next ? "" : next); setPage(1); }} options={testTypes.map((item) => ({ value: item, label: t(testTypeName(item)) }))} />}
           {filtersOn && <Segmented size="sm" label={t("템플릿 종류")} value={kind} onChange={(next) => { setKind(next); setPage(1); }} options={[{ value: "all", label: t("전체"), count: rows.length }, { value: "mine", label: t("내 템플릿"), count: mine }, { value: "builtin", label: t("기본 제공"), count: rows.length - mine }]} />}
           {filtersOn && <Select className="w-32" value={sort} onChange={(event) => setSort(event.target.value as Sort)} aria-label={t("정렬")}>
             <option value="recent">{t("최근 순")}</option><option value="name">{t("이름 순")}</option><option value="targets">{t("대상 많은 순")}</option>
           </Select>}
-          <span className="ml-auto flex items-center gap-2">
+          <span className="ml-auto flex shrink-0 items-center gap-2">
             {tickedIds.length > 0 && <Button type="button" variant="outline" size="sm" onClick={async () => { if (await confirm({ title: t("선택한 템플릿 {n}개를 삭제할까요?", { n: tickedIds.length }), description: t("이미 만든 RoE에는 영향이 없습니다."), destructive: true })) { onDeleteMany(tickedIds); setTicked(new Set()); } }}>{t("선택 삭제 {n}", { n: tickedIds.length })}</Button>}
-            {shown.length !== rows.length && <span className="text-xs tabular-nums text-muted-foreground" role="status">{t("{n}개", { n: shown.length })}</span>}
           </span>
         </div>
 

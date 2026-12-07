@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-export type SegmentOption<T extends string> = { value: T; label: string; count?: number | string; dot?: string; /** Hover explanation for terms a first-time reader may not know. */ title?: string };
+export type SegmentOption<T extends string> = { value: T; label: string; count?: number | string; dot?: string; icon?: React.ReactNode; /** Hover explanation for terms a first-time reader may not know. */ title?: string };
 
 /** One filter/tab control for the whole console: a recessed track with a raised active segment. */
 export function Segmented<T extends string>({ value, onChange, options, label, size = "md", role = "group", className }: {
@@ -33,6 +33,7 @@ export function Segmented<T extends string>({ value, onChange, options, label, s
             )}
           >
             {option.dot && <i className={cn("size-1.5 rounded-full", option.dot)} />}
+            {option.icon}
             {option.label}
             {option.count != null && <span className={cn("rounded-full px-1.5 py-0.5 text-xs tabular-nums", active ? "bg-secondary text-secondary-foreground" : "bg-background/60 text-muted-foreground")}>{option.count}</span>}
           </button>

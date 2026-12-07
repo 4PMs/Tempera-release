@@ -43,7 +43,7 @@ const optionsOf = (alerts: Alert[], pick: (alert: Alert) => string, label: (valu
  * what the alert is about), two chart cards that follow them (stacked bars per day and a donut), then the data table with a Group by. The alert you open is a sheet on the side, its body the evidence of its kind.
  */
 export function AlertsPage({ onOpenRun, onOpenCase, initialRule = "", initialSeverity = "" }: { onOpenRun: (runId: string, seq?: number) => void; onOpenCase: (caseId: string) => void; initialRule?: string; initialSeverity?: string }) {
-  const { alerts, loading, failed, truncated, total, act, judge, refresh } = useAlerts();
+  const { alerts, loading, failed, truncated, total, act, judge, refresh } = useAlerts("", true);
   const [query, setQuery] = useState("");
   const [statuses, setStatuses] = useState<Set<string>>(new Set(["new"]));
   const [severities, setSeverities] = useState<Set<string>>(new Set(initialSeverity ? [initialSeverity] : []));

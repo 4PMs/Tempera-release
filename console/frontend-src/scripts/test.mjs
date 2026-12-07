@@ -16,6 +16,7 @@ const tests = [
   ["src/components/overview/findings.test.mjs", true],
   ["src/components/findings/findingVerification.test.mjs", true],
   ["src/components/layout/runAgents.test.mjs", true],
+  ["src/components/run-analysis/stepFacts.test.mjs", true],
   ["src/components/environments/envReadiness.test.mjs", true],
   ["src/components/overview/kpiTrend.test.mjs", true],
   ["src/components/overview/trend.test.mjs", true],
