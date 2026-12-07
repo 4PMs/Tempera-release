@@ -1,0 +1,19 @@
+type Profile = { id: number; provider: string; model: string; has_key: boolean };
+export type Target = { name: string; base_url?: string | null };
+
+/** The model and environment a quick Run starts with: the active model if its key is set, else any model with a key; the environment the form last used, else the first. */
+export function quickContext(providers: Profile[], active: { model?: string; has_key?: boolean }, environments: Target[], storedEnvironment: string) {
+  const activeProfile = providers.find((item) => item.model === active.model);
+  const picked = (active.has_key && activeProfile) || providers.find((item) => item.has_key) || null;
+  return {
+    model: picked ? { model: picked.model, provider: picked.provider } : null,
+    environment: environments.find((item) => item.name === storedEnvironment) ?? environments[0] ?? null,
+  };
+}
+
+/** A draft Run: its target and model are reserved, the agent starts with the first instruction typed on its page. No step cap, token budget or timeout: it goes on until the agent concludes. */
+export const draftRequest = (model: { model: string; provider: string }, environment: Target) => ({
+  model: model.model, provider: model.provider, environment: environment.name,
+  target_mode: "managed", run_profile: "assessment", approval_mode: "auto", planner_mode: "single",
+  autonomous_unbounded: true, parallel_workers: 4, target_url: environment.base_url,
+});

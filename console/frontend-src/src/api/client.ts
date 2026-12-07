@@ -532,6 +532,7 @@ export const api={
   renameRun:(id:string,name:string)=>patchJson(`/api/runs/${encodeURIComponent(id)}/name`,{name}) as Promise<{run_id:string;name:string|null}>,
   getAgentRecords:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/agent-events`).then(json) as Promise<unknown>,
   getAgentEvents:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/agent-events?offset=0&limit=500`).then(json) as Promise<{events?:Array<{agent_group?:string|null;worker_role?:string|null;role?:string|null}>}>,
+  createDraftRun:(body:unknown)=>postJson('/api/runs/draft',body),
   deleteRun:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}`,{method:'DELETE'}).then(json),
   stopBatch:(id:string)=>request(`${API_BASE_URL}/api/runs/batch/${encodeURIComponent(id)}/stop`,{method:'POST'}).then(json),
   getRunControl:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/control`).then(json),

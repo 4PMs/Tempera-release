@@ -15,6 +15,7 @@ const tests = [
   ["src/components/dashboard/chartOptions.test.mjs", true],
   ["src/components/overview/findings.test.mjs", true],
   ["src/components/findings/findingVerification.test.mjs", true],
+  ["src/components/run-start/quickRun.test.mjs", true],
   ["src/components/layout/runAgents.test.mjs", true],
   ["src/components/run-analysis/stepFacts.test.mjs", true],
   ["src/components/environments/envReadiness.test.mjs", true],

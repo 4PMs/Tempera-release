@@ -4,6 +4,8 @@ import { Play } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Toaster } from "@/components/ui/sonner";
+import { toast } from "sonner";
+import { createQuickDraft } from "../components/run-start/quickRun";
 import { ConfirmHost } from "@/components/ui/confirm";
 import { t } from "../i18n";
 import { isActiveRunStatus } from "../constants/status";
@@ -99,6 +101,11 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
     const live = (run: (typeof runs)[number]) => !isTerminalStatus(run.status);
     return filterRunsByRange(runs, timeRange, live);
   }, [runs, timeRange]);
+  /** 빠른 Run: reserves a draft Run with the default model and environment and opens it; its first instruction starts the agent. */
+  const startQuick = async () => {
+    try { navigate({ page: "monitor", runId: await createQuickDraft() }); }
+    catch (error) { toast.error(error instanceof Error ? t(error.message) : t("시작하지 못했습니다")); }
+  };
   /** Starting a pentest is a page of its own; a scenario can be preselected on the way in. */
   const openStart = (scenarioId?: string, model?: string) => {
     if (scenarioId) setScenarioRequest((current) => ({ id: scenarioId, model, nonce: (current?.nonce ?? 0) + 1 }));
@@ -230,7 +237,7 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
           />
           <div className="flex min-h-0 min-w-0 flex-1">
           {(page === "start" || (page === "monitor" && monitorPane)) && (
-            <RunPane runs={runs.filter((run) => !run.run_id.startsWith("ui-"))} kind={page === "start" ? startEnvironmentKind : route.page === "monitor" ? benchmarkRunReference(route.runId)?.kind ?? "js" : "js"} openRunId={route.page === "monitor" ? route.runId : undefined} titleOf={runTitle} onNew={() => openStart()} onOpen={(runId) => navigate({ page: "monitor", runId })} onStop={(run) => void stop(run)} onDelete={async (run) => { await remove(run); if (route.page === "monitor" && route.runId === run.run_id) openStart(); }} />
+            <RunPane runs={runs.filter((run) => !run.run_id.startsWith("ui-"))} kind={page === "start" ? startEnvironmentKind : route.page === "monitor" ? benchmarkRunReference(route.runId)?.kind ?? "js" : "js"} openRunId={route.page === "monitor" ? route.runId : undefined} titleOf={runTitle} onNew={() => openStart()} onQuick={() => void startQuick()} onOpen={(runId) => navigate({ page: "monitor", runId })} onStop={(run) => void stop(run)} onDelete={async (run) => { await remove(run); if (route.page === "monitor" && route.runId === run.run_id) openStart(); }} />
           )}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <Suspense fallback={<PageFallback />}>
@@ -315,7 +322,7 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
               title={(() => { const found = runs.find((item) => item.run_id === route.runId); const scenario = scenarios.find((item) => item.id === found?.scenario); return scenario?.title && scenario.title !== scenario.id ? `${scenario.id} · ${scenario.title}` : found?.scenario ?? route.runId; })()}
               onStop={() => { const target = runs.find((item) => item.run_id === route.runId); return target ? stop(target) : undefined; }}
               onTogglePane={() => setMonitorPane((open) => { const next = !open; try { localStorage.setItem("tempera-run-pane", next ? "open" : "closed"); } catch { /* storage unavailable */ } return next; })}
-              onRerun={() => { const found = runs.find((item) => item.run_id === route.runId); openStart(found?.scenario, found?.model); }}
+              onRerun={() => { const found = runs.find((item) => item.run_id === route.runId); openStart(found?.scenario, found?.model); }} onOpenRun={(runId) => navigate({ page: "monitor", runId })}
             />
           ) : analysisTarget && !analysisTarget.runId ? (
             <RunListPage runs={rangedRuns.filter((item) => !isActiveRunStatus(item.status) && !item.run_id.startsWith("ui-"))} historyLoaded={historyLoaded} titleOf={runTitle} onOpen={(runId) => navigate({ page: "analysis", runId, view: "overview" })} />

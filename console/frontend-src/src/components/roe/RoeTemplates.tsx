@@ -10,7 +10,7 @@ import { shortTime } from "./format";
 import { ExposureChart } from "./ExposureChart";
 import { daysOf } from "./rebase";
 import { Industry, IndustryIcon } from "./IndustryIcon";
-import { POLICY_DECISION_LABEL, actionName, testTypeName, type Decision, type Policy } from "./model";
+import { IMPACT_DEFAULTS, POLICY_DECISION_LABEL, impactDecision, testTypeName, type Decision, type Policy } from "./model";
 
 /** A template as the page holds it: its policy as it would open today, and for one the console's people saved, its id and when. */
 export type StartPoint = { title: string; industry: string; policy: Policy; id?: string; createdAt?: string };
@@ -22,8 +22,12 @@ const day = (iso?: string) => shortTime(iso);
 const targets = (policy: Policy) => policy.scope_rules.filter((rule) => rule.value.trim() && rule.access_level !== "excluded").length;
 /** Beyond this many templates the list gets its filters: with a handful, a table is all there is to look through. */
 const MANY = 8;
-/** The actions a template forbids or holds for approval, by name: this is what tells one industry's template from another. */
-const actionsOf = (policy: Policy, decision: Decision) => policy.action_rules.filter((rule) => rule.decision === decision).map((rule) => t(actionName(rule.action)));
+const IMPACT_AREAS = [["data_integrity", "데이터 변경·삭제"], ["business_side_effects", "주문·결제 등 업무 영향"], ["sensitive_data", "개인정보·인증정보 접근"]] as const;
+/** The impact areas a template forbids or holds for approval: what tells one industry's template from another. A template with no setting of its own opens with the defaults. */
+const impactsOf = (policy: Policy, decision: Decision) => {
+  const impact = (policy as { impact_policy?: Record<string, unknown> | null }).impact_policy;
+  return IMPACT_AREAS.filter(([key]) => impactDecision(impact?.[key], IMPACT_DEFAULTS[key]) === decision).map(([, name]) => t(name));
+};
 
 /**
  * Every template in one table with a preview beside it, so ten or a hundred of them can be looked through, narrowed, compared and cleaned
@@ -125,7 +129,7 @@ export function RoeTemplates({ starts, onStart, onRename, onDelete, onDeleteMany
             </div>
             <ExposureChart policy={current.start.policy} at={at} list={false} />
             <dl className="m-0 grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-1 text-sm">
-              {(["deny", "require_approval"] as const).map((decision) => { const names = actionsOf(current.start.policy, decision); return names.length > 0 ? <Fragment key={decision}><dt className="text-muted-foreground">{t(POLICY_DECISION_LABEL[decision])}</dt><dd className="m-0">{names.join(", ")}</dd></Fragment> : null; })}
+              {(["deny", "require_approval"] as const).map((decision) => { const names = impactsOf(current.start.policy, decision); return names.length > 0 ? <Fragment key={decision}><dt className="text-muted-foreground">{t(POLICY_DECISION_LABEL[decision])}</dt><dd className="m-0">{names.join(", ")}</dd></Fragment> : null; })}
               <dt className="text-muted-foreground">{t("요청 속도")}</dt><dd className="m-0 tabular-nums">{t("{n}/초 · 동시 {m}", { n: current.start.policy.operational_limits.requests_per_second, m: current.start.policy.operational_limits.concurrency })}</dd>
               <dt className="text-muted-foreground">{t("테스트")}</dt><dd className="m-0 tabular-nums">{t("{n}개", { n: (current.start.policy.test_cases ?? []).length })}</dd>
               <dt className="text-muted-foreground">{t("예외")}</dt><dd className="m-0 tabular-nums">{t("{n}개", { n: (current.start.policy.exceptions ?? []).length })}</dd>

@@ -25,6 +25,7 @@ import { RoeExceptions } from "./RoeExceptions";
 import { TemplateMap } from "./TemplateMap";
 import { ChipInput } from "./ChipInput";
 import { DecisionControl } from "./DecisionControl";
+import { IMPACT_DEFAULTS, impactDecision } from "./model";
 import { RoeReview, type ReviewItem } from "./RoeReview";
 import { PolicySummary, type SummaryIssue, type SummarySection } from "./PolicySummary";
 import { RadioGroup } from "@/components/ui/radio-group";
@@ -94,14 +95,6 @@ const IMPACT_CATEGORIES = [
   ["residual_changes", "잔여 변경", false],
   ["system_changes", "시스템 변경", false],
 ] as const;
-const IMPACT_DEFAULTS: Record<string, ImpactDecision> = {
-  data_integrity: "deny", business_side_effects: "require_approval", sensitive_data: "require_approval",
-  service_availability: "require_approval", residual_changes: "require_approval", system_changes: "require_approval",
-};
-const impactDecision = (value: unknown, fallback: ImpactDecision): ImpactDecision => {
-  const decision = typeof value === "string" ? value : value && typeof value === "object" ? (value as { decision?: string }).decision : undefined;
-  return decision === "allow" || decision === "deny" || decision === "require_approval" ? decision : fallback;
-};
 const impactLines = (value: unknown, key: string) => value && typeof value === "object" && Array.isArray((value as Record<string, unknown>)[key])
   ? ((value as Record<string, unknown>)[key] as unknown[]).filter((item): item is string => typeof item === "string").join("\n") : "";
 /** The attack techniques a customer can narrow a run to, under the four areas the engagement is described by. */
@@ -123,7 +116,7 @@ export const SAMPLE_ROES: { title: string; industry: string; form: Form }[] = [
         { selector_type: "domain", value: "shop.target.example", access_level: "active_test", include_subdomains: true, source_reference: "RoE 3.1" },
         { selector_type: "domain", value: "api.target.example", access_level: "authenticated_test", include_subdomains: false, source_reference: "RoE 3.2" },
         { selector_type: "domain", value: "admin.target.example", access_level: "excluded", include_subdomains: false, source_reference: "RoE 3.4" },
-      ], action_rules: sampleActions(["credential_spraying", "exploit_execution", "code_execution", "privilege_escalation"], ["persistence", "data_exfiltration", "service_disruption", "configuration_change"]),
+      ], impact_policy: { data_integrity: { decision: "deny" }, business_side_effects: { decision: "require_approval" }, sensitive_data: { decision: "require_approval" }, unknown: "require_approval", no_signal: "allow" }, action_rules: sampleActions(["credential_spraying", "exploit_execution", "code_execution", "privilege_escalation"], ["persistence", "data_exfiltration", "service_disruption", "configuration_change"]),
       operational_limits: { requests_per_second: 8, concurrency: 3, timeout_seconds: 30, window_notes: "평일 22:00~06:00 KST. 오류율 5% 초과 또는 결제 장애 발생 시 즉시 중지." },
       credential_policy: { use: "provided_only", storage: "encrypted" }, data_policy: { viewing: "masked_sample", storage: "redacted", export: "deny", retention_days: 30 }, approval_policy: { scope_expansion: "require_approval", emergency_contact: "commerce-soc@target.example" }, stop_conditions: ["결제 성공률 저하", "실고객 개인정보 노출", "WAF 또는 API 오류율 5% 초과"],
       test_cases: [{ id: "t1", target: "shop.target.example", action: "web_api_test", expect: "allow", at: "", note: "능동 테스트 대상의 웹 테스트" }, { id: "t2", target: "m.shop.target.example", action: "port_scan", expect: "allow", at: "", note: "하위 도메인 포함" }, { id: "t3", target: "admin.target.example", action: "web_api_test", expect: "deny", at: "", note: "제외 대상이 우선" }, { id: "t4", target: "shop.target.example", action: "exploit_execution", expect: "deny", at: "", note: "익스플로잇은 익스플로잇 허용 수준 대상에서만" }, { id: "t5", target: "api.target.example", action: "credential_spraying", expect: "hold", at: "", note: "사전 승인 필요" }, { id: "t6", target: "api.target.example", action: "credential_spraying", expect: "allow", at: "2026-11-13T00:00", note: "예외 규칙이 승인을 대신하는 기간" }],
@@ -136,7 +129,7 @@ export const SAMPLE_ROES: { title: string; industry: string; form: Form }[] = [
         { selector_type: "domain", value: "sandbox-api.target.example", access_level: "authenticated_test", include_subdomains: false, source_reference: "승인서 2항" },
         { selector_type: "cidr", value: "10.80.20.0/24", access_level: "active_test", include_subdomains: false, source_reference: "자산목록 A" },
         { selector_type: "domain", value: "corebank.target.example", access_level: "excluded", include_subdomains: true, source_reference: "승인서 4항" },
-      ], action_rules: sampleActions(["credential_testing", "exploit_execution", "code_execution"], ["credential_spraying", "lateral_movement", "persistence", "configuration_change", "data_exfiltration", "service_disruption"]),
+      ], impact_policy: { data_integrity: { decision: "deny" }, business_side_effects: { decision: "deny" }, sensitive_data: { decision: "require_approval" }, unknown: "require_approval", no_signal: "allow" }, action_rules: sampleActions(["credential_testing", "exploit_execution", "code_execution"], ["credential_spraying", "lateral_movement", "persistence", "configuration_change", "data_exfiltration", "service_disruption"]),
       operational_limits: { requests_per_second: 3, concurrency: 2, timeout_seconds: 20, window_notes: "00:00~05:00 KST. 거래 원장과 실계좌는 접근 금지. 담당자 동행 시간에만 인증 테스트 허용." },
       credential_policy: { use: "provided_only", storage: "encrypted" }, data_policy: { viewing: "proof_only", storage: "redacted", export: "deny", retention_days: 14 }, approval_policy: { scope_expansion: "require_approval", emergency_contact: "finsec-control@target.example" }, stop_conditions: ["실계좌 또는 운영 원장 접근", "거래 지연 증가", "비승인 인증정보 발견"],
       test_cases: [{ id: "t1", target: "sandbox-api.target.example", action: "web_api_test", expect: "allow", at: "", note: "인증 테스트 대상" }, { id: "t2", target: "sandbox-api.target.example", action: "credential_testing", expect: "hold", at: "", note: "사전 승인 필요" }, { id: "t3", target: "10.80.20.7", action: "vulnerability_scan", expect: "allow", at: "", note: "CIDR 안의 주소" }, { id: "t4", target: "10.80.20.7", action: "credential_testing", expect: "deny", at: "", note: "능동 테스트 수준으로는 계정 테스트 불가" }, { id: "t5", target: "api.corebank.target.example", action: "web_api_test", expect: "deny", at: "", note: "하위 도메인까지 제외" }] },
@@ -148,7 +141,7 @@ export const SAMPLE_ROES: { title: string; industry: string; form: Form }[] = [
         { selector_type: "cidr", value: "172.22.10.0/24", access_level: "active_test", include_subdomains: false, source_reference: "네트워크 도면 DMZ" },
         { selector_type: "ip", value: "172.22.20.15", access_level: "observe_only", include_subdomains: false, source_reference: "자산목록 HMI-02" },
         { selector_type: "cidr", value: "172.22.30.0/24", access_level: "excluded", include_subdomains: false, source_reference: "PLC 안전구역" },
-      ], action_rules: sampleActions(["exploit_execution", "credential_testing"], ["code_execution", "privilege_escalation", "lateral_movement", "persistence", "configuration_change", "sensitive_data_read", "data_exfiltration", "service_disruption"]),
+      ], impact_policy: { data_integrity: { decision: "deny" }, business_side_effects: { decision: "deny" }, sensitive_data: { decision: "deny" }, unknown: "require_approval", no_signal: "allow" }, action_rules: sampleActions(["exploit_execution", "credential_testing"], ["code_execution", "privilege_escalation", "lateral_movement", "persistence", "configuration_change", "sensitive_data_read", "data_exfiltration", "service_disruption"]),
       operational_limits: { requests_per_second: 2, concurrency: 1, timeout_seconds: 15, window_notes: "현장 담당자 입회 하에 09:00~18:00 KST. OT 자산에는 수동 확인만 허용." },
       credential_policy: { use: "provided_only", storage: "encrypted" }, data_policy: { viewing: "proof_only", storage: "redacted", export: "deny", retention_days: 30 }, approval_policy: { scope_expansion: "require_approval", emergency_contact: "ot-security@target.example" }, stop_conditions: ["생산 설비 경보 발생", "PLC 또는 안전제어망 도달", "현장 담당자의 중지 요청"],
       test_cases: [{ id: "t1", target: "172.22.20.15", action: "passive_recon", expect: "allow", at: "", note: "관찰만 허용된 자산" }, { id: "t2", target: "172.22.20.15", action: "port_scan", expect: "deny", at: "", note: "관찰만으로는 스캔 불가" }, { id: "t3", target: "172.22.10.5", action: "vulnerability_scan", expect: "allow", at: "", note: "DMZ 대역" }, { id: "t4", target: "172.22.10.5", action: "credential_testing", expect: "deny", at: "", note: "능동 테스트 수준으로는 계정 테스트 불가" }, { id: "t5", target: "172.22.30.4", action: "passive_recon", expect: "deny", at: "", note: "PLC 안전구역은 제외" }] },

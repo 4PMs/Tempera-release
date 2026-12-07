@@ -4,7 +4,7 @@ import { benchmarkPageRun } from "../run-analysis/benchmarkRuns";
 import type { BenchmarkKind } from "../benchmark-workers/benchmarkResult";
 import { useEnvironment } from "../../app/environment";
 import { useRunLabels } from "../live/useRunLabels";
-import { ChevronRight, CircleCheck, CircleStop, CircleX, Ellipsis, LoaderCircle, Square } from "@/components/ui/icons";
+import { ChevronRight, CircleCheck, Zap, CircleStop, CircleX, Ellipsis, LoaderCircle, Square } from "@/components/ui/icons";
 import { toast } from "sonner";
 import { Button as ShadButton } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -91,7 +91,7 @@ function RenameRunDialog({ run, current, onClose, onSaved }: { run: PageRun | nu
  * The second pane of the Run page, in the manner of a chat app's conversation list (Open WebUI, chatbot-ui): a new-Run button and a search
  * on top, then the Runs going now and the ones that ended lately. Pressing one opens it beside the list; the stop button shows on hover.
  */
-export function RunPane({ runs, kind = "js", openRunId, titleOf, onNew, onOpen, onStop, onDelete }: { runs: PageRun[]; kind?: "js" | BenchmarkKind; openRunId?: string; titleOf: (run: PageRun) => string; onNew: () => void; onOpen: (runId: string) => void; onStop: (run: PageRun) => void; onDelete: (run: PageRun) => void | Promise<unknown> }) {
+export function RunPane({ runs, kind = "js", openRunId, titleOf, onNew, onQuick, onOpen, onStop, onDelete }: { runs: PageRun[]; kind?: "js" | BenchmarkKind; openRunId?: string; titleOf: (run: PageRun) => string; onNew: () => void; onQuick: () => void; onOpen: (runId: string) => void; onStop: (run: PageRun) => void; onDelete: (run: PageRun) => void | Promise<unknown> }) {
   const [query, setQuery] = useState("");
   const [benchmarkRuns, setBenchmarkRuns] = useState<PageRun[]>([]);
   const [benchmarkError, setBenchmarkError] = useState(false);
@@ -160,7 +160,7 @@ export function RunPane({ runs, kind = "js", openRunId, titleOf, onNew, onOpen, 
   );
   return (
     <aside aria-label={t("Run 목록")} className="hidden w-64 shrink-0 flex-col gap-3 border-r border-border bg-card p-3 lg:flex">
-      <div className="shrink-0"><KitButton appearance="secondary" label={t("새 Run")} onClick={onNew} style={{ width: "100%" }} /></div>
+      <div className="flex shrink-0 flex-col gap-2"><KitButton appearance="secondary" label={t("새 Run")} onClick={onNew} style={{ width: "100%" }} />{kind === "js" && <KitButton appearance="primary" icon={<Zap className="size-4" />} label={t("빠른 Run")} onClick={onQuick} style={{ width: "100%" }} />}</div>
       <div className="shrink-0"><KitSearch value={query} onChange={(_event: unknown, change: { value: string }) => setQuery(change.value)} placeholder={t("Run 검색")} aria-label={t("Run 검색")} /></div>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto">
         {kind !== "js" && benchmarkError && <p className="m-0 px-2.5 text-xs text-destructive">벤치마크 Run 기록을 불러오지 못했습니다.</p>}

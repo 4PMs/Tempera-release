@@ -69,3 +69,14 @@ export type RoeRecord = {
 };
 export const statusWord = (item: Pick<RoeRecord, "status" | "lifecycle_status">) => (item.status === "approved" ? "승인" : item.status === "retired" ? "폐기" : item.lifecycle_status === "review" ? "검토 대기" : "초안");
 export const groupKeyOf = (item: Pick<RoeRecord, "company_id" | "engagement_id">) => `${item.company_id}/${item.engagement_id}`;
+
+export type ImpactDecision = Decision;
+/** What a RoE without its own setting does for each impact area; a template that sets none opens with these. */
+export const IMPACT_DEFAULTS: Record<string, ImpactDecision> = {
+  data_integrity: "deny", business_side_effects: "require_approval", sensitive_data: "require_approval",
+  service_availability: "require_approval", residual_changes: "require_approval", system_changes: "require_approval",
+};
+export const impactDecision = (value: unknown, fallback: ImpactDecision): ImpactDecision => {
+  const decision = typeof value === "string" ? value : value && typeof value === "object" ? (value as { decision?: string }).decision : undefined;
+  return decision === "allow" || decision === "deny" || decision === "require_approval" ? decision : fallback;
+};
