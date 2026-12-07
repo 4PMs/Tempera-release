@@ -62,6 +62,16 @@
     button.setAttribute("role", "switch");
     button.setAttribute("aria-label", `${item.label} 활성화`);
     button.setAttribute("aria-checked", String(item.active !== false));
+    // The server refuses to start a Run on a RoE that is switched off, so the switch says that, and a RoE that is off says so in the row.
+    const on = item.active !== false;
+    button.title = on ? "켜짐: 이 RoE로 Run을 시작할 수 있습니다" : "꺼짐: 이 RoE로는 Run을 시작할 수 없습니다";
+    if (!on && !cell.querySelector("[data-tempera-roe-off]")) {
+      const off = document.createElement("span");
+      off.dataset.temperaRoeOff = "";
+      off.className = "ml-2 text-xs text-muted-foreground";
+      off.textContent = "꺼짐";
+      cell.appendChild(off);
+    }
     const knob = document.createElement("span");
     knob.setAttribute("aria-hidden", "true");
     button.appendChild(knob);
