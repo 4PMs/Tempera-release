@@ -330,7 +330,7 @@ const request=(input:RequestInfo|URL,init?:RequestInit,trackConnection=true)=>fe
 // must not make the whole console look disconnected while run APIs still work.
 const optionalRequest=(input:RequestInfo|URL,init?:RequestInit)=>fetch(input,{...init,credentials:'include'});
 export type ApiError = Error & { status?: number };
-const json=async(r:Response)=>{const body=await r.json().catch(()=>({}));if(!r.ok){const detail=body?.detail;const message=typeof detail==='string'?detail:typeof detail?.message==='string'?`${detail.message}${detail.error?`: ${detail.error}`:''}`:`Request failed (${r.status})`;throw Object.assign(new Error(message),{status:r.status}) as ApiError}return body};
+const json=async(r:Response)=>{const body=await r.json().catch(()=>({}));if(!r.ok){const detail=body?.detail;const message=typeof detail==='string'?detail:typeof detail?.message==='string'?`${detail.message}${detail.error?`: ${detail.error}`:''}`:`Request failed (${r.status})`;throw Object.assign(new Error(message),{status:r.status,detail}) as ApiError}return body};
 const path=(value:string)=>`${API_BASE_URL}${value}`;
 const getJson=(value:string)=>request(path(value)).then(json);
 const jsonRequest=(method:string,value:string,body?:unknown)=>request(path(value),{method,headers:{'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})}).then(json);

@@ -1602,6 +1602,8 @@ export const en: Record<string, string> = {
   "검색 열기": "Open search",
   "검색": "Search",
   "새 Run": "New Run",
+  "제외 대상은 최대 {n}개입니다.": "At most {n} excluded targets.",
+  "태그는 최대 {n}개입니다.": "At most {n} tags.",
   "빠른 Run": "Quick Run",
   "모델을 바꾸지 못했습니다": "Could not change the model",
   "시작하지 못했습니다": "Could not start",

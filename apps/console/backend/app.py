@@ -637,7 +637,7 @@ def register(body: EnvironmentCreate, background_tasks: BackgroundTasks):
         result["recon_job"] = {"id": job_id, "status": "queued"}
     if body.auto_run:
         if not orchestrator:
-            raise HTTPException(409, "실행 서비스가 연결되지 않아 자동 Assessment를 시작할 수 없습니다.")
+            raise HTTPException(409, "환경은 등록됐지만 자동 Assessment를 시작하지 못했습니다: 실행 서비스가 연결되지 않았습니다.")
         provider_row, provider_key = provider_credentials()
         if provider_row:
             model = (provider_row["model"] or "").strip()
@@ -647,9 +647,9 @@ def register(body: EnvironmentCreate, background_tasks: BackgroundTasks):
             provider = DEFAULT_DEEPSEEK_PROFILE["provider"]
             provider_key = os.environ["DEEPSEEK_API_KEY"].strip()
         else:
-            raise HTTPException(409, "자동 Assessment 전에 LLM 모델을 먼저 등록하세요.")
+            raise HTTPException(409, "환경은 등록됐지만 자동 Assessment를 시작하지 못했습니다: LLM 모델을 먼저 등록하세요.")
         if not model or not provider:
-            raise HTTPException(409, "활성 LLM 모델 설정이 올바르지 않습니다.")
+            raise HTTPException(409, "환경은 등록됐지만 자동 Assessment를 시작하지 못했습니다: 활성 LLM 모델 설정이 올바르지 않습니다.")
         auto_config = RunConfig(
             model=model,
             provider=provider,
@@ -718,6 +718,10 @@ def test_environment_connection(body: ConnectionTestRequest, request: Request):
         return {"reachable": False, "reason": "주소 형식을 확인하세요.", "host": None,
                 "port": None, "latency_ms": None}
     host = target.hostname
+    if "://" not in body.base_url and target.port is None:
+        # A bare host with no port would be dialled on 80, and a machine that does not serve HTTP would read as refusing.
+        return {"reachable": False, "reason": "포트를 함께 입력하세요. 예: 10.20.30.40:22", "host": host,
+                "port": None, "latency_ms": None}
     port = target.port if target.port is not None else (443 if target.scheme == "https" else 80)
     server = request.scope.get("server")
     if server and host in {"localhost", "127.0.0.1", "::1"} and port == server[1]:

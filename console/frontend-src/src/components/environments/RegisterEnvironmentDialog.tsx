@@ -25,8 +25,16 @@ export function addressProblem(value: string): boolean {
   }
 }
 
+/** The marker the server puts on a failure that came after the environment was saved: the environment exists, only the automatic Run did not start. */
+const SAVED_ANYWAY = "환경은 등록됐지만";
+const MAX_EXCLUDED = 64;
+const MAX_TAGS = 32;
+const listOf = (text: string, hash = false) => [...new Set(text.split(/[\n,]/).map((item) => (hash ? item.trim().replace(/^#/, "") : item.trim())).filter(Boolean))];
+
 const explain = (reason: unknown) => {
   const text = reason instanceof Error ? reason.message : "";
+  const detail = (reason as { detail?: { error?: string; entries?: string[] } } | null)?.detail;
+  if (detail?.error === "invalid_scope_entries") return `${t("주소, CIDR, 범위, 호스트 이름이 아닌 항목이 있습니다")}: ${(detail.entries ?? []).join(", ")}`;
   if (text.includes("already exists")) return "같은 이름의 환경이 이미 있습니다.";
   if (text.includes("base_url")) return "주소는 IP, 호스트 또는 http(s) URL이어야 합니다.";
   if (text.includes("name must")) return "이름에는 / \\ ? # %를 사용할 수 없습니다.";
@@ -99,8 +107,12 @@ export function RegisterEnvironmentDialog({ open, onOpenChange, onRegistered }: 
   const nameError = trimmed && (NAME_FORBIDDEN.test(trimmed) || trimmed === "__all__") ? "이름에는 / \\ ? # %를 사용할 수 없습니다." : "";
   const addressError = address.trim() && addressProblem(address) ? "주소 형식이 올바르지 않습니다." : "";
   const reconAddressError = autoRecon && address.trim() && !(address.trim().toLowerCase().startsWith("http://") || address.trim().toLowerCase().startsWith("https://")) && !/^(?:\d{1,3}\.){3}\d{1,3}$/.test(address.trim()) ? "자동 recon에는 IP 또는 HTTP(S) URL이 필요합니다." : "";
+  const excludedList = listOf(excludedHosts);
+  const tagList = listOf(tags, true);
+  const excludedError = excludedList.length > MAX_EXCLUDED ? t("제외 대상은 최대 {n}개입니다.", { n: MAX_EXCLUDED }) : "";
+  const tagsError = tagList.length > MAX_TAGS ? t("태그는 최대 {n}개입니다.", { n: MAX_TAGS }) : "";
   const keyRequired = autoRecon && (keyStatus[reconProvider]?.requires_key ?? true) && !keyStatus[reconProvider]?.has_key;
-  const ready = Boolean(trimmed) && !nameError && Boolean(address.trim()) && !addressError && !reconAddressError && (!autoRecon || (step < 2 || Boolean(reconModel.trim()) && (!keyRequired || Boolean(reconApiKey)))) && !busy;
+  const ready = Boolean(trimmed) && !nameError && Boolean(address.trim()) && !addressError && !reconAddressError && !excludedError && !tagsError && (!autoRecon || (step < 2 || Boolean(reconModel.trim()) && (!keyRequired || Boolean(reconApiKey)))) && !busy;
   const last = step === STEPS.length - 1;
   const close = () => {
     setStep(0); setName(""); setAddress(""); setDescription(""); setExcludedHosts(""); setTenant(""); setAssetType("vm"); setStage("lab"); setTags(""); setAutoRun(false); setAutoRecon(false); setReconProvider("deepseek"); setReconModel("deepseek-chat"); setReconApiKey(""); setKeyStatus({}); setError(""); onOpenChange(false);
@@ -110,15 +122,22 @@ export function RegisterEnvironmentDialog({ open, onOpenChange, onRegistered }: 
     if (!ready) return;
     setBusy(true); setError("");
     try {
-      const excluded = [...new Set(excludedHosts.split(/[\n,]/).map((item) => item.trim()).filter(Boolean))];
-      const normalizedTags = [...new Set(tags.split(/[\n,]/).map((item) => item.trim().replace(/^#/, "")).filter(Boolean))];
+      const excluded = excludedList;
+      const normalizedTags = tagList;
       const created = await api.registerEnvironment({ name: trimmed, base_url: address.trim(), description: description.trim() || undefined, excluded_hosts: excluded, tenant: tenant.trim() || undefined, asset_type: assetType, tags: normalizedTags, stage, auto_run: autoRun, auto_recon: autoRecon, ...(autoRecon ? { recon_provider: reconProvider, recon_model: reconModel.trim(), ...(reconApiKey ? { recon_api_key: reconApiKey } : {}) } : {}) });
       if (created.recon_job?.id) toast.info(t("자동 recon을 시작했습니다."));
       if (created.run?.run_id) toast.info("Assessment Run을 시작했습니다.");
       onRegistered(created.name); close();
     } catch (reason) {
+      // The environment was saved and only the automatic Run failed: it is in the list now, and trying again would only say it exists.
+      if (reason instanceof Error && reason.message.includes(SAVED_ANYWAY)) {
+        toast.error(reason.message);
+        onRegistered(trimmed); close();
+        return;
+      }
       // What went wrong is in the name or the address: take the person back to the step that has them.
-      setStep(reason instanceof Error && reason.message.toLowerCase().includes("recon") ? 2 : 0);
+      const detail = (reason as { detail?: { error?: string } } | null)?.detail;
+      setStep(detail?.error === "invalid_scope_entries" || (reason instanceof Error && reason.message.toLowerCase().includes("recon")) ? 2 : 0);
       setError(reason instanceof Error && reason.message.toLowerCase().includes("recon") ? reason.message : explain(reason));
     } finally {
       setBusy(false);
@@ -165,8 +184,8 @@ export function RegisterEnvironmentDialog({ open, onOpenChange, onRegistered }: 
           {step === 2 && (
             <div className="grid gap-3">
               <Field label="설명"><Input value={description} maxLength={500} autoFocus onChange={(event) => setDescription(event.target.value)} /></Field>
-              <Field label="태그"><Input value={tags} maxLength={500} placeholder="production, critical" onChange={(event) => setTags(event.target.value)} /></Field>
-              <Field label="제외 대상">
+              <Field label="태그" hint={tagsError || undefined}><Input value={tags} maxLength={500} placeholder="production, critical" onChange={(event) => setTags(event.target.value)} /></Field>
+              <Field label="제외 대상" hint={excludedError || undefined}>
                 <Textarea className="font-mono" rows={2} maxLength={2000} value={excludedHosts} placeholder="10.20.30.50, 10.20.31.0/24" onChange={(event) => setExcludedHosts(event.target.value)} />
               </Field>
             </div>

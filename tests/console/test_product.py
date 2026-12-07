@@ -355,6 +355,19 @@ class Product(unittest.TestCase):
             with peer:
                 self.assertEqual(peer.recv(1), b"")
 
+    def test_connection_dialog_asks_for_a_port_instead_of_dialling_80(self):
+        answer = self.client.post("/api/environments/test-connection", json={"base_url": "10.20.30.40"})
+        answer.raise_for_status()
+        self.assertFalse(answer.json()["reachable"])
+        self.assertIsNone(answer.json()["port"])
+        self.assertIn("포트", answer.json()["reason"])
+
+    def test_a_failed_automatic_run_says_the_environment_was_saved(self):
+        failed = self.client.post("/api/environments", json={"name": "auto-fail", "base_url": "192.0.2.43", "auto_run": True})
+        self.assertEqual(failed.status_code, 409)
+        self.assertIn("환경은 등록됐지만", failed.json()["detail"])
+        self.assertEqual(self.client.get("/api/environments/auto-fail").status_code, 200)
+
     def test_environment(self):
         req = {"name":"qa","base_url":"192.0.2.42","tags":["qa"],"stage":"lab"}
         self.assertEqual(self.client.post("/api/environments",json=req).status_code,201)
