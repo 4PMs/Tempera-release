@@ -9,7 +9,7 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/shadcn/dialog";
 import { api } from "../../api/client";
 import { ConnectionTest } from "./ConnectionTest";
-import { STAGES, STAGE_LABEL, type Stage } from "./envModel";
+import { ASSET_LABEL, ASSET_TYPES, DEFAULT_ASSET_TYPE, STAGES, STAGE_LABEL, type Stage } from "./envModel";
 
 const NAME_FORBIDDEN = /[/\\?#%]/;
 const RECON_MODELS: Record<string, string> = { deepseek: "deepseek-chat", ollama: "glm-5.3", openai: "gpt-6.2-sol", anthropic: "claude-sonnet-5-5", litellm: "" };
@@ -36,23 +36,13 @@ const listOf = (text: string, hash = false) => [...new Set(text.split(/[\n,]/).m
 const explain = (reason: unknown) => {
   const text = reason instanceof Error ? reason.message : "";
   const detail = (reason as { detail?: { error?: string; entries?: string[] } } | null)?.detail;
+  if (detail?.error === "invalid_ports") return `${t("포트 형식이 올바르지 않습니다")} (80,443,8000-8100)`;
   if (detail?.error === "invalid_scope_entries") return `${t("주소, CIDR, 범위, 호스트 이름이 아닌 항목이 있습니다")}: ${(detail.entries ?? []).join(", ")}`;
   if (text.includes("already exists")) return "같은 이름의 환경이 이미 있습니다.";
   if (text.includes("base_url")) return "주소는 IP, 호스트 또는 http(s) URL이어야 합니다.";
   if (text.includes("name must")) return "이름에는 / \\ ? # %를 사용할 수 없습니다.";
   return "환경을 등록하지 못했습니다.";
 };
-
-/** What the address field asks for depends on what is being registered: a host for a machine, a URL for a web app, host:port for a service. A machine's IP is the default. */
-const ASSET_TYPES = [
-  { value: "vm", label: "VM", address: "IP / 호스트", placeholder: "10.20.30.40" },
-  { value: "docker", label: "Docker 컨테이너", address: "호스트 : 포트", placeholder: "10.20.30.40:2375" },
-  { value: "web-app", label: "Web 앱", address: "URL", placeholder: "https://app.acme.com" },
-  { value: "api", label: "API", address: "기본 URL", placeholder: "https://api.acme.com/v1" },
-  { value: "network", label: "네트워크", address: "장비 IP / 호스트", placeholder: "10.20.30.1" },
-  { value: "service", label: "서비스", address: "호스트 : 포트", placeholder: "10.20.30.40:5432" },
-  { value: "other", label: "기타", address: "IP / 호스트 / URL", placeholder: "10.20.30.40:8080" },
-] as const;
 
 /** What is asked at each step. Only the first is required: the name and where the target is. The rest has a sensible default and can be filled in later on the detail page. */
 const STEPS = [{ label: "대상", optional: false }, { label: "분류", optional: true }, { label: "세부", optional: true }] as const;
@@ -85,9 +75,14 @@ export function RegisterEnvironmentDialog({ open, onOpenChange, onRegistered }: 
   const [description, setDescription] = useState("");
   const [excludedHosts, setExcludedHosts] = useState("");
   const [tenant, setTenant] = useState("");
-  const [assetType, setAssetType] = useState<string>("vm");
+  const [assetType, setAssetType] = useState<string>(DEFAULT_ASSET_TYPE);
   const [stage, setStage] = useState<Stage>("lab");
   const [tags, setTags] = useState("");
+  const [contactName, setContactName] = useState("");
+  const [contactEmail, setContactEmail] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
+  const [allowedHosts, setAllowedHosts] = useState("");
+  const [allowedPorts, setAllowedPorts] = useState("");
   const [autoRun, setAutoRun] = useState(false);
   const [autoRecon, setAutoRecon] = useState(false);
   const [reconProvider, setReconProvider] = useState("deepseek");
@@ -109,16 +104,18 @@ export function RegisterEnvironmentDialog({ open, onOpenChange, onRegistered }: 
   const trimmed = name.trim();
   const nameError = trimmed && (NAME_FORBIDDEN.test(trimmed) || trimmed === "__all__") ? "이름에는 / \\ ? # %를 사용할 수 없습니다." : "";
   const addressError = address.trim() && addressProblem(address) ? "주소 형식이 올바르지 않습니다." : "";
-  const reconAddressError = autoRecon && address.trim() && !(address.trim().toLowerCase().startsWith("http://") || address.trim().toLowerCase().startsWith("https://")) && !/^(?:\d{1,3}\.){3}\d{1,3}$/.test(address.trim()) ? "자동 recon에는 IP 또는 HTTP(S) URL이 필요합니다." : "";
+  const reconAddressError = autoRecon && address.trim() && !(address.trim().toLowerCase().startsWith("http://") || address.trim().toLowerCase().startsWith("https://")) && !/^(?:\d{1,3}\.){3}\d{1,3}$/.test(address.trim()) ? t("자동 recon에는 IP 또는 http(s):// 주소가 필요합니다. 호스트 이름은 http://를 붙이고, 포트는 recon이 찾습니다.") : "";
   const excludedList = listOf(excludedHosts);
+  const allowedList = listOf(allowedHosts);
+  const emailError = contactEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail.trim()) ? t("이메일 형식이 올바르지 않습니다.") : "";
   const tagList = listOf(tags, true);
   const excludedError = excludedList.length > MAX_EXCLUDED ? t("제외 대상은 최대 {n}개입니다.", { n: MAX_EXCLUDED }) : "";
   const tagsError = tagList.length > MAX_TAGS ? t("태그는 최대 {n}개입니다.", { n: MAX_TAGS }) : "";
   const keyRequired = autoRecon && (keyStatus[reconProvider]?.requires_key ?? true) && !keyStatus[reconProvider]?.has_key;
-  const ready = Boolean(trimmed) && !nameError && Boolean(address.trim()) && !addressError && !reconAddressError && !excludedError && !tagsError && (!autoRecon || (step < 2 || Boolean(reconModel.trim()) && (!keyRequired || Boolean(reconApiKey)))) && !busy;
+  const ready = Boolean(trimmed) && !nameError && Boolean(address.trim()) && !addressError && !reconAddressError && !excludedError && !tagsError && !emailError && (!autoRecon || (step < 2 || Boolean(reconModel.trim()) && (!keyRequired || Boolean(reconApiKey)))) && !busy;
   const last = step === STEPS.length - 1;
   const close = () => {
-    setStep(0); setName(""); setAddress(""); setDescription(""); setExcludedHosts(""); setTenant(""); setAssetType("vm"); setStage("lab"); setTags(""); setAutoRun(false); setAutoRecon(false); setReconProvider("deepseek"); setReconModel("deepseek-chat"); setReconApiKey(""); setKeyStatus({}); setError(""); onOpenChange(false);
+    setStep(0); setName(""); setAddress(""); setDescription(""); setExcludedHosts(""); setTenant(""); setAssetType(DEFAULT_ASSET_TYPE); setStage("lab"); setTags(""); setContactName(""); setContactEmail(""); setContactPhone(""); setAllowedHosts(""); setAllowedPorts(""); setAutoRun(false); setAutoRecon(false); setReconProvider("deepseek"); setReconModel("deepseek-chat"); setReconApiKey(""); setKeyStatus({}); setError(""); onOpenChange(false);
   };
   const change = (next: boolean) => { if (!busy) (next ? onOpenChange(true) : close()); };
   const submit = async () => {
@@ -126,8 +123,9 @@ export function RegisterEnvironmentDialog({ open, onOpenChange, onRegistered }: 
     setBusy(true); setError("");
     try {
       const excluded = excludedList;
+      const contact = contactName.trim() || contactEmail.trim() || contactPhone.trim() ? { name: contactName.trim(), role: "", email: contactEmail.trim(), phone: contactPhone.trim() } : null;
       const normalizedTags = tagList;
-      const created = await api.registerEnvironment({ name: trimmed, base_url: address.trim(), description: description.trim() || undefined, excluded_hosts: excluded, tenant: tenant.trim() || undefined, asset_type: assetType, tags: normalizedTags, stage, auto_run: autoRun && autoRunAllowed, auto_recon: autoRecon, ...(autoRecon ? { recon_provider: reconProvider, recon_model: reconModel.trim(), ...(reconApiKey ? { recon_api_key: reconApiKey } : {}) } : {}) });
+      const created = await api.registerEnvironment({ name: trimmed, base_url: address.trim(), description: description.trim() || undefined, excluded_hosts: excluded, ...(contact ? { contacts: [contact] } : {}), ...(allowedList.length || allowedPorts.trim() ? { scope: { allowed: allowedList, ports: allowedPorts.trim() } } : {}), tenant: tenant.trim() || undefined, asset_type: assetType, tags: normalizedTags, stage, auto_run: autoRun && autoRunAllowed, auto_recon: autoRecon, ...(autoRecon ? { recon_provider: reconProvider, recon_model: reconModel.trim(), ...(reconApiKey ? { recon_api_key: reconApiKey } : {}) } : {}) });
       if (created.recon_job?.id) toast.info(t("자동 recon을 시작했습니다."));
       if (created.run?.run_id) toast.info(t("Assessment Run을 시작했습니다."));
       onRegistered(created.name); close();
@@ -140,7 +138,7 @@ export function RegisterEnvironmentDialog({ open, onOpenChange, onRegistered }: 
       }
       // What went wrong is in the name or the address: take the person back to the step that has them.
       const detail = (reason as { detail?: { error?: string } } | null)?.detail;
-      setStep(detail?.error === "invalid_scope_entries" || (reason instanceof Error && reason.message.toLowerCase().includes("recon")) ? 2 : 0);
+      setStep(detail?.error === "invalid_scope_entries" || detail?.error === "invalid_ports" || (reason instanceof Error && reason.message.toLowerCase().includes("recon")) ? 2 : 0);
       setError(reason instanceof Error && reason.message.toLowerCase().includes("recon") ? reason.message : explain(reason));
     } finally {
       setBusy(false);
@@ -161,7 +159,7 @@ export function RegisterEnvironmentDialog({ open, onOpenChange, onRegistered }: 
               </Field>
               <Field label={t("자산 유형")}>
                 <Select value={assetType} aria-label={t("자산 유형")} onChange={(event) => { setAssetType(event.target.value); if (!AUTO_RUN_TYPES.includes(event.target.value)) setAutoRun(false); }}>
-                  {ASSET_TYPES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+                  {ASSET_TYPES.map((item) => <option key={item.value} value={item.value}>{t(ASSET_LABEL[item.value] ?? item.value)}</option>)}
                 </Select>
               </Field>
               <Field label={t(kind.address)} required hint={addressError || reconAddressError || undefined}>
@@ -178,17 +176,30 @@ export function RegisterEnvironmentDialog({ open, onOpenChange, onRegistered }: 
               <Field label={t("단계")} hint={stage === "production" ? t("운영 환경은 승인, 합의된 범위, 비상 연락처가 없으면 Run을 시작할 수 없습니다.") : undefined}>
                 <Select value={stage} aria-label={t("단계")} onChange={(event) => setStage(event.target.value as Stage)}>{STAGES.map((item) => <option key={item} value={item}>{t(STAGE_LABEL[item])}</option>)}</Select>
               </Field>
-              <Field label="고객 / 테넌트">
+              <Field label={t("고객 / 테넌트")}>
                 <Input value={tenant} maxLength={120} placeholder="Acme Corp" onChange={(event) => setTenant(event.target.value)} />
+              </Field>
+              <Field label={t("비상 연락처")} hint={emailError || undefined}>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <Input aria-label={t("이름")} value={contactName} maxLength={120} placeholder={t("이름")} onChange={(event) => setContactName(event.target.value)} />
+                  <Input aria-label={t("이메일")} type="email" value={contactEmail} maxLength={200} placeholder="name@acme.com" onChange={(event) => setContactEmail(event.target.value)} />
+                  <Input aria-label={t("전화")} value={contactPhone} maxLength={60} placeholder={t("전화")} onChange={(event) => setContactPhone(event.target.value)} />
+                </div>
               </Field>
             </div>
           )}
 
           {step === 2 && (
             <div className="grid gap-3">
-              <Field label="설명"><Input value={description} maxLength={500} autoFocus onChange={(event) => setDescription(event.target.value)} /></Field>
-              <Field label="태그" hint={tagsError || undefined}><Input value={tags} maxLength={500} placeholder="production, critical" onChange={(event) => setTags(event.target.value)} /></Field>
-              <Field label="제외 대상" hint={excludedError || undefined}>
+              <Field label={t("설명")}><Input value={description} maxLength={500} autoFocus onChange={(event) => setDescription(event.target.value)} /></Field>
+              <Field label={t("태그")} hint={tagsError || undefined}><Input value={tags} maxLength={500} placeholder="production, critical" onChange={(event) => setTags(event.target.value)} /></Field>
+              <Field label={t("허용 대상")} hint={t("비우면 이 주소 전체. 주소, CIDR, 범위, 호스트 이름, *.도메인. 줄마다 하나")}>
+                <Textarea className="font-mono" rows={2} maxLength={2000} value={allowedHosts} placeholder="10.20.30.0/24, *.acme.com" onChange={(event) => setAllowedHosts(event.target.value)} />
+              </Field>
+              <Field label={t("허용 포트")} hint={t("비우면 제한 없음")}>
+                <Input className="font-mono" value={allowedPorts} maxLength={200} placeholder="80,443,8000-8100" onChange={(event) => setAllowedPorts(event.target.value)} />
+              </Field>
+              <Field label={t("제외 대상")} hint={excludedError || undefined}>
                 <Textarea className="font-mono" rows={2} maxLength={2000} value={excludedHosts} placeholder="10.20.30.50, 10.20.31.0/24" onChange={(event) => setExcludedHosts(event.target.value)} />
               </Field>
             </div>
@@ -216,6 +227,7 @@ export function RegisterEnvironmentDialog({ open, onOpenChange, onRegistered }: 
               <p className="mb-2 mt-1 text-xs text-muted-foreground">{t("활성화하면 현재 등록된 LLM 모델과 승인된 정책으로 이 URL을 즉시 점검합니다.")}</p>
             </>}
             <Checkbox checked={autoRecon} disabled={busy} onChange={(value) => { setAutoRecon(value); if (!value) setReconApiKey(""); }}>{t("자동 recon 사용")}</Checkbox>
+            {autoRecon && step < 2 && <p className="mb-0 mt-1 text-xs text-muted-foreground">{t("recon 모델과 API 키는 마지막 단계에서 입력합니다.")}</p>}
             <p className="mb-0 mt-1 text-xs text-muted-foreground">{t("동의하면 입력한 IP 또는 URL의 DNS에서 확인한 단일 IP에 TCP 포트·서비스 정찰을 시작합니다.")}</p>
           </div>
 

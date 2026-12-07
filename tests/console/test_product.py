@@ -373,6 +373,19 @@ class Product(unittest.TestCase):
         self.assertEqual(refused.status_code, 422)
         self.assertEqual(self.client.get("/api/environments/vm-auto").status_code, 404)
 
+    def test_registering_keeps_the_contact_and_the_agreed_scope(self):
+        body = {"name": "scoped", "base_url": "192.0.2.45", "asset_type": "server", "stage": "production",
+                "contacts": [{"name": "Kim", "role": "", "email": "kim@example.com", "phone": ""}],
+                "scope": {"allowed": ["192.0.2.0/24"], "ports": "22,443"}}
+        self.assertEqual(self.client.post("/api/environments", json=body).status_code, 201)
+        saved = self.client.get("/api/environments/scoped").json()
+        self.assertEqual(saved["contacts"][0]["email"], "kim@example.com")
+        self.assertEqual(saved["scope"]["allowed"], ["192.0.2.0/24"])
+        self.assertEqual(saved["scope"]["ports"], "22,443")
+        bad = self.client.post("/api/environments", json={**body, "name": "scoped-bad", "scope": {"allowed": ["not an entry"], "ports": ""}})
+        self.assertEqual(bad.status_code, 422)
+        self.assertEqual(self.client.get("/api/environments/scoped-bad").status_code, 404)
+
     def test_environment(self):
         req = {"name":"qa","base_url":"192.0.2.42","tags":["qa"],"stage":"lab"}
         self.assertEqual(self.client.post("/api/environments",json=req).status_code,201)
