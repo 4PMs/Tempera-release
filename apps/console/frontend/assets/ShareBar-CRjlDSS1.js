@@ -1,1 +1,0 @@
-import{Bi as e,zi as t}from"./index-Bs8PlMFp.js";var n=t();function r({share:t,tone:r,className:i}){return(0,n.jsx)(`div`,{className:e(`h-1.5 w-full overflow-hidden rounded-full bg-muted`,i),role:`presentation`,children:t!=null&&t>0&&(0,n.jsx)(`div`,{className:e(`h-full rounded-full`,r),style:{width:`${Math.max(Math.min(t,1)*100,2)}%`}})})}export{r as t};

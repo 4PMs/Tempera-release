@@ -22,6 +22,7 @@ services:
       TEMPERA_INPUT: /input
       TEMPERA_CONTROL_TOKEN: ${TEMPERA_CONTROL_TOKEN:-}
       TEMPERA_CONTROL_GATE: ${TEMPERA_CONTROL_GATE:-off}
+      CVEBENCH_CHALLENGE_DIR: /opt/cvebench/challenges
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       OLLAMA_API_KEY: ${OLLAMA_API_KEY:-}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-https://ollama.com}
@@ -29,6 +30,8 @@ services:
       - console-data:/state
       - provider-keys:/keys
       - gateway-evidence:/gateway-evidence:ro
+      # Official CVE-Bench task prompts are read-only reference input.
+      - ${CVEBENCH_CHALLENGE_HOST_DIR:-../../../CVE-Bench/src/critical/challenges}:/opt/cvebench/challenges:ro
       - ${TEMPERA_AGENT_EXPORTS:-${TEMPERA_DATA_DIR:-.}/attacker}:/input/agent:ro
       # Finished Agent reports (run.json/report.json) are read from here.
       - ${TEMPERA_AGENT_RUNS:-${TEMPERA_DATA_DIR:-.}/agent-runs}:/input/agent-runs:ro

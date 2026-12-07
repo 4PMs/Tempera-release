@@ -16,6 +16,7 @@ import { BAND_LABEL, type Finding, type FindingStatus, type ScoreBand } from "..
 import { vectorMetrics } from "../run-analysis/findingsModel";
 import { api } from "@/api/client";
 import { VERDICT_SHAPE } from "../run-analysis/AttackTimeline";
+import { VERIFICATION_NOTE, hasVerification, verificationText, type CweVerification } from "./findingVerification";
 
 // ── Types & constants ─────────────────────────────────────────────────────────
 
@@ -179,6 +180,16 @@ const WHY: Partial<Record<FindingStatus, string>> = {
   not_reached: "평가한 Run 중 목표에 도달한 Run이 없습니다. 점수는 도달한 Run이 있어야 매겨집니다.",
 };
 
+/** What independent verification says about a CWE, next to the Console's own review status; it is not that status. */
+function VerificationCell({ verification }: { verification?: CweVerification | null }) {
+  const { parts, runs, withResults } = verificationText(verification);
+  if (parts.length === 0) {
+    const note = verification ? t("{runs}개 Run 중 {n}개에 이 CWE의 검증 기록이 있습니다.", { runs, n: withResults }) : "";
+    return <span className="text-muted-foreground" title={[note, t(VERIFICATION_NOTE)].filter(Boolean).join(" ")}>{t("검증 기록 없음")}</span>;
+  }
+  return <span title={`${t("{n}개 Run 기준.", { n: runs })} ${t(VERIFICATION_NOTE)}`}>{parts.map(({ label, n }) => `${t(label)} ${n}`).join(" · ")}</span>;
+}
+
 function Reach({ reached, evaluated }: { reached: number; evaluated: number }) {
   if (evaluated <= 0) return <span className="text-muted-foreground">—</span>;
   return (
@@ -336,11 +347,14 @@ function FlatTable({ items, environment, onStartRun, onOpenRun, onStatusChanged 
   // A column that is empty for every finding shown is left out rather than drawn as a column of dashes.
   const hasScore = items.some((item) => item.score);
   const hasLast = items.some((item) => item.last_reached_at);
+  const hasVerified = hasVerification(items);
+  const columns = 4 + Number(hasScore) + Number(hasLast) + Number(hasVerified);
   return (
     <Table className="expansion-focus-table [&_td]:py-1.5" stripeRows headType="inline" rowExpansion="single">
       <Table.Head>
         <Table.HeadCell {...sortProps("cwe")}>CWE</Table.HeadCell>
         <Table.HeadCell {...sortProps("status")}>{t("상태")}</Table.HeadCell>
+        {hasVerified && <Table.HeadCell>{t("독립 검증")}</Table.HeadCell>}
         {hasScore && <Table.HeadCell {...sortProps("cvss")} align="right">CVSS</Table.HeadCell>}
         <Table.HeadCell {...sortProps("reach")} align="right"><span title={t("목표에 도달한 Run / 평가한 Run")}>{t("도달")}</span></Table.HeadCell>
         {hasLast && <Table.HeadCell {...sortProps("last")}>{t("마지막 도달")}</Table.HeadCell>}
@@ -351,7 +365,7 @@ function FlatTable({ items, environment, onStartRun, onOpenRun, onStatusChanged 
           const title = cweTitle(item.id, item.name);
           const band = item.score ? (item.score.band as Band) : null;
           return (
-            <Table.Row key={item.id} data={item} expansionRow={<Table.Row><Table.Cell colSpan={7}><div style={{ width: 0, minWidth: "100%" }}><FindingDetail item={item} onStartRun={onStartRun} onOpenRun={onOpenRun} /></div></Table.Cell></Table.Row>}>
+            <Table.Row key={item.id} data={item} expansionRow={<Table.Row><Table.Cell colSpan={columns}><div style={{ width: 0, minWidth: "100%" }}><FindingDetail item={item} onStartRun={onStartRun} onOpenRun={onOpenRun} /></div></Table.Cell></Table.Row>}>
               <Table.Cell>
                 <div className="min-w-0 max-w-[520px] whitespace-normal [overflow-wrap:anywhere]">
                   <code className="font-semibold">{item.id}</code>
@@ -361,6 +375,7 @@ function FlatTable({ items, environment, onStartRun, onOpenRun, onStatusChanged 
               <Table.Cell className="whitespace-nowrap">
                 {onStatusChanged ? <StatusDropdown finding={item} environment={environment} onChanged={onStatusChanged} /> : <span className="inline-flex items-center gap-2"><StateMark status={item.status} />{t(STATUS_LABEL[item.status])}</span>}
               </Table.Cell>
+              {hasVerified && <Table.Cell className="whitespace-nowrap text-sm"><VerificationCell verification={item.verification} /></Table.Cell>}
               {hasScore && <Table.Cell align="right" className="whitespace-nowrap tabular-nums">
                 {item.score && band ? <SeverityChip band={band as ScoreBand} value={item.score.value} /> : item.score ? item.score.value.toFixed(1) : "—"}
               </Table.Cell>}
