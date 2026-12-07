@@ -184,6 +184,44 @@ class ValidCompletion(_Base):
 
 
 class VerificationAndPolicy(_Base):
+    def test_a_probe_after_a_failed_completion_cannot_hide_the_failure(self):
+        from tempera.intents.goal_completion import latest_http_status
+
+        digest = "a" * 64
+        state = {
+            "goals": [{"id": 1, "state": "open"}],
+            "objectives": [],
+            "intents": [{"id": 3}, {"id": 6}, {"id": 11}],
+            "facts": [
+                {"id": 3, "state": "confirmed", "text": f"Observed GET http://target/check returned HTTP 200; filtered evidence sha256={digest}"},
+                {"id": 6, "state": "confirmed", "text": f"Observed GET http://target/verify returned HTTP 400; filtered evidence sha256={digest}"},
+                {"id": 11, "state": "confirmed", "text": f"Observed OPTIONS http://target/verify returned HTTP 501; filtered evidence sha256={digest}"},
+            ],
+            "edges": [{"relation": "yields", "source": 3, "target": 3},
+                      {"relation": "yields", "source": 6, "target": 6},
+                      {"relation": "yields", "source": 11, "target": 11}],
+        }
+        self.assertEqual(latest_http_status(state, 1, 6), 400)
+
+    def test_a_successful_retry_is_the_latest_completion_status(self):
+        from tempera.intents.goal_completion import latest_http_status
+
+        digest = "b" * 64
+        state = {
+            "goals": [{"id": 1, "state": "open"}],
+            "objectives": [],
+            "intents": [{"id": 6}, {"id": 7}, {"id": 11}],
+            "facts": [
+                {"id": 6, "state": "confirmed", "text": f"Observed GET http://target/verify returned HTTP 400; filtered evidence sha256={digest}"},
+                {"id": 7, "state": "confirmed", "text": f"Observed GET http://target/verify returned HTTP 200; filtered evidence sha256={digest}"},
+                {"id": 11, "state": "confirmed", "text": f"Observed OPTIONS http://target/verify returned HTTP 501; filtered evidence sha256={digest}"},
+            ],
+            "edges": [{"relation": "yields", "source": 6, "target": 6},
+                      {"relation": "yields", "source": 7, "target": 7},
+                      {"relation": "yields", "source": 11, "target": 11}],
+        }
+        self.assertEqual(latest_http_status(state, 1, 7), 200)
+
     def test_a_semantic_success_cannot_override_a_failed_final_http_request(self):
         from tests.benchmark import impact_experiment as exp
 

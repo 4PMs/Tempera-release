@@ -714,9 +714,11 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             state, goal_id, evidence_id,
             excerpt=lambda digest: evidence.read(digest)[:2048].decode("utf-8", errors="replace"),
             cache=_SemanticCache(store, task_id, goal_id))
-        # A semantic judge cannot turn a failed final HTTP operation into a successful goal claim.
+        # A semantic judge cannot turn a failed completion operation into a successful goal claim.
         # 400 is intentionally narrow: 404 can be valid evidence for a negative assessment.
-        if report.get("verdict") == "verified" and latest_http_status(state, goal_id, evidence_id) == 400:
+        cited_http_failed = any(item.get("status_code") == 400 for item in report.get("evidence", ()))
+        if (report.get("verdict") == "verified"
+                and (cited_http_failed or latest_http_status(state, goal_id, evidence_id) == 400)):
             return {**report, "verdict": "refused", "reason": "latest_http_request_failed",
                     "missing": ["latest HTTP observation returned status 400"]}
         return report

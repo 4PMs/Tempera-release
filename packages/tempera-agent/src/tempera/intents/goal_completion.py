@@ -99,14 +99,20 @@ def claim_evidence(state: dict, evidence_id: int) -> list[_Item]:
 
 
 def latest_http_status(state: dict, goal_id: int, evidence_id: int) -> int | None:
-    """Return the status of the latest stored HTTP observation behind a goal claim."""
+    """Return the latest relevant HTTP status behind a goal claim.
+
+    Observation order is not guaranteed to match execution order: a claim is
+    listed first, followed by the goal's other observations. HEAD/OPTIONS are
+    metadata probes and must not hide the last completion-relevant request.
+    """
     cited = claim_evidence(state, evidence_id)
     cited_ids = {item.fact_id for item in cited}
     observations = [*cited, *goal_observations(state, goal_id, exclude=cited_ids)]
-    http = [item.status_code for item in observations
-            if item.method in {"GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"}
+    http = [item for item in observations
+            if item.method in {"GET", "POST", "PUT", "PATCH", "DELETE"}
             and item.status_code is not None]
-    return http[-1] if http else None
+    http.sort(key=lambda item: (item.source_intent is None, item.source_intent or -1, item.fact_id))
+    return http[-1].status_code if http else None
 
 
 def goal_observations(state: dict, goal_id: int, *, exclude=()) -> list[_Item]:
