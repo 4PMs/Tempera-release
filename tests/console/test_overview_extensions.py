@@ -38,19 +38,6 @@ def evaluate(extension: str, expression: str):
     return json.loads(result.stdout)
 
 
-@unittest.skipUnless(NODE, "node is not installed")
-class TokenUsageTrend(unittest.TestCase):
-    def test_average_covers_measured_runs_only(self):
-        runs = json.dumps([{"tokens_total": 100}, {"tokens_total": 300}, {"tokens_total": None}, {}])
-        summary = evaluate("token-usage-trend.js", f"api.tokenSummary({runs})")
-        self.assertEqual((len(summary["tokenRuns"]), summary["average"]), (2, 200))
-
-    def test_nothing_measured_is_no_average_not_zero(self):
-        for runs in ("[]", "[{tokens_total: null}]", "[{tokens_total: ''}]", "[{tokens_total: 0}]"):
-            with self.subTest(runs):
-                self.assertIsNone(evaluate("token-usage-trend.js", f"api.tokenSummary({runs}).average"))
-
-
 if __name__ == "__main__":
     unittest.main()
 

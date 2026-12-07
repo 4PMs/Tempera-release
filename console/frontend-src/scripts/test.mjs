@@ -21,6 +21,7 @@ const tests = [
   ["src/components/environments/envReadiness.test.mjs", true],
   ["src/components/overview/kpiTrend.test.mjs", true],
   ["src/components/overview/trend.test.mjs", true],
+  ["src/components/overview/tokenUsage.test.mjs", true],
   ["src/components/overview/runMix.test.mjs", true],
   ["src/components/ui/chart/chartTheme.test.mjs", true],
   ["src/components/run-start/runSettings.test.mjs", true],

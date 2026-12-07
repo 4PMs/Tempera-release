@@ -1,6 +1,7 @@
 // The home laid out the way shadcn-admin lays out its dashboard: a row of four equal stat cards (a label, one figure, one line under it), then a chart
 // beside a list, then the same again. The cards here are what a pentest console is opened for: what the attacks reached, how often they got through,
 // what waits for a person, and the selected Run history.
+import { tokenSummary } from "./tokenUsage";
 import { useMemo } from "react";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -92,7 +93,7 @@ export function StatCards({ data, benchmarkRuns, benchmarkKind, failed, onRetry,
   const raised = weekPair(raisedSeries);
   const runSeries = useMemo(() => historyByDay(recent.map((run) => run.started_at), SPAN), [recent]);
   const tokenRuns = useMemo(() => recent.filter((run) => typeof run.tokens_total === "number" && Number.isFinite(run.tokens_total)), [recent]);
-  const tokenTotal = tokenRuns.reduce((sum, run) => sum + (run.tokens_total ?? 0), 0);
+  const tokens = tokenSummary(recent);
   const tokenSeries = useMemo(() => runSeries.map((point) => ({ date: point.date, value: tokenRuns.filter((run) => run.started_at?.slice(0, 10) === point.date).reduce((sum, run) => sum + (run.tokens_total ?? 0), 0) })), [runSeries, tokenRuns]);
   const days = data?.daily;
   const reachedSeries = useMemo(() => (days ? dailySeries(days, "reached", SPAN) : []), [days]);
@@ -183,13 +184,13 @@ export function StatCards({ data, benchmarkRuns, benchmarkKind, failed, onRetry,
         onOpen={onOpenRuns}
       />}
       {benchmarkRuns === null ? <StatCardSkeleton /> : <StatCard
-        label={t("토큰 사용량")}
+        label={t("평균 토큰/Run")}
         icon={Coins}
-        value={tokenRuns.length ? new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(tokenTotal) : "—"}
+        value={tokens.average != null ? tokens.average.toLocaleString() : "—"}
         badge={null}
         points={tokenSeries}
         tone="blue"
-        footer={tokenRuns.length ? t("{n}개 Run 집계", { n: tokenRuns.length }) : t("토큰이 기록된 Run이 없습니다.")}
+        footer={tokens.measured ? t("기간 내 {n}개 Run 평균", { n: tokens.measured }) : t("측정된 토큰이 없습니다")}
         onOpen={onOpenRuns}
       />}
     </div>

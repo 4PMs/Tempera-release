@@ -1,4 +1,5 @@
 import { DraftModelPicker } from "./DraftModelPicker";
+import { AitlSwitch } from "./AitlSwitch";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUp, CircleCheck, CirclePause, CircleStop, LoaderCircle, PanelLeft, Pause, Play, ShieldCheck, ShieldX, Sparkles, Square } from "@/components/ui/icons";
 import { Button as KitButton } from "@/components/ui/kit";
@@ -195,6 +196,7 @@ export function LiveRunPage({ runId, run, title, onStop, onRerun, onTogglePane, 
           run?.duration_sec ? (run.duration_sec < 60 ? t("{n}초", { n: Math.round(run.duration_sec) }) : t("{n}분", { n: Math.round(run.duration_sec / 60) })) : "",
           run?.model ?? "",
         ].filter(Boolean).join(" · ")}</span>
+        <AitlSwitch runId={runId} />
         <KitButton appearance="secondary" label={t("같은 설정으로 다시")} onClick={onRerun} />
       </>} />
   );
