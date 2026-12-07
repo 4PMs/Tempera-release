@@ -155,13 +155,11 @@ export function EnvironmentsPage({ onOpen, onOpenDetail, onRegisterOpenChange }:
             <Table.Head>
               <Table.HeadCell {...head("name")}>{t("환경")}</Table.HeadCell>
               <Table.HeadCell {...head("stage")}>{t("단계")}</Table.HeadCell>
-              <Table.HeadCell {...head("status")}>{t("연결")}</Table.HeadCell>
               {cols.approval && <Table.HeadCell>{t("승인")}</Table.HeadCell>}
               {cols.readiness && <Table.HeadCell>{t("준비 상태")}</Table.HeadCell>}
               {cols.scope && <Table.HeadCell>{t("대상 범위")}</Table.HeadCell>}
               <Table.HeadCell align="right" {...head("open")}>{t("확인된 취약점")}</Table.HeadCell>
               <Table.HeadCell align="right" {...head("roe")}>{t("RoE 위반")}</Table.HeadCell>
-              <Table.HeadCell align="right" {...head("last")}>{t("마지막 Run")}</Table.HeadCell>
               <Table.HeadCell>{" "}</Table.HeadCell>
             </Table.Head>
             <Table.Body>
@@ -186,12 +184,24 @@ function environmentRow({ name, cols, target, row, current, onOpen, onDetail, on
   // A registered environment opens its detail page; one the Coordinator manages has none, so a row opens its overview.
   const activate = registered || target?.adapter === "benchmark-worker" ? onDetail : onOpen;
   const nowrap = { whiteSpace: "nowrap" as const };
+  const lastRun = lastRunOf(data);
+  const meta = [target?.tenant, target?.base_url, assetType !== "—" ? assetType : null].filter(Boolean).join(" · ");
   return (
     <Table.Row key={name} data={name} className="group/row h-12" onClick={activate}>
       <Table.Cell>
-        <div style={{ minWidth: 0 }}>
-          <span className="block font-medium underline-offset-4 group-hover/row:underline">{name} {current && <Badge tone="brand">{t("현재")}</Badge>}</span>
-          <span style={{ display: "block", opacity: 0.7 }}>{[target?.tenant, target?.base_url, assetType !== "—" ? assetType : null].filter(Boolean).join(" · ")}</span>
+        <div className="min-w-0">
+          <span className="flex items-center gap-2">
+            <span className="font-medium underline-offset-4 group-hover/row:underline">{name}</span>
+            {current && <Badge tone="brand">{t("현재")}</Badge>}
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-muted-foreground">
+              <i className={cn("size-2.5 shrink-0 rounded-full", status === "active" ? "bg-chart-green" : status === "pending" ? "bg-chart-blue" : "bg-muted-foreground/40")} aria-hidden />
+              {statusLabel}
+            </span>
+          </span>
+          <span className="flex gap-1.5 text-muted-foreground" title={meta}>
+            <span className="shrink-0 whitespace-nowrap tabular-nums">{!row ? "…" : lastRun ? `${formatRelativeTime(`${lastRun}T23:59:59Z`)} · ${t("도달 {n}", { n: data?.objective?.reached ?? 0 })}` : t("Run 없음")}</span>
+            {meta && <span className="truncate">· {meta}</span>}
+          </span>
         </div>
       </Table.Cell>
       <Table.Cell style={nowrap}>
@@ -199,12 +209,6 @@ function environmentRow({ name, cols, target, row, current, onOpen, onDetail, on
         {registered && <span style={{ marginLeft: "0.4rem" }}><Badge tone="neutral" title={t("이 환경에는 연동된 컨트롤러가 없습니다. Gateway가 트래픽을 관찰해 간접적으로만 정보를 얻습니다.")}>{t("간접 관찰")}</Badge></span>}
       </Table.Cell>
 
-      <Table.Cell style={nowrap}>
-        <span className="inline-flex items-center gap-1.5">
-          <i className={cn("size-2 shrink-0 rounded-full", status === "active" ? "bg-chart-green" : status === "pending" ? "bg-chart-blue" : "bg-muted-foreground/40")} aria-hidden />
-          {statusLabel}
-        </span>
-      </Table.Cell>
       {cols.approval && <Table.Cell style={nowrap}>{target?.approval ? <><Badge tone={APPROVAL_TONE[target.approval.state]}>{t(APPROVAL_LABEL[target.approval.state])}</Badge>{target.approval.valid_until && <span style={{ display: "block", opacity: 0.7 }}>~ {target.approval.valid_until.slice(0, 10)}</span>}</> : null}</Table.Cell>}
       {cols.readiness && <Table.Cell style={nowrap}>
         {target?.readiness ? (
@@ -226,9 +230,6 @@ function environmentRow({ name, cols, target, row, current, onOpen, onDetail, on
             <span className={cn("min-w-12 text-right tabular-nums", data.roe.violations > 0 ? "font-medium text-destructive" : "text-muted-foreground")}>{data.roe.violations}/{data.roe.evaluated}</span>
           </span>
         ) : row.failed ? t("불러오기 실패") : "—"}
-      </Table.Cell>
-      <Table.Cell align="right" style={nowrap}>
-        {!row ? <Skeleton className="ml-auto h-4 w-14" aria-busy="true" /> : <span className="tabular-nums text-muted-foreground">{lastRunOf(data) ? formatRelativeTime(`${lastRunOf(data)}T23:59:59Z`) : "—"}</span>}
       </Table.Cell>
       <Table.Cell style={nowrap}>
         {registered && (

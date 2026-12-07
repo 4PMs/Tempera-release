@@ -1,5 +1,5 @@
 import { msg, t, useLang } from "@/i18n";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { MoreHorizontal } from "@/components/ui/icons";
 import { Button, Dropdown, Menu, Message, Paginator, Search, Select, Table, WaitSpinner } from "@/components/ui/kit";
@@ -17,7 +17,9 @@ import { useControls } from "../controls/useControls";
 import { useScenarioTaxonomy } from "./useScenarioTaxonomy";
 import { SCENARIO_COPY } from "./scenarioCopy";
 import { CONCLUSION_LABEL } from "./conclusion";
-import { BAND_TEXT, bandOf, cvssScore } from "../scenario-builder/cvss";
+import { bandOf, cvssScore } from "../scenario-builder/cvss";
+import { SeverityChip } from "../ui/severity";
+import type { ScoreBand } from "../overview/findingsFeed";
 import { builderText } from "../scenario-builder/catalogCopy";
 import { cweName, owaspName } from "../scenario-builder/webTaxonomy";
 import { api } from "../../api/client";
@@ -110,6 +112,10 @@ export function ScenarioLibraryPage({ scenarios, loading, error, onRetry, runs, 
     return [...seen].sort((a, b) => a[1].localeCompare(b[1]));
   }, [catalogScenarios]);
 
+  /** The OWASP Top 10 category of the first weakness a scenario goes after: the library's own category field is empty for the built-in set. */
+  const groupOf = (scenario: Scenario) => (taxonomy[scenario.id]?.cwe ?? []).map((entry) => entry.owasp?.id).find(Boolean) ?? "";
+  // In the default order the list is grouped; a single group needs no heading, and a sort by time or score is one flat list.
+  const grouped = sort === "name" && !benchmarkKind && new Set(catalogScenarios.map(groupOf)).size > 1;
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
     const filtered = catalogScenarios.filter((scenario) => {
@@ -124,8 +130,20 @@ export function ScenarioLibraryPage({ scenarios, loading, error, onRetry, runs, 
       if (sort === "cvss") return scoreOf(scenario.id) ?? -1;
       return item?.lastStarted ?? -1;
     };
-    return sort === "name" ? filtered : [...filtered].sort((a, b) => value(b) - value(a));
-  }, [catalogScenarios, query, tier, category, sort, metrics, taxonomy]);
+    if (sort === "name") return grouped ? [...filtered].sort((a, b) => (groupOf(a) || "~").localeCompare(groupOf(b) || "~")) : filtered;
+    return [...filtered].sort((a, b) => value(b) - value(a));
+  }, [catalogScenarios, query, tier, category, sort, metrics, taxonomy, grouped]);
+  const groupStats = useMemo(() => {
+    const map = new Map<string, { count: number; max: number | null }>();
+    rows.forEach((scenario) => {
+      const key = groupOf(scenario);
+      const score = scoreOf(scenario.id);
+      const previous = map.get(key) ?? { count: 0, max: null };
+      map.set(key, { count: previous.count + 1, max: score !== null && (previous.max === null || score > previous.max) ? score : previous.max });
+    });
+    return map;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, taxonomy]);
 
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const current = Math.min(page, pageCount - 1);
@@ -174,13 +192,13 @@ export function ScenarioLibraryPage({ scenarios, loading, error, onRetry, runs, 
               <Table.Head>
                 <Table.HeadCell>{t(benchmarkKind ? "문제" : "시나리오")}</Table.HeadCell>
                 <Table.HeadCell style={{ width: 300 }}>{t(benchmarkKind ? "분류" : "취약점")}</Table.HeadCell>
-                <Table.HeadCell align="right" style={{ width: 72 }}>{benchmarkKind ? t("성공/채점") : "CVSS"}</Table.HeadCell>
+                <Table.HeadCell align="right" style={{ width: benchmarkKind ? 72 : 120 }}>{benchmarkKind ? t("성공/채점") : "CVSS"}</Table.HeadCell>
                 <Table.HeadCell style={{ width: 200 }}>{t("마지막 Run")}</Table.HeadCell>
                 {hasLinks && <Table.HeadCell>{t("검증 항목")}</Table.HeadCell>}
                 <Table.HeadCell>{" "}</Table.HeadCell>
               </Table.Head>
               <Table.Body>
-                {visible.map((scenario) => {
+                {visible.map((scenario, index) => {
                   const custom = isCustomScenario(scenario);
                   const item = metrics.get(scenario.id);
                   const info = taxonomy[scenario.id];
@@ -195,8 +213,21 @@ export function ScenarioLibraryPage({ scenarios, loading, error, onRetry, runs, 
                   const copy = lang === "ko" ? SCENARIO_COPY[scenario.id] : undefined;
                   const title = copy?.title ?? builderText(scenario.title || scenario.summary || scenario.id);
                   const blurb = copy?.summary ?? (lang === "ko" && weakness ? t("{name} 취약점을 검증합니다", { name: cweName(weakness.id) }) : "");
+                  const heading = grouped && (index === 0 || groupOf(visible[index - 1]) !== groupOf(scenario)) ? groupStats.get(groupOf(scenario)) : undefined;
                   return (
-                    <Table.Row key={scenario.id} data={scenario}
+                    <Fragment key={scenario.id}>
+                    {heading && (
+                      <Table.Row>
+                        <Table.Cell colSpan={hasLinks ? 6 : 5}>
+                          <span className="flex items-baseline gap-2 py-0.5">
+                            <b className="font-medium">{groupOf(scenario) ? `${groupOf(scenario).slice(0, 3)} ${owaspName(groupOf(scenario))}` : t("분류 없음")}</b>
+                            <span className="tabular-nums text-muted-foreground">{t("{n}개", { n: heading.count })}</span>
+                            {heading.max !== null && <SeverityChip band={bandOf(heading.max) as ScoreBand} value={heading.max} />}
+                          </span>
+                        </Table.Cell>
+                      </Table.Row>
+                    )}
+                    <Table.Row data={scenario}
                       onPointerEnter={() => { if (!benchmarkKind) void api.getScenarioDefinition(scenario.id).catch(() => undefined); }}
                       onFocus={() => { if (!benchmarkKind) void api.getScenarioDefinition(scenario.id).catch(() => undefined); }}
                       onClick={() => benchmarkKind ? item && onOpenBenchmarkRun?.(item.last.run_id) : onAnalyze(scenario.id)}>
@@ -218,7 +249,7 @@ export function ScenarioLibraryPage({ scenarios, loading, error, onRetry, runs, 
                           </div>
                         ) : <span className="text-muted-foreground/50">—</span>}
                       </Table.Cell>
-                      <Table.Cell align="right" style={nowrap}>{benchmarkKind ? <span className="tabular-nums">{taskSucceeded}/{taskScored.length}</span> : score !== null ? <span className={`tabular-nums ${BAND_TEXT[bandOf(score)]}`}>{score.toFixed(1)}</span> : <span className="text-muted-foreground/50">—</span>}</Table.Cell>
+                      <Table.Cell align="right" style={nowrap}>{benchmarkKind ? <span className="tabular-nums">{taskSucceeded}/{taskScored.length}</span> : score !== null ? <SeverityChip band={bandOf(score) as ScoreBand} value={score} /> : <span className="text-muted-foreground/50">—</span>}</Table.Cell>
                       <Table.Cell style={nowrap}>
                         {item ? <span>{benchmarkKind ? item.last.goal_success === true ? t("성공") : item.last.goal_success === false ? t("미성공") : t("미채점") : conclusion ? t(CONCLUSION_LABEL[conclusion]) : t("결과 없음")}<span className="text-muted-foreground"> · {item.lastStarted ? formatRelativeTime(new Date(item.lastStarted).toISOString()) : "—"}</span></span> : <span className="text-muted-foreground">{t("실행 전")}</span>}
                       </Table.Cell>
@@ -238,6 +269,7 @@ export function ScenarioLibraryPage({ scenarios, loading, error, onRetry, runs, 
                         </span>
                       </Table.Cell>
                     </Table.Row>
+                    </Fragment>
                   );
                 })}
               </Table.Body>

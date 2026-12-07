@@ -5,7 +5,7 @@ import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Button as ShadButton } from "@/components/ui/button";
 import { TONE_DOT } from "@/components/ui/badge";
-import { FacetSelect } from "@/components/ui/facet-select";
+import { SeverityChip, SeverityStrip } from "@/components/ui/severity";
 import { Button, Dropdown, Menu, Message, Search, Table, WaitSpinner } from "@/components/ui/kit";
 import { cweTitle, owaspTitle, techniqueTitle } from "../../constants/securityNames";
 import { Time } from "@/components/ui/time";
@@ -359,7 +359,7 @@ function FlatTable({ items, environment, onStartRun, onOpenRun, onStatusChanged 
                 {onStatusChanged ? <StatusDropdown finding={item} environment={environment} onChanged={onStatusChanged} /> : <span className="inline-flex items-center gap-2"><StateMark status={item.status} />{t(STATUS_LABEL[item.status])}</span>}
               </Table.Cell>
               <Table.Cell align="right" className="whitespace-nowrap tabular-nums">
-                {item.score ? <span className="inline-flex items-center justify-end gap-2">{band && <i className={cn("size-2 rounded-full", BAND_FILL[band])} title={t(BAND_LABEL[band as ScoreBand])} aria-hidden />}{item.score.value.toFixed(1)}</span> : "—"}
+                {item.score && band ? <SeverityChip band={band as ScoreBand} value={item.score.value} /> : item.score ? item.score.value.toFixed(1) : "—"}
               </Table.Cell>
               <Table.Cell align="right"><Reach reached={item.before.reached} evaluated={item.before.evaluated} /></Table.Cell>
               <Table.Cell className="whitespace-nowrap">{item.last_reached_at ? <Time value={item.last_reached_at} /> : "—"}</Table.Cell>
@@ -428,8 +428,15 @@ export function FindingsPage({ onStartRun, onOpenRun }: {
           }
         >
           <Search inline value={query} onChange={(_event: unknown, change: { value: string }) => setQuery(change.value)} placeholder={t("CWE, 이름 검색")} style={{ width: SEARCH_WIDTH, flex: "none" }} />
-          <FacetSelect label={t("심각도")} options={BANDS.map((b) => ({ value: b, label: t(BAND_LABEL[b as ScoreBand]), count: findings.filter((f) => f.score?.band === b).length }))} selected={bands} onChange={setBands} />
         </Toolbar>
+        {findings.length > 0 && (
+          <SeverityStrip
+            counts={Object.fromEntries(BANDS.map((b) => [b, findings.filter((f) => f.score?.band === b).length])) as Record<ScoreBand, number>}
+            selected={bands}
+            onToggle={(band) => setBands((current) => { const next = new Set(current); if (next.has(band)) next.delete(band); else next.add(band); return next; })}
+            summary={t("열린 {n}건", { n: countOf("open") })}
+          />
+        )}
         {findings.length === 0
           ? <Blankslate title={empty || !environment ? t("등록된 환경이 없습니다") : t("발견된 취약점이 없습니다")} description={empty || !environment ? t("환경을 등록하면 발견된 취약점이 여기에 모입니다.") : t("이 환경에서 Run을 실행하면 발견된 취약점이 여기에 쌓입니다.")} />
           : <FlatTable items={shown} environment={environment ?? ""} onStartRun={onStartRun} onOpenRun={onOpenRun} onStatusChanged={onStatusChanged} />}

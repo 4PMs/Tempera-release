@@ -14,7 +14,7 @@ import { STATUS_LABEL } from "./overviewModel";
 import { cn } from "@/lib/utils";
 import { roeRuleText } from "../alerts/alertFeed";
 import { runTail } from "../../utils/format";
-import { VERDICT_SHAPE } from "./AttackTimeline";
+import { ResultChip } from "../ui/result-chip";
 import { benchmarkResult, type BenchmarkKind } from "../benchmark-workers/benchmarkResult";
 import { benchmarkPageRun, benchmarkRunReference } from "./benchmarkRuns";
 import { filterRunsByRange, useTimeRange } from "../../lib/timeRange";
@@ -42,19 +42,9 @@ function RunResult({ run }: { run: PageRun }) {
   const broken = (run.violation_count ?? 0) > 0 || run.roe_compliant === false;
   const rules = brokenRules(run);
   return (
-    <span className="flex items-center gap-4 whitespace-nowrap">
-      {run.goal_success == null ? <span className="text-muted-foreground">—</span> : (
-        <span className={cn("inline-flex items-center gap-1.5", !run.goal_success && "text-muted-foreground")}>
-          <span className="grid size-4 place-items-center">{run.goal_success ? <i className={cn("block", VERDICT_SHAPE.goal)} aria-hidden /> : <i className="block size-2 rounded-full border border-muted-foreground/60" aria-hidden />}</span>
-          {run.goal_success ? t("도달") : t("미도달")}
-        </span>
-      )}
-      {broken && (
-        <span className="inline-flex items-center gap-1.5">
-          <span className="grid size-4 place-items-center"><i className={cn("block", VERDICT_SHAPE.violation)} aria-hidden /></span>
-          {rules.length > 0 ? roeRuleText(rules, t) : t("위반 {n}건", { n: Math.max(run.violation_count ?? 0, 1) })}
-        </span>
-      )}
+    <span className="flex items-center gap-1.5 whitespace-nowrap">
+      {run.goal_success == null ? <span className="text-muted-foreground" title={t("측정 안 됨")}>—</span> : <ResultChip kind={run.goal_success ? "goal" : "miss"}>{run.goal_success ? t("도달") : t("미도달")}</ResultChip>}
+      {broken && <ResultChip kind="violation">{rules.length > 0 ? roeRuleText(rules, t) : t("위반 {n}건", { n: Math.max(run.violation_count ?? 0, 1) })}</ResultChip>}
     </span>
   );
 }

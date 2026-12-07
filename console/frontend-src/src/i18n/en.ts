@@ -1009,6 +1009,8 @@ export const en: Record<string, string> = {
   "CWE가 연결된 시나리오가 없습니다.": "No scenario has a CWE linked yet.",
   "RoE 위반": "RoE violation",
   "도달": "Reached",
+  "도달 {n}": "{n} reached",
+  "분류 없음": "Uncategorized",
   "마지막 도달": "Last reached",
   "레드팀 에이전트의 RoE 위반 (대상 시스템의 취약점과 별개)": "RoE violations by the red-team agent (separate from the target system's weaknesses)",
   "수정 확인": "Fix verified",
@@ -4919,4 +4921,5 @@ export const en: Record<string, string> = {
   "키 없음": "No key",
   "키는 서버에 암호화되어 저장되고 화면에는 다시 표시되지 않습니다": "The key is stored encrypted on the server and never shown again",
   "{model} 편집": "Edit {model}",
+  "열린 {n}건": "{n} open",
 };
