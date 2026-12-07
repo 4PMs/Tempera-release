@@ -13,6 +13,7 @@ import { EvidenceTab } from "./EvidenceTab";
 import { ReplayTab } from "../browser-mirror/ReplayTab";
 import { RunAnalysisHeader } from "./RunAnalysisHeader";
 import { SchedulerPanel } from "./SchedulerPanel";
+import { FindingVerificationPanel } from "./FindingVerificationPanel";
 
 const ReportEditor = lazy(() => import("../report/ReportEditor").then((module) => ({ default: module.ReportEditor })));
 
@@ -66,7 +67,7 @@ export function RunAnalysis({ view, run, title, onView, onBack, previous, onOpen
         ) : view === "trace" ? (
           <AgentStepsTab run={displayedRun} title={title} rows={rows} stages={stages} usage={usage} config={config} selected={selected} onSelect={setSelected} />
         ) : view === "findings" ? (
-          <FindingsTab runId={run.run_id} weaknesses={weaknesses} normalizedFindings={normalizedFindings} rows={rows} onOpenStep={openStep} />
+          <><FindingsTab runId={run.run_id} weaknesses={weaknesses} normalizedFindings={normalizedFindings} rows={rows} onOpenStep={openStep} /><FindingVerificationPanel runId={run.run_id} /></>
         ) : view === "flow" ? (
           <AttackFlowTab runId={run.run_id} rows={rows} weaknesses={weaknesses} selected={selected} onSelect={setSelected} />
         ) : (
