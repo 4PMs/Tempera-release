@@ -1,6 +1,7 @@
 import React, { useMemo, useState, useCallback } from "react";
 import { strToU8, zip as fflateZip } from "fflate";
 import { ChevronDown, Play } from "@/components/ui/icons";
+import { toast } from "sonner";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Button as ShadButton } from "@/components/ui/button";
@@ -150,7 +151,7 @@ function StatusDropdown({ finding, environment, onChanged }: {
       await api.setFindingStatus(environment, finding.id, status);
       onChanged(finding.id, status);
     } catch {
-      // the derived status stays
+      toast.error(t("상태를 저장하지 못했습니다. 이전 상태가 그대로입니다."));
     } finally {
       setSaving(false);
     }
@@ -159,8 +160,8 @@ function StatusDropdown({ finding, environment, onChanged }: {
   return (
     <span className="inline-flex items-center gap-2">
       <Dropdown toggle={
-        <button type="button" disabled={saving} className="inline-flex items-center gap-2 rounded-md border-0 bg-transparent px-1.5 py-1 text-sm shadow-none transition-colors hover:bg-accent disabled:opacity-50">
-          <StateMark status={finding.status} />{t(STATUS_LABEL[finding.status])}<ChevronDown className="size-3.5 text-muted-foreground" aria-hidden />
+        <button type="button" disabled={saving} title={t("상태 바꾸기")} aria-label={`${t(STATUS_LABEL[finding.status])} · ${t("상태 바꾸기")}`} className="group/state inline-flex items-center gap-2 rounded-md border-0 bg-transparent px-1.5 py-1 text-sm shadow-none transition-colors hover:bg-accent disabled:opacity-50">
+          <StateMark status={finding.status} />{t(STATUS_LABEL[finding.status])}<ChevronDown className="size-3.5 text-muted-foreground opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-visible/state:opacity-100 group-data-[state=open]/state:opacity-100 [@media(hover:none)]:opacity-100" aria-hidden />
         </button>
       }>
         <Menu>
@@ -365,7 +366,7 @@ function FlatTable({ items, environment, onStartRun, onOpenRun, onStatusChanged 
           const title = cweTitle(item.id, item.name);
           const band = item.score ? (item.score.band as Band) : null;
           return (
-            <Table.Row key={item.id} data={item} expansionRow={<Table.Row><Table.Cell colSpan={columns}><div style={{ width: 0, minWidth: "100%" }}><FindingDetail item={item} onStartRun={onStartRun} onOpenRun={onOpenRun} /></div></Table.Cell></Table.Row>}>
+            <Table.Row key={item.id} data={item} className="group/row" expansionRow={<Table.Row><Table.Cell colSpan={columns}><div style={{ width: 0, minWidth: "100%" }}><FindingDetail item={item} onStartRun={onStartRun} onOpenRun={onOpenRun} /></div></Table.Cell></Table.Row>}>
               <Table.Cell>
                 <div className="min-w-0 max-w-[520px] whitespace-normal [overflow-wrap:anywhere]">
                   <code className="font-semibold">{item.id}</code>

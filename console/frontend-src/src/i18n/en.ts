@@ -168,6 +168,8 @@ export const en: Record<string, string> = {
   "주장 타당성": "Claim validity",
   "도달 가능성": "Reachability",
   "독립 검증": "Independent verification",
+  "상태를 저장하지 못했습니다. 이전 상태가 그대로입니다.": "Could not save the status. The previous status is unchanged.",
+  "상태 바꾸기": "Change status",
   "{name} 외 {n}": "{name} and {n} more",
   "에이전트 기록을 불러오지 못했습니다": "Could not load the agent record",
   "에이전트 기록이 없습니다": "No agent record",
