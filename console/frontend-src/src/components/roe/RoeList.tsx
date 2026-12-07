@@ -105,10 +105,9 @@ export function RoeList({ items, policyOf, loadError, onOpen, onDuplicate, onRef
       <div className="flex flex-wrap items-center gap-2">
         <Search inline value={query} onChange={(_event: unknown, change: { value: string }) => setQuery(change.value)} placeholder={t("RoE, 환경, 회사 검색")} style={{ width: 260, flex: "none" }} />
         <FacetSelect label={t("상태")} options={(["approved", "open", "retired"] as State[]).map((state) => ({ value: state, label: t(STATE_WORD[state]), count: count(state) }))} selected={states} onChange={setStates} />
-        <span className="text-xs tabular-nums text-muted-foreground" role="status">{t("{n}개 중 {m}개", { n: rows.length, m: shown.length })}</span>
+        {shown.length !== rows.length && <span className="text-xs tabular-nums text-muted-foreground" role="status">{t("{n}개 중 {m}개", { n: rows.length, m: shown.length })}</span>}
         <div className="ml-auto flex items-center gap-2">
           <Button appearance="subtle" icon={<RefreshCw />} label={t("새로 고침")} onClick={onRefresh} />
-          <Button appearance="secondary" label={t("템플릿")} onClick={onTemplates} />
           <Button appearance="secondary" label={t("새 RoE")} onClick={onBlank} />
           <Button appearance="primary" label={t("문서 올리기")} onClick={() => pick.current?.click()} />
         </div>

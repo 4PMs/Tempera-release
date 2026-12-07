@@ -103,7 +103,7 @@ export function LlmPage() {
                         <span className="block truncate text-xs text-muted-foreground">{providerName(item.provider)}</span>
                       </span>
                     </button>
-                    <p className="m-0 truncate font-mono text-xs text-muted-foreground" title={item.base_url ?? undefined}>{item.base_url ?? t("기본 주소")}</p>
+                    {item.base_url && <p className="m-0 truncate font-mono text-xs text-muted-foreground" title={item.base_url}>{item.base_url}</p>}
                     <div className="mt-auto flex items-center gap-3 text-xs">
                       <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-medium"><i aria-hidden className={`size-1.5 rounded-full ${active ? "bg-primary" : "bg-muted-foreground/40"}`} />{active ? t("사용 중") : t("대기")}</span>
                       <span className={item.has_key ? "text-muted-foreground" : "text-destructive"}>{item.has_key ? t("키 등록됨") : t("키 없음")}</span>

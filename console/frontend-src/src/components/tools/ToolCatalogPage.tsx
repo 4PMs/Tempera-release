@@ -24,7 +24,7 @@ const KIND_LABEL: Record<ToolKind, string> = {
 const NAME_PATTERN = /^[a-z0-9][a-z0-9._+-]{0,31}$/;
 
 function usage(stats?: ToolStats) {
-  if (!stats || stats.total_calls === 0) return "—";
+  if (!stats || stats.total_calls === 0) return "";
   const rate = Math.round(((stats.success + stats.other) / stats.total_calls) * 100);
   return t("{calls}회 · 성공 {rate}%", { calls: stats.total_calls, rate });
 }
@@ -33,8 +33,10 @@ function usage(stats?: ToolStats) {
 function ToolCard({ tool, stats, onOpen }: { tool: ToolMeta; stats?: ToolStats; onOpen: () => void }) {
   const enabled = tool.enabled !== false;
   const category = tool.category ? t(CATEGORY_LABEL[tool.category] ?? tool.category) : tool.kind ? t(KIND_LABEL[tool.kind]) : "";
+  const description = tool.description && tool.description.trim().toLowerCase() !== `${tool.name} attacker tool`.toLowerCase() ? tool.description : "";
+  const used = usage(stats);
   return (
-    <button type="button" onClick={onOpen} className="flex min-h-[9.5rem] flex-col gap-3 rounded-lg border border-border bg-card p-4 text-left shadow-none outline-none transition-colors hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring">
+    <button type="button" onClick={onOpen} className="flex min-h-[6.5rem] flex-col gap-3 rounded-lg border border-border bg-card p-4 text-left shadow-none outline-none transition-colors hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring">
       <div className="flex items-center gap-3">
         <ToolIcon name={tool.name} category={tool.category} kind={tool.kind} />
         <div className="min-w-0">
@@ -45,11 +47,12 @@ function ToolCard({ tool, stats, onOpen }: { tool: ToolMeta; stats?: ToolStats; 
           {category && <div className="truncate text-xs text-muted-foreground">{category}</div>}
         </div>
       </div>
-      <p className="m-0 line-clamp-2 text-sm leading-snug text-muted-foreground">{tool.description || t("등록된 설명이 없습니다.")}</p>
+      {/* The catalogue's stock line ("nmap attacker tool") only repeats the name above, so a tool without a description of its own shows none. */}
+      {description && <p className="m-0 line-clamp-2 text-sm leading-snug text-muted-foreground">{description}</p>}
       <div className="mt-auto flex items-center gap-2 text-xs text-muted-foreground">
         <i className={enabled ? "size-2 rounded-full bg-foreground" : "size-2 rounded-full border border-muted-foreground"} aria-hidden />
         <span className={enabled ? "text-foreground" : undefined}>{enabled ? t("활성") : t("비활성")}</span>
-        <span className="ml-auto tabular-nums">{usage(stats)}</span>
+        {used && <span className="ml-auto tabular-nums">{used}</span>}
       </div>
     </button>
   );
@@ -245,7 +248,7 @@ export function ToolCatalogPage() {
         {error && <Message type="error">{error}</Message>}
         <Toolbar
           count={selectedEnvironment ? listCount(filtered.length, all.length) : undefined}
-          filter={{ label: t("도구 구분"), value: section, onChange: setSection, options: [{ value: "all", label: t("전체"), count: all.length }, { value: "builtin", label: t("기본"), count: builtin.length }, { value: "custom", label: t("커스텀"), count: custom.length }] }}
+          filter={{ label: t("도구 구분"), value: section, onChange: setSection, options: custom.length === 0 && section === "all" ? [{ value: "all", label: t("전체"), count: all.length }] : [{ value: "all", label: t("전체"), count: all.length }, { value: "builtin", label: t("기본"), count: builtin.length }, { value: "custom", label: t("커스텀"), count: custom.length }] }}
           actions={<>
             <Button appearance="subtle" aria-label={t("새로 고침")} title={t("새로 고침")} disabled={loading || !selectedEnvironment} onClick={() => void load()}><RefreshCw className="size-4" strokeWidth={1.5} aria-hidden /></Button>
             <Button appearance="primary" label={t("도구 추가")} disabled={!selectedEnvironment} onClick={() => setAdding(true)} />
