@@ -128,25 +128,25 @@ html.dark {
 /* Tempera tokens: neutral operations workspace with one blue signal accent. */
 :root {
   --radius: 0.5rem;
-  --page: oklch(0.975 0.004 280);
-  --page-foreground: oklch(0.21 0.03 280);
+  --page: oklch(0.975 0.004 255);
+  --page-foreground: oklch(0.21 0.012 255);
   --background: var(--page);
-  --foreground: oklch(0.21 0.03 280);
+  --foreground: oklch(0.21 0.012 255);
   --card: oklch(1 0 0);
   --card-foreground: var(--foreground);
   --popover: oklch(1 0 0);
   --popover-foreground: var(--foreground);
   --primary: #7538FC;
   --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.958 0.006 280);
-  --secondary-foreground: oklch(0.29 0.03 280);
-  --tp-muted: oklch(0.96 0.006 280);
-  --muted-foreground: oklch(0.5 0.025 280);
-  --accent: oklch(0.945 0.02 280);
-  --accent-foreground: oklch(0.28 0.09 280);
+  --secondary: oklch(0.958 0.006 255);
+  --secondary-foreground: oklch(0.29 0.012 255);
+  --tp-muted: oklch(0.96 0.006 255);
+  --muted-foreground: oklch(0.5 0.012 255);
+  --accent: oklch(0.945 0.012 255);
+  --accent-foreground: oklch(0.28 0.036 255);
   --destructive: oklch(0.577 0.245 27);
-  --border: oklch(0.915 0.008 280);
-  --input: oklch(0.89 0.01 280);
+  --border: oklch(0.915 0.008 255);
+  --input: oklch(0.89 0.01 255);
   --ring: #7538FC;
   --success-token: oklch(0.596 0.145 163.225);
   --warning-token: oklch(0.666 0.179 58.318);
@@ -157,9 +157,9 @@ html.dark {
   --warning-solid: oklch(0.769 0.188 70.08);
   --info-solid: oklch(0.685 0.169 237.323);
   --risk-solid: oklch(0.705 0.213 47.604);
-  --sidebar: oklch(0.99 0.003 280);
+  --sidebar: oklch(0.99 0.003 255);
   --sidebar-foreground: var(--foreground);
-  --sidebar-accent: oklch(0.945 0.02 280);
+  --sidebar-accent: oklch(0.945 0.012 255);
   --sidebar-accent-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
@@ -170,20 +170,20 @@ html.dark {
 /* Scoped to <html> only: the app shell div also carries `.dark` for Tailwind's dark: variant, and a bare
    `.dark` here would re-declare the tokens on that div. */
 html.dark {
-  --page: oklch(0.16 0.02 280);
-  --page-foreground: oklch(0.93 0.01 280);
+  --page: oklch(0.16 0.012 255);
+  --page-foreground: oklch(0.93 0.01 255);
   --background: var(--page);
-  --foreground: oklch(0.94 0.01 280);
-  --card: oklch(0.205 0.022 280);
-  --popover: oklch(0.205 0.022 280);
+  --foreground: oklch(0.94 0.01 255);
+  --card: oklch(0.205 0.012 255);
+  --popover: oklch(0.205 0.012 255);
   --primary: #9a77ff;
-  --primary-foreground: oklch(0.15 0.03 280);
-  --secondary: oklch(0.24 0.022 280);
-  --secondary-foreground: oklch(0.94 0.01 280);
-  --tp-muted: oklch(0.24 0.022 280);
-  --muted-foreground: oklch(0.7 0.022 280);
-  --accent: oklch(0.27 0.045 280);
-  --accent-foreground: oklch(0.94 0.01 280);
+  --primary-foreground: oklch(0.15 0.012 255);
+  --secondary: oklch(0.24 0.012 255);
+  --secondary-foreground: oklch(0.94 0.01 255);
+  --tp-muted: oklch(0.24 0.012 255);
+  --muted-foreground: oklch(0.7 0.012 255);
+  --accent: oklch(0.27 0.018 255);
+  --accent-foreground: oklch(0.94 0.01 255);
   --destructive: oklch(0.7 0.19 22);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 14%);
@@ -192,10 +192,10 @@ html.dark {
   --warning-token: oklch(0.828 0.189 84.429);
   --info-token: oklch(0.746 0.16 232.661);
   --risk-token: oklch(0.75 0.183 55.934);
-  --sidebar: oklch(0.14 0.02 280);
-  --sidebar-foreground: oklch(0.94 0.01 280);
-  --sidebar-accent: oklch(0.26 0.045 280);
-  --sidebar-accent-foreground: oklch(0.94 0.01 280);
+  --sidebar: oklch(0.14 0.012 255);
+  --sidebar-foreground: oklch(0.94 0.01 255);
+  --sidebar-accent: oklch(0.26 0.018 255);
+  --sidebar-accent-foreground: oklch(0.94 0.01 255);
 }
 
 /* Preflight-style resets for raw elements (no preflight is loaded). */

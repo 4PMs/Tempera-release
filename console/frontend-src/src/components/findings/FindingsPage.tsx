@@ -334,7 +334,7 @@ function FlatTable({ items, environment, onStartRun, onOpenRun, onStatusChanged 
   });
   if (items.length === 0) return <Blankslate title={t("조건에 맞는 취약점이 없습니다")} />;
   return (
-    <Table className="expansion-focus-table" stripeRows headType="inline" rowExpansion="single">
+    <Table className="expansion-focus-table [&_td]:py-1.5" stripeRows headType="inline" rowExpansion="single">
       <Table.Head>
         <Table.HeadCell {...sortProps("cwe")}>CWE</Table.HeadCell>
         <Table.HeadCell {...sortProps("status")}>{t("상태")}</Table.HeadCell>

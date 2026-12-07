@@ -151,7 +151,7 @@ export function EnvironmentsPage({ onOpen, onOpenDetail, onRegisterOpenChange }:
             description={(environments ?? []).length === 0 ? t("환경 등록으로 대상 주소를 추가하세요.") : undefined}
           />
         ) : (
-          <Table stripeRows headType="inline">
+          <Table stripeRows headType="inline" className="[&_td]:py-1.5">
             <Table.Head>
               <Table.HeadCell {...head("name")}>{t("환경")}</Table.HeadCell>
               <Table.HeadCell {...head("stage")}>{t("단계")}</Table.HeadCell>
@@ -187,7 +187,7 @@ function environmentRow({ name, cols, target, row, current, onOpen, onDetail, on
   const lastRun = lastRunOf(data);
   const meta = [target?.tenant, target?.base_url, assetType !== "—" ? assetType : null].filter(Boolean).join(" · ");
   return (
-    <Table.Row key={name} data={name} className="group/row h-12" onClick={activate}>
+    <Table.Row key={name} data={name} className="group/row" onClick={activate}>
       <Table.Cell>
         <div className="min-w-0">
           <span className="flex items-center gap-2">

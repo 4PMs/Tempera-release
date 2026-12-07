@@ -188,7 +188,7 @@ export function ScenarioLibraryPage({ scenarios, loading, error, onRetry, runs, 
           : !benchmarkKind && error && catalogScenarios.length === 0 ? null
           : rows.length === 0 ? <Blankslate title={benchmarkKind ? t("조건에 맞는 문제가 없습니다") : catalogScenarios.length ? t("조건에 맞는 시나리오가 없습니다") : t("시나리오가 없습니다")} description={!benchmarkKind && !catalogScenarios.length ? t("‘시나리오 조립’에서 추가해 주세요.") : undefined} />
           : (
-            <Table headType="inline">
+            <Table headType="inline" className="[&_td]:py-1.5">
               <Table.Head>
                 <Table.HeadCell>{t(benchmarkKind ? "문제" : "시나리오")}</Table.HeadCell>
                 <Table.HeadCell style={{ width: 300 }}>{t(benchmarkKind ? "분류" : "취약점")}</Table.HeadCell>
