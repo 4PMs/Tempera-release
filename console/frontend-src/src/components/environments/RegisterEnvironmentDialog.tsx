@@ -102,37 +102,41 @@ export function RegisterEnvironmentDialog({ open, onOpenChange, onRegistered }: 
         <form className="grid gap-5" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
           <DialogHeader className="gap-3"><DialogTitle>{t("환경 등록")}</DialogTitle></DialogHeader>
 
-          <div className="grid gap-3">
-            <Field label={t("자산 유형")}>
-              <Select value={assetType} aria-label={t("자산 유형")} onChange={(event) => { setAssetType(event.target.value); if (!AUTO_RUN_TYPES.includes(event.target.value)) setAutoRun(false); }}>
-                {ASSET_TYPES.map((item) => <option key={item.value} value={item.value}>{t(ASSET_LABEL[item.value] ?? item.value)}</option>)}
-              </Select>
-            </Field>
+          <div className="grid gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label={t("자산 유형")}>
+                <Select value={assetType} aria-label={t("자산 유형")} onChange={(event) => { setAssetType(event.target.value); if (!AUTO_RUN_TYPES.includes(event.target.value)) setAutoRun(false); }}>
+                  {ASSET_TYPES.map((item) => <option key={item.value} value={item.value}>{t(ASSET_LABEL[item.value] ?? item.value)}</option>)}
+                </Select>
+              </Field>
+              <Field label={t("단계")}>
+                <Select value={stage} aria-label={t("단계")} onChange={(event) => setStage(event.target.value as Stage)}>{STAGES.map((item) => <option key={item} value={item}>{t(STAGE_LABEL[item])}</option>)}</Select>
+              </Field>
+            </div>
+            {stage === "production" && <p className="m-0 -mt-2 text-xs text-muted-foreground">{t("운영 환경은 승인, 합의된 범위, 비상 연락처가 없으면 Run을 시작할 수 없습니다.")}</p>}
             <Field label={t(kind.address)} required hint={addressError || reconAddressError || undefined}>
-              <div className="flex flex-wrap items-start gap-2">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
                 <Input className="w-auto min-w-0 flex-1 font-mono" value={address} maxLength={300} autoFocus placeholder={kind.placeholder} onChange={(event) => typeAddress(event.target.value)} />
-                <ConnectionTest address={address} disabled={Boolean(addressError)} />
+                <ConnectionTest inline address={address} disabled={Boolean(addressError)} />
               </div>
             </Field>
             <Field label={t("이름")} required hint={nameError || undefined}>
               <Input value={name} maxLength={64} onChange={(event) => { setName(event.target.value); setNameEdited(true); }} />
             </Field>
-            <Field label={t("단계")} hint={stage === "production" ? t("운영 환경은 승인, 합의된 범위, 비상 연락처가 없으면 Run을 시작할 수 없습니다.") : undefined}>
-              <Select value={stage} aria-label={t("단계")} onChange={(event) => setStage(event.target.value as Stage)}>{STAGES.map((item) => <option key={item} value={item}>{t(STAGE_LABEL[item])}</option>)}</Select>
-            </Field>
           </div>
 
-          <div className="grid gap-3 border-t border-border pt-4">
+          <fieldset className="m-0 grid gap-3 rounded-lg border border-border p-4">
+            <legend className="px-1 text-xs text-muted-foreground">{t("등록 후")}</legend>
             {autoRunAllowed && <div>
-              <Checkbox checked={autoRun} disabled={busy} onChange={setAutoRun}>{t("등록 후 자동 Assessment 실행")}</Checkbox>
-              <p className="mb-0 mt-1 text-xs text-muted-foreground">{t("활성화하면 현재 등록된 LLM 모델과 승인된 정책으로 이 URL을 즉시 점검합니다.")}</p>
+              <Checkbox checked={autoRun} disabled={busy} onChange={setAutoRun}>{t("자동 Assessment 실행")}</Checkbox>
+              <p className="mb-0 mt-1 pl-6 text-xs text-muted-foreground">{t("등록된 LLM 모델과 승인된 정책으로 이 URL을 바로 점검합니다.")}</p>
             </div>}
             <div>
               <Checkbox checked={autoRecon} disabled={busy} onChange={(value) => { setAutoRecon(value); if (!value) setReconApiKey(""); }}>{t("자동 recon 사용")}</Checkbox>
-              <p className="mb-0 mt-1 text-xs text-muted-foreground">{t("동의하면 입력한 IP 또는 URL의 DNS에서 확인한 단일 IP에 TCP 포트·서비스 정찰을 시작합니다.")}</p>
+              <p className="mb-0 mt-1 pl-6 text-xs text-muted-foreground">{t("입력한 주소의 DNS가 가리키는 단일 IP에서 TCP 포트·서비스 정찰을 시작합니다.")}</p>
             </div>
             {autoRecon && (
-              <div className="grid gap-3">
+              <div className="grid gap-3 rounded-md bg-muted/50 p-3 sm:grid-cols-2">
                 <Field label={t("Recon 모델 제공자")}>
                   <Select value={reconProvider} onChange={(event) => { const provider = event.target.value; setReconProvider(provider); setReconModel(RECON_MODELS[provider] ?? ""); setReconApiKey(""); }}>
                     <option value="deepseek">DeepSeek</option><option value="ollama">Ollama</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="litellm">LiteLLM</option>
@@ -142,13 +146,13 @@ export function RegisterEnvironmentDialog({ open, onOpenChange, onRegistered }: 
                   <Input value={reconModel} maxLength={120} onChange={(event) => setReconModel(event.target.value)} />
                 </Field>
                 {(keyRequired || reconApiKey) && (
-                  <Field label={t("Recon API 키")} required>
+                  <Field label={t("Recon API 키")} required className="sm:col-span-2">
                     <Input type="password" autoComplete="new-password" value={reconApiKey} maxLength={4096} spellCheck={false} onChange={(event) => setReconApiKey(event.target.value)} />
                   </Field>
                 )}
               </div>
             )}
-          </div>
+          </fieldset>
 
           {error && <p role="alert" className="m-0 text-sm text-destructive">{error}</p>}
           <DialogFooter className="mt-1">
