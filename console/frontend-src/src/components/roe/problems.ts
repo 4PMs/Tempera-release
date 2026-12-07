@@ -11,7 +11,11 @@ const key = (rule: ScopeRule) => `${rule.selector_type}:${rule.value.trim().toLo
  * The problems panel of a policy editor (Cerbos lists compile errors by file and line; a RoE has sections). Whatever the approval
  * would refuse comes first as an error, then what would be silently wrong.
  */
-export function findProblems(policy: Policy, now: Date = new Date()): Problem[] {
+type Decided = { decision?: string } | string | undefined;
+type WithImpact = Policy & { impact_policy?: { safe_proof?: { methods?: string[]; resources?: string[]; techniques?: string[] } } & Record<string, unknown> | null };
+const decisionOf = (value: Decided) => (typeof value === "string" ? value : value?.decision);
+
+export function findProblems(policy: WithImpact, now: Date = new Date()): Problem[] {
   const out: Problem[] = [];
   const add = (section: Section, level: Problem["level"], text: string, fields?: string[]) => out.push({ id: `${section}-${out.length}`, section, level, text, ...(fields ? { fields } : {}) });
 
@@ -51,6 +55,14 @@ export function findProblems(policy: Policy, now: Date = new Date()): Problem[] 
       const given = item.action === "*" ? undefined : policy.action_rules.find((rule) => rule.action === item.action)?.decision;
       if (given === "deny") add("exceptions", "warning", `예외 ${label}: 금지는 예외로 풀 수 없습니다`);
     }
+  }
+
+  // A blocked or approval-gated action has nothing to fall back on when no safe way to prove it is written down. Untouched defaults say nothing, so only a saved impact policy is checked.
+  const impact = policy.impact_policy;
+  if (impact) {
+    const gated = ["data_integrity", "business_side_effects", "sensitive_data"].some((key) => ["deny", "require_approval"].includes(decisionOf(impact[key] as Decided) ?? ""));
+    const proof = impact.safe_proof;
+    if (gated && !(proof?.methods?.length || proof?.resources?.length || proof?.techniques?.length)) add("impact", "warning", "차단·승인 항목의 대체 검증이 비어 있습니다");
   }
 
   return out.sort((a, b) => Number(a.level === "warning") - Number(b.level === "warning"));

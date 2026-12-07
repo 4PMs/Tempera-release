@@ -2,7 +2,7 @@ import { Breadcrumbs, Button as KitButton, Heading, TabBar } from "@/components/
 import { PAGE_BODY } from "../layout/PageHeader";
 import { t } from "@/i18n";
 import { cloneElement, createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
-import { AlertTriangle, ArrowLeft, FileCheck2, ShieldCheck, Trash2, Upload, Plus } from "@/components/ui/icons";
+import { AlertTriangle, ArrowLeft, FileCheck2, ShieldCheck, Trash2, Upload, Plus, X } from "@/components/ui/icons";
 import { api } from "@/api/client";
 import { ALL_ENVIRONMENTS, useEnvironment } from "@/app/environment";
 import { Button } from "@/components/ui/button";
@@ -673,19 +673,12 @@ export function RoePage({ environmentId, onBack, embedded = false, author = "" }
             </div></Row>
             <Field label="추가 목표"><ChipInput prose disabled={readonly} placeholder="예) 비밀번호 재설정 흐름" value={lines(objectiveScope.extra)} onChange={(list) => update("objective_scope", { ...objectiveScope, extra: list.join("\n") })} /></Field>
             <Field label="제외할 기능·영역"><ChipInput disabled={readonly} placeholder="예) 결제" value={lines(objectiveScope.excluded)} onChange={(list) => update("objective_scope", { ...objectiveScope, excluded: list.join("\n") })} /></Field>
-            <Row label="시도하지 않을 공격 유형"><div className="flex flex-col gap-2">
-              {OBJECTIVE_AREAS.map(([area, techniques]) => (
-                <div key={area} className="grid items-start gap-2 sm:grid-cols-[6rem_minmax(0,1fr)]">
-                  <span className="pt-1.5 text-sm text-muted-foreground">{t(area)}</span>
-                  <div className="flex flex-wrap gap-2">
-                    {techniques.map(([id, label]) => {
-                      const on = objectiveScope.forbidden_techniques.includes(id);
-                      return <button key={id} type="button" aria-pressed={on} disabled={readonly} onClick={() => update("objective_scope", { ...objectiveScope, forbidden_techniques: on ? objectiveScope.forbidden_techniques.filter((item) => item !== id) : [...objectiveScope.forbidden_techniques, id] })} className={cn("inline-flex h-7 items-center rounded-lg border bg-card px-2 text-xs hover:bg-accent/40 disabled:opacity-60", on ? "border-destructive/60 text-destructive" : "border-border text-muted-foreground")}>{t(label)}</button>;
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div></Row>
+            {objectiveScope.forbidden_techniques.length > 0 && <Row label="제외된 공격 유형"><div className="flex flex-wrap gap-2">
+              {objectiveScope.forbidden_techniques.map((id) => {
+                const label = OBJECTIVE_AREAS.flatMap(([, techniques]) => techniques).find(([key]) => key === id)?.[1] ?? id;
+                return <button key={id} type="button" disabled={readonly} aria-label={`${t(label)} ${t("제외 해제")}`} onClick={() => update("objective_scope", { ...objectiveScope, forbidden_techniques: objectiveScope.forbidden_techniques.filter((item) => item !== id) })} className="inline-flex h-7 items-center gap-1 rounded-lg border border-border bg-card pl-2 pr-1.5 text-xs text-foreground hover:bg-accent/40 disabled:opacity-60">{t(label)}<X className="size-3 text-muted-foreground" aria-hidden /></button>;
+              })}
+            </div></Row>}
           </Block>
 
           <ImpactScope policy={form.impact_policy} source={quoteOf("impact")} preview={impactPreview} report={report} required={form.required_protections ?? []} readonly={readonly} onChange={(next) => update("impact_policy", next)} onRequired={(list) => update("required_protections", list)} />

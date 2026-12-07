@@ -43,4 +43,11 @@ assert.ok(texts({ ...good, exceptions: [exc({ until: "2026-11-11T00:00" })] }).s
 assert.ok(texts({ ...good, exceptions: [exc({ target: "evil.example" })] }).some((text) => text.includes("허용 대상이 아니라 쓰이지 않습니다")));
 assert.ok(texts({ ...good, exceptions: [exc({ action: "persistence" })] }).some((text) => text.includes("금지는 예외로 풀 수 없습니다")));
 
+// a gated impact category with no safe way to prove it is flagged; defaults and a written safe proof are not
+const gate = { data_integrity: { decision: "deny" }, business_side_effects: "allow" };
+assert.ok(texts({ ...good, impact_policy: gate }).includes("warning:impact:차단·승인 항목의 대체 검증이 비어 있습니다"));
+assert.deepEqual(texts({ ...good, impact_policy: { ...gate, safe_proof: { methods: ["GET"] } } }), []);
+assert.deepEqual(texts({ ...good, impact_policy: { data_integrity: "allow" } }), []);
+assert.deepEqual(texts({ ...good, impact_policy: null }), []);
+
 console.log("roe problems tests passed");
