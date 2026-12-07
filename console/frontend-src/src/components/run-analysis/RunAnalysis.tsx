@@ -12,6 +12,7 @@ import { AgentStepsTab } from "./AgentStepsTab";
 import { EvidenceTab } from "./EvidenceTab";
 import { ReplayTab } from "../browser-mirror/ReplayTab";
 import { RunAnalysisHeader } from "./RunAnalysisHeader";
+import { SchedulerPanel } from "./SchedulerPanel";
 
 const ReportEditor = lazy(() => import("../report/ReportEditor").then((module) => ({ default: module.ReportEditor })));
 
@@ -72,6 +73,7 @@ export function RunAnalysis({ view, run, title, onView, onBack, previous, onOpen
           <OverviewTab run={displayedRun} rows={rows} stages={stages} usage={usage} weaknesses={weaknesses} config={config} title={title} previous={previous} onOpenRun={onOpenRun} onOpen={(next, seq) => { if (seq != null) setSelected(seq); onView(next); }} />
         )}
       </div>
+      {view === "flow" && <SchedulerPanel runId={run.run_id} />}
     </section>
   );
 }
