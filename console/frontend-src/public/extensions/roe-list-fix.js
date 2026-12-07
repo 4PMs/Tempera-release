@@ -9,9 +9,9 @@
     const style = document.createElement("style");
     style.id = STYLE_ID;
     style.textContent = `
-      table.tempera-roe-list { min-width: 1120px; }
+      div:has(> table.tempera-roe-list) { background: linear-gradient(to right, var(--card, #fff) 30%, transparent) 0 0 / 24px 100% no-repeat local, linear-gradient(to left, var(--card, #fff) 30%, transparent) 100% 0 / 24px 100% no-repeat local, linear-gradient(to right, rgba(0,0,0,.14), transparent) 0 0 / 10px 100% no-repeat scroll, linear-gradient(to left, rgba(0,0,0,.14), transparent) 100% 0 / 10px 100% no-repeat scroll; }
       table.tempera-roe-list th, table.tempera-roe-list td { white-space: nowrap; vertical-align: middle; }
-      table.tempera-roe-list td.tempera-roe-name { width: 340px; max-width: 340px; }
+      table.tempera-roe-list td.tempera-roe-name { width: 220px; max-width: 220px; }
       table.tempera-roe-list td.tempera-roe-name > span { display: block; min-width: 0; }
       table.tempera-roe-list td.tempera-roe-name > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .tempera-roe-toggle { display: inline-block; width: 28px; height: 16px; flex: none; margin: 0 8px 0 0; padding: 0; border: 0; border-radius: 999px; background: var(--input); cursor: pointer; position: relative; vertical-align: middle; transition: background .15s; }
@@ -23,7 +23,7 @@
     document.head.appendChild(style);
   }
 
-  const STATUS_LABELS = new Set(["승인", "초안·검토", "폐기", "사용 중", "기본 제공"]);
+  const STATUS_LABELS = new Set(["승인", "만료", "시작 전", "초안·검토", "폐기", "사용 중", "기본 제공"]);
   let roes = null;
   let loading = false;
 

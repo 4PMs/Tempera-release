@@ -12,16 +12,36 @@ const STATE_OF = (item: RoeRecord): State => (item.status === "approved" ? "appr
 const STATE_WORD: Record<State, string> = { approved: "승인", open: "초안·검토", retired: "폐기" };
 type SortKey = "state" | "name" | "env" | "version" | "targets" | "period" | "modified";
 
-/** A RoE's state as the other analysis tables mark one: a dot and the word. Approved is filled, a RoE still being written is an open ring, a retired one is faint. */
-function StateMark({ item }: { item: RoeRecord }) {
-  const state = STATE_OF(item);
-  return (
-    <span className={cn("inline-flex items-center gap-2 whitespace-nowrap", state !== "approved" && "text-muted-foreground")}>
-      <i className={cn("block size-2 rounded-full", state === "approved" ? "bg-chart-ink" : state === "open" ? "border-[1.5px] border-foreground/60" : "bg-muted-foreground/40")} aria-hidden />
-      {t(statusWord(item))}
-    </span>
-  );
+/** An approved RoE whose period is over, or has not begun, is not in force; the row says so in words. */
+const phaseOf = (item: RoeRecord, now = Date.now()): "live" | "expired" | "upcoming" => {
+  if (item.status !== "approved") return "live";
+  const until = item.valid_until ? new Date(item.valid_until).getTime() : NaN;
+  const from = item.valid_from ? new Date(item.valid_from).getTime() : NaN;
+  return !Number.isNaN(until) && until < now ? "expired" : !Number.isNaN(from) && from > now ? "upcoming" : "live";
+};
+const stateWord = (item: RoeRecord) => { const phase = phaseOf(item); return phase === "expired" ? "만료" : phase === "upcoming" ? "시작 전" : statusWord(item); };
+/** The on/off switch the list's extension puts before the word of a RoE that can run; the rest keep the same indent so the words line up. */
+const hasSwitch = (item: RoeRecord) => item.status === "approved" || item.status === "retired";
+
+/** A RoE's state as a word. The switch that precedes it says whether the RoE is on; the word says what stage it is in. */
+function StateMark({ item, indent }: { item: RoeRecord; indent: boolean }) {
+  const muted = !(item.status === "approved" && phaseOf(item) === "live");
+  return <span className={cn("inline-block whitespace-nowrap", muted && "text-muted-foreground", indent && !hasSwitch(item) && "pl-9")}>{t(stateWord(item))}</span>;
 }
+
+/** What a RoE limits, in the terms the editor uses: how many of the three impact categories are blocked and how many need approval. A RoE nobody has edited the limits of has only the defaults. */
+function impactText(policy: Policy): string {
+  const raw = (policy as unknown as { impact_policy?: Record<string, unknown> | null }).impact_policy;
+  if (!raw) return "기본값";
+  const defaults: Record<string, string> = { data_integrity: "deny", business_side_effects: "require_approval", sensitive_data: "require_approval" };
+  const decisions = Object.keys(defaults).map((key) => { const value = raw[key]; const decision = typeof value === "string" ? value : value && typeof value === "object" ? (value as { decision?: string }).decision : undefined; return decision === "allow" || decision === "deny" || decision === "require_approval" ? decision : defaults[key]; });
+  const deny = decisions.filter((value) => value === "deny").length;
+  const approval = decisions.filter((value) => value === "require_approval").length;
+  return [deny ? t("차단 {n}", { n: deny }) : "", approval ? t("승인 필요 {n}", { n: approval }) : ""].filter(Boolean).join(" · ") || t("제한 없음");
+}
+
+/** A time the way the list writes it; the year is added only when it is not this year. */
+const stamp = (value?: string | null) => { const text = shortTime(value); if (text === "—" || !value) return text; const year = new Date(value).getFullYear(); return year === new Date().getFullYear() ? text : `${String(year).slice(2)}-${text}`; };
 
 /** What a RoE goes through before it is enforced, as the editor has it: written, tried against requests, then reviewed and approved. */
 
@@ -100,6 +120,7 @@ export function RoeList({ items, policyOf, loadError, onOpen, onDuplicate, onRef
   // A column no RoE fills is left out rather than drawn as a column of dashes.
   const hasApproval = shown.some((row) => row.latest.status === "approved" && row.latest.approved_at);
   const hasExceptions = shown.some((row) => (row.policy.exceptions ?? []).length > 0);
+  const indent = shown.some((row) => hasSwitch(row.latest));
   const count = (state: State) => rows.filter((row) => STATE_OF(row.latest) === state).length;
   return (
     <>
@@ -122,31 +143,30 @@ export function RoeList({ items, policyOf, loadError, onOpen, onDuplicate, onRef
             <Table.HeadCell {...sortProps("state")}>{t("상태")}</Table.HeadCell>
             <Table.HeadCell {...sortProps("name")}>{t("RoE")}</Table.HeadCell>
             <Table.HeadCell {...sortProps("env")}>{t("환경")}</Table.HeadCell>
-            <Table.HeadCell {...sortProps("version")} align="right">{t("버전")}</Table.HeadCell>
-            <Table.HeadCell {...sortProps("targets")} align="right">{t("대상")}</Table.HeadCell>
-            <Table.HeadCell>{t("허용 · 승인 · 금지")}</Table.HeadCell>
+            <Table.HeadCell {...sortProps("version")} align="right" className={cn(sortProps("version").className, "hidden xl:table-cell")}>{t("버전")}</Table.HeadCell>
+            <Table.HeadCell {...sortProps("targets")} align="right" className={cn(sortProps("targets").className, "hidden xl:table-cell")}>{t("대상")}</Table.HeadCell>
+            <Table.HeadCell>{t("영향 제한")}</Table.HeadCell>
             {hasExceptions && <Table.HeadCell align="right">{t("예외")}</Table.HeadCell>}
             <Table.HeadCell {...sortProps("period")}>{t("유효 기간")}</Table.HeadCell>
             {hasApproval && <Table.HeadCell>{t("승인")}</Table.HeadCell>}
-            <Table.HeadCell {...sortProps("modified")}>{t("수정")}</Table.HeadCell>
+            <Table.HeadCell {...sortProps("modified")} className={cn(sortProps("modified").className, "hidden xl:table-cell")}>{t("수정")}</Table.HeadCell>
             <Table.HeadCell aria-label={t("복제")} />
           </Table.Head>
           <Table.Body>
             {shown.map((row) => {
               const { latest, policy } = row;
-              const decisions = (kind: string) => policy.action_rules.filter((rule) => rule.decision === kind).length;
               return (
                 <Table.Row key={row.key} data={row} onClick={() => onOpen(latest)}>
-                  <Table.Cell><StateMark item={latest} /></Table.Cell>
+                  <Table.Cell><StateMark item={latest} indent={indent} /></Table.Cell>
                   <Table.Cell><span className="block font-medium">{latest.label}</span><span className="block font-mono text-xs text-muted-foreground">{latest.company_id} / {latest.engagement_id}</span></Table.Cell>
                   <Table.Cell>{latest.environment_id || "—"}</Table.Cell>
-                  <Table.Cell align="right"><span className="tabular-nums">v{latest.version}{row.count > 1 && <span className="text-muted-foreground"> · {row.count}</span>}</span></Table.Cell>
-                  <Table.Cell align="right"><span className="tabular-nums">{policy.scope_rules.filter((rule) => rule.value.trim()).length}</span></Table.Cell>
-                  <Table.Cell><span className="whitespace-nowrap tabular-nums">{decisions("allow")} · {decisions("require_approval")} · {decisions("deny")}</span></Table.Cell>
+                  <Table.Cell align="right" className="hidden xl:table-cell"><span className="whitespace-nowrap tabular-nums">v{latest.version}{row.count > 1 && <span className="text-muted-foreground"> · {t("이력 {n}", { n: row.count })}</span>}</span></Table.Cell>
+                  <Table.Cell align="right" className="hidden xl:table-cell"><span className="tabular-nums">{policy.scope_rules.filter((rule) => rule.value.trim()).length}</span></Table.Cell>
+                  <Table.Cell><span className={cn("whitespace-nowrap tabular-nums", !(policy as unknown as { impact_policy?: unknown }).impact_policy && "text-muted-foreground")}>{impactText(policy)}</span></Table.Cell>
                   {hasExceptions && <Table.Cell align="right"><span className="tabular-nums">{(policy.exceptions ?? []).length || "—"}</span></Table.Cell>}
                   <Table.Cell><span className="whitespace-nowrap tabular-nums text-muted-foreground">{periodText(latest.valid_from, latest.valid_until)}</span></Table.Cell>
-                  {hasApproval && <Table.Cell>{latest.status === "approved" && latest.approved_at ? <><span className="block whitespace-nowrap">{latest.approved_by || "—"}</span><span className="block whitespace-nowrap tabular-nums text-xs text-muted-foreground">{shortTime(latest.approved_at)}</span></> : null}</Table.Cell>}
-                  <Table.Cell><span className="whitespace-nowrap tabular-nums text-muted-foreground">{shortTime(latest.updated_at ?? latest.created_at)}</span></Table.Cell>
+                  {hasApproval && <Table.Cell>{latest.status === "approved" && latest.approved_at ? <><span className="block whitespace-nowrap">{latest.approved_by || "—"}</span><span className="block whitespace-nowrap tabular-nums text-xs text-muted-foreground">{stamp(latest.approved_at)}</span></> : <span className="text-muted-foreground">—</span>}</Table.Cell>}
+                  <Table.Cell className="hidden xl:table-cell"><span className="whitespace-nowrap tabular-nums text-muted-foreground">{stamp(latest.updated_at ?? latest.created_at)}</span></Table.Cell>
                   <Table.Cell><span onClick={(event) => event.stopPropagation()}><Button appearance="subtle" label={t("복제")} onClick={() => onDuplicate(latest)} /></span></Table.Cell>
                 </Table.Row>
               );
