@@ -4863,4 +4863,5 @@ export const en: Record<string, string> = {
   "Run을 불러오는 중": "Loading Run",
   "적용할 RoE": "RoE to apply",
   "이 Run에서 점검할 영역": "Areas to test in this Run",
+  "토큰이 기록된 Run이 없습니다.": "No Run has a token count.",
 };

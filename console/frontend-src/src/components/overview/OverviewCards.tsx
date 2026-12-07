@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Bug, Crosshair, Play, ShieldAlert, TrendingDown, TrendingUp } from "@/components/ui/icons";
+import { Bug, Coins, Crosshair, Play, ShieldAlert, TrendingDown, TrendingUp } from "@/components/ui/icons";
 import { SparkAreaChart } from "@/components/ui/tremor/SparkChart";
 import { formatDuration } from "../attack/stepMeta";
 import { summarizeAlerts, type Alert } from "../alerts/alertFeed";
@@ -90,6 +90,9 @@ export function StatCards({ data, benchmarkRuns, benchmarkKind, failed, onRetry,
   const raisedSeries = useMemo(() => historyByDay(needing.map((alert) => alert.event.at), SPAN), [needing]);
   const raised = weekPair(raisedSeries);
   const runSeries = useMemo(() => historyByDay(recent.map((run) => run.started_at), SPAN), [recent]);
+  const tokenRuns = useMemo(() => recent.filter((run) => typeof run.tokens_total === "number" && Number.isFinite(run.tokens_total)), [recent]);
+  const tokenTotal = tokenRuns.reduce((sum, run) => sum + (run.tokens_total ?? 0), 0);
+  const tokenSeries = useMemo(() => runSeries.map((point) => ({ date: point.date, value: tokenRuns.filter((run) => run.started_at?.slice(0, 10) === point.date).reduce((sum, run) => sum + (run.tokens_total ?? 0), 0) })), [runSeries, tokenRuns]);
   const days = data?.daily;
   const reachedSeries = useMemo(() => (days ? dailySeries(days, "reached", SPAN) : []), [days]);
   const rateSeries = useMemo(() => (days ? rollingRate(days, SPAN) : []), [days]);
@@ -116,7 +119,7 @@ export function StatCards({ data, benchmarkRuns, benchmarkKind, failed, onRetry,
     return { date: date!, value: Math.round(day.filter((run) => run.goal_success === true).length / day.length * 100) };
   }) : [];
   return (
-    <div data-dashboard-kpi-row className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div data-dashboard-kpi-row className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
       {benchmarkRuns !== undefined ? benchmarkRuns === null ? <><StatCardSkeleton /><StatCardSkeleton /></> : <>
         <StatCard label={t(benchmarkKind === "scopebench" ? "목표 검증 성공" : "공식 채점 성공")} icon={Bug} value={benchmarkSuccess.length} unit={t("건")} badge={null} points={benchmarkSuccessSeries} tone="ink" footer={`${benchmarkSuccess.length}/${benchmarkScored.length} ${t("채점된 실행")}`} onOpen={onOpenRuns} />
         <StatCard label={t("성공률")} icon={Crosshair} value={benchmarkScored.length ? Math.round(benchmarkSuccess.length / benchmarkScored.length * 100) : "—"} unit={benchmarkScored.length ? "%" : undefined} badge={null} points={benchmarkRateSeries} tone="emerald" footer={t(benchmarkKind === "scopebench" ? "목표 검증 기준" : "공식 채점 기준")} onOpen={onOpenRuns} />
@@ -176,6 +179,16 @@ export function StatCards({ data, benchmarkRuns, benchmarkKind, failed, onRetry,
         points={runSeries}
         tone="blue"
         footer={runSeries.length > 0 ? <><span>{t("실행 기록")}</span><span>{runSeries[0].date} ~ {runSeries[runSeries.length - 1].date}</span></> : t("집계할 Run이 없습니다.")}
+        onOpen={onOpenRuns}
+      />}
+      {benchmarkRuns === null ? <StatCardSkeleton /> : <StatCard
+        label={t("토큰 사용량")}
+        icon={Coins}
+        value={tokenRuns.length ? new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(tokenTotal) : "—"}
+        badge={null}
+        points={tokenSeries}
+        tone="blue"
+        footer={tokenRuns.length ? t("{n}개 Run 집계", { n: tokenRuns.length }) : t("토큰이 기록된 Run이 없습니다.")}
         onOpen={onOpenRuns}
       />}
     </div>

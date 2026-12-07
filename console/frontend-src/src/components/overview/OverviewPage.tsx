@@ -67,7 +67,7 @@ export function OverviewPage({ runs, scenarios, experiment = false, onOpenAlerts
   const assessmentRuns = runs.filter((run) => belongs(run) && (run.run_profile === "assessment" || (!run.run_profile && run.assessment)));
   // What waits for a person is a notice at the top, not the page: the Runs to review sit under the dashboard.
   const review = assessmentRuns.filter((run) => run.assessment && (run.assessment.review_status ?? "pending") === "pending");
-  if (!metadataReady) return <main className="flex-1 overflow-y-auto" aria-label={t("개요")}><div className={PAGE_BODY}><div data-dashboard-kpi-row className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"><StatCardSkeleton /><StatCardSkeleton /><StatCardSkeleton /><StatCardSkeleton /></div></div></main>;
+  if (!metadataReady) return <main className="flex-1 overflow-y-auto" aria-label={t("개요")}><div className={PAGE_BODY}><div data-dashboard-kpi-row className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5"><StatCardSkeleton /><StatCardSkeleton /><StatCardSkeleton /><StatCardSkeleton /></div></div></main>;
   return (
     <main className="flex-1 overflow-y-auto" aria-label={t("개요")}>
       <div className={`${PAGE_BODY} gap-4`}>
