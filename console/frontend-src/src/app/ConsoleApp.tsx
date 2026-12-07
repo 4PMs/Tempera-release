@@ -103,7 +103,7 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
     const live = (run: (typeof runs)[number]) => !isTerminalStatus(run.status);
     return filterRunsByRange(runs, timeRange, live);
   }, [runs, timeRange]);
-  /** 빠른 Run: reserves a draft Run with the default model and environment and opens it; its first instruction starts the agent. */
+  /** 빠른 Run: reserves a draft Run and opens the monitor chat; the agent starts on the first message. */
   const startQuick = async () => {
     try { navigate({ page: "monitor", runId: await createQuickDraft() }); }
     catch (error) { toast.error(error instanceof Error ? t(error.message) : t("시작하지 못했습니다")); }

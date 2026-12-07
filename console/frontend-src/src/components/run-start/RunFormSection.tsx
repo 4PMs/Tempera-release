@@ -4,8 +4,8 @@ import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 /** The shared Run launch card, independent of the environment adapter. */
-export function RunFormSection({ id, title, step, done, need, status, tone, open, onToggle, children }: { id: string; title: string; step?: number; done?: boolean; need?: "required" | "optional"; status?: ReactNode; tone?: "attention"; open: boolean; onToggle?: () => void; children: ReactNode }) {
-  const missing = need === "required" && !done;
+export function RunFormSection({ id, title, step, done, need, status, tone, open, onToggle, showErrors = true, children }: { id: string; title: string; step?: number; done?: boolean; need?: "required" | "optional"; status?: ReactNode; tone?: "attention"; open: boolean; onToggle?: () => void; showErrors?: boolean; children: ReactNode }) {
+  const missing = need === "required" && !done && showErrors;
   const header = <>
     {step != null && <span aria-hidden className={cn("grid size-5 shrink-0 place-items-center rounded-full border text-xs tabular-nums", done ? "border-transparent bg-muted text-foreground" : missing ? "border-destructive text-destructive" : "border-border text-muted-foreground")}>{done ? <Check className="size-3" /> : step}</span>}
     <h2 id={`${id}-title`} className="m-0 text-sm font-medium">{title}</h2>

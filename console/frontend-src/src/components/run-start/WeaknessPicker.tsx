@@ -27,11 +27,11 @@ export function WeaknessPicker({ value, onChange }: { value: string[]; onChange:
       })}
       <Popover.Root onOpenChange={(open) => { if (!open) setQuery(""); }}>
         <Popover.Trigger asChild>
-          <button type="button" className="inline-flex h-7 items-center gap-1 rounded-md border border-dashed border-input bg-transparent px-2 text-xs font-normal text-muted-foreground shadow-none hover:bg-accent hover:text-foreground"><Plus className="size-3.5" aria-hidden />{value.length === 0 ? t("취약점 고르기") : t("추가")}</button>
+          <button type="button" className="inline-flex h-7 items-center gap-1 rounded-md border border-dashed border-input bg-transparent px-2 text-xs font-normal text-muted-foreground shadow-none hover:bg-accent hover:text-foreground"><Plus className="size-3.5" aria-hidden />{value.length === 0 ? t("공격 방법 고르기") : t("추가")}</button>
         </Popover.Trigger>
         <Popover.Portal>
           <Popover.Content align="start" sideOffset={6} className="z-50 w-[30rem] max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-popover p-1.5 shadow-lg outline-none">
-            <div className="p-1"><Search value={query} placeholder={t("이름, CWE, OWASP, ATT&CK")} aria-label={t("취약점 검색")} onChange={(_event: unknown, change: { value: string }) => setQuery(change.value)} /></div>
+            <div className="p-1"><Search value={query} placeholder={t("이름, CWE, OWASP, ATT&CK")} aria-label={t("공격 방법 검색")} onChange={(_event: unknown, change: { value: string }) => setQuery(change.value)} /></div>
             <ul className="m-0 max-h-64 list-none overflow-y-auto p-0">
               {matchingWeaknesses(query).map((entry) => {
                 const on = value.includes(entry.id);

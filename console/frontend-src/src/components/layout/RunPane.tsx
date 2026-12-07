@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { AGENT_LABELS, agentsOf, type AgentEvent } from "./runAgents";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { Button as KitButton, Dropdown, Menu, Progress, Search as KitSearch } from "@/components/ui/kit";
+import { Dropdown, Menu, Progress, Search as KitSearch } from "@/components/ui/kit";
 import { confirm } from "@/components/ui/confirm";
 import { isActiveRunStatus } from "../../constants/status";
 import { formatRelativeTime } from "../../utils/format";
@@ -160,7 +160,16 @@ export function RunPane({ runs, kind = "js", openRunId, titleOf, onNew, onQuick,
   );
   return (
     <aside aria-label={t("Run 목록")} className="hidden w-64 shrink-0 flex-col gap-3 border-r border-border bg-card p-3 lg:flex">
-      <div className="flex shrink-0 flex-col gap-2"><KitButton appearance="secondary" label={t("새 Run")} onClick={onNew} style={{ width: "100%" }} />{kind === "js" && <KitButton appearance="primary" icon={<Zap className="size-4" />} label={t("빠른 Run")} onClick={onQuick} style={{ width: "100%" }} />}</div>
+      <div className="flex shrink-0 gap-1.5">
+        {kind === "js" ? (
+          <>
+            <ShadButton variant="outline" onClick={onNew} className="h-8 flex-1 text-sm">{t("새 Run")}</ShadButton>
+            <ShadButton onClick={onQuick} className="h-8 flex-1 gap-1.5 text-sm"><Zap className="size-3.5 shrink-0" />{t("빠른 Run")}</ShadButton>
+          </>
+        ) : (
+          <ShadButton variant="outline" onClick={onNew} className="h-8 w-full text-sm">{t("새 Run")}</ShadButton>
+        )}
+      </div>
       <div className="shrink-0"><KitSearch value={query} onChange={(_event: unknown, change: { value: string }) => setQuery(change.value)} placeholder={t("Run 검색")} aria-label={t("Run 검색")} /></div>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto">
         {kind !== "js" && benchmarkError && <p className="m-0 px-2.5 text-xs text-destructive">벤치마크 Run 기록을 불러오지 못했습니다.</p>}

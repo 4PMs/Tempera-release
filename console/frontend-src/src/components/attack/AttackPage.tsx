@@ -223,13 +223,16 @@ export function AttackPage({ runs = [], scenarios = [], historyLoaded = false, i
 
         {taggedByRun === null ? (
           <div role="status" className="rounded-lg border border-dashed border-border px-6 py-14 text-center text-sm text-muted-foreground">{t("기법 태그를 불러오는 중")}</div>
-        ) : layer.cells.size === 0 && layer.id === "observed" ? (
-          <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border px-6 py-14 text-center text-sm text-muted-foreground">
-            <span>{t("관측된 기법은 평가 Run에서만 집계됩니다")}</span>
-            {experimentLayers.some((item) => item.cells.size > 0) && <Button type="button" variant="outline" size="sm" onClick={() => pickLayer("attack-success")}>{t("도달률 보기")}</Button>}
-          </div>
         ) : (
-          mode === "table" ? <TechniqueTable layer={layer} query={query} selectedId={selected} onSelect={setSelected} /> : <AttackMatrix layer={layer} query={query} selectedId={selected} expandAll={expandAll} hideUnscored={hideUnscored} onSelect={setSelected} runsById={runsById} />
+          <div className="flex flex-col gap-3">
+            {layer.cells.size === 0 && layer.id === "observed" && (
+              <p className="m-0 text-xs text-muted-foreground">
+                {t("관측된 기법은 평가 Run에서만 집계됩니다")}
+                {experimentLayers.some((item) => item.cells.size > 0) && <Button type="button" variant="ghost" size="sm" className="ml-2 h-auto px-1.5 py-0.5 text-xs" onClick={() => pickLayer("attack-success")}>{t("도달률 보기")}</Button>}
+              </p>
+            )}
+            {mode === "table" ? <TechniqueTable layer={layer} query={query} selectedId={selected} onSelect={setSelected} /> : <AttackMatrix layer={layer} query={query} selectedId={selected} expandAll={expandAll} hideUnscored={hideUnscored} onSelect={setSelected} runsById={runsById} />}
+          </div>
         )}
 
           </div>{/* end right column */}

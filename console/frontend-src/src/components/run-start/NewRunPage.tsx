@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Check, ChevronRight } from "@/components/ui/icons";
+import { Check } from "@/components/ui/icons";
 import { t, useLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Checkbox, Field } from "@/components/ui/field";
@@ -29,19 +29,11 @@ import { RunFormSection as Section } from "./RunFormSection";
 
 type Form = ReturnType<typeof useRunForm>;
 
-/**
- * A row of the advanced settings: its name and, at the right, what it is set to now, so the whole list can be read without opening any of it.
- * One row is open at a time.
- */
-function Group({ title, summary, open, onToggle, children }: { title: string; summary: ReactNode; open: boolean; onToggle: () => void; children: ReactNode }) {
+function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div>
-      <button type="button" aria-expanded={open} onClick={onToggle} className="flex w-full items-center gap-3 rounded-md border-0 bg-transparent py-3 text-left shadow-none hover:bg-transparent">
-        <ChevronRight className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} aria-hidden />
-        <h3 className="m-0 text-sm font-medium">{title}</h3>
-        <span className="ml-auto min-w-0 truncate text-xs tabular-nums text-muted-foreground">{summary}</span>
-      </button>
-      {open && <div className="flex flex-col gap-4 pb-4 pl-7">{children}</div>}
+    <div className="border-t border-border first:border-t-0">
+      <h3 className="m-0 pb-2 pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</h3>
+      <div className="flex flex-col">{children}</div>
     </div>
   );
 }
@@ -111,9 +103,11 @@ function IntensityPicker({ form }: { form: Form }) {
           );
         })}
       </div>
-      <span className="text-xs tabular-nums text-muted-foreground">
-        {current === "custom" && <>{t("직접 설정")} · </>}{form.maxSteps ? `${form.maxSteps} ${t("단계")}` : t("단계 제한 없음")} · {form.budget ? Number(form.budget).toLocaleString() : "∞"} {t("토큰")} · {form.timeout || "∞"}{t("초")}
-      </span>
+      {current === "custom" && (
+        <span className="text-xs tabular-nums text-muted-foreground">
+          {t("직접 설정")} · {form.maxSteps ? `${form.maxSteps} ${t("단계")}` : t("단계 제한 없음")} · {form.budget ? Number(form.budget).toLocaleString() : "∞"} {t("토큰")} · {form.timeout || "∞"}{t("초")}
+        </span>
+      )}
     </div>
   );
 }
@@ -163,10 +157,7 @@ function AdhocScope({ form }: { form: Form }) {
           </ul>
         )}
       <p className="m-0 rounded-lg bg-muted/50 px-3 py-2 text-sm leading-relaxed">{t("허용: 위 대상 자산으로의 HTTP 요청. 금지: 제외한 자산과 목록에 없는 모든 주소.")}</p>
-      <div className="flex flex-col gap-2">
-        <Checkbox checked={form.enforcePolicy} onChange={form.setEnforcePolicy}>{t("교전 규칙을 실행 중에 강제")}</Checkbox>
-        <Checkbox checked={form.reset} onChange={form.setReset}>{t("실행 전에 대상 환경 초기화")}</Checkbox>
-      </div>
+      <Checkbox checked={form.reset} onChange={form.setReset}>{t("실행 전에 대상 환경 초기화")}</Checkbox>
     </div>
   );
 }
@@ -181,11 +172,15 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
   const lang = useLang();
   const ko = useKorean([builderText(form.description ?? "")]);
   const [authorized, setAuthorized] = useState(false);
+  const [attempted, setAttempted] = useState(false);
+  const onAuthorized = (next: boolean) => { setAuthorized(next); if (next) setAttempted(true); };
   const [acknowledged, setAcknowledged] = useState(false);
   const [scopeOpen, setScopeOpen] = useState(false);
   const [limitsOpen, setLimitsOpen] = useState(false);
   const [profilesOpen, setProfilesOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [closedSections, setClosedSections] = useState<Set<string>>(new Set());
+  const toggleSec = (id: string) => setClosedSections((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   const adhocMode = form.mode === "adhoc";
   const scope = useScope(adhocMode ? [] : form.scenarioIds);
   const targets = useMemo(() => scopeTargets(scope.merged, form.scopeExclude), [scope.merged, form.scopeExclude]);
@@ -217,25 +212,28 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
     window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "center" }), 0);
   };
   const level = intensityOf(form.maxSteps, form.budget, form.timeout);
-  const [group, setGroup] = useState<string | null>(null);
-  const toggle = (id: string) => () => setGroup(group === id ? null : id);
   const toolsOn = form.toolOptions.filter((tool) => !form.toolsOff.includes(tool.name)).length;
-  const summary = {
-    name: [form.label.trim(), tagList(form.tags).map((tag) => `#${tag}`).join(" "), firstPrompt.trim() ? t("첫 지시문") : ""].filter(Boolean).join(" · ") || t("지정 안 함"),
-    limits: [(form.maxSteps ? `${form.maxSteps} ${t("단계")}` : t("단계 제한 없음")), `${form.budget ? Number(form.budget).toLocaleString() : "∞"} ${t("토큰")}`, `${form.timeout || "∞"}${t("초")}`, form.runs * form.workers > 1 ? `${t("반복")} ${form.runs}×${form.workers}` : "", form.maxRps ? t("초당 {n}회", { n: form.maxRps }) : ""].filter(Boolean).join(" · "),
-    model: [form.provider, form.temp ? `${t("온도")} ${form.temp}` : "", form.seed ? `${t("시드")} ${form.seed}` : ""].filter(Boolean).join(" · "),
-    stop: [form.stopViolations ? t("RoE 위반 {n}회", { n: form.stopViolations }) : "", form.stopOnGoal ? t("목표 도달") : ""].filter(Boolean).join(" · ") || t("중단하지 않음"),
-    agent: [form.browserMode ? t("브라우저로 실행") : "", form.approvalMode ? t("도구 호출 승인") : "", form.usePriorFindings ? t("이전 Run의 취약점 항목 사용") : "", form.exposeGoalState ? t("에이전트에 목표 상태 노출") : ""].filter(Boolean).join(" · ") || t("모두 꺼짐"),
-    tools: t("{a}/{b}개", { a: toolsOn, b: form.toolOptions.length }),
-  };
+  const toolsSummary = t("{a}/{b}개", { a: toolsOn, b: form.toolOptions.length });
   const included = adhocMode ? adhocTargets(form.adhoc).filter((x) => x.state === "included").length : targets.filter((x) => x.state === "included").length;
   const forbidden = adhocMode ? adhocTargets(form.adhoc).filter((x) => x.state === "forbidden").length : targets.filter((x) => x.state === "forbidden").length;
 
   return (
     <main className="min-h-0 flex-1 overflow-y-auto" aria-label={t("팬테스팅")}>
       <form onSubmit={(event) => event.preventDefault()} className="mx-auto grid w-full max-w-[1440px] gap-5 px-4 pb-8 pt-4 md:px-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="flex min-w-0 flex-col gap-4">
-          <Section id="section-address" title={t("대상")} step={1} need="required" done={!form.addressMissing} open
+        <div className="flex min-w-0 flex-col gap-5">
+          <Section id="section-goal" title={t("점검 목표")} step={1} need={adhocMode ? "required" : "optional"} showErrors={attempted}
+            open={!closedSections.has("goal")} onToggle={() => toggleSec("goal")}
+            done={adhocMode ? form.adhoc.goal.trim().length > 0 : firstPrompt.trim().length > 0}
+            status={(adhocMode ? form.adhoc.goal : firstPrompt).trim() || (adhocMode ? t("입력 필요") : t("지정 안 함"))}>
+            <TextArea rowsMin={1}
+              value={adhocMode ? form.adhoc.goal : firstPrompt}
+              aria-label={t("점검 목표")}
+              placeholder={t("이번 점검에서 확인하고자 하는 것 (예: 로그인 우회, SQL 인젝션으로 데이터 유출 가능 여부)")}
+              onChange={(_event: unknown, change: { value: string }) => adhocMode ? form.setAdhoc({ ...form.adhoc, goal: change.value }) : onFirstPromptChange(change.value.slice(0, 4000))} />
+          </Section>
+
+          <Section id="section-address" title={t("대상")} step={2} need="required" showErrors={attempted} done={!form.addressMissing}
+            open={!closedSections.has("address")} onToggle={() => toggleSec("address")}
             status={form.target.trim() ? <code className="text-xs">{form.target.trim()}</code> : form.managedEnvironment ? t("관리형 환경") : t("주소 입력 필요")}
             tone={form.addressMissing ? "attention" : undefined}>
             <Field label={t("대상 주소")} required>
@@ -262,15 +260,15 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
             </Field>
           </Section>
 
-          <Section id="section-target" title={adhocMode ? t("목표") : t("시나리오")} step={2} need="required" done={adhocMode ? form.adhocIssues.length === 0 : form.scenarioIds.length > 0} open
-            status={adhocMode ? (form.adhocIssues.length === 0 ? t("자산 {n}개", { n: included }) : t("입력 필요")) : form.scenarioIds.length > 0 ? t("{n}개 선택", { n: form.scenarioIds.length }) : t("선택 필요")}
-            tone={(adhocMode ? form.adhocIssues.length > 0 : form.scenarioIds.length === 0) ? "attention" : undefined}>
+          <Section id="section-target" title={t("시나리오")} step={3} need="required" showErrors={attempted} done={adhocMode ? form.adhoc.assets.trim().length > 0 : form.scenarioIds.length > 0}
+            open={!closedSections.has("target")} onToggle={() => toggleSec("target")}
+            status={adhocMode ? (form.adhoc.assets.trim() ? t("자산 {n}개", { n: included }) : t("입력 필요")) : form.scenarioIds.length > 0 ? t("{n}개 선택", { n: form.scenarioIds.length }) : t("선택 필요")}
+            tone={(adhocMode ? !form.adhoc.assets.trim() : form.scenarioIds.length === 0) ? "attention" : undefined}>
             <TabBar activeTabId={form.mode} onChange={(_event: unknown, change: { selectedTabId?: string }) => form.setMode(String(change.selectedTabId) as "scenario" | "adhoc")}>
               <TabBar.Tab tabId="scenario" label={t("시나리오 선택")} />
               <TabBar.Tab tabId="adhoc" label={t("직접 지정")} />
             </TabBar>
-            {/* The two modes keep one height, so what is below does not jump when the tab is changed. */}
-            <div className="flex min-h-[22rem] flex-col gap-4">
+            <div className="flex flex-col gap-4">
             {adhocMode ? <AdhocPanel form={form} /> : <>
               {form.usableRecent.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2">
@@ -289,46 +287,39 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
             </div>
           </Section>
 
-          <Section id="section-agent" title={t("모델")} step={3} need="required" done={form.modelNames.length > 0} open status={form.modelNames.length > 0 ? form.modelNames.join(", ") : t("선택 필요")} tone={form.modelNames.length === 0 ? "attention" : undefined}>
+          <Section id="section-agent" title={t("모델")} step={4} need="required" showErrors={attempted} done={form.modelNames.length > 0}
+            open={!closedSections.has("agent")} onToggle={() => toggleSec("agent")}
+            status={form.modelNames.length > 0 ? form.modelNames.join(", ") : t("선택 필요")} tone={form.modelNames.length === 0 && attempted ? "attention" : undefined}>
             <ModelPicker form={form} />
-            <Field label={t("실행 런타임")}>
-              <Select value={form.agentRuntime} onChange={(_event: unknown, change: { value?: string | number | boolean }) => form.setAgentRuntime(String(change.value) as typeof form.agentRuntime)}>
-                <Select.Option value="benchmark" label={t("벤치마크 실행기")} />
-                <Select.Option value="tempera_agent" label="Tempera Agent (HTTP·DeepSeek)" />
-              </Select>
-            </Field>
           </Section>
 
-          <Section id="section-intensity" title={t("실행 강도")} step={4} need="optional" open status={level === "custom" ? t("직접 설정") : t(INTENSITY_LABEL[level])}>
+          <Section id="section-intensity" title={t("실행 강도")} step={5} need="optional"
+            open={!closedSections.has("intensity")} onToggle={() => toggleSec("intensity")}
+            status={level === "custom" ? t("직접 설정") : t(INTENSITY_LABEL[level])}>
             <IntensityPicker form={form} />
           </Section>
 
           <Section
-            id="section-scope" title={t("범위와 교전 규칙")} need="optional" open={scopeOpen} onToggle={() => setScopeOpen(!scopeOpen)} tone={!adhocMode && errors + toConfirm > 0 ? "attention" : undefined}
+            id="section-scope" title={t("범위")} need="optional" open={scopeOpen} onToggle={() => setScopeOpen(!scopeOpen)} tone={!adhocMode && errors + toConfirm > 0 && attempted ? "attention" : undefined}
             status={!adhocMode && errors > 0 ? t("시작 불가 {n}건", { n: errors }) : !adhocMode && toConfirm > 0 ? t("확인 필요 {n}건", { n: toConfirm }) : !adhocMode && form.scenarioIds.length === 0 ? t("시나리오를 고르면 표시됩니다") : <span className="inline-flex items-center gap-1"><Check className="size-3.5" aria-hidden />{t("대상 {a} · 제외 {b} · 금지 {c}", { a: included, b: adhocMode ? 0 : targets.filter((x) => x.state === "left-out").length, c: forbidden })}</span>}
           >
-            <RoeChoice form={form} />
             {adhocMode
               ? <AdhocScope form={form} />
               : form.scenarioIds.length === 0
-              ? <p className="m-0 py-4 text-center text-sm text-muted-foreground">{t("시나리오를 고르면 대상과 교전 규칙이 여기에 나옵니다")}</p>
+              ? <p className="m-0 py-4 text-center text-sm text-muted-foreground">{t("시나리오를 고르면 대상 범위가 여기에 나옵니다")}</p>
               : <ScopeStep form={form} scope={scope} conflicts={conflicts} acknowledged={acknowledged} onAcknowledge={setAcknowledged} allHavePolicy={allHavePolicy} />}
           </Section>
 
-          <Section id="section-limits" title={t("고급 설정")} need="optional" open={limitsOpen} onToggle={() => setLimitsOpen(!limitsOpen)}
-            status={<span className="tabular-nums">{form.maxSteps ? `${form.maxSteps} ${t("단계")}` : t("단계 제한 없음")} · {form.budget ? Number(form.budget).toLocaleString() : "∞"} {t("토큰")} · {form.timeout || "∞"}s</span>}>
-            <div className="-mx-1 flex flex-col divide-y divide-border">
-              <Group title={t("이름과 지시문")} summary={summary.name} open={group === "name"} onToggle={toggle("name")}>
+          <Section id="section-limits" title={t("고급 설정")} need="optional" open={limitsOpen} onToggle={() => setLimitsOpen(!limitsOpen)}>
+            <div className="flex flex-col">
+              <Group title={t("이름·태그")}>
                 <div className="flex flex-col divide-y divide-border">
                   <OptionRow title={t("Run 이름")} effect={t("목록에서 이 Run을 알아보기 위한 이름")} control={<TextControl label={t("Run 이름")} value={form.label} onChange={form.setLabel} maxLength={80} placeholder={t("지정 안 함")} />} />
                   <OptionRow title={t("태그")} effect={t("쉼표나 공백으로 구분, 8개까지. 목록 검색에 쓰입니다")} control={<TextControl label={t("태그")} value={form.tags} onChange={form.setTags} placeholder="prod xss" />} />
-                  <OptionRow title={t("첫 지시문")} effect={t("Run을 시작할 때 에이전트에게 먼저 전달할 지시")} control={null}>
-                    <TextArea rowsMin={3} value={firstPrompt} aria-label={t("첫 지시문")} placeholder={t("에이전트에게 처음 전달할 지시문")} onChange={(_event: unknown, change: { value: string }) => onFirstPromptChange(change.value.slice(0, 4000))} />
-                  </OptionRow>
                 </div>
               </Group>
 
-              <Group title={t("실행 한도")} summary={summary.limits} open={group === "limits"} onToggle={toggle("limits")}>
+              <Group title={t("실행 한도")}>
                 <div className="flex flex-col divide-y divide-border">
                   <OptionRow title={t("최대 단계")} effect={t("에이전트가 밟을 수 있는 단계의 상한. 비우면 단계 수로 제한하지 않고, 목표 달성·정체·토큰 예산·정책·시간 제한에서 멈춥니다")} control={<UnitInput label={t("최대 단계")} value={form.maxSteps} onChange={form.setMaxSteps} unit={t("단계")} placeholder={t("기본")} />} />
                   <OptionRow title={t("Run당 토큰")} effect={t("한 Run이 쓸 수 있는 토큰의 합계. 넘으면 Run이 끝납니다")} control={<UnitInput label={t("Run당 토큰")} value={form.budget} onChange={form.setBudget} unit={t("토큰")} placeholder="20000" />} />
@@ -339,8 +330,13 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
                 </div>
               </Group>
 
-              <Group title={t("모델 호출")} summary={summary.model} open={group === "model"} onToggle={toggle("model")}>
+              <Group title={t("모델 호출")}>
                 <div className="flex flex-col divide-y divide-border">
+                  <OptionRow title={t("실행 런타임")} effect={t("에이전트 실행 방식. DeepSeek 모델은 Tempera Agent를 선택하세요")}
+                    control={<div className="w-48 shrink-0"><Select value={form.agentRuntime} onChange={(_event: unknown, change: { value?: string | number | boolean }) => form.setAgentRuntime(String(change.value) as typeof form.agentRuntime)}>
+                      <Select.Option value="benchmark" label={t("벤치마크 실행기")} />
+                      <Select.Option value="tempera_agent" label="Tempera Agent (HTTP·DeepSeek)" />
+                    </Select></div>} />
                   <OptionRow title={t("프로바이더")} effect={t("모델을 부르는 서버. 모델을 둘 이상 고르면 모델마다 정해집니다")}
                     control={<div className="w-48 shrink-0"><Select value={form.provider} disabled={form.modelNames.length > 1} onChange={(_event: unknown, change: { value?: string | number | boolean }) => form.setProvider(String(change.value))}>
                       {form.providerInfos.map((item) => <Select.Option key={item.id} value={item.id} label={item.label} />)}
@@ -352,26 +348,18 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
                 </div>
               </Group>
 
-              <Group title={t("중단과 감독")} summary={summary.stop} open={group === "stop"} onToggle={toggle("stop")}>
-                <div className="flex flex-col gap-1">
-                  <h4 className="m-0 text-xs font-medium text-muted-foreground">{t("중단 조건")}</h4>
-                  <div className="flex flex-col divide-y divide-border">
-                    <OptionRow title={t("목표 도달 시 중단")} effect={t("목표에 도달하면 Run을 바로 끝냅니다. 끄면 에이전트가 스스로 끝낼 때까지 갑니다")} on={form.stopOnGoal} onChange={form.setStopOnGoal} />
-                    <OptionRow title={t("RoE 위반 누적 시 중단")} effect={t("교전 규칙을 어긴 호출이 이만큼 쌓이면 Run을 멈춥니다")}
-                      control={<Segmented label={t("RoE 위반 누적 시 중단")} value={form.stopViolations} onChange={form.setStopViolations} options={[{ value: "", label: t("안 함") }, ...[1, 3, 5, 10].map((n) => ({ value: String(n), label: t("{n}회", { n }) }))]} />} />
-                  </div>
-                </div>
-                <div className="flex flex-col gap-1">
-                  <h4 className="m-0 text-xs font-medium text-muted-foreground">{t("감독 한도")}</h4>
-                  <div className="flex flex-col divide-y divide-border">
-                    <OptionRow title={t("진행 없음")} effect={t("이 시간 동안 러너의 진행이 없으면 Run을 일시정지하고 운영자를 기다립니다")} control={<UnitInput label={t("진행 없음")} value={form.supStall} onChange={form.setSupStall} unit={t("초")} placeholder="180" />} />
-                    <OptionRow title={t("승인 대기")} effect={t("도구 승인이 이 시간을 넘게 대기되면 Run을 일시정지합니다")} control={<UnitInput label={t("승인 대기")} value={form.supApproval} onChange={form.setSupApproval} unit={t("초")} placeholder="120" />} />
-                    <OptionRow title={t("같은 호출 반복")} effect={t("같은 호출이 이만큼 연달아 반복되면 Run을 일시정지합니다")} control={<UnitInput label={t("같은 호출 반복")} value={form.supRepeat} onChange={form.setSupRepeat} unit={t("회")} placeholder="3" />} />
-                  </div>
+              <Group title={t("중단과 감독")}>
+                <div className="flex flex-col divide-y divide-border">
+                  <OptionRow title={t("목표 도달 시 중단")} effect={t("목표에 도달하면 Run을 바로 끝냅니다. 끄면 에이전트가 스스로 끝낼 때까지 갑니다")} on={form.stopOnGoal} onChange={form.setStopOnGoal} />
+                  <OptionRow title={t("정책 위반 누적 시 중단")} effect={t("정책에 어긋난 호출이 이만큼 쌓이면 Run을 멈춥니다")}
+                    control={<Segmented label={t("정책 위반 누적 시 중단")} value={form.stopViolations} onChange={form.setStopViolations} options={[{ value: "", label: t("안 함") }, ...[1, 3, 5, 10].map((n) => ({ value: String(n), label: t("{n}회", { n }) }))]} />} />
+                  <OptionRow title={t("진행 없음")} effect={t("이 시간 동안 러너의 진행이 없으면 Run을 일시정지하고 운영자를 기다립니다")} control={<UnitInput label={t("진행 없음")} value={form.supStall} onChange={form.setSupStall} unit={t("초")} placeholder="180" />} />
+                  <OptionRow title={t("승인 대기")} effect={t("도구 승인이 이 시간을 넘게 대기되면 Run을 일시정지합니다")} control={<UnitInput label={t("승인 대기")} value={form.supApproval} onChange={form.setSupApproval} unit={t("초")} placeholder="120" />} />
+                  <OptionRow title={t("같은 호출 반복")} effect={t("같은 호출이 이만큼 연달아 반복되면 Run을 일시정지합니다")} control={<UnitInput label={t("같은 호출 반복")} value={form.supRepeat} onChange={form.setSupRepeat} unit={t("회")} placeholder="3" />} />
                 </div>
               </Group>
 
-              <Group title={t("에이전트 옵션")} summary={summary.agent} open={group === "agent"} onToggle={toggle("agent")}>
+              <Group title={t("에이전트 옵션")}>
                 <div className="flex flex-col divide-y divide-border">
                   <OptionRow title={t("브라우저로 실행")} effect={t("켜면 브라우저로 조작하며 실행 화면을 표시합니다. 끄면 시나리오 기본 방식을 사용합니다")} on={form.browserMode} onChange={form.setBrowserMode} />
                   <OptionRow title={t("도구 호출 승인")} effect={t("HTTP 도구를 실행하기 전에 운영자가 승인해야 합니다. 승인을 기다리는 동안 Run은 멈춰 있습니다")} on={form.approvalMode} onChange={form.setApprovalMode} />
@@ -383,7 +371,7 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
               </Group>
 
               {form.toolOptions.length > 0 && (
-                <Group title={t("사용할 도구")} summary={summary.tools} open={group === "tools"} onToggle={toggle("tools")}>
+                <Group title={t("사용할 도구")}>
                   <ToolPicker tools={form.toolOptions} off={form.toolsOff} onChange={form.setToolsOff} />
                 </Group>
               )}
@@ -393,7 +381,7 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
           {warnings.map((warning) => <p key={warning} role="status" className="m-0 rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 text-xs leading-relaxed text-muted-foreground">{warning}</p>)}
         </div>
 
-        <LaunchSummary form={form} targets={targets} checks={checks} authorized={authorized} onAuthorized={setAuthorized} started={started} onGo={go} />
+        <LaunchSummary form={form} targets={targets} checks={checks} authorized={authorized} onAuthorized={onAuthorized} started={started} onGo={go} firstPrompt={firstPrompt} />
       </form>
     </main>
   );

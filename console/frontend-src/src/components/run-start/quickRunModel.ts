@@ -12,8 +12,9 @@ export function quickContext(providers: Profile[], active: { model?: string; has
 }
 
 /** A draft Run: its target and model are reserved, the agent starts with the first instruction typed on its page. No step cap, token budget or timeout: it goes on until the agent concludes. */
-export const draftRequest = (model: { model: string; provider: string }, environment: Target) => ({
-  model: model.model, provider: model.provider, environment: environment.name,
+export const draftRequest = (model: { model: string; provider: string } | null, environment: Target | null) => ({
+  ...(model ? { model: model.model, provider: model.provider } : {}),
+  ...(environment ? { environment: environment.name, target_url: environment.base_url } : {}),
   target_mode: "managed", run_profile: "assessment", approval_mode: "auto", planner_mode: "single",
-  autonomous_unbounded: true, parallel_workers: 4, target_url: environment.base_url,
+  autonomous_unbounded: true, parallel_workers: 4,
 });
