@@ -2,14 +2,15 @@ import { msg, t, useLang } from "@/i18n";
 import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { MoreHorizontal } from "@/components/ui/icons";
-import { Button, Dropdown, Menu, Message, Paginator, Search, Select, Table, TabBar, WaitSpinner } from "@/components/ui/kit";
+import { Button, Dropdown, Menu, Message, Paginator, Search, Select, Table, WaitSpinner } from "@/components/ui/kit";
 import type { Scenario } from "../scenario/types";
 import type { PageRun } from "../run-history/types";
 import { formatRelativeTime } from "../../utils/format";
 import { isCustomScenario, useScenarioAuthoring } from "./useScenarioAuthoring";
 import { useUrlParam } from "@/lib/useUrlParam";
 import { SCENARIO_CATEGORIES, UNKNOWN_ENVIRONMENT } from "../../constants/scenarioCategories";
-import { PAGE_BODY } from "../layout/PageHeader";
+import { PAGE_BODY, SEARCH_WIDTH, Toolbar } from "../layout/PageHeader";
+import { Blankslate } from "../ui/blankslate";
 import { ControlLinkSheet } from "../controls/ControlLinkSheet";
 import { ControlTags } from "../controls/ControlTags";
 import { useControls } from "../controls/useControls";
@@ -147,11 +148,11 @@ export function ScenarioLibraryPage({ scenarios, loading, error, onRetry, runs, 
           </Message>
         )}
 
-        <TabBar activeTabId={tier} onChange={(_event: unknown, change: { selectedTabId?: string }) => setTier(String(change.selectedTabId) as typeof tier)}>
-          {TIERS.map((item) => <TabBar.Tab key={item.id} tabId={item.id} label={t(item.label)} />)}
-        </TabBar>
-        <div className="flex flex-wrap items-center gap-2">
-          <Search inline value={query} onChange={(_event: unknown, change: { value: string }) => setQuery(change.value)} placeholder={t("ID, 제목, 설명 검색")} style={{ width: 280, flex: "none" }} />
+        <Toolbar
+          filter={{ label: t("시나리오 구분"), value: tier, onChange: setTier, options: TIERS.map((item) => ({ value: item.id, label: t(item.label) })) }}
+          count={filtering ? `${rows.length} / ${catalogScenarios.length}` : t("{n}개", { n: catalogScenarios.length })}
+        >
+          <Search inline value={query} onChange={(_event: unknown, change: { value: string }) => setQuery(change.value)} placeholder={t("ID, 제목, 설명 검색")} style={{ width: SEARCH_WIDTH, flex: "none" }} />
           <Select inline value={category} onChange={(_event: unknown, change: { value?: string | number | boolean }) => setCategory(String(change.value))} style={{ width: 200, flex: "none" }}>
             <Select.Option value="all" label={t("모든 카테고리")} />
             {categories.map(([id, label]) => <Select.Option key={id} value={id} label={label} />)}
@@ -162,13 +163,12 @@ export function ScenarioLibraryPage({ scenarios, loading, error, onRetry, runs, 
             <Select.Option value="name" label={t("기본 순서")} />
           </Select>
           {filtering && <Button appearance="subtle" label={t("필터 초기화")} onClick={() => { setQuery(""); setTier("all"); setCategory("all"); }} />}
-          <span className="text-muted-foreground tabular-nums">{filtering ? `${rows.length} / ${catalogScenarios.length}` : t("{n}개", { n: catalogScenarios.length })}</span>
-        </div>
+        </Toolbar>
 
         {(benchmarkKind ? benchmarkData.error : error) && <Message type="error">{t((benchmarkKind ? benchmarkData.error : error) ?? "")} {!benchmarkKind && onRetry && <Button appearance="subtle" label={t("다시 시도")} onClick={onRetry} disabled={loading} />}</Message>}
         {(benchmarkKind ? benchmarkData.tasks === null : loading && catalogScenarios.length === 0) ? <WaitSpinner size="large" />
           : !benchmarkKind && error && catalogScenarios.length === 0 ? null
-          : rows.length === 0 ? <Message type="info">{benchmarkKind ? t("조건에 맞는 문제가 없습니다.") : catalogScenarios.length ? t("조건에 맞는 시나리오가 없습니다.") : t("시나리오가 없습니다. ‘시나리오 조립’에서 추가해 주세요.")}</Message>
+          : rows.length === 0 ? <Blankslate title={benchmarkKind ? t("조건에 맞는 문제가 없습니다") : catalogScenarios.length ? t("조건에 맞는 시나리오가 없습니다") : t("시나리오가 없습니다")} description={!benchmarkKind && !catalogScenarios.length ? t("‘시나리오 조립’에서 추가해 주세요.") : undefined} />
           : (
             <Table headType="inline">
               <Table.Head>

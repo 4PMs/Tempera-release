@@ -37,10 +37,6 @@
   const CSS = `
 .tpllm{display:flex;flex-direction:column;gap:12px;width:100%;max-width:1440px;margin:0 auto;padding:16px 24px 32px;color:var(--foreground);font-size:14px;line-height:20px}
 .tpllm *{box-sizing:border-box}
-.tpllm-tabs{display:flex;gap:4px;border-bottom:1px solid var(--border)}
-.tpllm-tab{position:relative;height:40px;padding:0 12px;border:0;background:transparent;color:var(--muted-foreground);font:inherit;font-weight:500;cursor:default}
-.tpllm-tab.is-on{color:var(--foreground)}
-.tpllm-tab.is-on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:2px;background:var(--primary)}
 .tpllm-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .tpllm-search{position:relative;width:260px;max-width:100%}
 .tpllm-search svg{position:absolute;left:10px;top:8px;color:var(--muted-foreground);pointer-events:none}
@@ -219,12 +215,11 @@
     else body.innerHTML = `<div class="tpllm-grid">${shown.map(cardHtml).join("")}</div>`;
   };
 
-  // The shell (tabs + toolbar) is built once so typing in the search box keeps focus.
+  // The shell (toolbar) is built once so typing in the search box keeps focus.
   const render = () => {
     if (!root) return;
     if (!root.querySelector(".tpllm")) {
       root.innerHTML = `<div class="tpllm">
-        <div class="tpllm-tabs" role="tablist"><button type="button" class="tpllm-tab is-on" role="tab" aria-selected="true">모델 프로필</button></div>
         <div class="tpllm-bar">
           <label class="tpllm-search">${icon("search")}<input class="tpllm-field" data-search type="search" placeholder="모델 검색" aria-label="모델 검색" autocomplete="off"></label>
           <select class="tpllm-field" data-filter aria-label="Provider 필터"><option value="all">모든 Provider</option>${PROVIDERS.map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}</select>

@@ -9,9 +9,9 @@ import { toast } from "@/components/ui/sonner";
 import { api } from "../../api/client";
 import { useEnvironment } from "../../app/environment";
 import { rangeQuery, useTimeRange } from "../../lib/timeRange";
-import { PAGE_BODY } from "../layout/PageHeader";
+import { PAGE_BODY, SEARCH_WIDTH, Toolbar } from "../layout/PageHeader";
+import { Blankslate } from "../ui/blankslate";
 import { Button, Dropdown, Menu, Message, Search, Table } from "@/components/ui/kit";
-import { Segmented } from "@/components/ui/segmented";
 import { ShareBar } from "../overview/ShareBar";
 import { formatRelativeTime } from "../../utils/format";
 import type { EnvironmentTarget } from "../run-start/useRunForm";
@@ -129,14 +129,13 @@ export function EnvironmentsPage({ onOpen, onOpenDetail, onRegisterOpenChange }:
   return (
     <main className="flex-1 overflow-y-auto" aria-label={t("환경")}>
       <div className={`${PAGE_BODY} gap-3`}>
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="min-w-20 text-sm font-medium tabular-nums">{waiting ? null : t("{n}개 환경", { n: shown.length })}</span>
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <Segmented label={t("연결 상태")} value={statusFilter} onChange={setStatusFilter} options={tabs.map((tab) => ({ value: tab.value, label: tab.label, count: waiting ? undefined : tab.count }))} />
-            <Search inline value={query} onChange={(_event: unknown, change: { value: string }) => setQuery(change.value)} placeholder={t("검색")} style={{ width: 220, flex: "none" }} />
-            <Button appearance="primary" label={t("환경 등록")} onClick={() => { setRegistering(true); onRegisterOpenChange?.(true); }} />
-          </div>
-        </div>
+        <Toolbar
+          filter={{ label: t("연결 상태"), value: statusFilter, onChange: setStatusFilter, options: tabs.map((tab) => ({ value: tab.value, label: tab.label, count: waiting ? undefined : tab.count })) }}
+          count={waiting ? null : t("{n}개 환경", { n: shown.length })}
+          actions={<Button appearance="primary" label={t("환경 등록")} onClick={() => { setRegistering(true); onRegisterOpenChange?.(true); }} />}
+        >
+          <Search inline value={query} onChange={(_event: unknown, change: { value: string }) => setQuery(change.value)} placeholder={t("검색")} style={{ width: SEARCH_WIDTH, flex: "none" }} />
+        </Toolbar>
         <RegisterEnvironmentDialog open={registering} onOpenChange={(open) => { setRegistering(open); onRegisterOpenChange?.(open); }} onRegistered={(name) => { reload(); select(name); onOpenDetail(name); }} />
         {waiting ? (
           <div className="overflow-hidden rounded-lg border border-border" aria-busy="true">
@@ -147,20 +146,10 @@ export function EnvironmentsPage({ onOpen, onOpenDetail, onRegisterOpenChange }:
             ))}
           </div>
         ) : shown.length === 0 ? (
-          <div className="overflow-hidden rounded-lg border border-border">
-            <Table headType="inline">
-              <Table.Head>
-                <Table.HeadCell>{t("환경")}</Table.HeadCell>
-                <Table.HeadCell>{t("단계")}</Table.HeadCell>
-                <Table.HeadCell>{t("연결")}</Table.HeadCell>
-                <Table.HeadCell align="right">{t("확인된 취약점")}</Table.HeadCell>
-                <Table.HeadCell align="right">{t("RoE 위반")}</Table.HeadCell>
-                <Table.HeadCell align="right">{t("마지막 Run")}</Table.HeadCell>
-              </Table.Head>
-              <Table.Body>{null}</Table.Body>
-            </Table>
-            <p className="m-0 border-t border-border px-4 py-10 text-center text-sm text-muted-foreground">{(environments ?? []).length === 0 ? t("등록된 환경이 없습니다. 환경 등록으로 대상 주소를 추가하세요.") : statusFilter !== "all" ? t("이 상태의 환경이 없습니다.") : t("검색 결과가 없습니다.")}</p>
-          </div>
+          <Blankslate
+            title={(environments ?? []).length === 0 ? t("등록된 환경이 없습니다") : statusFilter !== "all" ? t("이 상태의 환경이 없습니다") : t("검색 결과가 없습니다")}
+            description={(environments ?? []).length === 0 ? t("환경 등록으로 대상 주소를 추가하세요.") : undefined}
+          />
         ) : (
           <Table stripeRows headType="inline">
             <Table.Head>

@@ -6,10 +6,11 @@ import { cn } from "@/lib/utils";
 import { Button as ShadButton } from "@/components/ui/button";
 import { TONE_DOT } from "@/components/ui/badge";
 import { FacetSelect } from "@/components/ui/facet-select";
-import { Button, Dropdown, Menu, Message, Search, Table, TabBar, WaitSpinner } from "@/components/ui/kit";
+import { Button, Dropdown, Menu, Message, Search, Table, WaitSpinner } from "@/components/ui/kit";
 import { cweTitle, owaspTitle, techniqueTitle } from "../../constants/securityNames";
 import { Time } from "@/components/ui/time";
-import { PAGE_BODY } from "../layout/PageHeader";
+import { PAGE_BODY, SEARCH_WIDTH, Toolbar } from "../layout/PageHeader";
+import { Blankslate } from "../ui/blankslate";
 import { useFindings } from "../overview/useFindings";
 import { BAND_LABEL, type Finding, type FindingStatus, type ScoreBand } from "../overview/findingsFeed";
 import { vectorMetrics } from "../run-analysis/findingsModel";
@@ -331,7 +332,7 @@ function FlatTable({ items, environment, onStartRun, onOpenRun, onStatusChanged 
     onSort: () => setSort((current) => (current?.key === key ? (current.dir === "asc" ? { key, dir: "desc" as const } : null) : { key, dir: key === "cwe" ? ("asc" as const) : ("desc" as const) })),
     className: sort?.key === key ? undefined : "[&_svg]:opacity-0 hover:[&_svg]:opacity-60 focus-within:[&_svg]:opacity-60",
   });
-  if (items.length === 0) return <Message type="info">{t("조건에 맞는 취약점이 없습니다.")}</Message>;
+  if (items.length === 0) return <Blankslate title={t("조건에 맞는 취약점이 없습니다")} />;
   return (
     <Table className="expansion-focus-table" stripeRows headType="inline" rowExpansion="single">
       <Table.Head>
@@ -411,14 +412,9 @@ export function FindingsPage({ onStartRun, onOpenRun }: {
   return (
     <main className="flex-1 overflow-y-auto" aria-label={t("취약점 항목")}>
       <div className={cn(PAGE_BODY, "gap-3")}>
-        <TabBar activeTabId={statusFilter} onChange={(_event: unknown, change: { selectedTabId?: string }) => setStatusFilter(String(change.selectedTabId) as StatusFilter)}>
-          <TabBar.Tab tabId="all" label={`${t("전체")} ${findings.length}`} />
-          {STATUS_ORDER.filter((status) => countOf(status) > 0 || statusFilter === status).map((status) => <TabBar.Tab key={status} tabId={status} label={`${t(STATUS_LABEL[status])} ${countOf(status)}`} />)}
-        </TabBar>
-        <div className="flex flex-wrap items-center gap-2">
-          <Search inline value={query} onChange={(_event: unknown, change: { value: string }) => setQuery(change.value)} placeholder={t("CWE, 이름 검색")} style={{ width: 260, flex: "none" }} />
-          <FacetSelect label={t("심각도")} options={BANDS.map((b) => ({ value: b, label: t(BAND_LABEL[b as ScoreBand]), count: findings.filter((f) => f.score?.band === b).length }))} selected={bands} onChange={setBands} />
-          <div className="ml-auto">
+        <Toolbar
+          filter={{ label: t("처리 상태"), value: statusFilter, onChange: setStatusFilter, options: [{ value: "all" as StatusFilter, label: t("전체"), count: findings.length }, ...STATUS_ORDER.filter((status) => countOf(status) > 0 || statusFilter === status).map((status) => ({ value: status as StatusFilter, label: t(STATUS_LABEL[status]), count: countOf(status) }))] }}
+          actions={
             <Dropdown toggle={<Button appearance="secondary" isMenu label={t("내보내기")} />}>
               <Menu>
                 <Menu.Heading>{t("지금 보이는 {n}건", { n: shown.length })}</Menu.Heading>
@@ -428,10 +424,13 @@ export function FindingsPage({ onStartRun, onOpenRun }: {
                 <Menu.Item onClick={() => doExport("zip")}>{t("ZIP · 셋 모두")}</Menu.Item>
               </Menu>
             </Dropdown>
-          </div>
-        </div>
+          }
+        >
+          <Search inline value={query} onChange={(_event: unknown, change: { value: string }) => setQuery(change.value)} placeholder={t("CWE, 이름 검색")} style={{ width: SEARCH_WIDTH, flex: "none" }} />
+          <FacetSelect label={t("심각도")} options={BANDS.map((b) => ({ value: b, label: t(BAND_LABEL[b as ScoreBand]), count: findings.filter((f) => f.score?.band === b).length }))} selected={bands} onChange={setBands} />
+        </Toolbar>
         {findings.length === 0
-          ? <Message type="info">{empty || !environment ? t("등록된 환경이 없습니다.") : t("이 환경에 발견된 취약점이 없습니다.")}</Message>
+          ? <Blankslate title={empty || !environment ? t("등록된 환경이 없습니다") : t("발견된 취약점이 없습니다")} description={empty || !environment ? t("환경을 등록하면 발견된 취약점이 여기에 모입니다.") : t("이 환경에서 Run을 실행하면 발견된 취약점이 여기에 쌓입니다.")} />
           : <FlatTable items={shown} environment={environment ?? ""} onStartRun={onStartRun} onOpenRun={onOpenRun} onStatusChanged={onStatusChanged} />}
       </div>
     </main>

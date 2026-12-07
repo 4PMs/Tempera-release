@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Segmented, type SegmentOption } from "@/components/ui/segmented";
 
 /** Width shared by every page body. The shell applies the page padding once. */
 export const PAGE_BODY = "page-body mx-auto flex w-full max-w-[1440px] flex-col px-4 pb-8 pt-4 md:px-6";
@@ -7,4 +8,25 @@ export const PAGE_BODY = "page-body mx-auto flex w-full max-w-[1440px] flex-col 
 export function PageHeader({ actions }: { actions?: ReactNode }) {
   if (!actions) return null;
   return <div className="flex flex-wrap items-center justify-end gap-3">{actions}</div>;
+}
+
+/** Search box width every list page uses. */
+export const SEARCH_WIDTH = 260;
+
+/**
+ * The row under a list page's top: the view filter on the left, then search and selects, the count, and the main action at the far right.
+ * A filter is a Segmented control, never a tab bar: tabs switch between views, filters narrow one list. A filter with a single option is not shown.
+ */
+export function Toolbar<T extends string>({ filter, children, count, actions }: {
+  filter?: { label: string; value: T; onChange: (value: T) => void; options: SegmentOption<T>[] };
+  children?: ReactNode; count?: ReactNode; actions?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {filter && filter.options.length > 1 && <Segmented label={filter.label} value={filter.value} onChange={filter.onChange} options={filter.options} />}
+      {children}
+      {count != null && <span className="text-sm text-muted-foreground tabular-nums">{count}</span>}
+      {actions && <div className="ml-auto flex items-center gap-2">{actions}</div>}
+    </div>
+  );
 }

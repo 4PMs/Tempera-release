@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type ToolKind, type ToolMeta, type ToolStats } from "@/api/client";
-import { PAGE_BODY } from "@/components/layout/PageHeader";
+import { PAGE_BODY, SEARCH_WIDTH, Toolbar } from "@/components/layout/PageHeader";
+import { Blankslate } from "@/components/ui/blankslate";
 import { Field } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
-import { Button, Message, Search, Select, Switch, TabBar, Text, TextArea, WaitSpinner } from "@/components/ui/kit";
+import { Button, Message, Search, Select, Switch, Text, TextArea, WaitSpinner } from "@/components/ui/kit";
 import { RefreshCw } from "lucide-react";
 import { ToolIcon } from "./ToolIcon";
 import { t, msg } from "@/i18n";
@@ -242,29 +243,24 @@ export function ToolCatalogPage() {
     <main className="flex-1 overflow-y-auto" aria-label={t("도구 카탈로그")}>
       <div className={`${PAGE_BODY} gap-3`}>
         {error && <Message type="error">{error}</Message>}
-        <div className="flex flex-col gap-1">
-          <TabBar activeTabId={section} onChange={(_event: unknown, change: { selectedTabId?: string }) => setSection(String(change.selectedTabId) as typeof section)}>
-            <TabBar.Tab tabId="all" label={<>{t("전체")} <span className="tabular-nums text-muted-foreground">{all.length}</span></>} />
-            <TabBar.Tab tabId="builtin" label={<>{t("기본")} <span className="tabular-nums text-muted-foreground">{builtin.length}</span></>} />
-            <TabBar.Tab tabId="custom" label={<>{t("커스텀")} <span className="tabular-nums text-muted-foreground">{custom.length}</span></>} />
-          </TabBar>
-          <p className="m-0 text-xs text-muted-foreground">{benchmarkKind ? "이 환경의 도구 선택은 별도로 저장됩니다. 현재 벤치마크 worker는 도구 선택 요청을 지원하지 않아 실행에는 적용되지 않습니다." : "도구 On/Off는 이 환경의 새 Run부터 적용됩니다. 실행 중인 Run은 이전 설정을 유지합니다."}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Search inline value={query} onChange={(_event: unknown, change: { value: string }) => setQuery(change.value)} placeholder={t("도구 검색")} style={{ width: 260, flex: "none" }} />
+        <Toolbar
+          filter={{ label: t("도구 구분"), value: section, onChange: setSection, options: [{ value: "all", label: t("전체"), count: all.length }, { value: "builtin", label: t("기본"), count: builtin.length }, { value: "custom", label: t("커스텀"), count: custom.length }] }}
+          actions={<>
+            <Button appearance="subtle" aria-label={t("새로 고침")} title={t("새로 고침")} disabled={loading || !selectedEnvironment} onClick={() => void load()}><RefreshCw className="size-4" strokeWidth={1.5} aria-hidden /></Button>
+            <Button appearance="primary" label={t("도구 추가")} disabled={!selectedEnvironment} onClick={() => setAdding(true)} />
+          </>}
+        >
+          <Search inline value={query} onChange={(_event: unknown, change: { value: string }) => setQuery(change.value)} placeholder={t("도구 검색")} style={{ width: SEARCH_WIDTH, flex: "none" }} />
           <Select inline value={category} onChange={(_event: unknown, change: { value?: string | number | boolean }) => setCategory(String(change.value))} style={{ width: 170, flex: "none" }}>
             <Select.Option value="all" label={t("모든 분류")} />
             {categories.map((item) => <Select.Option key={item} value={item} label={CATEGORY_LABEL[item] ? t(CATEGORY_LABEL[item]) : item} />)}
           </Select>
-          <div className="ml-auto flex gap-2">
-            <Button appearance="subtle" aria-label={t("새로 고침")} title={t("새로 고침")} disabled={loading || !selectedEnvironment} onClick={() => void load()}><RefreshCw className="size-4" strokeWidth={1.5} aria-hidden /></Button>
-            <Button appearance="primary" label={t("도구 추가")} disabled={!selectedEnvironment} onClick={() => setAdding(true)} />
-          </div>
-        </div>
+        </Toolbar>
+        {benchmarkKind && <p className="m-0 text-xs text-muted-foreground">{t("이 환경의 도구 선택은 별도로 저장됩니다. 현재 벤치마크 worker는 도구 선택 요청을 지원하지 않아 실행에는 적용되지 않습니다.")}</p>}
 
         {!metadataReady || selectedEnvironment && loading ? <WaitSpinner size="large" />
-          : !selectedEnvironment ? <Message type="info">도구 설정을 보려면 환경을 하나 선택하세요.</Message>
-          : filtered.length === 0 ? <Message type="info">조건에 맞는 도구가 없습니다.</Message>
+          : !selectedEnvironment ? <Blankslate title={t("선택한 환경이 없습니다")} description={t("도구 설정을 보려면 환경을 하나 선택하세요.")} />
+          : filtered.length === 0 ? <Blankslate title={t("조건에 맞는 도구가 없습니다")} />
           : (
             <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(16rem, 1fr))" }}>
               {filtered.map((tool) => <ToolCard key={tool.name} tool={tool} stats={benchmarkKind ? undefined : statsMap[tool.name]} onOpen={() => setOpenName(tool.name)} />)}

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { t, useLang } from "@/i18n";
 import { Time } from "@/components/ui/time";
-import { Message, Paginator, Search, Table, TabBar, WaitSpinner } from "@/components/ui/kit";
+import { Message, Paginator, Search, Select, Table, WaitSpinner } from "@/components/ui/kit";
 import { api } from "../../api/client";
 import { BAND_LABEL } from "../overview/findingsFeed";
 import type { ScoreBand } from "../overview/findingsFeed";
 import { duration } from "../analysis/analysisModel";
-import { PAGE_BODY } from "../layout/PageHeader";
+import { PAGE_BODY, SEARCH_WIDTH, Toolbar } from "../layout/PageHeader";
+import { Blankslate } from "../ui/blankslate";
 import type { PageRun } from "../run-history/types";
 import { QUEUES, queueCounts, queueTrends, queuesOf, type Queue, type RunScore } from "./listModel";
 import { STATUS_LABEL } from "./overviewModel";
@@ -169,22 +170,18 @@ export function RunListPage({ runs, historyLoaded, titleOf, onOpen }: Props) {
     <main className="flex-1 overflow-y-auto" aria-label={t("Run 분석")}>
       <div className={`${PAGE_BODY} gap-3`}>
         {benchmarkError && <Message type="error">{benchmarkError}</Message>}
-        <TabBar activeTabId={queue ?? "all"} onChange={(_event: unknown, data: { selectedTabId?: string }) => setQueue(data.selectedTabId === "all" ? null : (data.selectedTabId as Queue))}>
-          <TabBar.Tab tabId="all" label={`${t("전체")} ${scoped.length}`} />
-          {QUEUES.map((id) => <TabBar.Tab key={id} tabId={id} label={`${t(QUEUE_LABEL[id])} ${counts[id]}`} />)}
-        </TabBar>
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-sm">{t("환경")}
-            <select className="rounded-md border border-border bg-background px-2 py-1" value={environmentFilter} onChange={(event) => setEnvironmentFilter(event.target.value)}>
-              <option value="">{t("전체")}</option>
-              {environments.map((name) => <option key={name} value={name}>{name}</option>)}
-            </select>
-          </label>
-          <Search inline value={query} onChange={(_event: unknown, data: { value: string }) => setQuery(data.value)} placeholder={t("시나리오, Run ID, 모델 검색")} style={{ width: 320, flex: "none" }} />
-          <span className="text-muted-foreground">{t("{n}개 중 {m}개 Run", { n: scoped.length, m: rows.length })}{rows.length > PAGE_SIZE ? ` · ${at * PAGE_SIZE + 1}–${at * PAGE_SIZE + shown.length}` : ""}</span>
+        <Toolbar
+          filter={{ label: t("Run 분류"), value: (queue ?? "all") as "all" | Queue, onChange: (value) => setQueue(value === "all" ? null : value), options: [{ value: "all", label: t("전체"), count: scoped.length }, ...QUEUES.map((id) => ({ value: id, label: t(QUEUE_LABEL[id]), count: counts[id] }))] }}
+          count={<>{t("{n}개 중 {m}개 Run", { n: scoped.length, m: rows.length })}{rows.length > PAGE_SIZE ? ` · ${at * PAGE_SIZE + 1}–${at * PAGE_SIZE + shown.length}` : ""}</>}
+        >
+          <Search inline value={query} onChange={(_event: unknown, data: { value: string }) => setQuery(data.value)} placeholder={t("시나리오, Run ID, 모델 검색")} style={{ width: SEARCH_WIDTH, flex: "none" }} />
+          <Select inline value={environmentFilter} onChange={(_event: unknown, change: { value?: string | number | boolean }) => setEnvironmentFilter(String(change.value ?? ""))} style={{ width: 170, flex: "none" }}>
+            <Select.Option value="" label={t("모든 환경")} />
+            {environments.map((name) => <Select.Option key={name} value={name} label={name} />)}
+          </Select>
           {QUEUES.reduce((sum, id) => sum + counts[id], 0) > scoped.length && <span className="text-xs text-muted-foreground/80">{t("한 Run은 여러 큐에 속할 수 있습니다")}</span>}
-        </div>
-        {(
+        </Toolbar>
+        {rows.length > 0 && (
           <Table stripeRows headType="inline" className="[&_td]:px-2 [&_th]:px-2">
             <Table.Head>
               <Table.HeadCell>{t("환경")}</Table.HeadCell>
@@ -226,7 +223,7 @@ export function RunListPage({ runs, historyLoaded, titleOf, onOpen }: Props) {
             </Table.Body>
           </Table>
         )}
-        {rows.length === 0 && <p className="m-0 rounded-lg border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">{sorted.length === 0 ? t("끝난 Run이 없습니다.") : t("조건에 맞는 Run이 없습니다.")}</p>}
+        {rows.length === 0 && <Blankslate title={sorted.length === 0 ? t("끝난 Run이 없습니다") : t("조건에 맞는 Run이 없습니다")} />}
         {pages > 1 && <Paginator current={at + 1} totalPages={pages} onChange={(_event: unknown, data: { page: number }) => setPage(data.page - 1)} />}
       </div>
     </main>
