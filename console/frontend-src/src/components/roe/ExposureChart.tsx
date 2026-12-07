@@ -22,11 +22,13 @@ export function ExposureChart({ policy, at, compact = false, list = true }: { po
   const rows = useMemo(() => exposureOf(policy, at), [policy, at]);
   const build = useCallback((p: ChartPalette) => {
     const names = rows.map((row) => row.target);
+    /** Names start at the chart's left edge, where the legend and the facts below start, and the bars all begin at one line after them. */
+    const label = compact ? 112 : 136;
     const bar = (name: string, key: "allow" | "hold" | "deny", itemStyle: object) => ({
       name, type: "bar" as const, stack: "a", barWidth: compact ? 10 : 14, data: rows.map((row) => row[key]), itemStyle, emphasis: { disabled: true },
     });
     return {
-      grid: { ...GRID, left: 4, right: 8, top: 0, bottom: 0 },
+      grid: { ...GRID, left: label, right: 0, top: 0, bottom: 0, containLabel: false },
       tooltip: {
         trigger: "axis" as const, axisPointer: { type: "shadow" as const }, padding: 0,
         formatter: (raw: unknown) => {
@@ -40,7 +42,7 @@ export function ExposureChart({ policy, at, compact = false, list = true }: { po
         },
       },
       xAxis: { type: "value" as const, max: 15, show: false },
-      yAxis: { type: "category" as const, inverse: true, data: names, axisLine: { show: false }, axisTick: { show: false }, axisLabel: { color: p.ink, fontSize: compact ? 11 : 12, width: compact ? 110 : 124, overflow: "truncate" as const, formatter: (name: string) => clip(name, compact ? 19 : 22) } },
+      yAxis: { type: "category" as const, inverse: true, data: names, axisLine: { show: false }, axisTick: { show: false }, axisLabel: { color: p.ink, fontSize: compact ? 11 : 12, align: "left" as const, margin: label, width: label - 12, overflow: "truncate" as const, formatter: (name: string) => clip(name, compact ? 19 : 22) } },
       series: [
         bar(t("허용"), "allow", { color: withAlpha(p.ink, 0.28) }),
         bar(t("승인 대기"), "hold", { color: "transparent", borderColor: p.ink, borderWidth: 1, decal: { symbol: "rect", dashArrayX: [1, 0], dashArrayY: [2, 3], rotation: Math.PI / 4, color: p.ink } }),
