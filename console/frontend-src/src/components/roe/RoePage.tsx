@@ -142,7 +142,7 @@ export const SAMPLE_ROES: { title: string; industry: string; form: Form }[] = [
   },
   {
     title: "제조 스마트팩토리 경계 점검", industry: "제조·OT",
-    form: { ...blank(), company_id: "hanul-motors", engagement_id: "smart-factory-dmz-2026", label: "제조 스마트팩토리 경계 RoE", environment_id: "tempera-demo-web", valid_from: "2026-11-24T09:00", valid_until: "2026-11-26T18:00",
+    form: { ...blank(), test_type: "network", company_id: "hanul-motors", engagement_id: "smart-factory-dmz-2026", label: "제조 스마트팩토리 경계 RoE", environment_id: "tempera-demo-web", valid_from: "2026-11-24T09:00", valid_until: "2026-11-26T18:00",
       scope_rules: [
         { selector_type: "cidr", value: "172.22.10.0/24", access_level: "active_test", include_subdomains: false, source_reference: "네트워크 도면 DMZ" },
         { selector_type: "ip", value: "172.22.20.15", access_level: "observe_only", include_subdomains: false, source_reference: "자산목록 HMI-02" },

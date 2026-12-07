@@ -48,6 +48,10 @@ export const ACTIONS = [
 export const STRICTNESS: Record<Decision, number> = { allow: 0, require_approval: 1, deny: 2 };
 export const stricter = (a: Decision | undefined, b: Decision | undefined): Decision | undefined => (a == null ? b : b == null ? a : STRICTNESS[b] > STRICTNESS[a] ? b : a);
 
+/** What a RoE tests, as the editor names it. */
+export const TEST_TYPE_LABEL: Record<string, string> = { web: "웹·API", network: "네트워크", cloud: "클라우드", redteam: "레드팀" };
+export const testTypeName = (id?: string) => (id ? TEST_TYPE_LABEL[id] ?? id : "");
+
 export const actionName = (id: string) => ACTIONS.find(([key]) => key === id)?.[1] ?? id;
 
 /** The levels of a target, from the least a tester may do to the most; the order of the select in the editor. */

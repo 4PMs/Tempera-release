@@ -1,0 +1,1 @@
+import"./rolldown-runtime-DoHqwKmD.js";import{Bi as e,ns as t,zi as n}from"./index-DIn_Qmuc.js";t();var r=n();function i({className:t,...n}){return(0,r.jsx)(`div`,{className:e(`surface`,t),...n})}export{i as t};

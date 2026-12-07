@@ -10,7 +10,7 @@ import { shortTime } from "./format";
 import { ExposureChart } from "./ExposureChart";
 import { daysOf } from "./rebase";
 import { Industry, IndustryIcon } from "./IndustryIcon";
-import { POLICY_DECISION_LABEL, actionName, type Decision, type Policy } from "./model";
+import { POLICY_DECISION_LABEL, actionName, testTypeName, type Decision, type Policy } from "./model";
 
 /** A template as the page holds it: its policy as it would open today, and for one the console's people saved, its id and when. */
 export type StartPoint = { title: string; industry: string; policy: Policy; id?: string; createdAt?: string };
@@ -36,6 +36,7 @@ export function RoeTemplates({ starts, onStart, onRename, onDelete, onDeleteMany
 }) {
   const [query, setQuery] = useState("");
   const [industry, setIndustry] = useState("");
+  const [testType, setTestType] = useState("");
   const [kind, setKind] = useState<Kind>("all");
   const [sort, setSort] = useState<Sort>("recent");
   const [page, setPage] = useState(1);
@@ -46,20 +47,21 @@ export function RoeTemplates({ starts, onStart, onRename, onDelete, onDeleteMany
   const [field, setField] = useState("");
 
   const rows = useMemo(() => starts.map((start, index) => ({ start, index, key: start.id ?? `builtin:${start.title}` })), [starts]);
+  const testTypes = useMemo(() => [...new Set(starts.map((start) => start.policy.test_type).filter(Boolean) as string[])], [starts]);
   const industries = useMemo(() => [...new Set(starts.map((start) => start.industry).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [starts]);
   const mine = rows.filter((row) => row.start.id).length;
   const q = query.trim().toLowerCase();
   const shown = useMemo(() => {
-    const kept = rows.filter((row) => (kind === "all" || (kind === "mine") === Boolean(row.start.id)) && (!industry || row.start.industry === industry) && (!q || `${row.start.title} ${row.start.industry}`.toLowerCase().includes(q)));
+    const kept = rows.filter((row) => (kind === "all" || (kind === "mine") === Boolean(row.start.id)) && (!industry || row.start.industry === industry) && (!testType || row.start.policy.test_type === testType) && (!q || `${row.start.title} ${row.start.industry}`.toLowerCase().includes(q)));
     const byRecent = (a: typeof kept[number], b: typeof kept[number]) => (b.start.createdAt ?? "").localeCompare(a.start.createdAt ?? "");
     return [...kept].sort((a, b) => (sort === "name" ? a.start.title.localeCompare(b.start.title) : sort === "targets" ? targets(b.start.policy) - targets(a.start.policy) : Number(Boolean(b.start.id)) - Number(Boolean(a.start.id)) || byRecent(a, b)));
-  }, [rows, kind, industry, q, sort]);
+  }, [rows, kind, industry, testType, q, sort]);
   const pages = Math.max(1, Math.ceil(shown.length / PAGE));
   const pageNo = Math.min(page, pages);
   const visible = shown.slice((pageNo - 1) * PAGE, pageNo * PAGE);
   // Nothing is chosen until a row is: the button that opens a RoE never acts on a template the person did not pick.
   const current = shown.find((row) => row.key === pickedKey);
-  const filtersOn = rows.length > MANY || kind !== "all" || industry !== "" || sort !== "recent";
+  const filtersOn = rows.length > MANY || kind !== "all" || industry !== "" || testType !== "" || sort !== "recent";
   const at = useMemo(() => (current ? new Date(current.start.policy.valid_from) : new Date()), [current]);
   const tickedIds = [...ticked].filter((id) => rows.some((row) => row.start.id === id));
 
@@ -81,6 +83,13 @@ export function RoeTemplates({ starts, onStart, onRename, onDelete, onDeleteMany
               ))}
             </span>
           )}
+          {filtersOn && testTypes.length > 1 && (
+            <span role="group" aria-label={t("점검 유형")} className="flex flex-wrap items-center gap-1">
+              {testTypes.map((item) => (
+                <button key={item} type="button" aria-pressed={testType === item} onClick={() => { setTestType(testType === item ? "" : item); setPage(1); }} className={cn("inline-flex h-[30px] items-center rounded-lg border bg-card px-2.5 text-xs shadow-none transition-colors hover:bg-accent/40", testType === item ? "border-foreground/50 text-foreground" : "border-border text-muted-foreground")}>{t(testTypeName(item))}</button>
+              ))}
+            </span>
+          )}
           {filtersOn && <Segmented size="sm" label={t("템플릿 종류")} value={kind} onChange={(next) => { setKind(next); setPage(1); }} options={[{ value: "all", label: t("전체"), count: rows.length }, { value: "mine", label: t("내 템플릿"), count: mine }, { value: "builtin", label: t("기본 제공"), count: rows.length - mine }]} />}
           {filtersOn && <Select className="w-32" value={sort} onChange={(event) => setSort(event.target.value as Sort)} aria-label={t("정렬")}>
             <option value="recent">{t("최근 순")}</option><option value="name">{t("이름 순")}</option><option value="targets">{t("대상 많은 순")}</option>
@@ -96,17 +105,18 @@ export function RoeTemplates({ starts, onStart, onRename, onDelete, onDeleteMany
             <Table stripeRows headType="inline">
               <Table.Head>
                 {mine > 0 && <Table.HeadCell><input type="checkbox" aria-label={t("보이는 내 템플릿 모두 선택")} checked={visible.some((row) => row.start.id) && visible.filter((row) => row.start.id).every((row) => ticked.has(row.start.id!))} onChange={tickAllShown} /></Table.HeadCell>}
-                <Table.HeadCell>{t("이름")}</Table.HeadCell><Table.HeadCell>{t("업종")}</Table.HeadCell>{mine > 0 && <Table.HeadCell>{t("종류")}</Table.HeadCell>}
+                <Table.HeadCell>{t("이름")}</Table.HeadCell><Table.HeadCell>{t("업종")}</Table.HeadCell>{testTypes.length > 1 && <Table.HeadCell>{t("점검 유형")}</Table.HeadCell>}{mine > 0 && <Table.HeadCell>{t("종류")}</Table.HeadCell>}
                 <Table.HeadCell align="right">{t("대상")}</Table.HeadCell><Table.HeadCell align="right">{t("기간")}</Table.HeadCell>{mine > 0 && <Table.HeadCell>{t("만든 날")}</Table.HeadCell>}
               </Table.Head>
               <Table.Body>
                 {visible.map((row) => {
                   const { start } = row;
                   return (
-                    <Table.Row key={row.key} data={row} selected={current?.key === row.key} onClick={() => setPickedKey(row.key)}>
+                    <Table.Row key={row.key} data={row} selected={current?.key === row.key} tabIndex={0} aria-label={start.title} onClick={() => setPickedKey(row.key)} onKeyDown={(event: React.KeyboardEvent) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); setPickedKey(row.key); } }}>
                       {mine > 0 && <Table.Cell><span onClick={(event) => event.stopPropagation()}>{start.id && <input type="checkbox" checked={ticked.has(start.id)} onChange={() => toggle(start.id!)} aria-label={`${start.title} ${t("선택")}`} />}</span></Table.Cell>}
                       <Table.Cell><span className="font-medium">{start.title}</span></Table.Cell>
                       <Table.Cell><span className="text-muted-foreground"><Industry name={start.industry} /></span></Table.Cell>
+                      {testTypes.length > 1 && <Table.Cell><span className="text-muted-foreground">{t(testTypeName(start.policy.test_type))}</span></Table.Cell>}
                       {mine > 0 && <Table.Cell><span className="text-muted-foreground">{start.id ? t("내") : t("기본")}</span></Table.Cell>}
                       <Table.Cell align="right"><span className="tabular-nums">{targets(start.policy)}</span></Table.Cell>
                       <Table.Cell align="right"><span className="tabular-nums">{t("{n}일", { n: daysOf(start.policy.valid_from, start.policy.valid_until) })}</span></Table.Cell>
@@ -125,7 +135,7 @@ export function RoeTemplates({ starts, onStart, onRename, onDelete, onDeleteMany
         {!current ? <p className="m-0 text-sm text-muted-foreground">{t("템플릿을 고르면 여기에 열어주는 범위가 보입니다")}</p> : (
           <>
             <div className="min-w-0">
-              <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><IndustryIcon name={current.start.industry} />{current.start.industry ? t(current.start.industry) : "—"} · {current.start.id ? t("내 템플릿") : t("기본 제공")}</span>
+              <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><IndustryIcon name={current.start.industry} />{current.start.industry ? t(current.start.industry) : "—"}{current.start.policy.test_type ? ` · ${t(testTypeName(current.start.policy.test_type))}` : ""} · {current.start.id ? t("내 템플릿") : t("기본 제공")}</span>
               <span className="block truncate text-base font-medium" title={current.start.title}>{current.start.title}</span>
             </div>
             <ExposureChart policy={current.start.policy} at={at} list={false} />
