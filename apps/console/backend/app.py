@@ -429,7 +429,8 @@ def run_recon_job(job_id: str, target: str, provider: str, model: str, active_ke
             if api_key:
                 env["LITELLM_API_KEY"] = api_key
             args[args.index("--provider") + 1] = "litellm"
-            endpoint = row["endpoint"] if row and row["provider"].strip().lower() == "deepseek" else "https://api.deepseek.com/v1"
+            endpoint = (row["endpoint"] or "").strip() if row and row["provider"].strip().lower() == "deepseek" else ""
+            endpoint = endpoint or "https://api.deepseek.com/v1"
             args.extend(["--base-url", endpoint])
         elif api_key:
             env[_RECON_ENV_KEYS[provider][0]] = api_key

@@ -378,6 +378,13 @@ class Product(unittest.TestCase):
             self.assertEqual(created.json()["recon_job"]["status"], "queued")
             self.assertEqual(job.call_args.args[2:], ("openai", "gpt-active", "sk-active"))
 
+    def test_deepseek_recon_falls_back_to_the_default_endpoint_when_the_profile_has_none(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(self.app, "RECON_DIR", Path(temp)),              patch.object(self.app, "profile_row", return_value={"provider": "deepseek", "endpoint": ""}),              patch.object(self.app.subprocess, "run") as run:
+            run.return_value.returncode = 1
+            self.app.run_recon_job("a" * 32, "http://192.0.2.52", "deepseek", "deepseek-flash", "sk-x")
+        args = run.call_args.args[0]
+        self.assertEqual(args[args.index("--base-url") + 1], "https://api.deepseek.com/v1")
+
     def test_automatic_recon_refuses_an_active_llm_it_cannot_use(self):
         with patch.object(self.app, "provider_credentials", return_value=({"provider": "mystery", "model": "m"}, "k")):
             refused = self.client.post("/api/environments", json={"name": "recon-none", "base_url": "http://192.0.2.51", "auto_recon": True})
