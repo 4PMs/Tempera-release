@@ -1,5 +1,6 @@
 import { api } from "@/api/client";
 
+import { reviewBeforeStart } from "./contractReview";
 import { draftRequest, quickContext, type Target } from "./quickRunModel";
 
 const RUN_TARGET_KEY = "tempera-target-environment";
@@ -18,8 +19,11 @@ export async function createQuickDraft(): Promise<string> {
   }
   if (!context.model) throw new QuickRunError("모델이 설정되지 않았습니다 · LLM 페이지에서 먼저 등록하세요");
   if (!context.environment) throw new QuickRunError("등록된 환경이 없습니다 · 환경을 먼저 추가하세요");
+  const request = draftRequest(context.model, context.environment);
+  const refused = await reviewBeforeStart(request, 1, true);
+  if (refused) throw new QuickRunError(refused);
   try {
-    const created = await api.createDraftRun(draftRequest(context.model, context.environment)) as { run_id: string };
+    const created = await api.createDraftRun(request) as { run_id: string };
     return created.run_id;
   } catch (error) {
     throw new QuickRunError(`시작하지 못했습니다 · ${error instanceof Error ? error.message : ""}`);

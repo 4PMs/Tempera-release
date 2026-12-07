@@ -30,6 +30,7 @@ import { RunSummaryPanel } from "./RunSummaryPanel";
 import { useRoute } from "./useRoute";
 import { usePageTabs } from "./usePageTabs";
 import { useRuns } from "./useRuns";
+import { ContractReviewDialog } from "../components/run-start/ContractReviewDialog";
 import { useRunNotifications } from "./useRunNotifications";
 import { filterRunsByRange, useTimeRange } from "../lib/timeRange";
 import { isTerminalStatus } from "../components/run-history/types";
@@ -367,6 +368,7 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
           scenarioId={route.page === "detail" ? route.scenarioId : undefined}
         />}
       <Toaster />
+      <ContractReviewDialog />
       <ConfirmHost />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} entries={paletteEntries} />
     </div>

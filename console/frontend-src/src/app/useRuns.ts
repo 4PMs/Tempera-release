@@ -9,6 +9,7 @@ import { TERMINAL_STATUSES, type BatchPayload, type Run, type StartBatchRequest 
 import { isHiddenRunModel } from "../components/run-start/runSettings";
 import { benchmarkRunReference } from "../components/run-analysis/benchmarkRuns";
 import type { LiveStatus } from "../types/live";
+import { reviewBeforeStart } from "../components/run-start/contractReview";
 
 const RUNS_CACHE_KEY = "tempera-runs-cache-v1";
 
@@ -361,6 +362,9 @@ export function useRuns(route: Route, navigate: (route: Route) => void) {
   const start = async (x: object | object[]): Promise<string | undefined> => {
     setError("");
     const requests = Array.isArray(x) ? x : [x];
+    // One review for the requests of one click, shown for the first of them.
+    const refused = requests.length ? await reviewBeforeStart(requests[0], requests.length, false) : undefined;
+    if (refused) return refused;
     let started = 0;
     const failures: string[] = [];
     for (const request of requests) {

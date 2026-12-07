@@ -522,6 +522,7 @@ export const api={
  createReportVersion:(id:string,description:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/report/versions`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({description})}).then(json),
  getActions:(id:string)=>dedupJson<any[]>(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/actions`),
  getArtifacts:(id:string)=>dedupJson<any[]>(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/artifacts`),
+ previewRunContract:(body:unknown)=>postJson('/api/runs/contract-preview',body) as Promise<any>,
  getRunRoeCompliance:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/roe-compliance`).then(json) as Promise<any>,
  getRunFindingVerification:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/finding-verification`).then(json) as Promise<any>,
  getRunContract:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/contract`).then(json),
