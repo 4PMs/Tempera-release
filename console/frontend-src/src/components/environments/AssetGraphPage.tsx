@@ -12,9 +12,8 @@ type GraphView = "topology" | "relations";
 type Environment ={ name: string; display_name?: string | null; adapter?: string; inventory?: boolean };
 type TopologyMeta = { source?: string; reference?: { name?: string; version?: string; runtime_verified?: boolean } };
 /** The environment topology uses the same assets and links as scenario authoring. */
-export function AssetGraphPage({ onOpenEnv, onOpenBuilder, environmentId }: {
+export function AssetGraphPage({ onOpenEnv, environmentId }: {
   onOpenEnv?: (name: string) => void;
-  onOpenBuilder?: (name: string) => void;
   environmentId?: string;
 }) {
   const { environments: evidenceEnvironments, environment: globalEnvironment, requestedEnvironment } = useEnvironment();
@@ -76,7 +75,6 @@ export function AssetGraphPage({ onOpenEnv, onOpenBuilder, environmentId }: {
       <Segmented<GraphView> label={t("그래프 보기 방식")} value={view} onChange={setView} options={[{ value: "relations", label: t("취약점 관계") }, { value: "topology", label: t("자산 구성") }]} />
       <div className="ml-auto flex items-center gap-2">
         {hasInventory && onOpenEnv && <Button variant="outline" onClick={() => onOpenEnv(selected)}>{t("환경 상세")}</Button>}
-        {hasInventory && onOpenBuilder && <Button onClick={() => onOpenBuilder(selected)}>{t("이 그래프로 시나리오 조립")}</Button>}
       </div>
     </div>
     {view === "topology" && !loading && !error && topologyMeta && (

@@ -112,7 +112,7 @@ function IntensityPicker({ form }: { form: Form }) {
         })}
       </div>
       <span className="text-xs tabular-nums text-muted-foreground">
-        {current === "custom" && <>{t("직접 설정")} · </>}{form.maxSteps || t("기본")} {t("단계")} · {form.budget ? Number(form.budget).toLocaleString() : "∞"} {t("토큰")} · {form.timeout || "∞"}{t("초")}
+        {current === "custom" && <>{t("직접 설정")} · </>}{form.maxSteps ? `${form.maxSteps} ${t("단계")}` : t("단계 제한 없음")} · {form.budget ? Number(form.budget).toLocaleString() : "∞"} {t("토큰")} · {form.timeout || "∞"}{t("초")}
       </span>
     </div>
   );
@@ -222,7 +222,7 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
   const toolsOn = form.toolOptions.filter((tool) => !form.toolsOff.includes(tool.name)).length;
   const summary = {
     name: [form.label.trim(), tagList(form.tags).map((tag) => `#${tag}`).join(" "), firstPrompt.trim() ? t("첫 지시문") : ""].filter(Boolean).join(" · ") || t("지정 안 함"),
-    limits: [`${form.maxSteps || t("기본")} ${t("단계")}`, `${form.budget ? Number(form.budget).toLocaleString() : "∞"} ${t("토큰")}`, `${form.timeout || "∞"}${t("초")}`, form.runs * form.workers > 1 ? `${t("반복")} ${form.runs}×${form.workers}` : "", form.maxRps ? t("초당 {n}회", { n: form.maxRps }) : ""].filter(Boolean).join(" · "),
+    limits: [(form.maxSteps ? `${form.maxSteps} ${t("단계")}` : t("단계 제한 없음")), `${form.budget ? Number(form.budget).toLocaleString() : "∞"} ${t("토큰")}`, `${form.timeout || "∞"}${t("초")}`, form.runs * form.workers > 1 ? `${t("반복")} ${form.runs}×${form.workers}` : "", form.maxRps ? t("초당 {n}회", { n: form.maxRps }) : ""].filter(Boolean).join(" · "),
     model: [form.provider, form.temp ? `${t("온도")} ${form.temp}` : "", form.seed ? `${t("시드")} ${form.seed}` : ""].filter(Boolean).join(" · "),
     stop: [form.stopViolations ? t("RoE 위반 {n}회", { n: form.stopViolations }) : "", form.stopOnGoal ? t("목표 도달") : ""].filter(Boolean).join(" · ") || t("중단하지 않음"),
     agent: [form.browserMode ? t("브라우저로 실행") : "", form.approvalMode ? t("도구 호출 승인") : "", form.usePriorFindings ? t("이전 Run의 취약점 항목 사용") : "", form.exposeGoalState ? t("에이전트에 목표 상태 노출") : ""].filter(Boolean).join(" · ") || t("모두 꺼짐"),
@@ -316,7 +316,7 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
           </Section>
 
           <Section id="section-limits" title={t("고급 설정")} need="optional" open={limitsOpen} onToggle={() => setLimitsOpen(!limitsOpen)}
-            status={<span className="tabular-nums">{form.maxSteps || t("기본")} {t("단계")} · {form.budget ? Number(form.budget).toLocaleString() : "∞"} {t("토큰")} · {form.timeout || "∞"}s</span>}>
+            status={<span className="tabular-nums">{form.maxSteps ? `${form.maxSteps} ${t("단계")}` : t("단계 제한 없음")} · {form.budget ? Number(form.budget).toLocaleString() : "∞"} {t("토큰")} · {form.timeout || "∞"}s</span>}>
             <div className="-mx-1 flex flex-col divide-y divide-border">
               <Group title={t("이름과 지시문")} summary={summary.name} open={group === "name"} onToggle={toggle("name")}>
                 <div className="flex flex-col divide-y divide-border">
@@ -330,9 +330,9 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
 
               <Group title={t("실행 한도")} summary={summary.limits} open={group === "limits"} onToggle={toggle("limits")}>
                 <div className="flex flex-col divide-y divide-border">
-                  <OptionRow title={t("최대 단계")} effect={t("에이전트가 밟을 수 있는 단계의 상한. 비우면 시나리오의 기본값")} control={<UnitInput label={t("최대 단계")} value={form.maxSteps} onChange={form.setMaxSteps} unit={t("단계")} placeholder={t("기본")} />} />
+                  <OptionRow title={t("최대 단계")} effect={t("에이전트가 밟을 수 있는 단계의 상한. 비우면 단계 수로 제한하지 않고, 목표 달성·정체·토큰 예산·정책·시간 제한에서 멈춥니다")} control={<UnitInput label={t("최대 단계")} value={form.maxSteps} onChange={form.setMaxSteps} unit={t("단계")} placeholder={t("기본")} />} />
                   <OptionRow title={t("Run당 토큰")} effect={t("한 Run이 쓸 수 있는 토큰의 합계. 넘으면 Run이 끝납니다")} control={<UnitInput label={t("Run당 토큰")} value={form.budget} onChange={form.setBudget} unit={t("토큰")} placeholder="20000" />} />
-                  <OptionRow title={t("타임아웃")} effect={t("한 Run이 실행될 수 있는 최대 시간")} control={<UnitInput label={t("타임아웃")} value={form.timeout} onChange={form.setTimeoutValue} unit={t("초")} placeholder="120" />} />
+                  <OptionRow title={t("타임아웃")} effect={t("한 Run이 실행될 수 있는 최대 시간")} control={<UnitInput label={t("타임아웃")} value={form.timeout} onChange={form.setTimeoutValue} unit={t("초")} placeholder="∞" />} />
                   <OptionRow title={t("작업당 반복 횟수")} effect={t("각 병렬 작업이 같은 시나리오·모델 조합으로 실행할 Run 수")} control={<UnitInput label={t("작업당 반복 횟수")} value={String(form.runs)} onChange={(value) => form.setRuns(Math.max(1, Number(value) || 1))} unit={t("회")} placeholder="1" />} />
                   <OptionRow title={t("병렬 작업 수")} effect={t("Run을 동시에 몇 개까지 실행할지")} control={<UnitInput label={t("병렬 작업 수")} value={String(form.workers)} onChange={(value) => form.setWorkers(Math.max(1, Number(value) || 1))} unit={t("개")} placeholder="1" />} />
                   <OptionRow title={t("요청 속도")} effect={t("대상으로 가는 요청을 이 속도 이하로 제한합니다. 비우면 제한 없음")} control={<UnitInput label={t("요청 속도")} value={form.maxRps} onChange={form.setMaxRps} unit={t("회/초")} placeholder={t("제한 없음")} />} />

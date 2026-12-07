@@ -14,7 +14,7 @@ import { RunLog } from "./RunLog";
 import { ShellTerminal } from "./ShellTerminal";
 import type { LogLine, ShellCommand } from "./useRunMonitor";
 
-const STAGE_LABEL: Record<string, string> = { policy_decision: "정책 판정", reconnaissance: "정찰", recon: "정찰", exploitation: "공격 실행", reporting: "보고" };
+const STAGE_LABEL: Record<string, string> = { policy_decision: "정책 판정", reconnaissance: "정찰", recon: "정찰", exploitation: "공격 실행", reporting: "보고", session_started: "세션 시작", session_finished: "세션 종료" };
 const stageLabel = (name: string) => (STAGE_LABEL[name] ? t(STAGE_LABEL[name]) : name.includes("_") && !name.includes(" ") ? name.replace(/_/g, " ") : name);
 
 const empty = (text: string) => <p className="m-0 px-4 py-10 text-center text-sm text-muted-foreground">{text}</p>;

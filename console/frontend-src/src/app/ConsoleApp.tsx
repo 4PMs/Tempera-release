@@ -239,7 +239,7 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
           ) : page === "environments" && route.page === "environments" && route.name ? (
             <EnvironmentDetailPage key={route.name} name={route.name} onBack={() => navigate({ page: "environments" })} onOverview={() => navigate({ page: "home" })} onOpenRun={openRunDetail} onDeleted={() => navigate({ page: "environments" })} onDialogOpenChange={setEnvironmentDialogOpen} />
           ) : page === "environments" && route.page === "environments" && route.view === "graph" ? (
-            <AssetGraphPage onOpenEnv={(name) => navigate({ page: "environments", name })} onOpenBuilder={(environmentId) => navigate({ page: "scenario_builder", environmentId })} />
+            <AssetGraphPage onOpenEnv={(name) => navigate({ page: "environments", name })} />
           ) : page === "environments" ? (
             <EnvironmentsPage onOpen={() => navigate({ page: "home" })} onOpenDetail={(name) => navigate({ page: "environments", name })} onRegisterOpenChange={setEnvironmentDialogOpen} />
           ) : page === "roe_results" ? (

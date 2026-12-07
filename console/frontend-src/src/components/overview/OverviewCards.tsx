@@ -134,7 +134,7 @@ export function StatCards({ data, benchmarkRuns, benchmarkKind, failed, onRetry,
             badge={confirmed === 0 && reachedWeek.now === reachedWeek.before ? null : <Badge diff={reachedWeek.now - reachedWeek.before} what={t("도달")} />}
             points={reachedSeries}
             tone="ink"
-            footer={[...bands.map((item) => `${BAND_WORD[item.band]} ${item.value}`), confirmed - scored > 0 ? `${t("점수 없음")} ${confirmed - scored}` : null].filter(Boolean).join(" · ") || null}
+            footer={[...bands.map((item) => `${BAND_WORD[item.band]} ${item.value}`), confirmed - scored > 0 ? `${t("점수 없음")} ${confirmed - scored}` : null].filter(Boolean).join(" · ") || (confirmed > 0 ? t("취약점 목록과 같은 기준 · CWE 단위") : null)}
             onOpen={onOpenFindings}
           />
           <StatCard

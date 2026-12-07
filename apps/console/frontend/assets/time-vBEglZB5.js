@@ -1,1 +1,0 @@
-import{Bn as e,In as t,Vi as n,zn as r}from"./index-B_BuWa1s.js";var i=n();function a({value:n,className:a,seconds:o=!0}){return n?(0,i.jsx)(`time`,{dateTime:n,title:`${r(n)} · ${e(n)}`,className:a,children:t(n,o)}):(0,i.jsx)(`span`,{className:a,children:`—`})}export{a as t};

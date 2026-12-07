@@ -1,0 +1,1 @@
+import{Vi as e,qn as t}from"./index-D26liIaE.js";import"./card-C6rf5QBx.js";var n=e();function r({title:e,description:r,action:i,children:a,className:o,fit:s=!1}){return(0,n.jsxs)(t,{className:o,style:{width:`100%`,maxWidth:`none`,height:s?`auto`:`100%`},children:[(0,n.jsx)(t.Header,{title:e,subtitle:r,actions:i?()=>i:void 0}),(0,n.jsx)(t.Body,{children:a})]})}export{r as t};

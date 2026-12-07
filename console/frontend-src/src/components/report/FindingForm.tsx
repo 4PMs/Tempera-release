@@ -147,7 +147,7 @@ function RunProof({ finding, actions, disabled, onChange }: { finding: ReportFin
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-card px-3 py-2.5">
       <span className="grid size-4 shrink-0 place-items-center" aria-hidden><i className={cn("block", VERDICT_SHAPE.goal)} /></span>
-      <span className="text-sm font-medium">{t("이 Run이 증명했습니다")}</span>
+      <span className="text-sm font-medium">{t("Agent 보고 수락됨")}</span>
       <code className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground" title={line}>{line}</code>
       <Button type="button" variant="outline" size="sm" disabled={disabled || (inText && attached)} onClick={put}>{inText && attached ? t("PoC에 들어 있음") : t("PoC에 넣기")}</Button>
     </div>
@@ -291,7 +291,7 @@ export function FindingForm({ runId, trace, figureBase, finding, scored, actions
           <span>{t("Run 판정")}</span>
           <span className="inline-flex items-center gap-1.5 text-foreground">
             <span className="grid size-4 place-items-center" aria-hidden>{proof.state === "confirmed" ? <i className={cn("block", VERDICT_SHAPE.goal)} /> : <i className="block size-2 rounded-full border border-muted-foreground/60" />}</span>
-            {proof.state === "confirmed" ? `${t("증명됨")}${proof.step != null ? ` · #${proof.step + 1}` : ""}` : t("직접 추가")}
+            {proof.state === "confirmed" ? `${t("Agent 보고 수락됨")}${proof.step != null ? ` · #${proof.step + 1}` : ""}` : t("직접 추가")}
           </span>
         </div>
         <CvssEditor vector={finding.cvss_vector} score={scored?.cvss_score ?? null} severity={scored?.severity ?? "info"} disabled={disabled} onChange={(cvss_vector) => onChange({ cvss_vector })} />
