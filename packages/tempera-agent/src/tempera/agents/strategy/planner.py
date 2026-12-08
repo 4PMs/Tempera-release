@@ -122,7 +122,7 @@ _SYSTEM = (
     "report CWE-89 only when an input-driven variation produces concrete database or query behavior, such as a syntax/grammar "
     "error tied to a delimiter, a boolean/union/time differential, or query manipulation evidence. SQL text or schema disclosure "
     "alone is disclosure evidence (for example CWE-209), not proof of CWE-89; reflection, a generic 4xx/5xx, or the word SQL "
-    "alone is insufficient. If one observation supports both disclosure and input-driven query behavior, prefer the specific CWE-89 "
+    "alone is insufficient. If one observation demonstrates both disclosure and input-driven query behavior, prefer the specific CWE-89 "
     "input-handling claim and keep any disclosure claim separate. If the evidence cannot distinguish them, omit cwe_id and leave "
     "the result unresolved/inconclusive rather than guessing. "
     "An intent in your context whose status_reason is "
