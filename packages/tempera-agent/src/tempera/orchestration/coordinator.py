@@ -163,6 +163,7 @@ class TaskCoordinator:
         self.store = store
         self.planner = planner
         self.worker = worker
+        self.execution_metrics = {}
         try:
             signature(worker).bind({}, {}, None)
         except (TypeError, ValueError):
@@ -349,7 +350,7 @@ class TaskCoordinator:
     def run(self, task_id: int, *, owner: str = 'worker-1', max_steps: int | None = None,
             worker_count: int = 1, resident: bool = False,
             adaptive_steps: bool = False, max_steps_ceiling: int = 1000,
-            unbounded_steps: bool = False) -> str:
+            unbounded_steps: bool = False, max_planner_calls: int | None = None) -> str:
         if max_steps is not None and (type(max_steps) is not int or max_steps < 1):
             raise ValueError('max_steps must be positive or None')
         if not isinstance(owner, str) or not owner.strip():
@@ -368,15 +369,32 @@ class TaskCoordinator:
             raise ValueError('max_steps_ceiling must be a positive integer')
         if max_steps is not None and max_steps_ceiling < max_steps:
             raise ValueError('max_steps_ceiling must be an integer >= max_steps')
+        if max_planner_calls is not None and (
+                type(max_planner_calls) is not int or max_planner_calls < 1):
+            raise ValueError('max_planner_calls must be a positive integer or None')
         if max_steps is None:
             unbounded_steps = True
             max_steps = max_steps_ceiling
+        # Planner calls are bounded independently from Worker actions.  This keeps
+        # the action budget meaningful while retaining a hard safety ceiling for
+        # repeated planning or finalization rounds.
+        if max_planner_calls is None:
+            # One bounded finalization turn is reserved for evidence produced by
+            # the last allowed Worker action.
+            max_planner_calls = (
+                max_steps_ceiling if unbounded_steps else max_steps + 1
+            )
+        planner_call_ceiling = max_steps_ceiling if unbounded_steps else max_steps_ceiling + 1
+        if max_planner_calls > planner_call_ceiling:
+            raise ValueError(f'max_planner_calls must be <= {planner_call_ceiling}')
         return self._run_pool(task_id, owner, max_steps, worker_count, resident,
-                              adaptive_steps, max_steps_ceiling, unbounded_steps)
+                              adaptive_steps, max_steps_ceiling, unbounded_steps,
+                              max_planner_calls)
 
     def _run_pool(self, task_id: int, owner: str, max_steps: int,
                   worker_count: int, resident: bool, adaptive_steps: bool,
-                  max_steps_ceiling: int, unbounded_steps: bool) -> str:
+                  max_steps_ceiling: int, unbounded_steps: bool,
+                  max_planner_calls: int) -> str:
         """Run one Planner and distinct claimed intents in separate bounded slots.
 
         The coordinator alone commits Planner and Worker results. A slow Planner
@@ -384,7 +402,8 @@ class TaskCoordinator:
         Already started calls cannot be interrupted; terminal state discards late
         results, while pause permits started Worker observations to settle.
         """
-        steps = 0
+        action_steps = 0
+        planner_calls = 0
         effective_max_steps = max_steps
         pending = {}  # future -> (intent id, slot owner, pause generation)
         planning = None  # (future, worker revision, pause generation seen by the Planner)
@@ -401,6 +420,19 @@ class TaskCoordinator:
         stalled = False
         closing_done = False
         empty_plans = 0          # consecutive empty plans while goals were open and nothing was running
+
+        def finish(reason: str, *, limit_kind: str | None = None) -> str:
+            self.execution_metrics = {
+                "action_steps": action_steps,
+                "planner_calls": planner_calls,
+                "total_steps": action_steps + planner_calls,
+                "action_step_limit": None if unbounded_steps else effective_max_steps,
+                "planner_call_limit": max_planner_calls,
+                "termination_reason": reason,
+            }
+            if limit_kind is not None:
+                self.execution_metrics["limit_kind"] = limit_kind
+            return reason
 
         def in_flight():
             return (*pending, *((planning[0],) if planning is not None else ()))
@@ -624,16 +656,16 @@ class TaskCoordinator:
                     if calls and remaining > 0:
                         wait(calls, timeout=min(0.1, remaining), return_when=FIRST_COMPLETED)
                         continue
-                    return self._settle_timeout(task_id, settle_by)
+                    return finish(self._settle_timeout(task_id, settle_by))
                 if state['status'] == 'paused':
                     if pending:
                         wait(pending, timeout=0.1, return_when=FIRST_COMPLETED)
                         continue
                     if self.store.show(task_id)['status'] != 'paused':
                         continue
-                    return 'paused'
+                    return finish('paused')
                 if not state['bootstrapped'] or state['queued']:
-                    return 'waiting'
+                    return finish('waiting')
                 if state['worker_revision'] != progress_revision:
                     progress_revision = state['worker_revision']
                     verdict = self.progress.observe(state)
@@ -642,7 +674,7 @@ class TaskCoordinator:
                     elif verdict == 'stalled':
                         stalled = True
                 if stalled and not pending and planning is None:
-                    return 'stalled'
+                    return finish('stalled')
 
                 if not state['open_goal_ids']:
                     if any(goal['state'] == 'met' for goal in state['goals']):
@@ -656,11 +688,11 @@ class TaskCoordinator:
                             self._closing_round(task_id)
                             continue
                         self.store.set_terminal(task_id, 'done')
-                        return 'done'
+                        return finish('done')
                     if self.store.settle_goalless(task_id):
-                        return 'done'
+                        return finish('done')
 
-                if not unbounded_steps and steps >= effective_max_steps:
+                if not unbounded_steps and action_steps >= effective_max_steps:
                     if (adaptive_steps and effective_max_steps < max_steps_ceiling
                             and state['open_goal_ids']):
                         # Autonomous runs may buy another bounded tranche when
@@ -674,13 +706,23 @@ class TaskCoordinator:
                         wait((*pending, *((planning[0],) if planning else ())),
                              timeout=0.1, return_when=FIRST_COMPLETED)
                         continue
-                    return 'step_limit'
-                if unbounded_steps and steps >= max_steps_ceiling:
+                    # A completed Worker may have produced the evidence that
+                    # requires one final Planner decision.  Do not spend another
+                    # Worker action, but allow that already-earned decision turn
+                    # within the independent Planner-call budget.
+                    finalization_ready = (
+                        state['open_goal_ids']
+                        and state['worker_revision'] > state['planner_revision']
+                        and planner_calls < max_planner_calls
+                    )
+                    if not finalization_ready:
+                        return finish('step_limit', limit_kind='actions')
+                if unbounded_steps and action_steps >= max_steps_ceiling:
                     if pending or planning is not None:
                         wait((*pending, *((planning[0],) if planning else ())),
                              timeout=0.1, return_when=FIRST_COMPLETED)
                         continue
-                    return 'safety_step_limit'
+                    return finish('safety_step_limit', limit_kind='actions')
 
                 active = any(i['state'] in ('open', 'running')
                              for i in state['intents'])
@@ -707,6 +749,7 @@ class TaskCoordinator:
                         continue
                 steering = state['status'] != 'paused' and self.store.queued_instruction_count(task_id) > 0
                 if (planning is None and state['open_goal_ids']
+                        and planner_calls < max_planner_calls
                         and (steering or (state['worker_revision'], state['pause_generation']) != failed_planner_state)
                         and (steering or unplanned or (not active and state['planner_revision'] == 0)
                              or heartbeat_due or force_replan is not None)):
@@ -731,11 +774,11 @@ class TaskCoordinator:
                                 planning_state['worker_revision'],
                                 planning_state['pause_generation'])
                     last_planner_at = self.clock()
-                    steps += 1
+                    planner_calls += 1
                     continue
 
                 for slot_owner in slot_owners:
-                    if not unbounded_steps and steps >= effective_max_steps:
+                    if not unbounded_steps and action_steps >= effective_max_steps:
                         break
                     if any(assigned == slot_owner for _, assigned, _ in pending.values()):
                         continue
@@ -771,7 +814,7 @@ class TaskCoordinator:
                     )] = (
                         intent['id'], slot_owner, intent['pause_generation'],
                     )
-                    steps += 1
+                    action_steps += 1
 
                 if pending or planning is not None:
                     wait((*pending, *((planning[0],) if planning else ())),
@@ -782,14 +825,21 @@ class TaskCoordinator:
                     continue
                 if (deadline := self.store.show(task_id)['deadline_at']) is not None and self.clock() >= deadline:
                     continue
+                if (state['open_goal_ids'] and planner_calls >= max_planner_calls
+                        and (state['worker_revision'] > state['planner_revision']
+                             or any(i['state'] == 'open' for i in state['intents']))):
+                    # Keep the public termination vocabulary stable; the persisted
+                    # execution metrics identify that the Planner-call budget, not
+                    # the Worker action budget, was exhausted.
+                    return finish('step_limit', limit_kind='planner_calls')
                 status = self.store.show(task_id)['status']
                 if status in ('paused', 'done', 'failed', 'timeout'):
                     continue
                 if unbounded_steps and state['open_goal_ids'] and not active:
                     if failed_planner_state == (state['worker_revision'], state['pause_generation']):
-                        return 'stalled'
-                    return 'no_executable_intent'
-                return 'waiting'
+                        return finish('stalled')
+                    return finish('no_executable_intent')
+                return finish('waiting')
         finally:
             calls = in_flight()
             if calls:
