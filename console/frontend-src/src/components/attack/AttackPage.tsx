@@ -20,6 +20,7 @@ import { buildLayers, layerCsv, STATUS_HEX, toNavigatorLayer, type Layer } from 
 import type { PageRun } from "../run-history/types";
 import type { Scenario } from "../scenario/types";
 import { useEnvironment } from "../../app/environment";
+import { isActiveRunStatus } from "../../constants/status";
 import { logicalEnvironmentOf } from "../environments/logicalEnvironment";
 
 const FLOW_STATUSES: StepStatus[] = ["goal", "violation", "blocked", "allowed"];
@@ -108,10 +109,11 @@ export function AttackPage({ runs = [], scenarios = [], historyLoaded = false, i
   // The matrix: one call for every Run's tagged actions, in the console's time range and data scope. It asks again when a
   // Run appears or finishes (the signature) and when the range or scope changes; an answer that arrives late is dropped.
   const runsSignature = useMemo(() => baseRuns.map((run) => `${run.runId}:${run.finishedAt ?? ""}`).join("|"), [baseRuns]);
+  const hasActiveRuns = baseRuns.some((run) => isActiveRunStatus(run.status));
   useEffect(() => {
     if (!historyLoaded) return;
     let stale = false;
-    api.getEvents({ runs: 200, limit: 5000, tagged_only: true, ...rangeQuery(timeRange) })
+    const load = () => api.getEvents({ runs: 200, limit: 5000, tagged_only: true, ...rangeQuery(timeRange) })
       .then((body: { truncated: boolean; events: Array<ActionTag & { run_id: string }> }) => {
         if (stale) return;
         const grouped = new Map<string, ActionTag[]>();
@@ -120,8 +122,10 @@ export function AttackPage({ runs = [], scenarios = [], historyLoaded = false, i
         setTaggedTruncated(body.truncated);
       })
       .catch(() => { if (!stale) setTaggedByRun(new Map()); });
-    return () => { stale = true; };
-  }, [historyLoaded, runsSignature, timeRange, refresh]);
+    load();
+    const timer = hasActiveRuns ? window.setInterval(load, 2000) : undefined;
+    return () => { stale = true; if (timer !== undefined) window.clearInterval(timer); };
+  }, [historyLoaded, runsSignature, timeRange, refresh, hasActiveRuns]);
   const json = useMemo(() => JSON.stringify(toNavigatorLayer(layer), null, 2), [layer]);
   const experimentLayers = useMemo(() => layers.filter((item) => item.id === "attack-success" || item.id === "prevention" || item.group === "모델별"), [layers]);
   const runLayers = useMemo(() => layers.filter((item) => item.group === "Run 흐름"), [layers]);

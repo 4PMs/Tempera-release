@@ -81,40 +81,50 @@ export function LiveRunStatus({ runId, live, idle = false, status, usage: liveUs
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 border-0 bg-transparent px-4 py-2 text-left shadow-none hover:bg-accent/50">
         <Dot tone={tone} /><span className="font-medium">{t(outcome)}</span>
         {!idle && <span className={cn(muted, "tabular-nums")}>{t("토큰")} {num(tokensUsed)}{budget ? ` / ${num(budget)}` : ""}</span>}
-        <ChevronDown className={cn("ml-auto size-3.5 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden />
+        <ChevronDown className={cn("ml-auto size-3.5 shrink-0 text-muted-foreground motion-safe:transition-transform", open && "rotate-180")} aria-hidden />
       </button>
       {open && (
-        <div className="max-h-[42vh] overflow-auto px-4 pb-2">
-          <div className={cn(row, "tabular-nums text-muted-foreground")}>
-            {status?.max_run_seconds != null && <span>{t("Deadline")} {seconds(status.max_run_seconds)}</span>}
-            {status?.elapsed_sec != null && <span>{t("Elapsed / remaining")} {seconds(status.elapsed_sec)} / {seconds(status.remaining_sec)}</span>}
-            {status?.termination_reason && <span>{t("Stop reason")} {status.termination_reason}</span>}
+        <div className="max-h-[42vh] overflow-auto px-4 pb-2 text-sm">
+          <div className="space-y-2">
+            {(status?.max_run_seconds != null || status?.elapsed_sec != null || status?.termination_reason) && <div className={cn(row, "tabular-nums text-muted-foreground")}>
+              {status?.max_run_seconds != null && <span>{t("기한")} {seconds(status.max_run_seconds)}</span>}
+              {status?.elapsed_sec != null && <span>{t("경과 / 남음")} {seconds(status.elapsed_sec)} / {seconds(status.remaining_sec)}</span>}
+              {status?.termination_reason && <span>{t("중지 사유")} {status.termination_reason}</span>}
+            </div>}
+            {view && (
+              <div className="border-t border-border/60 pt-2">
+                <div className="mb-1 text-xs font-medium text-foreground">{t("실행 구성")}</div>
+                <div className={row}>
+                  <span>{activeCount ? t("Worker 실행 중 {n}/{m}", { n: activeCount, m: workers }) : t("Worker {n}개", { n: workers })}</span>
+                  <span>{total ? t("Coverage {n}/{m}", { n: covered, m: total }) : t("Coverage 항목 없음")}</span>
+                  {endedOnReservation(ledger) && <span title={t("모델 호출 전에 예약하는 양(요청 크기와 출력 여유)이 남은 예산 {n}을 넘어 호출하지 않고 종료했습니다. 예약량은 기록되지 않습니다", { n: num(ledger?.remaining) })}>{t("남은 예산이 다음 호출 예약량보다 작음")}</span>}
+                </div>
+              </div>
+            )}
+            {doing.items.length > 0 && <div className={cn("border-t border-border/60 pt-2", muted)}>
+              <div className="mb-1 text-xs font-medium text-foreground">{t("지금")}</div>
+              <div className={row}>
+                {doing.items.map((item) => <span key={item.worker} title={item.goal ?? ""}>{item.worker}: {item.intent}{item.methodology ? ` (${item.methodology})` : ""}</span>)}
+                {doing.more > 0 && <span>{t("외 {n}개", { n: doing.more })}</span>}
+              </div>
+            </div>}
+            {chips.length > 0 && <div className={cn("border-t border-border/60 pt-2", muted)}>
+              <div className="mb-1 text-xs font-medium text-foreground">{t("정책 판정")}</div>
+              <div className={row}>
+                {chips.map((chip) => <span key={chip.kind} className={chip.kind === "awaiting_approval" ? "font-medium text-foreground" : undefined}>{t(chip.label)} {chip.n}</span>)}
+              </div>
+            </div>}
+            {instructions.length > 0 && <div className={cn("border-t border-border/60 pt-2", muted)}>
+              <div className="mb-1 text-xs font-medium text-foreground">{t("지시 {n}건", { n: instructions.length })}</div>
+              <div className={row}>
+                <span>{stateCounts.join(" · ")}</span>
+                {problems.map((item) => {
+                  const text = String(item.text ?? "").replace(/\s+/g, " ");
+                  return <span key={item.id} title={item.text}>#{item.id} {t(INSTRUCTION_STATE[item.state] ?? item.state)} — {instructionWhy(item.reason, t)} ({text.slice(0, 36)}{text.length > 36 ? "…" : ""})</span>;
+                })}
+              </div>
+            </div>}
           </div>
-          {view && (
-            <div className={cn(row, "mt-1")}>
-              <span className={muted}>{t("실행 구성")}</span>
-              <span>{activeCount ? t("Worker 실행 중 {n}/{m}", { n: activeCount, m: workers }) : t("Worker {n}개", { n: workers })}</span>
-              <span>{total ? t("Coverage {n}/{m}", { n: covered, m: total }) : t("Coverage 항목 없음")}</span>
-              {endedOnReservation(ledger) && <span title={t("모델 호출 전에 예약하는 양(요청 크기와 출력 여유)이 남은 예산 {n}을 넘어 호출하지 않고 종료했습니다. 예약량은 기록되지 않습니다", { n: num(ledger?.remaining) })}>{t("남은 예산이 다음 호출 예약량보다 작음")}</span>}
-            </div>
-          )}
-          {doing.items.length > 0 && <div className={cn(row, "mt-1", muted)}>
-            <span>{t("지금")}</span>
-            {doing.items.map((item) => <span key={item.worker} title={item.goal ?? ""}>{item.worker}: {item.intent}{item.methodology ? ` (${item.methodology})` : ""}</span>)}
-            {doing.more > 0 && <span>{t("외 {n}개", { n: doing.more })}</span>}
-          </div>}
-          {chips.length > 0 && <div className={cn(row, "mt-1", muted)}>
-            <span>{t("정책 판정")}</span>
-            {chips.map((chip) => <span key={chip.kind} className={chip.kind === "awaiting_approval" ? "font-medium text-foreground" : undefined}>{t(chip.label)} {chip.n}</span>)}
-          </div>}
-          {instructions.length > 0 && <div className={cn(row, "mt-1", muted)}>
-            <span>{t("지시 {n}건", { n: instructions.length })}</span>
-            <span>{stateCounts.join(" · ")}</span>
-            {problems.map((item) => {
-              const text = String(item.text ?? "").replace(/\s+/g, " ");
-              return <span key={item.id} title={item.text}>#{item.id} {t(INSTRUCTION_STATE[item.state] ?? item.state)} — {instructionWhy(item.reason, t)} ({text.slice(0, 36)}{text.length > 36 ? "…" : ""})</span>;
-            })}
-          </div>}
           <LiveRunDetailsBody runId={runId} open={open} />
         </div>
       )}

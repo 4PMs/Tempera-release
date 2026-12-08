@@ -44,21 +44,22 @@ function Artifacts({ runId, idle, waiting }: { runId: string; idle: boolean; wai
  * repeats it in another shape.
  */
 export function SidePanels({ runId, live, idle = false, log, shell, trace }: { runId: string; live: boolean; idle?: boolean; log: LogLine[]; shell: ShellCommand[]; /** What the agent's browser did, read once by the page so the feed and this panel show the same pictures. */ trace: { model: TraceModel; loaded: boolean } }) {
-  // A Run that drives a browser opens on the browser: that is the thing to watch. Anything chosen by hand stays chosen.
+  // A live Run opens on the browser mirror: that is the thing to watch. Anything chosen by hand stays chosen.
   const { model, loaded } = trace;
   const browser = model.actions.length > 0;
+  const watchBrowser = live || browser;
   const [chosen, setChosen] = useState<string>();
   const waiting = live || idle;
   const screen = <TabsTrigger className="flex-none px-0" value="screen">{t("브라우저")}</TabsTrigger>;
   return (
-    <Tabs value={chosen ?? (browser ? "screen" : "report")} onValueChange={setChosen} className="flex min-h-0 flex-1 flex-col gap-0">
+    <Tabs value={chosen ?? (watchBrowser ? "screen" : "report")} onValueChange={setChosen} className="flex min-h-0 flex-1 flex-col gap-0">
       <div className="shrink-0 overflow-x-auto pt-2">
         <TabsList variant="line" className="w-full justify-start gap-4 border-b border-border px-4">
-          {browser && screen}
+          {watchBrowser && screen}
           {shell.length > 0 && <TabsTrigger className="flex-none px-0" value="terminal">{t("터미널")}</TabsTrigger>}
           <TabsTrigger className="flex-none px-0" value="taxonomy">{t("분류")}</TabsTrigger>
           <TabsTrigger className="flex-none px-0" value="report">{t("보고서")}</TabsTrigger>
-          {!browser && screen}
+          {!watchBrowser && screen}
           <TabsTrigger className="flex-none px-0" value="artifacts">{t("아티팩트")}</TabsTrigger>
           <TabsTrigger className="flex-none px-0" value="log">{t("로그")}</TabsTrigger>
         </TabsList>

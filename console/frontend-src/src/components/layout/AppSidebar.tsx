@@ -34,7 +34,7 @@ function NavGroup({ entry, page, view, onSelect }: { entry: GroupEntry; page: Na
   if (state === "collapsed" && !isMobile) {
     return (
       <SidebarMenuItem>
-        <SidebarMenuButton isActive={holdsCurrent} aria-label={label} onClick={() => { setOpened(true); setOpen(true); }}><entry.icon /><span>{label}</span></SidebarMenuButton>
+        <SidebarMenuButton isActive={holdsCurrent} aria-label={label} onClick={() => { setOpened(true); setOpen(true); }}><entry.icon /><span className="group-data-[collapsible=icon]:hidden">{label}</span></SidebarMenuButton>
       </SidebarMenuItem>
     );
   }
@@ -90,7 +90,7 @@ export function AppSidebar({ page, view, onHome, onSelect, onOpenEnvironments, u
                 <SidebarMenuItem key={entry.item.id}>
                   <SidebarMenuButton isActive={isActive(entry.item, page, view)} aria-label={t(entry.item.label)} onClick={() => onSelect(entry.item)} aria-current={isActive(entry.item, page, view) ? "page" : undefined}>
                     <entry.item.icon />
-                    <span>{t(entry.item.label)}</span>
+                    <span className="group-data-[collapsible=icon]:hidden">{t(entry.item.label)}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}

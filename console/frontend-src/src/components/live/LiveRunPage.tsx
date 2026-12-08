@@ -79,8 +79,10 @@ export function LiveRunPage({ runId, run, title, onStop, onTogglePane, onOpenRun
   const [firstMessage, setFirstMessage] = useState("");
   useEffect(() => { setStarted(false); setFirstMessage(""); }, [runId]);
   const shownStatus = useReservedStatus(runId, run?.status, started);
-  const token = getRunStatusToken(shownStatus);
-  const active = shownStatus ? isActiveRunStatus(shownStatus) : true;
+  // Until the Run's own status has been read, nothing says it is running: a just-reserved 빠른 Run must never flash as "실행 중".
+  const unresolved = !shownStatus;
+  const token = unresolved ? "draft" : getRunStatusToken(shownStatus);
+  const active = unresolved ? false : isActiveRunStatus(shownStatus);
   // A draft is reserved but nothing has started: it waits for the first instruction and is not running.
   const reserved = token === "draft";
   const idle = reserved && !started;
@@ -89,7 +91,7 @@ export function LiveRunPage({ runId, run, title, onStop, onTogglePane, onOpenRun
   // A Run that has ended takes a follow-up instruction too: the server continues it from where it stopped.
   const sendable = live || !active;
   const ended = token === "completed" || token === "partial" || token === "failed";
-  const { status, usage, actions, log, shell, loaded } = useRunMonitor(runId, active);
+  const { status, usage, actions, overlay, log, shell, loaded } = useRunMonitor(runId, active);
   const trace = useBrowserTrace(runId, live);
   const prompts = useLiveRun(runId, run?.status ?? "running");
   const runControl = useRunControl(runId, active);
@@ -175,7 +177,7 @@ export function LiveRunPage({ runId, run, title, onStop, onTogglePane, onOpenRun
       </AnimatePresence>
       {!idle && (
         <motion.div className="flex min-h-0 flex-1 flex-col" initial={calm || !started ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1], delay: 0.08 }}>
-          <StepFeed steps={steps} operator={operator} live={live} loading={!loaded && !launching} pictureOf={pictureOf} waiting={{ latest: log.at(-1)?.text, latestAt: log.at(-1)?.timestamp, startedAt: run?.started_at }} />
+          <StepFeed steps={steps} operator={operator} live={live} loading={!loaded && !launching} pictureOf={pictureOf} spans={overlay?.capability_stages} waiting={{ latest: log.at(-1)?.text, latestAt: log.at(-1)?.timestamp, startedAt: run?.started_at }} />
         </motion.div>
       )}
       {/* One contextual banner at a time: an action waiting on the operator always outranks the paused notice, so the composer never has to compete with two. */}

@@ -56,6 +56,16 @@ export function LiveMirror({ runId, live, waiting = live, model, loaded }: { run
     next();
     return () => { stop = true; if (timer !== undefined) window.clearTimeout(timer); };
   }, [following, runId]);
+  useEffect(() => {
+    if (following || picked != null) return undefined;
+    let stale = false;
+    const src = liveStreamUrl(runId);
+    const probe = new Image();
+    probe.onload = () => { if (!stale) { setHeld(src); setFrameError(false); } };
+    probe.onerror = () => { if (!stale) setFrameError(true); };
+    probe.src = src;
+    return () => { stale = true; };
+  }, [following, picked, runId]);
   const actions = model.actions;
   const last = actions[actions.length - 1];
   const shown = picked != null ? actions[picked] : undefined;

@@ -24,6 +24,7 @@ from cryptography.fernet import Fernet, InvalidToken
 import yaml
 
 from console.backend.runs.agent_findings import build_assessment
+from console.backend.runs.browser_mirror import BrowserMirror
 from console.backend.runs.aitl_review import review_assessment
 from console.backend.runs.coverage_config import budget_fields, goal_fields, verification_fields
 from console.backend.runs.gateway_closure import close_run_evidence
@@ -258,6 +259,7 @@ class LocalOrchestrator:
         self.runs_dir = Path(runs_dir)
         self.keys_dir = Path(keys_dir)
         self._jobs: dict[str, dict] = {}
+        self._browser_mirrors: dict[str, BrowserMirror] = {}
         self._gateway_sessions: dict[str, dict] = {}
         self._lock = threading.RLock()
         # Set by the app: stores an AI decision on one reported weakness of a Run (run_id, cwe_id, status, note).
@@ -411,6 +413,7 @@ class LocalOrchestrator:
         with self._lock:
             self._jobs[run_id] = {"process": process, "root": root, "started_at": started_at or _now(),
                                   "idempotency_key": idempotency_key, "review": review, "provider_key": provider_key}
+            self._browser_mirrors[run_id] = BrowserMirror(root, self._allowed_hosts(root))
         threading.Thread(target=self._finish, args=(run_id,), daemon=True).start()
 
     def _ensure_gateway_session(self, run_id: str, root: Path) -> None:
@@ -1011,6 +1014,10 @@ class LocalOrchestrator:
             return
         intents = {node_id: _intent_details(text) for node_id, kind, _state, text, _origin, *_finding in node_rows
                    if kind == "intent"}
+        mirror = self._browser_mirrors.get(root.name)
+        if mirror and rows:
+            latest_action_key, latest_intent_id = rows[-1][0], rows[-1][1]
+            mirror.observe(latest_action_key, intents.get(latest_intent_id, {}).get("url"))
         known_nodes = {event.get("node_id") for event in events if event.get("node_id") is not None}
         for node_id, kind, state, text, origin, finding_name, severity, finding_status, finding_summary, cwe_id in node_rows:
             if kind == "finding":
@@ -1466,6 +1473,9 @@ class LocalOrchestrator:
             time.sleep(0.2)
         self._sync_live_actions(job["root"])
         process.wait()
+        mirror = self._browser_mirrors.pop(run_id, None)
+        if mirror:
+            mirror.close()
         root = job["root"]
         try:
             output = (root / "local-run.log").read_text(encoding="utf-8", errors="replace")

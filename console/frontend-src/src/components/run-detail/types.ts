@@ -63,6 +63,8 @@ export type RunDetailAction = {
   roe_category?: string;
   roe_categories?: string[];
   thought?: string;
+  /** Which of the Run's agents produced this action (a worker's owner id, or its group/role) when the Run has more than one. */
+  agent?: string;
   expected_outcome_status?: string;
   disposition?: string;
   roe_reason?: string;

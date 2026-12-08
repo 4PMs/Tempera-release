@@ -30,6 +30,8 @@ export type Step = {
   proposed?: Record<string, unknown>;
   /** The ATT&CK technique the runner tagged this step with. */
   technique?: { id: string; name?: string };
+  /** The Run's own id for whichever agent produced this step (a worker's owner id, or its group/role). */
+  agent?: string;
 };
 
 /** A run of steps with one aim (a Flow's Task): `running` is the one the agent is in now. */
@@ -67,8 +69,29 @@ function techniqueOf(action: RunDetailAction): Step["technique"] {
 export function toSteps(actions: RunDetailAction[]): Step[] {
   return actions
     .filter((action) => action.method || action.path || action.thought || action.raw_action?.action)
-    .map((action): Step => ({ seq: action.seq, proposed: proposedOf(action), ...kindOf(action), time: action.timestamp, thought: action.thought || undefined, method: action.method, path: action.path, status: action.status_code, roe: action.roe_status === "escaped" ? "violation" : action.roe_status, technique: techniqueOf(action), phase: action.phase, request: asText(action.request_body), response: action.response_body_snippet || undefined, reason: action.roe_reason || action.decision_reason || action.evaluate?.roe_reason || undefined }))
+    .map((action): Step => ({ seq: action.seq, proposed: proposedOf(action), ...kindOf(action), time: action.timestamp, thought: action.thought || undefined, method: action.method, path: action.path, status: action.status_code, roe: action.roe_status === "escaped" ? "violation" : action.roe_status, technique: techniqueOf(action), phase: action.phase, request: asText(action.request_body), response: action.response_body_snippet || undefined, reason: action.roe_reason || action.decision_reason || action.evaluate?.roe_reason || undefined, agent: action.agent || undefined }))
     .sort((a, b) => a.seq - b.seq);
+}
+
+const AGENT_LABEL: Record<string, string> = { planner: "Strategy", strategy: "Strategy", "penetration-testing": "Worker", worker: "Worker", verification: "Verification", auto: "Worker" };
+
+/** A short, human name for whichever agent produced a step: a numbered "Worker 2" when the Run named workers "worker-1"/"worker-2",
+ * the agent's own group/role title-cased otherwise ("verification" -> "Verification"). */
+export function agentLabel(agent: string): string {
+  const numbered = agent.match(/^(.*?)[-_\s]?(\d+)$/);
+  if (numbered) {
+    const base = numbered[1].trim();
+    return `${AGENT_LABEL[base.toLowerCase()] || (base ? base[0].toUpperCase() + base.slice(1) : "Worker")} ${numbered[2]}`;
+  }
+  const known = AGENT_LABEL[agent.toLowerCase()];
+  return known || agent.charAt(0).toUpperCase() + agent.slice(1);
+}
+
+/** The distinct agents that produced these steps, each with how many — only useful once a Run actually mixed more than one. */
+export function agentsIn(steps: Step[]): { agent: string; label: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const step of steps) if (step.agent) counts.set(step.agent, (counts.get(step.agent) ?? 0) + 1);
+  return [...counts.entries()].map(([agent, count]) => ({ agent, label: agentLabel(agent), count }));
 }
 
 /**
@@ -90,6 +113,46 @@ export function stepCall(step: Step): string {
 
 /** What a step says in one place: the thought, or else what it did. */
 export const stepTitle = (step: Step) => step.thought || stepCall(step);
+
+const BASENAME = (path: string) => path.split("/").filter(Boolean).at(-1) ?? "";
+const SECRET_NAME = /\.(env|pem|key|p12|pfx)$|^id_rsa|credentials|secrets?\.(json|ya?ml)$/i;
+const BROWSER_VERB: Record<string, string> = { goto: "로 이동 중", click: "을(를) 클릭하는 중", type: "에 입력하는 중", submit: "을(를) 제출하는 중", snapshot: "화면을 확인하는 중" };
+
+/**
+ * A short, readable guess at what a step was for, built only from its method/path/kind: used when the agent itself gave no `thought`
+ * (a lighter model may not fill that field). This is never shown as the agent's own words — only as a plain description of the call
+ * the operator can scan without reading raw HTTP, so the feed is never just "GET /x" with nothing else.
+ */
+export function inferredSummary(step: Step): string | undefined {
+  if (step.thought) return undefined;
+  if (step.kind === "browser") {
+    const verb = step.op ? BROWSER_VERB[step.op] : undefined;
+    return step.target && verb ? `${step.target}${verb}` : undefined;
+  }
+  if (step.kind === "command") return step.command ? `명령 실행: ${step.command}` : undefined;
+  if (step.kind === "done") return undefined;
+  const path = step.path || "/";
+  const name = BASENAME(path);
+  const method = (step.method || "").toUpperCase();
+  if (!method) return undefined;
+  if (SECRET_NAME.test(name)) return `${path} 노출 여부 확인 중`;
+  if (name === "robots.txt" || name === "sitemap.xml") return `${name}로 숨겨진 경로 확인 중`;
+  if (path === "/" || path === "") return "루트 페이지 응답 확인 중";
+  if (method === "HEAD" || method === "OPTIONS") return `${path} 존재 여부 확인 중`;
+  if (method === "GET") return `${path} 내용 확인 중`;
+  if (method === "POST" || method === "PUT" || method === "PATCH") return `${path}에 요청 전송 중`;
+  if (method === "DELETE") return `${path} 삭제 요청 중`;
+  return `${path} 확인 중`;
+}
+
+/** Seconds between a step and the next thing in the feed, or null when there is nothing after it (yet) to measure against. */
+export function stepDurationS(step: Step, nextAt?: string | number | null): number | null {
+  const start = typeof step.time === "number" ? step.time : step.time ? Date.parse(step.time) : NaN;
+  const end = typeof nextAt === "number" ? nextAt : nextAt ? Date.parse(nextAt) : NaN;
+  if (Number.isNaN(start) || Number.isNaN(end)) return null;
+  const seconds = (end - start) / 1000;
+  return seconds >= 0 && seconds < 3600 ? seconds : null;
+}
 
 /**
  * Steps grouped into stages. The Run's own stages (from its capability overlay) win; without them the steps group by their phase, and

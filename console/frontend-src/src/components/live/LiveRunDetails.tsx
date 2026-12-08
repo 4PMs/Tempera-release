@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { t } from "@/i18n";
+import { ChevronDown } from "@/components/ui/icons";
 import { api } from "../../api/client";
 import { reasonLabel, endedOnReservation, type OrchestrationView } from "./orchestration";
 import { APPROVAL, counted, DECISION, INTENT_STATE, JUDGEMENT, KIND, kindsIn, POLICY_DECIDED, PROOF_STATE, VERIFICATION_STATE, yesNo } from "./liveDetails";
@@ -15,12 +16,18 @@ const short = (value: unknown) => (value ? String(value).slice(0, 12) : "—");
 const Muted = ({ children }: { children: ReactNode }) => <span className="text-muted-foreground">{children}</span>;
 const Failed = ({ what }: { what: string }) => <Muted>{t("{what}을(를) 불러오지 못했습니다", { what: t(what) })}</Muted>;
 const Facts = ({ rows }: { rows: [string, ReactNode][] }) => (
-  <dl className="m-0 grid grid-cols-[9.5rem_1fr] gap-x-3 gap-y-1">
+  <dl className="m-0 grid grid-cols-1 gap-y-0.5 sm:grid-cols-[minmax(8rem,auto)_minmax(0,1fr)] sm:gap-x-3 sm:gap-y-1">
     {rows.map(([name, value]) => <div key={name} className="contents"><dt className="text-muted-foreground">{t(name)}</dt><dd className="m-0 min-w-0 break-words">{value}</dd></div>)}
   </dl>
 );
 const Section = ({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) => (
-  <section className="mt-3 first:mt-0"><h3 className="mb-1 mt-0 text-xs font-medium">{t(title)}{note && <span className="ml-1 font-normal text-muted-foreground">{note}</span>}</h3>{children}</section>
+  <details className="group mt-3 first:mt-0">
+    <summary className="flex cursor-pointer list-none items-center gap-1 text-sm font-medium [&::-webkit-details-marker]:hidden">
+      <span>{t(title)}{note && <span className="ml-1 font-normal text-muted-foreground">{note}</span>}</span>
+      <ChevronDown className="ml-auto size-3.5 shrink-0 text-muted-foreground motion-safe:transition-transform group-open:rotate-180" aria-hidden />
+    </summary>
+    <div className="pt-2">{children}</div>
+  </details>
 );
 
 function Contract({ c }: { c: Any | null }) {
@@ -42,13 +49,13 @@ function Contract({ c }: { c: Any | null }) {
           <div>{t("데이터 무결성")} {t(DECISION[cat.data_integrity.decision])} · {t("업무 부작용")} {t(DECISION[cat.business_side_effects.decision])} · {t("민감 데이터")} {t(DECISION[cat.sensitive_data.decision])}</div>
           <div>{t("영향을 알 수 없는 행동")} {t(DECISION[p.unknown])} · {t("영향 신호가 없는 행동")} {t(DECISION[p.no_signal])}</div>
           {(p.safe_proof.methods.length > 0 || p.safe_proof.resources.length > 0) && <div>Safe Proof {p.safe_proof.methods.join(", ")} {p.safe_proof.resources.join(", ")}</div>}
-          <div><Muted>{t("서비스 가용성·잔여 변경·시스템 변경은 집행되지 않습니다")}{p.not_enforced_set.length ? ` ${t("(이 RoE에 설정된 {n}개는 적용되지 않음)", { n: p.not_enforced_set.length })}` : ""}</Muted></div>
+          <div><Muted>{t("서비스·잔여·시스템 변경은 실행하지 않습니다")}{p.not_enforced_set.length ? ` ${t("(이 RoE에 설정된 {n}개는 적용되지 않음)", { n: p.not_enforced_set.length })}` : ""}</Muted></div>
         </>}
       </>],
       ["모델", `${c.model?.provider || "—"} · ${c.model?.model || "—"}`],
       ["제한", t("토큰 {a} · 병렬 Worker {b} · 시간 {c}초 · 단계 {d}", { a: b.run_token_budget == null ? t("제한 없음") : num(b.run_token_budget), b: r.worker_count ?? "—", c: r.max_run_seconds ?? "—", d: r.max_steps == null ? t("제한 없음") : r.max_steps })],
     ]} />
-    <div className="mt-1"><Muted>{t("시작할 때 확정된 값입니다. 이후에 RoE를 고치거나 지시를 보내도 이 Run의 계약은 바뀌지 않습니다")}</Muted></div>
+    <div className="mt-1"><Muted>{t("시작 시 고정됨")}</Muted></div>
   </>;
 }
 
@@ -73,7 +80,7 @@ function Tokens({ d }: { d: Data }) {
       ["모델 호출", <>{cnt(u.calls_total, t("회"))} <Muted>{t("· 실패 {a} · 재시도 {b}", { a: cnt(u.failed_calls, t("회")), b: cnt(u.retries, t("회")) })}</Muted></>],
       ["API 비용", costUsd == null ? t(NONE) : `$${costUsd}${costComplete ? "" : ` ${t("(일부 호출만 측정)")}`}`],
     ]} />
-    {endedOnReservation(ledger) && <div className="mt-1"><Muted>{t("예산 {a} 중 {b}만 소비했지만 종료됐습니다. 모델을 부르기 전에 요청 크기와 출력 여유를 예약하는데, 그 양이 남은 {c}을 넘으면 호출하지 않고 멈춥니다. 예약한 양 자체는 기록되지 않습니다", { a: num(ledger?.configured), b: num(ledger?.used), c: num(ledger?.remaining) })}</Muted></div>}
+    {endedOnReservation(ledger) && <div className="mt-1"><Muted>{t("다음 호출 예약량 부족으로 종료됨")}</Muted></div>}
   </>;
 }
 
