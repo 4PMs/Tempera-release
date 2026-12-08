@@ -132,8 +132,7 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
   useEffect(() => {
     let live = true;
     setToolOptions([]);
-    if (!environmentName) return;
-    api.getTools(environmentName).then((catalog) => { if (live) setToolOptions([...catalog.builtin, ...catalog.custom].filter((tool) => tool.enabled !== false).map((tool) => ({ name: tool.name, description: tool.description, category: tool.category }))); }).catch(() => { if (live) setToolOptions([]); });
+    api.getTools(environmentName || undefined).then((catalog) => { if (live) setToolOptions([...catalog.builtin, ...catalog.custom].filter((tool) => tool.enabled !== false).map((tool) => ({ name: tool.name, description: tool.description, category: tool.category }))); }).catch(() => { if (live) setToolOptions([]); });
     return () => { live = false; };
   }, [environmentName]);
   const [promptLoadError, setPromptLoadError] = useState("");

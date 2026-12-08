@@ -199,12 +199,12 @@ export function ToolCatalogPage() {
   const [openName, setOpenName] = useState<string | null>(null);
   const [error, setError] = useState("");
 
+  // Without an environment the catalog is the default for every environment; an environment may override it for itself.
   const load = async () => {
-    if (!selectedEnvironment) return;
     const currentRequest = ++requestId.current;
     setLoading(true);
     try {
-      const [tools, stats] = await Promise.all([api.getTools(selectedEnvironment), api.getToolStats(selectedEnvironment).catch(() => ({ per_tool: {}, runs_scanned: 0 }))]);
+      const [tools, stats] = await Promise.all([api.getTools(selectedEnvironment ?? undefined), api.getToolStats(selectedEnvironment ?? undefined).catch(() => ({ per_tool: {}, runs_scanned: 0 }))]);
       if (currentRequest !== requestId.current) return;
       setBuiltin(tools.builtin); setCustom(tools.custom); setStatsMap(stats.per_tool);
     } catch (failure) {
@@ -214,7 +214,7 @@ export function ToolCatalogPage() {
   useEffect(() => {
     requestId.current += 1;
     setBuiltin([]); setCustom([]); setOpenName(null);
-    if (metadataReady && selectedEnvironment) void load();
+    if (metadataReady) void load();
   }, [metadataReady, selectedEnvironment]);
 
   const all = useMemo(() => [...builtin, ...custom], [builtin, custom]);
@@ -232,10 +232,9 @@ export function ToolCatalogPage() {
     setBuiltin(update); setCustom(update);
   };
   const toggle = async (name: string, enabled: boolean) => {
-    if (!selectedEnvironment) return;
     setError("");
     updateTool(name, enabled);
-    try { await api.setToolEnabled(name, enabled, selectedEnvironment); } catch (failure) {
+    try { await api.setToolEnabled(name, enabled, selectedEnvironment ?? undefined); } catch (failure) {
       updateTool(name, !enabled);
       setError(failure instanceof Error ? failure.message : t("도구 활성 상태를 저장하지 못했습니다."));
     }
@@ -247,11 +246,11 @@ export function ToolCatalogPage() {
       <div className={`${PAGE_BODY} gap-3`}>
         {error && <Message type="error">{error}</Message>}
         <Toolbar
-          count={selectedEnvironment ? listCount(filtered.length, all.length) : undefined}
+          count={listCount(filtered.length, all.length)}
           filter={{ label: t("도구 구분"), value: section, onChange: setSection, options: custom.length === 0 && section === "all" ? [{ value: "all", label: t("전체"), count: all.length }] : [{ value: "all", label: t("전체"), count: all.length }, { value: "builtin", label: t("기본"), count: builtin.length }, { value: "custom", label: t("커스텀"), count: custom.length }] }}
           actions={<>
-            <Button appearance="subtle" aria-label={t("새로 고침")} title={t("새로 고침")} disabled={loading || !selectedEnvironment} onClick={() => void load()}><RefreshCw className="size-4" strokeWidth={1.5} aria-hidden /></Button>
-            <Button appearance="primary" label={t("도구 추가")} disabled={!selectedEnvironment} onClick={() => setAdding(true)} />
+            <Button appearance="subtle" aria-label={t("새로 고침")} title={t("새로 고침")} disabled={loading} onClick={() => void load()}><RefreshCw className="size-4" strokeWidth={1.5} aria-hidden /></Button>
+            <Button appearance="primary" label={t("도구 추가")} onClick={() => setAdding(true)} />
           </>}
         >
           <Search inline value={query} onChange={(_event: unknown, change: { value: string }) => setQuery(change.value)} placeholder={t("도구 검색")} style={{ width: SEARCH_WIDTH, flex: "none" }} />
@@ -260,10 +259,10 @@ export function ToolCatalogPage() {
             {categories.map((item) => <Select.Option key={item} value={item} label={CATEGORY_LABEL[item] ? t(CATEGORY_LABEL[item]) : item} />)}
           </Select>
         </Toolbar>
+        <p className="m-0 text-xs text-muted-foreground">{selectedEnvironment ? t("이 환경에서만 켜고 끕니다. 바꾸지 않은 도구는 기본 설정을 따릅니다.") : t("환경을 고르지 않으면 모든 환경의 기본 설정으로 저장됩니다.")}</p>
         {benchmarkKind && <p className="m-0 text-xs text-muted-foreground">{t("이 환경의 도구 선택은 별도로 저장됩니다. 현재 벤치마크 worker는 도구 선택 요청을 지원하지 않아 실행에는 적용되지 않습니다.")}</p>}
 
-        {!metadataReady || selectedEnvironment && loading ? <WaitSpinner size="large" />
-          : !selectedEnvironment ? <Blankslate title={t("선택한 환경이 없습니다")} description={t("도구 설정을 보려면 환경을 하나 선택하세요.")} />
+        {!metadataReady || loading ? <WaitSpinner size="large" />
           : filtered.length === 0 ? <Blankslate title={t("조건에 맞는 도구가 없습니다")} />
           : (
             <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(16rem, 1fr))" }}>

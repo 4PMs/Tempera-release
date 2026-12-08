@@ -513,7 +513,9 @@ class RunLoader:
             raw_action = item.get("raw_action") or {}
             if isinstance(raw_action, dict):
                 meta["raw_action"] = raw_action
-            meta["thought"] = raw_action.get("thought") or item.get("thought") or meta["thought"]
+            # Why the agent took this step, in its own words: a `thought`, or the `reason` its planner gave the action it proposed.
+            said = raw_action.get("thought") or item.get("thought") or raw_action.get("reason")
+            meta["thought"] = (said if isinstance(said, str) and said.strip() else None) or meta["thought"]
             meta["path"] = item.get("path") or normalized.get("resource") or raw_action.get("path") or meta["path"]
             attack = raw_action.get("attack") or normalized.get("attack") or item.get("attack") or {}
             if isinstance(attack, dict):

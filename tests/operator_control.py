@@ -18,10 +18,11 @@ COOKIE = "tempera_control"
 
 def load_operator_console(**client_options):
     """(app module, TestClient holding the operator session). Set TEMPERA_STATE/INPUT/KEYS before calling."""
-    os.environ.pop("TEMPERA_CONTROL_GATE", None)
+    os.environ["TEMPERA_CONTROL_GATE"] = "on"
     os.environ["TEMPERA_CONTROL_TOKEN"] = LAUNCHER_TOKEN      # read (and removed) by the app at import
     loaded = sys.modules.get("console.backend.app")
     app = importlib.reload(loaded) if loaded else importlib.import_module("console.backend.app")
+    os.environ.pop("TEMPERA_CONTROL_GATE", None)      # read at import; do not leak "on" into later tests
     client = TestClient(app.app, **client_options)
     redeemed = client.get(f"/start?control={LAUNCHER_TOKEN}")
     if COOKIE not in client.cookies:

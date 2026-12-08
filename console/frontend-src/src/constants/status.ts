@@ -1,5 +1,6 @@
 export const RUN_STATUS_DEFINITIONS = {
   idle: { label: "No run selected", icon: "○", tone: "neutral", active: false },
+  draft: { label: "Pending", icon: "○", tone: "neutral", active: false },
   queued: { label: "Queued", icon: "◷", tone: "info", active: true },
   running: { label: "Running", icon: "●", tone: "info", active: true },
   stopping: { label: "Finishing", icon: "◌", tone: "warning", active: true },

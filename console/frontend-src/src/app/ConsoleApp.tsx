@@ -316,7 +316,6 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
               key={route.runId}
               runId={route.runId}
               onTogglePane={() => setMonitorPane((open) => { const next = !open; try { localStorage.setItem("tempera-run-pane", next ? "open" : "closed"); } catch { /* storage unavailable */ } return next; })}
-              onRerun={() => openStart()}
             /> : <LiveRunPage
               key={route.runId}
               runId={route.runId}
@@ -324,7 +323,7 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
               title={(() => { const found = runs.find((item) => item.run_id === route.runId); const scenario = scenarios.find((item) => item.id === found?.scenario); return scenario?.title && scenario.title !== scenario.id ? `${scenario.id} · ${scenario.title}` : found?.scenario ?? route.runId; })()}
               onStop={() => { const target = runs.find((item) => item.run_id === route.runId); return target ? stop(target) : undefined; }}
               onTogglePane={() => setMonitorPane((open) => { const next = !open; try { localStorage.setItem("tempera-run-pane", next ? "open" : "closed"); } catch { /* storage unavailable */ } return next; })}
-              onRerun={() => { const found = runs.find((item) => item.run_id === route.runId); openStart(found?.scenario, found?.model); }} onOpenRun={(runId) => navigate({ page: "monitor", runId })}
+              onOpenRun={(runId) => navigate({ page: "monitor", runId })}
             />
           ) : analysisTarget && !analysisTarget.runId ? (
             <RunListPage runs={rangedRuns.filter((item) => !isActiveRunStatus(item.status) && !item.run_id.startsWith("ui-"))} historyLoaded={historyLoaded} titleOf={runTitle} onOpen={(runId) => navigate({ page: "analysis", runId, view: "overview" })} />

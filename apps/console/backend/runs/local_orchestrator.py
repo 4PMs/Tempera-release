@@ -486,7 +486,7 @@ class LocalOrchestrator:
             except sqlite3.Error:
                 continue
 
-    def _build_config(self, root: Path, request: dict) -> tuple[dict, str | None]:
+    def _build_config(self, root: Path, request: dict, *, placeholder_key: bool = False) -> tuple[dict, str | None]:
         """Everything start() and start_draft() share: the agent config, written to disk, and the raw provider key
         (never written to disk itself; the caller decides when to save or use it)."""
         official_prompt = _official_one_day_prompt(request)
@@ -511,7 +511,7 @@ class LocalOrchestrator:
             provider = "ollama"
         if provider not in {"deepseek", "openai", "ollama"}:
             raise ValueError(f"Tempera Agent does not support provider '{provider or 'unspecified'}'; choose DeepSeek, OpenAI, or Ollama")
-        if provider in {"deepseek", "openai"} and not provider_key and not metadata_only:
+        if provider in {"deepseek", "openai"} and not provider_key and not metadata_only and not placeholder_key:
             raise ValueError(f"{provider} API key is required for the selected model")
         started = _now()
         target = operator["target"]
@@ -751,13 +751,10 @@ class LocalOrchestrator:
         root = self.runs_dir / run_id
         root.mkdir(parents=True, exist_ok=False)
         try:
-            saved, provider_key = self._build_config(root, request)
+            config, started, provider_key = self._write_draft_config(root, request)
         except Exception:
             shutil.rmtree(root, ignore_errors=True)
             raise
-        config, _target, started = saved.pop("_config"), saved.pop("_target"), saved.pop("_started")
-        self._write(root / "config.json", saved)
-        self._write(root / "agent-config.json", config)
         self._write(root / "status.json", {"run_id": run_id, "started_at": started, "updated_at": started, "state": "draft", "execution": {"status": "draft"}, "agent": {"current_step": 0, "max_steps": None if config["runtime"].get("unbounded_steps") else config["runtime"]["max_steps"]}})
         try:
             self._save_provider_key(root, provider_key)
@@ -765,6 +762,40 @@ class LocalOrchestrator:
             self._record_creation_failure(root, exc)
             raise
         return {"job_id": run_id, "run_id": run_id, "status": "draft", "execution_mode": self.mode}
+
+    def _write_draft_config(self, root: Path, request: dict) -> tuple[dict, str, str | None]:
+        """A draft may be reserved with nothing chosen yet (like opening a new chat). What is missing is stored with it and
+        asked for when the first instruction is sent; placeholders keep the config well-formed until then and are never launched."""
+        request = dict(request)
+        missing: list[str] = []
+        if not str(request.get("model") or "").strip():
+            missing.append("모델")
+            request["model"], request["provider"] = "deepseek-chat", "deepseek"
+        elif not request.get("provider_api_key") and str(request.get("provider") or "").lower() in {"deepseek", "openai"}:
+            missing.append("모델 API 키")
+        named = any(isinstance(request.get(key), str) and request[key].strip() for key in ("target_url", "target", "upstream"))
+        # RunConfig fills a URL-less request's ad-hoc assets with the placeholder "target".
+        adhoc_assets = (request.get("adhoc") or {}).get("assets") or []
+        if not named and adhoc_assets in ([], ["target"]):
+            missing.append("대상 주소")
+            request["target_url"] = "http://target.invalid"
+            request.pop("adhoc", None)
+        saved, provider_key = self._build_config(root, request, placeholder_key=bool(missing))
+        config, _target, started = saved.pop("_config"), saved.pop("_target"), saved.pop("_started")
+        if missing:
+            saved["draft_missing"] = missing
+        self._write(root / "config.json", saved)
+        self._write(root / "agent-config.json", config)
+        return config, started, provider_key
+
+    def complete_draft(self, run_id: str, request: dict) -> None:
+        """Fill in what a draft was reserved without (its target, its model) from the first message; the draft stays a draft."""
+        root = self.runs_dir / run_id
+        status = json.loads((root / "status.json").read_text(encoding="utf-8"))
+        if status.get("state") != "draft":
+            raise ValueError("이 Run은 이미 시작됐습니다")
+        _config, _started, provider_key = self._write_draft_config(root, request)
+        self._save_provider_key(root, provider_key)
 
     def add_prompt(self, run_id: str, content: str) -> dict:
         """The first message sent into a draft Run's composer is what actually starts it; a Run that already started
@@ -785,6 +816,8 @@ class LocalOrchestrator:
         agent_config_path = root / "agent-config.json"
         config = json.loads(agent_config_path.read_text(encoding="utf-8"))
         public_config = json.loads((root / "config.json").read_text(encoding="utf-8"))
+        if state == "draft" and public_config.get("draft_missing"):
+            raise ValueError("시작하려면 먼저 " + ", ".join(public_config["draft_missing"]) + "을(를) 설정하세요")
         run_profile = public_config.get("run_profile", "assessment")
         language = config.get("language", "en")
         if re.search(r"[\uac00-\ud7a3]", content):

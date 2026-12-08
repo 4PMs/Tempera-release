@@ -1,5 +1,6 @@
 """Read contracts for the packaged Console's history and reference pages."""
 import json
+import shutil
 from datetime import datetime, timezone
 from collections import defaultdict
 from dataclasses import asdict
@@ -380,6 +381,8 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
             if isinstance(value, str) and value.strip():
                 line = " ".join(value.split())
                 return line if len(line) <= 40 else line[:39].rstrip() + "…"
+        if "대상 주소" in (config.get("draft_missing") or []):
+            return ""      # the address is a placeholder until the first message names the target
         host = urlsplit(str(config.get("target_url") or config.get("target") or "")).hostname
         return f"{host} 점검" if host else ""
 
@@ -452,6 +455,12 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
     )
     builtin_meta = {name: {"category": "http" if name == "http_request" else "scripting" if name in {"python3", "bash", "sh", "jq"} else "recon", "kind": "http" if name == "http_request" else "command", "description": f"{name} attacker tool"} for name in builtin_names}
 
+    # The agent's own two actions are always there; every other tool is offered only if this machine can run it.
+    agent_native = {"http_request", "shell_command"}
+
+    def tool_available(name: str) -> bool:
+        return name in agent_native or shutil.which(name) is not None
+
     def tool_enabled(name: str, environment: str | None) -> bool:
         with store._connect() as db:
             if environment:
@@ -463,7 +472,7 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
 
     @app.get("/api/tools")
     def tools(environment: str | None = None):
-        builtin = [{"name": name, **builtin_meta[name], "builtin": True, "enabled": tool_enabled(name, environment)} for name in builtin_names]
+        builtin = [{"name": name, **builtin_meta[name], "builtin": True, "enabled": tool_enabled(name, environment)} for name in builtin_names if tool_available(name)]
         return {"builtin": builtin, "custom": [{"builtin": False, **item} for item in store.list_custom_tools(environment)]}
 
     @app.patch("/api/tools/{tool_name}")

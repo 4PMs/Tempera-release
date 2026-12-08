@@ -61,10 +61,15 @@ class _FormFieldParser(HTMLParser):
         self.values: dict[str, tuple[str, str]] = {}
         self.ids: dict[str, set[str]] = {}
         self.scripts: list[str] = []
+        self.inline_script_parts: list[str] = []
+        self._in_script = False
+        self.saw_html = False
 
     def handle_starttag(self, tag: str, attrs):
+        self.saw_html = True
         attributes = dict(attrs)
         if tag.lower() == "script":
+            self._in_script = True
             script_src = attributes.get("src")
             if isinstance(script_src, str) and script_src.strip():
                 script_src = script_src.strip()
@@ -82,6 +87,14 @@ class _FormFieldParser(HTMLParser):
             if (tag.lower() in {"input", "select", "textarea", "button"}
                     and isinstance(field_id, str) and field_id.strip()):
                 self.ids.setdefault(field_id.strip(), set()).add(name)
+
+    def handle_endtag(self, tag: str):
+        if tag.lower() == "script":
+            self._in_script = False
+
+    def handle_data(self, data: str):
+        if self._in_script and data:
+            self.inline_script_parts.append(data)
 
 
 def _path_key(url: str) -> tuple[str, str, str] | None:
@@ -140,8 +153,10 @@ def _observed_structural_values(body: bytes) -> dict[str, str]:
         for name, (field_type, value) in parser.values.items():
             if value and (field_type == "hidden" or _STRUCTURAL_FIELD_HINTS.search(name)):
                 values[name] = value
-    # A form's action is its submit URL, not a body field value.
-    for match in _STRUCTURAL_PAIR.finditer(_FORM_START_TAG.sub("", text)):
+    # A form's action is its submit URL, not a body field value. Only scan inline
+    # script text here; scanning the full HTML also treats CSS declarations as JS.
+    script_text = _script_text(body)
+    for match in _STRUCTURAL_PAIR.finditer(script_text):
         name = match.group("quoted_key") or match.group("bare_key")
         value = match.group("value")
         if name and value and _STRUCTURAL_FIELD_HINTS.search(name):
@@ -150,8 +165,8 @@ def _observed_structural_values(body: bytes) -> dict[str, str]:
 
 
 def _observed_text_field_keys(body: bytes) -> frozenset[str]:
-    """Return field-like literals from an observed response, including JavaScript bodies."""
-    text = body.decode("utf-8", errors="replace")
+    """Return field-like literals from JavaScript or non-HTML response bodies."""
+    text = _script_text(body)
     keys: set[str] = set()
     for match in _OBSERVED_TEXT_KEY.finditer(text):
         key = match.group("quoted_key") or match.group("bare_key")
@@ -160,6 +175,20 @@ def _observed_text_field_keys(body: bytes) -> frozenset[str]:
                      or re.search(r"(?:action|email|name|password|role|token|user)", key, re.IGNORECASE))):
             keys.add(key)
     return frozenset(keys)
+
+
+def _script_text(body: bytes) -> str:
+    """Return inline script text for HTML, or the body for standalone JS/JSON."""
+    text = body.decode("utf-8", errors="replace")
+    try:
+        parser = _FormFieldParser()
+        parser.feed(text)
+        parser.close()
+    except (RecursionError, ValueError):
+        return text
+    if parser.saw_html:
+        return "\n".join(parser.inline_script_parts)
+    return text
 
 
 def _field_key_alias(model_key: str, observed_keys: frozenset[str], model_keys: set[str]) -> str | None:

@@ -15,7 +15,12 @@ class LocalConsoleAccess(unittest.TestCase):
         root = Path(cls.temp.name)
         for setting in ("STATE", "INPUT", "KEYS"):
             os.environ["TEMPERA_" + setting] = str(root / setting)
+        import importlib, sys
+        os.environ["TEMPERA_CONTROL_GATE"] = "on"      # the gate is opt-in; this class tests it
         from console.backend import app
+        app = importlib.reload(sys.modules["console.backend.app"])
+        os.environ.pop("TEMPERA_CONTROL_GATE", None)
+        cls.addClassCleanup(lambda: importlib.reload(sys.modules["console.backend.app"]))
         cls.app = app.app
 
     def client(self):

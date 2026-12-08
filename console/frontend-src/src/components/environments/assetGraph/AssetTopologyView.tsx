@@ -20,7 +20,7 @@ const chip = (active: boolean) => cn("inline-flex h-7 items-center gap-1.5 round
  */
 export function AssetTopologyView({ assets, links }: { assets: TopologyAsset[]; links: TopologyLink[] }) {
   const dark = useDark();
-  const [mode, setMode] = useState<SceneMode>("3d");
+  const [mode, setMode] = useState<SceneMode>("2d");
   const [group, setGroup] = useState<GroupId | "">("");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);

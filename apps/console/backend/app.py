@@ -176,7 +176,8 @@ def _hide_from_same_user_processes() -> bool:
 
 _CONTROL_HIDDEN = _hide_from_same_user_processes()
 _CONTROL_TOKEN = os.environ.pop("TEMPERA_CONTROL_TOKEN", "").strip()
-_CONTROL_GATE_OFF = os.environ.get("TEMPERA_CONTROL_GATE", "").strip().lower() == "off"
+# Anyone who installs the Console can use it: there is no operator/non-operator split unless TEMPERA_CONTROL_GATE=on opts in.
+_CONTROL_GATE_OFF = os.environ.get("TEMPERA_CONTROL_GATE", "").strip().lower() != "on"
 _CONTROL_COOKIE = "tempera_control"
 _CONTROL_SESSIONS: set[str] = set()
 _CONTROL_STATE = {"token_spent": False, "deadline": time.monotonic() + 600}
@@ -1787,9 +1788,11 @@ def active_batch_jobs():
     return {"job_ids": orchestrator.active_job_ids() if orchestrator else []}
 
 
-def _prepare_run_payload(config: RunConfig) -> dict:
+def _prepare_run_payload(config: RunConfig, *, draft: bool = False) -> dict:
     """What start_batch and the draft endpoint both need resolved before the orchestrator ever sees the request: the
     provider key (never returned to the browser or written to the run directory as plain text) and the RoE filter text."""
+    if not draft and not config.model.strip():
+        raise HTTPException(422, "모델을 선택하세요")
     payload = config.model_dump(mode="json", exclude_none=True)
     if config.provider_api_key is not None:
         payload["provider_api_key"] = config.provider_api_key.get_secret_value()
@@ -1906,7 +1909,7 @@ def start_draft(config: RunConfig):
     if not isinstance(orchestrator, LocalOrchestrator):
         raise HTTPException(409, "빠른 Run은 로컬 실행 모드에서만 지원됩니다")
     try:
-        return orchestrator.start_draft(_prepare_run_payload(config))
+        return orchestrator.start_draft(_prepare_run_payload(config, draft=True))
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
 
@@ -1915,12 +1918,71 @@ class RunPrompt(BaseModel):
     content: str = Field(min_length=1, max_length=4000)
 
 
+def _usable_model() -> tuple[str, str] | None:
+    """(model, provider) of the active model when it has a key, else any saved model that has one."""
+    row = profile_row()
+    if row and (row["secret"] or saved_llm_provider_config(row["model"])):
+        return row["model"], row["provider"]
+    with store._connect() as db:
+        saved = db.execute("SELECT model, provider FROM llm_providers WHERE secret IS NOT NULL AND secret != '' ORDER BY created_at DESC").fetchone()
+    return (saved["model"], saved["provider"]) if saved else None
+
+
+_TARGET_IN_MESSAGE = re.compile(r"https?://[^\s<>\"'`)\]]+|(?<![\w@/.-])(?:localhost|\d{1,3}(?:\.\d{1,3}){3}|(?:[a-z0-9-]+\.)+[a-z]{2,})(?::\d{1,5})?(?:/[^\s<>\"'`)\]]*)?", re.IGNORECASE)
+
+
+def _complete_draft_from_message(local: LocalOrchestrator, run_id: str, content: str) -> None:
+    """A draft reserved with nothing chosen takes its target from the first message: the link in it is registered as an
+    environment (like the Environments page would) and the Run is bound to it, with the active model if none was picked."""
+    root = directory(run_id)
+    try:
+        public = json.loads((root / "config.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    missing = public.get("draft_missing") or []
+    if "대상 주소" not in missing:
+        return
+    found = _TARGET_IN_MESSAGE.search(content)
+    if not found:
+        return
+    try:
+        url = address(found.group(0).rstrip(".,;:!?"), bare=True)
+        parts = urlsplit(url)
+        origin = f"{parts.scheme}://{parts.netloc}"
+        existing = next((env for env in store.list_environments() if str(env.get("base_url") or "").rstrip("/") == origin), None)
+        if existing:
+            environment = existing["name"]
+        else:
+            base = re.sub(r"[^A-Za-z0-9._-]+", "-", parts.netloc).strip("-.") or "target"
+            environment, number = base, 1
+            values = {"name": environment, "base_url": origin, "description": "첫 지시의 링크에서 자동 등록", "excluded_hosts": [], "tenant": None, "asset_type": "web-app", "tags": [], "stage": "lab"}
+            validate_scope(values)
+            while store.add_environment(**values) is None:
+                number += 1
+                environment = f"{base}-{number}"
+                values["name"] = environment
+        fields = {"environment": environment, "target_url": url, "target_mode": "managed", "run_profile": "assessment",
+                  "approval_mode": "auto", "planner_mode": "single", "autonomous_unbounded": True, "parallel_workers": 4}
+        if "모델" in missing:
+            usable = _usable_model()
+            if usable:
+                fields.update(model=usable[0], provider=usable[1])
+        else:
+            fields.update(model=public.get("model") or "", provider=public.get("provider"))
+        local.complete_draft(run_id, _prepare_run_payload(RunConfig(**fields), draft=True))
+    except HTTPException:
+        raise
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
 @app.post("/api/runs/{run_id}/prompts")
 def add_run_prompt(run_id: str, body: RunPrompt):
     local = local_control(run_id)
     if not local:
         raise HTTPException(404, "이 Run에는 추가 지시를 보낼 수 없습니다")
     try:
+        _complete_draft_from_message(local, run_id, body.content)
         result = local.add_prompt(run_id, body.content)
         if "instruction_id" in result:
             store.add_audit("local-console", "instruction." + result["status"], "run", run_id,
@@ -2158,6 +2220,21 @@ def delete_run(run_id: str):
 
 
 @app.get("/api/runs/{run_id}/summary")
+def _operator_messages(root) -> list[dict]:
+    """What the operator told the agent in this Run, in the order it was said: the message that started it and every instruction after it.
+    The Run's own record keeps them (the agent's events), so they are still there after the page is reloaded or the Run has ended."""
+    messages, seen = [], set()
+    for index, event in enumerate(rows(root / "agent" / "events.jsonl")):
+        if event.get("event") != "message" or event.get("role") != "user" or not isinstance(event.get("content"), str):
+            continue
+        key = (event.get("instruction_id"), event.get("content"), event.get("timestamp"))
+        if key in seen:
+            continue
+        seen.add(key)
+        messages.append({"id": str(event.get("instruction_id") or f"message-{index}"), "content": event["content"], "source": "console", "created_at": event.get("timestamp")})
+    return messages
+
+
 @app.get("/api/runs/{run_id}")
 def run(run_id: str):
     if coordinator_run(run_id):
@@ -2166,7 +2243,7 @@ def run(run_id: str):
         if remote:
             materialize_remote_run(run_id, detail)
             return reviewed_summary(remote)
-    return summary(directory(run_id))
+    return {**summary(directory(run_id)), "conversation": _operator_messages(directory(run_id))}
 
 
 @app.get("/api/runs/{run_id}/logs")

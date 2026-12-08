@@ -121,8 +121,81 @@ def test_planner_context_compacts_identical_http_observations_but_keeps_sources(
         ],
     })
 
-    assert context["context_limits"] == {"facts_in_context": 1, "facts_total": 2,
-                                          "intents_in_context": 0, "intents_total": 0}
+    assert context["context_limits"] == {"facts_in_context": 1, "facts_archived": 0,
+                                          "facts_total": 2, "intents_in_context": 0,
+                                          "intents_archived": 0, "intents_total": 0}
     assert context["facts"][0]["duplicate_count"] == 2
     assert context["facts"][0]["source_intent_ids"] == [3, 5]
+
+
+def test_planner_archives_old_facts_and_intents_without_dropping_identifiers():
+    planner = AssessmentPlanner(
+        "https://t.example:18443/benchmark/x/",
+        ActionScope(allowed_hosts=("t.example",), allowed_protocols=("https",), allowed_ports=(18443,)),
+        evidence=None, model=None,
+    )
+    state = {
+        "goal": "Review the workflow.", "constraints": [], "findings": [], "goals": [],
+        "objectives": [], "open_goal_ids": [], "edges": [], "final": False,
+        "facts": [{"id": i, "state": "confirmed", "text": f"fact-{i}"} for i in range(15)],
+        "intents": [{"id": i, "state": "done", "text": f"intent-{i}"} for i in range(25)],
+    }
+
+    context = planner._context(state)
+
+    assert len(context["facts"]) == 12
+    assert [item["id"] for item in context["fact_archive"]] == [0, 1, 2]
+    assert len(context["intents"]) == 20
+    assert [item["id"] for item in context["intent_archive"]] == [0, 1, 2, 3, 4]
+    assert context["context_limits"]["facts_archived"] == 3
+    assert context["context_limits"]["intents_archived"] == 5
+
+
+class TruncatingModel:
+    model = "recording"
+
+    def __init__(self):
+        self.calls = []
+
+    def generate(self, *, system_prompt, user_prompt, max_tokens=None, tools=None, **kwargs):
+        self.calls.append((system_prompt, user_prompt, max_tokens))
+        if len(self.calls) == 1:
+            return SimpleNamespace(
+                provider="test", model=self.model, content="reasoning" * 100,
+                tool_calls=(), finish_reason="length", raw_response="truncated",
+                usage={"prompt_tokens": 1, "completion_tokens": 10000},
+            )
+        call = PlannerToolCall(
+            name="scoped_http_get",
+            arguments=json.dumps({"url": "https://t.example:18443/next", "purpose": "continue"}),
+            call_id="c2",
+        )
+        return SimpleNamespace(
+            provider="test", model=self.model, content="", tool_calls=(call,),
+            finish_reason="tool_calls", raw_response="{}",
+            usage={"prompt_tokens": 1, "completion_tokens": 1},
+        )
+
+
+def test_truncated_response_retries_with_compact_decision_context():
+    model = TruncatingModel()
+    planner = AssessmentPlanner(
+        "https://t.example:18443/benchmark/x/",
+        ActionScope(allowed_hosts=("t.example",), allowed_protocols=("https",), allowed_ports=(18443,)),
+        evidence=None, model=model,
+    )
+    result = planner({
+        "goal": "map the target", "configured_target": "https://t.example:18443/benchmark/x/",
+        "constraints": [], "findings": [], "goals": [], "objectives": [], "open_goal_ids": [],
+        "final": False, "facts": [{"id": i, "state": "confirmed", "text": f"fact-{i}"} for i in range(15)],
+        "intents": [{"id": i, "state": "done", "text": f"intent-{i}"} for i in range(25)],
+        "edges": [],
+    })
+
+    assert result.intents
+    assert len(model.calls) == 2
+    assert model.calls[0][2] == 10000
+    assert model.calls[1][2] == 6000
+    assert "decision_only" in model.calls[1][1]
+    assert len(model.calls[1][1]) < len(model.calls[0][1])
 

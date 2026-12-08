@@ -1,3 +1,4 @@
+import { PanelEmpty } from "./PanelEmpty";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, Search } from "@/components/ui/icons";
 import { t } from "@/i18n";
@@ -18,7 +19,7 @@ const sourceLabel = (source?: string) => (source ? t(SOURCE_LABEL[source.toUpper
 const record = (line: LogLine) => line.detail ?? { timestamp: line.timestamp, source: line.source, text: line.text };
 
 /** The Run as a flat log: one row per recorded event, the raw record under the row (the log view of a Langfuse trace). */
-export function RunLog({ lines, live }: { lines: LogLine[]; live: boolean }) {
+export function RunLog({ lines, live, waiting = live }: { lines: LogLine[]; live: boolean; waiting?: boolean }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Set<number>>(new Set());
   const [copied, setCopied] = useState(false);
@@ -58,7 +59,7 @@ export function RunLog({ lines, live }: { lines: LogLine[]; live: boolean }) {
           {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
         </button>
       </div>
-      {lines.length === 0 ? <p className="m-0 px-4 py-10 text-center text-sm text-muted-foreground">{t("아직 로그가 없습니다")}</p> : rows.length === 0 ? <p className="m-0 px-4 py-10 text-center text-sm text-muted-foreground">{t("조건에 맞는 로그가 없습니다")}</p> : (
+      {lines.length === 0 ? <PanelEmpty>{waiting ? t("아직 로그가 없습니다") : t("로그가 없습니다")}</PanelEmpty> : rows.length === 0 ? <PanelEmpty>{t("조건에 맞는 로그가 없습니다")}</PanelEmpty> : (
         <>
           <div className="flex items-center gap-2 border-b border-border px-4 py-1.5 font-medium text-muted-foreground">
             <span className="flex-1">{t("로그")}</span>

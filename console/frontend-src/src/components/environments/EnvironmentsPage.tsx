@@ -145,12 +145,8 @@ export function EnvironmentsPage({ onOpen, onOpenDetail, onRegisterOpenChange }:
               </div>
             ))}
           </div>
-        ) : shown.length === 0 ? (
-          <Blankslate
-            title={(environments ?? []).length === 0 ? t("등록된 환경이 없습니다") : statusFilter !== "all" ? t("이 상태의 환경이 없습니다") : t("검색 결과가 없습니다")}
-            description={(environments ?? []).length === 0 ? t("환경 등록으로 대상 주소를 추가하세요.") : undefined}
-          />
         ) : (
+          <>
           <Table stripeRows headType="inline" className="[&_td]:py-1.5">
             <Table.Head>
               <Table.HeadCell {...head("name")}>{t("환경")}</Table.HeadCell>
@@ -166,6 +162,13 @@ export function EnvironmentsPage({ onOpen, onOpenDetail, onRegisterOpenChange }:
               {sorted.map((name) => environmentRow({ name, cols, target: targets[name] ?? singleCoordinatorTarget, row: rows[name], current: name === environment, onOpen: () => open(name), onDetail: () => onOpenDetail(name), onForget: () => void forget(name) }))}
             </Table.Body>
           </Table>
+          {shown.length === 0 && (
+            <Blankslate
+              title={(environments ?? []).length === 0 ? t("등록된 환경이 없습니다") : statusFilter !== "all" ? t("이 상태의 환경이 없습니다") : t("검색 결과가 없습니다")}
+              description={(environments ?? []).length === 0 ? t("환경 등록으로 대상 주소를 추가하세요.") : undefined}
+            />
+          )}
+          </>
         )}
       </div>
     </main>

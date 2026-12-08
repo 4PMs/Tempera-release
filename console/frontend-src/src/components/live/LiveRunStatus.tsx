@@ -28,7 +28,7 @@ const Dot = ({ tone }: { tone: Tone }) => <span aria-hidden className={cn("inlin
  * sit stacked above the composer (a permanently open contract card, an always-visible multi-row summary, and a separate detail
  * disclosure): one glance, one place to go deeper.
  */
-export function LiveRunStatus({ runId, live, status, usage: liveUsage }: { runId: string; live: boolean; status?: LiveStatus; usage?: Record<string, any> }) {
+export function LiveRunStatus({ runId, live, idle = false, status, usage: liveUsage }: { runId: string; live: boolean; idle?: boolean; status?: LiveStatus; usage?: Record<string, any> }) {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [open, setOpen] = useState(false);
 
@@ -59,7 +59,7 @@ export function LiveRunStatus({ runId, live, status, usage: liveUsage }: { runId
   }, [runId, live]);
 
   // Orchestration not recorded for this Run (e.g. a benchmark worker): fall back to the cheap live-status fields for the one line, and skip the "지금" section — there is nothing to show there.
-  const [outcome, tone] = snap ? outcomeOf(snap.view.termination, snap.status) : outcomeOf(status?.termination_reason ? { reason: status.termination_reason } : null, status?.state ?? null);
+  const [outcome, tone] = idle ? (["대기", "none"] as const) : snap ? outcomeOf(snap.view.termination, snap.status) : outcomeOf(status?.termination_reason ? { reason: status.termination_reason } : null, status?.state ?? null);
   const tokensUsed = snap ? tokensOf(snap.view) : (status?.tokens_used ?? liveUsage?.total_tokens ?? null);
   const budget = snap ? snap.budget : (status?.token_budget ?? liveUsage?.budget ?? null);
 
@@ -80,7 +80,7 @@ export function LiveRunStatus({ runId, live, status, usage: liveUsage }: { runId
     <section aria-label={t("실행 상태")} className="shrink-0 border-b border-border text-xs leading-normal">
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 border-0 bg-transparent px-4 py-2 text-left shadow-none hover:bg-accent/50">
         <Dot tone={tone} /><span className="font-medium">{t(outcome)}</span>
-        <span className={cn(muted, "tabular-nums")}>{t("토큰")} {num(tokensUsed)}{budget ? ` / ${num(budget)}` : ""}</span>
+        {!idle && <span className={cn(muted, "tabular-nums")}>{t("토큰")} {num(tokensUsed)}{budget ? ` / ${num(budget)}` : ""}</span>}
         <ChevronDown className={cn("ml-auto size-3.5 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden />
       </button>
       {open && (

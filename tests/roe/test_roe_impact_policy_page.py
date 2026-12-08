@@ -33,7 +33,7 @@ class ImpactPolicyOnTheRoePage(unittest.TestCase):
         cls.temp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(cls.temp.cleanup)
         root = Path(cls.temp.name)
-        keys = ("TEMPERA_STATE", "TEMPERA_INPUT", "TEMPERA_KEYS", "TEMPERA_CONTROL_TOKEN")
+        keys = ("TEMPERA_STATE", "TEMPERA_INPUT", "TEMPERA_KEYS", "TEMPERA_CONTROL_TOKEN", "TEMPERA_CONTROL_GATE")
         saved = {key: os.environ.get(key) for key in keys}
         cls.addClassCleanup(lambda: importlib.reload(sys.modules["console.backend.app"]))
         cls.addClassCleanup(lambda: [os.environ.__setitem__(k, v) if v is not None else os.environ.pop(k, None) for k, v in saved.items()])
@@ -45,6 +45,7 @@ class ImpactPolicyOnTheRoePage(unittest.TestCase):
         # policy a release runs under).
         token = "test-only-launcher-token"
         os.environ["TEMPERA_CONTROL_TOKEN"] = token
+        os.environ["TEMPERA_CONTROL_GATE"] = "on"
         loaded = sys.modules.get("console.backend.app")
         cls.app = importlib.reload(loaded) if loaded else importlib.import_module("console.backend.app")
         cls.client = TestClient(cls.app.app, base_url="http://localhost")

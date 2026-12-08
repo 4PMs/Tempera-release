@@ -23,7 +23,7 @@ def load_app(gate):
     for key in keys[:3]:
         os.environ[key] = str(root / key.split("_")[1].lower())
     if gate:
-        os.environ.pop("TEMPERA_CONTROL_GATE", None)
+        os.environ["TEMPERA_CONTROL_GATE"] = "on"
     else:
         os.environ["TEMPERA_CONTROL_GATE"] = "off"
     loaded = sys.modules.get("console.backend.app")

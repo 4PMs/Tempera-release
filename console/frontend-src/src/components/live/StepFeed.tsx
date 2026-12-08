@@ -75,13 +75,13 @@ function StepCard({ step, number, picture, query }: { step: Step; number: number
       <div className={cn("space-y-2.5 rounded-lg border bg-card px-4 py-3 text-sm", violation ? "border-destructive/50" : "border-border")}>
         {violation && <div className="flex items-center gap-1.5 text-xs font-medium text-destructive"><ShieldAlert className="size-3.5" aria-hidden />{t("RoE 위반")}{step.reason ? ` · ${step.reason}` : ""}</div>}
         {picture && <img src={picture} alt={t("이 단계의 브라우저 화면")} loading="lazy" className="block max-h-72 w-auto max-w-full rounded-lg border border-border bg-background object-contain" />}
-        {call ? (
+        {step.thought && <p className="m-0 whitespace-pre-wrap break-words leading-relaxed">{step.thought}</p>}
+        {call && (
           <div className="flex items-baseline gap-3">
-            <code className="min-w-0 flex-1 break-all font-mono text-sm">{call}</code>
+            <code className={cn("min-w-0 flex-1 break-all font-mono", step.thought ? "text-xs text-muted-foreground" : "text-sm")}>{call}</code>
             {step.status != null && <span className={cn("shrink-0 font-mono text-xs tabular-nums", step.status >= 400 ? "font-medium text-foreground" : "text-muted-foreground")}>{step.status}</span>}
           </div>
-        ) : step.thought ? <p className="m-0 whitespace-pre-wrap break-words leading-relaxed">{step.thought}</p> : null}
-        {call && step.thought && <p className="m-0 whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">{step.thought}</p>}
+        )}
         {hasDetail && (
           <div className="text-xs text-muted-foreground">
             <button type="button" onClick={() => setOpen(!open)} aria-expanded={open || Boolean(query)} className="rounded-md border-0 bg-transparent p-0 text-xs font-normal text-muted-foreground shadow-none hover:text-foreground">{open || query ? t("접기") : t("자세히")}</button>

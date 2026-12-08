@@ -403,8 +403,35 @@ _CAPABILITY_ONLY_TOOLS = [
 ]
 
 
+def _capability_only_tools() -> list[dict]:
+    """Keep the generic HTTP tool read-only when the dedicated write tool is available."""
+    tools = []
+    for item in _TOOLS:
+        if item["function"]["name"] != "http_request":
+            tools.append(item)
+            continue
+        function = item["function"]
+        parameters = function["parameters"]
+        properties = dict(parameters["properties"])
+        properties["method"] = {"type": "string", "enum": ["GET", "HEAD", "OPTIONS"]}
+        properties["body_kind"] = {"type": "string", "enum": ["none"]}
+        properties["body"] = {"type": "null"}
+        tools.append({
+            "type": "function",
+            "function": {
+                **function,
+                "description": (
+                    "Use for in-scope GET, HEAD or OPTIONS requests. In capability-only runs, use "
+                    "scoped_http_write for POST or PUT requests."
+                ),
+                "parameters": {**parameters, "properties": properties},
+            },
+        })
+    return [*tools, *_CAPABILITY_ONLY_TOOLS]
+
+
 def planner_tools(*, capability_only: bool) -> list[dict]:
-    return [*_TOOLS, *_CAPABILITY_ONLY_TOOLS] if capability_only else list(_TOOLS)
+    return _capability_only_tools() if capability_only else list(_TOOLS)
 
 
 class AssessmentPlannerError(ValueError):
@@ -498,10 +525,12 @@ def _require_tool_fields(call: PlannerToolCall, args: dict, message: str,
 
 _logger = logging.getLogger(__name__)
 
-_PLANNER_CONTEXT_FACT_LIMIT = 24
-_PLANNER_CONTEXT_INTENT_LIMIT = 36
+_PLANNER_CONTEXT_FACT_LIMIT = 12
+_PLANNER_CONTEXT_INTENT_LIMIT = 20
 _PLANNER_CONTEXT_EXCERPT_LIMIT = 512
 _PLANNER_CONTEXT_TEXT_LIMIT = 1200
+_PLANNER_CONTEXT_ARCHIVE_TEXT_LIMIT = 240
+_PLANNER_RETRY_MAX_TOKENS = 6000
 
 
 def _planner_text(value: object, limit: int = _PLANNER_CONTEXT_TEXT_LIMIT) -> str:
@@ -537,6 +566,28 @@ def _compact_feedback(value, depth=0):
     if isinstance(value, dict):
         return {key: _compact_feedback(item, depth + 1) for key, item in list(value.items())[:16]}
     return value
+
+
+def _compact_retry_context(context: dict) -> dict:
+    """Keep a truncated-response retry actionable without replaying the full history."""
+    compact = dict(context)
+    for key, limit in (
+        ("facts", _PLANNER_CONTEXT_FACT_LIMIT),
+        ("intents", _PLANNER_CONTEXT_INTENT_LIMIT),
+        ("attempted_actions", 12),
+        ("skipped_actions", 8),
+        ("rejected_actions", 8),
+        ("evidence_refs", 12),
+        ("discovered_hints", 8),
+    ):
+        value = context.get(key)
+        if isinstance(value, list):
+            compact[key] = value[-limit:]
+    compact.pop("fact_archive", None)
+    compact.pop("intent_archive", None)
+    compact.pop("context_limits", None)
+    compact["retry_mode"] = "decision_only"
+    return compact
 
 
 def _planner_fact_identity(fact: dict) -> tuple | None:
@@ -662,6 +713,17 @@ class AssessmentPlanner:
                 if response.tool_calls:
                     break
                 if attempt == 0:
+                    if str(getattr(response, "finish_reason", "")).lower() in {
+                        "length", "max_tokens", "max_token",
+                    }:
+                        kwargs["user_prompt"] = json.dumps(
+                            _compact_retry_context(context),
+                            ensure_ascii=False,
+                            separators=(",", ":"),
+                        )
+                        kwargs["max_tokens"] = min(
+                            kwargs["max_tokens"], _PLANNER_RETRY_MAX_TOKENS,
+                        )
                     kwargs["system_prompt"] += (
                         "\n\nPlanner feedback: the previous response made no function call. "
                         "If a safe in-scope operation is justified, call one of the provided "
@@ -1088,6 +1150,17 @@ class AssessmentPlanner:
                     field_errors["method"] = "must be a supported HTTP method"
                 else:
                     method = method.upper()
+                if self.capability_only and method in _HTTP_BODY_METHODS:
+                    self._refuse_call(
+                        call, args,
+                        f"{method} {url}: use scoped_http_write for capability-only writes",
+                        dropped_ids,
+                    )
+                    self.capability_refusals = [
+                        *self.capability_refusals,
+                        {"summary": f"{method} {url}: use scoped_http_write", "url": url},
+                    ]
+                    continue
                 if not isinstance(query, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in query.items()):
                     field_errors["query"] = "must be a string mapping"
                 if not isinstance(headers, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in headers.items()):
@@ -1423,6 +1496,12 @@ class AssessmentPlanner:
         facts = []
         confirmed = [fact for fact in state["facts"] if fact["state"] == "confirmed"]
         selected = confirmed[-_PLANNER_CONTEXT_FACT_LIMIT:]
+        archived_facts = [
+            {"id": fact["id"], "summary": _planner_text(
+                fact["text"], _PLANNER_CONTEXT_ARCHIVE_TEXT_LIMIT,
+            )}
+            for fact in confirmed[:-_PLANNER_CONTEXT_FACT_LIMIT]
+        ]
         context_by_identity = {}
         for fact in selected:
             identity = _planner_fact_identity(fact)
@@ -1483,12 +1562,18 @@ class AssessmentPlanner:
                     and isinstance(item.get("sha256"), str) and type(item.get("size")) is int
                 ]
         intents_total = len(state["intents"])
-        cited = {source for fact in facts for source in fact["source_intent_ids"]}
-        intents = [item for item in state["intents"] if item["id"] in cited
-                   or item["state"] in ("open", "running")]
+        priority_intents = [item for item in state["intents"] if item["state"] in ("open", "running")]
+        intents = list(priority_intents)
         ids = {item["id"] for item in intents}
         intents += [item for item in state["intents"][-_PLANNER_CONTEXT_INTENT_LIMIT:]
                     if item["id"] not in ids]
+        intent_ids = {item["id"] for item in intents}
+        intent_archive = [
+            {"id": item["id"], "state": item["state"], "summary": _planner_text(
+                item["text"], _PLANNER_CONTEXT_ARCHIVE_TEXT_LIMIT,
+            )}
+            for item in state["intents"] if item["id"] not in intent_ids
+        ]
         open_goal_ids = {
             goal["id"] for goal in state["goals"] if goal["state"] == "open"
         }
@@ -1537,9 +1622,12 @@ class AssessmentPlanner:
                                                if i["state"] == "applied"][-5:]}
                if any(i["state"] == "applied" for i in state.get("instruction_log", ())) else {}),
             "facts": facts,
+            "fact_archive": archived_facts,
+            "intent_archive": intent_archive,
             "context_limits": {
-                "facts_in_context": len(facts), "facts_total": facts_total,
-                "intents_in_context": len(intents), "intents_total": intents_total,
+                "facts_in_context": len(facts), "facts_archived": len(archived_facts),
+                "facts_total": facts_total, "intents_in_context": len(intents),
+                "intents_archived": len(intent_archive), "intents_total": intents_total,
             },
             "findings": [{"id": f["id"], "summary": f["text"]}
                          for f in state["findings"] if f["state"] == "confirmed"],

@@ -31,6 +31,8 @@ class Product(unittest.TestCase):
             os.environ["TEMPERA_" + setting] = str(cls.path / setting)
         # Write requests need the operator control session; it is obtained the way the launcher does.
         from tests.operator_control import load_operator_console
+        import importlib, sys
+        cls.addClassCleanup(lambda: importlib.reload(sys.modules["console.backend.app"]))   # later tests get a Console without this session's gate
         cls.app, cls.client = load_operator_console()
         cls.addClassCleanup(cls.client.close)
 

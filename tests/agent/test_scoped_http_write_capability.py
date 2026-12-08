@@ -34,6 +34,28 @@ class ScopedHttpWriteCapability(unittest.TestCase):
             "registration",
         )
 
+    def test_html_field_observation_ignores_style_attributes_and_reads_inline_script(self):
+        from tempera.tools.worker_dispatch import _observed_text_field_keys
+
+        body = (
+            b'<style>body { border-color: red; }</style>'
+            b'<script>formData.append("reg_name", username);</script>'
+        )
+        self.assertEqual(_observed_text_field_keys(body), frozenset({"reg_name"}))
+
+    def test_html_structural_observation_ignores_form_and_style_text(self):
+        from tempera.tools.worker_dispatch import _observed_structural_values
+
+        body = (
+            b'<style>action: "not-a-request";</style>'
+            b'<form action="/submit"><input type="hidden" name="nonce" value="fresh"></form>'
+            b'<script>const data = {action: "registration"};</script>'
+        )
+        self.assertEqual(
+            _observed_structural_values(body),
+            {"nonce": "fresh", "action": "registration"},
+        )
+
     @staticmethod
     def _dispatcher(*, evidence_body=b"", prior=()):
         from tempera.agent.action_boundary import ActionOutcome
@@ -135,6 +157,36 @@ class ScopedHttpWriteCapability(unittest.TestCase):
                     if item["function"]["name"] == "http_request")
         self.assertEqual(tool["function"]["parameters"]["properties"]["method"]["enum"],
                          ["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"])
+
+    def test_capability_only_http_request_is_read_only_and_write_has_one_path(self):
+        from tempera.agents.strategy.planner import planner_tools
+
+        tools = {item["function"]["name"]: item for item in planner_tools(capability_only=True)}
+        request = tools["http_request"]["function"]["parameters"]["properties"]
+        self.assertEqual(request["method"]["enum"], ["GET", "HEAD", "OPTIONS"])
+        self.assertEqual(request["body_kind"]["enum"], ["none"])
+        self.assertEqual(request["body"], {"type": "null"})
+        self.assertIn("scoped_http_write", tools)
+
+    def test_capability_only_rejects_generic_write_intents(self):
+        from tempera.agent.action_boundary import ActionScope
+        from tempera.agents.strategy.planner import AssessmentPlanner
+
+        planner = AssessmentPlanner(
+            "http://target.test", ActionScope(("target.test",), ("http",), (80,)),
+            evidence=None, model=None, capability_only=True,
+        )
+        call = SimpleNamespace(
+            name="http_request",
+            arguments=json.dumps({
+                "url": "http://target.test/register", "purpose": "write", "method": "POST",
+                "body_kind": "form", "body": {"field": "value"},
+            }),
+            id="generic-write",
+        )
+        result = planner._action_tool_call_plan([call], {"intents": []})
+        self.assertEqual(result.intents, ())
+        self.assertTrue(planner.capability_refusals)
 
     def test_write_matching_observed_form_schema_is_dispatched(self):
         dispatcher = self._dispatcher(

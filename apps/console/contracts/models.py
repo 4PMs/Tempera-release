@@ -28,7 +28,8 @@ class RunConfig(BaseModel):
     scenario: str = ""
     adhoc: AdhocSpec | None = None
     agent_id: Literal["tempera"] = "tempera"
-    model: str
+    # Empty only for a quick-Run draft (nothing chosen yet); every other start refuses a Run without a model.
+    model: str = ""
     provider: str | None = None
     # One-time provider key typed for this Run. Never dumped, stored, audited or logged: only start_batch hands it to the Coordinator.
     provider_api_key: SecretStr | None = Field(default=None, exclude=True, repr=False, min_length=8, max_length=512)

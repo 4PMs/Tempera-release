@@ -1,3 +1,4 @@
+import { PanelEmpty } from "../live/PanelEmpty";
 import { useEffect, useState } from "react";
 import { Radio } from "@/components/ui/icons";
 import { t } from "@/i18n";
@@ -23,7 +24,7 @@ const readMarks = async (runId: string): Promise<Marks | undefined> => {
   } catch { return undefined; }
 };
 
-export function LiveMirror({ runId, live, model, loaded }: { runId: string; live: boolean; model: TraceModel; loaded: boolean }) {
+export function LiveMirror({ runId, live, waiting = live, model, loaded }: { runId: string; live: boolean; waiting?: boolean; model: TraceModel; loaded: boolean }) {
   const [picked, setPicked] = useState<number | null>(null);
   const [frameError, setFrameError] = useState(false);
   // A frame is swapped in only once it has loaded, and a frame that fails (the file is being written, or a poll was missed) leaves the last good one
@@ -78,7 +79,7 @@ export function LiveMirror({ runId, live, model, loaded }: { runId: string; live
   const at = current?.timestamp ? Date.parse(current.timestamp) : NaN;
   const recent = picked != null || !following || (!Number.isNaN(at) && Date.now() - at < HIGHLIGHT_MS);
   const box = recent && viewport && current?.box ? current.box : undefined;
-  if (loaded && actions.length === 0 && !held) return <p className="m-0 px-4 py-10 text-center text-sm text-muted-foreground">{live ? t("브라우저 화면 대기 중…") : t("브라우저 화면이 없습니다")}</p>;
+  if (loaded && actions.length === 0 && !held) return <PanelEmpty>{waiting ? t("아직 브라우저 화면이 없습니다") : t("브라우저 화면이 없습니다")}</PanelEmpty>;
   return <div className="flex flex-col gap-3 p-3">
     <div className="overflow-hidden rounded-lg border border-border bg-background">
       <div className="flex h-[34px] items-center gap-2 border-b border-border bg-secondary px-3">

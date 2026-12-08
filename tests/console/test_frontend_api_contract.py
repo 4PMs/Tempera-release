@@ -10,7 +10,10 @@ def test_scenario_draft_round_trip_and_run_preset_routes(monkeypatch, tmp_path):
     monkeypatch.setenv("TEMPERA_CONTROL_GATE", "off")
 
     # Import after the isolated state paths are configured: app.py creates its store at import time.
-    from console.backend.app import app
+    import importlib, sys
+    loaded = sys.modules.get("console.backend.app")
+    module = importlib.reload(loaded) if loaded else importlib.import_module("console.backend.app")
+    app = module.app
 
     with TestClient(app, raise_server_exceptions=False) as client:
         payload = {"environment_id": "shared", "document": {"title": "Draft", "steps": [{"id": "step-1", "tool": "http"}]}}

@@ -448,7 +448,7 @@ export function FindingsPage({ onStartRun, onOpenRun }: {
         >
           <Search inline value={query} onChange={(_event: unknown, change: { value: string }) => setQuery(change.value)} placeholder={t("CWE, 이름 검색")} style={{ width: SEARCH_WIDTH, flex: "none" }} />
         </Toolbar>
-        {findings.some((f) => f.score) && (
+        {(findings.length === 0 || findings.some((f) => f.score)) && (
           <SeverityStrip
             counts={Object.fromEntries(BANDS.map((b) => [b, findings.filter((f) => f.score?.band === b).length])) as Record<ScoreBand, number>}
             selected={bands}
