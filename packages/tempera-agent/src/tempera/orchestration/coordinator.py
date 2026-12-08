@@ -640,7 +640,7 @@ class TaskCoordinator:
                                 if not current['open_goal_ids'] or plan.findings or plan.proofs:
                                     pass         # the main loop settles a met goal, or ends the Run as before
                                 else:
-                                    return 'no_executable_intent' if unbounded_steps else 'waiting'
+                                    return finish('no_executable_intent' if unbounded_steps else 'waiting')
 
                 state = self.store.show(task_id)
                 deadline = state['deadline_at']

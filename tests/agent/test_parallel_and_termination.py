@@ -182,11 +182,12 @@ class TerminationPathTests(unittest.TestCase):
     def test_no_executable_intent_is_not_success_while_goal_is_open(self):
         temp, store, task_id = _store()
         self.addCleanup(temp.cleanup)
-        status = TaskCoordinator(store, lambda s: PlanResult(), lambda *a: WorkerResult()).run(
-            task_id, max_steps=None)
+        coordinator = TaskCoordinator(store, lambda s: PlanResult(), lambda *a: WorkerResult())
+        status = coordinator.run(task_id, max_steps=None)
         self.assertIn(status, {"no_executable_intent", "stalled"})
         self.assertNotEqual(status, "done")
         self.assertTrue(store.show(task_id)["open_goal_ids"])
+        self.assertEqual(coordinator.execution_metrics["termination_reason"], status)
 
     def test_planner_failure_is_reported_as_stalled(self):
         temp, store, task_id = _store()
