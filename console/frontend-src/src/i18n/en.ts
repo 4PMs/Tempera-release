@@ -4681,6 +4681,8 @@ export const en: Record<string, string> = {
   "에이전트와 대상": "Agent and target",
   "여는 중…": "Opening…",
   "현재 설정": "Current settings",
+  "{n}개 바꿈": "{n} changed",
+  "권한 확인에 체크하면 시작할 수 있습니다": "Tick the authorization box to start",
   "비워 두면 환경에 등록된 주소를 씁니다. 없으면 시작할 때 알려 드립니다": "If left empty, the environment's registered address is used. You are told at start if there is none",
   "대상 주소가 없습니다. 환경에 주소를 등록하거나 직접 입력하세요": "There is no target address. Register one on the environment or enter it here",
   "이 환경에는 등록된 주소가 없습니다. 직접 입력하세요": "This environment has no registered address. Enter one",

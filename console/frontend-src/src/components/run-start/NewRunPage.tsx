@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Check } from "@/components/ui/icons";
+import { Sheet } from "@/components/ui/sheet";
 import { t, useLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Checkbox, Field } from "@/components/ui/field";
@@ -178,6 +179,7 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
   const [acknowledged, setAcknowledged] = useState(false);
   const [profilesOpen, setProfilesOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const adhocMode = form.mode === "adhoc";
   const scope = useScope(adhocMode ? [] : form.scenarioIds);
   const targets = useMemo(() => scopeTargets(scope.merged, form.scopeExclude), [scope.merged, form.scopeExclude]);
@@ -202,10 +204,17 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
   ].filter(Boolean);
 
   const go = (section: CheckSection) => {
+    if (section === "scope" && !scopeInline) { setSettingsOpen(true); return; }
     const id = section === "address" ? "section-address" : section === "target" ? "section-target" : section === "agent" ? "section-agent" : section === "scope" ? "section-scope" : "launch-authorize";
     window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "center" }), 0);
   };
   const level = intensityOf(form.maxSteps, form.budget, form.timeout);
+  // The scope is written out in the form only when it has to be: a direct list of assets, or something that stops the start. A finding that only asks to be seen
+  // is a line in the summary that opens the scope with the other settings.
+  const scopeInline = adhocMode || errors > 0;
+  const standard = INTENSITIES.find((item) => item.id === "standard");
+  const limitsChanged = form.budget !== DEFAULT_SETTINGS.budget || form.timeout !== DEFAULT_SETTINGS.timeout || form.maxRps !== DEFAULT_SETTINGS.maxRps || form.workers !== DEFAULT_SETTINGS.workers;
+  const changedSettings = [level !== "standard", form.label !== "", limitsChanged, form.stopOnGoal || form.stopViolations !== "", form.browserMode !== DEFAULT_SETTINGS.browserMode || form.approvalMode !== DEFAULT_SETTINGS.approvalMode, form.toolsOff.length > 0, form.reset].filter(Boolean).length;
   const toolsOn = form.toolOptions.filter((tool) => !form.toolsOff.includes(tool.name)).length;
   const toolsSummary = t("{a}/{b}개", { a: toolsOn, b: form.toolOptions.length });
   const included = adhocMode ? adhocTargets(form.adhoc).filter((x) => x.state === "included").length : targets.filter((x) => x.state === "included").length;
@@ -215,7 +224,7 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
     <main className="min-h-0 flex-1 overflow-y-auto" aria-label={t("팬테스팅")}>
       <form onSubmit={(event) => event.preventDefault()} className="mx-auto grid w-full max-w-[1440px] gap-5 px-4 pb-8 pt-4 md:px-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-5">
-          <Section id="section-goal" title={t("점검 목표")} step={1} need={adhocMode ? "required" : "optional"} showErrors={attempted}
+          <Section id="section-goal" title={t("점검 목표")} need={adhocMode ? "required" : "optional"} showErrors={attempted}
             done={adhocMode ? form.adhoc.goal.trim().length > 0 : firstPrompt.trim().length > 0}
             status={(adhocMode ? form.adhoc.goal : firstPrompt).trim() || (adhocMode ? t("입력 필요") : t("지정 안 함"))}>
             <TextArea rowsMin={1}
@@ -225,8 +234,8 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
               onChange={(_event: unknown, change: { value: string }) => adhocMode ? form.setAdhoc({ ...form.adhoc, goal: change.value }) : onFirstPromptChange(change.value.slice(0, 4000))} />
           </Section>
 
-          <Section id="section-address" title={t("대상")} step={2} need="required" showErrors={attempted} done={!form.addressMissing}
-            status={form.target.trim() ? <code className="text-xs">{form.target.trim()}</code> : form.managedEnvironment ? t("관리형 환경") : t("주소 입력 필요")}
+          <Section id="section-address" title={t("대상")} step={1} need="required" showErrors={attempted} done={!form.addressMissing}
+            status={form.target.trim() ? null : form.managedEnvironment ? t("관리형 환경") : t("주소 입력 필요")}
             tone={form.addressMissing ? "attention" : undefined}>
             <Field label={t("대상 주소")} required>
               <div className="flex items-center gap-2">
@@ -238,6 +247,7 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
                 <p className="m-0 mt-1.5 text-xs text-muted-foreground">{t("환경")} · {form.environments.find((item) => item.name === form.environmentName)?.display_name || form.environmentName}</p>
               )}
             </Field>
+            <AuthProfileManager open={profilesOpen} onClose={() => setProfilesOpen(false)} onChanged={() => void form.refreshAuthProfiles()} />
             <TargetPicker environments={form.environments} open={pickerOpen} onClose={() => setPickerOpen(false)} onPick={(environment, address) => { form.changeEnvironment(environment); form.setTarget(address); }} />
             <Field label={t("대상 로그인")}>
               <div className="flex max-w-sm gap-2">
@@ -252,7 +262,7 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
             </Field>
           </Section>
 
-          <Section id="section-target" title={t("시나리오")} step={3} need="required" showErrors={attempted} done={adhocMode ? form.adhoc.assets.trim().length > 0 : form.scenarioIds.length > 0}
+          <Section id="section-target" title={t("시나리오")} step={2} need="required" showErrors={attempted} done={adhocMode ? form.adhoc.assets.trim().length > 0 : form.scenarioIds.length > 0}
             status={adhocMode ? (form.adhoc.assets.trim() ? t("자산 {n}개", { n: included }) : t("입력 필요")) : form.scenarioIds.length > 0 ? t("{n}개 선택", { n: form.scenarioIds.length }) : t("선택 필요")}
             tone={(adhocMode ? !form.adhoc.assets.trim() : form.scenarioIds.length === 0) ? "attention" : undefined}>
             <TabBar activeTabId={form.mode} onChange={(_event: unknown, change: { selectedTabId?: string }) => form.setMode(String(change.selectedTabId) as "scenario" | "adhoc")}>
@@ -278,28 +288,41 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
             </div>
           </Section>
 
-          <Section id="section-agent" title={t("모델")} step={4} need="required" showErrors={attempted} done={form.modelNames.length > 0}
+          <Section id="section-agent" title={t("모델")} step={3} need="required" showErrors={attempted} done={form.modelNames.length > 0}
             status={form.modelNames.length > 0 ? form.modelNames.join(", ") : t("선택 필요")} tone={form.modelNames.length === 0 && attempted ? "attention" : undefined}>
             <ModelPicker form={form} />
           </Section>
 
-          <Section id="section-intensity" title={t("실행 강도")} step={5} need="optional"
-            status={level === "custom" ? t("직접 설정") : t(INTENSITY_LABEL[level])}>
-            <IntensityPicker form={form} />
-          </Section>
+          {scopeInline && (
+            <Section
+              id="section-scope" title={t("범위")} need="optional" tone={!adhocMode && errors + toConfirm > 0 && attempted ? "attention" : undefined}
+              status={!adhocMode && errors > 0 ? t("시작 불가 {n}건", { n: errors }) : !adhocMode && toConfirm > 0 ? t("확인 필요 {n}건", { n: toConfirm }) : !adhocMode && form.scenarioIds.length === 0 ? t("시나리오를 고르면 표시됩니다") : <span className="inline-flex items-center gap-1"><Check className="size-3.5" aria-hidden />{t("대상 {a} · 제외 {b} · 금지 {c}", { a: included, b: adhocMode ? 0 : targets.filter((x) => x.state === "left-out").length, c: forbidden })}</span>}
+            >
+              {adhocMode
+                ? <AdhocScope form={form} />
+                : form.scenarioIds.length === 0
+                ? <p className="m-0 py-4 text-center text-sm text-muted-foreground">{t("시나리오를 고르면 대상 범위가 여기에 나옵니다")}</p>
+                : <ScopeStep form={form} scope={scope} conflicts={conflicts} acknowledged={acknowledged} onAcknowledge={setAcknowledged} allHavePolicy={allHavePolicy} />}
+            </Section>
+          )}
 
-          <Section
-            id="section-scope" title={t("범위")} need="optional" tone={!adhocMode && errors + toConfirm > 0 && attempted ? "attention" : undefined}
-            status={!adhocMode && errors > 0 ? t("시작 불가 {n}건", { n: errors }) : !adhocMode && toConfirm > 0 ? t("확인 필요 {n}건", { n: toConfirm }) : !adhocMode && form.scenarioIds.length === 0 ? t("시나리오를 고르면 표시됩니다") : <span className="inline-flex items-center gap-1"><Check className="size-3.5" aria-hidden />{t("대상 {a} · 제외 {b} · 금지 {c}", { a: included, b: adhocMode ? 0 : targets.filter((x) => x.state === "left-out").length, c: forbidden })}</span>}
-          >
-            {adhocMode
-              ? <AdhocScope form={form} />
-              : form.scenarioIds.length === 0
-              ? <p className="m-0 py-4 text-center text-sm text-muted-foreground">{t("시나리오를 고르면 대상 범위가 여기에 나옵니다")}</p>
-              : <ScopeStep form={form} scope={scope} conflicts={conflicts} acknowledged={acknowledged} onAcknowledge={setAcknowledged} allHavePolicy={allHavePolicy} />}
-          </Section>
-
-          <Section id="section-limits" title={t("고급 설정")} need="optional">
+          <div className="flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3">
+            <h2 className="m-0 text-sm font-medium">{t("실행 설정")}</h2>
+            <span className="ml-auto min-w-0 truncate text-sm text-muted-foreground">{level === "custom" ? t("직접 설정") : t(INTENSITY_LABEL[level])} · {changedSettings > 0 ? t("{n}개 바꿈", { n: changedSettings }) : t("기본값")}</span>
+            <Button appearance="secondary" label={t("수정")} onClick={() => setSettingsOpen(true)} />
+          </div>
+          <Sheet open={settingsOpen} onClose={() => setSettingsOpen(false)} title={t("실행 설정")} bodyClassName="flex flex-col gap-6">
+            <Group title={t("실행 강도")} changed={level !== "standard"} onReset={() => { if (standard) { form.setMaxSteps(standard.maxSteps); form.setBudget(standard.budget); form.setTimeoutValue(standard.timeout); } }}>
+              <div className="col-span-full"><IntensityPicker form={form} /></div>
+            </Group>
+            {!scopeInline && (
+              <div className="flex flex-col gap-3">
+                <h3 className="m-0 text-sm font-medium">{t("범위")}</h3>
+                {form.scenarioIds.length === 0
+                  ? <p className="m-0 text-sm text-muted-foreground">{t("시나리오를 고르면 대상 범위가 여기에 나옵니다")}</p>
+                  : <ScopeStep form={form} scope={scope} conflicts={conflicts} acknowledged={acknowledged} onAcknowledge={setAcknowledged} allHavePolicy={allHavePolicy} />}
+              </div>
+            )}
             <div className="flex flex-col">
               <Group title={t("이름")} changed={form.label !== ""} onReset={() => form.setLabel("")}>
                 <Cell label={t("Run 이름")} changed={form.label !== ""}><Text value={form.label} placeholder={t("지정 안 함")} aria-label={t("Run 이름")} maxLength={80} onChange={(_event: unknown, change: { value: string }) => form.setLabel(change.value)} /></Cell>
@@ -332,8 +355,7 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
                 </Group>
               )}
             </div>
-            <AuthProfileManager open={profilesOpen} onClose={() => setProfilesOpen(false)} onChanged={() => void form.refreshAuthProfiles()} />
-          </Section>
+          </Sheet>
           {warnings.map((warning) => <p key={warning} role="status" className="m-0 rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 text-xs leading-relaxed text-muted-foreground">{warning}</p>)}
         </div>
 

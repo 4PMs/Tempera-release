@@ -142,6 +142,7 @@ export function LaunchSummary({ form, targets, checks, authorized, onAuthorized,
         <Checkbox checked={authorized} onChange={onAuthorized}>{t("이 대상에 대해 테스트할 권한이 있고, 범위를 벗어나지 않음을 확인합니다")}</Checkbox>
       </div>
 
+      {!ready && !started && !isBlocked(checks) && !authorized && <p className="m-0 -mb-2 text-xs text-muted-foreground">{t("권한 확인에 체크하면 시작할 수 있습니다")}</p>}
       {form.startError && <p role="alert" className="m-0 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{form.startError}</p>}
       <ActionButton size="lg" disabled={!ready} onClick={() => { if (ready) void form.submit(); }} className="w-full text-sm font-medium disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100">
         {started ? t("시작했습니다 — Run을 여는 중…") : form.submitting ? t("시작하는 중…") : form.total > 1 ? t("{n}개 시작", { n: form.total }) : t("시작")}
