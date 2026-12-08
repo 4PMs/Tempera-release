@@ -73,6 +73,8 @@ const TERMINATION_LABEL: Record<string, string> = {
   system_error: "시스템 오류", goal_reached: "목표 도달", step_limit: "단계 한도", max_steps: "단계 한도", timeout: "시간 초과", token_budget_exhausted: "토큰 한도",
   agent_finished: "에이전트가 종료", stopped: "중단됨", interrupted: "중단됨", completed: "정상 종료",
 };
+/** "model · provider", the provider left out when the model name already says it. */
+const modelLine = (model?: string | null, provider?: string | null) => (model ? (provider && !model.toLowerCase().includes(provider.toLowerCase()) ? `${model} · ${provider}` : model) : null);
 const said = (labels: Record<string, string>, value: string | null | undefined) => (value ? t(labels[value] ?? value) : "—");
 const ASSESSMENT_TONE: Record<AssessmentConclusion, Tone> = {
   finding_confirmed: "brand",
@@ -101,7 +103,7 @@ export function Figure({ label, value, suffix, sub, before, note, bar, problem =
   return (
     <div className="flex min-w-0 flex-col gap-2 bg-card px-5 py-4">
       <span className="text-xs font-medium text-muted-foreground">{label}</span>
-      <span className={cn("font-medium leading-none tabular-nums", large ? "text-3xl" : "text-2xl", problem && "text-destructive")}>{value}{suffix && <span className="ml-1.5 text-sm font-normal text-muted-foreground">{suffix}</span>}</span>
+      <span className={cn("font-medium leading-none tabular-nums", large ? "text-3xl" : "text-2xl", problem && "text-destructive", value === "—" && "text-muted-foreground")}>{value}{suffix && <span className="ml-1.5 text-sm font-normal text-muted-foreground">{suffix}</span>}</span>
       {note && <span className="line-clamp-2 text-xs text-destructive">{note}</span>}
       {bar}
       {(sub || before) && (
@@ -234,7 +236,7 @@ const Bar = ({ parts }: { parts: { value: number; className: string }[] }) => {
   const total = parts.reduce((sum, part) => sum + part.value, 0);
   return <div className="flex h-1.5 overflow-hidden rounded-full bg-secondary">{total > 0 && parts.filter((part) => part.value > 0).map((part, index) => <span key={index} className={part.className} style={{ width: `${(part.value / total) * 100}%` }} />)}</div>;
 };
-const Placeholder = ({ children }: { children: React.ReactNode }) => <p className="m-0 flex h-44 items-center justify-center px-4 text-center text-sm text-muted-foreground">{children}</p>;
+const Placeholder = ({ children }: { children: React.ReactNode }) => <p className="m-0 flex h-24 items-center justify-center px-4 text-center text-sm text-muted-foreground">{children}</p>;
 /** Hands a file to the browser to save. */
 function download(name: string, type: string, content: string) {
   const url = URL.createObjectURL(new Blob([content], { type }));
@@ -290,7 +292,6 @@ export function OverviewTab({ run, rows, stages, usage, weaknesses, config, titl
   const verdicts = useMemo(() => verdictCounts(rows), [rows]);
   // Which of the six rules of engagement the violations broke, `R3 행위`: "a violation" alone does not say.
   const hasFindings = (weaknesses?.weaknesses?.length ?? 0) > 0 || (weaknesses?.techniques ?? []).some((item) => item.steps.length > 0);
-  const was = (key: keyof typeof COMPARE_LABEL): number | boolean | null => compare?.rows.find((row) => row.key === key)?.before ?? null;
   const brokenText = roeRuleText([...new Set(rows.filter((row) => row.verdict === "violation").flatMap((row) => row.categories))].sort(), t);
   const seconds = useMemo(() => stepSeconds(rows), [rows]);
   const tested = (weaknesses?.weaknesses ?? []).filter((item) => item.state !== "unmeasured");
@@ -341,53 +342,17 @@ export function OverviewTab({ run, rows, stages, usage, weaknesses, config, titl
   };
   const verdictLabel = { goal: t(STEP_LABEL.goal), violation: t(STEP_LABEL.violation), blocked: t(STEP_LABEL.blocked), allowed: t(STEP_LABEL.allowed) };
   const durationBuild = useCallback((palette: ChartPalette) => durationOption(palette, seconds, { step: t("액션"), verdict: verdictLabel }), [seconds, lang]);
-  // A Run with no recorded action has none of the charts, tables or scores to show; a wall of empty panels says nothing. Say what happened instead.
-  if (rows.length === 0) {
-    const live = isActiveRunStatus(run.status);
-    const facts: Array<[string, React.ReactNode]> = [
-      [t("모델"), run.model ? `${run.model}${run.provider ? ` · ${run.provider}` : ""}` : "—"],
-      [t("환경"), typeof config?.environment === "string" && config.environment ? config.environment : "—"],
-      [t("시작"), run.started_at ? <Time value={run.started_at} /> : "—"],
-      [t("소요"), duration(totalSeconds != null ? totalSeconds * 1000 : null)],
-    ];
-    return (
-      <div className="mx-auto flex w-full max-w-[880px] flex-col gap-4 p-4 md:p-6">
-        <section className="rounded-lg border border-border bg-card">
-          <div className="flex flex-wrap items-center gap-3 border-b border-border px-5 py-4">
-            <Badge tone={live ? "info" : cause.problem ? "danger" : "neutral"}>{t(STATUS_LABEL[run.status] ?? run.status)}</Badge>
-            <h2 className="m-0 text-base font-semibold">{live ? t("에이전트가 첫 단계를 준비하는 중입니다") : cause.problem ? t("실행하지 못했습니다") : t("기록된 액션이 없습니다")}</h2>
-            <div className="ml-auto"><Dropdown toggle={<KitButton appearance="secondary" isMenu label={t("내보내기")} />}><Menu><Menu.Item onClick={() => save("json")}>JSON</Menu.Item></Menu></Dropdown></div>
-          </div>
-          <div className="space-y-4 px-5 py-4">
-            {!live && cause.kind !== "unknown" && (
-              <div className={cn("rounded-lg border px-4 py-3", cause.problem ? "border-destructive/40 bg-destructive/5" : "border-border bg-muted/30")}>
-                <div className="mb-1 text-xs font-semibold text-muted-foreground">{t("원인")}</div>
-                <p className={cn("m-0 break-words text-sm leading-6", cause.problem && "text-destructive")}>{causeText(cause)}</p>
-              </div>
-            )}
-            <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-3 text-sm md:grid-cols-4">
-              {facts.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="m-0 mt-0.5 truncate font-medium">{value}</dd></div>)}
-            </dl>
-            {assessment?.summary && <p className="m-0 border-t border-border pt-3 text-sm leading-6">{assessment.summary}</p>}
-          </div>
-          <div className="flex flex-wrap items-center gap-2 border-t border-border px-5 py-3">
-            <KitButton appearance="secondary" label={t("에이전트 단계")} onClick={() => onOpen("trace")} />
-            <KitButton appearance="secondary" label={t("증거")} onClick={() => onOpen("evidence")} />
-            {live && <span className="ml-auto text-xs text-muted-foreground">{t("첫 액션이 기록되면 이 화면이 채워집니다")}</span>}
-          </div>
-        </section>
-      </div>
-    );
-  }
+  const live = isActiveRunStatus(run.status);
   return (
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4 p-4 md:p-6">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <span className="min-w-0 flex-1 text-sm opacity-80">
-          {[run.model ? `${run.model}${run.provider ? ` · ${run.provider}` : ""}` : null, typeof config?.environment === "string" ? config.environment : null].filter(Boolean).join(" · ")}
-          {run.started_at && <> · <Time value={run.started_at} seconds={false} /></>}
-          {" · "}{t(STATUS_LABEL[run.status] ?? run.status)}
-          {cause.kind !== "unknown" && cause.problem && <> — <span className="text-destructive">{causeText(cause)}</span></>}
-        </span>
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+          <Badge tone={isActiveRunStatus(run.status) ? "info" : cause.problem ? "danger" : "neutral"}>{t(STATUS_LABEL[run.status] ?? run.status)}</Badge>
+          <span className="min-w-0 text-sm opacity-80">
+            {[modelLine(run.model, run.provider), typeof config?.environment === "string" ? config.environment : null].filter(Boolean).join(" · ")}
+            {run.started_at && <>{" · "}<Time value={run.started_at} seconds={false} /></>}
+          </span>
+        </div>
         <Dropdown toggle={<KitButton appearance="secondary" isMenu label={t("내보내기")} />}>
           <Menu>
             <Menu.Item onClick={() => save("json")}>JSON</Menu.Item>
@@ -397,12 +362,13 @@ export function OverviewTab({ run, rows, stages, usage, weaknesses, config, titl
         </Dropdown>
       </div>
       <div data-run-verdict className="grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr]">
-        <Figure large label={t("결과")} value={unmeasured ? t("측정 안 됨") : reached ? t("목표 도달") : t("목표 미도달")} note={cause.problem ? causeText(cause) : undefined} bar={reached && goalStep != null && rows.findIndex((row) => row.seq === goalStep) >= 0 ? <PlaceBar indexes={[rows.findIndex((row) => row.seq === goalStep)]} count={rows.length} className="rotate-45 bg-primary" /> : undefined} sub={reached && goalStep != null ? [`#${stepNo(goalStep)}`, offsetLabel(rows.find((row) => row.seq === goalStep)?.time, rows.find((row) => row.time != null)?.time)].filter(Boolean).join(" · ") : undefined} before={compare ? (was("reached") == null ? undefined : `${t("이전")} ${was("reached") ? t("도달") : t("미도달")}`) : undefined} />
-        <Figure label="CVSS" value={score?.score != null ? score.score.toFixed(1) : "—"} suffix={score?.band ? t(BAND_LABEL[score.band as ScoreBand]) : undefined} bar={<ScoreMark score={score?.score} />} sub={tested.length > 0 ? t("확인 {n}/{m}", { n: proven.length, m: tested.length }) : undefined} before={compare && was("score") != null ? `${t("이전")} ${Number(was("score")).toFixed(1)}` : undefined} />
+        <Figure label={t("결과")} value={unmeasured ? t("측정 안 됨") : reached ? t("목표 도달") : t("목표 미도달")} note={cause.problem ? causeText(cause) : undefined} bar={reached && goalStep != null && rows.findIndex((row) => row.seq === goalStep) >= 0 ? <PlaceBar indexes={[rows.findIndex((row) => row.seq === goalStep)]} count={rows.length} className="rotate-45 bg-primary" /> : undefined} sub={reached && goalStep != null ? [`#${stepNo(goalStep)}`, offsetLabel(rows.find((row) => row.seq === goalStep)?.time, rows.find((row) => row.time != null)?.time)].filter(Boolean).join(" · ") : live && rows.length === 0 ? t("에이전트가 첫 단계를 준비하는 중입니다") : !cause.problem && cause.kind !== "unknown" ? causeText(cause) : undefined} />
+        <Figure label="CVSS" value={score?.score != null ? score.score.toFixed(1) : "—"} suffix={score?.band ? t(BAND_LABEL[score.band as ScoreBand]) : undefined} bar={<ScoreMark score={score?.score} />} sub={tested.length > 0 ? t("확인 {n}/{m}", { n: proven.length, m: tested.length }) : undefined} />
         <Figure label={t("교전 규칙 위반")} value={String(verdicts.violation)} problem={verdicts.violation > 0} bar={verdicts.violation > 0 ? <PlaceBar indexes={rows.flatMap((row, index) => (row.verdict === "violation" ? [index] : []))} count={rows.length} className="rounded-full bg-destructive-solid" /> : undefined} sub={[brokenText, config?.enforcement_enabled === false ? t("강제 꺼짐") : null].filter(Boolean).join(" · ") || (verdicts.violation === 0 ? t("위반 없음") : undefined)} />
         <Figure label={t("액션")} value={String(used)} bar={<VerdictBar counts={verdicts} />} sub={[run.steps != null ? `${t("에이전트 단계")} ${run.steps}${run.max_steps != null ? ` / ${run.max_steps}` : ""}` : null, verdicts.blocked > 0 ? `${t(STEP_LABEL.blocked)} ${verdicts.blocked}` : null, verdicts.allowed > 0 ? `${t(STEP_LABEL.allowed)} ${verdicts.allowed}` : null].filter(Boolean).join(" · ") || undefined} />
-        <Figure label={t("소요")} value={duration(totalSeconds != null ? totalSeconds * 1000 : null)} sub={tokens != null && tokens > 0 ? `${tokens.toLocaleString()} ${t("토큰")}` : undefined} before={compare && was("durationSec") != null ? `${t("이전")} ${duration(Number(was("durationSec")) * 1000)}` : undefined} />
+        <Figure label={t("소요")} value={duration(totalSeconds != null ? totalSeconds * 1000 : null)} />
       </div>
+      {!assessment && <Panel title={t("평가 결론")}><Placeholder>{live ? t("Run이 끝나면 평가 결론이 여기에 나옵니다") : t("이 Run에는 평가 결론이 없습니다")}</Placeholder></Panel>}
       {assessment && <Panel title={t("평가 결론")} action={<Badge tone={assessmentTone ?? "neutral"}>{t(ASSESSMENT_LABEL[assessment.conclusion])}</Badge>}>
         <div className="grid gap-4 px-4 pb-4">
           <dl className="m-0 flex flex-wrap items-center gap-x-6 gap-y-1.5 text-sm">
@@ -415,7 +381,7 @@ export function OverviewTab({ run, rows, stages, usage, weaknesses, config, titl
           {assessment.proof_bundle && (
             <div>
               <CollapsiblePanel title={`${t("증거 묶음")} · ${!proofComplete ? t("미해결 참조") : proofVerified === true ? t("무결성 검증됨") : proofVerified === false ? t("무결성 검증 실패") : t("무결성 확인 중")}`}>
-                <div className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-sm"><div className="flex items-center justify-between gap-2"><span className="text-muted-foreground">{t("증거 묶음")}</span><Badge tone={!proofComplete || proofVerified === false ? "warning" : proofVerified === true ? "success" : "neutral"}>{!proofComplete ? t("미해결 참조") : proofVerified === true ? t("무결성 검증됨") : proofVerified === false ? t("무결성 검증 실패") : t("무결성 확인 중")}</Badge></div><code className="mt-1 block break-all text-xs text-muted-foreground">sha256:{assessment.proof_bundle.sha256 ?? "—"}</code>{assessment.proof_bundle.bindings?.length ? <ul className="mt-2 grid list-none gap-1 border-t border-border pt-2 font-mono text-xs">{assessment.proof_bundle.bindings.map((binding) => { const target = proofTarget(binding.ref); return <li key={binding.ref} className="flex flex-wrap items-center gap-x-2"><button type="button" onClick={() => onOpen(target.view, target.seq)} className={cn("border-0 bg-transparent p-0 font-mono text-xs shadow-none hover:underline", binding.status === "resolved" ? "text-success" : "text-warning")}>{binding.status === "resolved" ? "✓" : "!"} {binding.ref}</button>{binding.sha256 && <code className="break-all text-muted-foreground">{binding.sha256}</code>}</li>; })}</ul> : null}</div>
+                <div className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-sm"><code className="block break-all text-xs text-muted-foreground">sha256:{assessment.proof_bundle.sha256 ?? "—"}</code>{assessment.proof_bundle.bindings?.length ? <ul className="mt-2 grid list-none gap-1 border-t border-border pt-2 font-mono text-xs">{assessment.proof_bundle.bindings.map((binding) => { const target = proofTarget(binding.ref); return <li key={binding.ref} className="flex flex-wrap items-center gap-x-2"><button type="button" onClick={() => onOpen(target.view, target.seq)} className={cn("border-0 bg-transparent p-0 font-mono text-xs shadow-none hover:underline", binding.status === "resolved" ? "text-success" : "text-warning")}>{binding.status === "resolved" ? "✓" : "!"} {binding.ref}</button>{binding.sha256 && <code className="break-all text-muted-foreground">{binding.sha256}</code>}</li>; })}</ul> : null}</div>
               </CollapsiblePanel>
             </div>
           )}
@@ -431,22 +397,14 @@ export function OverviewTab({ run, rows, stages, usage, weaknesses, config, titl
       <Panel title={t("공격 타임라인")} action={<button type="button" onClick={() => onOpen("flow")} className="border-0 bg-transparent p-0 text-xs text-primary shadow-none hover:underline">{t("공격 흐름에서 보기")}</button>}>
         <div className="px-4 pb-4"><AttackTimeline rows={rows} counts={verdicts} onOpen={(seq) => onOpen("flow", seq)} /></div>
       </Panel>
-      <div className="grid gap-4 lg:grid-cols-12">
-        <div className={cn("min-w-0", hasFindings ? "lg:col-span-8" : "lg:col-span-12")}>
-          <Panel title={t("액션")} action={<span className="text-xs tabular-nums text-muted-foreground">{rows.length}</span>}><ActionLedger rows={rows} counts={verdicts} onOpen={(seq) => onOpen("flow", seq)} /></Panel>
-        </div>
-        {(hasFindings || (previous && compare)) && (
-          <div className="flex min-w-0 flex-col gap-4 lg:col-span-4">
-            {previous && compare && <PreviousRunPanel previous={previous} compare={compare} onOpenRun={onOpenRun} />}
-            {hasFindings && (
-              <Panel title={t("취약점 · 분류")} fit className="shrink-0" action={<button type="button" onClick={() => onOpen("findings")} className="border-0 bg-transparent p-0 text-xs text-primary shadow-none hover:underline">{t("취약점 항목에서 보기")}</button>}>
-                <ClassificationSummary stacked weaknesses={weaknesses} onOpen={onOpen} />
-              </Panel>
-            )}
-          </div>
-        )}
+      <Panel title={t("액션")} action={<button type="button" onClick={() => onOpen("trace")} className="border-0 bg-transparent p-0 text-xs text-primary shadow-none hover:underline">{t("에이전트 단계에서 보기")}</button>}><ActionLedger rows={rows} counts={verdicts} onOpen={(seq) => onOpen("flow", seq)} /></Panel>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Panel title={t("취약점 · 분류")} fit className="shrink-0" action={<button type="button" onClick={() => onOpen("findings")} className="border-0 bg-transparent p-0 text-xs text-primary shadow-none hover:underline">{t("취약점 항목에서 보기")}</button>}>
+          <ClassificationSummary stacked weaknesses={weaknesses} onOpen={onOpen} />
+        </Panel>
+        {previous && compare ? <PreviousRunPanel previous={previous} compare={compare} onOpenRun={onOpenRun} /> : <Panel title={t("이전 Run 대비")} fit className="shrink-0"><Placeholder>{t("비교할 이전 Run 기록이 없습니다")}</Placeholder></Panel>}
       </div>
-      {usage && usage.prompt_tokens != null && <Panel title={t("토큰 / 비용")}><div className="px-4 pb-4"><TokenUsageTable usage={usage} /></div></Panel>}
+      <Panel title={t("토큰 / 비용")} action={<button type="button" onClick={() => onOpen("trace")} className="border-0 bg-transparent p-0 text-xs text-primary shadow-none hover:underline">{t("에이전트 단계에서 보기")}</button>}>{usage && usage.prompt_tokens != null ? <div className="px-4 pb-4"><TokenUsageTable usage={usage} /></div> : <Placeholder>{t("토큰 사용 기록이 없습니다")}</Placeholder>}</Panel>
     </div>
   );
 }

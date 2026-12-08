@@ -93,12 +93,13 @@ export function TokenUsageTable({ usage }: { usage: RunUsageDetail }) {
   return (
     <div className="flex flex-col gap-3">
       {/* Summary strip */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         {[
           { label: t("입력"), value: fmt(usage.prompt_tokens), tone: "text-foreground" },
-          { label: t("캐시 읽기"), value: fmt((usage.cache_read_tokens ?? totals.cache_read) || null), tone: "text-info" },
-          { label: t("출력"), value: fmt(usage.completion_tokens), tone: "text-primary" },
-          { label: t("총 비용"), value: fmtCost(totals.cost), tone: "text-muted-foreground" },
+          { label: t("캐시 읽기"), value: fmt((usage.cache_read_tokens ?? totals.cache_read) || null), tone: "text-foreground" },
+          { label: t("출력"), value: fmt(usage.completion_tokens), tone: "text-foreground" },
+          { label: t("합계"), value: fmt(totalFromHeader || totals.prompt + totals.completion), tone: "text-foreground" },
+          { label: t("총 비용"), value: fmtCost(totals.cost), tone: "text-foreground" },
         ].map(({ label, value, tone }) => (
           <div key={label} className="flex flex-col gap-0.5 rounded-lg border border-border bg-muted/30 px-3 py-2">
             <span className="text-xs text-muted-foreground">{label}</span>
@@ -127,11 +128,12 @@ export function TokenUsageTable({ usage }: { usage: RunUsageDetail }) {
               </thead>
               <tbody>
                 {calls.map((call, i) => {
+                  const measured = [call.prompt, call.cache_read, call.cache_creation, call.completion].some((n) => n != null);
                   const total = (call.prompt ?? 0) + (call.cache_read ?? 0) + (call.cache_creation ?? 0) + (call.completion ?? 0);
                   const cost = costOf(call);
                   return (
                     <tr key={call.index ?? i} className="border-b border-border/60 last:border-0 hover:bg-accent/20">
-                      <Td muted mono>{call.index ?? i + 1}</Td>
+                      <Td muted mono>{(call.index ?? i) + 1}</Td>
                       {hasModel && (
                         <Td muted>
                           <span className="max-w-[10rem] truncate block" title={call.model ?? "—"}>
@@ -143,28 +145,15 @@ export function TokenUsageTable({ usage }: { usage: RunUsageDetail }) {
                       {hasCacheRead  && <Td right muted>{fmt(call.cache_read)}</Td>}
                       {hasCacheWrite && <Td right muted>{fmt(call.cache_creation)}</Td>}
                       <Td right>
-                        <span className="font-medium text-primary">{fmt(call.completion)}</span>
+                        {fmt(call.completion)}
                       </Td>
-                      <Td right muted>{fmt(total)}</Td>
+                      <Td right muted>{measured ? fmt(total) : "—"}</Td>
                       {hasLatency && <Td right muted>{fmtMs(call.latency_ms)}</Td>}
                       <Td right muted>{fmtCost(cost)}</Td>
                     </tr>
                   );
                 })}
               </tbody>
-              <tfoot>
-                <tr className="border-t-2 border-border bg-muted/30 font-semibold">
-                  <Td mono>∑</Td>
-                  {hasModel && <Td />}
-                  <Td right>{fmt(totals.prompt)}</Td>
-                  {hasCacheRead  && <Td right muted>{fmt(totals.cache_read)}</Td>}
-                  {hasCacheWrite && <Td right muted>{fmt(totals.cache_creation)}</Td>}
-                  <Td right><span className="text-primary">{fmt(totals.completion)}</span></Td>
-                  <Td right>{fmt(totalFromHeader || totals.prompt + totals.completion)}</Td>
-                  {hasLatency && <Td />}
-                  <Td right>{fmtCost(totals.cost)}</Td>
-                </tr>
-              </tfoot>
             </table>
           </div>
         </div>

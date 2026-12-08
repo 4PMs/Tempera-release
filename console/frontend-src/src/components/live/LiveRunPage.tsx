@@ -2,7 +2,7 @@ import { DraftModelPicker } from "./DraftModelPicker";
 import { ApprovalMenu } from "./ApprovalMenu";
 import { LiveRunStatus } from "./LiveRunStatus";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUp, CircleCheck, CirclePause, CircleStop, Clock3, LoaderCircle, PanelLeft, Pause, Play, ShieldCheck, ShieldX, Sparkles, Square } from "@/components/ui/icons";
+import { ArrowUp, CircleCheck, CirclePause, CircleStop, Clock3, LoaderCircle, PanelLeft, Play, ShieldCheck, ShieldX, Sparkles, Square } from "@/components/ui/icons";
 import { Button as KitButton } from "@/components/ui/kit";
 import { t } from "@/i18n";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -202,7 +202,7 @@ export function LiveRunPage({ runId, run, title, onStop, onTogglePane, onOpenRun
             <ApprovalMenu runId={runId} />
             <DraftModelPicker runId={runId} onOpenRun={onOpenRun} fallback={run?.model ? <span className="inline-flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">{logoFor(run.model) ? <ModelLogo model={run.model} className="size-3.5" /> : <Sparkles className="size-3.5 shrink-0" aria-hidden />}<span className="truncate">{run.model}</span></span> : null} />
             <span className="ml-auto flex items-center gap-2 text-xs tabular-nums text-muted-foreground">{draft.length > 3600 && <span className={draft.length >= 4000 ? "font-medium text-destructive" : undefined}>{draft.length}/4000</span>}{!idle && <>{t("단계")} {step}{max ? ` / ${max}` : ""}</>}</span>
-            {!stopping && button === "resume" && <button type="button" aria-label={button === "resume" ? t("재개") : t("일시정지")} title={button === "resume" ? t("재개") : t("일시정지")} disabled={runControl.busy || button === "pausing"} onClick={() => void (button === "resume" ? runControl.resume() : runControl.pause())} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-input bg-background px-2.5 text-xs font-medium text-foreground shadow-none transition-colors hover:bg-accent disabled:opacity-50">{button === "resume" ? <Play className="size-3.5 fill-current" /> : button === "pausing" ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden /> : <Pause className="size-3.5 fill-current" />}{button === "resume" ? t("재개") : button === "pausing" ? t("멈추는 중") : t("일시정지")}</button>}
+            {!stopping && button === "resume" && <button type="button" aria-label={t("재개")} title={t("재개")} disabled={runControl.busy} onClick={() => void runControl.resume()} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-input bg-background px-2.5 text-xs font-medium text-foreground shadow-none transition-colors hover:bg-accent disabled:opacity-50"><Play className="size-3.5 fill-current" />{t("재개")}</button>}
             {stopping ? (
               <span role="status" className="inline-flex h-8 items-center gap-1.5 text-xs text-muted-foreground"><LoaderCircle className="size-3.5 animate-spin" aria-hidden />{t("중단하는 중")}</span>
             ) : live && !hasDraft ? (

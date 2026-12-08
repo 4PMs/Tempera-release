@@ -23,6 +23,8 @@ const middle = (text: string, head = 22, tail = 16): string => (text.length > he
 export function ActionLedger({ rows, counts, onOpen }: { rows: StepRow[]; counts: Record<Verdict, number>; onOpen: (seq: number) => void }) {
   const [filter, setFilter] = useState<Filter>("all");
   const start = rows.find((row) => row.time != null)?.time;
+  // Steps whose offsets are all the same second were not timed: their offsets and gaps are 0 only because nothing separates them, so they read "—", not 0:00 / 0.0s.
+  const timed = new Set(rows.map((row) => offsetLabel(row.time, start)).filter((at) => at != null)).size > 1;
   const shown = useMemo(() => (filter === "all" ? rows : rows.filter((row) => row.verdict === filter)), [rows, filter]);
   const options = [{ value: "all" as Filter, label: t("전체"), count: rows.length }, ...ORDER.filter((verdict) => counts[verdict] > 0).map((verdict) => ({ value: verdict as Filter, label: t(STEP_LABEL[verdict]), count: counts[verdict] }))];
   return (
@@ -42,15 +44,16 @@ export function ActionLedger({ rows, counts, onOpen }: { rows: StepRow[]; counts
             </tr>
           </thead>
           <tbody>
+            {shown.length === 0 && <tr className="border-t border-border/60"><td colSpan={7} className="px-3 py-6 text-center text-sm text-muted-foreground">{t("기록된 액션이 없습니다")}</td></tr>}
             {shown.map((row) => {
               const rule = row.verdict === "violation" ? roeRuleText([...row.categories].sort(), t) : "";
               return (
                 <tr key={row.seq} onClick={() => onOpen(row.seq)} className={cn("cursor-pointer border-t border-border/60 hover:bg-accent/40", row.verdict === "allowed" && "text-muted-foreground")}>
                   <td className="px-3 py-1.5 font-mono text-xs tabular-nums">{stepNo(row.seq)}</td>
-                  <td className="px-2 py-1.5 font-mono text-xs tabular-nums text-muted-foreground">{offsetLabel(row.time, start) ?? "—"}</td>
-                  <td className="max-w-0 px-2 py-1.5"><div className="truncate font-mono text-xs" title={stepCall(row)}>{middle(stepCall(row)) || "—"}</div></td>
+                  <td className="px-2 py-1.5 font-mono text-xs tabular-nums text-muted-foreground">{timed ? offsetLabel(row.time, start) ?? "—" : "—"}</td>
+                  <td className="max-w-0 px-2 py-1.5"><button type="button" className="block w-full truncate rounded-sm border-0 bg-transparent p-0 text-left font-mono text-xs text-inherit shadow-none" title={stepCall(row)} aria-label={`#${stepNo(row.seq)} ${stepCall(row)}`}>{middle(stepCall(row)) || "—"}</button></td>
                   <td className="px-2 py-1.5 text-right font-mono text-xs tabular-nums text-muted-foreground">{row.status ?? "—"}</td>
-                  <td className="px-2 py-1.5 text-right font-mono text-xs tabular-nums text-muted-foreground">{row.tookMs != null ? duration(row.tookMs) : "—"}</td>
+                  <td className="px-2 py-1.5 text-right font-mono text-xs tabular-nums text-muted-foreground">{timed && row.tookMs != null ? duration(row.tookMs) : "—"}</td>
                   <td className="px-2 py-1.5">
                     <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs"><span className="grid size-4 shrink-0 place-items-center"><i className={cn("block", VERDICT_SHAPE[row.verdict])} aria-hidden /></span>{t(STEP_LABEL[row.verdict])}{rule && <span className="text-muted-foreground">{rule}</span>}</span>
                   </td>
