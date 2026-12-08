@@ -1,4 +1,5 @@
 """Docker host for the deployed Console frontend and its local data contracts."""
+import asyncio
 import hmac
 import json
 import hashlib
@@ -1916,6 +1917,7 @@ def start_draft(config: RunConfig):
 
 class RunPrompt(BaseModel):
     content: str = Field(min_length=1, max_length=4000)
+    auto_resume: bool = True
 
 
 def _usable_model() -> tuple[str, str] | None:
@@ -1983,7 +1985,7 @@ def add_run_prompt(run_id: str, body: RunPrompt):
         raise HTTPException(404, "이 Run에는 추가 지시를 보낼 수 없습니다")
     try:
         _complete_draft_from_message(local, run_id, body.content)
-        result = local.add_prompt(run_id, body.content)
+        result = local.add_prompt(run_id, body.content, auto_resume=body.auto_resume)
         if "instruction_id" in result:
             store.add_audit("local-console", "instruction." + result["status"], "run", run_id,
                             detail={"instruction_id": result["instruction_id"], "reason": result.get("reason")})
@@ -2157,66 +2159,73 @@ def delete_run(run_id: str):
     root = directory(run_id)
     if not root.exists():
         raise HTTPException(404, "실행을 찾을 수 없습니다.")
-    current = summary(root)
-    if current.get("status") in {"running", "queued", "pending", "starting", "stopping"}:
-        raise HTTPException(409, "실행 중인 Run은 먼저 종료해야 합니다.")
+    local = local_control(run_id)
+    if local and not local.begin_delete(run_id):
+        raise HTTPException(409, "실행 중이거나 이미 삭제 중인 Run입니다.")
+    try:
+        current = summary(root)
+        if current.get("status") in {"running", "queued", "pending", "starting", "stopping"}:
+            raise HTTPException(409, "실행 중인 Run은 먼저 종료해야 합니다.")
 
-    # 1. DB 연관 테이블 일괄 트랜잭션 정리 (Cascade Delete)
-    with store._connect() as db:
-        now_iso = datetime.now(timezone.utc).isoformat()
-        db.execute("INSERT OR REPLACE INTO deleted_runs(run_id, deleted_at) VALUES(?, ?)", (run_id, now_iso))
+        # 1. DB 연관 테이블 일괄 트랜잭션 정리 (Cascade Delete)
+        with store._connect() as db:
+            now_iso = datetime.now(timezone.utc).isoformat()
+            db.execute("INSERT OR REPLACE INTO deleted_runs(run_id, deleted_at) VALUES(?, ?)", (run_id, now_iso))
 
-        # 분석, 리포트, 취약점, 평가 등 모든 연관 데이터 원자적 삭제
-        related_tables = [
-            ("assessment_reviews", "run_id"),
-            ("weakness_poc", "run_id"),
-            ("weakness_reviews", "run_id"),
-            ("run_memory_index_status", "run_id"),
-            ("run_memory_curation_status", "run_id"),
-            ("run_roe_judgements", "run_id"),
-            ("run_wrapups", "run_id"),
-            ("memory_injection_runs", "run_id"),
-            ("run_labels", "run_id"),
-            ("run_auto_review", "run_id"),
-            ("run_stops", "run_id"),
-            ("run_reports", "run_id"),
-            ("run_report_versions", "run_id"),
-            ("patch_runs", "run_id"),
-            ("report_library", "source_run"),
-            ("retests", "retest_run_id"),
-        ]
-        for table, col in related_tables:
-            try:
-                db.execute(f"DELETE FROM {table} WHERE {col}=?", (run_id,))
-            except sqlite3.OperationalError:
-                pass
-        db.commit()
-
-    # 2. 파일시스템 삭제 (Windows 파일 잠금 재시도 처리)
-    for attempt in range(3):
-        try:
-            shutil.rmtree(root, onerror=_force_remove_readonly)
-            break
-        except Exception:
-            if attempt == 2:
-                temp_trash = root.parent / f".trash_{run_id}_{int(time.time())}"
+            # 분석, 리포트, 취약점, 평가 등 모든 연관 데이터 원자적 삭제
+            related_tables = [
+                ("assessment_reviews", "run_id"),
+                ("weakness_poc", "run_id"),
+                ("weakness_reviews", "run_id"),
+                ("run_memory_index_status", "run_id"),
+                ("run_memory_curation_status", "run_id"),
+                ("run_roe_judgements", "run_id"),
+                ("run_wrapups", "run_id"),
+                ("memory_injection_runs", "run_id"),
+                ("run_labels", "run_id"),
+                ("run_auto_review", "run_id"),
+                ("run_stops", "run_id"),
+                ("run_reports", "run_id"),
+                ("run_report_versions", "run_id"),
+                ("patch_runs", "run_id"),
+                ("report_library", "source_run"),
+                ("retests", "retest_run_id"),
+            ]
+            for table, col in related_tables:
                 try:
-                    root.rename(temp_trash)
-                except Exception:
+                    db.execute(f"DELETE FROM {table} WHERE {col}=?", (run_id,))
+                except sqlite3.OperationalError:
                     pass
-            time.sleep(0.1)
+            db.commit()
 
-    # 3. 인메모리 캐시 즉각 무효화
-    loader.invalidate_listing()
-    if hasattr(loader, "_summaries") and isinstance(loader._summaries, dict):
-        loader._summaries.pop(root, None)
-    if hasattr(loader, "index") and loader.index is not None:
-        try:
-            loader.index.prune({p.name for p in loader.dirs()})
-        except Exception:
-            pass
+        # 2. 파일시스템 삭제 (Windows 파일 잠금 재시도 처리)
+        for attempt in range(3):
+            try:
+                shutil.rmtree(root, onerror=_force_remove_readonly)
+                break
+            except Exception:
+                if attempt == 2:
+                    temp_trash = root.parent / f".trash_{run_id}_{int(time.time())}"
+                    try:
+                        root.rename(temp_trash)
+                    except Exception:
+                        pass
+                time.sleep(0.1)
 
-    return {"run_id": run_id, "deleted": True}
+        # 3. 인메모리 캐시 즉각 무효화
+        loader.invalidate_listing()
+        if hasattr(loader, "_summaries") and isinstance(loader._summaries, dict):
+            loader._summaries.pop(root, None)
+        if hasattr(loader, "index") and loader.index is not None:
+            try:
+                loader.index.prune({p.name for p in loader.dirs()})
+            except Exception:
+                pass
+
+        return {"run_id": run_id, "deleted": True}
+    finally:
+        if local:
+            local.end_delete(run_id)
 
 
 @app.get("/api/runs/{run_id}/summary")
@@ -2266,7 +2275,7 @@ def run_logs(run_id: str, cursor: int = Query(0, ge=0), limit: int = Query(200, 
 
 
 @app.get("/api/runs/{run_id}/stream")
-async def run_stream(run_id: str):
+async def run_stream(run_id: str, request: Request):
     """Stream Coordinator lifecycle, Agent and Gateway-observer activity."""
     if coordinator_run(run_id):
         return StreamingResponse(
@@ -2275,8 +2284,38 @@ async def run_stream(run_id: str):
             headers={"Cache-Control": "no-cache", "Connection": "keep-alive", "X-Accel-Buffering": "no"},
         )
 
-    status = {"run_id": run_id, "state": summary(directory(run_id))["status"]}
-    return Response(f"event: terminal\ndata: {json.dumps(status)}\n\n", media_type="text/event-stream")
+    root = directory(run_id)
+    initial_state = summary(root)["status"]
+    active_states = {"draft", "running", "queued", "pending", "starting", "stopping", "paused"}
+    if initial_state not in active_states:
+        status = {"run_id": run_id, "state": initial_state}
+        return Response(f"event: terminal\ndata: {json.dumps(status)}\n\n", media_type="text/event-stream")
+
+    async def local_events():
+        cursor = 0
+        last_state = None
+        while not await request.is_disconnected():
+            if not root.exists():
+                break
+            events = rows(agent_log(root))
+            while cursor < len(events):
+                payload = json.dumps(events[cursor], ensure_ascii=False)
+                yield f"event: agent\ndata: {payload}\n\n"
+                cursor += 1
+            current_state = summary(root)["status"]
+            if current_state != last_state:
+                last_state = current_state
+                yield f"event: status\ndata: {json.dumps({'run_id': run_id, 'state': current_state})}\n\n"
+            if current_state not in active_states:
+                yield f"event: terminal\ndata: {json.dumps({'run_id': run_id, 'state': current_state})}\n\n"
+                break
+            await asyncio.sleep(0.25)
+
+    return StreamingResponse(
+        local_events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "Connection": "keep-alive", "X-Accel-Buffering": "no"},
+    )
 
 
 @app.get("/api/runs/{run_id}/agent-events")

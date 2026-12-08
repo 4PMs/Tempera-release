@@ -92,6 +92,25 @@ class StopThenContinue(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.orchestrator.add_prompt(RUN, "지금 보내면")
 
+    def test_stop_signals_task_db_and_followup_restores_created_state(self):
+        import sqlite3
+        from contextlib import closing
+        db_path = self.root / "agent" / "runs" / "t1" / "tasks.sqlite3"
+        with closing(sqlite3.connect(db_path)) as db, db:
+            db.execute("CREATE TABLE tasks (id INTEGER PRIMARY KEY, status TEXT, pause_generation INTEGER DEFAULT 0)")
+            db.execute("INSERT INTO tasks (id, status, pause_generation) VALUES (1, 'created', 0)")
+        self.orchestrator.stop(RUN)
+        with closing(sqlite3.connect(db_path)) as db:
+            row = db.execute("SELECT status, pause_generation FROM tasks WHERE id=1").fetchone()
+        self.assertEqual(row, ("paused", 1))
+        self.assertTrue(_wait(lambda: _state(self.root) == "stopped"))
+        self.assertTrue(_wait(lambda: json.loads((self.root / "result.json").read_text(encoding="utf-8")).get("status") == "stopped"))
+        with mock.patch.object(self.orchestrator, "_launch"):
+            self.orchestrator.add_prompt(RUN, "다시 계속 진행")
+        with closing(sqlite3.connect(db_path)) as db:
+            row = db.execute("SELECT status FROM tasks WHERE id=1").fetchone()
+        self.assertEqual(row, ("created",))
+
 
 if __name__ == "__main__":
     unittest.main()

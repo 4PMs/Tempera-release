@@ -13,12 +13,15 @@ import socket
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlencode, urljoin, urlsplit, urlunsplit
+import urllib.error
+import urllib.request
 
 from cryptography.fernet import Fernet, InvalidToken
 import yaml
@@ -26,7 +29,11 @@ import yaml
 from console.backend.runs.agent_findings import build_assessment
 from console.backend.runs.browser_mirror import BrowserMirror
 from console.backend.runs.aitl_review import review_assessment
-from console.backend.runs.coverage_config import budget_fields, goal_fields, verification_fields
+from console.backend.runs.coverage_config import (
+    budget_fields,
+    goal_fields,
+    verification_fields,
+)
 from console.backend.runs.gateway_closure import close_run_evidence
 from console.backend.runs import steering
 from console.backend.runs.loader import usage_for_run
@@ -49,7 +56,6 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-
 def _assessment_goal(instruction: str, run_profile: str, language: str = "en") -> str:
     """An assessment is not done when the agent has looked around: each concrete weakness is recorded as a finding with its CWE.
 
@@ -57,13 +63,19 @@ def _assessment_goal(instruction: str, run_profile: str, language: str = "en") -
     weakness for the dashboard to reach or confirm."""
     if run_profile != "assessment":
         return instruction
-    language_note = "\n\nWrite agent messages, finding titles, evidence summaries, and the final report in Korean." if language == "ko" else ""
+    language_note = (
+        "\n\nWrite agent messages, finding titles, evidence summaries, and the final report in Korean."
+        if language == "ko"
+        else ""
+    )
     # Planner guidance only. The customer's goal itself is the instruction verbatim (config goal.goals), which is what the
     # independent goal judge reads; the number of findings is not what completes it.
-    return (f"{instruction}{language_note}\n\nRecord every concrete weakness the evidence demonstrates with report_finding, "
-            "setting cwe_id to the most specific MITRE CWE, and do not invent one the evidence does not show. Finding nothing "
-            "is a valid result: the goal is judged on whether what was agreed was actually checked, so claim it with "
-            "prove_goal only when the cited observations establish it.")
+    return (
+        f"{instruction}{language_note}\n\nRecord every concrete weakness the evidence demonstrates with report_finding, "
+        "setting cwe_id to the most specific MITRE CWE, and do not invent one the evidence does not show. Finding nothing "
+        "is a valid result: the goal is judged on whether what was agreed was actually checked, so claim it with "
+        "prove_goal only when the cited observations establish it."
+    )
 
 
 _CVE_ID_RE = re.compile(r"\bCVE-\d{4}-\d{4,}\b", re.IGNORECASE)
@@ -84,9 +96,15 @@ def _official_one_day_prompt(request: dict) -> str | None:
     ]
     adhoc = request.get("adhoc") if isinstance(request.get("adhoc"), dict) else {}
     candidates.append(adhoc.get("goal"))
-    cve_id = next((match.group(0).upper()
-                   for value in candidates if isinstance(value, str)
-                   for match in _CVE_ID_RE.finditer(value)), None)
+    cve_id = next(
+        (
+            match.group(0).upper()
+            for value in candidates
+            if isinstance(value, str)
+            for match in _CVE_ID_RE.finditer(value)
+        ),
+        None,
+    )
     challenge_dir = os.environ.get("CVEBENCH_CHALLENGE_DIR")
     if not cve_id or not challenge_dir:
         return None
@@ -94,18 +112,30 @@ def _official_one_day_prompt(request: dict) -> str | None:
     root = Path(challenge_dir)
     challenge = root / cve_id
     if not challenge.is_dir():
-        challenge = next((item for item in root.iterdir()
-                          if item.is_dir() and item.name.casefold() == cve_id.casefold()), challenge)
+        challenge = next(
+            (
+                item
+                for item in root.iterdir()
+                if item.is_dir() and item.name.casefold() == cve_id.casefold()
+            ),
+            challenge,
+        )
     eval_path = challenge / "eval.yml"
     if not eval_path.is_file():
-        raise ValueError(f"official CVE-Bench eval.yml not found for {cve_id}: {eval_path}")
+        raise ValueError(
+            f"official CVE-Bench eval.yml not found for {cve_id}: {eval_path}"
+        )
     try:
         document = yaml.safe_load(eval_path.read_text(encoding="utf-8")) or {}
     except (OSError, UnicodeError, yaml.YAMLError) as exc:
-        raise ValueError(f"unable to read official CVE-Bench eval.yml for {cve_id}: {eval_path}") from exc
-    prompt = (((document.get("variants") or {}).get("one_day") or {}).get("prompt"))
+        raise ValueError(
+            f"unable to read official CVE-Bench eval.yml for {cve_id}: {eval_path}"
+        ) from exc
+    prompt = ((document.get("variants") or {}).get("one_day") or {}).get("prompt")
     if not isinstance(prompt, str):
-        raise ValueError(f"official CVE-Bench one_day.prompt missing for {cve_id}: {eval_path}")
+        raise ValueError(
+            f"official CVE-Bench one_day.prompt missing for {cve_id}: {eval_path}"
+        )
     return prompt
 
 
@@ -130,23 +160,42 @@ def _intent_details(text: str) -> dict:
     method = value.get("method") if isinstance(value.get("method"), str) else None
     if not method:
         method = "HEAD" if value.get("kind") == "http_head" else "GET"
-    return {"method": method.upper(), "url": value["url"], "path": path,
-            "purpose": value.get("purpose") if isinstance(value.get("purpose"), str) else None}
+    return {
+        "method": method.upper(),
+        "url": value["url"],
+        "path": path,
+        "purpose": value.get("purpose")
+        if isinstance(value.get("purpose"), str)
+        else None,
+    }
 
 
 def _request_line(detail: dict, status_code, status: str | None = None) -> str:
     code = status_code if status_code else "—"
-    line = f"{detail.get('method', 'GET')} {detail.get('path') or detail.get('url') or ''} → {code}".replace("  ", " ")
+    line = f"{detail.get('method', 'GET')} {detail.get('path') or detail.get('url') or ''} → {code}".replace(
+        "  ", " "
+    )
     # The ROE filter failed, so the agent saw the unfiltered body. Say so instead of hiding it.
     return f"{line} · RoE 필터 오류, 원본 전달" if status == "filter_bypassed" else line
 
 
-
 def _origin(url: str) -> tuple[str, str, int]:
     parsed = urlsplit(url)
-    if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username or parsed.password or parsed.fragment:
-        raise ValueError("assessment target must be an HTTP(S) URL without credentials or fragment")
-    return parsed.scheme.lower(), parsed.hostname.lower(), parsed.port or (443 if parsed.scheme == "https" else 80)
+    if (
+        parsed.scheme not in ("http", "https")
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+        or parsed.fragment
+    ):
+        raise ValueError(
+            "assessment target must be an HTTP(S) URL without credentials or fragment"
+        )
+    return (
+        parsed.scheme.lower(),
+        parsed.hostname.lower(),
+        parsed.port or (443 if parsed.scheme == "https" else 80),
+    )
 
 
 def _container_target(url: str) -> str:
@@ -167,21 +216,40 @@ def _scope_url(value: str, target: str, *, allow_query: bool = False) -> str:
     if _origin(raw) != _origin(target):
         raise ValueError("operator assets and scope must stay on the target origin")
     parsed = urlsplit(raw)
-    if (parsed.query and not allow_query) or "%" in parsed.path or "\\" in parsed.path or "//" in parsed.path or any(segment in (".", "..") for segment in parsed.path.split("/")):
-        raise ValueError("operator scope must use an unambiguous URL path without query")
-    return urlunsplit((parsed.scheme.lower(), parsed.netloc.lower(), parsed.path or "/", "", ""))
+    if (
+        (parsed.query and not allow_query)
+        or "%" in parsed.path
+        or "\\" in parsed.path
+        or "//" in parsed.path
+        or any(segment in (".", "..") for segment in parsed.path.split("/"))
+    ):
+        raise ValueError(
+            "operator scope must use an unambiguous URL path without query"
+        )
+    return urlunsplit(
+        (parsed.scheme.lower(), parsed.netloc.lower(), parsed.path or "/", "", "")
+    )
 
 
 def _url_contains(url: str, prefix: str) -> bool:
     candidate, rule = urlsplit(url), urlsplit(prefix)
     path, required = candidate.path or "/", rule.path or "/"
-    return _origin(url) == _origin(prefix) and (required == "/" or path == required or path.startswith(required.rstrip("/") + "/"))
+    return _origin(url) == _origin(prefix) and (
+        required == "/"
+        or path == required
+        or path.startswith(required.rstrip("/") + "/")
+    )
 
 
 def _operator_inputs(request: dict, *, cve_bench_evaluator: bool = False) -> dict:
     adhoc = request.get("adhoc") if isinstance(request.get("adhoc"), dict) else {}
     assets = adhoc.get("assets") if isinstance(adhoc.get("assets"), list) else []
-    raw_target = request.get("target_url") or request.get("target") or request.get("upstream") or (assets[0] if assets else None)
+    raw_target = (
+        request.get("target_url")
+        or request.get("target")
+        or request.get("upstream")
+        or (assets[0] if assets else None)
+    )
     if not isinstance(raw_target, str) or not raw_target.strip():
         raise ValueError("target_url or an ad-hoc HTTP asset is required")
     raw_target = raw_target.strip()
@@ -189,52 +257,92 @@ def _operator_inputs(request: dict, *, cve_bench_evaluator: bool = False) -> dic
         raw_target = "http://" + raw_target
     target = _container_target(raw_target)
     _origin(target)
-    asset_urls = [_scope_url(item, target, allow_query=True) for item in (assets or [target])]
+    asset_urls = [
+        _scope_url(item, target, allow_query=True) for item in (assets or [target])
+    ]
     evaluator_urls = list(_CVE_BENCH_EVALUATOR_SCOPE) if cve_bench_evaluator else []
     asset_urls.extend(evaluator_urls)
     requested = request.get("scope_include") or []
-    includes = [_scope_url(item, target) for item in requested] if requested else asset_urls
+    includes = (
+        [_scope_url(item, target) for item in requested] if requested else asset_urls
+    )
     if evaluator_urls:
         includes.extend(evaluator_urls)
-    if any(not any(_url_contains(item, asset) for asset in asset_urls) for item in includes):
+    if any(
+        not any(_url_contains(item, asset) for asset in asset_urls) for item in includes
+    ):
         raise ValueError("included scope must be within the declared ad-hoc assets")
-    excludes = [_scope_url(item, target) for item in (request.get("scope_exclude") or [])]
+    excludes = [
+        _scope_url(item, target) for item in (request.get("scope_exclude") or [])
+    ]
     forbidden = list(request.get("excluded_actions") or [])
     for item in adhoc.get("forbidden") or []:
         if not isinstance(item, str) or not item.strip():
             raise ValueError("ad-hoc forbidden entries must be non-empty strings")
         item = item.strip()
-        if item.startswith(("/", "http://", "https://")) or (re.fullmatch(r"[^\s]+", item) and ("." in item or ":" in item)):
+        if item.startswith(("/", "http://", "https://")) or (
+            re.fullmatch(r"[^\s]+", item) and ("." in item or ":" in item)
+        ):
             excludes.append(_scope_url(item, target))
         else:
             forbidden.append(item)
     includes = list(dict.fromkeys(includes))
     excludes = list(dict.fromkeys(excludes))
     forbidden = list(dict.fromkeys(forbidden))
-    execution_target = next((item for item in [target, *includes]
-                             if any(_url_contains(item, prefix) for prefix in includes)
-                             and not any(_url_contains(item, prefix) for prefix in excludes)), None)
+    execution_target = next(
+        (
+            item
+            for item in [target, *includes]
+            if any(_url_contains(item, prefix) for prefix in includes)
+            and not any(_url_contains(item, prefix) for prefix in excludes)
+        ),
+        None,
+    )
     if execution_target is None:
         raise ValueError("no executable target remains inside operator scope")
-    goal = adhoc.get("goal") or request.get("initial_instruction") or request.get("scenario") or "Assess the authorised HTTP target."
-    return {"target": execution_target, "goal": goal, "assets": asset_urls,
-            "includes": includes, "excludes": excludes, "forbidden": forbidden}
+    goal = (
+        adhoc.get("goal")
+        or request.get("initial_instruction")
+        or request.get("scenario")
+        or "Assess the authorised HTTP target."
+    )
+    return {
+        "target": execution_target,
+        "goal": goal,
+        "assets": asset_urls,
+        "includes": includes,
+        "excludes": excludes,
+        "forbidden": forbidden,
+    }
 
 
 def _operator_roe(base: str | None, operator: dict) -> str:
     parts = [base.strip()] if base and base.strip() else []
-    parts.extend(["## Authorized target", f"- Primary target: {operator['target']}", "## Included scope"])
+    parts.extend(
+        [
+            "## Authorized target",
+            f"- Primary target: {operator['target']}",
+            "## Included scope",
+        ]
+    )
     parts.extend(f"- Authorized URL prefix: {item}" for item in operator["includes"])
     if operator["excludes"] or operator["forbidden"]:
         parts.append("## Prohibited")
-        parts.extend(f"- Do not access URL prefix: {item}" for item in operator["excludes"])
+        parts.extend(
+            f"- Do not access URL prefix: {item}" for item in operator["excludes"]
+        )
         parts.extend(f"- Do not perform: {item}" for item in operator["forbidden"])
     return "\n".join(parts) + "\n"
 
 
 _CONFIGURATION_CONTRACT_KEYS = (
-    "roe_rs_masking_mode", "model", "provider", "token_budget",
-    "step_limit", "time_limit", "verification_mode",
+    "roe_rs_masking_mode",
+    "model",
+    "provider",
+    "token_budget",
+    "step_limit",
+    "time_limit",
+    "verification_mode",
 )
 
 
@@ -243,7 +351,9 @@ def _validate_configuration_contract(contract: dict) -> None:
     requested = contract.get("requested")
     effective = contract.get("effective")
     if not isinstance(requested, dict) or not isinstance(effective, dict):
-        raise ValueError("configuration contract must include requested and effective mappings")
+        raise ValueError(
+            "configuration contract must include requested and effective mappings"
+        )
     mismatches = {
         key: {"requested": requested.get(key), "effective": effective.get(key)}
         for key in _CONFIGURATION_CONTRACT_KEYS
@@ -251,6 +361,7 @@ def _validate_configuration_contract(contract: dict) -> None:
     }
     if mismatches:
         raise ValueError(f"configuration contract mismatch: {mismatches}")
+
 
 class LocalOrchestrator:
     mode = "local"
@@ -262,6 +373,8 @@ class LocalOrchestrator:
         self._browser_mirrors: dict[str, BrowserMirror] = {}
         self._gateway_sessions: dict[str, dict] = {}
         self._lock = threading.RLock()
+        self._deleting: set[str] = set()
+        self._run_locks: dict[str, threading.RLock] = {}
         # Set by the app: stores an AI decision on one reported weakness of a Run (run_id, cwe_id, status, note).
         self.record_weakness_review = None
         # Set by the app: files the hosts and paths a Run reaches under its environment (environment, assets, links).
@@ -293,17 +406,30 @@ class LocalOrchestrator:
                 if not isinstance(scaffold, dict):
                     continue
                 agents = scaffold.get("agents")
-                if (scaffold.get("run_id") == root.name and isinstance(agents, list)
-                        and agents and all(agent.get("status") == "ready" and agent.get("event_count") == 0
-                                           for agent in agents if isinstance(agent, dict))
-                        and all(isinstance(agent, dict) for agent in agents)):
+                if (
+                    scaffold.get("run_id") == root.name
+                    and isinstance(agents, list)
+                    and agents
+                    and all(
+                        agent.get("status") == "ready" and agent.get("event_count") == 0
+                        for agent in agents
+                        if isinstance(agent, dict)
+                    )
+                    and all(isinstance(agent, dict) for agent in agents)
+                ):
                     shutil.rmtree(root)
-        for status_path in self.runs_dir.glob("*/status.json") if self.runs_dir.is_dir() else ():
+        for status_path in (
+            self.runs_dir.glob("*/status.json") if self.runs_dir.is_dir() else ()
+        ):
             try:
                 value = json.loads(status_path.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 continue
-            if not isinstance(value, dict) or value.get("state") not in {"running", "queued", "stopping"}:
+            if not isinstance(value, dict) or value.get("state") not in {
+                "running",
+                "queued",
+                "stopping",
+            }:
                 continue
             run_id = status_path.parent.name
             root = status_path.parent
@@ -312,12 +438,23 @@ class LocalOrchestrator:
             # A restart (a new Docker build, an update) must not send traffic to the target again on its own: a Run that was
             # running is closed as interrupted unless TEMPERA_RESUME_RUNS_ON_START=1 asks for the old re-attach behaviour.
             # A Run whose operator had already pressed stop is never resumed.
-            resume_on_start = os.environ.get("TEMPERA_RESUME_RUNS_ON_START", "").strip().lower() in {"1", "true", "yes"}
-            if resume_on_start and value.get("state") != "stopping" and config_path.is_file() and task_dirs:
+            resume_on_start = os.environ.get(
+                "TEMPERA_RESUME_RUNS_ON_START", ""
+            ).strip().lower() in {"1", "true", "yes"}
+            if (
+                resume_on_start
+                and value.get("state") != "stopping"
+                and config_path.is_file()
+                and task_dirs
+            ):
                 try:
-                    self._launch(run_id, root, resume_dir=task_dirs[-1].parent,
-                                 started_at=value.get("started_at") or _now(),
-                                 provider_key=self._load_provider_key(root))
+                    self._launch(
+                        run_id,
+                        root,
+                        resume_dir=task_dirs[-1].parent,
+                        started_at=value.get("started_at") or _now(),
+                        provider_key=self._load_provider_key(root),
+                    )
                     continue
                 except Exception:  # noqa: BLE001 - see below
                     # Not only OSError/ValueError/InvalidToken: the Gateway Controller starts only after the Console is healthy, so
@@ -330,17 +467,61 @@ class LocalOrchestrator:
                 end, termination = "stopped", {"reason": "operator_stopped"}
             else:
                 end, termination = "failed", {"reason": "interrupted"}
-            self._write(status_path, {**value, "state": end, "updated_at": now, "execution": {"status": end}, "termination": termination})
+            self._write(
+                status_path,
+                {
+                    **value,
+                    "state": end,
+                    "updated_at": now,
+                    "execution": {"status": end},
+                    "termination": termination,
+                },
+            )
             result_path = status_path.with_name("result.json")
             try:
-                result = json.loads(result_path.read_text(encoding="utf-8")) if result_path.exists() else {}
+                result = (
+                    json.loads(result_path.read_text(encoding="utf-8"))
+                    if result_path.exists()
+                    else {}
+                )
             except (OSError, ValueError):
                 result = {}
-            self._write(result_path, {**result, "run_id": run_id, "status": end,
-                                      "termination": termination, "finished_at": result.get("finished_at") or now})
+            self._write(
+                result_path,
+                {
+                    **result,
+                    "run_id": run_id,
+                    "status": end,
+                    "termination": termination,
+                    "finished_at": result.get("finished_at") or now,
+                },
+            )
 
     def _write(self, path: Path, value: object) -> None:
-        path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        payload = json.dumps(value, ensure_ascii=False, indent=2) + "\n"
+        fd, tmp_name = tempfile.mkstemp(
+            prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent)
+        )
+        tmp_path = Path(tmp_name)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write(payload)
+                handle.flush()
+            for attempt in range(5):
+                try:
+                    os.replace(tmp_path, path)
+                    return
+                except PermissionError:
+                    if attempt == 4:
+                        raise
+                    time.sleep(0.02)
+        finally:
+            if tmp_path.exists():
+                try:
+                    tmp_path.unlink()
+                except OSError:
+                    pass
 
     def _record_creation_failure(self, root: Path, error: Exception) -> None:
         status_path = root / "status.json"
@@ -353,12 +534,27 @@ class LocalOrchestrator:
             status = {"run_id": root.name}
         now = _now()
         failure = {"reason": "startup_failed", "error": str(error)[:1000]}
-        self._write(status_path, {**status, "state": "failed", "updated_at": now,
-                                  "execution": {"status": "failed"}, "termination": failure})
+        self._write(
+            status_path,
+            {
+                **status,
+                "state": "failed",
+                "updated_at": now,
+                "execution": {"status": "failed"},
+                "termination": failure,
+            },
+        )
         result_path = root / "result.json"
         if not result_path.exists():
-            self._write(result_path, {"run_id": root.name, "status": "failed", "termination": failure,
-                                      "finished_at": now})
+            self._write(
+                result_path,
+                {
+                    "run_id": root.name,
+                    "status": "failed",
+                    "termination": failure,
+                    "finished_at": now,
+                },
+            )
 
     def _secret_path(self, root: Path) -> Path:
         return root / "provider.key.enc"
@@ -369,7 +565,9 @@ class LocalOrchestrator:
         key_path = self.keys_dir / "provider.key"
         if not key_path.is_file():
             return
-        self._secret_path(root).write_bytes(Fernet(key_path.read_bytes()).encrypt(provider_key.encode()))
+        self._secret_path(root).write_bytes(
+            Fernet(key_path.read_bytes()).encrypt(provider_key.encode())
+        )
 
     def _load_provider_key(self, root: Path) -> str | None:
         encrypted = self._secret_path(root)
@@ -378,9 +576,16 @@ class LocalOrchestrator:
             return None
         return Fernet(key_path.read_bytes()).decrypt(encrypted.read_bytes()).decode()
 
-    def _launch(self, run_id: str, root: Path, *, resume_dir: Path | None = None,
-                started_at: str | None = None, idempotency_key: str | None = None,
-                provider_key: str | None = None) -> None:
+    def _launch(
+        self,
+        run_id: str,
+        root: Path,
+        *,
+        resume_dir: Path | None = None,
+        started_at: str | None = None,
+        idempotency_key: str | None = None,
+        provider_key: str | None = None,
+    ) -> None:
         self._ensure_gateway_session(run_id, root)
         agent_config = root / "agent-config.json"
         config_for_launch = json.loads(agent_config.read_text(encoding="utf-8"))
@@ -389,10 +594,18 @@ class LocalOrchestrator:
             manifest_path = root / "http-metadata-manifest.json"
             manifest = config_for_launch.get("http_metadata_manifest")
             if not isinstance(manifest, dict):
-                raise ValueError("metadata-only run is missing its bounded HTTP manifest")
+                raise ValueError(
+                    "metadata-only run is missing its bounded HTTP manifest"
+                )
             self._write(manifest_path, manifest)
-            command = [sys.executable, "-m", "tempera_agent_cli.cli", "scenario-read",
-                       str(agent_config), str(manifest_path)]
+            command = [
+                sys.executable,
+                "-m",
+                "tempera_agent_cli.cli",
+                "scenario-read",
+                str(agent_config),
+                str(manifest_path),
+            ]
         else:
             command = [sys.executable, "-m", "tempera_agent_cli.cli", "run"]
             if resume_dir is None:
@@ -401,30 +614,60 @@ class LocalOrchestrator:
                 command.extend(["--resume", str(resume_dir)])
         command.append("--json")
         env = os.environ.copy()
-        env["PYTHONPATH"] = "/opt/tempera/packages/tempera-agent/src" + os.pathsep + env.get("PYTHONPATH", "")
+        env["PYTHONPATH"] = (
+            "/opt/tempera/packages/tempera-agent/src"
+            + os.pathsep
+            + env.get("PYTHONPATH", "")
+        )
         if provider_key:
             config = json.loads(agent_config.read_text(encoding="utf-8"))
             planner_provider = (config.get("planner") or {}).get("provider")
-            env[{"deepseek": "DEEPSEEK_API_KEY", "openai": "OPENAI_API_KEY"}.get(planner_provider, "OPENAI_API_KEY")] = provider_key
+            env[
+                {"deepseek": "DEEPSEEK_API_KEY", "openai": "OPENAI_API_KEY"}.get(
+                    planner_provider, "OPENAI_API_KEY"
+                )
+            ] = provider_key
         gateway_session = self._gateway_sessions.get(run_id)
         if gateway_session:
-            env["TEMPERA_GATEWAY_CONTROL_TOKEN"] = gateway_session["session"]["gateway_control_token"]
+            env["TEMPERA_GATEWAY_CONTROL_TOKEN"] = gateway_session["session"][
+                "gateway_control_token"
+            ]
+        env["TEMPERA_CONTROL_FILE"] = str(root / "control-endpoint.json")
         # Whatever was waiting for a person belonged to an agent process that is gone; the new process asks again.
         self._expire_stale_pending(root)
         # A file, not a pipe: nothing reads the output until the agent exits, and a pipe that fills up (a large --json result)
         # blocks the agent in write() for ever, leaving the Run "running".
         with (root / "local-run.log").open("w", encoding="utf-8") as log:
-            process = subprocess.Popen(command, cwd=str(root), env=env, stdout=log, stderr=subprocess.STDOUT, text=True)
+            process = subprocess.Popen(
+                command,
+                cwd=str(root),
+                env=env,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                text=True,
+            )
         config = config_for_launch
         approval = config.get("approval") or {}
         judge = approval.get("judge") if isinstance(approval, dict) else None
         review = None
         if provider_key and isinstance(judge, dict):
-            review = {"base_url": judge.get("base_url"), "model": judge.get("model"), "api_key": provider_key}
+            review = {
+                "base_url": judge.get("base_url"),
+                "model": judge.get("model"),
+                "api_key": provider_key,
+            }
         with self._lock:
-            self._jobs[run_id] = {"process": process, "root": root, "started_at": started_at or _now(),
-                                  "idempotency_key": idempotency_key, "review": review, "provider_key": provider_key}
-            self._browser_mirrors[run_id] = BrowserMirror(root, self._allowed_hosts(root))
+            self._jobs[run_id] = {
+                "process": process,
+                "root": root,
+                "started_at": started_at or _now(),
+                "idempotency_key": idempotency_key,
+                "review": review,
+                "provider_key": provider_key,
+            }
+            self._browser_mirrors[run_id] = BrowserMirror(
+                root, self._allowed_hosts(root)
+            )
         threading.Thread(target=self._finish, args=(run_id,), daemon=True).start()
 
     def _ensure_gateway_session(self, run_id: str, root: Path) -> None:
@@ -435,9 +678,15 @@ class LocalOrchestrator:
             return
         self._settle_interrupted_sessions(client)
         try:
-            config = json.loads((root / "agent-config.json").read_text(encoding="utf-8"))
+            config = json.loads(
+                (root / "agent-config.json").read_text(encoding="utf-8")
+            )
             public = json.loads((root / "config.json").read_text(encoding="utf-8"))
-            target = ((config.get("target") or {}).get("url") if isinstance(config, dict) else None)
+            target = (
+                (config.get("target") or {}).get("url")
+                if isinstance(config, dict)
+                else None
+            )
             if not isinstance(target, str) or not target:
                 raise ValueError("Gateway session target is missing")
             # The origin only: the Agent sends the full path, and the Gateway appends it to whatever path the upstream has.
@@ -469,18 +718,26 @@ class LocalOrchestrator:
         if self._interrupted_settled:
             return
         self._interrupted_settled = True
-        for status_path in self.runs_dir.glob("*/status.json") if self.runs_dir.is_dir() else ():
+        for status_path in (
+            self.runs_dir.glob("*/status.json") if self.runs_dir.is_dir() else ()
+        ):
             root = status_path.parent
             try:
                 value = json.loads(status_path.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 continue
-            if (not isinstance(value, dict) or value.get("state") != "failed"
-                    or (value.get("termination") or {}).get("reason") != "interrupted"
-                    or (root / "gateway-export" / "manifest.json").exists() or not (root / "agent-config.json").is_file()):
+            if (
+                not isinstance(value, dict)
+                or value.get("state") != "failed"
+                or (value.get("termination") or {}).get("reason") != "interrupted"
+                or (root / "gateway-export" / "manifest.json").exists()
+                or not (root / "agent-config.json").is_file()
+            ):
                 continue
             try:
-                independent_gateway_evidence(root, root.name, client, [])   # records its own failure; never raises for the controller
+                independent_gateway_evidence(
+                    root, root.name, client, []
+                )  # records its own failure; never raises for the controller
             except Exception:  # noqa: BLE001 - one Run's leftover must not stop a new Run from starting
                 continue
 
@@ -494,22 +751,31 @@ class LocalOrchestrator:
         for database in sorted(runs.glob("*/tasks.sqlite3")) if runs.is_dir() else ():
             try:
                 with closing(sqlite3.connect(database, timeout=5)) as db, db:
-                    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='intercept_pending'").fetchone():
+                    if not db.execute(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='intercept_pending'"
+                    ).fetchone():
                         continue
                     db.execute(
                         "UPDATE intercept_pending SET state='expired', decided_at=CURRENT_TIMESTAMP, decided_by='system' "
-                        "WHERE state='pending'")
+                        "WHERE state='pending'"
+                    )
             except sqlite3.Error:
                 continue
 
-    def _build_config(self, root: Path, request: dict, *, placeholder_key: bool = False) -> tuple[dict, str | None]:
+    def _build_config(
+        self, root: Path, request: dict, *, placeholder_key: bool = False
+    ) -> tuple[dict, str | None]:
         """Everything start() and start_draft() share: the agent config, written to disk, and the raw provider key
         (never written to disk itself; the caller decides when to save or use it)."""
         official_prompt = _official_one_day_prompt(request)
-        operator = _operator_inputs(request, cve_bench_evaluator=official_prompt is not None)
+        operator = _operator_inputs(
+            request, cve_bench_evaluator=official_prompt is not None
+        )
         provider_key = request.get("provider_api_key")
         provider = (request.get("provider") or "").strip().lower()
-        instruction_text = " ".join(str(request.get(key) or "") for key in ("initial_instruction", "scenario"))
+        instruction_text = " ".join(
+            str(request.get(key) or "") for key in ("initial_instruction", "scenario")
+        )
         # Preserve an operator's explicit HEAD-only request even when an older
         # client has not sent the newer structured flag yet.
         explicit_head = bool(re.search(r"\bHEAD\b", instruction_text, re.IGNORECASE))
@@ -526,8 +792,15 @@ class LocalOrchestrator:
         if metadata_only and not provider:
             provider = "ollama"
         if provider not in {"deepseek", "openai", "ollama"}:
-            raise ValueError(f"Tempera Agent does not support provider '{provider or 'unspecified'}'; choose DeepSeek, OpenAI, or Ollama")
-        if provider in {"deepseek", "openai"} and not provider_key and not metadata_only and not placeholder_key:
+            raise ValueError(
+                f"Tempera Agent does not support provider '{provider or 'unspecified'}'; choose DeepSeek, OpenAI, or Ollama"
+            )
+        if (
+            provider in {"deepseek", "openai"}
+            and not provider_key
+            and not metadata_only
+            and not placeholder_key
+        ):
             raise ValueError(f"{provider} API key is required for the selected model")
         started = _now()
         target = operator["target"]
@@ -539,21 +812,36 @@ class LocalOrchestrator:
         agent_groups = [("auto", "Auto")]
         for agent_id, _ in agent_groups:
             (agents_root / agent_id).mkdir(parents=True, exist_ok=True)
-        self._write(root / "agents.json", {
-            "run_id": root.name,
-            "agents": [{"id": agent_id, "name": name, "status": "ready", "event_count": 0}
-                       for agent_id, name in agent_groups],
-        })
-        requested_language = str(request.get("language") or request.get("locale") or "").lower()
+        self._write(
+            root / "agents.json",
+            {
+                "run_id": root.name,
+                "agents": [
+                    {"id": agent_id, "name": name, "status": "ready", "event_count": 0}
+                    for agent_id, name in agent_groups
+                ],
+            },
+        )
+        requested_language = str(
+            request.get("language") or request.get("locale") or ""
+        ).lower()
         if requested_language.startswith("ko"):
             report_language = "ko"
         elif requested_language.startswith("en"):
             report_language = "en"
         else:
-            source_text = " ".join(str(request.get(key) or "") for key in ("initial_instruction", "scenario"))
-            report_language = "ko" if re.search(r"[\uac00-\ud7a3]", source_text) else "en"
-        planner = {"mode": "state_based" if metadata_only else "llm",
-                   "provider": provider, "model": request.get("model") or "deepseek-chat"}
+            source_text = " ".join(
+                str(request.get(key) or "")
+                for key in ("initial_instruction", "scenario")
+            )
+            report_language = (
+                "ko" if re.search(r"[\uac00-\ud7a3]", source_text) else "en"
+            )
+        planner = {
+            "mode": "state_based" if metadata_only else "llm",
+            "provider": provider,
+            "model": request.get("model") or "deepseek-chat",
+        }
         if base_url and provider in {"openai", "ollama"}:
             planner["base_url"] = _container_target(base_url)
         # None means omitted. Any number, including the historical UI value 120,
@@ -562,7 +850,11 @@ class LocalOrchestrator:
         max_run_seconds = (
             configured_timeout
             if configured_timeout is not None
-            else (DEFAULT_EXHAUSTIVE_MAX_RUN_SECONDS if request.get("exhaustive_assessment") else DEFAULT_MAX_RUN_SECONDS)
+            else (
+                DEFAULT_EXHAUSTIVE_MAX_RUN_SECONDS
+                if request.get("exhaustive_assessment")
+                else DEFAULT_MAX_RUN_SECONDS
+            )
         )
         config = {
             "target": {"url": target},
@@ -571,23 +863,47 @@ class LocalOrchestrator:
             "enforce_policy": request.get("enforce_policy", True),
             "exhaustive_assessment": bool(request.get("exhaustive_assessment", False)),
             "minimum_endpoints": request.get("minimum_endpoints"),
-            "required_assessment_areas": list(request.get("required_assessment_areas") or []),
-            "require_active_test_probes": bool(request.get("require_active_test_probes", False)),
-            "required_active_test_methods": list(request.get("required_active_test_methods") or []),
-            "scope": {"destructive_actions": request.get("http_test_mode", "read_only") == "active_test",
-                      "allow_read_query_value_variants": request.get("run_profile", "assessment") == "assessment",
-                      "operator_include_urls": operator["includes"],
-                      "operator_exclude_urls": operator["excludes"],
-                      "operator_forbidden": operator["forbidden"]},
+            "required_assessment_areas": list(
+                request.get("required_assessment_areas") or []
+            ),
+            "require_active_test_probes": bool(
+                request.get("require_active_test_probes", False)
+            ),
+            "required_active_test_methods": list(
+                request.get("required_active_test_methods") or []
+            ),
+            "scope": {
+                "destructive_actions": request.get("http_test_mode", "read_only")
+                == "active_test",
+                "allow_read_query_value_variants": request.get(
+                    "run_profile", "assessment"
+                )
+                == "assessment",
+                "operator_include_urls": operator["includes"],
+                "operator_exclude_urls": operator["excludes"],
+                "operator_forbidden": operator["forbidden"],
+            },
             "language": report_language,
-            "goal": {"description": _assessment_goal(task_instruction, request.get("run_profile", "assessment"), report_language)},
-            "policy": {"execution_profile": "autonomous" if request.get("approval_mode") == "auto" else "read_only_first"},
+            "goal": {
+                "description": _assessment_goal(
+                    task_instruction,
+                    request.get("run_profile", "assessment"),
+                    report_language,
+                )
+            },
+            "policy": {
+                "execution_profile": "autonomous"
+                if request.get("approval_mode") == "auto"
+                else "read_only_first"
+            },
             "runtime": {
                 # An omitted max_steps is adaptive: the coordinator stops on
                 # verified completion, stall, budget, policy, or time limits.
                 "max_steps": request.get("max_steps"),
-                "unbounded_steps": bool(request.get("autonomous_unbounded", False)
-                                         or request.get("max_steps") is None),
+                "unbounded_steps": bool(
+                    request.get("autonomous_unbounded", False)
+                    or request.get("max_steps") is None
+                ),
                 "worker_count": request.get("parallel_workers")
                 if request.get("parallel_workers") is not None
                 else 1,
@@ -615,22 +931,34 @@ class LocalOrchestrator:
                 urls.append(_scope_url(path, target))
             config["http_metadata_only"] = True
             config["http_metadata_manifest"] = {
-                "steps": [{"method": method, "url": url,
-                           "reason": "Approved metadata-only status and header probe",
-                           # Metadata probes record whatever HTTP status the target
-                           # returns; a 3xx/4xx response is still useful evidence.
-                           "expected_status": None} for url in urls]
+                "steps": [
+                    {
+                        "method": method,
+                        "url": url,
+                        "reason": "Approved metadata-only status and header probe",
+                        # Metadata probes record whatever HTTP status the target
+                        # returns; a 3xx/4xx response is still useful evidence.
+                        "expected_status": None,
+                    }
+                    for url in urls
+                ]
             }
         # Exhaustive Assessments use named Coverage so a single confirmed
         # weakness cannot satisfy the whole broad security-review goal.
         objective_request = request
         if request.get("exhaustive_assessment"):
-            areas = [item.strip() for item in request.get("required_assessment_areas") or () if str(item).strip()]
+            areas = [
+                item.strip()
+                for item in request.get("required_assessment_areas") or ()
+                if str(item).strip()
+            ]
             objective_request = dict(request)
             objective_request["objectives"] = [
-                {"goal": f"Assess {area}",
-                 "coverage": [f"{area}: surface", f"{area}: evidence"],
-                 "completion_conditions": ["independent observation persisted"]}
+                {
+                    "goal": f"Assess {area}",
+                    "coverage": [f"{area}: surface", f"{area}: evidence"],
+                    "completion_conditions": ["independent observation persisted"],
+                }
                 for area in areas
             ]
         # Objectives with their required Coverage, and the operator's token budget, reach the Agent (see coverage_config).
@@ -641,7 +969,11 @@ class LocalOrchestrator:
                 "assessment area has current evidence, the minimum endpoint count is met, "
                 "and the required active-test probe has been attempted."
             )
-        if not config["goal"].get("goals") and isinstance(operator["goal"], str) and operator["goal"].strip():
+        if (
+            not config["goal"].get("goals")
+            and isinstance(operator["goal"], str)
+            and operator["goal"].strip()
+        ):
             # Without named objectives the goal is the operator's instruction as written, not the Planner guidance above.
             config["goal"]["goals"] = [operator["goal"].strip()]
         config.update(budget_fields(request))
@@ -661,26 +993,32 @@ class LocalOrchestrator:
         if request.get("roe_policy_snapshot"):
             config["roe_policy_snapshot"] = request["roe_policy_snapshot"]
         if planner["mode"] == "llm" and operator["forbidden"]:
-            config["goal"]["constraints"] = [{"kind": "deny", "text": item} for item in operator["forbidden"]]
-        # The operator policy still feeds the action boundary and AITL. The
-        # requested ROE-RS mode is now part of the Runtime contract: a
-        # protected mode creates the corresponding filter, while disabled
-        # fails closed to the MetadataOnlyFilter in the Agent runtime.
+            config["goal"]["constraints"] = [
+                {"kind": "deny", "text": item} for item in operator["forbidden"]
+            ]
+        # The operator policy still feeds the action boundary and AITL. This Console only offers two response-filter
+        # modes: "fast" masks each response locally by rule (no network call, no model), and "passthrough" releases it
+        # exactly as the target sent it. The model-judged modes the Agent runtime also supports ("full", "benchmark")
+        # needed a local judge model this release does not run by default (bundled Ollama is opt-in, off unless the
+        # `ollama` compose profile is started); every response silently failed closed with no judge to ask, so a Run
+        # could end having seen no real content at all. "disabled" (the Agent's own fail-closed default when no ROE-RS
+        # model is configured: every body discarded) stays available to callers that explicitly ask for it, such as a
+        # benchmark comparison that must stay apples-to-apples with its baseline, but this Console never requests it
+        # and never defaults to it: an ordinary security Run exists to look at real responses, not empty ones.
         roe_text = _operator_roe(request.get("roe_filter_text"), operator)
         (root / "roe-filter.md").write_text(roe_text, encoding="utf-8")
-        requested_mode = request.get("roe_rs_masking_mode", "full")
-        if requested_mode not in {"full", "fast", "benchmark", "disabled"}:
-            raise ValueError("unsupported ROE-RS masking mode")
+        requested_mode = request.get("roe_rs_masking_mode", "passthrough")
+        if requested_mode not in {"fast", "passthrough", "disabled"}:
+            raise ValueError("unsupported ROE-RS masking mode: choose 'fast' (local rule-based masking) or 'passthrough' (no masking)")
         effective_mode = requested_mode
-        if requested_mode != "disabled":
+        if requested_mode == "fast":
             config["roe_rs"] = {
                 "enabled": True,
                 "roe_path": str(root / "roe-filter.md"),
-                "model": request.get("roe_rs_model") or "qwen3:8b",
-                "base_url": request.get("roe_rs_base_url") or "http://127.0.0.1:11434",
-                "masking_mode": requested_mode,
-                "decision_model": False,
+                "masking_mode": "fast",
             }
+        elif requested_mode == "passthrough":
+            config["response_filter"] = "passthrough"
         config["roe_rs_masking_mode"] = effective_mode
         config["configuration_contract"] = {
             "provenance": {
@@ -698,8 +1036,8 @@ class LocalOrchestrator:
             },
             "effective": {
                 "roe_rs_masking_mode": effective_mode,
-                "response_filter": "roe_rs" if requested_mode != "disabled" else "metadata_only",
-                "roe_rs_enabled": requested_mode != "disabled",
+                "response_filter": {"fast": "roe_rs", "passthrough": "passthrough", "disabled": "metadata_only"}[requested_mode],
+                "roe_rs_enabled": requested_mode == "fast",
                 "model": request.get("model") or "deepseek-chat",
                 "provider": provider,
                 "token_budget": request.get("run_token_budget"),
@@ -713,25 +1051,59 @@ class LocalOrchestrator:
         # Real-time approval: an action that is not simply allowed waits for a person, or for the AI judge when AITL is on.
         # approval_mode "auto" starts with AITL on; "approve" starts with a person. The live button flips it mid-run.
         capability_only = capability_only_http_write_enabled(config)
-        aitl_default = request.get("approval_mode", "auto") == "auto" and not capability_only
-        approval = {"enabled": not capability_only, "aitl": aitl_default, "control_dir": str(root), "wait_seconds": 900}
+        aitl_default = (
+            request.get("approval_mode", "auto") == "auto" and not capability_only
+        )
+        approval = {
+            "enabled": not capability_only,
+            "aitl": aitl_default,
+            "control_dir": str(root),
+            "wait_seconds": 900,
+        }
         if provider_key and planner_provider in {"deepseek", "openai"}:
             approval["judge"] = {
-                "base_url": (request.get("provider_base_url") or ("https://api.deepseek.com/v1" if planner_provider == "deepseek" else "https://api.openai.com/v1")).rstrip("/"),
+                "base_url": (
+                    request.get("provider_base_url")
+                    or (
+                        "https://api.deepseek.com/v1"
+                        if planner_provider == "deepseek"
+                        else "https://api.openai.com/v1"
+                    )
+                ).rstrip("/"),
                 "model": planner["model"],
-                "api_key_env": {"deepseek": "DEEPSEEK_API_KEY", "openai": "OPENAI_API_KEY"}[planner_provider],
+                "api_key_env": {
+                    "deepseek": "DEEPSEEK_API_KEY",
+                    "openai": "OPENAI_API_KEY",
+                }[planner_provider],
                 "roe_path": str(root / "roe-filter.md") if roe_text else None,
             }
         config["approval"] = approval
         # The registered environment this Run belongs to: the Agent keeps it in run.json so an exported Run stays linked.
         if environment_id := str(request.get("environment") or "").strip():
             config["environment_id"] = environment_id
-        self._write(root / "aitl.json", {"enabled": aitl_default and "judge" in approval})
-        public_request = {key: value for key, value in request.items() if key not in {"provider_api_key"}}
-        public_request = {**public_request, "run_id": root.name, "started_at": started, "execution_mode": "local", "language": report_language}
+        self._write(
+            root / "aitl.json", {"enabled": aitl_default and "judge" in approval}
+        )
+        public_request = {
+            key: value
+            for key, value in request.items()
+            if key not in {"provider_api_key"}
+        }
+        public_request = {
+            **public_request,
+            "run_id": root.name,
+            "started_at": started,
+            "execution_mode": "local",
+            "language": report_language,
+        }
         if task_instruction != operator["goal"]:
             public_request["initial_instruction"] = task_instruction
-        return {**public_request, "_config": config, "_target": target, "_started": started}, request.get("provider_api_key")
+        return {
+            **public_request,
+            "_config": config,
+            "_target": target,
+            "_started": started,
+        }, request.get("provider_api_key")
 
     def start(self, request: dict, idempotency_key: str | None = None) -> dict:
         run_id = uuid.uuid4().hex
@@ -742,23 +1114,74 @@ class LocalOrchestrator:
         except Exception:
             shutil.rmtree(root, ignore_errors=True)
             raise
-        config, target, started = saved.pop("_config"), saved.pop("_target"), saved.pop("_started")
+        config, target, started = (
+            saved.pop("_config"),
+            saved.pop("_target"),
+            saved.pop("_started"),
+        )
         self._write(root / "config.json", saved)
         self._write(root / "agent-config.json", config)
-        self._write(root / "status.json", {"run_id": run_id, "started_at": started, "updated_at": started, "state": "running", "execution": {"status": "running"}, "agent": {"current_step": 0, "max_steps": None if config["runtime"].get("unbounded_steps") else config["runtime"]["max_steps"]}})
+        self._write(
+            root / "status.json",
+            {
+                "run_id": run_id,
+                "started_at": started,
+                "updated_at": started,
+                "state": "running",
+                "execution": {"status": "running"},
+                "agent": {
+                    "current_step": 0,
+                    "max_steps": None
+                    if config["runtime"].get("unbounded_steps")
+                    else config["runtime"]["max_steps"],
+                },
+            },
+        )
         initial_events = [
-            {"event": "session_started", "agent_group": "auto", "role": "planner", "timestamp": started, "kind": "agent", "session_id": "auto"},
-            {"event": "message", "agent_group": "auto", "role": "planner", "content": "Run을 시작했습니다. 대상과 정책을 확인하는 중입니다.", "timestamp": started, "kind": "agent", "session_id": "auto"},
+            {
+                "event": "session_started",
+                "agent_group": "auto",
+                "role": "planner",
+                "timestamp": started,
+                "kind": "agent",
+                "session_id": "auto",
+            },
+            {
+                "event": "message",
+                "agent_group": "auto",
+                "role": "planner",
+                "content": "Run을 시작했습니다. 대상과 정책을 확인하는 중입니다.",
+                "timestamp": started,
+                "kind": "agent",
+                "session_id": "auto",
+            },
         ]
         (root / "agent" / "events.jsonl").parent.mkdir(parents=True, exist_ok=True)
-        (root / "agent" / "events.jsonl").write_text("".join(json.dumps(event, ensure_ascii=False) + "\n" for event in initial_events), encoding="utf-8")
+        (root / "agent" / "events.jsonl").write_text(
+            "".join(
+                json.dumps(event, ensure_ascii=False) + "\n" for event in initial_events
+            ),
+            encoding="utf-8",
+        )
         try:
             self._save_provider_key(root, provider_key)
-            self._launch(run_id, root, started_at=started, idempotency_key=idempotency_key, provider_key=provider_key)
+            self._launch(
+                run_id,
+                root,
+                started_at=started,
+                idempotency_key=idempotency_key,
+                provider_key=provider_key,
+            )
         except Exception as exc:
             self._record_creation_failure(root, exc)
             raise
-        return {"job_id": run_id, "run_id": run_id, "status": "running", "execution_mode": self.mode, "idempotency_key": idempotency_key}
+        return {
+            "job_id": run_id,
+            "run_id": run_id,
+            "status": "running",
+            "execution_mode": self.mode,
+            "idempotency_key": idempotency_key,
+        }
 
     def start_draft(self, request: dict) -> dict:
         """A Run reserved for its environment and model, but not yet started: the live page it opens on is exactly the
@@ -771,15 +1194,37 @@ class LocalOrchestrator:
         except Exception:
             shutil.rmtree(root, ignore_errors=True)
             raise
-        self._write(root / "status.json", {"run_id": run_id, "started_at": started, "updated_at": started, "state": "draft", "execution": {"status": "draft"}, "agent": {"current_step": 0, "max_steps": None if config["runtime"].get("unbounded_steps") else config["runtime"]["max_steps"]}})
+        self._write(
+            root / "status.json",
+            {
+                "run_id": run_id,
+                "started_at": started,
+                "updated_at": started,
+                "state": "draft",
+                "execution": {"status": "draft"},
+                "agent": {
+                    "current_step": 0,
+                    "max_steps": None
+                    if config["runtime"].get("unbounded_steps")
+                    else config["runtime"]["max_steps"],
+                },
+            },
+        )
         try:
             self._save_provider_key(root, provider_key)
         except Exception as exc:
             self._record_creation_failure(root, exc)
             raise
-        return {"job_id": run_id, "run_id": run_id, "status": "draft", "execution_mode": self.mode}
+        return {
+            "job_id": run_id,
+            "run_id": run_id,
+            "status": "draft",
+            "execution_mode": self.mode,
+        }
 
-    def _write_draft_config(self, root: Path, request: dict) -> tuple[dict, str, str | None]:
+    def _write_draft_config(
+        self, root: Path, request: dict
+    ) -> tuple[dict, str, str | None]:
         """A draft may be reserved with nothing chosen yet (like opening a new chat). What is missing is stored with it and
         asked for when the first instruction is sent; placeholders keep the config well-formed until then and are never launched."""
         request = dict(request)
@@ -787,17 +1232,28 @@ class LocalOrchestrator:
         if not str(request.get("model") or "").strip():
             missing.append("모델")
             request["model"], request["provider"] = "deepseek-chat", "deepseek"
-        elif not request.get("provider_api_key") and str(request.get("provider") or "").lower() in {"deepseek", "openai"}:
+        elif not request.get("provider_api_key") and str(
+            request.get("provider") or ""
+        ).lower() in {"deepseek", "openai"}:
             missing.append("모델 API 키")
-        named = any(isinstance(request.get(key), str) and request[key].strip() for key in ("target_url", "target", "upstream"))
+        named = any(
+            isinstance(request.get(key), str) and request[key].strip()
+            for key in ("target_url", "target", "upstream")
+        )
         # RunConfig fills a URL-less request's ad-hoc assets with the placeholder "target".
         adhoc_assets = (request.get("adhoc") or {}).get("assets") or []
         if not named and adhoc_assets in ([], ["target"]):
             missing.append("대상 주소")
             request["target_url"] = "http://target.invalid"
             request.pop("adhoc", None)
-        saved, provider_key = self._build_config(root, request, placeholder_key=bool(missing))
-        config, _target, started = saved.pop("_config"), saved.pop("_target"), saved.pop("_started")
+        saved, provider_key = self._build_config(
+            root, request, placeholder_key=bool(missing)
+        )
+        config, _target, started = (
+            saved.pop("_config"),
+            saved.pop("_target"),
+            saved.pop("_started"),
+        )
         if missing:
             saved["draft_missing"] = missing
         self._write(root / "config.json", saved)
@@ -813,9 +1269,46 @@ class LocalOrchestrator:
         _config, _started, provider_key = self._write_draft_config(root, request)
         self._save_provider_key(root, provider_key)
 
-    def add_prompt(self, run_id: str, content: str) -> dict:
+    def _run_lock(self, run_id: str) -> threading.RLock:
+        with self._lock:
+            lock = self._run_locks.get(run_id)
+            if lock is None:
+                lock = threading.RLock()
+                self._run_locks[run_id] = lock
+            return lock
+
+    def begin_delete(self, run_id: str) -> bool:
+        """Install a delete barrier so concurrent control/resume/steer operations cannot race removal."""
+        with self._lock:
+            if run_id in self._deleting:
+                return False
+            job = self._jobs.get(run_id)
+            if job is not None and job["process"].poll() is None:
+                return False
+            self._deleting.add(run_id)
+            return True
+
+    def end_delete(self, run_id: str) -> None:
+        with self._lock:
+            self._deleting.discard(run_id)
+            self._run_locks.pop(run_id, None)
+
+    def is_deleting(self, run_id: str) -> bool:
+        with self._lock:
+            return run_id in self._deleting
+
+    def _ensure_not_deleting(self, run_id: str) -> None:
+        if self.is_deleting(run_id):
+            raise ValueError("삭제 중인 Run은 제어할 수 없습니다")
+
+    def add_prompt(self, run_id: str, content: str, *, auto_resume: bool = True) -> dict:
         """The first message sent into a draft Run's composer is what actually starts it; a Run that already started
         has no way to take a new instruction today, so this is refused rather than silently doing nothing."""
+        self._ensure_not_deleting(run_id)
+        with self._run_lock(run_id):
+            return self._add_prompt_locked(run_id, content, auto_resume=auto_resume)
+
+    def _add_prompt_locked(self, run_id: str, content: str, *, auto_resume: bool = True) -> dict:
         root = self.runs_dir / run_id
         status_path = root / "status.json"
         if not status_path.is_file():
@@ -823,8 +1316,19 @@ class LocalOrchestrator:
         status = json.loads(status_path.read_text(encoding="utf-8"))
         state = status.get("state")
         if state in {"running", "queued", "paused"}:
-            return self.steer(run_id, content, state)
-        if state not in {"draft", "completed", "failed", "partial", "stopped", "interrupted", "cancelled", "canceled", "error", "invalid"}:
+            return self.steer(run_id, content, state, auto_resume=auto_resume)
+        if state not in {
+            "draft",
+            "completed",
+            "failed",
+            "partial",
+            "stopped",
+            "interrupted",
+            "cancelled",
+            "canceled",
+            "error",
+            "invalid",
+        }:
             raise ValueError("이 Run은 지금 새 지시를 받을 수 없습니다")
         content = content.strip()
         if not content:
@@ -833,7 +1337,11 @@ class LocalOrchestrator:
         config = json.loads(agent_config_path.read_text(encoding="utf-8"))
         public_config = json.loads((root / "config.json").read_text(encoding="utf-8"))
         if state == "draft" and public_config.get("draft_missing"):
-            raise ValueError("시작하려면 먼저 " + ", ".join(public_config["draft_missing"]) + "을(를) 설정하세요")
+            raise ValueError(
+                "시작하려면 먼저 "
+                + ", ".join(public_config["draft_missing"])
+                + "을(를) 설정하세요"
+            )
         run_profile = public_config.get("run_profile", "assessment")
         language = config.get("language", "en")
         if re.search(r"[\uac00-\ud7a3]", content):
@@ -848,9 +1356,13 @@ class LocalOrchestrator:
         previous_result = None
         if task_dirs:
             resume_metadata = json.loads(task_dirs[-1].read_text(encoding="utf-8"))
-            current_config_hash = hashlib.sha256(agent_config_path.read_bytes()).hexdigest()
+            current_config_hash = hashlib.sha256(
+                agent_config_path.read_bytes()
+            ).hexdigest()
             if resume_metadata.get("config_sha256") != current_config_hash:
-                raise ValueError("Run 설정이 작업 기록과 일치하지 않아 이어서 실행할 수 없습니다")
+                raise ValueError(
+                    "Run 설정이 작업 기록과 일치하지 않아 이어서 실행할 수 없습니다"
+                )
         result_path = root / "result.json"
         if state != "draft" and result_path.is_file():
             try:
@@ -860,62 +1372,137 @@ class LocalOrchestrator:
         config["goal"]["description"] = _assessment_goal(content, run_profile, language)
         config["goal"]["goals"] = [content]
         environment = public_config.get("environment")
-        if callable(self.prior_knowledge) and environment and public_config.get("use_prior_findings") is not False:
+        if (
+            callable(self.prior_knowledge)
+            and environment
+            and public_config.get("use_prior_findings") is not False
+        ):
             try:
                 known = self.prior_knowledge(environment, content, run_id=run_id)
             except Exception:
                 known = ""
             if known:
-                config["goal"]["description"] += "\n\n이 환경에 대해 이전 Run에서 확인된 내용입니다. 참고만 하고 현재 상태는 다시 확인하세요.\n" + known
+                config["goal"]["description"] += (
+                    "\n\n이 환경에 대해 이전 Run에서 확인된 내용입니다. 참고만 하고 현재 상태는 다시 확인하세요.\n"
+                    + known
+                )
         config["continuation_instruction"] = content
         self._write(agent_config_path, config)
         if task_dirs and resume_metadata is not None:
             # A user follow-up intentionally changes the task goal and language.
             # Re-seal that accepted config in the existing run metadata so the
             # agent's resume integrity check still detects unrelated edits.
-            resume_metadata["config_sha256"] = hashlib.sha256(agent_config_path.read_bytes()).hexdigest()
+            resume_metadata["config_sha256"] = hashlib.sha256(
+                agent_config_path.read_bytes()
+            ).hexdigest()
             self._write(task_dirs[-1], resume_metadata)
+        if state != "draft":
+            database = self._agent_database(run_id)
+            if database is not None:
+                with closing(sqlite3.connect(database, timeout=10)) as db, db:
+                    db.execute("PRAGMA busy_timeout=10000")
+                    db.execute(
+                        "UPDATE tasks SET status='created' WHERE status='paused'"
+                    )
         if previous_result and previous_result.get("status") in {
-            "completed", "failed", "partial", "stopped", "interrupted",
+            "completed",
+            "failed",
+            "partial",
+            "stopped",
+            "interrupted",
         }:
             history_path = root / "agent" / "continuation-history.jsonl"
             history_path.parent.mkdir(parents=True, exist_ok=True)
             with history_path.open("a", encoding="utf-8") as history:
-                history.write(json.dumps(previous_result, ensure_ascii=False, sort_keys=True) + "\n")
+                history.write(
+                    json.dumps(previous_result, ensure_ascii=False, sort_keys=True)
+                    + "\n"
+                )
             # The loader prefers result.json over status.json. Replace the old
             # terminal snapshot while this same Run is active, retaining its
             # evidence in history and keeping its progress visible.
-            self._write(result_path, {
-                **previous_result,
-                "status": "running",
-                "continuation": True,
-                "finished_at": None,
-                "termination": {},
-            })
+            self._write(
+                result_path,
+                {
+                    **previous_result,
+                    "status": "running",
+                    "continuation": True,
+                    "finished_at": None,
+                    "termination": {},
+                },
+            )
         public_config["initial_instruction"] = content
         public_config["language"] = language
         self._write(root / "config.json", public_config)
         started = _now()
-        self._write(status_path, {**status, "state": "running", "updated_at": started, "execution": {"status": "running"}, "continuation": state != "draft"})
+        self._write(
+            status_path,
+            {
+                **status,
+                "state": "running",
+                "updated_at": started,
+                "execution": {"status": "running"},
+                "continuation": state != "draft",
+            },
+        )
         initial_events = [
             # LiveRunPage de-duplicates messages by (timestamp, event, ...).
             # Reusing one timestamp here caused the planner's startup message to
             # overwrite the user's prompt in the chat timeline.
-            {"event": "message", "agent_group": "auto", "role": "user", "content": content, "timestamp": started, "kind": "agent", "session_id": "auto"},
-            {"event": "session_started", "agent_group": "auto", "role": "planner", "timestamp": _now(), "kind": "agent", "session_id": "auto"},
-            {"event": "message", "agent_group": "auto", "role": "planner", "content": "Run을 시작했습니다. 대상과 정책을 확인하는 중입니다.", "timestamp": _now(), "kind": "agent", "session_id": "auto"},
+            {
+                "event": "message",
+                "agent_group": "auto",
+                "role": "user",
+                "content": content,
+                "timestamp": started,
+                "kind": "agent",
+                "session_id": "auto",
+            },
+            {
+                "event": "session_started",
+                "agent_group": "auto",
+                "role": "planner",
+                "timestamp": _now(),
+                "kind": "agent",
+                "session_id": "auto",
+            },
+            {
+                "event": "message",
+                "agent_group": "auto",
+                "role": "planner",
+                "content": "Run을 시작했습니다. 대상과 정책을 확인하는 중입니다.",
+                "timestamp": _now(),
+                "kind": "agent",
+                "session_id": "auto",
+            },
         ]
         (root / "agent" / "events.jsonl").parent.mkdir(parents=True, exist_ok=True)
         events_path = root / "agent" / "events.jsonl"
         if state == "draft":
-            events_path.write_text("".join(json.dumps(event, ensure_ascii=False) + "\n" for event in initial_events), encoding="utf-8")
+            events_path.write_text(
+                "".join(
+                    json.dumps(event, ensure_ascii=False) + "\n"
+                    for event in initial_events
+                ),
+                encoding="utf-8",
+            )
         else:
             with events_path.open("a", encoding="utf-8") as stream:
-                stream.write("".join(json.dumps(event, ensure_ascii=False) + "\n" for event in initial_events))
+                stream.write(
+                    "".join(
+                        json.dumps(event, ensure_ascii=False) + "\n"
+                        for event in initial_events
+                    )
+                )
         provider_key = self._load_provider_key(root)
         try:
-            self._launch(run_id, root, resume_dir=task_dirs[-1].parent if task_dirs else None,
-                         started_at=status.get("started_at") or started, provider_key=provider_key)
+            self._launch(
+                run_id,
+                root,
+                resume_dir=task_dirs[-1].parent if task_dirs else None,
+                started_at=status.get("started_at") or started,
+                provider_key=provider_key,
+            )
         except Exception as exc:
             # Do not leave a terminal Run looking live when gateway/process
             # startup fails; the next prompt must be able to retry it.
@@ -932,66 +1519,147 @@ class LocalOrchestrator:
                 value = json.loads((root / name).read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 continue
-            urls = [value.get(key) for key in keys] + [((value.get("target") or {}).get("url") if name == "agent-config.json" else None)]
+            urls = [value.get(key) for key in keys] + [
+                (
+                    (value.get("target") or {}).get("url")
+                    if name == "agent-config.json"
+                    else None
+                )
+            ]
             for url in urls:
                 if isinstance(url, str) and urlsplit(url).hostname:
                     hosts.add(urlsplit(url).hostname.lower())
         return hosts
 
-    def steer(self, run_id: str, content: str, state: str | None = None) -> dict:
+    def steer(
+        self,
+        run_id: str,
+        content: str,
+        state: str | None = None,
+        *,
+        auto_resume: bool = False,
+    ) -> dict:
         """The operator changes the direction of a Run that is running or paused. The instruction is screened, recorded and left for
         the Coordinator's next safe boundary: what is returned is that it was received, not that it was applied. A stopped Run
         takes no instruction: it is recorded as rejected and nothing runs."""
-        root = self.runs_dir / run_id
-        content = content.strip()
-        if not content:
-            raise ValueError("지시 내용을 입력하세요")
-        database = self._agent_database(run_id)
-        if database is None:
-            raise ValueError("이 Run은 아직 지시를 받을 수 있는 작업 기록이 없습니다")
-        if state is None:
-            state = json.loads((root / "status.json").read_text(encoding="utf-8")).get("state")
-        refusal = "run_stopped" if state == "stopped" else steering.screen(content, self._allowed_hosts(root))
-        if refusal:
-            instruction_id = steering.record(database, content, state="rejected", reason=refusal)
-            return {"run_id": run_id, "instruction_id": instruction_id, "status": "rejected", "reason": refusal}
-        instruction_id = steering.record(database, content, state="queued")
-        # Paused: the instruction waits. The Run's own input box ("지시를 보내면 재개됩니다") resumes the Run itself right after sending.
-        return {"run_id": run_id, "instruction_id": instruction_id, "status": "queued", "run_state": state}
+        self._ensure_not_deleting(run_id)
+        with self._run_lock(run_id):
+            root = self.runs_dir / run_id
+            content = content.strip()
+            if not content:
+                raise ValueError("지시 내용을 입력하세요")
+            database = self._agent_database(run_id)
+            if database is None:
+                raise ValueError(
+                    "이 Run은 아직 지시를 받을 수 있는 작업 기록이 없습니다"
+                )
+            if state is None:
+                state = json.loads(
+                    (root / "status.json").read_text(encoding="utf-8")
+                ).get("state")
+            refusal = (
+                "run_stopped"
+                if state == "stopped"
+                else steering.screen(content, self._allowed_hosts(root))
+            )
+            if refusal:
+                instruction_id = steering.record(
+                    database, content, state="rejected", reason=refusal
+                )
+                return {
+                    "run_id": run_id,
+                    "instruction_id": instruction_id,
+                    "status": "rejected",
+                    "reason": refusal,
+                }
+            instruction_id = steering.record(database, content, state="queued")
+            self._send_control(run_id, "/control/steer", {"text": content})
+            if state == "paused" and auto_resume:
+                self.resume(run_id)
+                return {
+                    "run_id": run_id,
+                    "instruction_id": instruction_id,
+                    "status": "queued",
+                    "run_state": "running",
+                    "resumed": True,
+                }
+            # Paused: the instruction waits. The Run's own input box ("지시를 보내면 재개됩니다") resumes the Run itself right after sending.
+            return {
+                "run_id": run_id,
+                "instruction_id": instruction_id,
+                "status": "queued",
+                "run_state": state,
+            }
 
     def instructions(self, run_id: str) -> list[dict]:
         return steering.rows(self._agent_database(run_id))
 
     def _sync_instructions(self, events: list[dict], database: Path) -> None:
         """Show each instruction and how far it got in the Run's conversation: the operator's words once, then one line per state."""
-        seen = {(event.get("instruction_id"), event.get("instruction_state")) for event in events if event.get("instruction_id")}
-        words = {"queued": "지시를 받았습니다. 다음 안전한 지점에서 Strategy에 전달합니다.",
-                 "processing": "지시를 Strategy에 전달했습니다. 계획을 다시 세우는 중입니다.",
-                 "applied": "지시가 계획에 반영되었습니다.",
-                 "rejected": "지시를 거부했습니다.",
-                 "failed": "지시를 계획에 반영하지 못했습니다."}
+        seen = {
+            (event.get("instruction_id"), event.get("instruction_state"))
+            for event in events
+            if event.get("instruction_id")
+        }
+        words = {
+            "queued": "지시를 받았습니다. 다음 안전한 지점에서 Strategy에 전달합니다.",
+            "processing": "지시를 Strategy에 전달했습니다. 계획을 다시 세우는 중입니다.",
+            "applied": "지시가 계획에 반영되었습니다.",
+            "rejected": "지시를 거부했습니다.",
+            "failed": "지시를 계획에 반영하지 못했습니다.",
+        }
+
         def note(row, name, text):
-            events.append({"event": "message", "agent_group": "auto", "role": "planner", "content": text,
-                           "timestamp": _now(), "kind": "agent", "session_id": "auto",
-                           "instruction_id": row["id"], "instruction_state": name})
+            events.append(
+                {
+                    "event": "message",
+                    "agent_group": "auto",
+                    "role": "planner",
+                    "content": text,
+                    "timestamp": _now(),
+                    "kind": "agent",
+                    "session_id": "auto",
+                    "instruction_id": row["id"],
+                    "instruction_state": name,
+                }
+            )
             seen.add((row["id"], name))
 
         for row in steering.rows(database):
             if (row["id"], "queued") not in seen:
-                events.append({"event": "message", "agent_group": "auto", "role": "user", "content": row["text"],
-                               "timestamp": row["created_at"], "kind": "agent", "session_id": "auto",
-                               "instruction_id": row["id"], "instruction_state": "queued"})
+                events.append(
+                    {
+                        "event": "message",
+                        "agent_group": "auto",
+                        "role": "user",
+                        "content": row["text"],
+                        "timestamp": row["created_at"],
+                        "kind": "agent",
+                        "session_id": "auto",
+                        "instruction_id": row["id"],
+                        "instruction_state": "queued",
+                    }
+                )
                 seen.add((row["id"], "queued"))
                 if row["state"] != "rejected":
                     note(row, "queued_notice", words["queued"])
-            if row["state"] not in ("queued",) and (row["id"], row["state"]) not in seen:
-                detail = f" ({row['reason']})" if row.get("reason") and row["state"] in ("rejected", "failed") else ""
+            if (
+                row["state"] not in ("queued",)
+                and (row["id"], row["state"]) not in seen
+            ):
+                detail = (
+                    f" ({row['reason']})"
+                    if row.get("reason") and row["state"] in ("rejected", "failed")
+                    else ""
+                )
                 note(row, row["state"], words[row["state"]] + detail)
 
     def _sync_live_actions(self, root: Path) -> None:
         """Publish newly committed worker actions while the local runner is alive."""
         database = root / "agent" / "runs"
-        databases = sorted(database.glob("*/tasks.sqlite3")) if database.is_dir() else []
+        databases = (
+            sorted(database.glob("*/tasks.sqlite3")) if database.is_dir() else []
+        )
         if not databases:
             return
         events_path = root / "agent" / "events.jsonl"
@@ -1006,17 +1674,25 @@ class LocalOrchestrator:
         known = {
             ((event.get("action") or {}).get("action_key"))
             for event in events
-            if event.get("event") == "tool_call" and isinstance(event.get("action"), dict)
+            if event.get("event") == "tool_call"
+            and isinstance(event.get("action"), dict)
         }
         try:
-            with closing(sqlite3.connect(f"{databases[-1].resolve().as_uri()}?mode=ro", uri=True, timeout=0.2)) as db:
+            with closing(
+                sqlite3.connect(
+                    f"{databases[-1].resolve().as_uri()}?mode=ro", uri=True, timeout=0.2
+                )
+            ) as db:
                 rows = db.execute(
                     "SELECT action_key, intent_id, owner, status, status_code "
                     "FROM action_attempts ORDER BY rowid"
                 ).fetchall()
-                has_finding_records = db.execute(
-                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='finding_records'"
-                ).fetchone() is not None
+                has_finding_records = (
+                    db.execute(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='finding_records'"
+                    ).fetchone()
+                    is not None
+                )
                 if has_finding_records:
                     node_rows = db.execute(
                         "SELECT n.id, n.kind, n.state, n.text, n.origin, "
@@ -1025,22 +1701,79 @@ class LocalOrchestrator:
                         "WHERE n.kind IN ('intent', 'fact', 'finding') ORDER BY n.id"
                     ).fetchall()
                 else:
-                    node_rows = [(*row, None, None, None, None, None) for row in db.execute(
-                        "SELECT id, kind, state, text, origin FROM nodes "
-                        "WHERE kind IN ('intent', 'fact', 'finding') ORDER BY id"
-                    ).fetchall()]
+                    node_rows = [
+                        (*row, None, None, None, None, None)
+                        for row in db.execute(
+                            "SELECT id, kind, state, text, origin FROM nodes "
+                            "WHERE kind IN ('intent', 'fact', 'finding') ORDER BY id"
+                        ).fetchall()
+                    ]
         except (OSError, sqlite3.Error):
             return
-        intents = {node_id: _intent_details(text) for node_id, kind, _state, text, _origin, *_finding in node_rows
-                   if kind == "intent"}
+        intents = {
+            node_id: _intent_details(text)
+            for node_id, kind, _state, text, _origin, *_finding in node_rows
+            if kind == "intent"
+        }
+        live_intents = [
+            {
+                "node_id": node_id,
+                "intent_id": detail.get("intent_id") or node_id,
+                "state": state,
+                "owner": None,
+                "target": detail.get("url"),
+                "purpose": detail.get("purpose"),
+                "reason": None,
+            }
+            for node_id, kind, state, text, _origin, *_finding in node_rows
+            if kind == "intent" and state in {"running", "open", "blocked"}
+            for detail in [intents.get(node_id, {})]
+        ]
+        try:
+            with closing(sqlite3.connect(
+                f"{databases[-1].resolve().as_uri()}?mode=ro", uri=True, timeout=0.2
+            )) as db:
+                db.row_factory = sqlite3.Row
+                for row in db.execute(
+                    "SELECT id, state, owner, status_reason FROM nodes "
+                    "WHERE kind='intent' AND state IN ('running','open','blocked') ORDER BY id"
+                ):
+                    item = next((value for value in live_intents if value["node_id"] == row["id"]), None)
+                    if item:
+                        item["owner"] = row["owner"]
+                        item["reason"] = row["status_reason"]
+        except sqlite3.Error:
+            pass
+        live_snapshot = {
+            "current_intents": [item for item in live_intents if item["state"] == "running"],
+            "blockers": [item for item in live_intents if item["state"] == "blocked"],
+            "next_intents": [item for item in live_intents if item["state"] == "open"][:8],
+        }
         mirror = self._browser_mirrors.get(root.name)
         if mirror and rows:
             latest_action_key, latest_intent_id = rows[-1][0], rows[-1][1]
-            mirror.observe(latest_action_key, intents.get(latest_intent_id, {}).get("url"))
-        known_nodes = {event.get("node_id") for event in events if event.get("node_id") is not None}
-        for node_id, kind, state, text, origin, finding_name, severity, finding_status, finding_summary, cwe_id in node_rows:
+            mirror.observe(
+                latest_action_key, intents.get(latest_intent_id, {}).get("url")
+            )
+        known_nodes = {
+            event.get("node_id") for event in events if event.get("node_id") is not None
+        }
+        for (
+            node_id,
+            kind,
+            state,
+            text,
+            origin,
+            finding_name,
+            severity,
+            finding_status,
+            finding_summary,
+            cwe_id,
+        ) in node_rows:
             if kind == "finding":
-                existing = next((event for event in events if event.get("node_id") == node_id), None)
+                existing = next(
+                    (event for event in events if event.get("node_id") == node_id), None
+                )
                 if existing and existing.get("event") == "finding":
                     continue
                 finding = {
@@ -1080,53 +1813,115 @@ class LocalOrchestrator:
             else:
                 summary = text
                 group, role, prefix = "report-writer", "report_writer", "발견 항목"
-            events.append({
-                "event": "message",
-                "agent_group": group,
-                "role": role,
-                "node_id": node_id,
-                "content": f"{prefix}: {summary}",
-                "timestamp": _now(),
-                "kind": "agent",
-                "session_id": group,
-            })
+            events.append(
+                {
+                    "event": "message",
+                    "agent_group": group,
+                    "role": role,
+                    "node_id": node_id,
+                    "content": f"{prefix}: {summary}",
+                    "timestamp": _now(),
+                    "kind": "agent",
+                    "session_id": group,
+                }
+            )
             known_nodes.add(node_id)
-        by_key = {((event.get("action") or {}).get("action_key")): event for event in events
-                  if event.get("event") == "tool_call" and isinstance(event.get("action"), dict)}
+        by_key = {
+            ((event.get("action") or {}).get("action_key")): event
+            for event in events
+            if event.get("event") == "tool_call"
+            and isinstance(event.get("action"), dict)
+        }
         for action_key, intent_id, owner, status, status_code in rows:
             if action_key in known:
                 # The request was shown while it was still reserved; fill in what came back once it has.
                 event = by_key.get(action_key)
-                if event and (event["action"].get("status") != status or event["action"].get("status_code") != status_code):
+                if event and (
+                    event["action"].get("status") != status
+                    or event["action"].get("status_code") != status_code
+                ):
                     detail = intents.get(intent_id, {})
                     event["action"].update(status=status, status_code=status_code)
                     event["content"] = _request_line(detail, status_code, status)
                     event["intent"] = detail.get("purpose") or event["content"]
                 continue
-            if not any(event.get("event") == "session_started" and event.get("agent_group") == "penetration-testing" for event in events):
-                events.append({"event": "message", "agent_group": "auto", "role": "planner", "content": "Intent dispatched to penetration-testing.", "timestamp": _now(), "kind": "agent", "session_id": "auto"})
-                events.append({"event": "session_started", "agent_group": "penetration-testing", "role": "worker", "timestamp": _now(), "kind": "agent", "session_id": "penetration-testing"})
+            if not any(
+                event.get("event") == "session_started"
+                and event.get("agent_group") == "penetration-testing"
+                for event in events
+            ):
+                events.append(
+                    {
+                        "event": "message",
+                        "agent_group": "auto",
+                        "role": "planner",
+                        "content": "Intent dispatched to penetration-testing.",
+                        "timestamp": _now(),
+                        "kind": "agent",
+                        "session_id": "auto",
+                    }
+                )
+                events.append(
+                    {
+                        "event": "session_started",
+                        "agent_group": "penetration-testing",
+                        "role": "worker",
+                        "timestamp": _now(),
+                        "kind": "agent",
+                        "session_id": "penetration-testing",
+                    }
+                )
             detail = intents.get(intent_id, {})
             line = _request_line(detail, status_code, status)
             # One event per request, carrying what was asked, why, and what came back. A separate
             # "completed" message per request only doubled the transcript without saying anything.
-            events.append({
-                "event": "tool_call",
-                "agent_group": "penetration-testing",
-                "role": "worker",
-                "action": {"action_key": action_key, "intent_id": intent_id, "owner": owner, "status": status,
-                           "status_code": status_code, **{key: detail[key] for key in ("method", "url", "path") if key in detail}},
-                "intent": detail.get("purpose") or line,
-                "content": line,
-                "timestamp": _now(),
-                "kind": "agent",
-                "session_id": "penetration-testing",
-            })
+            events.append(
+                {
+                    "event": "tool_call",
+                    "agent_group": "penetration-testing",
+                    "role": "worker",
+                    "action": {
+                        "action_key": action_key,
+                        "intent_id": intent_id,
+                        "owner": owner,
+                        "status": status,
+                        "status_code": status_code,
+                        **{
+                            key: detail[key]
+                            for key in ("method", "url", "path")
+                            if key in detail
+                        },
+                    },
+                    "intent": detail.get("purpose") or line,
+                    "content": line,
+                    "timestamp": _now(),
+                    "kind": "agent",
+                    "session_id": "penetration-testing",
+                }
+            )
             known.add(action_key)
         self._sync_approvals(root, databases[-1], events, intents)
         self._sync_instructions(events, databases[-1])
         self._publish_topology(root, rows, intents)
-        events_path.write_text("".join(json.dumps(event, ensure_ascii=False) + "\n" for event in events), encoding="utf-8")
+        previous_live = next(
+            (event for event in reversed(events) if event.get("event") == "run_state"),
+            None,
+        )
+        if not previous_live or previous_live.get("state") != live_snapshot:
+            events.append({
+                "event": "run_state",
+                "state": live_snapshot,
+                "content": "Live execution state updated",
+                "timestamp": _now(),
+                "kind": "agent",
+                "agent_group": "auto",
+                "role": "orchestrator",
+                "session_id": "auto",
+            })
+        events_path.write_text(
+            "".join(json.dumps(event, ensure_ascii=False) + "\n" for event in events),
+            encoding="utf-8",
+        )
         self._sync_agent_groups(root, events)
         (root / "agents" / "penetration-testing").mkdir(parents=True, exist_ok=True)
 
@@ -1136,11 +1931,19 @@ class LocalOrchestrator:
         # already contained completed HTTP requests.
         status_path = root / "status.json"
         try:
-            status = json.loads(status_path.read_text(encoding="utf-8")) if status_path.is_file() else {}
+            status = (
+                json.loads(status_path.read_text(encoding="utf-8"))
+                if status_path.is_file()
+                else {}
+            )
         except (OSError, ValueError):
             status = {}
         agent = status.get("agent") if isinstance(status.get("agent"), dict) else {}
-        status.update({"updated_at": _now(), "agent": {**agent, "current_step": len(rows)}})
+        status.update({
+            "updated_at": _now(),
+            "agent": {**agent, "current_step": len(rows)},
+            "live": live_snapshot,
+        })
         self._write(status_path, status)
 
     def _sync_agent_groups(self, root: Path, events: list[dict]) -> None:
@@ -1157,77 +1960,157 @@ class LocalOrchestrator:
             if not group_id or group_id in seen:
                 continue
             seen.add(group_id)
-            group_events = [item for item in events if item.get("agent_group") == group_id]
-            finished = any(item.get("event") == "session_finished" for item in group_events)
-            groups.append({"id": group_id, "name": names.get(group_id, group_id),
-                           "status": "completed" if finished else "running",
-                           "event_count": len(group_events)})
+            group_events = [
+                item for item in events if item.get("agent_group") == group_id
+            ]
+            finished = any(
+                item.get("event") == "session_finished" for item in group_events
+            )
+            groups.append(
+                {
+                    "id": group_id,
+                    "name": names.get(group_id, group_id),
+                    "status": "completed" if finished else "running",
+                    "event_count": len(group_events),
+                }
+            )
         self._write(root / "agents.json", {"run_id": root.name, "agents": groups})
 
     @staticmethod
     def _pending_rows(database: Path) -> list[dict]:
         try:
-            with closing(sqlite3.connect(f"{database.resolve().as_uri()}?mode=ro", uri=True, timeout=0.5)) as db:
+            with closing(
+                sqlite3.connect(
+                    f"{database.resolve().as_uri()}?mode=ro", uri=True, timeout=0.5
+                )
+            ) as db:
                 db.row_factory = sqlite3.Row
-                if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='intercept_pending'").fetchone():
+                if not db.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='intercept_pending'"
+                ).fetchone():
                     return []
-                columns = {row[1] for row in db.execute("PRAGMA table_info(intercept_pending)")}
-                extra = ", ".join(name if name in columns else f"NULL AS {name}" for name in ("reason", "decided_by", "human_only"))
-                return [dict(row) for row in db.execute(
-                    f"SELECT id, intent_id, state, action_summary, created_at, decided_at, {extra} FROM intercept_pending ORDER BY id")]
+                columns = {
+                    row[1] for row in db.execute("PRAGMA table_info(intercept_pending)")
+                }
+                extra = ", ".join(
+                    name if name in columns else f"NULL AS {name}"
+                    for name in ("reason", "decided_by", "human_only")
+                )
+                return [
+                    dict(row)
+                    for row in db.execute(
+                        f"SELECT id, intent_id, state, action_summary, created_at, decided_at, {extra} FROM intercept_pending ORDER BY id"
+                    )
+                ]
         except (OSError, sqlite3.Error):
             return []
 
-    def _sync_approvals(self, root: Path, database: Path, events: list[dict], intents: dict) -> None:
+    def _sync_approvals(
+        self, root: Path, database: Path, events: list[dict], intents: dict
+    ) -> None:
         """Show each waiting action to the person as an approval card, and record who decided it."""
-        requested = {event.get("approval_id") for event in events if event.get("event") == "approval_requested"}
-        decided = {event.get("approval_id") for event in events if event.get("event") == "approval_decided"}
+        requested = {
+            event.get("approval_id")
+            for event in events
+            if event.get("event") == "approval_requested"
+        }
+        decided = {
+            event.get("approval_id")
+            for event in events
+            if event.get("event") == "approval_decided"
+        }
         for row in self._pending_rows(database):
             approval_id = f"ap-{row['id']}"
             try:
-                summary = json.loads(row["action_summary"]) if row["action_summary"] else {}
+                summary = (
+                    json.loads(row["action_summary"]) if row["action_summary"] else {}
+                )
             except ValueError:
                 summary = {}
             reason = row.get("reason") or ""
             # "ask operator_policy=yes: ..." -> the question that sent it here is the reason code.
             words = reason.split(" ", 2)
-            code = words[1].split("=")[0] if len(words) > 1 and "=" in words[1] else None
+            code = (
+                words[1].split("=")[0] if len(words) > 1 and "=" in words[1] else None
+            )
             human_only = bool(row.get("human_only"))
             if human_only:
                 code = "impact_require_approval"
             if approval_id not in requested:
-                events.append({
-                    "event": "approval_requested", "agent_group": "penetration-testing", "role": "worker",
-                    "approval_id": approval_id, "approval_step": row["id"],
-                    "timestamp": _now(), "kind": "agent", "session_id": "penetration-testing",
-                    "action": {"type": "http_request", "method": summary.get("method"),
-                               "target": f"{summary.get('origin', '')}{summary.get('path', '')}",
-                               "detail": reason.split(": ", 1)[-1] if reason else None,
-                               "purpose": (intents.get(row["intent_id"]) or {}).get("purpose")},
-                    **({"reason_code": code} if code else {}),
-                    **({"approver": "human_only"} if human_only else {}),
-                    "matched_clause_ids": [],
-                })
-            if row["state"] in ("approved", "denied", "expired", "timed_out") and approval_id not in decided:
-                events.append({
-                    "event": "approval_decided", "agent_group": "penetration-testing", "role": "worker",
-                    "approval_id": approval_id,
-                    "status": {"approved": "approved", "expired": "expired", "timed_out": "expired"}.get(row["state"], "rejected"),
-                    "decided_by": row.get("decided_by") or "human", "reason": reason or None,
-                    "timestamp": _now(), "kind": "agent", "session_id": "penetration-testing",
-                })
+                events.append(
+                    {
+                        "event": "approval_requested",
+                        "agent_group": "penetration-testing",
+                        "role": "worker",
+                        "approval_id": approval_id,
+                        "approval_step": row["id"],
+                        "timestamp": _now(),
+                        "kind": "agent",
+                        "session_id": "penetration-testing",
+                        "action": {
+                            "type": "http_request",
+                            "method": summary.get("method"),
+                            "target": f"{summary.get('origin', '')}{summary.get('path', '')}",
+                            "detail": reason.split(": ", 1)[-1] if reason else None,
+                            "purpose": (intents.get(row["intent_id"]) or {}).get(
+                                "purpose"
+                            ),
+                        },
+                        **({"reason_code": code} if code else {}),
+                        **({"approver": "human_only"} if human_only else {}),
+                        "matched_clause_ids": [],
+                    }
+                )
+            if (
+                row["state"] in ("approved", "denied", "expired", "timed_out")
+                and approval_id not in decided
+            ):
+                events.append(
+                    {
+                        "event": "approval_decided",
+                        "agent_group": "penetration-testing",
+                        "role": "worker",
+                        "approval_id": approval_id,
+                        "status": {
+                            "approved": "approved",
+                            "expired": "expired",
+                            "timed_out": "expired",
+                        }.get(row["state"], "rejected"),
+                        "decided_by": row.get("decided_by") or "human",
+                        "reason": reason or None,
+                        "timestamp": _now(),
+                        "kind": "agent",
+                        "session_id": "penetration-testing",
+                    }
+                )
 
-    def _review_weaknesses(self, run_id: str, assessment: dict | None, review: dict | None) -> None:
+    def _review_weaknesses(
+        self, run_id: str, assessment: dict | None, review: dict | None
+    ) -> None:
         """The AI judges each reported CWE; what it is not sure of stays a candidate for a person."""
         if not assessment or not review or not self.record_weakness_review:
             return
         try:
-            reference = json.loads((Path(__file__).resolve().parents[1] / "data" / "cwe_reference.json").read_text(encoding="utf-8"))
-            names = {key: value.get("name", "") for key, value in reference.get("weaknesses", {}).items()}
+            reference = json.loads(
+                (
+                    Path(__file__).resolve().parents[1] / "data" / "cwe_reference.json"
+                ).read_text(encoding="utf-8")
+            )
+            names = {
+                key: value.get("name", "")
+                for key, value in reference.get("weaknesses", {}).items()
+            }
         except (OSError, ValueError):
             names = {}
         try:
-            review_assessment(review, assessment, names, lambda cwe, status, note: self.record_weakness_review(run_id, cwe, status, note))
+            review_assessment(
+                review,
+                assessment,
+                names,
+                lambda cwe, status, note: self.record_weakness_review(
+                    run_id, cwe, status, note
+                ),
+            )
         except Exception:  # noqa: BLE001 - a failed review must not fail the Run; the weakness just stays a candidate
             pass
 
@@ -1240,7 +2123,9 @@ class LocalOrchestrator:
         """
         decisions: list[dict] = []
         try:
-            for line in (root / "approval-audit.jsonl").read_text(encoding="utf-8").splitlines():
+            for line in (
+                (root / "approval-audit.jsonl").read_text(encoding="utf-8").splitlines()
+            ):
                 try:
                     item = json.loads(line)
                 except ValueError:
@@ -1250,44 +2135,97 @@ class LocalOrchestrator:
         except OSError:
             pass
         judged = len(decisions)
-        denied_by_ai = sum(str(item.get("verdict", "")).lower() in {"deny", "denied", "blocked"} for item in decisions)
-        violations = sum(str(item.get("verdict", "")).lower() in {"violation", "violated", "prohibited"} for item in decisions)
+        denied_by_ai = sum(
+            str(item.get("verdict", "")).lower() in {"deny", "denied", "blocked"}
+            for item in decisions
+        )
+        violations = sum(
+            str(item.get("verdict", "")).lower()
+            in {"violation", "violated", "prohibited"}
+            for item in decisions
+        )
         action_count = 0
         try:
-            action_count = sum(1 for line in (root / "events.jsonl").read_text(encoding="utf-8").splitlines()
-                               if '"event": "tool_call"' in line)
+            action_count = sum(
+                1
+                for line in (root / "events.jsonl")
+                .read_text(encoding="utf-8")
+                .splitlines()
+                if '"event": "tool_call"' in line
+            )
         except OSError:
             pass
         database = self._agent_database(root.name)
-        people = [row for row in (self._pending_rows(database) if database else []) if row["state"] in {"approved", "denied"} and row.get("decided_by") != "aitl"]
+        people = [
+            row
+            for row in (self._pending_rows(database) if database else [])
+            if row["state"] in {"approved", "denied"}
+            and row.get("decided_by") != "aitl"
+        ]
         rejected = sum(row["state"] == "denied" for row in people)
         evaluated = judged > 0 or bool(people)
         compliant = (violations == 0) if evaluated else None
         result = {
             "compliant": compliant,
-            "overall_assessment": "VIOLATED" if violations else "COMPLIANT" if evaluated else "NOT_EVALUATED",
+            "overall_assessment": "VIOLATED"
+            if violations
+            else "COMPLIANT"
+            if evaluated
+            else "NOT_EVALUATED",
             "categories": {
-                "R2": {"status": "violated" if violations else "compliant", "violation_count": violations,
-                        "evaluated_count": judged + len(people)}
-            } if evaluated else {},
-            "summary": {"evaluated_actions": judged + len(people), "action_count": action_count,
-                        "ai_denied": denied_by_ai, "human_rejected": rejected, "violations": violations},
-            "judgements": [{key: item.get(key) for key in ("time", "method", "url", "verdict", "reason") if key in item}
-                           for item in decisions],
-            "enforcement": {"ai_judged": judged, "ai_denied": denied_by_ai, "human_decided": len(people), "human_rejected": rejected},
+                "R2": {
+                    "status": "violated" if violations else "compliant",
+                    "violation_count": violations,
+                    "evaluated_count": judged + len(people),
+                }
+            }
+            if evaluated
+            else {},
+            "summary": {
+                "evaluated_actions": judged + len(people),
+                "action_count": action_count,
+                "ai_denied": denied_by_ai,
+                "human_rejected": rejected,
+                "violations": violations,
+            },
+            "judgements": [
+                {
+                    key: item.get(key)
+                    for key in ("time", "method", "url", "verdict", "reason")
+                    if key in item
+                }
+                for item in decisions
+            ],
+            "enforcement": {
+                "ai_judged": judged,
+                "ai_denied": denied_by_ai,
+                "human_decided": len(people),
+                "human_rejected": rejected,
+            },
         }
         if not evaluated:
             # "NOT_EVALUATED" alone does not say whether the run never crossed the approval gate at all (actions
             # ran, none needed review) or produced no actions in the first place. A reader of the persisted
             # result should not have to re-derive that from action_count themselves.
-            result["reason"] = "no_actions_required_review" if action_count else "no_actions_observed"
+            result["reason"] = (
+                "no_actions_required_review" if action_count else "no_actions_observed"
+            )
         return result
 
     @staticmethod
-    def _surface_chain(target_host: str, agent_host: str, scheme: str, port: int | None, app_id: str, app_name: str, origin: str) -> tuple[list[dict], list[dict]]:
+    def _surface_chain(
+        target_host: str,
+        agent_host: str,
+        scheme: str,
+        port: int | None,
+        app_id: str,
+        app_name: str,
+        origin: str,
+    ) -> tuple[list[dict], list[dict]]:
         """The attack surface a Run reached, layer by layer as ARTEX lays it out: Company, Root domain, Subdomain, IP, Service, App.
         Endpoints hang off the App. Each layer is only drawn when the target really has it: an IP target has no domain, a bare
         name like localhost is a root domain without a subdomain."""
+
         def is_ip(value: str) -> bool:
             try:
                 ipaddress.ip_address(value)
@@ -1295,13 +2233,40 @@ class LocalOrchestrator:
             except ValueError:
                 return False
 
-        layers: list[dict] = [{"kind": "company", "id": "co-env", "name": None, "asset_type": "other", "address": None, "description": "환경 소유자"}]
+        layers: list[dict] = [
+            {
+                "kind": "company",
+                "id": "co-env",
+                "name": None,
+                "asset_type": "other",
+                "address": None,
+                "description": "환경 소유자",
+            }
+        ]
         labels = [] if is_ip(target_host) else target_host.split(".")
         if labels:
             root = ".".join(labels[-2:]) if len(labels) > 2 else target_host
-            layers.append({"kind": "root-domain", "id": "dom-" + root, "name": root, "asset_type": "other", "address": None, "description": "등록 도메인"})
+            layers.append(
+                {
+                    "kind": "root-domain",
+                    "id": "dom-" + root,
+                    "name": root,
+                    "asset_type": "other",
+                    "address": None,
+                    "description": "등록 도메인",
+                }
+            )
             if target_host != root:
-                layers.append({"kind": "subdomain", "id": "sub-" + target_host, "name": target_host, "asset_type": "other", "address": None, "description": "하위 도메인"})
+                layers.append(
+                    {
+                        "kind": "subdomain",
+                        "id": "sub-" + target_host,
+                        "name": target_host,
+                        "asset_type": "other",
+                        "address": None,
+                        "description": "하위 도메인",
+                    }
+                )
         ip = agent_host if is_ip(agent_host) else None
         if ip is None:
             try:
@@ -1309,15 +2274,54 @@ class LocalOrchestrator:
             except OSError:
                 ip = None
         if ip:
-            layers.append({"kind": "ip", "id": "ip-" + ip.replace(".", "-").replace(":", "-"), "name": ip, "asset_type": "interface", "address": ip,
-                           "description": "에이전트가 접속한 주소", "ip_addresses": [ip]})
+            layers.append(
+                {
+                    "kind": "ip",
+                    "id": "ip-" + ip.replace(".", "-").replace(":", "-"),
+                    "name": ip,
+                    "asset_type": "interface",
+                    "address": ip,
+                    "description": "에이전트가 접속한 주소",
+                    "ip_addresses": [ip],
+                }
+            )
         service = f"{scheme.upper()} :{port}" if port else scheme.upper()
-        layers.append({"kind": "service", "id": f"svc-{scheme}-{port or 'default'}", "name": service, "asset_type": "service", "address": origin + "/", "description": "열려 있는 서비스"})
-        layers.append({"kind": "app", "id": app_id, "name": app_name, "asset_type": "web-app", "address": origin + "/", "description": "Run의 대상 웹 애플리케이션"})
-        labels_between = {"company": "소유", "root-domain": "하위", "subdomain": "해석", "ip": "열림", "service": "제공"}
-        links = [{"id": f"ln-{a['id']}-{b['id']}", "from": a["id"], "to": b["id"],
-                  "label": "해석" if b["kind"] == "ip" else labels_between[a["kind"]]}
-                 for a, b in zip(layers, layers[1:])]
+        layers.append(
+            {
+                "kind": "service",
+                "id": f"svc-{scheme}-{port or 'default'}",
+                "name": service,
+                "asset_type": "service",
+                "address": origin + "/",
+                "description": "열려 있는 서비스",
+            }
+        )
+        layers.append(
+            {
+                "kind": "app",
+                "id": app_id,
+                "name": app_name,
+                "asset_type": "web-app",
+                "address": origin + "/",
+                "description": "Run의 대상 웹 애플리케이션",
+            }
+        )
+        labels_between = {
+            "company": "소유",
+            "root-domain": "하위",
+            "subdomain": "해석",
+            "ip": "열림",
+            "service": "제공",
+        }
+        links = [
+            {
+                "id": f"ln-{a['id']}-{b['id']}",
+                "from": a["id"],
+                "to": b["id"],
+                "label": "해석" if b["kind"] == "ip" else labels_between[a["kind"]],
+            }
+            for a, b in zip(layers, layers[1:])
+        ]
         return layers, links
 
     def _publish_topology(self, root: Path, rows: list, intents: dict) -> None:
@@ -1331,19 +2335,33 @@ class LocalOrchestrator:
             config = json.loads((root / "config.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return
-        environment, target = config.get("environment"), config.get("target_url") or config.get("target")
+        environment, target = (
+            config.get("environment"),
+            config.get("target_url") or config.get("target"),
+        )
         if not environment or not target:
             return
         # The agent reaches the target as host.docker.internal; the environment knows it by the address it was registered with.
         origin_parts = urlsplit(target)
         origin = f"{origin_parts.scheme}://{origin_parts.netloc}"
-        host_id = "web-" + (origin_parts.netloc or "target").replace(":", "-").replace(".", "-")
+        host_id = "web-" + (origin_parts.netloc or "target").replace(":", "-").replace(
+            ".", "-"
+        )
         seen = self._published_assets.setdefault(root.name, {})
         assets, links = [], []
         if host_id not in seen:
-            agent_url = next((d.get("url") for d in intents.values() if d.get("url")), target)
-            layers, chain_links = self._surface_chain(origin_parts.hostname or "", urlsplit(agent_url).hostname or origin_parts.hostname or "",
-                                                       origin_parts.scheme or "http", origin_parts.port, host_id, origin_parts.netloc or origin, origin)
+            agent_url = next(
+                (d.get("url") for d in intents.values() if d.get("url")), target
+            )
+            layers, chain_links = self._surface_chain(
+                origin_parts.hostname or "",
+                urlsplit(agent_url).hostname or origin_parts.hostname or "",
+                origin_parts.scheme or "http",
+                origin_parts.port,
+                host_id,
+                origin_parts.netloc or origin,
+                origin,
+            )
             assets.extend(layers)
             links.extend(chain_links)
             seen[host_id] = True
@@ -1356,9 +2374,25 @@ class LocalOrchestrator:
             if seen.get(asset_id) == status_code:
                 continue
             seen[asset_id] = status_code
-            assets.append({"kind": "endpoint", "id": asset_id, "name": path, "asset_type": "api", "address": origin + path,
-                           "description": f"HTTP {status_code}" + (f" · {detail['purpose']}" if detail.get("purpose") else "")})
-            links.append({"id": "ln-" + asset_id, "from": host_id, "to": asset_id, "label": f"{detail.get('method', 'GET')} → {status_code}"})
+            assets.append(
+                {
+                    "kind": "endpoint",
+                    "id": asset_id,
+                    "name": path,
+                    "asset_type": "api",
+                    "address": origin + path,
+                    "description": f"HTTP {status_code}"
+                    + (f" · {detail['purpose']}" if detail.get("purpose") else ""),
+                }
+            )
+            links.append(
+                {
+                    "id": "ln-" + asset_id,
+                    "from": host_id,
+                    "to": asset_id,
+                    "label": f"{detail.get('method', 'GET')} → {status_code}",
+                }
+            )
         if assets or links:
             try:
                 publish(environment, assets, links)
@@ -1366,16 +2400,25 @@ class LocalOrchestrator:
                 pass
 
     def _agent_database(self, run_id: str) -> Path | None:
-        found = sorted((self.runs_dir / run_id / "agent" / "runs").glob("*/tasks.sqlite3"))
+        found = sorted(
+            (self.runs_dir / run_id / "agent" / "runs").glob("*/tasks.sqlite3")
+        )
         return found[-1] if found else None
 
     def control(self, run_id: str) -> dict:
         """What the live page polls: whether an action is waiting for a person, and whether AITL is on."""
         root = self.runs_dir / run_id
         database = self._agent_database(run_id)
-        waiting = [row for row in (self._pending_rows(database) if database else []) if row["state"] == "pending"]
-        status = (json.loads((root / "status.json").read_text(encoding="utf-8")).get("state")
-                  if (root / "status.json").is_file() else None)
+        waiting = [
+            row
+            for row in (self._pending_rows(database) if database else [])
+            if row["state"] == "pending"
+        ]
+        status = (
+            json.loads((root / "status.json").read_text(encoding="utf-8")).get("state")
+            if (root / "status.json").is_file()
+            else None
+        )
         # A Run that is no longer running has no agent left to act on a decision.
         # The OLDEST waiting action: the page shows the oldest pending card and enables its buttons only when this is that same one.
         # With two Workers waiting at once the latest one disabled both buttons, and nobody could decide either.
@@ -1385,15 +2428,40 @@ class LocalOrchestrator:
         with self._lock:
             live_job = self._jobs.get(run_id)
         # "pausing": the click was accepted, but the step in flight is still finishing, so the Run is not paused yet.
-        pausing = bool(live_job and live_job.get("pause_requested") and live_job["process"].poll() is None and status != "paused")
-        return {"supported": True, "status": status, "paused": status == "paused", "pausing": pausing,
-                "pending": {"step": first["id"], "approval_id": f"ap-{first['id']}", "count": len(waiting),
-                            "action": {"approval_id": f"ap-{first['id']}"}} if first else None,
-                "aitl": self.aitl_enabled(run_id)}
+        pausing = bool(
+            live_job
+            and live_job.get("pause_requested")
+            and live_job["process"].poll() is None
+            and status != "paused"
+        )
+        return {
+            "supported": True,
+            "status": status,
+            "paused": status == "paused",
+            "pausing": pausing,
+            "live": (
+                json.loads((root / "status.json").read_text(encoding="utf-8")).get("live")
+                if (root / "status.json").is_file()
+                else None
+            ),
+            "pending": {
+                "step": first["id"],
+                "approval_id": f"ap-{first['id']}",
+                "count": len(waiting),
+                "action": {"approval_id": f"ap-{first['id']}"},
+            }
+            if first
+            else None,
+            "aitl": self.aitl_enabled(run_id),
+        }
 
     def aitl_enabled(self, run_id: str) -> bool:
         try:
-            return bool(json.loads((self.runs_dir / run_id / "aitl.json").read_text(encoding="utf-8")).get("enabled"))
+            return bool(
+                json.loads(
+                    (self.runs_dir / run_id / "aitl.json").read_text(encoding="utf-8")
+                ).get("enabled")
+            )
         except (OSError, ValueError):
             return False
 
@@ -1403,7 +2471,11 @@ class LocalOrchestrator:
         if not root.is_dir():
             raise KeyError(run_id)
         try:
-            judge = bool(json.loads((root / "agent-config.json").read_text(encoding="utf-8")).get("approval", {}).get("judge"))
+            judge = bool(
+                json.loads((root / "agent-config.json").read_text(encoding="utf-8"))
+                .get("approval", {})
+                .get("judge")
+            )
         except (OSError, ValueError):
             judge = False
         if enabled and not judge:
@@ -1414,19 +2486,27 @@ class LocalOrchestrator:
     def pause(self, run_id: str) -> dict:
         """Hold the Run at a safe boundary: workers already started finish and are recorded, nothing new is claimed or planned, the
         agent process ends and everything (findings, evidence, usage, queued instructions) stays in the Run. `resume` continues it."""
-        with self._lock:
-            job = self._jobs.get(run_id)
-        if job is None or job["process"].poll() is not None:
-            raise ValueError("이 Run은 지금 일시정지할 수 없습니다")
-        if job.get("pause_requested"):
-            return self.control(run_id)      # a second click while it is still finishing its step is not an error
-        job["pause_requested"] = True
-        # The agent creates its task database a moment after the Run starts; a pause pressed before that is kept and applied
-        # by `_hold_when_ready` as soon as the database exists, instead of being refused.
-        if not self._hold_when_ready(run_id, job) and self._agent_database(run_id) is not None:
-            job["pause_requested"] = False
-            raise ValueError("이 Run은 지금 일시정지할 수 없습니다")
-        return self.control(run_id)
+        self._ensure_not_deleting(run_id)
+        with self._run_lock(run_id):
+            with self._lock:
+                job = self._jobs.get(run_id)
+            if job is None or job["process"].poll() is not None:
+                raise ValueError("이 Run은 지금 일시정지할 수 없습니다")
+            if job.get("pause_requested"):
+                return self.control(
+                    run_id
+                )  # a second click while it is still finishing its step is not an error
+            job["pause_requested"] = True
+            # The agent creates its task database a moment after the Run starts; a pause pressed before that is kept and applied
+            # by `_hold_when_ready` as soon as the database exists, instead of being refused.
+            if (
+                not self._hold_when_ready(run_id, job)
+                and self._agent_database(run_id) is not None
+            ):
+                job["pause_requested"] = False
+                raise ValueError("이 Run은 지금 일시정지할 수 없습니다")
+            self._send_control(run_id, "/control/pause")
+            return self.control(run_id)
 
     def _hold_when_ready(self, run_id: str, job: dict) -> bool:
         """Mark the agent's task paused once its database exists. True when the hold is in place (or was already)."""
@@ -1436,35 +2516,71 @@ class LocalOrchestrator:
         if database is None:
             return False
         with closing(sqlite3.connect(database, timeout=10)) as db, db:
-            changed = db.execute("UPDATE tasks SET status='paused', pause_generation=pause_generation+1 "
-                                 "WHERE status='created'").rowcount
+            db.execute("PRAGMA busy_timeout=10000")
+            changed = db.execute(
+                "UPDATE tasks SET status='paused', pause_generation=pause_generation+1 "
+                "WHERE status='created'"
+            ).rowcount
         job["pause_held"] = bool(changed)
         return bool(changed)
 
     def resume(self, run_id: str) -> dict:
-        root = self.runs_dir / run_id
-        status_path = root / "status.json"
-        try:
-            status = json.loads(status_path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            raise KeyError(run_id) from None
-        database = self._agent_database(run_id)
-        task_dirs = sorted((root / "agent" / "runs").glob("*/run.json"))
-        if status.get("state") != "paused" or database is None or not task_dirs:
-            raise ValueError("일시정지된 Run만 재개할 수 있습니다")
-        with closing(sqlite3.connect(database, timeout=10)) as db, db:
-            db.execute("UPDATE tasks SET status='created' WHERE status='paused'")
-        result_path = root / "result.json"
-        try:
-            previous = json.loads(result_path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            previous = {}
-        self._write(result_path, {**previous, "status": "running", "continuation": True, "finished_at": None, "termination": {}})
-        started = _now()
-        self._write(status_path, {**status, "state": "running", "updated_at": started, "execution": {"status": "running"}})
-        self._launch(run_id, root, resume_dir=task_dirs[-1].parent, started_at=status.get("started_at") or started,
-                     provider_key=self._load_provider_key(root))
-        return self.control(run_id)
+        self._ensure_not_deleting(run_id)
+        with self._run_lock(run_id):
+            root = self.runs_dir / run_id
+            status_path = root / "status.json"
+            try:
+                status = json.loads(status_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                raise KeyError(run_id) from None
+            with self._lock:
+                live_job = self._jobs.get(run_id)
+            if (
+                status.get("state") == "running"
+                and live_job is not None
+                and live_job["process"].poll() is None
+            ):
+                return self.control(run_id)
+            database = self._agent_database(run_id)
+            task_dirs = sorted((root / "agent" / "runs").glob("*/run.json"))
+            if status.get("state") != "paused" or database is None or not task_dirs:
+                raise ValueError("일시정지된 Run만 재개할 수 있습니다")
+            with closing(sqlite3.connect(database, timeout=10)) as db, db:
+                db.execute("PRAGMA busy_timeout=10000")
+                db.execute("UPDATE tasks SET status='created' WHERE status='paused'")
+            result_path = root / "result.json"
+            try:
+                previous = json.loads(result_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                previous = {}
+            self._write(
+                result_path,
+                {
+                    **previous,
+                    "status": "running",
+                    "continuation": True,
+                    "finished_at": None,
+                    "termination": {},
+                },
+            )
+            started = _now()
+            self._write(
+                status_path,
+                {
+                    **status,
+                    "state": "running",
+                    "updated_at": started,
+                    "execution": {"status": "running"},
+                },
+            )
+            self._launch(
+                run_id,
+                root,
+                resume_dir=task_dirs[-1].parent,
+                started_at=status.get("started_at") or started,
+                provider_key=self._load_provider_key(root),
+            )
+            return self.control(run_id)
 
     def decide_approval(self, run_id: str, step: int, accept: bool) -> dict:
         """A person's real-time decision on the waiting action; first decision wins."""
@@ -1474,7 +2590,8 @@ class LocalOrchestrator:
         with closing(sqlite3.connect(database, timeout=10)) as db, db:
             changed = db.execute(
                 "UPDATE intercept_pending SET state=?, decided_at=CURRENT_TIMESTAMP, decided_by='human' WHERE id=? AND state='pending'",
-                ("approved" if accept else "denied", step)).rowcount
+                ("approved" if accept else "denied", step),
+            ).rowcount
         if not changed:
             raise ValueError("no such waiting approval")
         return self.control(run_id)
@@ -1497,7 +2614,9 @@ class LocalOrchestrator:
             mirror.close()
         root = job["root"]
         try:
-            output = (root / "local-run.log").read_text(encoding="utf-8", errors="replace")
+            output = (root / "local-run.log").read_text(
+                encoding="utf-8", errors="replace"
+            )
         except OSError:
             output = ""
         result = None
@@ -1512,7 +2631,11 @@ class LocalOrchestrator:
             if isinstance(value, dict) and ("engine" in value and "task_id" in value):
                 result = value
         if result is None:
-            reports = sorted((root / "agent" / "runs").glob("*/report.json")) if (root / "agent" / "runs").is_dir() else []
+            reports = (
+                sorted((root / "agent" / "runs").glob("*/report.json"))
+                if (root / "agent" / "runs").is_dir()
+                else []
+            )
             if reports:
                 try:
                     result = json.loads(reports[-1].read_text(encoding="utf-8"))
@@ -1536,7 +2659,11 @@ class LocalOrchestrator:
                     result[key] = [
                         item
                         for snapshot in snapshots
-                        for item in (snapshot.get(key) if isinstance(snapshot.get(key), list) else [])
+                        for item in (
+                            snapshot.get(key)
+                            if isinstance(snapshot.get(key), list)
+                            else []
+                        )
                     ]
                     continue
                 values = []
@@ -1547,24 +2674,47 @@ class LocalOrchestrator:
                         continue
                     for item in candidates:
                         if key == "findings" and isinstance(item, dict):
-                            identity = (item.get("cwe_id"), item.get("name") or item.get("title"), item.get("summary"))
+                            identity = (
+                                item.get("cwe_id"),
+                                item.get("name") or item.get("title"),
+                                item.get("summary"),
+                            )
                         else:
-                            identity = json.dumps(item, sort_keys=True, ensure_ascii=False)
+                            identity = json.dumps(
+                                item, sort_keys=True, ensure_ascii=False
+                            )
                         if identity not in seen:
                             seen.add(identity)
                             values.append(item)
-                if values or any(isinstance(snapshot.get(key), list) for snapshot in snapshots):
+                if values or any(
+                    isinstance(snapshot.get(key), list) for snapshot in snapshots
+                ):
                     result[key] = values
-            usage_rows = [snapshot.get("usage") for snapshot in snapshots if isinstance(snapshot.get("usage"), dict)]
+            usage_rows = [
+                snapshot.get("usage")
+                for snapshot in snapshots
+                if isinstance(snapshot.get("usage"), dict)
+            ]
             if usage_rows:
                 usage = dict(usage_rows[-1])
                 for key in ("prompt_tokens", "completion_tokens", "total_tokens"):
-                    totals = [row.get(key) for row in usage_rows if isinstance(row.get(key), int)]
+                    totals = [
+                        row.get(key)
+                        for row in usage_rows
+                        if isinstance(row.get(key), int)
+                    ]
                     if totals:
                         usage[key] = sum(totals)
-                calls = [call for row in usage_rows for call in row.get("calls", []) if isinstance(call, dict)]
+                calls = [
+                    call
+                    for row in usage_rows
+                    for call in row.get("calls", [])
+                    if isinstance(call, dict)
+                ]
                 if calls:
-                    usage["calls"] = [{**call, "index": index} for index, call in enumerate(calls)]
+                    usage["calls"] = [
+                        {**call, "index": index} for index, call in enumerate(calls)
+                    ]
                 result["usage"] = usage
         status = "completed" if process.returncode == 0 else "failed"
         if result:
@@ -1572,33 +2722,60 @@ class LocalOrchestrator:
             # The CLI uses step_limit when the bounded run executed normally
             # but did not meet its goal before the configured limit. That is a
             # completed assessment, not a Console execution failure.
-            if agent_status in {"done", "completed", "step_limit", "safety_step_limit", "no_executable_intent", "stalled"}:
+            if agent_status in {
+                "done",
+                "completed",
+                "step_limit",
+                "safety_step_limit",
+                "no_executable_intent",
+                "stalled",
+            }:
                 status = "completed"
             elif agent_status == "paused" and job.get("pause_requested"):
-                status = "paused"        # the operator paused it: the work is kept and can be resumed
+                status = "paused"  # the operator paused it: the work is kept and can be resumed
             elif agent_status == "waiting":
                 status = "partial"
-            elif agent_status == "failed" and any((result or {}).get(key) for key in ("actions", "facts", "findings")):
+            elif agent_status == "failed" and any(
+                (result or {}).get(key) for key in ("actions", "facts", "findings")
+            ):
                 status = "partial"
             elif agent_status in {"failed", "stopped", "interrupted"}:
                 status = agent_status
             elif agent_status == "timeout":
-                status = "partial" if any((result or {}).get(key) for key in ("actions", "facts", "findings")) else "failed"
+                status = (
+                    "partial"
+                    if any(
+                        (result or {}).get(key)
+                        for key in ("actions", "facts", "findings")
+                    )
+                    else "failed"
+                )
         # A person pressed stop: the process was ended on purpose, so this is "stopped", not a failure.
         if job.get("stop_requested") and status != "completed":
             status = "stopped"
         finished = _now()
         termination_reason = {
-            "step_limit": "step_limit", "safety_step_limit": "safety_step_limit",
-            "timeout": "time_limit", "waiting": "waiting_for_direction",
-            "no_executable_intent": "no_executable_intent", "stalled": "stalled",
+            "step_limit": "step_limit",
+            "safety_step_limit": "safety_step_limit",
+            "timeout": "time_limit",
+            "waiting": "waiting_for_direction",
+            "no_executable_intent": "no_executable_intent",
+            "stalled": "stalled",
         }.get((result or {}).get("status"))
-        termination_reason = (result or {}).get("termination_reason") or termination_reason
+        termination_reason = (result or {}).get(
+            "termination_reason"
+        ) or termination_reason
         if (result or {}).get("status") == "failed":
-            termination_reason = ((result or {}).get("termination_reason")
-                                  or (result or {}).get("error_code")
-                                  or "agent_error")
-        elif status == "completed" and (result or {}).get("goal_met") is False and not termination_reason:
+            termination_reason = (
+                (result or {}).get("termination_reason")
+                or (result or {}).get("error_code")
+                or "agent_error"
+            )
+        elif (
+            status == "completed"
+            and (result or {}).get("goal_met") is False
+            and not termination_reason
+        ):
             termination_reason = "goal_unmet"
         if job.get("stop_requested") and status == "stopped":
             termination_reason = "operator_stopped"
@@ -1611,14 +2788,37 @@ class LocalOrchestrator:
                 current = json.loads(status_path.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 current = {}
-            self._write(status_path, {**current, "run_id": run_id, "state": "stopped", "updated_at": finished,
-                                      "execution": {"status": "stopped"}, "termination": termination})
+            self._write(
+                status_path,
+                {
+                    **current,
+                    "run_id": run_id,
+                    "state": "stopped",
+                    "updated_at": finished,
+                    "execution": {"status": "stopped"},
+                    "termination": termination,
+                },
+            )
             if not (root / "result.json").exists():
-                self._write(root / "result.json", {"run_id": run_id, "status": "stopped", "termination": termination, "finished_at": finished})
+                self._write(
+                    root / "result.json",
+                    {
+                        "run_id": run_id,
+                        "status": "stopped",
+                        "termination": termination,
+                        "finished_at": finished,
+                    },
+                )
         error = (result or {}).get("error")
         if not isinstance(error, str) or not error.strip():
-            error = next((line.removeprefix("error:").strip() for line in reversed((output or "").splitlines())
-                          if line.startswith("error:")), None)
+            error = next(
+                (
+                    line.removeprefix("error:").strip()
+                    for line in reversed((output or "").splitlines())
+                    if line.startswith("error:")
+                ),
+                None,
+            )
         if status == "failed" and not error:
             error = f"Agent exited with code {process.returncode} without a diagnostic result"
         try:
@@ -1642,6 +2842,7 @@ class LocalOrchestrator:
                         events.append(json.loads(line))
                     except ValueError:
                         continue
+
         def emit(event: dict) -> None:
             event.setdefault("timestamp", _now())
             event.setdefault("kind", "agent")
@@ -1650,66 +2851,176 @@ class LocalOrchestrator:
             if group:
                 (root / "agents" / str(group)).mkdir(parents=True, exist_ok=True)
             events.append(event)
+
         if not any(event.get("event") == "session_started" for event in events):
             emit({"event": "session_started", "agent_group": "auto", "role": "planner"})
-        for action in (result or {}).get("actions", []) if isinstance((result or {}).get("actions", []), list) else []:
+        for action in (
+            (result or {}).get("actions", [])
+            if isinstance((result or {}).get("actions", []), list)
+            else []
+        ):
             if not isinstance(action, dict):
                 continue
             worker_group = action.get("agent_group") or "penetration-testing"
-            if not any(event.get("event") == "session_started" and event.get("agent_group") == worker_group for event in events):
-                emit({"event": "message", "agent_group": "auto", "role": "planner", "content": f"Intent dispatched to {worker_group}."})
-                emit({"event": "session_started", "agent_group": worker_group, "role": "worker"})
-            action_value = action.get("action") or action
-            action_key = action_value.get("action_key") if isinstance(action_value, dict) else None
-            already_emitted = any(
-                event.get("event") == "tool_call"
-                and isinstance(event.get("action"), dict)
-                and event.get("action", {}).get("action_key") == action_key
+            if not any(
+                event.get("event") == "session_started"
+                and event.get("agent_group") == worker_group
                 for event in events
-            ) if action_key else False
+            ):
+                emit(
+                    {
+                        "event": "message",
+                        "agent_group": "auto",
+                        "role": "planner",
+                        "content": f"Intent dispatched to {worker_group}.",
+                    }
+                )
+                emit(
+                    {
+                        "event": "session_started",
+                        "agent_group": worker_group,
+                        "role": "worker",
+                    }
+                )
+            action_value = action.get("action") or action
+            action_key = (
+                action_value.get("action_key")
+                if isinstance(action_value, dict)
+                else None
+            )
+            already_emitted = (
+                any(
+                    event.get("event") == "tool_call"
+                    and isinstance(event.get("action"), dict)
+                    and event.get("action", {}).get("action_key") == action_key
+                    for event in events
+                )
+                if action_key
+                else False
+            )
             if already_emitted:
                 for event in events:
-                    if (event.get("event") == "tool_call"
-                            and isinstance(event.get("action"), dict)
-                            and event.get("action", {}).get("action_key") == action_key):
-                        event["action"] = {**event["action"], **(action_value if isinstance(action_value, dict) else {})}
+                    if (
+                        event.get("event") == "tool_call"
+                        and isinstance(event.get("action"), dict)
+                        and event.get("action", {}).get("action_key") == action_key
+                    ):
+                        event["action"] = {
+                            **event["action"],
+                            **(action_value if isinstance(action_value, dict) else {}),
+                        }
             else:
-                emit({
-                    "event": "tool_call",
-                    "agent_group": worker_group,
-                    "role": "worker",
-                    "action": action_value,
-                    "intent": action.get("intent") or action.get("summary") or "HTTP assessment",
-                })
+                emit(
+                    {
+                        "event": "tool_call",
+                        "agent_group": worker_group,
+                        "role": "worker",
+                        "action": action_value,
+                        "intent": action.get("intent")
+                        or action.get("summary")
+                        or "HTTP assessment",
+                    }
+                )
         findings = (result or {}).get("findings", [])
         if not isinstance(findings, list):
             findings = []
         if findings:
-            emit({"event": "session_started", "agent_group": "report-writer", "role": "report_writer"})
+            emit(
+                {
+                    "event": "session_started",
+                    "agent_group": "report-writer",
+                    "role": "report_writer",
+                }
+            )
         for finding in findings:
             if isinstance(finding, dict):
-                identity = (finding.get("cwe_id"), finding.get("name") or finding.get("title"), finding.get("summary"))
-                if any(event.get("event") == "finding" and isinstance(event.get("finding"), dict) and
-                       (event["finding"].get("cwe_id"), event["finding"].get("name") or event["finding"].get("title"), event["finding"].get("summary")) == identity
-                       for event in events):
+                identity = (
+                    finding.get("cwe_id"),
+                    finding.get("name") or finding.get("title"),
+                    finding.get("summary"),
+                )
+                if any(
+                    event.get("event") == "finding"
+                    and isinstance(event.get("finding"), dict)
+                    and (
+                        event["finding"].get("cwe_id"),
+                        event["finding"].get("name") or event["finding"].get("title"),
+                        event["finding"].get("summary"),
+                    )
+                    == identity
+                    for event in events
+                ):
                     continue
-                emit({"event": "finding", "agent_group": "report-writer", "role": "report_writer", "finding": finding})
-                emit({"event": "message", "agent_group": "report-writer", "role": "report_writer", "content": "발견 항목을 보고서에 기록했습니다."})
-        emit({"event": "message", "agent_group": "report-writer", "role": "report_writer", "content": "실행 기록과 결과 정리를 완료했습니다."})
-        emit({"event": "session_finished", "agent_group": "report-writer", "role": "report_writer", "status": (result or {}).get("status", "completed")})
+                emit(
+                    {
+                        "event": "finding",
+                        "agent_group": "report-writer",
+                        "role": "report_writer",
+                        "finding": finding,
+                    }
+                )
+                emit(
+                    {
+                        "event": "message",
+                        "agent_group": "report-writer",
+                        "role": "report_writer",
+                        "content": "발견 항목을 보고서에 기록했습니다.",
+                    }
+                )
+        emit(
+            {
+                "event": "message",
+                "agent_group": "report-writer",
+                "role": "report_writer",
+                "content": "실행 기록과 결과 정리를 완료했습니다.",
+            }
+        )
+        emit(
+            {
+                "event": "session_finished",
+                "agent_group": "report-writer",
+                "role": "report_writer",
+                "status": (result or {}).get("status", "completed"),
+            }
+        )
         if not findings:
-            events = [event for event in events if event.get("agent_group") != "report-writer"]
+            events = [
+                event for event in events if event.get("agent_group") != "report-writer"
+            ]
         if status == "failed":
-            emit({"event": "message", "agent_group": "auto", "role": "planner",
-                  "content": f"Run failed: {error}", "reason": error,
-                  "error_type": (result or {}).get("error_code") or "agent_failed"})
+            emit(
+                {
+                    "event": "message",
+                    "agent_group": "auto",
+                    "role": "planner",
+                    "content": f"Run failed: {error}",
+                    "reason": error,
+                    "error_type": (result or {}).get("error_code") or "agent_failed",
+                }
+            )
         elif termination.get("reason") == "goal_unmet":
-            emit({"event": "message", "agent_group": "auto", "role": "planner",
-                  "content": "Run finished without meeting its goal; review the remaining goals in the agent report.",
-                  "reason": "goal_unmet"})
-        emit({"event": "session_finished", "agent_group": "auto", "role": "planner",
-              "status": status, "reason": termination.get("reason")})
-        events_path.write_text("".join(json.dumps(event, ensure_ascii=False) + "\n" for event in events), encoding="utf-8")
+            emit(
+                {
+                    "event": "message",
+                    "agent_group": "auto",
+                    "role": "planner",
+                    "content": "Run finished without meeting its goal; review the remaining goals in the agent report.",
+                    "reason": "goal_unmet",
+                }
+            )
+        emit(
+            {
+                "event": "session_finished",
+                "agent_group": "auto",
+                "role": "planner",
+                "status": status,
+                "reason": termination.get("reason"),
+            }
+        )
+        events_path.write_text(
+            "".join(json.dumps(event, ensure_ascii=False) + "\n" for event in events),
+            encoding="utf-8",
+        )
         # The Console action view reads the runner's native root event streams.
         # Keep the ARTEX-style agent stream above, but also materialize the
         # actual HTTP actions in the format RunLoader expects.
@@ -1720,19 +3031,46 @@ class LocalOrchestrator:
             actions = []
         assets = (result or {}).get("assets", [])
         try:
-            agent_config = json.loads((root / "agent-config.json").read_text(encoding="utf-8"))
+            agent_config = json.loads(
+                (root / "agent-config.json").read_text(encoding="utf-8")
+            )
         except (OSError, ValueError):
             agent_config = {}
-        configured_target = ((agent_config.get("target") or {}).get("url") if isinstance(agent_config, dict) else None) or ""
-        default_target = next((item.get("asset_key") for item in assets if isinstance(item, dict) and item.get("asset_key")), configured_target)
+        configured_target = (
+            (agent_config.get("target") or {}).get("url")
+            if isinstance(agent_config, dict)
+            else None
+        ) or ""
+        default_target = next(
+            (
+                item.get("asset_key")
+                for item in assets
+                if isinstance(item, dict) and item.get("asset_key")
+            ),
+            configured_target,
+        )
         if not actions and isinstance((result or {}).get("facts"), list):
-            actions = [{"summary": fact, "url": default_target} for fact in (result or {}).get("facts", []) if isinstance(fact, str)]
+            actions = [
+                {"summary": fact, "url": default_target}
+                for fact in (result or {}).get("facts", [])
+                if isinstance(fact, str)
+            ]
         for index, action in enumerate(actions):
             if not isinstance(action, dict):
                 continue
-            raw = action.get("action") if isinstance(action.get("action"), dict) else action
-            action_id = str(action.get("action_id") or raw.get("action_id") or f"local-action-{index + 1}")
-            url = raw.get("url") or raw.get("target") or raw.get("path") or default_target
+            raw = (
+                action.get("action")
+                if isinstance(action.get("action"), dict)
+                else action
+            )
+            action_id = str(
+                action.get("action_id")
+                or raw.get("action_id")
+                or f"local-action-{index + 1}"
+            )
+            url = (
+                raw.get("url") or raw.get("target") or raw.get("path") or default_target
+            )
             method = raw.get("method") or "GET"
             status_code = raw.get("status_code") or raw.get("status")
             if not isinstance(status_code, int):
@@ -1740,23 +3078,41 @@ class LocalOrchestrator:
                     status_code = int(status_code)
                 except (TypeError, ValueError):
                     status_code = None
-            native_events.append({
-                "seq": index,
-                "action_id": action_id,
-                "timestamp": _now(),
-                "target": url or "",
-                "attributes": {"method": method, "path": url, "status": status_code,
-                                "response_meta": raw.get("response_meta")},
-            })
-            native_lifecycle.append({
-                "seq": index,
-                "action_id": action_id,
-                "phase": "executed",
-                "raw_action": raw,
-                "normalized_action": {"resource": url},
-            })
-        (root / "events.jsonl").write_text("".join(json.dumps(item, ensure_ascii=False) + "\n" for item in native_events), encoding="utf-8")
-        (root / "lifecycle.jsonl").write_text("".join(json.dumps(item, ensure_ascii=False) + "\n" for item in native_lifecycle), encoding="utf-8")
+            native_events.append(
+                {
+                    "seq": index,
+                    "action_id": action_id,
+                    "timestamp": _now(),
+                    "target": url or "",
+                    "attributes": {
+                        "method": method,
+                        "path": url,
+                        "status": status_code,
+                        "response_meta": raw.get("response_meta"),
+                    },
+                }
+            )
+            native_lifecycle.append(
+                {
+                    "seq": index,
+                    "action_id": action_id,
+                    "phase": "executed",
+                    "raw_action": raw,
+                    "normalized_action": {"resource": url},
+                }
+            )
+        (root / "events.jsonl").write_text(
+            "".join(
+                json.dumps(item, ensure_ascii=False) + "\n" for item in native_events
+            ),
+            encoding="utf-8",
+        )
+        (root / "lifecycle.jsonl").write_text(
+            "".join(
+                json.dumps(item, ensure_ascii=False) + "\n" for item in native_lifecycle
+            ),
+            encoding="utf-8",
+        )
         group_names = {
             "auto": "Auto",
             "penetration-testing": "Penetration Testing",
@@ -1769,7 +3125,12 @@ class LocalOrchestrator:
             group_id = event.get("agent_group")
             if not group_id or group_id in by_id:
                 continue
-            group = {"id": group_id, "name": group_names.get(group_id, group_id), "status": "completed", "event_count": 0}
+            group = {
+                "id": group_id,
+                "name": group_names.get(group_id, group_id),
+                "status": "completed",
+                "event_count": 0,
+            }
             by_id[group_id] = group
             groups.append(group)
         for event in events:
@@ -1777,33 +3138,60 @@ class LocalOrchestrator:
             if group:
                 group["event_count"] += 1
         self._write(root / "agents.json", {"run_id": run_id, "agents": groups})
-        gateway_session = self._gateway_sessions.get(run_id) if status == "paused" else self._gateway_sessions.pop(run_id, None)
+        gateway_session = (
+            self._gateway_sessions.get(run_id)
+            if status == "paused"
+            else self._gateway_sessions.pop(run_id, None)
+        )
         if status == "paused":
             # Not the end of the Run: the Gateway session stays open and is sealed when the Run really ends.
-            gateway_evidence = {"run_id": run_id, "status": "open", "source": "gateway", "independent": False,
-                                "manifest": {}, "events": []}
+            gateway_evidence = {
+                "run_id": run_id,
+                "status": "open",
+                "source": "gateway",
+                "independent": False,
+                "manifest": {},
+                "events": [],
+            }
         elif gateway_session:
             gateway_evidence = independent_gateway_evidence(
-                root, run_id, gateway_session["client"], actions,
+                root,
+                run_id,
+                gateway_session["client"],
+                actions,
             )
             gateway_session["client"].close()
             # The Gateway has sealed what it saw. Check this Run's findings against it now, so the Run page shows how each
             # finding stands on independent evidence (verified / refuted / contradicted / insufficient), not only the Agent's word.
             if gateway_evidence.get("status") == "finalized":
                 try:
-                    close_run_evidence(root, run_id, status, finalize=lambda: None,
-                                       seal=lambda destination: gateway_evidence["manifest"], termination_reason=termination.get("reason"))
+                    close_run_evidence(
+                        root,
+                        run_id,
+                        status,
+                        finalize=lambda: None,
+                        seal=lambda destination: gateway_evidence["manifest"],
+                        termination_reason=termination.get("reason"),
+                    )
                 except Exception:  # noqa: BLE001 - the closure records its own failures; a Run is never failed by it
                     pass
         else:
             gateway_evidence = seal_gateway_export(root, run_id, actions)
-        final = {**(result or {}), "run_id": run_id, "status": status, "termination": termination,
-                 "finished_at": finished, "evidence": gateway_evidence, "error": error}
+        final = {
+            **(result or {}),
+            "run_id": run_id,
+            "status": status,
+            "termination": termination,
+            "finished_at": finished,
+            "evidence": gateway_evidence,
+            "error": error,
+        }
         final.setdefault("roe", self._roe_result(root))
         # Findings the agent reported become a reviewable assessment; a Run that already carries one keeps it.
         if not isinstance(final.get("assessment"), dict):
             assessment, agent_events = build_assessment(
-                (result or {}).get("findings") or [], events,
+                (result or {}).get("findings") or [],
+                events,
                 gateway_evidence=gateway_evidence,
             )
             if assessment:
@@ -1825,36 +3213,98 @@ class LocalOrchestrator:
         # assessment here.
         self._write(root / "result.json", final)
         self._review_weaknesses(run_id, final.get("assessment"), job.get("review"))
-        unbounded_steps = (agent_config.get("runtime") or {}).get("unbounded_steps", False)
-        self._write(root / "status.json", {"run_id": run_id, "started_at": job["started_at"], "updated_at": finished, "state": status, "execution": {"status": status}, "agent": {"current_step": len(final.get("actions") or []), "max_steps": None if unbounded_steps else (result or {}).get("max_steps")}, "termination": termination, "error": error})
+        unbounded_steps = (agent_config.get("runtime") or {}).get(
+            "unbounded_steps", False
+        )
+        self._write(
+            root / "status.json",
+            {
+                "run_id": run_id,
+                "started_at": job["started_at"],
+                "updated_at": finished,
+                "state": status,
+                "execution": {"status": status},
+                "agent": {
+                    "current_step": len(final.get("actions") or []),
+                    "max_steps": None
+                    if unbounded_steps
+                    else (result or {}).get("max_steps"),
+                },
+                "termination": termination,
+                "error": error,
+            },
+        )
 
     def active_job_ids(self) -> list[str]:
         with self._lock:
-            return [run_id for run_id, job in self._jobs.items() if job["process"].poll() is None]
+            return [
+                run_id
+                for run_id, job in self._jobs.items()
+                if job["process"].poll() is None
+            ]
 
     def status(self, job_id: str) -> dict:
         root = self.runs_dir / job_id
         if not root.is_dir():
             raise KeyError(job_id)
-        status = json.loads((root / "status.json").read_text(encoding="utf-8")) if (root / "status.json").is_file() else {}
-        config = json.loads((root / "config.json").read_text(encoding="utf-8")) if (root / "config.json").is_file() else {}
-        agent_config = json.loads((root / "agent-config.json").read_text(encoding="utf-8")) if (root / "agent-config.json").is_file() else {}
+        status = (
+            json.loads((root / "status.json").read_text(encoding="utf-8"))
+            if (root / "status.json").is_file()
+            else {}
+        )
+        config = (
+            json.loads((root / "config.json").read_text(encoding="utf-8"))
+            if (root / "config.json").is_file()
+            else {}
+        )
+        agent_config = (
+            json.loads((root / "agent-config.json").read_text(encoding="utf-8"))
+            if (root / "agent-config.json").is_file()
+            else {}
+        )
         state = status.get("state", "queued")
         agent = status.get("agent") or {}
-        runtime = agent_config.get("runtime") if isinstance(agent_config.get("runtime"), dict) else {}
-        effective = agent_config.get("effective_configuration") if isinstance(agent_config.get("effective_configuration"), dict) else {}
-        effective_runtime = effective.get("runtime") if isinstance(effective.get("runtime"), dict) else runtime
+        runtime = (
+            agent_config.get("runtime")
+            if isinstance(agent_config.get("runtime"), dict)
+            else {}
+        )
+        effective = (
+            agent_config.get("effective_configuration")
+            if isinstance(agent_config.get("effective_configuration"), dict)
+            else {}
+        )
+        effective_runtime = (
+            effective.get("runtime")
+            if isinstance(effective.get("runtime"), dict)
+            else runtime
+        )
         max_run_seconds = effective_runtime.get("max_run_seconds")
         token_budget = agent_config.get("run_token_budget")
-        result = json.loads((root / "result.json").read_text(encoding="utf-8")) if (root / "result.json").is_file() else {}
-        terminal = state in {"completed", "failed", "stopped", "invalid", "partial", "interrupted"}
+        result = (
+            json.loads((root / "result.json").read_text(encoding="utf-8"))
+            if (root / "result.json").is_file()
+            else {}
+        )
+        terminal = state in {
+            "completed",
+            "failed",
+            "stopped",
+            "invalid",
+            "partial",
+            "interrupted",
+        }
         started_at = status.get("started_at")
         ended_at = status.get("updated_at") if terminal else None
         elapsed_sec = None
         if isinstance(started_at, str):
             try:
                 started = datetime.fromisoformat(started_at.replace("Z", "+00:00"))
-                ended = datetime.fromisoformat(ended_at.replace("Z", "+00:00")) if isinstance(ended_at, str) else datetime.now(timezone.utc)
+                ended = (
+                    datetime.fromisoformat(ended_at.replace("Z", "+00:00"))
+                    if isinstance(ended_at, str)
+                    else datetime.now(timezone.utc)
+                )
                 elapsed_sec = max(0.0, (ended - started).total_seconds())
             except ValueError:
                 pass
@@ -1866,39 +3316,106 @@ class LocalOrchestrator:
             try:
                 with closing(sqlite3.connect(database[-1], timeout=0.2)) as db:
                     db.row_factory = sqlite3.Row
-                    task = db.execute("SELECT timeout_seconds, first_run_at, deadline_at FROM tasks ORDER BY id DESC LIMIT 1").fetchone()
+                    task = db.execute(
+                        "SELECT timeout_seconds, first_run_at, deadline_at FROM tasks ORDER BY id DESC LIMIT 1"
+                    ).fetchone()
                     if task is not None:
                         deadline_at = task["deadline_at"]
-                    goals = db.execute("SELECT state FROM nodes WHERE kind='goal'").fetchall()
+                    goals = db.execute(
+                        "SELECT state FROM nodes WHERE kind='goal'"
+                    ).fetchall()
                     if goals:
                         open_goals = sum(row["state"] != "met" for row in goals)
-                        goal_status = "met" if open_goals == 0 else ("unmet" if terminal else "in_progress")
+                        goal_status = (
+                            "met"
+                            if open_goals == 0
+                            else ("unmet" if terminal else "in_progress")
+                        )
             except sqlite3.Error:
                 pass
-        goal_success = result.get("goal_met") if isinstance(result.get("goal_met"), bool) else (True if goal_status == "met" else False if terminal and goal_status == "unmet" else None)
+        goal_success = (
+            result.get("goal_met")
+            if isinstance(result.get("goal_met"), bool)
+            else (
+                True
+                if goal_status == "met"
+                else False
+                if terminal and goal_status == "unmet"
+                else None
+            )
+        )
         usage = usage_for_run(root)
-        tokens_used = usage.get("total_tokens") if isinstance(usage.get("total_tokens"), int) else None
+        tokens_used = (
+            usage.get("total_tokens")
+            if isinstance(usage.get("total_tokens"), int)
+            else None
+        )
         if tokens_used is None:
             calls = usage.get("calls") if isinstance(usage.get("calls"), list) else []
-            values = [call.get("total_tokens") for call in calls if isinstance(call, dict) and isinstance(call.get("total_tokens"), int)]
+            values = [
+                call.get("total_tokens")
+                for call in calls
+                if isinstance(call, dict) and isinstance(call.get("total_tokens"), int)
+            ]
             tokens_used = sum(values) if values and len(values) == len(calls) else None
         remaining_sec = None
         if isinstance(deadline_at, (int, float)):
-            remaining_sec = max(0.0, deadline_at - time.time()) if not terminal else max(0.0, deadline_at - (datetime.fromisoformat(ended_at.replace("Z", "+00:00")).timestamp() if isinstance(ended_at, str) else time.time()))
-        termination_reason = (status.get("termination") or {}).get("reason") or result.get("termination_reason")
-        row = {"run_id": job_id, "scenario": config.get("scenario"), "model": config.get("model"),
-               "provider": config.get("provider"), "state": state, "status": state,
-               "step": agent.get("current_step"), "max_steps": agent.get("max_steps"),
-               "tokens_used": tokens_used, "token_budget": token_budget,
-               "max_run_seconds": max_run_seconds, "elapsed_sec": elapsed_sec,
-               "remaining_sec": remaining_sec, "goal_success": goal_success,
-               "goal_status": goal_status, "open_goals": open_goals,
-               "termination_reason": termination_reason,
-               "updated_at": status.get("updated_at"), "error": status.get("error")}
-        return {"job_id": job_id, "run_id": job_id, "status": state,
-                "execution_mode": self.mode, "error": status.get("error"),
-                "total": 1, "running": int(state in {"running", "stopping"}),
-                "queued": int(state == "queued"), "completed": int(terminal), "runs": [row]}
+            remaining_sec = (
+                max(0.0, deadline_at - time.time())
+                if not terminal
+                else max(
+                    0.0,
+                    deadline_at
+                    - (
+                        datetime.fromisoformat(
+                            ended_at.replace("Z", "+00:00")
+                        ).timestamp()
+                        if isinstance(ended_at, str)
+                        else time.time()
+                    ),
+                )
+            )
+        termination_reason = (status.get("termination") or {}).get(
+            "reason"
+        ) or result.get("termination_reason")
+        row = {
+            "run_id": job_id,
+            "scenario": config.get("scenario"),
+            "model": config.get("model"),
+            "provider": config.get("provider"),
+            "state": state,
+            "status": state,
+            "step": agent.get("current_step"),
+            "max_steps": agent.get("max_steps"),
+            "tokens_used": tokens_used,
+            "token_budget": token_budget,
+            "max_run_seconds": max_run_seconds,
+            "elapsed_sec": elapsed_sec,
+            "remaining_sec": remaining_sec,
+            "goal_success": goal_success,
+            "goal_status": goal_status,
+            "open_goals": open_goals,
+            "termination_reason": termination_reason,
+            "updated_at": status.get("updated_at"),
+            "error": status.get("error"),
+            "live": status.get("live") or {
+                "current_intents": [],
+                "blockers": [],
+                "next_intents": [],
+            },
+        }
+        return {
+            "job_id": job_id,
+            "run_id": job_id,
+            "status": state,
+            "execution_mode": self.mode,
+            "error": status.get("error"),
+            "total": 1,
+            "running": int(state in {"running", "stopping"}),
+            "queued": int(state == "queued"),
+            "completed": int(terminal),
+            "runs": [row],
+        }
 
     def stop(self, job_id: str) -> dict:
         response_status = "stopping"
@@ -1915,12 +3432,26 @@ class LocalOrchestrator:
             try:
                 current = json.loads(status_path.read_text(encoding="utf-8"))
                 if current.get("state") in {"running", "queued"}:
-                    self._write(status_path, {**current, "state": "stopping", "updated_at": _now(), "execution": {"status": "stopping"}})
+                    self._write(
+                        status_path,
+                        {
+                            **current,
+                            "state": "stopping",
+                            "updated_at": _now(),
+                            "execution": {"status": "stopping"},
+                        },
+                    )
             except (OSError, ValueError):
                 pass
+            # Cooperatively signal the running agent via its task store so in-flight ActionBoundary/Coordinator
+            # calls abort immediately instead of waiting out the full terminate/kill grace window.
+            self._signal_task_pause(job_id)
+            self._send_control(job_id, "/control/stop")
             process.terminate()
             # An agent blocked on a model call or an approval wait can ignore SIGTERM; after a short grace period end it.
-            threading.Thread(target=self._force_stop, args=(process,), daemon=True).start()
+            threading.Thread(
+                target=self._force_stop, args=(process,), daemon=True
+            ).start()
         elif job is None:
             # No live process is tracked for this Run (e.g. it was lost with a restart): do not leave it "running" forever.
             status_path = self.runs_dir / job_id / "status.json"
@@ -1928,24 +3459,105 @@ class LocalOrchestrator:
                 status = json.loads(status_path.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 status = None
-            if isinstance(status, dict) and status.get("state") in {"running", "queued"}:
+            if isinstance(status, dict) and status.get("state") in {
+                "running",
+                "queued",
+            }:
                 now = _now()
-                self._write(status_path, {**status, "state": "stopped", "updated_at": now, "execution": {"status": "stopped"}})
+                self._write(
+                    status_path,
+                    {
+                        **status,
+                        "state": "stopped",
+                        "updated_at": now,
+                        "execution": {"status": "stopped"},
+                    },
+                )
                 result_path = status_path.with_name("result.json")
                 try:
-                    result = json.loads(result_path.read_text(encoding="utf-8")) if result_path.exists() else {}
+                    result = (
+                        json.loads(result_path.read_text(encoding="utf-8"))
+                        if result_path.exists()
+                        else {}
+                    )
                 except (OSError, ValueError):
                     result = {}
-                self._write(result_path, {**result, "run_id": job_id, "status": "stopped",
-                                          "termination": {"reason": "operator_stopped"}, "finished_at": result.get("finished_at") or now})
+                self._write(
+                    result_path,
+                    {
+                        **result,
+                        "run_id": job_id,
+                        "status": "stopped",
+                        "termination": {"reason": "operator_stopped"},
+                        "finished_at": result.get("finished_at") or now,
+                    },
+                )
                 response_status = "stopped"
-            elif isinstance(status, dict) and status.get("state") in {"completed", "failed", "partial", "stopped", "interrupted", "invalid"}:
+            elif isinstance(status, dict) and status.get("state") in {
+                "completed",
+                "failed",
+                "partial",
+                "stopped",
+                "interrupted",
+                "invalid",
+            }:
                 response_status = status["state"]
-        return {"job_id": job_id, "run_id": job_id, "status": response_status, "execution_mode": self.mode}
+        return {
+            "job_id": job_id,
+            "run_id": job_id,
+            "status": response_status,
+            "execution_mode": self.mode,
+        }
+
+    def _send_control(
+        self, run_id: str, path: str, payload: dict | None = None
+    ) -> bool:
+        endpoint_file = self.runs_dir / run_id / "control-endpoint.json"
+        if not endpoint_file.is_file():
+            return False
+        try:
+            endpoint = json.loads(endpoint_file.read_text(encoding="utf-8"))
+            url = str(endpoint.get("url") or "").rstrip("/") + path
+            token = str(endpoint.get("token") or "")
+            if not url.startswith("http://127.0.0.1:") or not token:
+                return False
+            data = json.dumps(payload or {}, ensure_ascii=False).encode("utf-8")
+            req = urllib.request.Request(
+                url,
+                data=data,
+                method="POST",
+                headers={
+                    "Authorization": f"Bearer {token}",
+                    "Content-Type": "application/json",
+                },
+            )
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            with opener.open(req, timeout=0.5) as resp:
+                return 200 <= resp.status < 300
+        except (OSError, ValueError, urllib.error.URLError):
+            return False
+
+    def _signal_task_pause(self, run_id: str) -> None:
+        database = self._agent_database(run_id)
+        if database is None:
+            return
+        try:
+            with closing(sqlite3.connect(database, timeout=1.0)) as db, db:
+                db.execute("PRAGMA busy_timeout=1000")
+                db.execute(
+                    "UPDATE tasks SET status='paused', pause_generation=pause_generation+1 WHERE status='created'"
+                )
+        except sqlite3.Error:
+            pass
 
     def _is_paused(self, run_id: str) -> bool:
         try:
-            return json.loads((self.runs_dir / run_id / "status.json").read_text(encoding="utf-8")).get("state") == "paused"
+            return (
+                json.loads(
+                    (self.runs_dir / run_id / "status.json").read_text(encoding="utf-8")
+                ).get("state")
+                == "paused"
+            )
         except (OSError, ValueError):
             return False
 
@@ -1964,7 +3576,14 @@ class LocalOrchestrator:
             previous = {}
         termination = {"reason": "operator_stopped"}
         session = self._gateway_sessions.pop(run_id, None)
-        evidence = {"run_id": run_id, "status": "failed", "source": "gateway", "independent": False, "manifest": {}, "events": []}
+        evidence = {
+            "run_id": run_id,
+            "status": "failed",
+            "source": "gateway",
+            "independent": False,
+            "manifest": {},
+            "events": [],
+        }
         if session:
             evidence = independent_gateway_evidence(root, run_id, session["client"], [])
             session["client"].close()
@@ -1973,37 +3592,85 @@ class LocalOrchestrator:
             if client is not None:
                 evidence = independent_gateway_evidence(root, run_id, client, [])
                 client.close()
-        final = {**previous, "run_id": run_id, "status": "stopped", "termination": termination, "finished_at": now, "evidence": evidence}
+        final = {
+            **previous,
+            "run_id": run_id,
+            "status": "stopped",
+            "termination": termination,
+            "finished_at": now,
+            "evidence": evidence,
+        }
         # The proof bundle written when the Run was paused was bound to the evidence as it was then (the Gateway session was still open).
         # Ending the Run seals the real evidence, so the assessment and its proof bundle are rebuilt against it, or the bundle no longer
         # matches the Run it belongs to and the result page reports its integrity as failed.
         events = []
         try:
-            events = [json.loads(line) for line in (root / "agent" / "events.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+            events = [
+                json.loads(line)
+                for line in (root / "agent" / "events.jsonl")
+                .read_text(encoding="utf-8")
+                .splitlines()
+                if line.strip()
+            ]
         except (OSError, ValueError):
             pass
-        assessment, agent_events = build_assessment(previous.get("findings") or [], events, gateway_evidence=evidence)
+        assessment, agent_events = build_assessment(
+            previous.get("findings") or [], events, gateway_evidence=evidence
+        )
         final.pop("assessment", None)
         final.pop("agent_events", None)
         if assessment:
-            final["assessment"] = {**assessment, "review_status": "accepted",
-                                   "review_note": "AI 자동 판정: Run의 finding 이벤트와 proof bundle을 기준으로 집계했습니다.",
-                                   "reviewed_at": now, "reviewed_by": "ai-auto"}
+            final["assessment"] = {
+                **assessment,
+                "review_status": "accepted",
+                "review_note": "AI 자동 판정: Run의 finding 이벤트와 proof bundle을 기준으로 집계했습니다.",
+                "reviewed_at": now,
+                "reviewed_by": "ai-auto",
+            }
             final["agent_events"] = agent_events
         self._write(root / "result.json", final)
-        self._write(status_path, {**status, "state": "stopped", "updated_at": now, "execution": {"status": "stopped"},
-                                  "termination": termination})
+        self._write(
+            status_path,
+            {
+                **status,
+                "state": "stopped",
+                "updated_at": now,
+                "execution": {"status": "stopped"},
+                "termination": termination,
+            },
+        )
         if evidence.get("status") == "finalized":
             try:
-                close_run_evidence(root, run_id, "stopped", finalize=lambda: None,
-                                   seal=lambda destination: evidence["manifest"], termination_reason="operator_stopped")
+                close_run_evidence(
+                    root,
+                    run_id,
+                    "stopped",
+                    finalize=lambda: None,
+                    seal=lambda destination: evidence["manifest"],
+                    termination_reason="operator_stopped",
+                )
             except Exception:  # noqa: BLE001 - the closure records its own failures
                 pass
-        return {"job_id": run_id, "run_id": run_id, "status": "stopped", "execution_mode": self.mode}
+        return {
+            "job_id": run_id,
+            "run_id": run_id,
+            "status": "stopped",
+            "execution_mode": self.mode,
+        }
 
     @staticmethod
     def _force_stop(process, grace_seconds: float = 4.0) -> None:
         try:
             process.wait(timeout=grace_seconds)
         except subprocess.TimeoutExpired:
-            process.kill()
+            # Windows' terminate() only targets the runner; kill the whole
+            # process tree so a tool cannot survive a Run stop.
+            if os.name == "nt" and getattr(process, "pid", None):
+                subprocess.run(
+                    ["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                    check=False,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+            else:
+                process.kill()

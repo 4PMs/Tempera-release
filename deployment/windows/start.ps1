@@ -14,8 +14,6 @@ $env:TEMPERA_CONTROL_TOKEN = [Convert]::ToBase64String($bytes).Replace('+','-').
 $project = if ($env:TEMPERA_COMPOSE_PROJECT) { $env:TEMPERA_COMPOSE_PROJECT } else { '' }
 $composeArgs = @('compose', '--project-directory', $root)
 if ($project) { $composeArgs += @('-p', $project) }
-# The local LLM (Ollama) is part of the install only when it was chosen at setup, or TEMPERA_WITH_OLLAMA=1.
-if ((Test-Path (Join-Path $root '.with-ollama')) -or $env:TEMPERA_WITH_OLLAMA -eq '1') { $composeArgs += @('--profile', 'ollama') }
 $composeArgs += @('-f', (Join-Path $root 'compose.yaml'), 'up', '-d', '--no-build', '--pull', 'never', '--wait', '--wait-timeout', '90')
 & $docker.Source @composeArgs
 if ($LASTEXITCODE -ne 0) { throw 'Tempera services failed to start. Run diagnose.ps1 for details.' }

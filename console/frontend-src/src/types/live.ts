@@ -24,4 +24,19 @@ export type LiveStatus = {
   updated_at?: string | null;
   error?: string | null;
   last_action?: string | null;
+  live?: {
+    current_intents?: LiveIntent[];
+    blockers?: LiveIntent[];
+    next_intents?: LiveIntent[];
+  };
+};
+
+export type LiveIntent = {
+  node_id?: number;
+  intent_id?: string | number;
+  state?: string;
+  owner?: string | null;
+  target?: string | null;
+  purpose?: string | null;
+  reason?: string | null;
 };

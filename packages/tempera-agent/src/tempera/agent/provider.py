@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -49,6 +50,39 @@ class PlannerProviderError(Exception):
 
 class PlannerProviderResponseError(PlannerProviderError):
     """A successful HTTP call returned an unreadable provider response."""
+
+
+class PlannerProviderCancelledError(PlannerProviderError):
+    """Raised immediately when an in-flight provider call is cancelled via RunControlChannel."""
+
+
+def _cancellable_post(url: str, *, control: Any = None, **kwargs: Any) -> requests.Response:
+    if control is None:
+        return requests.post(url, **kwargs)
+    if control.is_cancelled():
+        raise PlannerProviderCancelledError("planner request cancelled")
+    done = threading.Event()
+    result: dict[str, Any] = {}
+
+    def _run() -> None:
+        try:
+            result["response"] = requests.post(url, **kwargs)
+        except BaseException as exc:  # noqa: BLE001
+            result["error"] = exc
+        finally:
+            done.set()
+
+    control.register_abort_hook(done.set)
+    try:
+        threading.Thread(target=_run, daemon=True, name="tempera-llm-post").start()
+        done.wait()
+    finally:
+        control.unregister_abort_hook(done.set)
+    if control.is_cancelled():
+        raise PlannerProviderCancelledError("planner request cancelled")
+    if "error" in result:
+        raise result["error"]
+    return result["response"]
 
 
 @dataclass
@@ -159,12 +193,14 @@ class DeepSeekProvider:
         api_key: str,
         model: str | None = None,
         timeout_seconds: int = DEEPSEEK_REQUEST_TIMEOUT_SECONDS,
+        control: Any = None,
     ):
         if not api_key:
             raise ValueError("DeepSeekProvider에는 api_key가 필요합니다.")
         self.api_key = api_key
         self.model = model or DEEPSEEK_DEFAULT_MODEL
         self.timeout_seconds = timeout_seconds
+        self.control = control
 
     def generate(
         self,
@@ -210,8 +246,9 @@ class DeepSeekProvider:
             raise PlannerProviderError("planner request deadline elapsed")
         for attempt in range(2):
             try:
-                response = requests.post(
+                response = _cancellable_post(
                     DEEPSEEK_CHAT_COMPLETIONS_URL,
+                    control=self.control,
                     headers=headers,
                     json=payload,
                     timeout=timeout,
@@ -386,8 +423,9 @@ class OpenAIProvider:
         if timeout <= 0:
             raise PlannerProviderError("planner request deadline elapsed")
         try:
-            response = requests.post(
+            response = _cancellable_post(
                 _openai_responses_url(self.base_url),
+                control=getattr(self, "control", None),
                 headers={
                     "Authorization": f"Bearer {self.api_key}",
                     "Content-Type": "application/json",
@@ -559,8 +597,9 @@ class OllamaProvider:
         if timeout <= 0:
             raise PlannerProviderError("planner request deadline elapsed")
         try:
-            response = requests.post(
+            response = _cancellable_post(
                 url,
+                control=getattr(self, "control", None),
                 headers=headers,
                 json=payload,
                 timeout=(

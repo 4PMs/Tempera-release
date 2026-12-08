@@ -47,8 +47,19 @@ class MaskingModes(unittest.TestCase):
 
     def test_masking_mode_is_preserved_as_a_requested_contract_value(self):
         base = {"model": "m", "target_url": "http://127.0.0.1:8000"}
-        config = RunConfig(**base, roe_rs_masking_mode="benchmark")
-        self.assertEqual(config.roe_rs_masking_mode, "benchmark")
+        config = RunConfig(**base, roe_rs_masking_mode="disabled")
+        self.assertEqual(config.roe_rs_masking_mode, "disabled")
+
+    def test_the_default_is_passthrough_not_a_model_judged_mode(self):
+        """The Console never silently depends on a local judge model (Ollama) this release does not run by default."""
+        config = RunConfig(model="m", target_url="http://127.0.0.1:8000")
+        self.assertEqual(config.roe_rs_masking_mode, "passthrough")
+
+    def test_model_judged_modes_are_no_longer_a_valid_contract_value(self):
+        from pydantic import ValidationError
+        for mode in ("full", "benchmark"):
+            with self.subTest(mode), self.assertRaises(ValidationError):
+                RunConfig(model="m", target_url="http://127.0.0.1:8000", roe_rs_masking_mode=mode)
 
     def test_fast_mode_is_preserved_as_a_requested_contract_value(self):
         config = RunConfig(model="m", target_url="http://127.0.0.1:8000", roe_tier="strict", roe_rs_masking_mode="fast")

@@ -12,6 +12,8 @@ CONTRACT_ID = "tempera.capability-contract/1"
 SUPPORTED = (
     {"capability": "http_read", "tool": "scoped_http_get", "methods": ("GET", "HEAD"),
      "limits": "one operator-approved origin; ScopeGuard, ActionBoundary, RoE, ROE-RS and the request budget apply"},
+    {"capability": "http_session", "tool": "session_ref", "methods": (),
+     "limits": "one origin-bound in-memory cookie jar per Run; session references are opaque and secrets are never persisted"},
     {"capability": "http_request", "tool": "http_request",
      "methods": ("GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"),
      "limits": "one operator-approved origin; state-changing methods require ActionBoundary, RoE, Impact Policy and operator approval"},

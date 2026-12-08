@@ -146,8 +146,10 @@ export function LiveRunPage({ runId, run, title, onStop, onTogglePane, onOpenRun
     if (!content || prompts.sending || !sendable) return;
     // A reserved Run moves on to the chat as it is sent; if the server refuses the message the page comes back to the start with the reason.
     if (idle) { setStarted(true); setFirstMessage(content); }
-    // Pausing to steer is the usual reason to pause: the instruction is queued while paused, so sending it carries the Run on.
-    if (await prompts.send(content)) { setDraft(""); if (paused) void runControl.resume(); }
+    // Pausing to steer is the usual reason to pause: the backend atomically queues and resumes on /prompts;
+    // only fall back to an explicit resume call if an older server did not already resume it.
+    const outcome = await prompts.send(content);
+    if (outcome.ok) { setDraft(""); if (paused && !outcome.resumed) void runControl.resume(); }
     else if (idle) { setStarted(false); setFirstMessage(""); }
   };
   // Stopping takes a few seconds (the runner is asked to end, then made to); say so the moment it is pressed instead of looking unchanged.

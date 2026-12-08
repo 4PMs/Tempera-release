@@ -270,22 +270,27 @@ export function useRuns(route: Route, navigate: (route: Route) => void) {
   );
   useEffect(() => {
     const ids = liveRunIds ? liveRunIds.split(",") : [];
-    const sources = ids.map((runId) => api.stream(runId, (status: LiveStatus) => {
-      setRuns((current) => current.map((run) => run.run_id !== runId ? run : {
-        ...run,
-        step: status.step ?? run.step,
-        max_steps: status.max_steps ?? run.max_steps,
-        last_action: status.last_action ?? run.last_action,
-        elapsed_sec: status.elapsed_sec ?? run.elapsed_sec,
-      }));
-      setSelected((run) => run?.run_id === runId ? {
-        ...run,
-        step: status.step ?? run.step,
-        max_steps: status.max_steps ?? run.max_steps,
-        last_action: status.last_action ?? run.last_action,
-        elapsed_sec: status.elapsed_sec ?? run.elapsed_sec,
-      } : run);
-    }));
+    const sources = ids.map((runId) => {
+      const source = api.stream(runId, (status: LiveStatus) => {
+        setRuns((current) => current.map((run) => run.run_id !== runId ? run : {
+          ...run,
+          step: status.step ?? run.step,
+          max_steps: status.max_steps ?? run.max_steps,
+          last_action: status.last_action ?? run.last_action,
+          elapsed_sec: status.elapsed_sec ?? run.elapsed_sec,
+        }));
+        setSelected((run) => run?.run_id === runId ? {
+          ...run,
+          step: status.step ?? run.step,
+          max_steps: status.max_steps ?? run.max_steps,
+          last_action: status.last_action ?? run.last_action,
+          elapsed_sec: status.elapsed_sec ?? run.elapsed_sec,
+        } : run);
+      }, (kind) => {
+        if (kind === "terminal") source.close();
+      });
+      return source;
+    });
     return () => sources.forEach((source) => source.close());
   }, [liveRunIds]);
 

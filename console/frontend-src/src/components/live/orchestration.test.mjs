@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { coverageOf, decisionChips, endedOnReservation, instructionWhy, outcomeOf, reasonLabel, tokensOf, troubled, working } from "./orchestration.ts";
 
 assert.equal(reasonLabel("stalled"), "진행 정체");
+assert.equal(reasonLabel("policy_limited"), "응답을 증거로 남기지 못해 종료(안전 필터 실패)", "not a step/run limit: shown in words, not as the raw key");
+assert.deepEqual(outcomeOf({ reason: "policy_limited" }, "failed"), ["안전 필터 실패", "bad"]);
 assert.equal(reasonLabel("something_new"), "something new", "a reason the table does not know keeps its own text");
 assert.equal(reasonLabel(null), "—");
 

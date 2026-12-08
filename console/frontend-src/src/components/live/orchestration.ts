@@ -28,6 +28,9 @@ export const REASON: Record<string, string> = {
   no_approved_artifacts: msg("승인된 산출물 없음"), action_cancelled: msg("행동 취소됨"), execution_error: msg("실행 오류"), pending: msg("대기"), running: msg("실행 중"),
   unsupported_review_kind: msg("지원하지 않는 검토 유형"), detail_reference_not_found: msg("참조한 상세 없음"), filter_internal_error: msg("필터 내부 오류"),
   goal_unmet: msg("목표 미달"), interrupted: msg("중단됨"), startup_failed: msg("시작 실패"),
+  // Not a step/time cap: an action's response could not be verified safe to keep as evidence (the screener could not
+  // reach its judge model, or the response was too large to screen) and the goal was not otherwise met.
+  policy_limited: msg("응답을 증거로 남기지 못해 종료(안전 필터 실패)"),
 };
 
 /** A stored reason in words; one this table does not know keeps its own text. */
@@ -42,6 +45,7 @@ const OUTCOME: Record<string, [string, Tone]> = {
   execution_failed: [msg("Runtime 오류"), "bad"], execution_error: [msg("Runtime 오류"), "bad"], startup_failed: [msg("Runtime 오류"), "bad"],
   token_budget_exhausted: [msg("토큰 예산 소진"), "warn"], time_limit: [msg("시간 제한"), "warn"], step_limit: [msg("단계 한도"), "warn"],
   safety_step_limit: [msg("단계 한도"), "warn"], operator_stopped: [msg("운영자 중단"), "none"], operator_paused: [msg("일시정지"), "none"],
+  policy_limited: [msg("안전 필터 실패"), "bad"],
 };
 const ENDED: Record<string, [string, Tone]> = { stopped: [msg("운영자 중단"), "none"], completed: [msg("완료"), "ok"], failed: [msg("실패"), "bad"] };
 

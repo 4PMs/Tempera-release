@@ -68,24 +68,7 @@ services:
       interval: 5s
       timeout: 4s
       retries: 10
-  # Optional local LLM, used to read RoE documents. Not started unless the `ollama` profile is on (the Windows installer asks;
-  # `docker compose --profile ollama up -d` does it by hand). Without it Tempera works the same: a RoE document is then read
-  # by its fixed-format lines only. Register it on the LLM page as provider ollama, endpoint http://ollama:11434.
-  ollama:
-    profiles: ["ollama"]
-    image: ${TEMPERA_OLLAMA_IMAGE:-ollama/ollama:latest}
-    restart: unless-stopped
-    volumes:
-      - ollama-models:/root/.ollama
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    healthcheck:
-      test: ["CMD", "ollama", "list"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
 volumes:
-  ollama-models:
   console-data:
   provider-keys:
   gateway-controller-state:

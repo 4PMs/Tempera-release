@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { api } from "../../api/client";
 import { LiveRunDetailsBody } from "./LiveRunDetails";
 import { coverageOf, decisionChips, endedOnReservation, INSTRUCTION_STATE, instructionWhy, outcomeOf, tokensOf, troubled, working, type Instruction, type OrchestrationView, type Tone } from "./orchestration";
-import type { LiveStatus } from "../../types/live";
+import type { LiveIntent, LiveStatus } from "../../types/live";
 
 const POLL_MS = 3000;
 const num = (value: number | null | undefined) => (value == null ? "—" : Number(value).toLocaleString());
@@ -71,6 +71,8 @@ export function LiveRunStatus({ runId, live, idle = false, status, usage: liveUs
   const ledger = view?.model_usage?.budget_state;
   const chips = snap ? decisionChips(snap.counts, snap.proofs) : [];
   const instructions = snap?.instructions ?? [];
+  const liveState = status?.live;
+  const liveIntent = (item: LiveIntent) => item.purpose || item.target || String(item.intent_id ?? item.node_id ?? "intent");
   const problems = troubled(instructions);
   const stateCounts = Object.keys(INSTRUCTION_STATE).filter((state) => instructions.some((item) => item.state === state)).map((state) => `${t(INSTRUCTION_STATE[state])} ${instructions.filter((item) => item.state === state).length}`);
   const muted = "text-muted-foreground";
@@ -108,6 +110,12 @@ export function LiveRunStatus({ runId, live, idle = false, status, usage: liveUs
                 {doing.more > 0 && <span>{t("외 {n}개", { n: doing.more })}</span>}
               </div>
             </div>}
+            {liveState && (liveState.current_intents?.length || liveState.blockers?.length || liveState.next_intents?.length) ? <div className={cn("border-t border-border/60 pt-2", muted)}>
+              <div className="mb-1 text-xs font-medium text-foreground">{t("Live 작업 상태")}</div>
+              {liveState.current_intents?.length ? <div>{t("실행 중")}: {liveState.current_intents.map(liveIntent).join(" · ")}</div> : null}
+              {liveState.blockers?.length ? <div>{t("차단")}: {liveState.blockers.map((item) => `${liveIntent(item)} (${item.reason ?? "blocked"})`).join(" · ")}</div> : null}
+              {liveState.next_intents?.length ? <div>{t("다음")}: {liveState.next_intents.map(liveIntent).join(" · ")}</div> : null}
+            </div> : null}
             {chips.length > 0 && <div className={cn("border-t border-border/60 pt-2", muted)}>
               <div className="mb-1 text-xs font-medium text-foreground">{t("정책 판정")}</div>
               <div className={row}>

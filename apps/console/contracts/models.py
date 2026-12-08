@@ -115,8 +115,12 @@ class RunConfig(BaseModel):
     roe_rs_model: str | None = Field(default=None, min_length=1, max_length=120)
     roe_rs_base_url: str | None = Field(default=None, max_length=300)
     # The requested response-protection mode is persisted and must match the
-    # effective Runtime configuration before a Run can start.
-    roe_rs_masking_mode: Literal["full", "fast", "benchmark", "disabled"] = "full"
+    # effective Runtime configuration before a Run can start. The Console only offers "fast" (local rule-based masking)
+    # and "passthrough" (no masking): the model-judged modes ("full", "benchmark") need a local judge model this
+    # release does not run by default, so every response would silently fail closed with no judge to ask.
+    # "disabled" (the Agent's own fail-closed default: every body discarded) stays a valid value only for a caller
+    # that explicitly asks for it, such as a benchmark comparison that must stay apples-to-apples with its baseline.
+    roe_rs_masking_mode: Literal["fast", "passthrough", "disabled"] = "passthrough"
     roe_rs_benchmark_approved: bool = False
     # Customer objectives with the Coverage each needs; the Agent's Scheduler and Verification credit Coverage, not intents.
     objectives: list[ObjectiveSpec] = Field(default_factory=list, max_length=8)
@@ -198,9 +202,9 @@ class RunSummary(BaseModel):
     environment: str | None = None
     model: str | None = None
     provider: str | None = None
-    # Legacy field retained for API compatibility; Console Runs report the
-    # explicit disabled state when no response filter is configured.
-    roe_rs_masking_mode: Literal["full", "fast", "benchmark", "disabled"] = "full"
+    # What a Run reports having used. "full" and "benchmark" (a local judge model) are no longer offered to start a new
+    # Run with, but stay valid here so an archived Run that used one before this release still loads and displays.
+    roe_rs_masking_mode: Literal["full", "fast", "benchmark", "disabled", "passthrough"] = "passthrough"
     status: str
     goal_success: bool | None = None
     goal_step: int | None = None

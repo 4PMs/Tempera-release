@@ -86,6 +86,7 @@ export function useRunMonitor(runId: string, active: boolean) {
         }].slice(-1000));
       } else if (kind === "terminal" && data && typeof data === "object") {
         setStatus((current) => ({ ...current, ...(data as LiveStatus) }));
+        source.close();
       } else if (kind === "stream_error" && data && typeof data === "object") {
         const error = data as { message?: string };
         setLog((current) => [...current, {

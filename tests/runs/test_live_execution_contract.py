@@ -25,6 +25,11 @@ def test_local_live_status_exposes_effective_limits_and_goal_state():
         (root / "status.json").write_text(json.dumps({
             "run_id": root.name, "state": "running", "started_at": started, "updated_at": started,
             "agent": {"current_step": 4, "max_steps": 20},
+            "live": {
+                "current_intents": [{"intent_id": "check-login", "state": "running"}],
+                "blockers": [{"intent_id": "delete-test", "state": "blocked", "reason": "roe_blocked"}],
+                "next_intents": [{"intent_id": "check-admin", "state": "open"}],
+            },
         }), encoding="utf-8")
         (agent / "usage.json").write_text(json.dumps({"total_tokens": 37, "calls": [{"total_tokens": 37}]}), encoding="utf-8")
         with sqlite3.connect(agent / "tasks.sqlite3") as db:
@@ -44,3 +49,7 @@ def test_local_live_status_exposes_effective_limits_and_goal_state():
         assert status["step"] == 4 and status["max_steps"] == 20
         assert status["goal_status"] == "in_progress"
         assert status["open_goals"] == 1
+        live = status["live"]
+        assert live["current_intents"][0]["intent_id"] == "check-login"
+        assert live["blockers"][0]["reason"] == "roe_blocked"
+        assert live["next_intents"][0]["intent_id"] == "check-admin"

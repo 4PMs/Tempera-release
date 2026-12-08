@@ -146,31 +146,36 @@ _SYSTEM = (
 )
 
 
-def http_get_intent(url: str, purpose: str) -> str:
-    return json.dumps({"kind": "http_get", "url": url, "purpose": purpose},
+def http_get_intent(url: str, purpose: str, session_ref: str | None = None) -> str:
+    payload = {"kind": "http_get", "url": url, "purpose": purpose}
+    if session_ref is not None:
+        payload["session_ref"] = session_ref
+    return json.dumps(payload,
                       ensure_ascii=False, sort_keys=True)
 
 
-def http_read_intent(url: str, purpose: str, method: str = "GET") -> str:
+def http_read_intent(url: str, purpose: str, method: str = "GET", *, session_ref: str | None = None) -> str:
     """Encode a bounded HTTP intent, including active-test methods when enabled."""
     normalized = method.upper() if isinstance(method, str) else ""
     if normalized == "GET":
-        return http_get_intent(url, purpose)
+        return http_get_intent(url, purpose, session_ref)
     if normalized != "HEAD":
         raise ValueError("invalid HTTP read method")
     return json.dumps({
         "kind": "http_get", "url": url, "purpose": purpose, "method": normalized,
+        **({"session_ref": session_ref} if session_ref is not None else {}),
     }, ensure_ascii=False, sort_keys=True)
 
 
 def http_request_intent(url: str, purpose: str, method: str = "GET", *,
                         query: dict[str, str] | None = None,
                         headers: dict[str, str] | None = None,
-                        body_kind: str = "none", body=None) -> str:
+                        body_kind: str = "none", body=None,
+                        session_ref: str | None = None) -> str:
     """Encode a governed HTTP intent for any supported standard method."""
     normalized = method.upper() if isinstance(method, str) else ""
     if normalized == "GET" and not query and not headers and body_kind == "none" and body is None:
-        return http_read_intent(url, purpose)
+        return http_read_intent(url, purpose, session_ref=session_ref)
     if normalized not in _HTTP_METHODS:
         raise ValueError("invalid HTTP request method")
     if body_kind not in {"none", "json", "form"}:
@@ -186,6 +191,7 @@ def http_request_intent(url: str, purpose: str, method: str = "GET", *,
     return json.dumps({
         "kind": "http_request", "url": url, "purpose": purpose, "method": normalized,
         "query": query or {}, "headers": headers or {}, "body_kind": body_kind, "body": body,
+        **({"session_ref": session_ref} if session_ref is not None else {}),
     }, ensure_ascii=False, sort_keys=True)
 
 
@@ -200,7 +206,7 @@ def parse_http_request_intent(text: str) -> tuple[str, str, str, dict, dict, str
     except (TypeError, ValueError):
         raise ValueError("invalid HTTP intent") from None
     if (not isinstance(value, dict)
-            or not set(value).issubset({"kind", "url", "purpose", "method", "query", "headers", "body_kind", "body"})
+            or not set(value).issubset({"kind", "url", "purpose", "method", "query", "headers", "body_kind", "body", "session_ref"})
             or not {"kind", "url", "purpose"}.issubset(value)
             or value.get("kind") not in {"http_get", "http_request"}
             or not isinstance(value.get("url"), str)
@@ -227,6 +233,9 @@ def parse_http_request_intent(text: str) -> tuple[str, str, str, dict, dict, str
     if body_kind == "form" and (
             not isinstance(body, dict)
             or not all(isinstance(key, str) and isinstance(item, str) for key, item in body.items())):
+        raise ValueError("invalid HTTP intent")
+    session_ref = value.get("session_ref")
+    if session_ref is not None and (not isinstance(session_ref, str) or not session_ref.strip()):
         raise ValueError("invalid HTTP intent")
     return method, value["url"], value["purpose"], query, headers, body_kind, body
 
@@ -302,6 +311,7 @@ _TOOLS = [
             "method": {"type": "string", "enum": ["GET", "HEAD"]},
             "query": {"type": "object", "additionalProperties": {"type": "string"}},
             "headers": {"type": "object", "additionalProperties": {"type": "string"}},
+            "session_ref": {"type": "string"},
             "body_kind": {"type": "string", "enum": ["none"]},
             "body": {"type": "null"},
             "intent_id": {"type": "string"},
@@ -322,6 +332,7 @@ _TOOLS = [
             "method": {"type": "string", "enum": ["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"]},
             "query": {"type": "object", "additionalProperties": {"type": "string"}},
             "headers": {"type": "object", "additionalProperties": {"type": "string"}},
+            "session_ref": {"type": "string"},
             "body_kind": {"type": "string", "enum": ["none", "json", "form"]},
             "body": {"type": ["object", "array", "null"]},
             "intent_id": {"type": "string"},
@@ -1144,7 +1155,7 @@ class AssessmentPlanner:
                     call, args, message, required={"url", "purpose", "method"},
                     optional=("query", "headers", "body_kind", "body", "intent_id", "depends_on", "asset_scope",
                               "methodology_id", "methodology_version", "completion_conditions",
-                              "required_evidence", "resource_constraints", "plan_version", "objective_id", "covers"),
+                              "required_evidence", "resource_constraints", "plan_version", "objective_id", "covers", "session_ref"),
                 )
                 url, purpose, method = args["url"], args["purpose"], args["method"]
                 if isinstance(purpose, str) and len(purpose) > 300:
@@ -1153,7 +1164,10 @@ class AssessmentPlanner:
                 headers = args.get("headers", {})
                 body_kind = args.get("body_kind", "none")
                 body = args.get("body")
+                session_ref = args.get("session_ref")
                 field_errors = {}
+                if session_ref is not None and (not isinstance(session_ref, str) or not session_ref.strip()):
+                    field_errors["session_ref"] = "must be a non-empty string"
                 if not isinstance(url, str):
                     field_errors["url"] = "must be a string"
                 if not isinstance(purpose, str) or not purpose.strip():
@@ -1196,11 +1210,12 @@ class AssessmentPlanner:
                     if _is_scope_refusal(exc):
                         self.scope_refusals = [*self.scope_refusals,
                                                {"summary": http_request_intent(url, purpose, method, query=query,
-                                                                                headers=headers, body_kind=body_kind, body=body),
+                                                                                headers=headers, body_kind=body_kind, body=body,
+                                                                                session_ref=session_ref),
                                                 "url": url}]
                     continue
                 summary = http_request_intent(url, purpose, method, query=query, headers=headers,
-                                              body_kind=body_kind, body=body)
+                                              body_kind=body_kind, body=body, session_ref=session_ref)
             elif call.name == "scoped_http_get":
                 message = "HTTP 진단 도구 인자가 올바르지 않습니다"
                 _require_tool_fields(
@@ -1208,7 +1223,7 @@ class AssessmentPlanner:
                     optional=("method", "query", "headers", "body_kind", "body", "intent_id", "depends_on", "asset_scope",
                               "methodology_id", "methodology_version", "completion_conditions",
                               "required_evidence", "resource_constraints", "plan_version",
-                              "objective_id", "covers"),
+                              "objective_id", "covers", "session_ref"),
                 )
                 url, purpose = args["url"], args["purpose"]
                 if isinstance(purpose, str) and len(purpose) > 300:
@@ -1228,6 +1243,7 @@ class AssessmentPlanner:
                 method = args.get("method", "GET")
                 query = args.get("query", {})
                 headers = args.get("headers", {})
+                session_ref = args.get("session_ref")
                 body_kind = args.get("body_kind", "none")
                 body = args.get("body")
                 if not isinstance(query, dict) or not isinstance(headers, dict):

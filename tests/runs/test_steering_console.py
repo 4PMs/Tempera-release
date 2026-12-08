@@ -77,6 +77,25 @@ class Table(unittest.TestCase):
         self.assertEqual([c["text"] for c in claimed], ["focus on /admin"])
         self.assertEqual(steering.rows(self.db)[0]["state"], "processing")
 
+    def test_a_resumed_run_queues_against_its_current_task_not_the_oldest_one(self):
+        """A follow-up instruction that resumes an ended Run (local_orchestrator.add_prompt, with a continuation_instruction
+        set) makes the agent runner create a fresh task row in this same database rather than reusing the old one
+        (tempera.agent.runner.execute): the Coordinator then reads only the task id run.json was updated to point at.
+        A steer message sent after that must queue against that new task, or it sits "queued" forever against a task
+        nothing is driving any more, no matter how long the Run keeps running."""
+        store = TaskStore(self.db)
+        resumed_task = store.create("assessment", "resumed goal")   # the id after setUp's own task: the current one
+        store.admit(resumed_task, ready=True)
+        store.bootstrap(resumed_task, goals=["g"])
+        steering.record(self.db, "focus on /admin", state="queued")
+        self.assertEqual(store.queued_instruction_count(resumed_task), 1)
+        self.assertEqual(store.queued_instruction_count(1), 0)   # the first task from setUp: abandoned, must see none of it
+
+    def test_task_store_enables_wal_for_concurrent_steering(self):
+        with closing(sqlite3.connect(self.db)) as db:
+            mode = db.execute("PRAGMA journal_mode").fetchone()[0]
+        self.assertEqual(mode.lower(), "wal")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -661,11 +661,23 @@ class WorkerToolDispatcher:
             write_audit["autofill"] = autofill
 
         normalized_method = method.upper() if isinstance(method, str) else method
+        session_ref = None
+        try:
+            encoded_intent = json.loads(intent.get("text", ""))
+            if isinstance(encoded_intent, dict):
+                session_ref = encoded_intent.get("session_ref")
+                if session_ref is not None and (
+                    not isinstance(session_ref, str) or not session_ref.strip()
+                ):
+                    raise ValueError("session_ref must be a non-empty string")
+        except json.JSONDecodeError:
+            pass
         effective_may_modify_state = may_modify_state or normalized_method not in {"GET", "HEAD", "OPTIONS"}
         outcome = self.boundary.execute(
             self.task_id, intent_id, owner,
             HttpAction(normalized_method, url, purpose, risk=risk, may_modify_state=effective_may_modify_state,
                        query=query or {}, headers=headers or {}, body_kind=body_kind, body=body,
+                       session_ref=session_ref,
                        allow_sensitive_values=(
                            self.capability_only and tool_name == "scoped_http_write"
                        )),

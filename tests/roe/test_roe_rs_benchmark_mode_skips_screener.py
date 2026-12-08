@@ -33,11 +33,30 @@ class RoeRsBenchmarkModeSkipsScreener(unittest.TestCase):
             self.assertEqual(config["configuration_contract"]["effective"]["response_filter"], "metadata_only")
             self.assertNotIn("roe_rs", config)
 
-    def test_full_mode_binds_the_protected_filter(self):
+    def test_model_judged_modes_are_refused(self):
+        """"full" and "benchmark" need a local judge model (Ollama) this Console does not run by default; every
+        response silently failed closed with nothing to ask, so a Run could end having seen no real content at all.
+        The Console refuses them outright rather than starting a Run that cannot work."""
+        for mode in ("full", "benchmark"):
+            with self.subTest(mode), tempfile.TemporaryDirectory() as directory:
+                with self.assertRaisesRegex(ValueError, "unsupported ROE-RS masking mode"):
+                    self._config(directory, mode)
+
+    def test_passthrough_is_the_default_and_keeps_the_real_response(self):
         with tempfile.TemporaryDirectory() as directory:
-            config = self._config(directory, "full")
-            self.assertEqual(config["roe_rs"]["masking_mode"], "full")
-            self.assertTrue(config["roe_rs"]["enabled"])
+            from apps.console.backend.runs.local_orchestrator import LocalOrchestrator
+
+            root = Path(directory)
+            orchestrator = LocalOrchestrator(root / "runs", root / "keys")
+            saved, _ = orchestrator._build_config(root / "run", {
+                "model": "deepseek-chat", "provider": "deepseek", "provider_api_key": "abcdefgh",
+                "target_url": "http://127.0.0.1:8000", "run_profile": "assessment",
+            })
+            config = saved["_config"]
+            self.assertEqual(config["roe_rs_masking_mode"], "passthrough")
+            self.assertEqual(config["response_filter"], "passthrough")
+            self.assertNotIn("roe_rs", config)
+            self.assertEqual(config["configuration_contract"]["effective"]["response_filter"], "passthrough")
 
 
 if __name__ == "__main__":

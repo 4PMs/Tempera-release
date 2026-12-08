@@ -4,7 +4,9 @@ from __future__ import annotations
 import json
 import re
 import secrets
+from contextlib import contextmanager
 from dataclasses import dataclass
+from threading import RLock
 from typing import ClassVar
 from urllib.parse import urlsplit
 
@@ -64,6 +66,7 @@ class HttpSessionManager:
         self._proxy_url = self._validate_proxy_url(proxy_url)
         anonymous = self._new_session()
         self._sessions: dict[str, requests.Session] = {"anonymous": anonymous}
+        self._locks: dict[str, RLock] = {"anonymous": RLock()}
         self._origins: dict[str, tuple[str, str, int] | None] = {"anonymous": None}
         self._secret_values: set[str] = set()
         self._secret_refs: dict[str, str] = {}
@@ -163,6 +166,7 @@ class HttpSessionManager:
                 session.cookies.set(name, value, domain=host, path=path, secure=secure)
                 registered_secrets.add(value)
         self._sessions[ref] = session
+        self._locks[ref] = RLock()
         self._origins[ref] = bound_origin
         self._verified_principals[ref] = None
         self._secret_values.update(value for value in registered_secrets if value)
@@ -179,6 +183,14 @@ class HttpSessionManager:
         ):
             raise ValueError("session reference is bound to a different origin")
         return self._sessions[key]
+
+    @contextmanager
+    def locked(self, ref: str | None, *, url: str | None = None):
+        """Use one session serially so cookie updates cannot race parallel Workers."""
+        key = ref or "anonymous"
+        session = self.get(key, url=url)
+        with self._locks[key]:
+            yield session
 
     def register_secret(self, value: str, *, owner_session_ref: str | None = None) -> str:
         """Store a runtime-only value and return an opaque, immutable reference."""
@@ -310,6 +322,7 @@ class HttpSessionManager:
             raise ValueError("unknown session reference")
         self.clear_transient_secrets(ref)
         self._sessions.pop(ref)
+        self._locks.pop(ref, None)
         session.cookies.clear()
         session.headers.clear()
         session.close()
@@ -330,6 +343,7 @@ class HttpSessionManager:
             session.close()
         self._sessions.clear()
         self._origins.clear()
+        self._locks.clear()
         self._secret_values.clear()
         self._secret_refs.clear()
         self._secret_owners.clear()

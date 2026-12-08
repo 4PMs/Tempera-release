@@ -303,6 +303,7 @@ class TaskStore:
     def __init__(self, path: Path, *, readonly=False):
         self.path = Path(path)
         self.readonly = readonly
+        self._wal_initialized = False
         if readonly:
             return
         with self._connect() as db:
@@ -383,7 +384,14 @@ class TaskStore:
         with closing(sqlite3.connect(database, uri=self.readonly)) as db, db:
             db.row_factory = sqlite3.Row
             db.execute('PRAGMA foreign_keys=ON')
-            db.execute('PRAGMA busy_timeout=5000')
+            db.execute('PRAGMA busy_timeout=10000')
+            if write and not self._wal_initialized:
+                try:
+                    db.execute('PRAGMA journal_mode=WAL')
+                    db.execute('PRAGMA synchronous=NORMAL')
+                except sqlite3.OperationalError:
+                    pass
+                self._wal_initialized = True
             db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
             yield db
 

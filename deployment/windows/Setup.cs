@@ -112,27 +112,6 @@ internal static class Setup {
         }
     }
 
-    // Ollama is only for reading RoE documents with a local model. Tempera works without it, so it is asked, never assumed,
-    // and a failure here leaves the finished install as it is. TEMPERA_WITH_OLLAMA=1/0 answers for unattended setups.
-    static void InstallOllamaIfChosen(string docker) {
-        string preset = Environment.GetEnvironmentVariable("TEMPERA_WITH_OLLAMA");
-        bool want = preset == "1" || (preset != "0" && MessageBox.Show(
-            "RoE(교전 규칙) 문서를 읽는 로컬 LLM(Ollama)도 설치할까요?\n\n아니요를 눌러도 Tempera는 모두 동작합니다. 이 경우 RoE 문서는 정해진 형식의 항목만 읽습니다.\n설치하면 내려받는 데 수 GB와 시간이 듭니다.",
-            "Tempera 설치", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes);
-        if (!want) return;
-        try {
-            string model = Environment.GetEnvironmentVariable("TEMPERA_OLLAMA_MODEL") ?? "qwen2.5:7b";
-            if (Run(docker, "compose --profile ollama pull ollama", false, true) != 0) throw new Exception("Ollama 이미지를 내려받지 못했습니다.");
-            File.WriteAllText(Path.Combine(Root, ".with-ollama"), "1");
-            if (Run(docker, "compose --profile ollama up -d --no-build --pull never --wait --wait-timeout 120", false, true) != 0) throw new Exception("Ollama를 시작하지 못했습니다.");
-            if (Run(docker, "compose exec -T ollama ollama pull " + model, false, true) != 0) throw new Exception("모델 " + model + "을(를) 내려받지 못했습니다.");
-        } catch (Exception e) {
-            Console.Error.WriteLine(e.Message);
-            if (Environment.GetEnvironmentVariable("TEMPERA_SETUP_NO_BROWSER") != "1")
-                MessageBox.Show(e.Message + "\n\nTempera는 Ollama 없이 설치됐습니다. 나중에 TEMPERA_WITH_OLLAMA=1 로 start.bat을 실행하면 다시 시도합니다.", "Tempera 설치");
-        }
-    }
-
     [STAThread]
     static int Main(string[] args) {
         try {
@@ -156,7 +135,6 @@ internal static class Setup {
                         File.Copy(Path.Combine(stage, name), Path.Combine(Root, name), true);
                     if (Run(docker, "compose up -d --no-build --pull never --wait --wait-timeout 90", false, true) != 0)
                         throw new Exception("콘솔 시작 실패. 8080 포트 사용 여부와 Docker 상태를 확인하세요.");
-                    InstallOllamaIfChosen(docker);
                 } finally { Directory.Delete(stage, true); }
                 if (!String.Equals(Environment.GetEnvironmentVariable("TEMPERA_SETUP_NO_BROWSER"), "1")) {
                     string port = Environment.GetEnvironmentVariable("TEMPERA_PORT") ?? "8080";

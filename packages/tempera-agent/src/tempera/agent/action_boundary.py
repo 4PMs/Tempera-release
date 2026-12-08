@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
+from contextlib import nullcontext
 from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
@@ -21,6 +22,7 @@ import requests
 
 from tempera.db.tasks import TaskStore
 from tempera.db.assets import AssetStore
+from tempera.executor.http_session_manager import HttpSessionManager
 from tempera.decision.models import DecisionOutcome, DecisionRecord, DecisionStage
 from tempera.restraint.restraint_engine import RestraintEngine
 from tempera.restraint.impact_policy import ImpactPolicy, assess_action
@@ -74,6 +76,7 @@ class HttpAction:
     deadline_at: float | None = None
     allow_sensitive_values: bool = False
     cancel_check: Callable[[], bool] | None = field(default=None, compare=False, repr=False)
+    session_ref: str | None = None
 
     @property
     def payload(self) -> HttpActionPayload:
@@ -95,6 +98,7 @@ class HttpAction:
     def fingerprint(self) -> str:
         # Full values are hashed for the explicitly enabled query-variant mode.
         payload = self.payload.to_dict()
+        payload["session_ref"] = self.session_ref or "anonymous"
         encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True,
                              separators=(',', ':'), default=str).encode('utf-8')
         return hashlib.sha256(encoded).hexdigest()
@@ -185,6 +189,7 @@ def _attempt_key(action: HttpAction, scope: ActionScope) -> str:
             and has_query):
         return 'value:' + action.fingerprint()
     logical = format_http_action_identity(action.payload.logical_identity())
+    logical += f"\x00session={action.session_ref or 'anonymous'}"
     return 'logical:' + hashlib.sha256(logical.encode('utf-8')).hexdigest()
 
 
@@ -192,7 +197,8 @@ class RequestsHttpTransport:
     """Single request transport; redirects, proxy environment and retries are disabled."""
 
     def __init__(self, *, timeout_seconds: float = DEFAULT_REQUEST_TIMEOUT_SECONDS, body_limit: int | None = DEFAULT_TRANSPORT_BODY_LIMIT,
-                 session: requests.Session | None = None):
+                 session: requests.Session | None = None,
+                 session_manager: HttpSessionManager | None = None):
         if timeout_seconds <= 0 or (body_limit is not None and body_limit < 1):
             raise ValueError('transport limits must be positive')
         self.timeout_seconds = timeout_seconds
@@ -200,6 +206,7 @@ class RequestsHttpTransport:
         # A default transport can be shared by parallel Workers. Requests
         # sessions are per call so cookies and mutable adapters are not shared.
         self.session = session
+        self.session_manager = session_manager
         if session is not None:
             session.trust_env = False
 
@@ -220,10 +227,19 @@ class RequestsHttpTransport:
             if not any(key.lower() == 'content-type' for key in headers):
                 headers['Content-Type'] = ('application/json' if action.body_kind == 'json'
                                            else 'application/x-www-form-urlencoded')
-        session = self.session or requests.Session()
-        session.trust_env = False
+        session_ref = action.session_ref
+        owned_session = self.session is None and self.session_manager is None
+        session = self.session
+        if session is None and self.session_manager is None:
+            session = requests.Session()
+        if session is not None:
+            session.trust_env = False
         try:
-            with session.request(action.method, action.url, **options) as response:
+            lock = (self.session_manager.locked(session_ref, url=action.url)
+                    if self.session_manager is not None else None)
+            with (lock or nullcontext(session)) as active_session, active_session.request(
+                action.method, action.url, **options
+            ) as response:
                 body = bytearray()
                 for chunk in response.iter_content(chunk_size=8192):
                     if action.cancel_check is not None and action.cancel_check():
@@ -240,7 +256,7 @@ class RequestsHttpTransport:
                 return RawResponse(response.status_code, response.headers.get('Content-Type'),
                                    bytes(body), encoding=response.encoding, headers=_raw_headers(response))
         finally:
-            if self.session is None:
+            if owned_session:
                 session.close()
 
 

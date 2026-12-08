@@ -18,6 +18,7 @@ from threading import Thread
 from time import monotonic, time
 
 from tempera.db.tasks import TaskStore
+from tempera.orchestration.control import AbortCause, RunControlChannel
 from tempera.orchestration.progress import DEFAULT_STALL_ROUNDS, ProgressTracker
 from tempera.verification.claims import ClaimSpec
 
@@ -106,10 +107,20 @@ class WorkerContext:
     owner: str
     pause_generation: int
     _active: Callable[[], bool]
+    _control: RunControlChannel | None = None
 
     def is_cancelled(self) -> bool:
         """Return true after an operator or task transition retires this work."""
+        if self._control is not None and self._control.is_cancelled():
+            return True
         return not self._active()
+
+    def has_steer(self) -> bool:
+        """Return true when an operator steer is waiting in memory (PreToolUse check)."""
+        return self._control is not None and self._control.has_steer()
+
+    def abort_cause(self) -> AbortCause | None:
+        return self._control.abort_cause() if self._control is not None else None
 
 
 Planner = Callable[[dict], PlanResult]
@@ -151,7 +162,7 @@ class TaskCoordinator:
                  followup_admitter=None, eligibility=None, budget_gate=None,
                  schedule_weights=None, stall_rounds=DEFAULT_STALL_ROUNDS,
                  closing_round=False, closing_round_seconds=120.0, goal_claim_verifier=None,
-                 capability_only=False):
+                 capability_only=False, control: RunControlChannel | None = None):
         if (type(planner_coalesce_seconds) not in (int, float)
                 or not isfinite(planner_coalesce_seconds)
                 or not 0 <= planner_coalesce_seconds <= 1):
@@ -173,6 +184,7 @@ class TaskCoordinator:
         self.clock = clock
         self.planner_coalesce_seconds = float(planner_coalesce_seconds)
         self.planner_heartbeat_seconds = float(planner_heartbeat_seconds)
+        self.control = control
         self.finding_recorder = finding_recorder
         self.finding_verifier = finding_verifier
         self.verification_observer = verification_observer
@@ -547,6 +559,11 @@ class TaskCoordinator:
                         elif current_context:
                             raise
                     except Exception as exc:  # noqa: BLE001 - keep Workers alive after a Planner error.
+                        if type(exc).__name__ == 'PlannerProviderCancelledError' or (
+                                self.control is not None and self.control.is_cancelled()):
+                            if steer_ids:
+                                self.store.requeue_instructions(steer_ids)
+                            continue
                         if steer_ids:
                             self.store.finish_instructions(steer_ids, 'failed', f'planner_error:{type(exc).__name__}')
                         if current_context:
@@ -657,10 +674,20 @@ class TaskCoordinator:
                         wait(calls, timeout=min(0.1, remaining), return_when=FIRST_COMPLETED)
                         continue
                     return finish(self._settle_timeout(task_id, settle_by))
-                if state['status'] == 'paused':
-                    if pending:
-                        wait(pending, timeout=0.1, return_when=FIRST_COMPLETED)
+                if state['status'] == 'paused' or (self.control is not None and self.control.is_cancelled()):
+                    if pending or planning is not None:
+                        wait((*pending, *((planning[0],) if planning else ())),
+                             timeout=0.1, return_when=FIRST_COMPLETED)
                         continue
+                    if planning_steer:
+                        self.store.requeue_instructions(planning_steer)
+                        planning_steer = []
+                    if self.control is not None and self.control.is_cancelled():
+                        cause = self.control.abort_cause()
+                        if cause == AbortCause.PAUSED_BY_USER:
+                            self.store.pause(task_id)
+                            return finish('paused')
+                        return finish('stopped')
                     if self.store.show(task_id)['status'] != 'paused':
                         continue
                     return finish('paused')
@@ -747,6 +774,13 @@ class TaskCoordinator:
                         wait(pending, timeout=min(remaining, 0.05),
                              return_when=FIRST_COMPLETED)
                         continue
+                control_steers = self.control.drain_steers() if self.control is not None else []
+                for steer_text in control_steers:
+                    if not self.store.queued_instruction_count(task_id):
+                        try:
+                            self.store.add_instruction(task_id, steer_text)
+                        except ValueError:
+                            pass
                 steering = state['status'] != 'paused' and self.store.queued_instruction_count(task_id) > 0
                 if (planning is None and state['open_goal_ids']
                         and planner_calls < max_planner_calls
@@ -808,6 +842,7 @@ class TaskCoordinator:
                             task_id, intent_id, owner,
                             expected_pause_generation=generation,
                         ),
+                        _control=self.control,
                     )
                     pending[_start_call(
                         invoke_worker, self.store.show(task_id), intent, context,

@@ -57,11 +57,17 @@ def screen(text: str, allowed_hosts: set[str]) -> str | None:
 def _connect(database: Path) -> sqlite3.Connection:
     db = sqlite3.connect(database, timeout=10, isolation_level=None)
     db.row_factory = sqlite3.Row
+    db.execute("PRAGMA busy_timeout = 10000")
+    try:
+        db.execute("PRAGMA journal_mode = WAL")
+        db.execute("PRAGMA synchronous = NORMAL")
+    except sqlite3.OperationalError:
+        pass
     return db
 
 
-RECORD_RETRIES = 3
-RECORD_RETRY_DELAY_S = 0.3
+RECORD_RETRIES = 5
+RECORD_RETRY_DELAY_S = 0.2
 
 
 def record(database: Path, text: str, *, state: str, reason: str | None = None) -> int:
@@ -78,7 +84,11 @@ def record(database: Path, text: str, *, state: str, reason: str | None = None) 
         try:
             with closing(_connect(database)) as db:
                 db.execute(DDL)
-                task = db.execute("SELECT id FROM tasks ORDER BY id LIMIT 1").fetchone()
+                # The newest task, not the oldest: a follow-up instruction that resumes an ended Run (add_prompt) creates a
+                # fresh task row in this same database rather than reusing the old one, and the Coordinator reads only
+                # the task id run.json now points at. Queuing against the oldest row queued it against a task nothing
+                # is driving any more, so it sat "queued" forever no matter how long the Run kept running.
+                task = db.execute("SELECT id FROM tasks ORDER BY id DESC LIMIT 1").fetchone()
                 if task is None:
                     raise ValueError("this Run has no task to steer")
                 return db.execute(
@@ -98,8 +108,9 @@ def rows(database: Path | None) -> list[dict]:
     if database is None:
         return []
     try:
-        with closing(sqlite3.connect(f"file:{database}?mode=ro", uri=True, timeout=0.5)) as db:
+        with closing(sqlite3.connect(f"file:{database}?mode=ro", uri=True, timeout=1.0)) as db:
             db.row_factory = sqlite3.Row
+            db.execute("PRAGMA busy_timeout = 1000")
             if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='operator_instructions'").fetchone():
                 return []
             return [dict(row) for row in db.execute("SELECT * FROM operator_instructions ORDER BY id")]

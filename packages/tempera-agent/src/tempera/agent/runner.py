@@ -44,6 +44,7 @@ from tempera.agent.methodology import (
     capability_summary,
     methodology_for_tool,
 )
+from tempera.orchestration.control import RunControlChannel
 from tempera.agent.coordination import (
     IntentRequest,
     PlanResult,
@@ -82,6 +83,7 @@ from tempera.db.assets import AssetStore
 from tempera.db.tasks import TaskStore
 from tempera.evidence.finding_recorder import FindingRecorder
 from tempera.evidence.store import EvidenceStore
+from tempera.executor.http_session_manager import HttpSessionManager
 from tempera.intents.goal_completion import latest_http_status
 from tempera.report.report import publish
 from tempera.roe_rs.response_filter import RoeRsResponseFilter, build_response_filter
@@ -375,12 +377,16 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
     review_response = review_planner_response_enabled(config)
     if review_response and (planner_mode != "llm" or not isinstance(response_filter, RoeRsResponseFilter)):
         raise ValueError("policy.review_planner_response requires an LLM planner and enabled roe_rs")
+    session_manager = HttpSessionManager()
     if transport is None:
         transport = RequestsHttpTransport(
             timeout_seconds=float(runtime_config.request_timeout_seconds),
+            session_manager=session_manager,
         )
     # With gateway.enabled every request carries its action id and the Gateway control header (see docs/architecture/GATEWAY_CORRELATION_CONTRACT.md).
     transport = wrap_gateway_transport(config, transport)
+    control_file_env = os.environ.get("TEMPERA_CONTROL_FILE")
+    control_channel = RunControlChannel(Path(control_file_env)) if control_file_env else None
     if planner_mode == "llm" and model_provider is None:
         load_dotenv()
         model_provider = build_planner_provider(
@@ -391,6 +397,8 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             }.get(summary["provider"]),
             base_url=config.get("planner", {}).get("base_url"),
         )
+    if control_channel is not None and model_provider is not None:
+        setattr(model_provider, "control", control_channel)
     # Every model call outside the planner (reviewers, approval judge, response screener) is metered into one log.
     usage_log = UsageLog(budget=summary.get("run_token_budget"))
     budgeted_provider = (BudgetedProvider(
@@ -818,6 +826,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         closing_round=any(o.get('coverage') for o in (objectives or ()) if isinstance(o, dict)),
         # Model-led claims are judged. The model-free HTTP-status mode proves only by its own deterministic match.
         goal_claim_verifier=goal_claim_verified if planner_inner.model is not None else None,
+        control=control_channel,
     )
     try:
         status = coordinator.run(
@@ -837,6 +846,10 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             failure_code = "token_budget_exhausted"
         store.set_terminal(task_id, "failed")
         status = "failed"
+    finally:
+        if control_channel is not None:
+            control_channel.close()
+        session_manager.close()
     # This session is over unless the operator paused it: open goals are reported as concluded (inconclusive /
     # policy_limited with a reason), not as work in progress. The task itself stays resumable.
     state = store.show(task_id, concluded=status != "paused")
@@ -929,6 +942,33 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         # outcome (ok / output_truncated / empty_output / invalid_json / missing_fields / provider_error).
         "verification_calls": verification_agent.call_summary(),
         "worker_observations": worker_observations,
+        "attack_chain": [
+            {
+                "intent_id": intent.get("intent_id") or intent.get("id"),
+                "node_id": intent.get("id"),
+                "state": intent.get("state"),
+                "preconditions": {
+                    "depends_on": list(intent.get("depends_on") or ()),
+                    "required_evidence": list(intent.get("required_evidence") or ()),
+                    "completion_conditions": list(intent.get("completion_conditions") or ()),
+                },
+                "result": {
+                    "reason": intent.get("status_reason"),
+                    "evidence_refs": [
+                        item.get("evidence_sha256")
+                        for item in worker_observations
+                        if item.get("intent_id") == intent.get("id") and item.get("evidence_sha256")
+                    ],
+                    "observations": [
+                        {"outcome": item.get("outcome"), "status": item.get("observation_status"),
+                         "status_code": item.get("status_code")}
+                        for item in worker_observations
+                        if item.get("intent_id") == intent.get("id")
+                    ],
+                },
+            }
+            for intent in state["intents"]
+        ],
         "completion_judgements": completion_judgements,
         "objectives": state.get("objectives", []),
         "scheduling": state.get("scheduling", []),
