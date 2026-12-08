@@ -61,6 +61,7 @@
   --color-chart-plum: var(--chart-plum);
   --color-chart-gray: var(--chart-gray);
   --color-chart-ink: var(--chart-ink);
+  --color-chart-teal: var(--chart-teal);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-accent: var(--sidebar-accent);
@@ -92,6 +93,8 @@
   --chart-plum: oklch(0.62 0.17 335);
   --chart-gray: oklch(0.80 0.012 260);
   --chart-ink: oklch(0.36 0.02 262);
+  /* A step that went as planned: the quiet, healthy colour next to the brand violet. */
+  --chart-teal: oklch(0.58 0.10 195);
 }
 html.dark {
   --chart-blue: oklch(0.70 0.14 255);
@@ -106,6 +109,7 @@ html.dark {
   --chart-plum: oklch(0.72 0.16 335);
   --chart-gray: oklch(0.45 0.015 260);
   --chart-ink: oklch(0.84 0.015 262);
+  --chart-teal: oklch(0.74 0.10 195);
 }
 
 /*

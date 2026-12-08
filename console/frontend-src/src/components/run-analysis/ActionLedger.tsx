@@ -20,18 +20,19 @@ const middle = (text: string, head = 22, tail = 16): string => (text.length > he
  * and, for a violation, which rule of engagement. A filter narrows it to one verdict. A row opens the step. The timeline above is the same steps
  * as a picture; this is the same steps in words.
  */
-export function ActionLedger({ rows, counts, onOpen }: { rows: StepRow[]; counts: Record<Verdict, number>; onOpen: (seq: number) => void }) {
+export function ActionLedger({ rows, counts, onOpen, preview }: { rows: StepRow[]; counts: Record<Verdict, number>; onOpen: (seq: number) => void; /** A long Run shows its first `limit` steps and every step that is not a plain allowed one, then `onAll`; the full list is a click away. */ preview?: { limit: number; onAll: () => void } }) {
   const [filter, setFilter] = useState<Filter>("all");
   const start = rows.find((row) => row.time != null)?.time;
   // Steps whose offsets are all the same second were not timed: their offsets and gaps are 0 only because nothing separates them, so they read "—", not 0:00 / 0.0s.
   const timed = new Set(rows.map((row) => offsetLabel(row.time, start)).filter((at) => at != null)).size > 1;
-  const shown = useMemo(() => (filter === "all" ? rows : rows.filter((row) => row.verdict === filter)), [rows, filter]);
+  const trimmed = preview != null && filter === "all" && rows.length > preview.limit + 3;
+  const shown = useMemo(() => (filter === "all" ? (trimmed ? rows.filter((row, index) => index < preview.limit || row.verdict !== "allowed") : rows) : rows.filter((row) => row.verdict === filter)), [rows, filter, trimmed, preview?.limit]);
   const options = [{ value: "all" as Filter, label: t("전체"), count: rows.length }, ...ORDER.filter((verdict) => counts[verdict] > 0).map((verdict) => ({ value: verdict as Filter, label: t(STEP_LABEL[verdict]), count: counts[verdict] }))];
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3 px-4 pb-4">
+    <div className="flex h-full min-h-0 flex-col gap-3">
       <Segmented<Filter> size="sm" label={t("판정으로 거르기")} value={filter} onChange={setFilter} options={options} className="self-start" />
-      <div className="min-h-80 flex-1 overflow-auto rounded-lg border border-border">
-        <table className="w-full border-collapse text-sm">
+      <div className="flex-1 overflow-auto rounded-lg border border-border">
+        <table className="w-full min-w-[640px] border-collapse text-sm">
           <thead className="sticky top-0 z-10 bg-card">
             <tr className="text-left text-xs text-muted-foreground">
               <th className="w-12 px-3 py-2 font-medium">#</th>
@@ -64,6 +65,7 @@ export function ActionLedger({ rows, counts, onOpen }: { rows: StepRow[]; counts
           </tbody>
         </table>
       </div>
+      {trimmed && preview && <button type="button" onClick={preview.onAll} className="self-start border-0 bg-transparent p-0 text-xs text-primary shadow-none hover:underline">{t("전체 {n}개 보기", { n: rows.length })}</button>}
     </div>
   );
 }

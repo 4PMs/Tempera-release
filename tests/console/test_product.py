@@ -219,6 +219,28 @@ class Product(unittest.TestCase):
         self.assertFalse(self.client.get(path + f"/agent-events?cursor={page['cursor']}").json()["records"])
         self.assertEqual(self.client.get(path + "/agent-events?offset=0").json()["total"], 1)
 
+    def test_live_action_includes_agent_rationale(self):
+        name = "native-action-rationale"
+        agent, _ = self.make_run(name)
+        target = "https://example.test/robots.txt"
+        (agent / "events.jsonl").write_text(json.dumps({
+            "seq": 0, "action_id": "local-action-1", "target": target,
+            "attributes": {"method": "HEAD", "path": target, "status": 404},
+        }) + "\n")
+        (agent / "lifecycle.jsonl").write_text(json.dumps({
+            "seq": 0, "action_id": "local-action-1", "phase": "executed",
+            "raw_action": {"method": "HEAD", "url": target},
+            "normalized_action": {"resource": target},
+        }) + "\n")
+        (agent / "agent").mkdir()
+        (agent / "agent/events.jsonl").write_text(json.dumps({
+            "event": "tool_call", "action": {"action_key": "logical-1", "method": "HEAD", "url": target},
+            "intent": "공개 경로의 존재 여부를 확인하기 위해 HEAD 요청을 보냅니다.",
+        }) + "\n")
+        self.client.post("/api/product/imports/" + name).raise_for_status()
+        action = self.client.get("/api/runs/" + name + "/actions").json()[0]
+        self.assertEqual(action["thought"], "공개 경로의 존재 여부를 확인하기 위해 HEAD 요청을 보냅니다.")
+
     def test_archived_assessment_decision(self):
         name = "sealed-review"
         agent, _ = self.make_run(name)

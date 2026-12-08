@@ -2416,9 +2416,41 @@ def actions(run_id: str):
         return [{"run_id": run_id, **row} for row in orchestrator.agent_events(run_id) + orchestrator.browser_events(run_id)]
     root = directory(run_id)
     analysis_size(root)
-    rows = loader.load_actions(root)
-    if rows:
-        return [row.model_dump() for row in rows]
+    action_rows = loader.load_actions(root)
+    if action_rows:
+        result = [row.model_dump() for row in action_rows]
+        # The native action record keeps the request, while the Agent stream keeps the
+        # safe, user-facing purpose. Join them here so the live cards can show the
+        # same rationale after the Run has finished.
+        by_action = {}
+        by_target = {}
+        for event in rows(agent_log(root)):
+            if event.get("event") != "tool_call" or not isinstance(event.get("action"), dict):
+                continue
+            action = event["action"]
+            thought = event.get("intent") or action.get("thought") or action.get("reason")
+            if not isinstance(thought, str) or not thought.strip():
+                continue
+            action_id = action.get("action_id") or action.get("action_key")
+            if action_id:
+                by_action[str(action_id)] = thought
+            method = str(action.get("method") or "").upper()
+            for target in (action.get("url"), action.get("path"), action.get("target")):
+                if isinstance(target, str) and target:
+                    by_target.setdefault((method, target), []).append(thought)
+        for row in result:
+            if row.get("thought"):
+                continue
+            raw = row.get("raw_action") if isinstance(row.get("raw_action"), dict) else {}
+            thought = by_action.get(str(row.get("action_id")))
+            method = str(row.get("method") or raw.get("method") or "").upper()
+            for target in (row.get("path"), raw.get("url"), raw.get("path"), raw.get("target")):
+                if thought or not isinstance(target, str) or not target:
+                    continue
+                thought = (by_target.get((method, target)) or [None]).pop(0)
+            if thought:
+                row["thought"] = thought
+        return result
     # Older local Runs only had the ARTEX-style agent stream. Keep those Runs
     # readable instead of showing a misleading empty action timeline.
     agent_events = root / "agent" / "events.jsonl"

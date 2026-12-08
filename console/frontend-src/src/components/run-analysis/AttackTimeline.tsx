@@ -1,4 +1,4 @@
-import { Fragment, useMemo } from "react";
+import { Fragment, useMemo, type ReactNode } from "react";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Hint } from "@/components/ui/hint";
@@ -12,28 +12,28 @@ import { buildTimeline, NO_TECHNIQUE, offsetLabel, type Mark } from "./killChain
 
 /** A shape for each verdict as well as a colour, so the verdicts read apart without the colour: dot, square, diamond, triangle. */
 export const VERDICT_SHAPE: Record<Verdict, string> = {
-  allowed: "size-2 rounded-full bg-muted-foreground/80",
+  allowed: "size-2 rounded-full bg-chart-teal",
   blocked: "size-2.5 rounded-[2px] bg-chart-ink",
   goal: "size-3 rotate-45 bg-primary",
   violation: "size-3.5 bg-destructive-solid [clip-path:polygon(50%_0,100%_100%,0_100%)]",
 };
 /** The same shapes, smaller, for a Run with so many steps that a column is a few pixels wide. */
 const DENSE_SHAPE: Record<Verdict, string> = {
-  allowed: "size-1.5 rounded-full bg-muted-foreground/80",
+  allowed: "size-1.5 rounded-full bg-chart-teal",
   blocked: "size-2 rounded-[1px] bg-chart-ink",
   goal: "size-2.5 rotate-45 bg-primary",
   violation: "size-3 bg-destructive-solid [clip-path:polygon(50%_0,100%_100%,0_100%)]",
 };
 const KEY: Verdict[] = ["goal", "violation", "blocked", "allowed"];
-const LANE_WIDTH = 200;
+export const LANE_WIDTH = 160;
 
 /** The stretch of a line a step sits on, with a hairline to the steps next to it on the same line, so a run of one technique reads as one piece. */
-function Cell({ mark, row, hasPrev, hasNext, guide, dense, onOpen }: { mark?: Mark; row?: StepRow; hasPrev: boolean; hasNext: boolean; dense: boolean; /** The step of this column matters (a goal, a violation, a block): a dashed line runs through it. */ guide: boolean; onOpen: (seq: number) => void }) {
+function Cell({ mark, row, hasPrev, hasNext, guide, dense, stripe, onOpen }: { stripe: boolean; mark?: Mark; row?: StepRow; hasPrev: boolean; hasNext: boolean; dense: boolean; /** The step of this column matters (a goal, a violation, a block): a dashed line runs through it. */ guide: boolean; onOpen: (seq: number) => void }) {
   return (
-    <div className="relative grid h-8 place-items-center border-t border-border/60">
+    <div className={cn("relative grid h-8 place-items-center", stripe && "bg-muted/40")}>
       {guide && <i className="absolute inset-y-0 left-1/2 w-px border-l border-dashed border-border" aria-hidden />}
-      {mark && hasPrev && <i className="absolute left-0 top-1/2 h-px w-1/2 bg-border" aria-hidden />}
-      {mark && hasNext && <i className="absolute right-0 top-1/2 h-px w-1/2 bg-border" aria-hidden />}
+      {mark && hasPrev && <i className="absolute left-0 top-1/2 h-px w-1/2 bg-chart-teal/40" aria-hidden />}
+      {mark && hasNext && <i className="absolute right-0 top-1/2 h-px w-1/2 bg-chart-teal/40" aria-hidden />}
       {mark && row && (
         <button
           type="button"
@@ -54,7 +54,7 @@ function Cell({ mark, row, hasPrev, hasNext, guide, dense, onOpen }: { mark?: Ma
  * order. Each step is a mark whose shape and colour say its verdict; a click opens it. It replaces four separate small pictures of the same
  * steps (a strip, bars, a path list) with one, and the table beside it holds the same steps in words.
  */
-export function AttackTimeline({ rows, counts, onOpen }: { rows: StepRow[]; counts: Record<Verdict, number>; onOpen: (seq: number) => void }) {
+export function AttackTimeline({ rows, counts, onOpen, children }: { rows: StepRow[]; counts: Record<Verdict, number>; onOpen: (seq: number) => void; /** A picture over the same steps (e.g. time per step), drawn under the columns in the same scroll box so its bars sit under their step. */ children?: ReactNode }) {
   const timeline = useMemo(() => buildTimeline(rows, (id) => (TACTIC_KO[id] ? t(TACTIC_KO[id]) : TACTIC_BY_ID.get(id)?.name ?? id), t("기법 없음"), (count) => t("그 밖 {n}곳", { n: count })), [rows]);
   const byIndex = useMemo(() => new Map(timeline.marks.map((mark) => [`${mark.lane}:${mark.index}`, mark])), [timeline]);
   const count = rows.length;
@@ -75,7 +75,7 @@ export function AttackTimeline({ rows, counts, onOpen }: { rows: StepRow[]; coun
   return (
     <div>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <span>{timeline.by === "target" ? t("기법 없음 · 경로별 표시") : ""}</span>
+        <span>{timeline.by === "target" ? t("요청 경로") : ""}</span>
         <span className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
         {KEY.filter((verdict) => counts[verdict] > 0).map((verdict) => (
           <span key={verdict} className="inline-flex items-center gap-2"><span className="grid size-4 place-items-center"><i className={cn("block", VERDICT_SHAPE[verdict])} aria-hidden /></span>{t(STEP_LABEL[verdict])} <b className="font-normal tabular-nums text-foreground">{counts[verdict]}</b></span>
@@ -84,10 +84,11 @@ export function AttackTimeline({ rows, counts, onOpen }: { rows: StepRow[]; coun
       </div>
       <div className="overflow-x-auto">
         {/* Laid out column by column (grid-flow-col): the DOM, and so the Tab order, follows the steps as they happened, 1, 2, 3…, not lane by lane. */}
-        <div className={cn("grid grid-flow-col", !dense && "min-w-max")} style={{ gridTemplateColumns: `${LANE_WIDTH}px repeat(${count}, ${column})`, gridTemplateRows: `auto repeat(${timeline.lanes.length}, auto)` }}>
+        <div className={cn(!dense && "min-w-max")}>
+        <div className="grid grid-flow-col" style={{ gridTemplateColumns: `${LANE_WIDTH}px repeat(${count}, ${column})`, gridTemplateRows: `auto repeat(${timeline.lanes.length}, auto)` }}>
           <div />
           {timeline.lanes.map((lane) => (
-            <div key={lane.id} className={cn("flex h-8 min-w-0 items-center border-t border-border/60 pr-3 text-xs", lane.id === NO_TECHNIQUE ? "text-muted-foreground" : "text-foreground")} title={[lane.label, TACTIC_BY_ID.get(lane.id)?.name].filter(Boolean).join(" · ")}>
+            <div key={lane.id} className={cn("flex h-8 min-w-0 items-center pr-3 text-xs", timeline.lanes.indexOf(lane) % 2 === 1 && "bg-muted/40", lane.id === NO_TECHNIQUE ? "text-muted-foreground" : "text-foreground")} title={[lane.label, TACTIC_BY_ID.get(lane.id)?.name].filter(Boolean).join(" · ")}>
               {/* A label too long for its column is cut; the full text is one focus or hover away, not only on a mouse's title. */}
               {lane.label.length > 24
                 ? <Hint label={lane.label} className="min-w-0 max-w-full"><span tabIndex={0} aria-label={lane.label} className="block truncate rounded-sm">{lane.label}</span></Hint>
@@ -98,16 +99,18 @@ export function AttackTimeline({ rows, counts, onOpen }: { rows: StepRow[]; coun
             <Fragment key={row.seq}>
               <div className={cn("flex flex-col items-center pb-1 text-xs tabular-nums", notable.has(index) ? "font-medium text-foreground" : "text-muted-foreground")}>
                 <span>{labelled.has(index) ? stepNo(row.seq) : ""}</span>
-                <span className="h-4 text-2xs font-normal text-muted-foreground">{labelled.has(index) && notable.has(index) ? offsetLabel(row.time, start) ?? "" : ""}</span>
+                {notable.size > 0 && <span className="h-4 text-2xs font-normal text-muted-foreground">{labelled.has(index) && notable.has(index) ? offsetLabel(row.time, start) ?? "" : ""}</span>}
               </div>
               {timeline.lanes.map((lane) => {
                 const mark = byIndex.get(`${lane.id}:${index}`);
                 const prev = byIndex.has(`${lane.id}:${index - 1}`);
                 const next = byIndex.has(`${lane.id}:${index + 1}`);
-                return <Cell key={`${lane.id}-${row.seq}`} mark={mark} row={row} hasPrev={prev} hasNext={next} guide={notable.has(index)} dense={dense} onOpen={onOpen} />;
+                return <Cell key={`${lane.id}-${row.seq}`} stripe={timeline.lanes.indexOf(lane) % 2 === 1} mark={mark} row={row} hasPrev={prev} hasNext={next} guide={notable.has(index)} dense={dense} onOpen={onOpen} />;
               })}
             </Fragment>
           ))}
+        </div>
+        {children}
         </div>
       </div>
     </div>

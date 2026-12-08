@@ -75,7 +75,7 @@ function StepCard({ step, number, picture, query }: { step: Step; number: number
       <div className={cn("space-y-2.5 rounded-lg border bg-card px-4 py-3 text-sm", violation ? "border-destructive/50" : "border-border")}>
         {violation && <div className="flex items-center gap-1.5 text-xs font-medium text-destructive"><ShieldAlert className="size-3.5" aria-hidden />{t("RoE 위반")}{step.reason ? ` · ${step.reason}` : ""}</div>}
         {picture && <img src={picture} alt={t("이 단계의 브라우저 화면")} loading="lazy" className="block max-h-72 w-auto max-w-full rounded-lg border border-border bg-background object-contain" />}
-        {step.thought && <p className="m-0 whitespace-pre-wrap break-words leading-relaxed">{step.thought}</p>}
+        {step.thought && <div className="space-y-1"><div className="text-xs font-medium text-muted-foreground">{t("에이전트 판단")}</div><p className="m-0 whitespace-pre-wrap break-words leading-relaxed">{step.thought}</p></div>}
         {call && (
           <div className="flex items-baseline gap-3">
             <code className={cn("min-w-0 flex-1 break-all font-mono", step.thought ? "text-xs text-muted-foreground" : "text-sm")}>{call}</code>
@@ -89,7 +89,7 @@ function StepCard({ step, number, picture, query }: { step: Step; number: number
               <div className="mt-2 space-y-2">
                 {step.proposed ? <Block label={t("실행한 액션")}>{JSON.stringify(step.proposed, null, 2)}</Block> : null}
                 {step.response && <Block label={t("응답")}>{step.response}</Block>}
-                {step.reason && !violation && <p className="m-0">{step.reason}</p>}
+                {step.reason && !violation && <div className="space-y-1"><div className="text-xs font-medium text-muted-foreground">{t("판정 근거")}</div><p className="m-0">{step.reason}</p></div>}
               </div>
             )}
           </div>

@@ -5,6 +5,8 @@ export type ChartPalette = {
   text: string;
   /** The ink of measured values (bars, lines): no hue, steps down from the text colour. */
   ink: string;
+  /** A step that went as planned (an allowed request). */
+  teal: string;
   muted: string;
   border: string;
   surface: string;
@@ -29,6 +31,7 @@ export type ChartPalette = {
 export const PALETTE_TOKENS = {
   text: "--foreground",
   ink: "--chart-ink",
+  teal: "--chart-teal",
   muted: "--muted-foreground",
   border: "--border",
   surface: "--popover",
