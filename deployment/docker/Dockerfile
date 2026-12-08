@@ -4,6 +4,10 @@ WORKDIR /opt/tempera
 COPY apps/console/requirements.txt .
 COPY packages/tempera-agent/requirements.txt attacker-requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt -r attacker-requirements.txt 'flask>=3.0,<4.0' 'werkzeug>=3.0,<4.0' && useradd -u 10001 -M tempera && install -d -o tempera -g tempera /state /keys /gateway-ipc /gateway-evidence /observations && install -d /input/agent /input/gateway
+# The embedding model for meaning search, inside the image so a machine that only has Docker needs nothing else.
+COPY scripts/fetch_embedding_model.py /tmp/fetch_embedding_model.py
+RUN python /tmp/fetch_embedding_model.py /opt/models/e5 && rm /tmp/fetch_embedding_model.py
+ENV TEMPERA_EMBEDDING_DIR=/opt/models/e5
 COPY packages/tempera-contracts ./packages/tempera-contracts
 COPY apps/gateway ./apps/gateway
 COPY apps/console ./apps/console
