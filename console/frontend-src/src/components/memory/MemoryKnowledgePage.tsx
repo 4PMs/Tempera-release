@@ -28,6 +28,7 @@ export function MemoryKnowledgePage({ envs, onRefresh }: { envs: MemoryEnvStat[]
   const [openChunk, setOpenChunk] = useState<MemoryFinding | null>(null);
   const [error, setError] = useState("");
   const loadSequence = useRef(0);
+  const [embedding, setEmbedding] = useState<{ enabled: boolean; local: boolean; embedded: number; total: number } | null>(null);
   const names = useMemo(() => envs.map((env) => env.environment), [envs]);
   const namesKey = names.join(",");
 
@@ -37,6 +38,11 @@ export function MemoryKnowledgePage({ envs, onRefresh }: { envs: MemoryEnvStat[]
     setLoading(true);
     setDocuments([]); setChunks([]);
     try {
+      void Promise.all(names.map((name) => api.getMemoryEmbedding(name).catch(() => null))).then((all) => {
+        if (sequence !== loadSequence.current) return;
+        const known = all.filter((item) => item !== null);
+        setEmbedding(known.length === 0 ? null : { enabled: known[0].enabled, local: known[0].local, embedded: known.reduce((n, i) => n + i.embedded, 0), total: known.reduce((n, i) => n + i.total, 0) });
+      });
       const [docs, found] = await Promise.all([
         Promise.all(names.map((name) => api.getMemoryDocuments(name, 500).then((r) => r.documents).catch(() => [] as MemoryDocument[]))),
         Promise.all(names.map((name) => api.getMemoryFindings(name, 2000).then((r) => r.findings).catch(() => [] as MemoryFinding[]))),
@@ -136,7 +142,7 @@ export function MemoryKnowledgePage({ envs, onRefresh }: { envs: MemoryEnvStat[]
             )}
             <div className="ml-auto flex flex-wrap items-center gap-4">
               <span className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-                {stat("청크", totals.chunks)}{stat("사용 중", totals.enabled)}{stat("마지막 인덱싱", totals.last ? relTime(totals.last) : "—")}
+                {stat("청크", totals.chunks)}{stat("사용 중", totals.enabled)}{stat("마지막 인덱싱", totals.last ? relTime(totals.last) : "—")}{embedding && stat("의미 검색", embedding.enabled ? `${embedding.local ? "이 서버" : "외부 서비스"} · ${embedding.embedded}/${embedding.total}` : "꺼짐")}
               </span>
               <Button appearance="secondary" label="갱신" title="에이전트가 새로 기록한 내용 불러오기" disabled={loading || busy || names.length === 0} onClick={() => void update()} />
             </div>

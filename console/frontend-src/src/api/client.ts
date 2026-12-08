@@ -159,6 +159,9 @@ export type MemoryEnvStat = {
   last_indexed: string | null;
 };
 
+/** Whether chunks are found by meaning, and how many of an environment's have been given a vector. */
+export type MemoryEmbedding = { enabled: boolean; model: string | null; local: boolean; embedded: number; total: number };
+
 export type MemoryOntologyNode = {
   id: string;
   entity_name: string;
@@ -486,6 +489,7 @@ export const api={
   repairMemory:(environment:string)=>request(`${API_BASE_URL}/api/memory/repair?environment=${encodeURIComponent(environment)}`,{method:'POST'}).then(json) as Promise<{environment:string;repaired:number}>,
   indexMemoryRun:(runId:string,force=false)=>request(`${API_BASE_URL}/api/memory/index/${encodeURIComponent(runId)}${force?'?force=true':''}`,{method:'POST'}).then(json) as Promise<{run_id:string;indexed:number;backend:string}>,
  getMemoryFindings:(environment:string,limit?:number)=>{const q=new URLSearchParams({environment});if(limit)q.set('limit',String(limit));return request(`${API_BASE_URL}/api/memory/findings?${q}`).then(json) as Promise<{environment:string;findings:MemoryFinding[];count:number}>},
+  getMemoryEmbedding:(environment:string)=>request(`${API_BASE_URL}/api/memory/embedding?${new URLSearchParams({environment})}`).then(json) as Promise<MemoryEmbedding>,
   getMemoryDocuments:(environment:string,limit?:number)=>{const q=new URLSearchParams({environment});if(limit)q.set('limit',String(limit));return request(`${API_BASE_URL}/api/memory/documents?${q}`).then(json) as Promise<{environment:string;documents:MemoryDocument[];count:number}>},
   getMemoryRunProvenance:(runId:string)=>request(`${API_BASE_URL}/api/memory/provenance/${encodeURIComponent(runId)}`).then(json) as Promise<MemoryRunProvenance>,
   setMemoryChunkEnabled:(chunkId:number,enabled:boolean)=>request(`${API_BASE_URL}/api/memory/chunks/${chunkId}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled})}).then(json) as Promise<{chunk_id:number;enabled:boolean}>,

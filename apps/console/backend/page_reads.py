@@ -629,7 +629,7 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
                 missing = memory.unembedded(environment, embedder.model)
                 if missing:
                     memory.store_vectors(embedder.model, dict(zip((m["id"] for m in missing), embedder.embed([m['title'] + chr(10) + m['body'] for m in missing]))))
-                return memory.search(environment, query, limit, exclude_run=exclude_run, query_vector=embedder.embed([query])[0], model=embedder.model)
+                return memory.search(environment, query, limit, exclude_run=exclude_run, query_vector=embedder.embed([query], 'query')[0], model=embedder.model, min_similarity=embedder.min_similarity)
             except Exception:
                 pass
         return memory.search(environment, query, limit, exclude_run=exclude_run)
@@ -637,9 +637,9 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
     @app.get("/api/memory/embedding")
     def memory_embedding(environment: str):
         if not embedder:
-            return {"enabled": False, "model": None, "embedded": 0, "total": 0}
+            return {"enabled": False, "model": None, "local": False, "embedded": 0, "total": 0}
         done, total = memory.embedded_count(environment, embedder.model)
-        return {"enabled": True, "model": embedder.model, "embedded": done, "total": total}
+        return {"enabled": True, "model": embedder.model, "local": embedder.model.startswith("local:"), "embedded": done, "total": total}
 
     def prior_knowledge(environment, query="", limit=8, run_id=None):
         """The text a Run starts from, and a record of which chunks it was given so the operator can see what shaped it."""

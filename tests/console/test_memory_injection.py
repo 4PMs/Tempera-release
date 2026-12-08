@@ -76,6 +76,23 @@ class MeaningTest(unittest.TestCase):
         self.assertEqual(self.memory.search("env", "login", 5), [])  # by words alone it is not found
 
     def test_not_configured_means_not_used(self):
-        import os
+        from unittest import mock
         from backend.embeddings import Embedder
-        self.assertIsNone(Embedder.from_env() if not os.environ.get("TEMPERA_EMBEDDING_URL") else None)
+        with mock.patch.dict("os.environ", {}, clear=True):
+            self.assertIsNone(Embedder.from_env())
+
+
+class LocalModelTest(unittest.TestCase):
+    """The local multilingual-e5 model, when TEMPERA_EMBEDDING_DIR points at one; skipped otherwise."""
+
+    def test_meaning_across_languages(self):
+        import os
+        directory = os.environ.get("TEMPERA_EMBEDDING_DIR")
+        if not directory:
+            self.skipTest("TEMPERA_EMBEDDING_DIR not set")
+        from backend.embeddings import LocalEmbedder, cosine
+        embedder = LocalEmbedder(directory)
+        documents = embedder.embed(["credentials accepted at the sign-in page", "server banner reveals software version"])
+        query = embedder.embed(["로그인 계정"], "query")[0]
+        self.assertGreater(cosine(query, documents[0]), cosine(query, documents[1]))
+        self.assertGreaterEqual(cosine(query, documents[0]), embedder.min_similarity)
