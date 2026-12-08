@@ -59,6 +59,12 @@ def build_assessment(findings: list[Any], events: list[dict], *, gateway_evidenc
         }
         if cwe := valid_cwe(item.get("cwe_id")):
             entry["cwe_id"] = cwe
+            entry["classification_state"] = "cwe_classified"
+        else:
+            # Keep the report, but do not turn an unknown or missing CWE into a weakness.
+            # Novelty is deliberately not inferred from this state; the Console marks it unknown
+            # and leaves the item for expert review.
+            entry["classification_state"] = "unclassified"
         entries.append(entry)
         if row:
             bindings.append({"ref": ref, "status": "resolved", "sha256": canonical_sha256(row)})
