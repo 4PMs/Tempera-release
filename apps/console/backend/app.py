@@ -2220,6 +2220,12 @@ def delete_run(run_id: str):
 
 
 @app.get("/api/runs/{run_id}/summary")
+def run_summary(run_id: str):
+    """What LiveRunPage, DraftModelPicker and useRuns poll while a Run is reserved or starting: the same summary the Run
+    detail route returns, without its conversation (none of those callers read it, and it is one more file read to build)."""
+    return summary(directory(run_id))
+
+
 def _operator_messages(root) -> list[dict]:
     """What the operator told the agent in this Run, in the order it was said: the message that started it and every instruction after it.
     The Run's own record keeps them (the agent's events), so they are still there after the page is reloaded or the Run has ended."""

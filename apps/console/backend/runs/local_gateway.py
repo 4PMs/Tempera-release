@@ -99,6 +99,12 @@ class GatewayControllerClient:
         if auth_profile:
             payload["auth_profile"] = auth_profile
         response = self.client.post(f"{self.base_url}/api/observer/sessions", json=payload)
+        if response.status_code == 409:
+            # A completed Run keeps its controller row, but a continuation needs
+            # a fresh token pair for the same run id.
+            deleted = self.client.delete(f"{self.base_url}/api/observer/sessions/{run_id}")
+            deleted.raise_for_status()
+            response = self.client.post(f"{self.base_url}/api/observer/sessions", json=payload)
         response.raise_for_status()
         value = response.json()
         if not isinstance(value, dict) or not value.get("gateway_url") or not value.get("gateway_control_token"):

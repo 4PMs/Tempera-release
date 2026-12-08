@@ -207,10 +207,20 @@ def _settled(stamp: list, summary: RunSummary, built_at_mtime: int, dir_mtime: i
 
 
 def _dir_mtime(path: Path) -> int:
+    """The latest time anything that feeds a summary changed. The folder's own mtime catches a new or removed file, but a
+    follow-up instruction resumes an ended Run by rewriting its existing result.json/status.json in place (add_prompt), which
+    changes each file's own mtime, never the folder's: without checking those too, a Run once cached as completed/failed/
+    stopped/interrupted would report that forever, since _settled() below trusts this value as proof nothing changed."""
     try:
-        return path.stat().st_mtime_ns
+        latest = path.stat().st_mtime_ns
     except OSError:
         return 0
+    for _key, name in _SUMMARY_FILES:
+        try:
+            latest = max(latest, (path / name).stat().st_mtime_ns)
+        except OSError:
+            pass
+    return latest
 
 
 class RunLoader:

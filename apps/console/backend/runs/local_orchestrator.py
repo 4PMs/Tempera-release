@@ -913,8 +913,16 @@ class LocalOrchestrator:
             with events_path.open("a", encoding="utf-8") as stream:
                 stream.write("".join(json.dumps(event, ensure_ascii=False) + "\n" for event in initial_events))
         provider_key = self._load_provider_key(root)
-        self._launch(run_id, root, resume_dir=task_dirs[-1].parent if task_dirs else None,
-                     started_at=status.get("started_at") or started, provider_key=provider_key)
+        try:
+            self._launch(run_id, root, resume_dir=task_dirs[-1].parent if task_dirs else None,
+                         started_at=status.get("started_at") or started, provider_key=provider_key)
+        except Exception as exc:
+            # Do not leave a terminal Run looking live when gateway/process
+            # startup fails; the next prompt must be able to retry it.
+            self._write(status_path, status)
+            if previous_result is not None:
+                self._write(result_path, previous_result)
+            raise ValueError(f"후속 실행을 시작하지 못했습니다: {exc}") from exc
         return {"run_id": run_id, "status": "running"}
 
     def _allowed_hosts(self, root: Path) -> set[str]:
