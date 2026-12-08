@@ -3460,6 +3460,8 @@ app.include_router(defense_replays.router)
 app.state.operator_check = _has_control
 from console.backend.page_reads import register_page_reads
 register_page_reads(app, store, STATE, loader, summary, analysis_directory, actions, rows, agent_log, in_period, scenario_catalog)
+if hasattr(orchestrator, "prior_knowledge"):
+    orchestrator.prior_knowledge = app.state.prior_knowledge
 
 
 @app.get("/", include_in_schema=False)

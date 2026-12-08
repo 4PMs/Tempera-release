@@ -264,6 +264,8 @@ class LocalOrchestrator:
         self.record_weakness_review = None
         # Set by the app: files the hosts and paths a Run reaches under its environment (environment, assets, links).
         self.record_environment_assets = None
+        # Set by the app: what earlier Runs established in an environment, as text the agent can start from (environment, question) -> str.
+        self.prior_knowledge = None
         self._published_assets: dict[str, dict[str, object]] = {}
         self._close_orphans()
 
@@ -843,6 +845,14 @@ class LocalOrchestrator:
                 previous_result = None
         config["goal"]["description"] = _assessment_goal(content, run_profile, language)
         config["goal"]["goals"] = [content]
+        environment = public_config.get("environment")
+        if callable(self.prior_knowledge) and environment and public_config.get("use_prior_findings") is not False:
+            try:
+                known = self.prior_knowledge(environment, content, run_id=run_id)
+            except Exception:
+                known = ""
+            if known:
+                config["goal"]["description"] += "\n\n이 환경에 대해 이전 Run에서 확인된 내용입니다. 참고만 하고 현재 상태는 다시 확인하세요.\n" + known
         config["continuation_instruction"] = content
         self._write(agent_config_path, config)
         if task_dirs and resume_metadata is not None:

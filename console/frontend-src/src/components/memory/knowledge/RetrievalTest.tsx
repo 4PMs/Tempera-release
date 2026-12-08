@@ -7,7 +7,7 @@ import { useKorean } from "@/lib/koreanText";
 import { SeverityBadge, bodyOf, evidenceOf } from "./shared";
 
 const TOP_K = [3, 5, 10, 20];
-const SOURCE_LABEL = { scenario: "시나리오로 만든 질의", operator: "하네스에 적어 둔 질의", default: "기본 질의 (이 환경의 확인된 취약점 항목)" } as const;
+const SOURCE_LABEL = { scenario: "시나리오로 만든 질의", operator: "지시 내용으로 찾음", default: "기본 질의 (이 환경의 확인된 취약점 항목)" } as const;
 
 type Basis = "scenario" | "query";
 type Row = MemoryFinding & { in_context?: boolean };
@@ -34,33 +34,8 @@ function ChunkRow({ item, index, ko, onOpen }: { item: Row; index: number; ko: (
   );
 }
 
-/** `6 → 4 → 2`: how many chunks were fetched, how many the filters left, how many fit in the context, as one bar. */
-function Funnel({ plan }: { plan: MemoryInjection }) {
-  const stage = (kind: string) => plan.stages.find((item) => item.kind === kind && item.status === "succeeded");
-  const retrieval = stage("retrieval")?.output as { count?: number; below_min_score?: number } | undefined;
-  const fetched = (retrieval?.count ?? 0) + (retrieval?.below_min_score ?? 0);
-  const filtered = plan.findings.length;
-  const included = plan.findings.filter((item) => item.in_context).length;
-  const format = stage("format");
-  const chars = (format?.output as { chars?: number } | undefined)?.chars;
-  const instruction = stage("instruction");
-  const folded = plan.findings.reduce((sum, item) => sum + (item.duplicates ?? 0), 0);
-  if (fetched === 0) return null;
-  const part = (count: number) => `${(count / fetched) * 100}%`;
-  return (
-    <div>
-      <p className="m-0 font-mono text-sm tabular-nums">{`${fetched} → ${filtered} → ${included}`}<span className="ml-3 font-sans text-xs text-muted-foreground">가져옴 → 필터 후 → 컨텍스트에 포함</span></p>
-      <div className="mt-2 flex h-1.5 w-full overflow-hidden rounded-full bg-muted" role="img" aria-label={`가져옴 ${fetched}, 필터 후 ${filtered}, 컨텍스트에 포함 ${included}`}>
-        <span className="h-full bg-primary" style={{ width: part(included) }} />
-        <span className="h-full bg-muted-foreground/40" style={{ width: part(filtered - included) }} />
-      </div>
-      <p className="m-0 mt-1.5 font-mono text-xs text-muted-foreground">{[folded > 0 && `같은 취약점 항목 ${folded}개를 합침`, chars != null && `형식 ${chars}자${plan.max_chars ? ` / 한도 ${plan.max_chars}자` : ""}`, instruction && `지시문 ${(instruction.output as { position?: string }).position === "after" ? "뒤" : "앞"} ${(instruction.output as { chars?: number }).chars ?? 0}자`].filter(Boolean).join(" · ")}</p>
-    </div>
-  );
-}
-
 /**
- * Trying the memory. Asking about a scenario is exactly what a Run starting now is given: the harness in use, its query, and the text the agent receives. Asking
+ * Trying the memory. Asking about a scenario is exactly what a Run starting now is given: its query and the text the agent receives. Asking
  * a question of one's own searches the chunks and ranks them.
  */
 export function RetrievalTest({ environments, initial, onOpen }: { environments: string[]; initial: string; onOpen: (chunk: MemoryFinding) => void }) {
@@ -127,10 +102,9 @@ export function RetrievalTest({ environments, initial, onOpen }: { environments:
               {plan && basis === "scenario" && (
                 <>
                   <div>
-                    <p className="m-0 text-sm"><span className="text-muted-foreground">하네스 </span>{plan.harness_version ? `v${plan.harness_version}` : "기본값"}<span className="mx-2 text-muted-foreground">·</span><span className="text-muted-foreground">질의 </span>{SOURCE_LABEL[plan.query_source]}</p>
+                    <p className="m-0 text-sm"><span className="text-muted-foreground">질의 </span>{SOURCE_LABEL[plan.query_source]}</p>
                     <details className="mt-1 text-xs text-muted-foreground"><summary className="cursor-pointer select-none">사용한 질의</summary><p className="m-0 mt-1.5 break-words font-mono">{plan.query}</p></details>
                   </div>
-                  <Funnel plan={plan} />
                 </>
               )}
               {basis === "query" && <p className="m-0 text-sm text-muted-foreground">{`${rows.length}개 청크 · 유사도 순`}</p>}

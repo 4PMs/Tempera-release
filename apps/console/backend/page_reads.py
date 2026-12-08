@@ -1,6 +1,8 @@
 """Read contracts for the packaged Console's history and reference pages."""
 import json
 import shutil
+import sqlite3
+import re
 from datetime import datetime, timezone
 from collections import defaultdict
 from dataclasses import asdict
@@ -608,8 +610,131 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
                     offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200)):
         return kev.query(search=search, vendor=vendor, ransomware_only=ransomware_only, offset=offset, limit=limit)
 
+    def prior_knowledge_text(items: list[dict]) -> str:
+        """What earlier Runs established, in the few lines an agent can start from."""
+        lines = []
+        for item in items:
+            label = "발견" if item.get("memory_kind") == "finding" else "확인"
+            severity = f" [{item['severity']}]" if item.get("severity") else ""
+            lines.append(f"- {label}{severity} {item.get('title')}: {str(item.get('body') or '')[:200]}".rstrip(": "))
+        return chr(10).join(lines)
+
+    def prior_knowledge(environment, query="", limit=8, run_id=None):
+        """The text a Run starts from, and a record of which chunks it was given so the operator can see what shaped it."""
+        sync_agent_memory(environment)
+        found = memory.search(environment, query, limit, exclude_run=run_id)
+        text = prior_knowledge_text(found)
+        if run_id:
+            memory.record_injection(run_id, environment, query, [item["id"] for item in found], len(text), datetime.now(timezone.utc).isoformat())
+        return text
+
+    def given(run_id: str, environment: str, query: str, prompt_chars: int, injected_at: str, chunks: list[dict]) -> dict:
+        """One start, in the shape the Run page and the chunk sheet read."""
+        return {"job_id": run_id, "environment": environment, "scenario": None, "query_source": "operator" if query else "default",
+                "query": query, "prompt_chars": prompt_chars, "created_at": injected_at, "run_ids": sorted({c["run_id"] for c in chunks if c.get("run_id")}),
+                "chunks": [{"id": c["id"], "run_id": c.get("run_id"), "title": c["title"], "severity": c.get("severity") or "", "cwe_id": c.get("cwe_id"),
+                            "in_context": True} for c in chunks]}
+
+    app.state.prior_knowledge = prior_knowledge
+
+    @app.get("/api/runs/{run_id}/memory-injection")
+    def run_memory_injection(run_id: str):
+        record = memory.injected_into(run_id)
+        if not record:
+            return {"injection": None}
+        return {"injection": given(run_id, record["environment"], record["query"], record["prompt_chars"], record["injected_at"], record["chunks"])}
+
+    @app.get("/api/memory/chunks/{chunk_id}/received")
+    def memory_chunk_received(chunk_id: int, environment: str | None = None):
+        injections = []
+        for row in memory.received_by(chunk_id):
+            injections.append({**given(row["run_id"], row["environment"], row["query"], row["prompt_chars"], row["injected_at"], []), "run_ids": [row["run_id"]]})
+        return {"chunk_id": chunk_id, "injections": injections}
+
+    @app.get("/api/memory/injection")
+    def memory_injection_preview(environment: str, scenario: str | None = None):
+        """What a Run started now would be handed, so the operator can try the memory before running."""
+        sync_agent_memory(environment)
+        found = memory.search(environment, scenario or "", 8)
+        text = prior_knowledge_text(found)
+        return {"environment": environment, "scenario": scenario, "query": scenario or "", "query_source": "scenario" if scenario else "default",
+                "findings": [{**item, "in_context": True} for item in found], "context": text, "prompt": text}
+
+    _HASH = re.compile(r"[;,]?\s*(?:(?:filtered evidence|response metadata) )?(?:sha256|digest)=[0-9a-f]{16,}")
+    _NOT_KNOWLEDGE = re.compile(r"^(?:Observed artifact|HTTP assessment of)")
+
+    def sync_agent_memory(environment: str | None = None) -> None:
+        """Keep the Run memory in step with what each agent has recorded for itself: the facts it established and the findings it raised in its own task
+        graph, and the edges that say which led to which. Nothing is asked of the operator; a Run is read again only when the agent's record changed."""
+        for item in history(environment):
+            run_id, env = item.get("run_id"), item.get("environment")
+            if not run_id or not env:
+                continue
+            databases = sorted((directory(run_id) / "agent" / "runs").glob("*/tasks.sqlite3"))
+            if not databases:
+                continue
+            stat = databases[-1].stat()
+            signature = f"{stat.st_mtime_ns}:{stat.st_size}"
+            if memory.synced(run_id, signature) or memory.removed(run_id):
+                continue
+            try:
+                with sqlite3.connect(f"{databases[-1].resolve().as_uri()}?mode=ro", uri=True, timeout=0.5) as db:
+                    nodes = db.execute("SELECT n.id, n.kind, n.text, fr.name, fr.severity, fr.summary, fr.cwe_id, n.state FROM nodes n "
+                                       "LEFT JOIN finding_records fr ON fr.node_id=n.id WHERE n.kind IN ('fact','finding') ORDER BY n.id").fetchall()
+                    edges = db.execute("SELECT source, relation, target FROM edges").fetchall()
+                    intents = dict(db.execute("SELECT id, text FROM nodes WHERE kind='intent'").fetchall())
+                    proof = defaultdict(list)
+                    for node_id, sha, role in db.execute("SELECT fr.node_id, fe.sha256, fe.role FROM finding_records fr JOIN finding_evidence fe ON fe.finding_id=fr.id ORDER BY fe.position"):
+                        proof[node_id].append({"sha256": sha, "role": role})
+            except sqlite3.Error:
+                continue
+            kept, rows, seen, alias = set(), [], {}, {}
+            made_by = {target: source for source, relation, target in edges if relation == "yields"}
+            for node_id, kind, text, name, severity, summary, cwe_id, state in nodes:
+                original = str(text or "")
+                text = _HASH.sub("", original).strip()
+                # The agent reading back its own stored artifacts, and the goal it was given, say nothing about the target.
+                if not text or (kind == "fact" and _NOT_KNOWLEDGE.match(text)):
+                    continue
+                if kind == "fact" and text in seen:
+                    kept.add(node_id)
+                    alias[node_id] = seen[text]
+                    continue
+                kept.add(node_id)
+                seen[text] = node_id
+                title = (name or text).strip()
+                evidence = proof.get(node_id) or [{"sha256": sha, "role": "observation"} for sha in dict.fromkeys(re.findall(r"(?:sha256|digest)=([0-9a-f]{16,})", original))]
+                request = re.match(r"Observed ([A-Z]+) (\S+)", text)
+                source = {"step": intents.get(made_by.get(node_id)), "request": f"{request.group(1)} {request.group(2)}" if request else None, "evidence": evidence}
+                rows.append({"node_id": node_id, "kind": kind, "title": title[:160], "body": (summary or text).strip(), "severity": (severity or None) and str(severity).lower(), "cwe_id": cwe_id or None,
+                             "verification": "verified" if state == "confirmed" else "inferred",
+                             "source": source if any(source.values()) else None})
+            # What an intent yielded is what it established; an intent that grew out of another carries that on, and a finding rests on the facts beside it.
+            yields: dict[int, set[int]] = defaultdict(set)
+            for source, relation, target in edges:
+                if relation == "yields" and target in kept:
+                    yields[source].add(alias.get(target, target))
+            links: set[tuple] = set()
+            for intent, items in yields.items():
+                facts = [n for n in items if next(r for r in rows if r["node_id"] == n)["kind"] == "fact"]
+                findings = [n for n in items if n not in facts]
+                links.update((fact, "supports", finding) for fact in facts for finding in findings)
+            for source, relation, target in edges:
+                if relation == "derived_from":
+                    links.update((before, "led_to", after) for before in yields.get(source, ()) for after in yields.get(target, ()) if before != after)
+            memory.replace_agent_memory(run_id, env, item.get("scenario"), rows, sorted(links), signature, store._now())
+
+    @app.get("/api/memory/provenance/{run_id}")
+    def memory_run_provenance(run_id: str):
+        """The Run a document came from, for a document that holds no chunk of its own."""
+        item = next((r for r in history() if r.get("run_id") == run_id), None)
+        if not item:
+            raise HTTPException(404, "run not found")
+        return {"schema_version": 1, "run": {"run_id": run_id, "scenario": item.get("scenario"), "status": item.get("status"), "environment": item.get("environment")}, "actions": []}
+
     @app.get("/api/memory/stats")
     def memory_stats():
+        sync_agent_memory()
         envs = {item["environment"]: item for item in memory.stats()}
         for r in history():
             name = r.get("environment")
@@ -624,16 +749,19 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
 
     @app.get("/api/memory/findings")
     def memory_findings(environment: str, limit: int = Query(500, ge=1, le=2000)):
+        sync_agent_memory(environment)
         items = memory.all_findings(environment, limit)
         return {"environment": environment, "count": len(items), "findings": items}
 
     @app.get("/api/memory/documents")
     def documents(environment: str, limit: int = Query(500, ge=1, le=2000)):
+        sync_agent_memory(environment)
         items = memory.documents(environment, limit)
         return {"environment": environment, "count": len(items), "documents": items}
 
     @app.get("/api/memory/curations")
     def curations(environment: str):
+        sync_agent_memory(environment)
         groups = defaultdict(list)
         for item in memory.all_findings(environment, 2000):
             if item.get("memory_kind") == "run_memory":
@@ -667,12 +795,52 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
         return {"environment": environment, "queued": len(batch), "curated_runs": selected,
                 "curated_items": selected, "failed_runs": [], "method": "local-archive"}
 
-    @app.get("/api/memory/graph")
-    def graph(environment: str, threshold: float = Query(0.35, ge=0, le=1)):
-        return memory.similarity_graph(environment, threshold)
+    @app.get("/api/memory/candidates")
+    def memory_candidates(environment: str):
+        # Nothing waits for approval: what an agent learns is kept as it is recorded.
+        return {"environment": environment, "pending": [], "declined": []}
+
+    @app.post("/api/memory/repair")
+    def memory_repair(environment: str):
+        sync_agent_memory(environment)
+        return {"environment": environment, "repaired": 0}
+
+    @app.post("/api/memory/index/{run_id}")
+    def memory_index_run(run_id: str, force: bool = False):
+        item = next((run for run in history() if run.get("run_id") == run_id), None)
+        if item is None:
+            raise HTTPException(404, "Run을 찾을 수 없습니다.")
+        memory.forget_sync(run_id)
+        sync_agent_memory(item.get("environment"))
+        return {"run_id": run_id, "indexed": sum(1 for row in memory.all_findings(item.get("environment") or "", 2000) if row["run_id"] == run_id), "backend": "sqlite"}
+
+    @app.delete("/api/memory/runs/{run_id}")
+    def memory_delete_run(run_id: str):
+        return {"run_id": run_id, "deleted": memory.delete_run(run_id)}
+
+    @app.patch("/api/memory/chunks/{chunk_id}")
+    def memory_chunk_enabled(chunk_id: int, body: dict = Body(...)):
+        if not isinstance(body.get("enabled"), bool):
+            raise HTTPException(422, "enabled must be boolean")
+        if not memory.set_chunk_enabled(chunk_id, body["enabled"]):
+            raise HTTPException(404, "chunk not found")
+        return {"chunk_id": chunk_id, "enabled": body["enabled"]}
+
+    @app.delete("/api/memory/chunks/{chunk_id}")
+    def memory_chunk_delete(chunk_id: int):
+        return {"chunk_id": chunk_id, "deleted": memory.delete_chunk(chunk_id)}
+
+    @app.get("/api/memory/context")
+    def memory_context(environment: str, query: str | None = None, top_k: int = Query(8, ge=1, le=50), format: str = "json", scenario: str | None = None):
+        sync_agent_memory(environment)
+        found = memory.search(environment, " ".join(part for part in (query, scenario) if part), top_k)
+        if format == "text":
+            return {"environment": environment, "context": prior_knowledge_text(found), "count": len(found)}
+        return {"environment": environment, "findings": found, "count": len(found), "backend": "sqlite", "query": query}
 
     @app.get("/api/memory/ontology")
     def ontology(environment: str, limit: int = Query(2000, ge=1, le=10000), include_disabled: bool = True):
+        sync_agent_memory(environment)
         return memory.ontology_graph(environment, limit, include_disabled)
 
     register_archived_media(app, directory, rows)

@@ -1,6 +1,5 @@
 /**
- * 그래프 — the entity/relation ontology of an environment's Run memory (findings, scenarios, CWEs, ATT&CK techniques), or how alike its indexed
- * Runs are. Laid out as LightRAG's graph viewer is: the graph fills the page, a search card floats at the top left, the selected entity's
+ * 그래프 — the entity/relation ontology of an environment's Run memory (facts, findings, scenarios, CWEs, ATT&CK techniques). Laid out as LightRAG's graph viewer is: the graph fills the page, a search card floats at the top left, the selected entity's
  * properties open at the right, and the layout, labels and legend sit along the bottom.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -13,14 +12,12 @@ import { Select } from "@/components/ui/input";
 import { Switch } from "@/components/ui/shadcn/switch";
 import { GraphCanvas, type CanvasHandle } from "./ontology/GraphCanvas";
 import { layoutOf, type LayoutKind } from "./ontology/layout.ts";
-import { adjacencyOf, countByType, fromOntology, fromSimilarity, fromSimilarityByScenario, typesOf, type OntoModel } from "./ontology/model.ts";
+import { adjacencyOf, countByRelation, countByType, filterModel, fromOntology, typesOf, type OntoModel } from "./ontology/model.ts";
 import { PropertiesPanel } from "./ontology/PropertiesPanel";
 import { SearchCard } from "./ontology/SearchCard";
-import { iconPath, typeLabel } from "./ontology/style.ts";
+import { iconPath, relationLabel, typeLabel } from "./ontology/style.ts";
 
-type Source = "ontology" | "similarity";
 const EMPTY: OntoModel = { nodes: [], edges: [] };
-const THRESHOLDS = ["0.2", "0.35", "0.5", "0.7"];
 const select = (set: (value: string) => void) => (event: { target: { value: string } }) => set(event.target.value);
 
 /** A switch with its label, the one toggle of every control row. */
@@ -31,10 +28,7 @@ const Toggle = ({ checked, onChange, children }: { checked: boolean; onChange: (
 export function MemoryGraphPage({ envs }: { envs: MemoryEnvStat[] }) {
   const names = useMemo(() => envs.map((env) => env.environment), [envs]);
   const [environment, setEnvironment] = useState(names[0] ?? "");
-  const [source, setSource] = useState<Source>("ontology");
-  const [threshold, setThreshold] = useState("0.35");
   const [withDisabled, setWithDisabled] = useState(true);
-  const [byScenario, setByScenario] = useState(true);
   const [model, setModel] = useState<OntoModel>(EMPTY);
   const [schemaOrder, setSchemaOrder] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
@@ -42,6 +36,8 @@ export function MemoryGraphPage({ envs }: { envs: MemoryEnvStat[] }) {
   const [layout, setLayout] = useState<LayoutKind>("atlas");
   const [selected, setSelected] = useState<string | null>(null);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [hiddenRelations, setHiddenRelations] = useState<Set<string>>(new Set());
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [labels, setLabels] = useState(true);
   const [edgeLabels, setEdgeLabels] = useState(false);
   const [nonce, setNonce] = useState(0);
@@ -53,28 +49,29 @@ export function MemoryGraphPage({ envs }: { envs: MemoryEnvStat[] }) {
     if (!environment) { setModel(EMPTY); return undefined; }
     let cancelled = false;
     setLoading(true); setError(""); setSelected(null);
-    const request = source === "ontology"
-      ? api.getMemoryOntology(environment, 2000, withDisabled).then((graph) => ({ next: fromOntology(graph), order: graph.schema.entity_types }))
-      : api.getMemoryGraph(environment, Number(threshold)).then((graph) => (byScenario ? { next: fromSimilarityByScenario(graph), order: ["Scenario"] } : { next: fromSimilarity(graph), order: ["Run"] }));
-    request
-      .then(({ next, order }) => { if (!cancelled) { setModel(next); setSchemaOrder(order); setHidden(new Set()); } })
+    api.getMemoryOntology(environment, 2000, withDisabled).then((graph) => ({ next: fromOntology(graph), order: graph.schema.entity_types }))
+      .then(({ next, order }) => { if (!cancelled) { setModel(next); setSchemaOrder(order); setHidden(new Set()); setHiddenRelations(new Set()); } })
       .catch((failure) => { if (!cancelled) { setModel(EMPTY); setError(failure instanceof Error ? failure.message : "그래프를 불러오지 못했습니다."); } })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [environment, source, threshold, withDisabled, byScenario, nonce]);
+  }, [environment, withDisabled, nonce]);
 
-  const adjacency = useMemo(() => adjacencyOf(model), [model]);
+  const shown = useMemo(() => filterModel(model, { hiddenRelations, verifiedOnly }), [model, hiddenRelations, verifiedOnly]);
+  const adjacency = useMemo(() => adjacencyOf(shown), [shown]);
   const types = useMemo(() => typesOf(model, schemaOrder), [model, schemaOrder]);
-  const counts = useMemo(() => countByType(model), [model]);
-  const positions = useMemo(() => layoutOf(model, layout, schemaOrder), [model, layout, schemaOrder]);
-  const current = selected ? model.nodes.find((node) => node.id === selected) ?? null : null;
+  const counts = useMemo(() => countByType(shown), [shown]);
+  const relationCounts = useMemo(() => countByRelation(model), [model]);
+  const hasVerification = useMemo(() => model.nodes.some((node) => node.props["verification"]), [model]);
+  const positions = useMemo(() => layoutOf(shown, layout, schemaOrder), [shown, layout, schemaOrder]);
+  const current = selected ? shown.nodes.find((node) => node.id === selected) ?? null : null;
 
   const pick = (id: string | null) => { setSelected(id); if (id) window.setTimeout(() => canvas.current?.focus(id), 0); };
   const toggleType = (type: string) => setHidden((prev) => { const next = new Set(prev); if (next.has(type)) next.delete(type); else next.add(type); return next; });
+  const toggleRelation = (relation: string) => setHiddenRelations((prev) => { const next = new Set(prev); if (next.has(relation)) next.delete(relation); else next.add(relation); return next; });
   const exportJson = () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(model, null, 2)], { type: "application/json" }));
+    const url = URL.createObjectURL(new Blob([JSON.stringify(shown, null, 2)], { type: "application/json" }));
     const link = document.createElement("a");
-    link.href = url; link.download = `memory-${source}-${environment}.json`; link.click();
+    link.href = url; link.download = `memory-ontology-${environment}.json`; link.click();
     URL.revokeObjectURL(url);
   };
 
@@ -88,18 +85,9 @@ export function MemoryGraphPage({ envs }: { envs: MemoryEnvStat[] }) {
             {names.map((name) => <option key={name} value={name}>{name}</option>)}
           </Select>
         )}
-        <Select value={source} onChange={select((value) => setSource(value as Source))} className="w-40" aria-label="보기">
-          <option value="ontology">온톨로지</option>
-          <option value="similarity">Run 유사도</option>
-        </Select>
-        {source === "similarity" && (
-          <Select value={threshold} onChange={select(setThreshold)} className="w-44" aria-label="유사도 기준">
-            {THRESHOLDS.map((value) => <option key={value} value={value}>{`유사도 ${Math.round(Number(value) * 100)}% 이상`}</option>)}
-          </Select>
-        )}
-        {source === "similarity" && <Toggle checked={byScenario} onChange={setByScenario}>시나리오별 묶기</Toggle>}
-        {source === "ontology" && <Toggle checked={withDisabled} onChange={setWithDisabled}>제외된 청크 포함</Toggle>}
-        <span className="ml-auto font-mono text-xs tabular-nums text-muted-foreground">엔티티 {model.nodes.length} · 관계 {model.edges.length}</span>
+        <Toggle checked={withDisabled} onChange={setWithDisabled}>제외된 청크 포함</Toggle>
+        {hasVerification && <Toggle checked={verifiedOnly} onChange={setVerifiedOnly}>확인됨만</Toggle>}
+        <span className="ml-auto font-mono text-xs tabular-nums text-muted-foreground">엔티티 {shown.nodes.length} · 관계 {shown.edges.length}</span>
         <Button variant="outline" disabled={loading} onClick={() => setNonce((n) => n + 1)}>새로 고침</Button>
       </div>
 
@@ -109,10 +97,10 @@ export function MemoryGraphPage({ envs }: { envs: MemoryEnvStat[] }) {
           : model.nodes.length === 0 ? <div className="flex h-full items-center justify-center p-6"><Message type="info">이 환경에는 승인 후 인덱싱한 Run이 없습니다.</Message></div>
           : (
             <>
-              <GraphCanvas ref={canvas} model={model} types={types} positions={positions} selected={selected} hiddenTypes={hidden} showLabels={labels} showEdgeLabels={edgeLabels} onSelect={pick} />
+              <GraphCanvas ref={canvas} model={shown} types={types} positions={positions} selected={selected} hiddenTypes={hidden} showLabels={labels} showEdgeLabels={edgeLabels} onSelect={pick} />
               <div className="pointer-events-none absolute inset-0 flex items-start justify-between gap-3 p-3">
-                <SearchCard model={model} types={types} onPick={pick} />
-                {current && <PropertiesPanel model={model} adjacency={adjacency} types={types} node={current} onPick={pick} onClose={() => setSelected(null)} />}
+                <SearchCard model={shown} types={types} onPick={pick} />
+                {current && <PropertiesPanel model={shown} adjacency={adjacency} types={types} node={current} onPick={pick} onClose={() => setSelected(null)} />}
               </div>
             </>
           )}
@@ -133,7 +121,7 @@ export function MemoryGraphPage({ envs }: { envs: MemoryEnvStat[] }) {
             <Button variant="outline" size="icon" aria-label="축소" onClick={() => canvas.current?.zoomOut()}><Minus className="size-4" /></Button>
             <Button variant="outline" onClick={() => canvas.current?.fit()}>전체 맞춤</Button>
           </div>
-          <Button variant="outline" disabled={model.nodes.length === 0} onClick={exportJson}>JSON 내보내기</Button>
+          <Button variant="outline" disabled={shown.nodes.length === 0} onClick={exportJson}>JSON 내보내기</Button>
         </div>
         <div className="flex flex-wrap items-center gap-1" role="group" aria-label="엔티티 유형">
           {types.map((type) => {
@@ -147,6 +135,20 @@ export function MemoryGraphPage({ envs }: { envs: MemoryEnvStat[] }) {
             );
           })}
         </div>
+        {relationCounts.size > 1 && (
+          <div className="flex w-full flex-wrap items-center gap-1 border-t border-border pt-2" role="group" aria-label="관계 유형">
+            <span className="mr-1 text-xs text-muted-foreground">관계</span>
+            {[...relationCounts.entries()].map(([relation, count]) => {
+              const off = hiddenRelations.has(relation);
+              return (
+                <button key={relation} type="button" aria-pressed={!off} onClick={() => toggleRelation(relation)} className="flex h-[30px] items-center gap-1.5 rounded-lg border-0 bg-transparent px-2 text-xs text-foreground shadow-none outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+                  <span className={cn(off && "text-muted-foreground line-through")}>{relationLabel(relation)}</span>
+                  <span className="text-xs tabular-nums text-muted-foreground">{count}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

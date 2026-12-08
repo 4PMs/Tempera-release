@@ -40,14 +40,14 @@ export function MemoryPage({ tab = "knowledge" }: { tab?: MemoryTab }) {
 
   if (tab === "graph") {
     return (
-      <main className="!m-0 !max-w-none flex min-h-0 w-full min-w-0 flex-1 overflow-hidden !p-0" aria-label="Run 메모리">
+      <main className="!m-0 !max-w-none flex min-h-0 w-full min-w-0 flex-1 overflow-hidden !p-0" aria-label="에이전트 지식">
         <MemoryGraphPage envs={envs} />
       </main>
     );
   }
 
   return (
-    <main className="flex-1 overflow-y-auto" aria-label="Run 메모리">
+    <main className="flex-1 overflow-y-auto" aria-label="에이전트 지식">
       <div className={cn(PAGE_BODY, "gap-4")}>
         <PageHeader />
         {tab === "knowledge"  && <MemoryKnowledgePage envs={envs} onRefresh={() => void load()} />}

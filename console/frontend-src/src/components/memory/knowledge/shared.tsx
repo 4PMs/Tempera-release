@@ -26,6 +26,12 @@ export function SeverityBadge({ severity }: { severity?: string }) {
   return <Badge tone={tone} className={className}>{t(SEVERITY_LABEL[key])}</Badge>;
 }
 
+/** Whether the agent confirmed what it recorded against the target or only concluded it. Rows the agent did not write carry neither. */
+export function VerificationBadge({ chunk }: { chunk: MemoryFinding }) {
+  if (!chunk.verification) return null;
+  return chunk.verification === "verified" ? <Badge tone="success">{t("확인됨")}</Badge> : <Badge tone="neutral">{t("추정")}</Badge>;
+}
+
 export const PARSE_LABEL: Record<MemoryDocument["parse_status"], string> = { waiting: "대기", running: "처리 중", succeeded: "완료", failed: "실패", skipped: "건너뜀" };
 
 export const isEnabled = (chunk: MemoryFinding) => Boolean(chunk.enabled ?? true);

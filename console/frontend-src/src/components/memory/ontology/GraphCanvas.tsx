@@ -68,7 +68,7 @@ export const GraphCanvas = forwardRef<CanvasHandle, {
     }
     for (const edge of model.edges) {
       if (!graph.hasNode(edge.source) || !graph.hasNode(edge.target)) continue;
-      graph.addEdgeWithKey(edge.id, edge.source, edge.target, { size: dense ? 0.5 : 1 + Math.min(1.5, Math.log2(1 + edge.weight * 2) / 2), color: resolveColor("var(--muted-foreground)", dense ? 0.12 : edge.enabled ? 0.55 : 0.3), type: edge.relation === "similar" ? "line" : "arrow", label: edge.relation === "similar" ? `${Math.round(edge.weight * 100)}%` : relationLabel(edge.relation) });
+      graph.addEdgeWithKey(edge.id, edge.source, edge.target, { size: dense ? 0.5 : 1 + Math.min(1.5, Math.log2(1 + edge.weight * 2) / 2), color: resolveColor("var(--muted-foreground)", dense ? 0.12 : edge.enabled ? 0.55 : 0.3), type: "arrow", label: relationLabel(edge.relation) });
     }
     const sigma = new Sigma(graph, container, {
       renderLabels: true,

@@ -13,14 +13,15 @@ const ICON: Record<string, string> = {
   CWE: `<line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/>`,
   "OWASP Top 10": `<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>`,
   "ATT&CK Technique": `<circle cx="12" cy="12" r="10"/><line x1="22" x2="18" y1="12" y2="12"/><line x1="6" x2="2" y1="12" y2="12"/><line x1="12" x2="12" y1="6" y2="2"/><line x1="12" x2="12" y1="22" y2="18"/>`,
+  Fact: `<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>`,
   Run: `<polygon points="6 3 20 12 6 21 6 3"/>`,
 };
 const FALLBACK_ICON = `<circle cx="12" cy="12" r="4"/>`;
 export const iconPath = (type: string) => ICON[type] ?? FALLBACK_ICON;
 
-export const TYPE_LABEL: Record<string, string> = { Finding: "취약점 항목", Scenario: "시나리오", CWE: "CWE", "OWASP Top 10": "OWASP", "ATT&CK Technique": "ATT&CK 기법", Run: "Run" };
-export const RELATION_LABEL: Record<string, string> = { in_scenario: "속한 시나리오", produced_finding: "발견한 취약점 항목", classified_as: "분류", mapped_to_owasp: "OWASP 매핑", uses_technique: "사용한 기법", similar: "유사" };
-export const RELATION_IN_LABEL: Record<string, string> = { in_scenario: "이 시나리오의 Run·취약점 항목", produced_finding: "이 항목을 발견한 Run", classified_as: "이 분류의 취약점 항목", mapped_to_owasp: "이 OWASP의 CWE", uses_technique: "이 ATT&CK 기법을 쓴 취약점 항목", similar: "유사" };
+export const TYPE_LABEL: Record<string, string> = { Finding: "취약점 항목", Scenario: "시나리오", CWE: "CWE", "OWASP Top 10": "OWASP", "ATT&CK Technique": "ATT&CK 기법", Run: "Run", Fact: "사실" };
+export const RELATION_LABEL: Record<string, string> = { in_scenario: "속한 시나리오", produced_finding: "발견한 취약점 항목", classified_as: "분류", mapped_to_owasp: "OWASP 매핑", uses_technique: "사용한 기법", established_fact: "확인한 사실", led_to: "이어진 사실", supports: "뒷받침", curated_for_agent: "에이전트용 요약" };
+export const RELATION_IN_LABEL: Record<string, string> = { in_scenario: "이 시나리오의 Run·취약점 항목", produced_finding: "이 항목을 발견한 Run", classified_as: "이 분류의 취약점 항목", mapped_to_owasp: "이 OWASP의 CWE", uses_technique: "이 ATT&CK 기법을 쓴 취약점 항목", established_fact: "이 사실을 확인한 Run", led_to: "이 사실로 이어진 사실", supports: "이 항목을 뒷받침하는 사실", curated_for_agent: "이 요약을 만든 Run" };
 
 export const typeLabel = (type: string) => TYPE_LABEL[type] ?? type;
 export const relationLabel = (relation: string) => RELATION_LABEL[relation] ?? relation;

@@ -190,54 +190,6 @@ class MemoryChunkUpdate(BaseModel):
     enabled: bool
 
 
-class MemoryHarnessRunRequest(BaseModel):
-    environment: str = Field(min_length=1, max_length=200)
-    query: str | None = Field(default=None, max_length=4000)
-    top_k: int = Field(default=10, ge=1, le=50)
-    # The current index exposes embedding-cosine retrieval only. Do not accept
-    # method names that would make the trace claim BM25/reranking happened.
-    method: Literal["semantic"] = "semantic"
-    prompt_override: str | None = Field(default=None, max_length=20000)
-    # A harness not yet saved, to try before it is. Absent: the version in use.
-    components: list[dict[str, Any]] | None = Field(default=None, max_length=20)
-
-
-class MemoryHarnessSave(BaseModel):
-    environment: str = Field(min_length=1, max_length=200)
-    components: list[dict[str, Any]] = Field(max_length=20)
-    note: str | None = Field(default=None, max_length=200)
-
-
-class MemoryHarnessTemplateCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=60)
-    blurb: str | None = Field(default=None, max_length=120)
-    components: list[dict[str, Any]] = Field(min_length=1, max_length=20)
-
-
-class MemoryEvalCase(BaseModel):
-    question: str = Field(min_length=1, max_length=500)
-    rules: list[dict[str, Any]] = Field(min_length=1, max_length=10)
-
-
-class MemoryEvalRunRequest(BaseModel):
-    environment: str = Field(min_length=1, max_length=200)
-    # Which harness to evaluate: the version in use, the default, or one saved version.
-    source: Literal["active", "default", "version"] = "active"
-    version: int | None = Field(default=None, ge=1)
-
-
-class MemoryHarnessPreview(BaseModel):
-    environment: str = Field(min_length=1, max_length=200)
-    components: list[dict[str, Any]] = Field(max_length=20)
-    query: str | None = Field(default=None, max_length=4000)
-
-
-class MemoryHarnessActivate(BaseModel):
-    environment: str = Field(min_length=1, max_length=200)
-    # None puts the environment back on the default harness.
-    version: int | None = Field(default=None, ge=1)
-
-
 class RunSummary(BaseModel):
     run_id: str
     lab_version: Literal["v1", "v2", "v3"] = "v1"

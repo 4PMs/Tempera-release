@@ -4,10 +4,9 @@
  */
 import { confirm } from "@/components/ui/confirm";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, type MemoryCandidate, type MemoryDocument, type MemoryEnvStat, type MemoryFinding } from "@/api/client";
+import { api, type MemoryDocument, type MemoryEnvStat, type MemoryFinding } from "@/api/client";
 import { toast } from "@/components/ui/sonner";
 import { Button, Message, Search, Select, TabBar, WaitSpinner } from "@/components/ui/kit";
-import { ApprovalSheet } from "./knowledge/ApprovalSheet";
 import { ChunkSheet } from "./knowledge/ChunkSheet";
 import { ChunkView } from "./knowledge/ChunkView";
 import { DocumentsTable } from "./knowledge/DocumentsTable";
@@ -27,9 +26,6 @@ export function MemoryKnowledgePage({ envs, onRefresh }: { envs: MemoryEnvStat[]
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [openDocument, setOpenDocument] = useState<string | null>(null);
   const [openChunk, setOpenChunk] = useState<MemoryFinding | null>(null);
-  const [pending, setPending] = useState<MemoryCandidate[]>([]);
-  const [declined, setDeclined] = useState<MemoryCandidate[]>([]);
-  const [approving, setApproving] = useState(false);
   const [error, setError] = useState("");
   const loadSequence = useRef(0);
   const names = useMemo(() => envs.map((env) => env.environment), [envs]);
@@ -37,18 +33,16 @@ export function MemoryKnowledgePage({ envs, onRefresh }: { envs: MemoryEnvStat[]
 
   const load = useCallback(async () => {
     const sequence = ++loadSequence.current;
-    if (names.length === 0) { setDocuments([]); setChunks([]); setPending([]); setDeclined([]); setLoading(false); return; }
+    if (names.length === 0) { setDocuments([]); setChunks([]); setLoading(false); return; }
     setLoading(true);
-    setDocuments([]); setChunks([]); setPending([]); setDeclined([]);
+    setDocuments([]); setChunks([]);
     try {
-      const [docs, found, candidates] = await Promise.all([
+      const [docs, found] = await Promise.all([
         Promise.all(names.map((name) => api.getMemoryDocuments(name, 500).then((r) => r.documents).catch(() => [] as MemoryDocument[]))),
         Promise.all(names.map((name) => api.getMemoryFindings(name, 2000).then((r) => r.findings).catch(() => [] as MemoryFinding[]))),
-        Promise.all(names.map((name) => api.getMemoryCandidates(name).catch(() => ({ pending: [] as MemoryCandidate[], declined: [] as MemoryCandidate[] })))),
       ]);
       if (sequence !== loadSequence.current) return;
       setDocuments(docs.flat()); setChunks(found.flat());
-      setPending(candidates.flatMap((item) => item.pending)); setDeclined(candidates.flatMap((item) => item.declined));
     } finally { if (sequence === loadSequence.current) setLoading(false); }
     // names is read through its joined key so a new array with the same environments does not reload
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -82,24 +76,10 @@ export function MemoryKnowledgePage({ envs, onRefresh }: { envs: MemoryEnvStat[]
     try { await work(); } catch (failure) { setError(failure instanceof Error ? failure.message : "작업에 실패했습니다."); } finally { setBusy(false); }
   };
 
-  // 갱신 looks for finished Runs that are not in the memory yet; nothing is added until they are approved in the sheet it opens.
+  // What the agents record while they work reaches the memory on its own; 갱신 only reads it again.
   const update = () => guard(async () => {
-    // Documents indexed before their CWE, OWASP and ATT&CK were carried over are indexed again first, keeping which chunks are switched off.
-    const repaired = (await Promise.all(names.map((name) => api.repairMemory(name).catch(() => ({ repaired: 0 }))))).reduce((sum, item) => sum + item.repaired, 0);
+    await Promise.all(names.map((name) => api.repairMemory(name).catch(() => ({ repaired: 0 }))));
     await load(); onRefresh();
-    if (repaired > 0) toast.success(`문서 ${repaired}개의 CWE·OWASP·ATT&CK 정보를 보정했습니다.`);
-    setApproving(true);
-  });
-  const approve = (runIds: string[]) => guard(async () => {
-    let added = 0;
-    for (const runId of runIds) added += (await api.indexMemoryRun(runId)).indexed;
-    await load(); onRefresh();
-    toast.success(`Run ${runIds.length}개를 승인했습니다. 청크 ${added}개가 추가됐습니다.`);
-  });
-  const decline = (runIds: string[]) => guard(async () => {
-    for (const runId of runIds) await api.declineMemoryRun(runId);
-    await load();
-    toast.success(`Run ${runIds.length}개를 제외했습니다.`);
   });
   const reindex = (doc: MemoryDocument) => guard(async () => { await api.indexMemoryRun(doc.document_id, true); await load(); onRefresh(); });
   const removeDocuments = async (ids: string[]) => {
@@ -158,14 +138,14 @@ export function MemoryKnowledgePage({ envs, onRefresh }: { envs: MemoryEnvStat[]
               <span className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
                 {stat("청크", totals.chunks)}{stat("사용 중", totals.enabled)}{stat("마지막 인덱싱", totals.last ? relTime(totals.last) : "—")}
               </span>
-              <Button appearance={pending.length > 0 ? "primary" : "secondary"} label={pending.length > 0 ? `갱신 ${pending.length}` : "갱신"} title={pending.length > 0 ? `승인을 기다리는 Run ${pending.length}개` : "새로 끝난 Run 확인"} disabled={loading || busy || names.length === 0} onClick={() => void update()} />
+              <Button appearance="secondary" label="갱신" title="에이전트가 새로 기록한 내용 불러오기" disabled={loading || busy || names.length === 0} onClick={() => void update()} />
             </div>
           </div>
           {error && <Message type="error">{error}</Message>}
           {loading && documents.length === 0 ? <WaitSpinner size="large" />
             : shown.length === 0 ? (
               <Message type="info">
-                {documents.length === 0 ? "승인한 Run이 아직 없습니다. 갱신에서 끝난 Run을 확인하고 승인하면 여기에 나타납니다." : "조건에 맞는 문서가 없습니다."}
+                {documents.length === 0 ? "아직 기록된 내용이 없습니다. 에이전트가 환경을 점검하면서 확인한 내용이 여기에 자동으로 쌓입니다." : "조건에 맞는 문서가 없습니다."}
               </Message>
             ) : (
               <DocumentsTable
@@ -187,15 +167,6 @@ export function MemoryKnowledgePage({ envs, onRefresh }: { envs: MemoryEnvStat[]
       )}
 
       {tab === "retrieval" && <RetrievalTest environments={names} initial={envFilter} onOpen={setOpenChunk} />}
-
-      {approving && (
-        <ApprovalSheet
-          pending={pending} declined={declined} busy={busy}
-          onApprove={(ids) => { void approve(ids).then(() => { if (ids.length >= pending.length) setApproving(false); }); }}
-          onDecline={(ids) => { void decline(ids).then(() => { if (ids.length >= pending.length) setApproving(false); }); }}
-          onClose={() => setApproving(false)}
-        />
-      )}
 
       {openChunk && (
         <ChunkSheet

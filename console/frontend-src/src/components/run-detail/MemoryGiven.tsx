@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api, type MemoryGiven } from "../../api/client";
 import { msg, t } from "../../i18n";
 
-const SOURCE = { scenario: msg("시나리오로 만든 질의"), operator: msg("하네스에 적어 둔 질의"), default: msg("기본 질의") } as const;
+const SOURCE = { scenario: msg("시나리오로 만든 질의"), operator: msg("지시 내용으로 찾음"), default: msg("기본 질의") } as const;
 
 /** What the agent memory handed this Run when it started: the chunks that were in its text, and the ones fetched but left out for length. Nothing is shown for a Run that was given nothing. */
 export function MemoryGivenSection({ runId }: { runId: string }) {
@@ -23,7 +23,7 @@ export function MemoryGivenSection({ runId }: { runId: string }) {
       <ul className="m-0 list-none space-y-1 p-0 text-sm">
         {used.map((chunk, index) => <li key={`${chunk.id ?? index}`} className="flex items-baseline gap-2"><span className="w-12 shrink-0 text-xs text-muted-foreground">{chunk.cwe_id ?? ""}</span><span className="min-w-0 truncate" title={chunk.title}>{chunk.title}</span></li>)}
       </ul>
-      <p className="m-0 text-xs text-muted-foreground">{given.harness_version ? t("하네스 v{v}", { v: given.harness_version }) : t("하네스 기본값")} · {t(SOURCE[given.query_source])}</p>
+      <p className="m-0 text-xs text-muted-foreground">{t(SOURCE[given.query_source])}</p>
     </section>
   );
 }
