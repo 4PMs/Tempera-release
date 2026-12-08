@@ -2,6 +2,7 @@
 
 The agent's `--json` result is read only after the process exits, so its output must never block on the reader."""
 import json
+import os
 import sys
 import tempfile
 import time
@@ -10,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 from console.backend.runs import local_orchestrator
+from console.backend.runs.loader import RunLoader
 from console.backend.runs.local_orchestrator import LocalOrchestrator
 
 
@@ -33,7 +35,7 @@ class RestartWithARunningRun(unittest.TestCase):
         import httpx
         client = mock.MagicMock()
         client.start.side_effect = httpx.ConnectError("Connection refused")
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"TEMPERA_RESUME_RUNS_ON_START": "1"}), mock.patch.object(
                 local_orchestrator.GatewayControllerClient, "from_environment", return_value=client):
             runs = Path(tmp) / "runs"
             root = runs / ("ab" * 16)
@@ -46,9 +48,38 @@ class RestartWithARunningRun(unittest.TestCase):
             LocalOrchestrator(runs, Path(tmp) / "keys")          # must not raise
             status = json.loads((root / "status.json").read_text(encoding="utf-8"))
             self.assertEqual((status["state"], status["termination"]["reason"]), ("failed", "interrupted"))
+            result = json.loads((root / "result.json").read_text(encoding="utf-8"))
+            self.assertEqual((result["status"], result["termination"]["reason"]), ("failed", "interrupted"))
             self.assertEqual((root / "facts.txt").read_text(encoding="utf-8"), "saved")
             client.close.assert_called()
 
+
+    def test_a_restart_does_not_resume_a_run_unless_asked_to(self):
+        """A new Docker build must not start sending traffic to the target again by itself."""
+        for state, expected in (("running", ("failed", "interrupted")), ("stopping", ("stopped", "operator_stopped"))):
+            with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {}, clear=False), \
+                    mock.patch.object(local_orchestrator.LocalOrchestrator, "_launch") as launch:
+                os.environ.pop("TEMPERA_RESUME_RUNS_ON_START", None)
+                runs = Path(tmp) / "runs"
+                root = runs / ("cd" * 16)
+                (root / "agent" / "runs" / "t1").mkdir(parents=True)
+                (root / "agent" / "runs" / "t1" / "run.json").write_text("{}", encoding="utf-8")
+                (root / "agent-config.json").write_text("{}", encoding="utf-8")
+                (root / "status.json").write_text(json.dumps({"run_id": root.name, "state": state}), encoding="utf-8")
+                LocalOrchestrator(runs, Path(tmp) / "keys")
+                status = json.loads((root / "status.json").read_text(encoding="utf-8"))
+                self.assertEqual((status["state"], status["termination"]["reason"]), expected)
+                launch.assert_not_called()
+
+    def test_a_terminal_status_wins_over_a_stale_running_result(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            runs = Path(tmp) / "runs"
+            root = runs / ("ab" * 16)
+            root.mkdir(parents=True)
+            (root / "config.json").write_text(json.dumps({"run_profile": "assessment"}), encoding="utf-8")
+            (root / "status.json").write_text(json.dumps({"state": "failed", "execution": {"status": "failed"}}), encoding="utf-8")
+            (root / "result.json").write_text(json.dumps({"status": "running"}), encoding="utf-8")
+            self.assertEqual(RunLoader(runs).load_summary(root).status, "failed")
 
     def test_the_gateway_session_of_an_interrupted_run_is_closed_before_a_new_one_starts(self):
         client = mock.MagicMock()

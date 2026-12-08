@@ -22,3 +22,8 @@
 !scripts/
 scripts/*
 !scripts/fetch_embedding_model.py
+
+!console/
+!console/frontend-src/
+!console/frontend-src/**
+console/frontend-src/node_modules/

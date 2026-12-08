@@ -325,6 +325,13 @@ class RunLoader:
             if live_usage:
                 result = {**result, "usage": live_usage}
         status = _read(_art(paths, "status", "status.json") or run_dir / "status.json", {}) or {}
+        # status.json is the live execution source of truth. A restart can
+        # close a Run after result.json was already written as "running".
+        execution_status = status.get("state") or (status.get("execution") or {}).get("status")
+        if execution_status in TERMINAL_STATES and result.get("status") in {"running", "queued", "starting", "stopping"}:
+            result = {**result, "status": execution_status,
+                      "termination": result.get("termination") or status.get("termination") or {},
+                      "finished_at": result.get("finished_at") or status.get("updated_at")}
         lifecycle = _lines(_art(paths, "lifecycle", "lifecycle.jsonl") or run_dir / "lifecycle.jsonl")
         roe = result.get("roe", {})
         categories = roe.get("categories", {})

@@ -303,13 +303,17 @@ class LocalOrchestrator:
                 value = json.loads(status_path.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 continue
-            if not isinstance(value, dict) or value.get("state") not in {"running", "queued"}:
+            if not isinstance(value, dict) or value.get("state") not in {"running", "queued", "stopping"}:
                 continue
             run_id = status_path.parent.name
             root = status_path.parent
             config_path = root / "agent-config.json"
             task_dirs = sorted((root / "agent" / "runs").glob("*/run.json"))
-            if config_path.is_file() and task_dirs:
+            # A restart (a new Docker build, an update) must not send traffic to the target again on its own: a Run that was
+            # running is closed as interrupted unless TEMPERA_RESUME_RUNS_ON_START=1 asks for the old re-attach behaviour.
+            # A Run whose operator had already pressed stop is never resumed.
+            resume_on_start = os.environ.get("TEMPERA_RESUME_RUNS_ON_START", "").strip().lower() in {"1", "true", "yes"}
+            if resume_on_start and value.get("state") != "stopping" and config_path.is_file() and task_dirs:
                 try:
                     self._launch(run_id, root, resume_dir=task_dirs[-1].parent,
                                  started_at=value.get("started_at") or _now(),
@@ -322,11 +326,18 @@ class LocalOrchestrator:
                     # interrupted instead, with everything it had saved.
                     pass
             now = _now()
-            termination = {"reason": "interrupted"}
-            self._write(status_path, {**value, "state": "failed", "updated_at": now, "execution": {"status": "failed"}, "termination": termination})
+            if value.get("state") == "stopping":
+                end, termination = "stopped", {"reason": "operator_stopped"}
+            else:
+                end, termination = "failed", {"reason": "interrupted"}
+            self._write(status_path, {**value, "state": end, "updated_at": now, "execution": {"status": end}, "termination": termination})
             result_path = status_path.with_name("result.json")
-            if not result_path.exists():
-                self._write(result_path, {"run_id": run_id, "status": "failed", "termination": termination, "finished_at": now})
+            try:
+                result = json.loads(result_path.read_text(encoding="utf-8")) if result_path.exists() else {}
+            except (OSError, ValueError):
+                result = {}
+            self._write(result_path, {**result, "run_id": run_id, "status": end,
+                                      "termination": termination, "finished_at": result.get("finished_at") or now})
 
     def _write(self, path: Path, value: object) -> None:
         path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -1584,6 +1595,18 @@ class LocalOrchestrator:
         if job.get("stop_requested") and status == "stopped":
             termination_reason = "operator_stopped"
         termination = {"reason": termination_reason} if termination_reason else {}
+        if job.get("stop_requested") and status == "stopped":
+            # The agent is gone, so the Run is over for the operator. Say so before the slow clean-up below (Gateway sealing,
+            # AI review) instead of leaving it "stopping" until all of it is done; the final write below replaces this one.
+            status_path = root / "status.json"
+            try:
+                current = json.loads(status_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                current = {}
+            self._write(status_path, {**current, "run_id": run_id, "state": "stopped", "updated_at": finished,
+                                      "execution": {"status": "stopped"}, "termination": termination})
+            if not (root / "result.json").exists():
+                self._write(root / "result.json", {"run_id": run_id, "status": "stopped", "termination": termination, "finished_at": finished})
         error = (result or {}).get("error")
         if not isinstance(error, str) or not error.strip():
             error = next((line.removeprefix("error:").strip() for line in reversed((output or "").splitlines())
@@ -1870,6 +1893,7 @@ class LocalOrchestrator:
                 "queued": int(state == "queued"), "completed": int(terminal), "runs": [row]}
 
     def stop(self, job_id: str) -> dict:
+        response_status = "stopping"
         with self._lock:
             job = self._jobs.get(job_id)
         process = job["process"] if job else None
@@ -1877,6 +1901,15 @@ class LocalOrchestrator:
             return self._end_paused(job_id)
         if process is not None and process.poll() is None:
             job["stop_requested"] = True
+            # Recorded now, not only when the clean-up after the process ends is done: a restart in between must not
+            # resume a Run the operator already stopped.
+            status_path = self.runs_dir / job_id / "status.json"
+            try:
+                current = json.loads(status_path.read_text(encoding="utf-8"))
+                if current.get("state") in {"running", "queued"}:
+                    self._write(status_path, {**current, "state": "stopping", "updated_at": _now(), "execution": {"status": "stopping"}})
+            except (OSError, ValueError):
+                pass
             process.terminate()
             # An agent blocked on a model call or an approval wait can ignore SIGTERM; after a short grace period end it.
             threading.Thread(target=self._force_stop, args=(process,), daemon=True).start()
@@ -1891,9 +1924,16 @@ class LocalOrchestrator:
                 now = _now()
                 self._write(status_path, {**status, "state": "stopped", "updated_at": now, "execution": {"status": "stopped"}})
                 result_path = status_path.with_name("result.json")
-                if not result_path.exists():
-                    self._write(result_path, {"run_id": job_id, "status": "stopped", "termination": {}, "finished_at": now})
-        return {"job_id": job_id, "run_id": job_id, "status": "stopping", "execution_mode": self.mode}
+                try:
+                    result = json.loads(result_path.read_text(encoding="utf-8")) if result_path.exists() else {}
+                except (OSError, ValueError):
+                    result = {}
+                self._write(result_path, {**result, "run_id": job_id, "status": "stopped",
+                                          "termination": {"reason": "operator_stopped"}, "finished_at": result.get("finished_at") or now})
+                response_status = "stopped"
+            elif isinstance(status, dict) and status.get("state") in {"completed", "failed", "partial", "stopped", "interrupted", "invalid"}:
+                response_status = status["state"]
+        return {"job_id": job_id, "run_id": job_id, "status": response_status, "execution_mode": self.mode}
 
     def _is_paused(self, run_id: str) -> bool:
         try:
@@ -1954,7 +1994,7 @@ class LocalOrchestrator:
         return {"job_id": run_id, "run_id": run_id, "status": "stopped", "execution_mode": self.mode}
 
     @staticmethod
-    def _force_stop(process, grace_seconds: float = 8.0) -> None:
+    def _force_stop(process, grace_seconds: float = 4.0) -> None:
         try:
             process.wait(timeout=grace_seconds)
         except subprocess.TimeoutExpired:

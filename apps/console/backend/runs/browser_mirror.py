@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import queue
+import shutil
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
@@ -108,7 +109,14 @@ class BrowserMirror:
         try:
             return playwright.chromium.launch(headless=True)
         except Exception:
-            return None
+            pass
+        for executable in (shutil.which("chromium"), shutil.which("chromium-browser")):
+            if executable:
+                try:
+                    return playwright.chromium.launch(executable_path=executable, headless=True)
+                except Exception:
+                    continue
+        return None
 
     def _capture(self, page, action_key: str, url: str) -> None:
         navigation_error = None

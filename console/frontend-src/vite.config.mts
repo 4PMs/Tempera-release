@@ -8,7 +8,7 @@ export default defineConfig(({ mode }) => {
   const apiTarget = env.VITE_API_TARGET || 'http://127.0.0.1:8000';
   return {
     plugins: [react(), tailwindcss()],
-    build: { outDir: '../frontend', emptyOutDir: false },
+    build: { outDir: '../../apps/console/frontend', emptyOutDir: false },
     resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
     server: { host: '127.0.0.1', proxy: { '/api': { target: apiTarget, changeOrigin: true } } },
   };

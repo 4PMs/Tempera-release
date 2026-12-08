@@ -1486,7 +1486,7 @@ def summary(root):
     value = loader.load_summary(root).model_dump()
     if (not (root / "result.json").exists() and value.get("attempted_actions") is None
             and not _manifest_paths(root).get("result")
-            and value.get("status") not in {"running", "queued", "draft"}):
+            and value.get("status") not in {"running", "queued", "draft", "stopping"}):
         value["status"] = "unknown"
     return reviewed_summary(value)
 
@@ -2158,7 +2158,7 @@ def delete_run(run_id: str):
     if not root.exists():
         raise HTTPException(404, "실행을 찾을 수 없습니다.")
     current = summary(root)
-    if current.get("status") in {"running", "queued", "pending", "starting"}:
+    if current.get("status") in {"running", "queued", "pending", "starting", "stopping"}:
         raise HTTPException(409, "실행 중인 Run은 먼저 종료해야 합니다.")
 
     # 1. DB 연관 테이블 일괄 트랜잭션 정리 (Cascade Delete)
@@ -2546,7 +2546,7 @@ def run_broadcast(run_id: str, limit: int = Query(500, ge=1, le=2000)):
             "action": action or None,
         })
     records.sort(key=lambda item: (item.get("timestamp") or "", item.get("seq") or 0))
-    return {"run_id": run_id, "status": current.get("status"), "auto_refresh": current.get("status") in {"running", "queued", "starting", "finalizing"}, "records": records[-limit:]}
+    return {"run_id": run_id, "status": current.get("status"), "auto_refresh": current.get("status") in {"running", "queued", "starting", "finalizing", "stopping"}, "records": records[-limit:]}
 
 
 # The live Run page polls several endpoints a few seconds apart (report, findings, evidence/links,
@@ -2612,7 +2612,7 @@ def _inventory_build(root):
     # can show and download those files while a Run is live (and for older Runs
     # that never got a sealed inventory).
     status = _read(root / "status.json", {}) or {}
-    if path.is_file() and status.get("state") not in {"running", "queued", "starting", "finalizing"}:
+    if path.is_file() and status.get("state") not in {"running", "queued", "starting", "finalizing", "stopping"}:
         return value
     catalog = {"agent": {}, "gateway": {}}
     for source in catalog:
