@@ -75,8 +75,6 @@ export function MemoryGraphPage({ envs }: { envs: MemoryEnvStat[] }) {
     URL.revokeObjectURL(url);
   };
 
-  if (names.length === 0) return <div className="flex h-full items-center justify-center"><Message type="info">인덱싱된 환경이 없습니다.</Message></div>;
-
   return (
     <div className="flex h-full min-h-0 w-full flex-col">
       <div className="flex min-h-12 flex-wrap items-center gap-2 border-b border-border bg-background px-4 py-2">
@@ -92,7 +90,8 @@ export function MemoryGraphPage({ envs }: { envs: MemoryEnvStat[] }) {
       </div>
 
       <div className="relative min-h-0 flex-1 w-full">
-        {loading ? <div className="flex h-full items-center justify-center"><WaitSpinner size="large" /></div>
+        {names.length === 0 ? <div className="flex h-full items-center justify-center p-6"><Message type="info">인덱싱된 환경이 없습니다.</Message></div>
+          : loading ? <div className="flex h-full items-center justify-center"><WaitSpinner size="large" /></div>
           : error ? <div className="flex h-full items-center justify-center p-6"><Message type="error">{error}</Message></div>
           : model.nodes.length === 0 ? <div className="flex h-full items-center justify-center p-6"><Message type="info">이 환경에는 승인 후 인덱싱한 Run이 없습니다.</Message></div>
           : (

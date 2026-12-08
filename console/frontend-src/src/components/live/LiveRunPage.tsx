@@ -4,7 +4,6 @@ import { LiveRunStatus } from "./LiveRunStatus";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUp, CircleCheck, CirclePause, CircleStop, Clock3, LoaderCircle, PanelLeft, Pause, Play, ShieldCheck, ShieldX, Sparkles, Square } from "@/components/ui/icons";
 import { Button as KitButton } from "@/components/ui/kit";
-import { confirm } from "@/components/ui/confirm";
 import { t } from "@/i18n";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
@@ -95,6 +94,7 @@ export function LiveRunPage({ runId, run, title, onStop, onTogglePane, onOpenRun
   const prompts = useLiveRun(runId, run?.status ?? "running");
   const runControl = useRunControl(runId, active);
   const paused = runControl.control?.paused === true;
+  const pausing = runControl.control?.pausing === true;
   const pending = runControl.control?.pending;
   const button = pauseButton(runControl.control, live);
   const [now, setNow] = useState(() => Date.now());
@@ -144,7 +144,8 @@ export function LiveRunPage({ runId, run, title, onStop, onTogglePane, onOpenRun
     if (!content || prompts.sending || !sendable) return;
     // A reserved Run moves on to the chat as it is sent; if the server refuses the message the page comes back to the start with the reason.
     if (idle) { setStarted(true); setFirstMessage(content); }
-    if (await prompts.send(content)) setDraft("");
+    // Pausing to steer is the usual reason to pause: the instruction is queued while paused, so sending it carries the Run on.
+    if (await prompts.send(content)) { setDraft(""); if (paused) void runControl.resume(); }
     else if (idle) { setStarted(false); setFirstMessage(""); }
   };
   // Stopping takes a few seconds (the runner is asked to end, then made to); say so the moment it is pressed instead of looking unchanged.
@@ -157,13 +158,13 @@ export function LiveRunPage({ runId, run, title, onStop, onTogglePane, onOpenRun
     const timer = window.setTimeout(() => { showStepCard(jump); setJump(null); }, 150);
     return () => window.clearTimeout(timer);
   }, [jump, loaded, steps.length]);
+  // One button ends the current call and holds the Run; a new instruction continues it, so stopping is not a decision to confirm.
   const stop = async () => {
     if (stopping) return;
-    if (!(await confirm({ title: t("이 Run을 중단할까요?"), description: t("에이전트가 지금 하던 호출까지만 마치고 멈춥니다. 다시 실행하려면 새 Run으로 시작해야 합니다."), confirmLabel: t("중단"), destructive: true }))) return;
     setStopping(true);
     try { await onStop(); } catch { setStopping(false); }
   };
-  const placeholder = stopping ? t("중단하는 중입니다…") : idle ? t("점검할 링크와 지시를 입력하세요") : live ? t("에이전트에게 지시") : !active ? t("종료된 Run에 후속 지시를 보내면 이어서 실행합니다") : t("마무리하는 중입니다");
+  const placeholder = stopping ? t("중단하는 중입니다…") : idle ? t("점검할 링크와 지시를 입력하세요") : paused ? t("지시를 보내면 이어서 실행합니다") : live ? t("에이전트에게 지시") : !active ? t("종료된 Run에 후속 지시를 보내면 이어서 실행합니다") : t("마무리하는 중입니다");
   const hasDraft = draft.trim().length > 0;
   const calm = useReducedMotion() ?? false;
 
@@ -180,8 +181,8 @@ export function LiveRunPage({ runId, run, title, onStop, onTogglePane, onOpenRun
       {/* One contextual banner at a time: an action waiting on the operator always outranks the paused notice, so the composer never has to compete with two. */}
       {pending ? (
         <div role="alert" className="mx-4 mb-2 flex shrink-0 items-center gap-3 rounded-lg border border-warning/40 bg-warning-solid/10 px-3 py-2 text-sm"><ShieldCheck className="size-4 shrink-0 text-warning" aria-hidden /><div className="min-w-0 flex-1"><p className="m-0 font-medium">{t("도구 실행 승인 대기")}</p><p className="m-0 truncate text-xs text-muted-foreground">{pending.action?.method || t("요청")} {pending.action?.path || ""}</p></div><button type="button" aria-label={t("실행 거부")} disabled={runControl.busy} onClick={() => void runControl.decide(pending.step, false)} className="inline-flex h-7 items-center gap-1 rounded-md border-0 bg-transparent px-2 text-sm font-medium shadow-none hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"><ShieldX className="size-3.5" />{t("실행 거부")} <kbd className="rounded border border-border px-1 text-[10px] font-normal text-muted-foreground">D</kbd></button><button type="button" aria-label={t("실행 승인")} disabled={runControl.busy} onClick={() => void runControl.decide(pending.step, true)} className="inline-flex h-7 items-center gap-1 rounded-md bg-primary px-2 text-sm font-medium text-primary-foreground shadow-none hover:bg-primary/90 disabled:opacity-50"><ShieldCheck className="size-3.5" />{t("실행 승인")} <kbd className="rounded border border-primary-foreground/30 px-1 text-[10px] font-normal text-primary-foreground/80">A</kbd></button></div>
-      ) : paused && (
-        <div role="status" className="mx-4 mb-2 flex shrink-0 items-center gap-2 rounded-lg border border-warning/40 bg-warning-solid/10 px-3 py-2 text-sm"><CirclePause className="size-4 shrink-0 text-warning" aria-hidden /><span className="min-w-0 flex-1">{runControl.control?.hold_reason ? `${t("Supervisor Hold")} — ${runControl.control.hold_reason}` : t("일시정지됨 — 지금 하던 단계를 마치고 멈춥니다")}{pausedFor(runControl.control?.paused_at, now) && ` · ${pausedFor(runControl.control?.paused_at, now)}`}</span><button type="button" disabled={runControl.busy} onClick={() => void runControl.resume()} className="inline-flex h-7 items-center gap-1.5 rounded-md border-0 bg-transparent px-2 text-sm font-medium shadow-none hover:bg-accent disabled:opacity-50 [&_svg]:size-3.5"><Play />{t("재개")}</button></div>
+      ) : (paused || pausing) && (
+        <div role="status" className="mx-4 mb-2 flex shrink-0 items-center gap-2 rounded-lg border border-warning/40 bg-warning-solid/10 px-3 py-2 text-sm"><CirclePause className="size-4 shrink-0 text-warning" aria-hidden /><span className="min-w-0 flex-1">{runControl.control?.hold_reason ? `${t("Supervisor Hold")} — ${runControl.control.hold_reason}` : paused ? t("일시정지됨") : t("일시정지 중 — 지금 하던 단계를 마치고 멈춥니다")}{paused && pausedFor(runControl.control?.paused_at, now) && ` · ${pausedFor(runControl.control?.paused_at, now)}`}</span>{paused && <button type="button" disabled={runControl.busy} onClick={() => void runControl.resume()} className="inline-flex h-7 items-center gap-1.5 rounded-md border-0 bg-transparent px-2 text-sm font-medium shadow-none hover:bg-accent disabled:opacity-50 [&_svg]:size-3.5"><Play />{t("재개")}</button>}</div>
       )}
       <motion.div layout={calm ? false : "position"} transition={{ type: "spring", duration: 0.5, bounce: 0 }} className="w-full max-w-2xl shrink-0 self-center">
       <form className="shrink-0 px-4 pb-4" onSubmit={(event) => { event.preventDefault(); void send(); }}>
@@ -192,7 +193,7 @@ export function LiveRunPage({ runId, run, title, onStop, onTogglePane, onOpenRun
             onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }}
             rows={idle ? 3 : 1}
             maxLength={4000}
-            disabled={!sendable || paused || stopping}
+            disabled={!sendable || stopping}
             placeholder={placeholder}
             aria-label={t("에이전트에게 추가 지시")}
             className={cn("block max-h-32 w-full resize-none border-0 bg-transparent px-4 py-3 text-sm leading-5 text-foreground shadow-none outline-none ring-0 focus:border-0 focus:shadow-none focus:outline-none focus:ring-0 placeholder:text-muted-foreground", idle ? "min-h-24" : "min-h-11")}
@@ -201,7 +202,7 @@ export function LiveRunPage({ runId, run, title, onStop, onTogglePane, onOpenRun
             <ApprovalMenu runId={runId} />
             <DraftModelPicker runId={runId} onOpenRun={onOpenRun} fallback={run?.model ? <span className="inline-flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">{logoFor(run.model) ? <ModelLogo model={run.model} className="size-3.5" /> : <Sparkles className="size-3.5 shrink-0" aria-hidden />}<span className="truncate">{run.model}</span></span> : null} />
             <span className="ml-auto flex items-center gap-2 text-xs tabular-nums text-muted-foreground">{draft.length > 3600 && <span className={draft.length >= 4000 ? "font-medium text-destructive" : undefined}>{draft.length}/4000</span>}{!idle && <>{t("단계")} {step}{max ? ` / ${max}` : ""}</>}</span>
-            {!stopping && button !== "none" && <button type="button" aria-label={button === "pause" ? t("일시정지") : t("재개")} title={button === "pause" ? t("일시정지") : t("재개")} disabled={runControl.busy} onClick={() => void (button === "pause" ? runControl.pause() : runControl.resume())} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-input bg-background px-2.5 text-xs font-medium text-foreground shadow-none transition-colors hover:bg-accent disabled:opacity-50">{button === "pause" ? <Pause className="size-3.5 fill-current" /> : <Play className="size-3.5 fill-current" />}{button === "pause" ? t("일시정지") : t("재개")}</button>}
+            {!stopping && button === "resume" && <button type="button" aria-label={button === "resume" ? t("재개") : t("일시정지")} title={button === "resume" ? t("재개") : t("일시정지")} disabled={runControl.busy || button === "pausing"} onClick={() => void (button === "resume" ? runControl.resume() : runControl.pause())} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-input bg-background px-2.5 text-xs font-medium text-foreground shadow-none transition-colors hover:bg-accent disabled:opacity-50">{button === "resume" ? <Play className="size-3.5 fill-current" /> : button === "pausing" ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden /> : <Pause className="size-3.5 fill-current" />}{button === "resume" ? t("재개") : button === "pausing" ? t("멈추는 중") : t("일시정지")}</button>}
             {stopping ? (
               <span role="status" className="inline-flex h-8 items-center gap-1.5 text-xs text-muted-foreground"><LoaderCircle className="size-3.5 animate-spin" aria-hidden />{t("중단하는 중")}</span>
             ) : live && !hasDraft ? (

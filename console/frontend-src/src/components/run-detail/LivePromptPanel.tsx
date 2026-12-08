@@ -67,7 +67,9 @@ export function useLiveRun(runId: string, status: string): LiveRun {
     setSending(true);
     setError("");
     try {
-      await api.addRunPrompt(runId, text);
+      const reply = await api.addRunPrompt(runId, text);
+      // The server answers 200 for an instruction it refused; that is not "sent", and the draft must stay.
+      if (reply?.status === "rejected") throw new Error(reply.reason ? `${reply.reason}` : "The instruction was rejected.");
       await refresh();
       return true;
     } catch (reason) {

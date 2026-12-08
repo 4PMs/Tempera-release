@@ -808,9 +808,9 @@ class LocalOrchestrator:
             raise KeyError(run_id)
         status = json.loads(status_path.read_text(encoding="utf-8"))
         state = status.get("state")
-        if state in {"running", "queued", "paused", "stopped"}:
+        if state in {"running", "queued", "paused"}:
             return self.steer(run_id, content, state)
-        if state not in {"draft", "completed", "failed", "partial", "interrupted", "cancelled", "canceled", "error", "invalid"}:
+        if state not in {"draft", "completed", "failed", "partial", "stopped", "interrupted", "cancelled", "canceled", "error", "invalid"}:
             raise ValueError("이 Run은 지금 새 지시를 받을 수 없습니다")
         content = content.strip()
         if not content:
@@ -1356,7 +1356,11 @@ class LocalOrchestrator:
         first = waiting[0] if waiting and status in {"running", "queued"} else None
         # The live page matches the waiting action to its "approval_requested" event by `action.approval_id`; without it
         # the page cannot tell they are the same request and leaves the 승인/거부 buttons disabled.
-        return {"supported": True, "status": status, "paused": status == "paused",
+        with self._lock:
+            live_job = self._jobs.get(run_id)
+        # "pausing": the click was accepted, but the step in flight is still finishing, so the Run is not paused yet.
+        pausing = bool(live_job and live_job.get("pause_requested") and live_job["process"].poll() is None and status != "paused")
+        return {"supported": True, "status": status, "paused": status == "paused", "pausing": pausing,
                 "pending": {"step": first["id"], "approval_id": f"ap-{first['id']}", "count": len(waiting),
                             "action": {"approval_id": f"ap-{first['id']}"}} if first else None,
                 "aitl": self.aitl_enabled(run_id)}
@@ -1384,18 +1388,32 @@ class LocalOrchestrator:
     def pause(self, run_id: str) -> dict:
         """Hold the Run at a safe boundary: workers already started finish and are recorded, nothing new is claimed or planned, the
         agent process ends and everything (findings, evidence, usage, queued instructions) stays in the Run. `resume` continues it."""
-        database = self._agent_database(run_id)
         with self._lock:
             job = self._jobs.get(run_id)
-        if database is None or job is None or job["process"].poll() is not None:
+        if job is None or job["process"].poll() is not None:
             raise ValueError("이 Run은 지금 일시정지할 수 없습니다")
+        if job.get("pause_requested"):
+            return self.control(run_id)      # a second click while it is still finishing its step is not an error
+        job["pause_requested"] = True
+        # The agent creates its task database a moment after the Run starts; a pause pressed before that is kept and applied
+        # by `_hold_when_ready` as soon as the database exists, instead of being refused.
+        if not self._hold_when_ready(run_id, job) and self._agent_database(run_id) is not None:
+            job["pause_requested"] = False
+            raise ValueError("이 Run은 지금 일시정지할 수 없습니다")
+        return self.control(run_id)
+
+    def _hold_when_ready(self, run_id: str, job: dict) -> bool:
+        """Mark the agent's task paused once its database exists. True when the hold is in place (or was already)."""
+        if job.get("pause_held"):
+            return True
+        database = self._agent_database(run_id)
+        if database is None:
+            return False
         with closing(sqlite3.connect(database, timeout=10)) as db, db:
             changed = db.execute("UPDATE tasks SET status='paused', pause_generation=pause_generation+1 "
                                  "WHERE status='created'").rowcount
-        if not changed:
-            raise ValueError("이 Run은 지금 일시정지할 수 없습니다")
-        job["pause_requested"] = True
-        return self.control(run_id)
+        job["pause_held"] = bool(changed)
+        return bool(changed)
 
     def resume(self, run_id: str) -> dict:
         root = self.runs_dir / run_id
@@ -1442,6 +1460,8 @@ class LocalOrchestrator:
             return
         process = job["process"]
         while process.poll() is None:
+            if job.get("pause_requested") and not job.get("pause_held"):
+                self._hold_when_ready(run_id, job)
             self._sync_live_actions(job["root"])
             time.sleep(0.2)
         self._sync_live_actions(job["root"])

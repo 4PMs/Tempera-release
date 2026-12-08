@@ -22,7 +22,7 @@ import { tagList, type useRunForm } from "./useRunForm";
 
 type Form = ReturnType<typeof useRunForm>;
 const LEVEL_TAG = { blocked: "시작 불가", confirm: "확인 필요" } as const;
-const INTENSITY_LABEL = { quick: "빠름", standard: "표준", deep: "심층" } as const;
+const INTENSITY_LABEL = { quick: "빠름", standard: "표준", deep: "심층", auto: "자율" } as const;
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return <div className="grid grid-cols-[5rem_minmax(0,1fr)] items-baseline gap-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="m-0 min-w-0 break-words text-sm">{children}</dd></div>;

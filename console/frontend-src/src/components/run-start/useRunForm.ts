@@ -8,6 +8,7 @@ import type { Scenario, ScenarioPrompt } from "../scenario/types";
 import { confirm } from "@/components/ui/confirm";
 import { adhocProblems, adhocSpec, type AdhocDraft } from "./adhocModel.ts";
 import { loadRecentCombos, recordRecentCombo, type RecentCombo } from "./recentCombos";
+import { intensityOf } from "./runIntensity";
 import { hasExclusions, narrowedFor, type Exclusions } from "./scopeModel";
 import { approvedAreas, roeObjectives, usableRoes, type RoeRow } from "./roeChoice.ts";
 
@@ -320,6 +321,7 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
       approval_mode: approvalMode ? "approve" : "auto",
       ...(roe ? { roe_id: roe.id } : {}),
       ...(roe && roeObjectives(roeAreas, roePicked).length ? { objectives: roeObjectives(roeAreas, roePicked) } : {}),
+      ...(intensityOf(maxSteps, budget, timeout) === "auto" ? { autonomous_unbounded: true, unbounded_token_budget: true } : {}),
       max_steps: n(maxSteps),
       max_tokens: n(maxTokens),
       run_token_budget: n(budget),

@@ -120,7 +120,7 @@ export function RunPane({ runs, kind = "js", openRunId, titleOf, onNew, onQuick,
     return { active: shown.filter((run) => isActiveRunStatus(run.status)), recent: shown.filter((run) => !isActiveRunStatus(run.status)).slice(0, RECENT_SHOWN) };
   }, [displayedRuns, query, titleOf, labels]);
   const stop = async (run: PageRun) => {
-    if (await confirm({ title: t("이 Run을 중단할까요?"), description: t("에이전트가 지금 하던 호출까지만 마치고 멈춥니다. 다시 실행하려면 새 Run으로 시작해야 합니다."), confirmLabel: t("중단"), destructive: true })) onStop(run);
+    if (await confirm({ title: t("이 Run을 중단할까요?"), description: t("에이전트가 지금 하던 호출까지만 마치고 멈춥니다. 이후 새 지시를 보내면 이어서 실행합니다."), confirmLabel: t("중단"), destructive: true })) onStop(run);
   };
   const remove = async (run: PageRun) => {
     if (await confirm({ title: t("Run 삭제"), description: t("이 Run을 삭제할까요?"), confirmLabel: t("삭제"), destructive: true })) await onDelete(run);

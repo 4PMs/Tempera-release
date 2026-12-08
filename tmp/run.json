@@ -1,6 +1,6 @@
 ﻿{
     "http_test_mode":  "active_test",
-    "model":  "deepseek-flash",
+    "model":  "deepseek-chat",
     "roe_rs_masking_mode":  "benchmark",
     "roe_rs_benchmark_approved":  true,
     "provider":  "deepseek",

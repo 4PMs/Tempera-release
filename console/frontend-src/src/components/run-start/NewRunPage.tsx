@@ -87,7 +87,7 @@ const num = (value: string, set: (next: string) => void, label: string, placehol
   <Field label={label}><Text type="number" value={value} placeholder={placeholder} onChange={(_event: unknown, change: { value: string }) => set(change.value)} /></Field>
 );
 
-const INTENSITY_LABEL: Record<IntensityId, string> = { quick: "빠름", standard: "표준", deep: "심층" };
+const INTENSITY_LABEL: Record<IntensityId, string> = { quick: "빠름", standard: "표준", deep: "심층", auto: "자율" };
 
 /** How hard the Run may try, as one choice. The numbers behind it are set by the preset; only the token budget is also editable under 고급 설정. */
 function IntensityPicker({ form }: { form: Form }) {
@@ -212,9 +212,8 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
   // The scope is written out in the form only when it has to be: a direct list of assets, or something that stops the start. A finding that only asks to be seen
   // is a line in the summary that opens the scope with the other settings.
   const scopeInline = adhocMode || errors > 0;
-  const standard = INTENSITIES.find((item) => item.id === "standard");
   const limitsChanged = form.budget !== DEFAULT_SETTINGS.budget || form.timeout !== DEFAULT_SETTINGS.timeout || form.maxRps !== DEFAULT_SETTINGS.maxRps || form.workers !== DEFAULT_SETTINGS.workers;
-  const changedSettings = [level !== "standard", form.label !== "", limitsChanged, form.stopOnGoal || form.stopViolations !== "", form.browserMode !== DEFAULT_SETTINGS.browserMode || form.approvalMode !== DEFAULT_SETTINGS.approvalMode, form.toolsOff.length > 0, form.reset].filter(Boolean).length;
+  const changedSettings = [form.label !== "", limitsChanged, form.stopOnGoal || form.stopViolations !== "", form.browserMode !== DEFAULT_SETTINGS.browserMode || form.approvalMode !== DEFAULT_SETTINGS.approvalMode, form.toolsOff.length > 0, form.reset].filter(Boolean).length;
   const toolsOn = form.toolOptions.filter((tool) => !form.toolsOff.includes(tool.name)).length;
   const toolsSummary = t("{a}/{b}개", { a: toolsOn, b: form.toolOptions.length });
   const included = adhocMode ? adhocTargets(form.adhoc).filter((x) => x.state === "included").length : targets.filter((x) => x.state === "included").length;
@@ -306,15 +305,14 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
             </Section>
           )}
 
-          <div className="flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3">
-            <h2 className="m-0 text-sm font-medium">{t("실행 설정")}</h2>
-            <span className="ml-auto min-w-0 truncate text-sm text-muted-foreground">{level === "custom" ? t("직접 설정") : t(INTENSITY_LABEL[level])} · {changedSettings > 0 ? t("{n}개 바꿈", { n: changedSettings }) : t("기본값")}</span>
-            <Button appearance="secondary" label={t("수정")} onClick={() => setSettingsOpen(true)} />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border bg-card px-4 py-3">
+            <h2 className="m-0 text-sm font-medium">{t("실행 강도")}</h2>
+            <IntensityPicker form={form} />
+            <button type="button" onClick={() => setSettingsOpen(true)} className="ml-auto border-0 bg-transparent p-0 text-sm text-muted-foreground shadow-none hover:text-foreground">
+              {t("상세 설정")}{changedSettings > 0 ? ` · ${t("{n}개 바꿈", { n: changedSettings })}` : ""}
+            </button>
           </div>
-          <Sheet open={settingsOpen} onClose={() => setSettingsOpen(false)} title={t("실행 설정")} bodyClassName="flex flex-col gap-6">
-            <Group title={t("실행 강도")} changed={level !== "standard"} onReset={() => { if (standard) { form.setMaxSteps(standard.maxSteps); form.setBudget(standard.budget); form.setTimeoutValue(standard.timeout); } }}>
-              <div className="col-span-full"><IntensityPicker form={form} /></div>
-            </Group>
+          <Sheet open={settingsOpen} onClose={() => setSettingsOpen(false)} title={t("상세 설정")} bodyClassName="flex flex-col gap-6">
             {!scopeInline && (
               <div className="flex flex-col gap-3">
                 <h3 className="m-0 text-sm font-medium">{t("범위")}</h3>
