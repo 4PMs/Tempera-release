@@ -44,3 +44,38 @@ class MemoryInjectionTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MeaningTest(unittest.TestCase):
+    """Retrieval by meaning, with the embedding service stood in for."""
+
+    def setUp(self):
+        import httpx
+        from backend.embeddings import Embedder
+
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.memory = ArchiveMemory(Path(self.tmp.name) / "m.db")
+        self.memory.replace_agent_memory("run-a", "env", None, [_row(1, "credentials accepted at sign-in page"), _row(2, "server banner shows version")], [], "s", "t")
+        axes = {"credentials": [1.0, 0.0], "login": [1.0, 0.1], "banner": [0.0, 1.0]}
+
+        def handler(request):
+            import json
+            texts = json.loads(request.content)["input"]
+            data = [{"index": i, "embedding": next((v for k, v in axes.items() if k in text), [0.1, 0.1])} for i, text in enumerate(texts)]
+            return httpx.Response(200, json={"data": data})
+
+        self.embedder = Embedder("http://x/v1", "m1", client=httpx.Client(transport=httpx.MockTransport(handler)))
+
+    def test_a_question_finds_the_chunk_it_means_without_sharing_its_words(self):
+        missing = self.memory.unembedded("env", "m1")
+        self.memory.store_vectors("m1", dict(zip((m["id"] for m in missing), self.embedder.embed([m["title"] for m in missing]))))
+        self.assertEqual(self.memory.unembedded("env", "m1"), [])
+        found = self.memory.search("env", "login", 5, query_vector=self.embedder.embed(["login"])[0], model="m1")
+        self.assertEqual([item["title"] for item in found], ["credentials accepted at sign-in page"])
+        self.assertEqual(self.memory.search("env", "login", 5), [])  # by words alone it is not found
+
+    def test_not_configured_means_not_used(self):
+        import os
+        from backend.embeddings import Embedder
+        self.assertIsNone(Embedder.from_env() if not os.environ.get("TEMPERA_EMBEDDING_URL") else None)

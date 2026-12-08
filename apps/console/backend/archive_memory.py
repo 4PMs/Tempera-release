@@ -8,6 +8,7 @@ import threading
 from contextlib import contextmanager
 from pathlib import Path
 from .persistence import db as sqlite_db
+from .embeddings import cosine, pack, unpack
 
 def duplicate_key(item: dict) -> tuple[str, str]:
     """Two chunks are the same finding when they are the same weakness under the same name: Runs of one scenario each produce one."""
@@ -99,6 +100,8 @@ class ArchiveMemory:
                 PRIMARY KEY(run_id, src, relation, dst))""")
             db.execute("""CREATE TABLE IF NOT EXISTS agent_memory_sync (
                 run_id TEXT PRIMARY KEY, signature TEXT NOT NULL)""")
+            db.execute("""CREATE TABLE IF NOT EXISTS chunk_vectors (
+                chunk_id INTEGER NOT NULL, model TEXT NOT NULL, vector BLOB NOT NULL, PRIMARY KEY(chunk_id, model))""")
             db.execute("""CREATE TABLE IF NOT EXISTS memory_injections (
                 run_id TEXT NOT NULL, chunk_id INTEGER NOT NULL, injected_at TEXT NOT NULL,
                 PRIMARY KEY(run_id, chunk_id))""")
@@ -152,6 +155,29 @@ class ArchiveMemory:
                 db.execute("INSERT OR IGNORE INTO agent_memory_links VALUES(?,?,?,?)", (run_id, source, relation, target))
             db.execute("INSERT INTO agent_memory_sync VALUES(?,?) ON CONFLICT(run_id) DO UPDATE SET signature=excluded.signature", (run_id, signature))
 
+    def unembedded(self, environment: str, model: str) -> list[dict]:
+        """Chunks of an environment that have no vector from this model yet."""
+        with self._connection() as db:
+            return [dict(r) for r in db.execute(
+                "SELECT m.id, m.title, m.body FROM finding_memories m LEFT JOIN chunk_vectors v ON v.chunk_id=m.id AND v.model=? "
+                "WHERE m.environment=? AND v.chunk_id IS NULL AND m.enabled=1", (model, environment))]
+
+    def store_vectors(self, model: str, vectors: dict[int, list[float]]) -> None:
+        with self._connection() as db:
+            for chunk_id, vector in vectors.items():
+                db.execute("INSERT OR REPLACE INTO chunk_vectors VALUES(?,?,?)", (chunk_id, model, pack(vector)))
+
+    def embedded_count(self, environment: str, model: str) -> tuple[int, int]:
+        with self._connection() as db:
+            total = db.execute("SELECT COUNT(*) FROM finding_memories WHERE environment=?", (environment,)).fetchone()[0]
+            done = db.execute("SELECT COUNT(*) FROM chunk_vectors v JOIN finding_memories m ON m.id=v.chunk_id WHERE m.environment=? AND v.model=?", (environment, model)).fetchone()[0]
+        return done, total
+
+    def _vectors(self, environment: str, model: str) -> dict[int, list[float]]:
+        with self._connection() as db:
+            return {r["chunk_id"]: unpack(r["vector"]) for r in db.execute(
+                "SELECT v.chunk_id, v.vector FROM chunk_vectors v JOIN finding_memories m ON m.id=v.chunk_id WHERE m.environment=? AND v.model=?", (environment, model))}
+
     def record_injection(self, run_id: str, environment: str, query: str, chunk_ids: list[int], prompt_chars: int, now: str) -> None:
         """Which chunks went into this Run's instruction. A Run that is given an instruction again replaces what it was given before."""
         with self._connection() as db:
@@ -185,6 +211,7 @@ class ArchiveMemory:
     def delete_chunk(self, chunk_id: int) -> int:
         with self._connection() as db:
             db.execute("DELETE FROM memory_injections WHERE chunk_id=?", (chunk_id,))
+            db.execute("DELETE FROM chunk_vectors WHERE chunk_id=?", (chunk_id,))
             return db.execute("DELETE FROM finding_memories WHERE id=?", (chunk_id,)).rowcount
 
     def delete_run(self, run_id: str) -> int:
@@ -193,6 +220,7 @@ class ArchiveMemory:
             removed = db.execute("DELETE FROM finding_memories WHERE run_id=?", (run_id,)).rowcount
             db.execute("DELETE FROM agent_memory_links WHERE run_id=?", (run_id,))
             db.execute("DELETE FROM memory_injections WHERE chunk_id NOT IN (SELECT id FROM finding_memories)")
+            db.execute("DELETE FROM chunk_vectors WHERE chunk_id NOT IN (SELECT id FROM finding_memories)")
             db.execute("INSERT INTO agent_memory_sync VALUES(?,?) ON CONFLICT(run_id) DO UPDATE SET signature=excluded.signature", (run_id, "removed"))
             return removed
 
@@ -203,9 +231,26 @@ class ArchiveMemory:
     def removed(self, run_id: str) -> bool:
         return self.synced(run_id, "removed")
 
-    def search(self, environment: str, query: str = "", limit: int = 8, exclude_run: str | None = None) -> list[dict]:
+    def search(self, environment: str, query: str = "", limit: int = 8, exclude_run: str | None = None,
+               query_vector: list[float] | None = None, model: str | None = None, min_similarity: float = 0.3) -> list[dict]:
         """The chunks of an environment that bear on a question, best first. Words the question shares with a chunk's title count three times
-        those in its body; with no question, the most serious and most recent come first. Chunks switched off are never returned."""
+        those in its body; with no question, the most serious and most recent come first. With a vector for the question, a chunk that has
+        one also counts by meaning (cosine, at least `min_similarity`), and the shared words only break ties. Chunks switched off are never returned."""
+        if query_vector and model:
+            vectors = self._vectors(environment, model)
+            words = {w for w in re.findall(r"[0-9A-Za-z가-힣_.-]{2,}", query.lower())}
+            scored = []
+            for item in self.all_findings(environment, 2000):
+                if not item.get("enabled", 1) or item.get("run_id") == exclude_run:
+                    continue
+                meaning = cosine(query_vector, vectors[item["id"]]) if item["id"] in vectors else 0.0
+                title, body = str(item.get("title") or "").lower(), str(item.get("body") or "").lower()
+                shared = sum(3 * title.count(w) + body.count(w) for w in words)
+                if meaning < min_similarity and not shared:
+                    continue
+                scored.append(({**item, "score": round(meaning + 0.02 * min(shared, 10), 4)}, str(item.get("indexed_at") or "")))
+            scored.sort(key=lambda row: (-row[0]["score"], row[1]))
+            return [row[0] for row in scored[:limit]]
         words = {w for w in re.findall(r"[0-9A-Za-z가-힣_.-]{2,}", query.lower())}
         rank = {"critical": 0, "high": 1, "medium": 2, "low": 3}
         scored = []

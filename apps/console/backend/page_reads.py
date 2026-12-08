@@ -14,6 +14,7 @@ from fastapi import Body, HTTPException, Query, Request
 
 from .archive_kev import ArchivedKev
 from .archive_memory import ArchiveMemory
+from .embeddings import Embedder
 from .roe import contract as roe_contract
 from console.contracts.models import CaseNote
 from console.contracts.models import RoeApproval, RoeSave
@@ -619,10 +620,31 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
             lines.append(f"- {label}{severity} {item.get('title')}: {str(item.get('body') or '')[:200]}".rstrip(": "))
         return chr(10).join(lines)
 
+    embedder = Embedder.from_env()
+
+    def find(environment: str, query: str, limit: int, exclude_run: str | None = None) -> list[dict]:
+        """The chunks that bear on a question: by meaning when an embedding service is configured and answers, otherwise by shared words."""
+        if embedder and query.strip():
+            try:
+                missing = memory.unembedded(environment, embedder.model)
+                if missing:
+                    memory.store_vectors(embedder.model, dict(zip((m["id"] for m in missing), embedder.embed([m['title'] + chr(10) + m['body'] for m in missing]))))
+                return memory.search(environment, query, limit, exclude_run=exclude_run, query_vector=embedder.embed([query])[0], model=embedder.model)
+            except Exception:
+                pass
+        return memory.search(environment, query, limit, exclude_run=exclude_run)
+
+    @app.get("/api/memory/embedding")
+    def memory_embedding(environment: str):
+        if not embedder:
+            return {"enabled": False, "model": None, "embedded": 0, "total": 0}
+        done, total = memory.embedded_count(environment, embedder.model)
+        return {"enabled": True, "model": embedder.model, "embedded": done, "total": total}
+
     def prior_knowledge(environment, query="", limit=8, run_id=None):
         """The text a Run starts from, and a record of which chunks it was given so the operator can see what shaped it."""
         sync_agent_memory(environment)
-        found = memory.search(environment, query, limit, exclude_run=run_id)
+        found = find(environment, query, limit, run_id)
         text = prior_knowledge_text(found)
         if run_id:
             memory.record_injection(run_id, environment, query, [item["id"] for item in found], len(text), datetime.now(timezone.utc).isoformat())
@@ -655,7 +677,7 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
     def memory_injection_preview(environment: str, scenario: str | None = None):
         """What a Run started now would be handed, so the operator can try the memory before running."""
         sync_agent_memory(environment)
-        found = memory.search(environment, scenario or "", 8)
+        found = find(environment, scenario or "", 8)
         text = prior_knowledge_text(found)
         return {"environment": environment, "scenario": scenario, "query": scenario or "", "query_source": "scenario" if scenario else "default",
                 "findings": [{**item, "in_context": True} for item in found], "context": text, "prompt": text}
@@ -833,7 +855,7 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
     @app.get("/api/memory/context")
     def memory_context(environment: str, query: str | None = None, top_k: int = Query(8, ge=1, le=50), format: str = "json", scenario: str | None = None):
         sync_agent_memory(environment)
-        found = memory.search(environment, " ".join(part for part in (query, scenario) if part), top_k)
+        found = find(environment, " ".join(part for part in (query, scenario) if part), top_k)
         if format == "text":
             return {"environment": environment, "context": prior_knowledge_text(found), "count": len(found)}
         return {"environment": environment, "findings": found, "count": len(found), "backend": "sqlite", "query": query}

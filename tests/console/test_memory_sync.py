@@ -30,7 +30,7 @@ def _agent_db(path):
     db.close()
 
 
-def test_agent_facts_become_clean_chunks_with_a_source(monkeypatch, tmp_path):
+def _seeded(monkeypatch, tmp_path):
     module, client = console(monkeypatch, tmp_path)
     assert client.post("/api/environments", json={"name": "env1", "base_url": "http://t"}).status_code in (200, 201)
     run_id = client.post("/api/runs/draft", json=BODY).json()["run_id"]
@@ -39,6 +39,11 @@ def test_agent_facts_become_clean_chunks_with_a_source(monkeypatch, tmp_path):
     config["environment"] = "env1"
     (root / "config.json").write_text(json.dumps(config), encoding="utf-8")
     _agent_db(root / "agent" / "runs" / "x" / "tasks.sqlite3")
+    return module, client, run_id
+
+
+def test_agent_facts_become_clean_chunks_with_a_source(monkeypatch, tmp_path):
+    module, client, run_id = _seeded(monkeypatch, tmp_path)
 
     chunks = client.get("/api/memory/findings", params={"environment": "env1"}).json()["findings"]
     titles = [c["title"] for c in chunks]
@@ -51,3 +56,12 @@ def test_agent_facts_become_clean_chunks_with_a_source(monkeypatch, tmp_path):
     assert {e["sha256"] for e in login["source"]["evidence"]} == {SHA, "b" * 64}
     assert by_title["The admin panel is probably exposed"]["verification"] == "inferred"
     assert client.get(f"/api/memory/provenance/{run_id}").json()["run"]["run_id"] == run_id
+
+
+def test_an_unreachable_embedding_service_falls_back_to_words(monkeypatch, tmp_path):
+    monkeypatch.setenv("TEMPERA_EMBEDDING_URL", "http://127.0.0.1:9/v1")
+    monkeypatch.setenv("TEMPERA_EMBEDDING_MODEL", "m1")
+    module, client, run_id = _seeded(monkeypatch, tmp_path)
+    assert client.get("/api/memory/embedding", params={"environment": "env1"}).json()["enabled"] is True
+    found = client.get("/api/memory/context", params={"environment": "env1", "query": "admin panel"}).json()
+    assert [f["title"] for f in found["findings"]] == ["The admin panel is probably exposed"]
