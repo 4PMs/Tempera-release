@@ -31,7 +31,8 @@ ACTION = "action-1111"
 SECRET_HEADER = "x-tempera-gateway-control"
 
 
-def native_event(seq, path, *, action_id=ACTION, run_id=RUN, status=200):
+def native_event(seq, path, *, action_id=ACTION, run_id=RUN, status=200,
+                 response_source=None, communication_status=None, observation_status=None):
     headers = {"host": "127.0.0.1:18082", "user-agent": "python-requests/2", "accept": "*/*"}
     if action_id:
         headers["x-tempera-action-id"] = action_id
@@ -40,6 +41,9 @@ def native_event(seq, path, *, action_id=ACTION, run_id=RUN, status=200):
             "attributes": {"scheme": "http", "host": "127.0.0.1", "port": 18081, "method": "GET", "path": path, "query": {},
                            "headers": headers, "status": status, "response_size": 160, "event_id": f"event-{seq + 1:06d}",
                            "request_id": f"request-{seq + 1:06d}", "action_id": action_id,
+                           **({"response_source": response_source} if response_source is not None else {}),
+                           **({"communication_status": communication_status} if communication_status is not None else {}),
+                           **({"observation_status": observation_status} if observation_status is not None else {}),
                            "policy_identity": {"action_id": action_id, "identity_status": "header_present"}}}
 
 
@@ -78,6 +82,18 @@ class Seal(unittest.TestCase):
                          (ACTION, "GET", "http://127.0.0.1:18082/metrics", 200, True, "tempera-gateway", "gateway"))
         self.assertNotIn("headers", json.dumps(event))
         self.assertNotIn(SECRET_HEADER, json.dumps(event))
+
+    def test_export_preserves_gateway_unavailable_classification(self):
+        session = write_session(self.root, [native_event(
+            0, "/metrics", status=502, response_source="gateway",
+            communication_status="upstream_unavailable", observation_status="not_observed",
+        )])
+        seal_export(session, self.root / "export")
+        (event,) = [json.loads(line) for line in (self.root / "export" / "events.jsonl").read_text().splitlines()]
+        self.assertEqual(
+            (event["status_code"], event["response_source"], event["communication_status"], event["observation_status"]),
+            (502, "gateway", "upstream_unavailable", "not_observed"),
+        )
 
     def test_unclean_sessions_and_mixed_runs_are_refused(self):
         session = write_session(self.root, [native_event(0, "/x")], state="running")

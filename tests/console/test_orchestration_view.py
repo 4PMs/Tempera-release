@@ -69,6 +69,9 @@ class OrchestrationView(unittest.TestCase):
 
     def test_observations_carry_evidence_hashes_and_termination_is_the_stored_reason(self):
         self.assertTrue(all(o["evidence_sha256"] for o in self.view["observations"] if o["observation_status"] == "observed"))
+        self.assertTrue(all(o["response_source"] == "target" for o in self.view["observations"] if o["observation_status"] == "observed"))
+        self.assertTrue(all(o["communication_status"] == "response_received" for o in self.view["observations"] if o["observation_status"] == "observed"))
+        self.assertTrue(all(o["filter_status"] == "filtered" for o in self.view["observations"] if o["observation_status"] == "observed"))
         self.assertEqual(self.view["termination"]["reason"], self.result["termination_reason"])
         self.assertIsNone(self.view["model_usage"]["per_worker"])               # workers make no model call; not invented
 

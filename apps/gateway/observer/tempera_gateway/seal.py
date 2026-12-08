@@ -62,7 +62,12 @@ def _flatten(event: dict[str, Any]) -> dict[str, Any]:
         "observed_by": OBSERVER,
         "action_id": action_id,
         "correlation_method": "x-tempera-action-id" if action_id else None,
-        "observation_status": "observed",
+        # Preserve the Gateway's own communication classification.  A 5xx generated
+        # by the Gateway is not a target observation and must not be flattened to
+        # ``observed`` merely because an HTTP status exists.
+        "observation_status": attributes.get("observation_status"),
+        "response_source": attributes.get("response_source"),
+        "communication_status": attributes.get("communication_status"),
         "method": attributes.get("method"),
         "url": _client_url(attributes),
         "upstream_url": event.get("target"),

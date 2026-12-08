@@ -248,7 +248,9 @@ def build(root: Path) -> dict[str, Any]:
             "observation_id", "intent_id", "tool", "target", "outcome", "observation_status", "status_code",
             "evidence_sha256", "source", "safe_proof",
             # What the ActionBoundary itself decided, kept on the stored record: the raw status, the policy reference and its reason.
-            "boundary_status", "policy_ref", "policy_reason", "action_id", "detail")} for item in observations],
+            "boundary_status", "policy_ref", "policy_reason", "action_id", "detail",
+            # Keep the response provenance and filter stage visible to the Console.
+            "response_source", "communication_status", "filter_status")} for item in observations],
         # Workers here make no model calls; the model use that exists is attributed to the agent that made it.
         "agents": agent_records,
         "objectives": _concluded_objectives(ledger["objectives"], result if finished else {}),

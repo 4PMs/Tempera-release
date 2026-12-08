@@ -75,7 +75,7 @@ def main():
             "model": "mock-planner", "target_url": target,
             "initial_instruction": "Map the approved fixture and check its metrics page.",
             "parallel_workers": args.workers, "approval_mode": "auto",
-            "roe_rs_model": "mock-screener", "roe_rs_base_url": f"http://127.0.0.1:{mock_port}",
+            "roe_rs_model": "mock-screener", "roe_rs_base_url": f"http://host.docker.internal:{mock_port}",
             "run_profile": "assessment", "timeout": 300,
         }
         status, started = call(base, "POST", "/api/runs/batch", payload)
@@ -95,6 +95,30 @@ def main():
         report["termination"] = summary.get("termination") if isinstance(summary, dict) else None
         _, view = call(base, "GET", f"/api/runs/{run_id}/orchestration")
         report["orchestration"] = view
+        _, report_payload = call(base, "GET", f"/api/runs/{run_id}/report")
+        _, gateway = call(base, "GET", f"/api/runs/{run_id}/gateway-evidence")
+        _, findings = call(base, "GET", f"/api/runs/{run_id}/findings")
+        _, verification = call(base, "GET", f"/api/runs/{run_id}/finding-verification")
+        _, artifact_catalog = call(base, "GET", f"/api/runs/{run_id}/artifacts")
+        worker_artifact = next((item for item in (artifact_catalog if isinstance(artifact_catalog, list) else [])
+                                if str(item.get("name", "")).endswith("/worker-results.json")), None)
+        execution = None
+        if worker_artifact:
+            _, execution = call(base, "GET", f"/api/runs/{run_id}/artifacts/{worker_artifact['source']}/"
+                                f"{worker_artifact['name'].split('/', 1)[1]}/download")
+        report["contract_checks"] = {
+            "report_persisted": isinstance(report_payload, dict) and report_payload.get("persisted") is True,
+            "gateway_integrity": gateway.get("integrity") if isinstance(gateway, dict) else None,
+            "gateway_reference_count": sum(1 for item in (view.get("observations") or [])
+                                            if isinstance(item, dict) and item.get("action_id")),
+            "finding_verification_available": isinstance(verification, dict),
+            "unclassified_findings": len(((report_payload.get("derived") or {}).get("assessment") or {}).get("unclassified_findings") or [])
+                                     if isinstance(report_payload, dict) else None,
+            "execution_steps": execution.get("execution_steps") if isinstance(execution, dict) else None,
+            "worker_artifact": worker_artifact.get("name") if worker_artifact else None,
+            "execution_keys": sorted(execution) if isinstance(execution, dict) else None,
+            "finding_counts": findings.get("counts") if isinstance(findings, dict) else None,
+        }
         _, log = call(f"http://127.0.0.1:{mock_port}", "GET", "/__log")
         report["target_side_log"] = log
     finally:

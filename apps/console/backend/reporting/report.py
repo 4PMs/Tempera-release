@@ -20,6 +20,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, field_validator
 
 from console.backend.security import cvss
+from console.backend.runs.finding_view import unclassified_findings
 
 Status = Literal["in_progress", "ready_for_review", "needs_improvement", "finished"]
 RetestStatus = Literal["open", "resolved", "partial", "changed", "accepted", "new"]
@@ -417,6 +418,8 @@ def derive(summary: dict, result: dict, weaknesses: dict, actions: list[dict], d
     assessment_fact = ({key: assessment.get(key) for key in (
         "conclusion", "termination_reason", "confidence", "review_status", "review_note", "reviewed_at", "reviewed_by", "summary", "limitations", "recommendations", "evidence_refs", "proof_bundle"
     )} if assessment else None)
+    if assessment_fact is not None:
+        assessment_fact["unclassified_findings"] = unclassified_findings(assessment.get("findings"))
     return {
         "run": {key: summary.get(key) for key in ("run_id", "scenario", "environment", "status", "goal_success", "goal_step", "started_at", "duration_sec", "steps", "max_steps", "termination_reason")},
         "assessment": assessment_fact,

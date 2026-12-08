@@ -86,6 +86,27 @@ class FindingViewContract(unittest.TestCase):
         self.assertIsNone(item["actual_impact"])
         self.assertFalse(item["independent_verification"])
 
+    def test_unclassified_findings_are_preserved_without_becoming_zero_days(self):
+        result = build(
+            run_id="run-novelty",
+            weaknesses=[{"id": "CWE-89", "name": "SQL injection", "state": "candidate", "cve_matches": []}],
+            verification={},
+            assessment_findings=[{
+                "title": "Unclassified behavior",
+                "summary": "Strong observation without a trusted taxonomy match",
+                "severity": "medium",
+                "evidence_refs": ["agent:7"],
+                "classification_state": "unclassified",
+            }],
+        )
+        self.assertEqual(len(result["unclassified_findings"]), 1)
+        item = result["unclassified_findings"][0]
+        self.assertEqual((item["classification_state"], item["novelty_state"], item["review_state"]),
+                         ("unclassified", "unknown", "expert_review_required"))
+        self.assertFalse(item["zero_day_claim"])
+        self.assertEqual(result["novelty"]["zero_day_claims"], 0)
+        self.assertEqual(result["items"][0]["novelty_state"], "unknown")
+
     def test_evidence_links_are_references_only(self):
         result = evidence_links(run_id="run-3", evidence={"sha256": "c" * 64, "references": ["agent:2"]},
                                 actions=[{"action_id": "a-1", "timestamp": "2026-12-03T00:00:00Z", "request": "secret"}],

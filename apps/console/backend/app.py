@@ -3134,10 +3134,13 @@ def _run_findings_build(run_id: str):
     audit = integrity(run_id)
     verification = finding_verification.read(root)
     gateway = gateway_evidence(run_id)
-    evidence = _run_result(run_id).get("evidence_bundle") or {}
+    result = _run_result(run_id)
+    assessment = result.get("assessment") if isinstance(result.get("assessment"), dict) else {}
+    evidence = result.get("evidence_bundle") or {}
     return finding_view.build(run_id=run_id, weaknesses=run_weaknesses(run_id).get("weaknesses", []),
                               verification=verification, policy_trace=run_policy_trace(run_id),
-                              evidence=evidence, gateway=gateway, integrity=audit)
+                              evidence=evidence, gateway=gateway, integrity=audit,
+                              assessment_findings=assessment.get("findings") if isinstance(assessment.get("findings"), list) else [])
 
 
 @app.get("/api/runs/{run_id}/evidence/links")

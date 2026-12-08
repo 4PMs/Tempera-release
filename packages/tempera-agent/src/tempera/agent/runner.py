@@ -176,6 +176,8 @@ def _persist_run_artifacts(run_dir: Path, result: dict) -> list[dict[str, object
         worker_result["completion_judgements"] = result["completion_judgements"]
     if "worker_spans" in result:
         worker_result["worker_spans"] = result["worker_spans"]
+    if "execution_steps" in result:
+        worker_result["execution_steps"] = result["execution_steps"]
     if "capability" in result:
         worker_result["capability"] = result["capability"]
     worker_path = run_dir / "worker-results.json"
@@ -824,6 +826,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             adaptive_steps=summary.get("execution_profile") == "autonomous",
             max_steps_ceiling=safety_step_ceiling,
             unbounded_steps=summary.get("unbounded_steps", False),
+            max_planner_calls=summary.get("max_planner_calls"),
         )
     except ValueError as exc:
         failure = str(exc)
@@ -941,6 +944,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                         "verification": "VerificationAgent",
                         "orchestrator": "TaskCoordinator (deterministic)"},
         "worker_spans": worker_spans,
+        "execution_steps": dict(coordinator.execution_metrics),
         "intents": state["intents"],
         "termination_reason": termination_reason,
         "scheduler": {

@@ -10,6 +10,7 @@ import time
 import unittest
 from pathlib import Path
 
+from tempera.agent.runner import _persist_run_artifacts
 from tempera.agent.coordination import IntentRequest, PlanResult, TaskCoordinator, WorkerResult
 from tempera.db.tasks import TaskStore
 from tempera.orchestration.progress import ProgressTracker, progress_marks
@@ -121,6 +122,47 @@ class ParallelExecutionTests(unittest.TestCase):
 
 
 class TerminationPathTests(unittest.TestCase):
+    def test_preterminal_state_still_records_execution_metrics(self):
+        temp, store, task_id = _store()
+        self.addCleanup(temp.cleanup)
+        store.set_terminal(task_id, "done")
+
+        coordinator = TaskCoordinator(store, lambda _s: PlanResult(), lambda *a: WorkerResult())
+        self.assertEqual(coordinator.run(task_id, max_steps=None), "done")
+        self.assertEqual(coordinator.execution_metrics["termination_reason"], "done")
+        self.assertEqual(coordinator.execution_metrics["total_steps"], 0)
+
+    def test_execution_metrics_are_persisted_with_worker_artifact(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        run_dir = Path(temp.name)
+        (run_dir / "run.json").write_text(json.dumps({"artifacts": []}), encoding="utf-8")
+        execution_steps = {
+            "action_steps": 1,
+            "planner_calls": 2,
+            "total_steps": 3,
+            "action_step_limit": 1,
+            "planner_call_limit": 2,
+            "termination_reason": "step_limit",
+            "limit_kind": "actions",
+        }
+        result = {
+            "status": "step_limit",
+            "task_id": 1,
+            "goal_met": False,
+            "error": None,
+            "actions": [],
+            "facts": [],
+            "findings": [],
+            "open_goals": ["assessment complete"],
+            "execution_steps": execution_steps,
+        }
+
+        _persist_run_artifacts(run_dir, result)
+
+        persisted = json.loads((run_dir / "worker-results.json").read_text(encoding="utf-8"))
+        self.assertEqual(persisted["execution_steps"], execution_steps)
+
     def test_finished_intent_alone_does_not_meet_the_goal(self):
         temp, store, task_id = _store()
         self.addCleanup(temp.cleanup)
@@ -140,11 +182,12 @@ class TerminationPathTests(unittest.TestCase):
     def test_no_executable_intent_is_not_success_while_goal_is_open(self):
         temp, store, task_id = _store()
         self.addCleanup(temp.cleanup)
-        status = TaskCoordinator(store, lambda s: PlanResult(), lambda *a: WorkerResult()).run(
-            task_id, max_steps=None)
+        coordinator = TaskCoordinator(store, lambda s: PlanResult(), lambda *a: WorkerResult())
+        status = coordinator.run(task_id, max_steps=None)
         self.assertIn(status, {"no_executable_intent", "stalled"})
         self.assertNotEqual(status, "done")
         self.assertTrue(store.show(task_id)["open_goal_ids"])
+        self.assertEqual(coordinator.execution_metrics["termination_reason"], status)
 
     def test_planner_failure_is_reported_as_stalled(self):
         temp, store, task_id = _store()
@@ -168,6 +211,29 @@ class TerminationPathTests(unittest.TestCase):
         status = TaskCoordinator(store, planner, lambda *a: WorkerResult(state="done", facts=("x",))).run(
             task_id, max_steps=3)
         self.assertEqual(status, "step_limit")
+
+    def test_planner_calls_do_not_consume_worker_action_budget(self):
+        temp, store, task_id = _store()
+        self.addCleanup(temp.cleanup)
+        calls = {"planner": 0, "worker": 0}
+
+        def planner(_state):
+            calls["planner"] += 1
+            return (PlanResult(intents=(IntentRequest("probe", intent_id="probe"),))
+                    if calls["planner"] == 1 else PlanResult())
+
+        def worker(_state, _intent, _context):
+            calls["worker"] += 1
+            return WorkerResult(state="done", facts=("observed",))
+
+        coordinator = TaskCoordinator(store, planner, worker)
+        status = coordinator.run(task_id, max_steps=1)
+
+        self.assertEqual(status, "step_limit")
+        self.assertEqual(calls, {"planner": 2, "worker": 1})
+        self.assertEqual(coordinator.execution_metrics["action_steps"], 1)
+        self.assertEqual(coordinator.execution_metrics["planner_calls"], 2)
+        self.assertEqual(coordinator.execution_metrics["limit_kind"], "actions")
 
 
 class OperatorAndRecoveryTests(unittest.TestCase):

@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from console.backend.runs.agent_findings import valid_cwe
+
 
 def _text(value: Any) -> str | None:
     return value if isinstance(value, str) and value else None
@@ -38,9 +40,35 @@ def _verdict_for(rows: list[dict[str, Any]], cwe_id: str | None, title: str | No
     return cwe_match
 
 
+def unclassified_findings(assessment_findings: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    """Expose agent findings without a trusted CWE without presenting them as weaknesses or zero-days."""
+    rows = []
+    for index, finding in enumerate(assessment_findings or []):
+        if not isinstance(finding, dict) or valid_cwe(finding.get("cwe_id")):
+            continue
+        refs = [ref for ref in finding.get("evidence_refs") or [] if isinstance(ref, str)]
+        ref = refs[0] if refs else f"assessment:{index}"
+        rows.append({
+            "finding_ref": ref,
+            "title": _text(finding.get("title")) or "Finding",
+            "severity": finding.get("severity"),
+            "summary": _text(finding.get("summary")),
+            "classification_state": "unclassified",
+            "novelty_state": "unknown",
+            "review_state": "expert_review_required",
+            "vulnerability_state": "not_established",
+            "verification_state": "not_verified",
+            "evidence_refs": refs,
+            "zero_day_claim": False,
+            "zero_day_basis": None,
+        })
+    return rows
+
+
 def build(*, run_id: str, weaknesses: list[dict[str, Any]], verification: dict[str, Any],
           policy_trace: dict[str, Any] | None = None, evidence: dict[str, Any] | None = None,
-          gateway: dict[str, Any] | None = None, integrity: dict[str, Any] | None = None) -> dict[str, Any]:
+          gateway: dict[str, Any] | None = None, integrity: dict[str, Any] | None = None,
+          assessment_findings: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """Return stable UI data without inventing missing measurements."""
     verification = verification if isinstance(verification, dict) else {}
     shadow_rows = verification.get("findings") if isinstance(verification.get("findings"), list) else []
@@ -95,7 +123,13 @@ def build(*, run_id: str, weaknesses: list[dict[str, Any]], verification: dict[s
             "independent_verification": bool(postrun) and postrun.get("verdict") == "verified"
                                         and postrun.get("verification_level") not in _OBSERVATION_ONLY_LEVELS,
             "postrun_observation_available": bool(independent),
+            "classification_state": "cwe_classified",
+            "novelty_state": "known" if weakness.get("cve_matches") else "unknown",
+            "review_state": weakness.get("state") or "expert_review_required",
+            "vulnerability_state": runtime.get("verdict") or "not_established",
+            "zero_day_claim": False,
         })
+    unclassified = unclassified_findings(assessment_findings)
     return {"schema": "tempera.console.findings.v1", "run_id": run_id, "items": rows,
             "counts": {state: sum(1 for row in rows if row["verification_state"] == state)
                        for state in ("verified", "inconclusive", "refuted", "not_verified")},
@@ -103,6 +137,13 @@ def build(*, run_id: str, weaknesses: list[dict[str, Any]], verification: dict[s
                                            for state in ("verified", "inconclusive", "refuted", "not_verified")},
             "shadow": {"available": bool(shadow_rows), "counts_as_confirmed": False},
             "independent": {"available": bool(independent_rows), "manifest_verified": post_run.get("independent_evidence")},
+            "unclassified_findings": unclassified,
+            "novelty": {
+                "known": sum(1 for row in rows if row["novelty_state"] == "known"),
+                "unknown": sum(1 for row in rows if row["novelty_state"] == "unknown") + len(unclassified),
+                "requires_expert_review": sum(1 for row in rows if row["review_state"] == "expert_review_required") + len(unclassified),
+                "zero_day_claims": 0,
+            },
             "evidence": evidence if isinstance(evidence, dict) else None}
 
 
