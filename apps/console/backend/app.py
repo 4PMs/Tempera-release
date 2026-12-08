@@ -2001,6 +2001,13 @@ def live_agent_events(run_id: str, cursor: int | None = Query(None, ge=0), limit
         try:
             root = directory(run_id)
             events = rows(agent_log(root))
+            progress = root / "mobile-progress.jsonl"
+            if progress.is_file():
+                known_captures = {event.get("capture_id") for event in events if isinstance(event, dict) and event.get("capture_id")}
+                for event in rows(progress):
+                    if event.get("event") == "mobile_screen_capture" and event.get("capture_id") not in known_captures:
+                        events.append(event)
+                        known_captures.add(event.get("capture_id"))
             if not events and (native := agent_history.report(root)):
                 # Finished Agent exports only carry run.json/report.json, so derive the action stream.
                 events = list(agent_history.events(native))
@@ -2085,6 +2092,26 @@ def _browser_media(run_id: str, artifact: str, request: Request):
     if not candidate.is_file() or candidate.is_symlink():
         raise HTTPException(404, "browser artifact not found")
     return FileResponse(candidate)
+
+
+_MOBILE_CAPTURE_ID = re.compile(r"^emulator-[a-f0-9]{16}$")
+
+
+@app.get("/api/runs/{run_id}/mobile-media/{capture_id}.png")
+def mobile_capture_media(run_id: str, capture_id: str):
+    """Serve one approved emulator capture from this Run only."""
+    if coordinator_run(run_id) or not _MOBILE_CAPTURE_ID.fullmatch(capture_id):
+        raise HTTPException(404, "mobile capture not found")
+    root = directory(run_id)
+    capture_root = (root / "mobile" / "screens").resolve()
+    candidate = (capture_root / f"{capture_id}.png").resolve()
+    try:
+        candidate.relative_to(capture_root)
+    except ValueError as exc:
+        raise HTTPException(400, "invalid mobile capture") from exc
+    if not candidate.is_file() or candidate.is_symlink():
+        raise HTTPException(404, "mobile capture not found")
+    return FileResponse(candidate, media_type="image/png", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/runs/{run_id}/browser-media/{artifact:path}")
@@ -2535,9 +2562,19 @@ def download(run_id: str, source: str, name: str):
     if coordinator_client and not (RUNS / run_id / ".inventory.json").is_file():
         materialize_remote_run(run_id)
     root = directory(run_id)
-    if name not in inventory(root).get(source, {}):
+    # The published web Console historically requested local runner files
+    # under ``agent/``.  The current local orchestrator stores its canonical
+    # snapshots at the Run root, where loaders and reports consume them. Keep
+    # this narrow read-only alias so a mobile Run can use the same detail page
+    # without duplicating or moving the signed result after completion.
+    local_aliases = {
+        "agent/result.json": "result.json",
+        "agent/agent-config.json": "agent-config.json",
+    }
+    resolved_name = local_aliases.get(name, name) if source == "agent" and not coordinator_run(run_id) else name
+    if resolved_name not in inventory(root).get(source, {}):
         raise HTTPException(404, "파일 없음")
-    path = file_path(root / "gateway-export" if source == "gateway" else root, name)
+    path = file_path(root / "gateway-export" if source == "gateway" else root, resolved_name)
     if source == "gateway" and verified_gateway(root, inventory(root)["gateway"]) != "verified":
         raise HTTPException(409, "Gateway export integrity could not be verified")
     return FileResponse(path, filename=path.name, media_type="application/octet-stream")

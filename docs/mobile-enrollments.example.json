@@ -3,7 +3,10 @@
     {
       "device_ref": "android-0123456789abcdef",
       "adb_serial": "emulator-5554",
-      "approved_packages": ["org.owasp.uncrackable1"]
+      "approved_packages": ["owasp.mstg.uncrackable1"],
+      "allow_runtime_observation": true,
+      "allow_emulator_capture": true,
+      "allow_emulator_live_preview": true
     }
   ]
 }

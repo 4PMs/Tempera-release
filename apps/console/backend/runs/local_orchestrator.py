@@ -175,7 +175,7 @@ def _operator_inputs(request: dict) -> dict:
             "includes": includes, "excludes": excludes, "forbidden": forbidden}
 
 
-def _mobile_inputs(request: dict) -> dict[str, str]:
+def _mobile_inputs(request: dict) -> dict[str, object]:
     """Read only the Console-safe mobile fields; enrollment stays local."""
     mobile = request.get("mobile")
     if not isinstance(mobile, dict):
@@ -195,9 +195,15 @@ def _mobile_inputs(request: dict) -> dict[str, str]:
         "mobile-client-side-secret-guard-review",
     }:
         raise ValueError("mobile verification candidate is not supported")
+    live_preview = mobile.get("live_preview", False)
+    if not isinstance(live_preview, bool):
+        raise ValueError("mobile live preview must be a boolean")
     return {
         "device_ref": device_ref,
         "package_name": package_name,
+        # This is an operator-visible request flag only.  The Runner still
+        # requires a separate emulator-only consent in its local enrollment.
+        "live_preview": live_preview,
         **({"verification_candidate_id": candidate_id} if candidate_id else {}),
     }
 
@@ -832,6 +838,20 @@ class LocalOrchestrator:
                         events.append(json.loads(line))
                     except ValueError:
                         continue
+        # The restricted emulator capture bridge writes progress separately
+        # while this process is alive.  Merge only its opaque capture events;
+        # image bytes and Android identifiers never enter the event stream.
+        progress_path = root / "mobile-progress.jsonl"
+        if progress_path.is_file():
+            known_captures = {event.get("capture_id") for event in events if event.get("capture_id")}
+            for line in progress_path.read_text(encoding="utf-8").splitlines():
+                try:
+                    event = json.loads(line)
+                except ValueError:
+                    continue
+                if event.get("event") == "mobile_screen_capture" and event.get("capture_id") not in known_captures:
+                    events.append(event)
+                    known_captures.add(event.get("capture_id"))
         known = {
             ((event.get("action") or {}).get("action_key"))
             for event in events

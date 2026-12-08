@@ -28,6 +28,10 @@ class MobileRunSpec(BaseModel):
     package_name: str = Field(
         pattern=r"^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$"
     )
+    # Presentation-only option.  The agent still accepts it only when the
+    # connector enrollment separately authorizes an emulator capture; it is
+    # never a permission to access a physical device or to automate the app.
+    live_preview: bool = False
     # A recheck may name only a candidate emitted by the read-only Android
     # adapter.  It is not a free-form command and never changes the app.
     verification_candidate_id: Literal[

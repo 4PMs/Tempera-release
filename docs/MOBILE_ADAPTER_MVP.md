@@ -24,11 +24,26 @@ terminal and it does not inspect a person's private device data.
 
 - app inventory, contacts, messages, photos, accounts, or device files;
 - global logcat, arbitrary `adb shell`, network proxying, or data upload;
-- APK installation, screen capture, app data, or app-specific logs;
+- APK installation, physical-device screen capture, app data, or app-specific
+  logs;
 - LLM access to raw device observations.
 
 The approved APK copy is deleted after inspection. A package cannot be
 enumerated or inspected unless its exact package name is in the local policy.
+
+### Presentation capture for the training emulator
+
+For the dedicated Android Emulator only, an enrollment may set
+`allow_emulator_capture: true` together with `allow_runtime_observation: true`.
+After the approved package is observed in the foreground, the Runner may call
+the capture-only Playwright Android bridge once. It accepts only an
+`emulator-*` serial and writes one bounded PNG under the Run's local evidence
+directory. The Console receives an opaque capture ID and renders that Run's
+PNG through a restricted media endpoint. No physical-device screen, UI tree,
+application data, raw ADB serial, OCR text, or Playwright control operation is
+exported. The bridge requires a host installation of the Node `playwright`
+package; if unavailable, the Run remains successful and records the capture as
+unavailable.
 
 ## Console integration contract
 

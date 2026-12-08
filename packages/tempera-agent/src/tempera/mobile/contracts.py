@@ -103,6 +103,21 @@ class MobileRuntimeObservation:
 
 
 @dataclass(frozen=True)
+class MobileScreenCapture:
+    """A Console-safe reference to one approved emulator screenshot.
+
+    No image bytes, device serial, OCR text, or screen coordinates are put in
+    the Run result.  The local Console resolves ``capture_id`` to a PNG below
+    that Run's private evidence directory.
+    """
+
+    capture_id: str
+    phase: Literal["app_foreground"]
+    status: Literal["captured", "unavailable", "blocked"]
+    sha256: str | None = None
+
+
+@dataclass(frozen=True)
 class MobileApplicationProfile:
     """Read-only manifest profile of one customer-approved APK."""
 
@@ -126,6 +141,7 @@ class MobileAssessmentResult:
     findings: tuple[MobileFinding, ...] = ()
     static_signals: tuple[MobileStaticSignal, ...] = ()
     runtime_observation: MobileRuntimeObservation | None = None
+    screen_captures: tuple[MobileScreenCapture, ...] = ()
     evidence_kinds: tuple[str, ...] = ("mobile_device_baseline",)
     error: str | None = None
 
@@ -135,6 +151,7 @@ class MobileAssessmentResult:
         data["findings"] = [asdict(item) for item in self.findings]
         data["static_signals"] = [asdict(item) for item in self.static_signals]
         data["evidence_kinds"] = list(self.evidence_kinds)
+        data["screen_captures"] = [asdict(item) for item in self.screen_captures]
         return data
 
 

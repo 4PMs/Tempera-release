@@ -10,6 +10,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +21,7 @@ from .apk import ApkInspector
 from .contracts import MobileAssessmentPolicy, MobileAssessmentResult
 from .instructions import MobileInstructionPlan, plan_mobile_instruction, validate_proposed_checks
 from .verification import MobileVerificationEngine
+from .playwright_capture import PlaywrightAndroidCapture
 
 
 class MobileRunConfigurationError(ValueError):
@@ -115,22 +118,52 @@ def run_profile(config_path: str | Path) -> dict[str, Any]:
         )
     except ValueError as exc:
         raise MobileRunConfigurationError("ADB server configuration is invalid") from exc
+    # Capture is presentation-only and is never attempted for a physical
+    # device, even if an enrollment was incorrectly configured with the flag.
+    allow_capture = (
+        enrollment.get("allow_emulator_capture", False) is True
+        and enrollment["adb_serial"].startswith("emulator-")
+    )
+    # A live preview is narrower than general screenshot evidence: both the
+    # local enrollment and this Run must opt in, and it remains emulator-only.
+    # This prevents a copied Run contract from turning a physical device into a
+    # visual stream.
+    allow_live_preview = (
+        allow_capture
+        and enrollment.get("allow_emulator_live_preview", False) is True
+        and mobile.get("live_preview") is True
+    )
     adapter = MobileAssessmentAdapter(
         MobileAssessmentPolicy(
             device_serial=enrollment["adb_serial"],
             approved_packages=(package_name,),
             allow_runtime_observation=enrollment.get("allow_runtime_observation", False),
+            allow_screenshot=allow_capture,
         ),
         adb,
         inspector=ApkInspector(os.environ.get("TEMPERA_AAPT_EXECUTABLE", "aapt")),
     )
     assessment = adapter.inspect_approved_application(package_name)
     if assessment.status == "completed" and "runtime_state" in plan.checks:
+        runtime_observation = adapter.observe_approved_application_runtime(package_name)
+        captures = ()
+        if allow_capture and runtime_observation.status == "observed" and runtime_observation.foreground_observed is True:
+            evidence_dir = Path(config_path).parent / "mobile" / "screens"
+            capture = PlaywrightAndroidCapture().capture_foreground(
+                enrollment["adb_serial"], evidence_dir,
+            )
+            _record_capture_progress(Path(config_path).parent, capture)
+            if allow_live_preview and capture.status == "captured":
+                capture = _capture_live_preview(
+                    enrollment["adb_serial"], evidence_dir, Path(config_path).parent, capture,
+                )
+            captures = (capture,)
         assessment = MobileAssessmentResult(
             status=assessment.status, baseline=assessment.baseline, application=assessment.application,
             findings=assessment.findings, static_signals=assessment.static_signals,
-            runtime_observation=adapter.observe_approved_application_runtime(package_name),
-            evidence_kinds=(*assessment.evidence_kinds, "mobile_runtime_observation"), error=assessment.error,
+            runtime_observation=runtime_observation, screen_captures=captures,
+            evidence_kinds=(*assessment.evidence_kinds, "mobile_runtime_observation", *(("mobile_emulator_capture",) if captures else ())),
+            error=assessment.error,
         )
     return _result(
         device_ref, package_name, assessment, plan,
@@ -147,7 +180,7 @@ def _instruction(config: dict[str, Any]) -> str | None:
     return value if isinstance(value, str) else None
 
 
-def _resolve_enrollment(device_ref: str, package_name: str) -> dict[str, str]:
+def _resolve_enrollment(device_ref: str, package_name: str) -> dict[str, Any]:
     """Resolve private local data, refusing all unregistered device/package pairs."""
     configured = os.environ.get("TEMPERA_MOBILE_ENROLLMENTS_FILE")
     if not configured:
@@ -169,7 +202,56 @@ def _resolve_enrollment(device_ref: str, package_name: str) -> dict[str, str]:
     if not isinstance(serial, str) or not serial.strip():
         raise MobileRunConfigurationError("local mobile enrollment is incomplete")
     runtime = matches[0].get("allow_runtime_observation") is True
-    return {"adb_serial": serial, "allow_runtime_observation": runtime}
+    return {
+        "adb_serial": serial,
+        "allow_runtime_observation": runtime,
+        # Screen evidence is intentionally opt-in, and only the capture bridge
+        # separately permits emulator-* serials.
+        "allow_emulator_capture": matches[0].get("allow_emulator_capture") is True,
+        # Live preview needs a separate local consent from a still image.
+        "allow_emulator_live_preview": matches[0].get("allow_emulator_live_preview") is True,
+    }
+
+
+def _capture_live_preview(serial: str, evidence_dir: Path, root: Path, latest: Any) -> Any:
+    """Refresh an emulator preview briefly, retaining only the newest frame.
+
+    This is not a video recorder.  The fixed window gives the Console enough
+    time to visibly show the application lifecycle during a Run, while old
+    images are deleted as soon as their replacement is available.
+    """
+    deadline = time.monotonic() + 8
+    capture_client = PlaywrightAndroidCapture(timeout_seconds=8)
+    while time.monotonic() < deadline:
+        time.sleep(1)
+        current = capture_client.capture_foreground(serial, evidence_dir)
+        if current.status != "captured":
+            continue
+        _record_capture_progress(root, current, phase="live_preview")
+        previous = evidence_dir / f"{latest.capture_id}.png"
+        if previous != evidence_dir / f"{current.capture_id}.png":
+            previous.unlink(missing_ok=True)
+        latest = current
+    return latest
+
+
+def _record_capture_progress(root: Path, capture: Any, *, phase: str | None = None) -> None:
+    """Publish only a capture reference while a local Run is still active."""
+    row = {
+        "event": "mobile_screen_capture",
+        "agent_group": "mobile-assessment",
+        "role": "worker",
+        "session_id": "mobile-assessment",
+        "kind": "agent",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "capture_id": capture.capture_id,
+        "phase": phase or capture.phase,
+        "status": capture.status,
+        "content": "에뮬레이터 화면을 갱신했습니다." if (phase == "live_preview" and capture.status == "captured") else "에뮬레이터 앱 화면을 캡처했습니다." if capture.status == "captured" else "에뮬레이터 화면 캡처를 사용할 수 없습니다.",
+    }
+    progress = root / "mobile-progress.jsonl"
+    with progress.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
 def _read_json(path: Path, label: str) -> dict[str, Any]:
@@ -279,6 +361,7 @@ def _assessment_view(
         "observations": observations,
         "static_signals": raw.get("static_signals", []) if "static_code" in plan.checks else [],
         "runtime_observation": raw.get("runtime_observation") if "runtime_state" in plan.checks else None,
+        "screen_captures": raw.get("screen_captures", []) if "runtime_state" in plan.checks else [],
         "review_candidates": [
             {**finding, "recheck_available": finding["id"] in _RECHECKS}
             for finding in raw["findings"]

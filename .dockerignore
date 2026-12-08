@@ -19,3 +19,6 @@
 !deployment/
 !deployment/config/
 !deployment/config/**
+
+!scripts/
+!scripts/mobile_playwright_capture.mjs

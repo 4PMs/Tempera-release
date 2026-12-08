@@ -11,6 +11,7 @@ services:
         - tempera-console:mobile-adapter-test
       args:
         TEMPERA_MOBILE_SAFE_PROOF: "1"
+        TEMPERA_MOBILE_PRESENTATION_CAPTURE: "1"
     ports: !override
       - "127.0.0.1:${TEMPERA_MOBILE_TEST_PORT:-19080}:8000"
     environment:

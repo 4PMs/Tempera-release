@@ -12,7 +12,7 @@
     return body;
   };
   const key = (device, app) => `${device}|${app}`;
-  const state = { environment: "", device: "", app: "", target: "", environments: [], enrollments: [], targets: [] };
+  const state = { environment: "", device: "", app: "", target: "", environments: [], enrollments: [], targets: [], livePreview: true };
 
   const allowed = () => new Set(state.enrollments.flatMap((row) => (row.approved_packages || []).map((app) => key(row.device_ref, app))));
   const packageOptions = () => (state.enrollments.find((row) => row.device_ref === state.device)?.approved_packages || []);
@@ -43,11 +43,12 @@
         <button type="button" data-action="register" ${!state.environment || !state.device || !state.app ? "disabled" : ""}>모바일 자산 등록</button>
         <label style="font-size:12px">실행 대상 <select data-field="target" style="width:100%"><option value="">등록된 모바일 자산 선택</option>${state.targets.map((row) => `<option value="${esc(key(row.device, row.app))}"${key(row.device, row.app) === state.target ? " selected" : ""}>${esc(row.label)}</option>`).join("")}</select></label>
         <label style="font-size:12px">점검 요청 <textarea data-field="instruction" rows="2" style="width:100%">앱의 보안 설정을 점검해줘</textarea></label>
+        <label style="font-size:12px;display:flex;gap:6px;align-items:center"><input data-field="livePreview" type="checkbox" ${state.livePreview ? "checked" : ""} /> 실시간 미리보기 <span style="color:var(--muted-foreground)">(승인된 에뮬레이터만 · 최신 화면 1장)</span></label>
         <button type="button" data-action="start" ${!state.target ? "disabled" : ""}>모바일 점검 시작</button>
         <div data-message style="font-size:12px;color:var(--muted-foreground)"></div>
       </div>`;
     panel.querySelectorAll("[data-field]").forEach((node) => node.addEventListener("change", async () => {
-      state[node.dataset.field] = node.value;
+      state[node.dataset.field] = node.dataset.field === "livePreview" ? node.checked : node.value;
       if (node.dataset.field === "device") state.app = packageOptions()[0] || "";
       if (node.dataset.field === "environment") await refreshTargets();
       render(panel);
@@ -68,10 +69,19 @@
       const [device_ref, package_name] = state.target.split("|");
       const instruction = panel.querySelector("[data-field=instruction]").value.trim();
       if (!device_ref || !package_name || !instruction) return message("대상과 점검 요청을 선택하세요.", true);
+      const startButton = panel.querySelector("[data-action=start]");
       try {
-        const started = await request("/api/runs/batch", { method: "POST", body: JSON.stringify({ model: "mobile-local", provider: "local", agent_runtime: "tempera_agent", environment: state.environment, initial_instruction: instruction, mobile: { device_ref, package_name } }) });
-        location.assign(`/runs/${encodeURIComponent(started.run_id)}/live`);
-      } catch (error) { message(error.message || "모바일 Run을 시작하지 못했습니다.", true); }
+        startButton.disabled = true;
+        message("모바일 Run을 생성했습니다. 실행 화면으로 이동하는 중입니다…");
+        const started = await request("/api/runs/batch", { method: "POST", body: JSON.stringify({ model: "mobile-local", provider: "local", agent_runtime: "tempera_agent", environment: state.environment, initial_instruction: instruction, mobile: { device_ref, package_name, live_preview: state.livePreview === true } }) });
+        // Yield once so the acknowledgement renders before the heavier Run page mounts.
+        // This prevents browsers from treating the immediate route transition as an
+        // unresponsive submission and also makes duplicate clicks impossible.
+        window.setTimeout(() => location.assign(`/runs/${encodeURIComponent(started.run_id)}/live`), 120);
+      } catch (error) {
+        startButton.disabled = false;
+        message(error.message || "모바일 Run을 시작하지 못했습니다.", true);
+      }
     });
   };
   const mount = async () => {
