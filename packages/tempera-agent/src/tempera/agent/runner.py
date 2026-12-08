@@ -639,6 +639,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                     "This endpoint/action combination has already been attempted; use a different field set unless retrying is intentional."
                     if len(attempt_history) > 1 else None
                 ),
+                document_structure=getattr(tool_result, "document_structure", None),
                 run_id=run_dir.name,
                 objective_id=intent.get("objective_id"),
                 intent_ref=intent_ref,

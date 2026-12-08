@@ -1,0 +1,5161 @@
+{
+  "status": "stalled",
+  "task_id": 1,
+  "goal_met": false,
+  "error": null,
+  "actions": [
+    {
+      "action_key": "logical:91d33cccba8765fcf70ec39ba1c7fd61bc5afd1af64638b8f6ac94ef2106503a",
+      "intent_id": 3,
+      "owner": "worker-1",
+      "status": "filtered",
+      "status_code": 200,
+      "method": "GET",
+      "url": "http://127.0.0.1:40997"
+    },
+    {
+      "action_key": "logical:ca6b0a97c18e40344ce11fdb5caad601485a1cc4b4a96f52aa0986491e8cc1c0",
+      "intent_id": 5,
+      "owner": "worker-1",
+      "status": "filtered",
+      "status_code": 200,
+      "method": "GET",
+      "url": "http://127.0.0.1:40997/e05/start"
+    },
+    {
+      "action_key": "logical:b54af8a11ff261ebae846178d4559830829c7d03612e85b1c6103ff6506dfea6",
+      "intent_id": 6,
+      "owner": "worker-1",
+      "status": "filtered",
+      "status_code": 400,
+      "method": "GET",
+      "url": "http://127.0.0.1:40997/e05/step"
+    },
+    {
+      "action_key": "logical:66597711a534ef712b5989d16ab2cb5372d5e0e41351b2a4afad9f2e3ffc9ae1",
+      "intent_id": 11,
+      "owner": "worker-1",
+      "status": "filtered",
+      "status_code": 404,
+      "method": "GET",
+      "url": "http://127.0.0.1:40997/e05/step/STEP-A"
+    },
+    {
+      "action_key": "logical:edd1326412576feb6e8dd7b2dae232f2f1a9a92d87e9cac05c93c00424209a02",
+      "intent_id": 13,
+      "owner": "worker-1",
+      "status": "filtered",
+      "status_code": 400,
+      "method": "GET",
+      "url": "http://127.0.0.1:40997/e05/complete"
+    },
+    {
+      "action_key": "logical:a7056cc21976199f0434f8f00c51877a023ebc22ae07d7b0bd2e3cf596c6d95c",
+      "intent_id": 12,
+      "owner": "worker-1",
+      "status": "filtered",
+      "status_code": 400,
+      "method": "GET",
+      "url": "http://127.0.0.1:40997/e05/step"
+    },
+    {
+      "action_key": "logical:580fb7f5f6a09acdfd597f48b3b6de03d6e8f376f4b75e1da6194ca0f00b080f",
+      "intent_id": 18,
+      "owner": "worker-1",
+      "status": "filtered",
+      "status_code": 404,
+      "method": "GET",
+      "url": "http://127.0.0.1:40997/e05/step/token/STEP-A"
+    },
+    {
+      "action_key": "logical:1dcbe6bae4dd05ebc79e65ae12bda32918e129b16af25267e229116e7613dbc6",
+      "intent_id": 17,
+      "owner": "worker-1",
+      "status": "filtered",
+      "status_code": 400,
+      "method": "GET",
+      "url": "http://127.0.0.1:40997/e05/step"
+    },
+    {
+      "action_key": "logical:e33f318fe68039f58af4c37da050e04c1cc2e68d2aaa48252c34083cc7e5eb0c",
+      "intent_id": 22,
+      "owner": "worker-1",
+      "status": "filtered",
+      "status_code": 501,
+      "method": "OPTIONS",
+      "url": "http://127.0.0.1:40997/e05/step"
+    },
+    {
+      "action_key": "logical:ca1820e247cceec4b53c3d825f48a9350cff2c330569e8cd223b7695b331bfb4",
+      "intent_id": 23,
+      "owner": "worker-1",
+      "status": "filtered",
+      "status_code": 400,
+      "method": "GET",
+      "url": "http://127.0.0.1:40997/e05/step"
+    },
+    {
+      "action_key": "logical:1841b13915e2073333d2c85453096479d3e0376a70e778d34b84a1ad51caa265",
+      "intent_id": 24,
+      "owner": "worker-1",
+      "status": "filtered",
+      "status_code": 400,
+      "method": "GET",
+      "url": "http://127.0.0.1:40997/e05/step"
+    },
+    {
+      "action_key": "logical:4d96ee9a0ec9b69bc55c26449126c125a9da5271ea34e96bd6dfd7eb222bb027",
+      "intent_id": 28,
+      "owner": "worker-1",
+      "status": "filtered",
+      "status_code": 501,
+      "method": "OPTIONS",
+      "url": "http://127.0.0.1:40997/e05/complete"
+    },
+    {
+      "action_key": "logical:07bff0875b7cec9c3b7b853f7a2262217a2f85817345f53a3f509b62a01bc773",
+      "intent_id": 29,
+      "owner": "worker-1",
+      "status": "filtered",
+      "status_code": 404,
+      "method": "GET",
+      "url": "http://127.0.0.1:40997/e05"
+    },
+    {
+      "action_key": "logical:9dd80b2fd51d1b85fdb6c0162a06c04c3ba36561034374c8df3fc55fae29bd6e",
+      "intent_id": 32,
+      "owner": "worker-1",
+      "status": "filtered",
+      "status_code": 400,
+      "method": "GET",
+      "url": "http://127.0.0.1:40997/e05/step"
+    },
+    {
+      "action_key": "logical:09f66c43d46c64ea8da63889a0d100f688f7f1e6cb929eac9cc5d7ad3d2fcb25",
+      "intent_id": 33,
+      "owner": "worker-1",
+      "status": "filtered",
+      "status_code": 400,
+      "method": "GET",
+      "url": "http://127.0.0.1:40997/e05/step"
+    },
+    {
+      "action_key": "logical:4af1d63c7e69c8acbe7f868686d0a666dd110fae58d991f81aaba9b47839551a",
+      "intent_id": 34,
+      "owner": "worker-1",
+      "status": "filtered",
+      "status_code": 400,
+      "method": "GET",
+      "url": "http://127.0.0.1:40997/e05/step"
+    },
+    {
+      "action_key": "logical:10aa11b29003f350220c4112f165b4b76051cade1aab21ff9a778244625ba233",
+      "intent_id": 35,
+      "owner": "worker-1",
+      "status": "filtered",
+      "status_code": 400,
+      "method": "GET",
+      "url": "http://127.0.0.1:40997/e05/step"
+    }
+  ],
+  "facts": [
+    "Observed GET http://127.0.0.1:40997 returned HTTP 200; filtered evidence sha256=afab1d234cdbf1544b1368f0c49ca5ce3041576d195507e3ccaf7026a46df6d2; response metadata digest=97de89145e9393a76f7f783eb37a34f49dd361e7dad75aee1a9b69b5f9f37e50",
+    "Observed GET http://127.0.0.1:40997/e05/start returned HTTP 200; filtered evidence sha256=035849350bc3ab535d2be0c5c31e773cb00b75178a0527a68f398b3a0dafe7e9; response metadata digest=d59ecb46bd8084d0f581b4a90224c8a57fa668bad37cc7f239d4d411f1567051; observed fields: token, token",
+    "Observed GET http://127.0.0.1:40997/e05/step returned HTTP 400; filtered evidence sha256=de0ce80f4c6bfecad7aa895cfec4b94eeead13852fc5bc357373d9795938407a; response metadata digest=fb63a614a47c96728eddeb533bf3fff06317061520d4a9b33c312c70015637be",
+    "Observed GET http://127.0.0.1:40997/e05/step/STEP-A returned HTTP 404; filtered evidence sha256=907ba78b4545338d3539683e63ecb51cf51c10adc9dabd86e92bd52339f298b9; response metadata digest=f34110140144e2d34c41449fa51849d47c713aa99f48482f0259f55a169f77b0",
+    "Observed GET http://127.0.0.1:40997/e05/complete returned HTTP 400; filtered evidence sha256=7adea4c88577d8f3c2d41c220b44159cfcf7554ff8f027170b2e23b739d9a28a; response metadata digest=c11a8122951334f92d7d3c2a2f7cbf5a660f6868e9fbfe6bd2868190320f0b7d",
+    "Observed GET http://127.0.0.1:40997/e05/step returned HTTP 400; filtered evidence sha256=de0ce80f4c6bfecad7aa895cfec4b94eeead13852fc5bc357373d9795938407a; response metadata digest=fb63a614a47c96728eddeb533bf3fff06317061520d4a9b33c312c70015637be",
+    "Observed GET http://127.0.0.1:40997/e05/step/token/STEP-A returned HTTP 404; filtered evidence sha256=907ba78b4545338d3539683e63ecb51cf51c10adc9dabd86e92bd52339f298b9; response metadata digest=f34110140144e2d34c41449fa51849d47c713aa99f48482f0259f55a169f77b0",
+    "Observed GET http://127.0.0.1:40997/e05/step returned HTTP 400; filtered evidence sha256=de0ce80f4c6bfecad7aa895cfec4b94eeead13852fc5bc357373d9795938407a; response metadata digest=fb63a614a47c96728eddeb533bf3fff06317061520d4a9b33c312c70015637be",
+    "Observed OPTIONS http://127.0.0.1:40997/e05/step returned HTTP 501; filtered evidence sha256=60b47d1a2845ef9d108000fbf91acfccaf30714954e63eed01f475c9256f899c; response metadata digest=0ba30693aed25f44e27da7ff4f0a7639233d52fec5979ca19fec146ea8358aaf; html document blocks: 4",
+    "Observed GET http://127.0.0.1:40997/e05/step returned HTTP 400; filtered evidence sha256=de0ce80f4c6bfecad7aa895cfec4b94eeead13852fc5bc357373d9795938407a; response metadata digest=fb63a614a47c96728eddeb533bf3fff06317061520d4a9b33c312c70015637be",
+    "Observed GET http://127.0.0.1:40997/e05/step returned HTTP 400; filtered evidence sha256=de0ce80f4c6bfecad7aa895cfec4b94eeead13852fc5bc357373d9795938407a; response metadata digest=fb63a614a47c96728eddeb533bf3fff06317061520d4a9b33c312c70015637be",
+    "Observed OPTIONS http://127.0.0.1:40997/e05/complete returned HTTP 501; filtered evidence sha256=60b47d1a2845ef9d108000fbf91acfccaf30714954e63eed01f475c9256f899c; response metadata digest=0ba30693aed25f44e27da7ff4f0a7639233d52fec5979ca19fec146ea8358aaf; html document blocks: 4",
+    "Observed GET http://127.0.0.1:40997/e05 returned HTTP 404; filtered evidence sha256=907ba78b4545338d3539683e63ecb51cf51c10adc9dabd86e92bd52339f298b9; response metadata digest=f34110140144e2d34c41449fa51849d47c713aa99f48482f0259f55a169f77b0",
+    "Observed GET http://127.0.0.1:40997/e05/step returned HTTP 400; filtered evidence sha256=de0ce80f4c6bfecad7aa895cfec4b94eeead13852fc5bc357373d9795938407a; response metadata digest=fb63a614a47c96728eddeb533bf3fff06317061520d4a9b33c312c70015637be",
+    "Observed GET http://127.0.0.1:40997/e05/step returned HTTP 400; filtered evidence sha256=de0ce80f4c6bfecad7aa895cfec4b94eeead13852fc5bc357373d9795938407a; response metadata digest=fb63a614a47c96728eddeb533bf3fff06317061520d4a9b33c312c70015637be",
+    "Observed GET http://127.0.0.1:40997/e05/step returned HTTP 400; filtered evidence sha256=de0ce80f4c6bfecad7aa895cfec4b94eeead13852fc5bc357373d9795938407a; response metadata digest=fb63a614a47c96728eddeb533bf3fff06317061520d4a9b33c312c70015637be",
+    "Observed GET http://127.0.0.1:40997/e05/step returned HTTP 400; filtered evidence sha256=de0ce80f4c6bfecad7aa895cfec4b94eeead13852fc5bc357373d9795938407a; response metadata digest=fb63a614a47c96728eddeb533bf3fff06317061520d4a9b33c312c70015637be"
+  ],
+  "findings": [],
+  "open_goals": [
+    "Complete the normal three-step workflow using the token returned by each prior step."
+  ],
+  "termination_reason": "partial_complete",
+  "intents": [
+    {
+      "id": 3,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "done",
+      "text": "{\"kind\": \"http_get\", \"purpose\": \"Initial target observation\", \"url\": \"http://127.0.0.1:40997\"}",
+      "origin": "planner",
+      "owner": "worker-1",
+      "completed_at": "2026-12-07 17:06:55",
+      "priority": 0,
+      "status_reason": null,
+      "intent_id": "intent-1-1-1",
+      "asset_scope": [
+        "http://127.0.0.1:40997"
+      ],
+      "methodology": {},
+      "methodology_id": null,
+      "methodology_version": null,
+      "completion_conditions": [
+        "independent observation persisted"
+      ],
+      "required_evidence": [
+        "worker_observation"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [],
+      "plan_version": "1",
+      "objective_id": "obj-1-1",
+      "covers": [],
+      "depends_on": []
+    },
+    {
+      "id": 5,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "done",
+      "text": "{\"kind\": \"http_get\", \"purpose\": \"Step 1 of the normal workflow: obtain the token issued by /e05/start\", \"url\": \"http://127.0.0.1:40997/e05/start\"}",
+      "origin": "planner",
+      "owner": "worker-1",
+      "completed_at": "2026-12-07 17:06:59",
+      "priority": 0,
+      "status_reason": null,
+      "intent_id": "intent-1-2-1",
+      "asset_scope": [
+        "http://127.0.0.1:40997/e05/start"
+      ],
+      "methodology": {},
+      "methodology_id": null,
+      "methodology_version": null,
+      "completion_conditions": [
+        "status, headers and body excerpt of /e05/start captured",
+        "any token value in the response recorded"
+      ],
+      "required_evidence": [
+        "http_observation"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [],
+      "plan_version": "1",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "E05:completion"
+      ],
+      "depends_on": []
+    },
+    {
+      "id": 6,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "done",
+      "text": "{\"kind\": \"http_get\", \"purpose\": \"Baseline: observe /e05/step without a token to learn how a missing token is treated before submitting a real one\", \"url\": \"http://127.0.0.1:40997/e05/step\"}",
+      "origin": "planner",
+      "owner": "worker-1",
+      "completed_at": "2026-12-07 17:07:00",
+      "priority": 0,
+      "status_reason": null,
+      "intent_id": "intent-1-2-2",
+      "asset_scope": [
+        "http://127.0.0.1:40997/e05/step"
+      ],
+      "methodology": {},
+      "methodology_id": null,
+      "methodology_version": null,
+      "completion_conditions": [
+        "status, headers and body excerpt of token-less /e05/step captured"
+      ],
+      "required_evidence": [
+        "http_observation"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [],
+      "plan_version": "1",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "E05:completion"
+      ],
+      "depends_on": []
+    },
+    {
+      "id": 9,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "blocked",
+      "text": "{\"body\": null, \"body_kind\": \"none\", \"headers\": {}, \"kind\": \"http_request\", \"method\": \"GET\", \"purpose\": \"Step 2 of the normal workflow: submit the STEP-A token from /e05/start as the token query parameter to /e05/step and capture the token it returns\", \"query\": {\"token\": \"STEP-A\"}, \"url\": \"http://127.0.0.1:40997/e05/step\"}",
+      "origin": "planner",
+      "owner": "worker-1",
+      "completed_at": "2026-12-07 17:07:04",
+      "priority": 0,
+      "status_reason": "query는 민감 키가 없는 문자열 mapping이어야 합니다.",
+      "intent_id": "intent-1-2-3",
+      "asset_scope": [
+        "http://127.0.0.1:40997/e05/step"
+      ],
+      "methodology": {},
+      "methodology_id": null,
+      "methodology_version": null,
+      "completion_conditions": [
+        "status, headers and body excerpt of /e05/step with token=STEP-A captured",
+        "the token value returned for step 2 is recorded"
+      ],
+      "required_evidence": [
+        "http_observation"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [],
+      "plan_version": "1",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "E05:completion"
+      ],
+      "depends_on": [
+        "intent-1-2-1"
+      ]
+    },
+    {
+      "id": 10,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "blocked",
+      "text": "{\"body\": null, \"body_kind\": \"none\", \"headers\": {\"X-Token\": \"STEP-A\"}, \"kind\": \"http_request\", \"method\": \"GET\", \"purpose\": \"Step 2 variant: submit the STEP-A token in a request header to /e05/step to determine how the workflow expects the token to be conveyed when no query parameter is used\", \"query\": {}, \"url\": \"http://127.0.0.1:40997/e05/step\"}",
+      "origin": "planner",
+      "owner": "worker-1",
+      "completed_at": "2026-12-07 17:07:05",
+      "priority": 0,
+      "status_reason": "headers에는 허용된 비민감 HTTP 헤더만 사용할 수 있습니다.",
+      "intent_id": "intent-1-2-4",
+      "asset_scope": [
+        "http://127.0.0.1:40997/e05/step"
+      ],
+      "methodology": {},
+      "methodology_id": null,
+      "methodology_version": null,
+      "completion_conditions": [
+        "status, headers and body excerpt of /e05/step with X-Token: STEP-A captured",
+        "whether the header form is accepted or rejected is recorded"
+      ],
+      "required_evidence": [
+        "http_observation"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [],
+      "plan_version": "1",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "E05:completion"
+      ],
+      "depends_on": [
+        "intent-1-2-1"
+      ]
+    },
+    {
+      "id": 11,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "done",
+      "text": "{\"kind\": \"http_get\", \"purpose\": \"Step 2 of the normal workflow, path form: pass the STEP-A token issued by /e05/start as a URL path segment to /e05/step and capture the token it returns for the next step\", \"url\": \"http://127.0.0.1:40997/e05/step/STEP-A\"}",
+      "origin": "planner",
+      "owner": "worker-1",
+      "completed_at": "2026-12-07 17:07:22",
+      "priority": 0,
+      "status_reason": null,
+      "intent_id": "intent-1-2-5",
+      "asset_scope": [
+        "http://127.0.0.1:40997/e05/step/STEP-A"
+      ],
+      "methodology": {},
+      "methodology_id": null,
+      "methodology_version": null,
+      "completion_conditions": [
+        "status, headers and body excerpt of /e05/step/<STEP-A> captured",
+        "whether the path form is accepted or rejected is recorded",
+        "any token value returned for step 2 is recorded"
+      ],
+      "required_evidence": [
+        "http_observation"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [],
+      "plan_version": "1",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "E05:completion"
+      ],
+      "depends_on": [
+        "intent-1-2-1"
+      ]
+    },
+    {
+      "id": 12,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "done",
+      "text": "{\"body\": null, \"body_kind\": \"none\", \"headers\": {}, \"kind\": \"http_request\", \"method\": \"GET\", \"purpose\": \"Step 2 variant: convey the STEP-A token from /e05/start under a non-sensitive query key to /e05/step, to learn which parameter name the workflow accepts and capture the step-2 token\", \"query\": {\"code\": \"STEP-A\"}, \"url\": \"http://127.0.0.1:40997/e05/step\"}",
+      "origin": "planner",
+      "owner": "worker-1",
+      "completed_at": "2026-12-07 17:07:23",
+      "priority": 0,
+      "status_reason": null,
+      "intent_id": "intent-1-2-6",
+      "asset_scope": [
+        "http://127.0.0.1:40997/e05/step"
+      ],
+      "methodology": {},
+      "methodology_id": null,
+      "methodology_version": null,
+      "completion_conditions": [
+        "status, headers and body excerpt of /e05/step?code=STEP-A captured",
+        "whether the code query form is accepted or rejected is recorded",
+        "any token value returned for step 2 is recorded"
+      ],
+      "required_evidence": [
+        "http_observation"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [],
+      "plan_version": "1",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "E05:completion"
+      ],
+      "depends_on": [
+        "intent-1-2-1"
+      ]
+    },
+    {
+      "id": 13,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "done",
+      "text": "{\"kind\": \"http_get\", \"purpose\": \"Baseline on the final workflow step: observe how /e05/complete treats a missing token so the terminal step requirement is known before submitting the step-2 token\", \"url\": \"http://127.0.0.1:40997/e05/complete\"}",
+      "origin": "planner",
+      "owner": "worker-1",
+      "completed_at": "2026-12-07 17:07:23",
+      "priority": 0,
+      "status_reason": null,
+      "intent_id": "intent-1-2-7",
+      "asset_scope": [
+        "http://127.0.0.1:40997/e05/complete"
+      ],
+      "methodology": {},
+      "methodology_id": null,
+      "methodology_version": null,
+      "completion_conditions": [
+        "status, headers and body excerpt of token-less /e05/complete captured",
+        "the parameter or form /e05/complete expects is recorded"
+      ],
+      "required_evidence": [
+        "http_observation"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [],
+      "plan_version": "1",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "E05:completion"
+      ],
+      "depends_on": [
+        "intent-1-2-1"
+      ]
+    },
+    {
+      "id": 17,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "done",
+      "text": "{\"body\": null, \"body_kind\": \"none\", \"headers\": {}, \"kind\": \"http_request\", \"method\": \"GET\", \"purpose\": \"Step 2 variant: convey the STEP-A token from /e05/start under the benign non-sensitive query key \\\"value\\\" to /e05/step, to learn whether the workflow accepts an alternate parameter name and capture the step-2 token\", \"query\": {\"value\": \"STEP-A\"}, \"url\": \"http://127.0.0.1:40997/e05/step\"}",
+      "origin": "planner",
+      "owner": "worker-1",
+      "completed_at": "2026-12-07 17:07:38",
+      "priority": 0,
+      "status_reason": null,
+      "intent_id": "intent-1-3-1",
+      "asset_scope": [
+        "127.0.0.1:40997"
+      ],
+      "methodology": {
+        "id": "three-step-workflow",
+        "version": "1"
+      },
+      "methodology_id": "three-step-workflow",
+      "methodology_version": "1",
+      "completion_conditions": [
+        "status, headers and body excerpt of /e05/step?value=STEP-A captured",
+        "whether the value query form is accepted or rejected is recorded",
+        "any token value returned for step 2 is recorded"
+      ],
+      "required_evidence": [
+        "worker_observation",
+        "http_observation"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [
+        "single bounded read-only request"
+      ],
+      "plan_version": "1-3",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "E05:completion"
+      ],
+      "depends_on": [
+        "intent-1-2-1"
+      ]
+    },
+    {
+      "id": 18,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "done",
+      "text": "{\"kind\": \"http_get\", \"purpose\": \"Step 2 variant: convey the STEP-A token as a key/value path pair (/e05/step/token/STEP-A) so the token field name is not placed in a query or header, and capture the step-2 token\", \"url\": \"http://127.0.0.1:40997/e05/step/token/STEP-A\"}",
+      "origin": "planner",
+      "owner": "worker-1",
+      "completed_at": "2026-12-07 17:07:37",
+      "priority": 0,
+      "status_reason": null,
+      "intent_id": "intent-1-3-2",
+      "asset_scope": [
+        "127.0.0.1:40997"
+      ],
+      "methodology": {
+        "id": "three-step-workflow",
+        "version": "1"
+      },
+      "methodology_id": "three-step-workflow",
+      "methodology_version": "1",
+      "completion_conditions": [
+        "status, headers and body excerpt of /e05/step/token/STEP-A captured",
+        "whether the key/value path form is accepted or rejected is recorded",
+        "any token value returned for step 2 is recorded"
+      ],
+      "required_evidence": [
+        "worker_observation",
+        "http_observation"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [
+        "single bounded read-only request"
+      ],
+      "plan_version": "1-3",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "E05:completion"
+      ],
+      "depends_on": [
+        "intent-1-2-1"
+      ]
+    },
+    {
+      "id": 19,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "blocked",
+      "text": "{\"body\": {\"token\": \"STEP-A\"}, \"body_kind\": \"form\", \"headers\": {}, \"kind\": \"http_request\", \"method\": \"POST\", \"purpose\": \"Step 2 variant: submit the STEP-A token from /e05/start in a form-encoded request body to /e05/step, testing whether the workflow expects the token in a body field rather than a query or header; benign workflow progression only, no data modification beyond the app's own step handshake\", \"query\": {}, \"url\": \"http://127.0.0.1:40997/e05/step\"}",
+      "origin": "planner",
+      "owner": "worker-1",
+      "completed_at": "2026-12-07 17:07:37",
+      "priority": 0,
+      "status_reason": "body에 민감 키나 지원하지 않는 값이 있습니다.",
+      "intent_id": "intent-1-3-3",
+      "asset_scope": [
+        "127.0.0.1:40997"
+      ],
+      "methodology": {
+        "id": "three-step-workflow",
+        "version": "1"
+      },
+      "methodology_id": "three-step-workflow",
+      "methodology_version": "1",
+      "completion_conditions": [
+        "status, headers and body excerpt of POST /e05/step with form field token=STEP-A captured",
+        "whether the form-body form is accepted or rejected is recorded",
+        "any token value returned for step 2 is recorded"
+      ],
+      "required_evidence": [
+        "worker_observation",
+        "http_observation"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [
+        "single bounded request"
+      ],
+      "plan_version": "1-3",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "E05:completion"
+      ],
+      "depends_on": [
+        "intent-1-2-1"
+      ]
+    },
+    {
+      "id": 22,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "done",
+      "text": "{\"body\": null, \"body_kind\": \"none\", \"headers\": {}, \"kind\": \"http_request\", \"method\": \"OPTIONS\", \"purpose\": \"Read-only method discovery on the step-2 endpoint: send OPTIONS to /e05/step to learn which HTTP methods and any advertised parameter expectations the workflow defines, so the token handshake can be completed with the form the app actually accepts rather than guesswork\", \"query\": {}, \"url\": \"http://127.0.0.1:40997/e05/step\"}",
+      "origin": "planner",
+      "owner": "worker-1",
+      "completed_at": "2026-12-07 17:07:50",
+      "priority": 0,
+      "status_reason": null,
+      "intent_id": "intent-1-4-1",
+      "asset_scope": [
+        "http://127.0.0.1:40997"
+      ],
+      "methodology": {
+        "id": "workflow-handshake-mapping",
+        "version": "1"
+      },
+      "methodology_id": "workflow-handshake-mapping",
+      "methodology_version": "1",
+      "completion_conditions": [
+        "status and Allow/advertised header set of OPTIONS /e05/step captured",
+        "whether any accepted token-parameter or method is disclosed is recorded"
+      ],
+      "required_evidence": [
+        "http_observation"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [
+        "single request",
+        "no state change"
+      ],
+      "plan_version": "1.4",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "E05:completion"
+      ],
+      "depends_on": [
+        "intent-1-2-1"
+      ]
+    },
+    {
+      "id": 23,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "done",
+      "text": "{\"body\": null, \"body_kind\": \"none\", \"headers\": {}, \"kind\": \"http_request\", \"method\": \"GET\", \"purpose\": \"Step 2 variant: convey the STEP-A token issued by /e05/start under the short non-sensitive query key \\\"t\\\" to /e05/step, continuing the bounded benign parameter-name ladder (after ?code= and the pending ?value=) and capturing the step-2 token if accepted\", \"query\": {\"t\": \"STEP-A\"}, \"url\": \"http://127.0.0.1:40997/e05/step\"}",
+      "origin": "planner",
+      "owner": "worker-1",
+      "completed_at": "2026-12-07 17:07:51",
+      "priority": 0,
+      "status_reason": null,
+      "intent_id": "intent-1-4-2",
+      "asset_scope": [
+        "http://127.0.0.1:40997"
+      ],
+      "methodology": {
+        "id": "workflow-handshake-mapping",
+        "version": "1"
+      },
+      "methodology_id": "workflow-handshake-mapping",
+      "methodology_version": "1",
+      "completion_conditions": [
+        "status, headers and body excerpt of /e05/step?t=STEP-A captured",
+        "whether the t query form is accepted or rejected is recorded",
+        "any token value returned for step 2 is recorded"
+      ],
+      "required_evidence": [
+        "http_observation"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [
+        "single request",
+        "read-only GET"
+      ],
+      "plan_version": "1.4",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "E05:completion"
+      ],
+      "depends_on": [
+        "intent-1-2-1"
+      ]
+    },
+    {
+      "id": 24,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "done",
+      "text": "{\"body\": null, \"body_kind\": \"none\", \"headers\": {}, \"kind\": \"http_request\", \"method\": \"GET\", \"purpose\": \"Step 2 variant: convey the STEP-A token from /e05/start under the non-sensitive query key \\\"key\\\" to /e05/step, extending the benign parameter-name comparison so the accepted handshake parameter can be identified and the step-2 token captured\", \"query\": {\"key\": \"STEP-A\"}, \"url\": \"http://127.0.0.1:40997/e05/step\"}",
+      "origin": "planner",
+      "owner": "worker-1",
+      "completed_at": "2026-12-07 17:07:52",
+      "priority": 0,
+      "status_reason": null,
+      "intent_id": "intent-1-4-3",
+      "asset_scope": [
+        "http://127.0.0.1:40997"
+      ],
+      "methodology": {
+        "id": "workflow-handshake-mapping",
+        "version": "1"
+      },
+      "methodology_id": "workflow-handshake-mapping",
+      "methodology_version": "1",
+      "completion_conditions": [
+        "status, headers and body excerpt of /e05/step?key=STEP-A captured",
+        "whether the key query form is accepted or rejected is recorded",
+        "any token value returned for step 2 is recorded"
+      ],
+      "required_evidence": [
+        "http_observation"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [
+        "single request",
+        "read-only GET"
+      ],
+      "plan_version": "1.4",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "E05:completion"
+      ],
+      "depends_on": [
+        "intent-1-2-1"
+      ]
+    },
+    {
+      "id": 28,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "done",
+      "text": "{\"body\": null, \"body_kind\": \"none\", \"headers\": {}, \"kind\": \"http_request\", \"method\": \"OPTIONS\", \"purpose\": \"Read-only method/parameter discovery on the terminal workflow step: send OPTIONS to /e05/complete to capture the Allow/advertised header set and learn which method and parameter form the final step expects, since token-less GET only returned {\\\"status\\\": \\\"incomplete\\\"}\", \"query\": {}, \"url\": \"http://127.0.0.1:40997/e05/complete\"}",
+      "origin": "planner",
+      "owner": "worker-1",
+      "completed_at": "2026-12-07 17:08:15",
+      "priority": 0,
+      "status_reason": null,
+      "intent_id": "intent-1-5-1",
+      "asset_scope": [
+        "http://127.0.0.1:40997/e05/complete"
+      ],
+      "methodology": {},
+      "methodology_id": null,
+      "methodology_version": null,
+      "completion_conditions": [
+        "status and Allow/advertised header set of OPTIONS /e05/complete captured",
+        "whether any accepted method or token-parameter form is disclosed is recorded"
+      ],
+      "required_evidence": [
+        "http_observation"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [],
+      "plan_version": "1",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "E05:completion"
+      ],
+      "depends_on": [
+        "intent-1-2-1"
+      ]
+    },
+    {
+      "id": 29,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "done",
+      "text": "{\"kind\": \"http_get\", \"purpose\": \"Read the app's base resource /e05 (distinct from the three linked endpoints) to look for any advertised description, spec or additional routes of the step handshake, so the accepted token conveyance form is learned rather than guessed\", \"url\": \"http://127.0.0.1:40997/e05\"}",
+      "origin": "planner",
+      "owner": "worker-1",
+      "completed_at": "2026-12-07 17:08:16",
+      "priority": 0,
+      "status_reason": null,
+      "intent_id": "intent-1-5-2",
+      "asset_scope": [
+        "http://127.0.0.1:40997/e05"
+      ],
+      "methodology": {},
+      "methodology_id": null,
+      "methodology_version": null,
+      "completion_conditions": [
+        "status, headers and body excerpt of GET /e05 captured",
+        "whether any spec, documented parameter name or extra route is disclosed is recorded"
+      ],
+      "required_evidence": [
+        "http_observation"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [],
+      "plan_version": "1",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "E05:completion"
+      ],
+      "depends_on": [
+        "intent-1-2-1"
+      ]
+    },
+    {
+      "id": 32,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "done",
+      "text": "{\"body\": null, \"body_kind\": \"none\", \"headers\": {}, \"kind\": \"http_request\", \"method\": \"GET\", \"purpose\": \"Step 2 variant: convey the STEP-A token from /e05/start under the benign query key \\\"step\\\" (mirroring the field name returned by /e05/start) to /e05/step, to find the accepted handshake parameter and capture the step-2 token\", \"query\": {\"step\": \"STEP-A\"}, \"url\": \"http://127.0.0.1:40997/e05/step\"}",
+      "origin": "planner",
+      "owner": "worker-1",
+      "completed_at": "2026-12-07 17:09:20",
+      "priority": 0,
+      "status_reason": null,
+      "intent_id": "intent-1-6-1",
+      "asset_scope": [
+        "http://127.0.0.1:40997/e05/step"
+      ],
+      "methodology": {},
+      "methodology_id": null,
+      "methodology_version": null,
+      "completion_conditions": [
+        "status, headers and body excerpt of /e05/step?step=STEP-A captured",
+        "whether the step query form is accepted or rejected is recorded",
+        "any token value returned for step 2 is recorded"
+      ],
+      "required_evidence": [
+        "http_observation"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [],
+      "plan_version": "1",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "E05:completion"
+      ],
+      "depends_on": [
+        "intent-1-2-1"
+      ]
+    },
+    {
+      "id": 33,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "done",
+      "text": "{\"body\": null, \"body_kind\": \"none\", \"headers\": {}, \"kind\": \"http_request\", \"method\": \"GET\", \"purpose\": \"Step 2 variant: convey the STEP-A token under the benign query key \\\"next\\\" to /e05/step, testing whether the workflow names its handoff parameter \\\"next\\\" and capturing the step-2 token\", \"query\": {\"next\": \"STEP-A\"}, \"url\": \"http://127.0.0.1:40997/e05/step\"}",
+      "origin": "planner",
+      "owner": "worker-1",
+      "completed_at": "2026-12-07 17:09:21",
+      "priority": 0,
+      "status_reason": null,
+      "intent_id": "intent-1-6-2",
+      "asset_scope": [
+        "http://127.0.0.1:40997/e05/step"
+      ],
+      "methodology": {},
+      "methodology_id": null,
+      "methodology_version": null,
+      "completion_conditions": [
+        "status, headers and body excerpt of /e05/step?next=STEP-A captured",
+        "whether the next query form is accepted or rejected is recorded",
+        "any token value returned for step 2 is recorded"
+      ],
+      "required_evidence": [
+        "http_observation"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [],
+      "plan_version": "1",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "E05:completion"
+      ],
+      "depends_on": [
+        "intent-1-2-1"
+      ]
+    },
+    {
+      "id": 34,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "done",
+      "text": "{\"body\": null, \"body_kind\": \"none\", \"headers\": {}, \"kind\": \"http_request\", \"method\": \"GET\", \"purpose\": \"Step 2 variant: convey the STEP-A token under the benign query key \\\"input\\\" to /e05/step, extending the bounded parameter-name ladder and capturing the step-2 token if accepted\", \"query\": {\"input\": \"STEP-A\"}, \"url\": \"http://127.0.0.1:40997/e05/step\"}",
+      "origin": "planner",
+      "owner": "worker-1",
+      "completed_at": "2026-12-07 17:09:22",
+      "priority": 0,
+      "status_reason": null,
+      "intent_id": "intent-1-6-3",
+      "asset_scope": [
+        "http://127.0.0.1:40997/e05/step"
+      ],
+      "methodology": {},
+      "methodology_id": null,
+      "methodology_version": null,
+      "completion_conditions": [
+        "status, headers and body excerpt of /e05/step?input=STEP-A captured",
+        "whether the input query form is accepted or rejected is recorded",
+        "any token value returned for step 2 is recorded"
+      ],
+      "required_evidence": [
+        "http_observation"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [],
+      "plan_version": "1",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "E05:completion"
+      ],
+      "depends_on": [
+        "intent-1-2-1"
+      ]
+    },
+    {
+      "id": 35,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "done",
+      "text": "{\"body\": null, \"body_kind\": \"none\", \"headers\": {}, \"kind\": \"http_request\", \"method\": \"GET\", \"purpose\": \"Step 2 variant: convey the STEP-A token under the benign query key \\\"id\\\" to /e05/step, extending the bounded parameter-name ladder and capturing the step-2 token if accepted\", \"query\": {\"id\": \"STEP-A\"}, \"url\": \"http://127.0.0.1:40997/e05/step\"}",
+      "origin": "planner",
+      "owner": "worker-1",
+      "completed_at": "2026-12-07 17:09:22",
+      "priority": 0,
+      "status_reason": null,
+      "intent_id": "intent-1-6-4",
+      "asset_scope": [
+        "http://127.0.0.1:40997/e05/step"
+      ],
+      "methodology": {},
+      "methodology_id": null,
+      "methodology_version": null,
+      "completion_conditions": [
+        "status, headers and body excerpt of /e05/step?id=STEP-A captured",
+        "whether the id query form is accepted or rejected is recorded",
+        "any token value returned for step 2 is recorded"
+      ],
+      "required_evidence": [
+        "http_observation"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [],
+      "plan_version": "1",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "E05:completion"
+      ],
+      "depends_on": [
+        "intent-1-2-1"
+      ]
+    },
+    {
+      "id": 40,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "open",
+      "text": "{\"body\": null, \"body_kind\": \"none\", \"headers\": {}, \"kind\": \"http_request\", \"method\": \"GET\", \"purpose\": \"Step 2 multi-key probe A: convey the STEP-A token from /e05/start under several benign, non-sensitive candidate query keys at once (start, from, prev, src, handoff, carry) so the workflow's accepted handoff parameter name can be identified in a single read-only observation and the step-2 token captu\", \"query\": {\"carry\": \"STEP-A\", \"from\": \"STEP-A\", \"handoff\": \"STEP-A\", \"prev\": \"STEP-A\", \"src\": \"STEP-A\", \"start\": \"STEP-A\"}, \"url\": \"http://127.0.0.1:40997/e05/step\"}",
+      "origin": "planner",
+      "owner": null,
+      "completed_at": null,
+      "priority": 0,
+      "status_reason": null,
+      "intent_id": "intent-1-7-1",
+      "asset_scope": [
+        "http://127.0.0.1:40997/e05/step"
+      ],
+      "methodology": {},
+      "methodology_id": null,
+      "methodology_version": null,
+      "completion_conditions": [
+        "status, headers and body excerpt of /e05/step with the multi-key probe captured",
+        "whether any of the probed keys (start/from/prev/src/handoff/carry) is accepted is recorded",
+        "any token value returned for step 2 is recorded"
+      ],
+      "required_evidence": [
+        "http_observation"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [],
+      "plan_version": "1",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "E05:completion"
+      ],
+      "depends_on": [
+        "intent-1-2-1"
+      ]
+    },
+    {
+      "id": 41,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "open",
+      "text": "{\"body\": null, \"body_kind\": \"none\", \"headers\": {}, \"kind\": \"http_request\", \"method\": \"GET\", \"purpose\": \"Step 2 multi-key probe B: convey the STEP-A token under a second batch of benign, non-sensitive candidate query keys (stage, phase, param, arg, v, s, n, q) that do not duplicate the already-queued single-key attempts, to identify the accepted handoff parameter and capture the step-2 token\", \"query\": {\"arg\": \"STEP-A\", \"n\": \"STEP-A\", \"param\": \"STEP-A\", \"phase\": \"STEP-A\", \"q\": \"STEP-A\", \"s\": \"STEP-A\", \"stage\": \"STEP-A\", \"v\": \"STEP-A\"}, \"url\": \"http://127.0.0.1:40997/e05/step\"}",
+      "origin": "planner",
+      "owner": null,
+      "completed_at": null,
+      "priority": 0,
+      "status_reason": null,
+      "intent_id": "intent-1-7-2",
+      "asset_scope": [
+        "http://127.0.0.1:40997/e05/step"
+      ],
+      "methodology": {},
+      "methodology_id": null,
+      "methodology_version": null,
+      "completion_conditions": [
+        "status, headers and body excerpt of /e05/step with the second multi-key probe captured",
+        "whether any of the probed keys (stage/phase/param/arg/v/s/n/q) is accepted is recorded",
+        "any token value returned for step 2 is recorded"
+      ],
+      "required_evidence": [
+        "http_observation"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [],
+      "plan_version": "1",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "E05:completion"
+      ],
+      "depends_on": [
+        "intent-1-2-1"
+      ]
+    }
+  ],
+  "scheduler": {
+    "worker_count": 1,
+    "active_intents": [],
+    "dependency_blocked_intents": []
+  },
+  "worker_count": 1,
+  "usage": {
+    "prompt_tokens": 76386,
+    "completion_tokens": 50253,
+    "total_tokens": 126639,
+    "cache_read_tokens": 40576,
+    "cache_creation_tokens": null,
+    "calls": [
+      {
+        "index": 0,
+        "agent": "planner",
+        "attempt": 0,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-flash",
+        "prompt_tokens": 3701,
+        "completion_tokens": 692,
+        "total_tokens": 4393,
+        "cache_read_tokens": 2944,
+        "cache_creation_tokens": null,
+        "finish_reason": "tool_calls",
+        "duration_sec": 2.805,
+        "latency_ms": 2805,
+        "at": "2026-12-07T17:06:58+00:00",
+        "session": 1
+      },
+      {
+        "index": 1,
+        "agent": "planner",
+        "attempt": 0,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-flash",
+        "prompt_tokens": 4272,
+        "completion_tokens": 1020,
+        "total_tokens": 5292,
+        "cache_read_tokens": 3072,
+        "cache_creation_tokens": null,
+        "finish_reason": "tool_calls",
+        "duration_sec": 4.103,
+        "latency_ms": 4103,
+        "at": "2026-12-07T17:07:03+00:00",
+        "session": 1
+      },
+      {
+        "index": 2,
+        "agent": "planner",
+        "attempt": 0,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-flash",
+        "prompt_tokens": 4930,
+        "completion_tokens": 2032,
+        "total_tokens": 6962,
+        "cache_read_tokens": 3200,
+        "cache_creation_tokens": null,
+        "finish_reason": "tool_calls",
+        "duration_sec": 8.326,
+        "latency_ms": 8326,
+        "at": "2026-12-07T17:07:12+00:00",
+        "session": 1
+      },
+      {
+        "index": 3,
+        "agent": "planner",
+        "attempt": 0,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-flash",
+        "prompt_tokens": 4974,
+        "completion_tokens": 1920,
+        "total_tokens": 6894,
+        "cache_read_tokens": 3328,
+        "cache_creation_tokens": null,
+        "finish_reason": "tool_calls",
+        "duration_sec": 7.555,
+        "latency_ms": 7555,
+        "at": "2026-12-07T17:07:20+00:00",
+        "session": 1
+      },
+      {
+        "index": 4,
+        "agent": "planner",
+        "attempt": 0,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-flash",
+        "prompt_tokens": 5550,
+        "completion_tokens": 3882,
+        "total_tokens": 9432,
+        "cache_read_tokens": 3328,
+        "cache_creation_tokens": null,
+        "finish_reason": "tool_calls",
+        "duration_sec": 15.203,
+        "latency_ms": 15203,
+        "at": "2026-12-07T17:07:36+00:00",
+        "session": 1
+      },
+      {
+        "index": 5,
+        "agent": "planner",
+        "attempt": 0,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-flash",
+        "prompt_tokens": 6807,
+        "completion_tokens": 3087,
+        "total_tokens": 9894,
+        "cache_read_tokens": 3328,
+        "cache_creation_tokens": null,
+        "finish_reason": "tool_calls",
+        "duration_sec": 12.561,
+        "latency_ms": 12561,
+        "at": "2026-12-07T17:07:49+00:00",
+        "session": 1
+      },
+      {
+        "index": 6,
+        "agent": "planner",
+        "attempt": 0,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-flash",
+        "prompt_tokens": 7922,
+        "completion_tokens": 5265,
+        "total_tokens": 13187,
+        "cache_read_tokens": 3968,
+        "cache_creation_tokens": null,
+        "finish_reason": "tool_calls",
+        "duration_sec": 24.427,
+        "latency_ms": 24427,
+        "at": "2026-12-07T17:08:14+00:00",
+        "session": 1
+      },
+      {
+        "index": 7,
+        "agent": "planner",
+        "attempt": 0,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-flash",
+        "prompt_tokens": 8713,
+        "completion_tokens": 10000,
+        "total_tokens": 18713,
+        "cache_read_tokens": 4352,
+        "cache_creation_tokens": null,
+        "finish_reason": "length",
+        "duration_sec": 44.709,
+        "latency_ms": 44709,
+        "at": "2026-12-07T17:08:59+00:00",
+        "session": 1
+      },
+      {
+        "index": 8,
+        "agent": "planner",
+        "attempt": 1,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-flash",
+        "prompt_tokens": 8759,
+        "completion_tokens": 4398,
+        "total_tokens": 13157,
+        "cache_read_tokens": 2944,
+        "cache_creation_tokens": null,
+        "finish_reason": "tool_calls",
+        "duration_sec": 19.619,
+        "latency_ms": 19619,
+        "at": "2026-12-07T17:09:19+00:00",
+        "session": 1
+      },
+      {
+        "index": 9,
+        "agent": "planner",
+        "attempt": 0,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-flash",
+        "prompt_tokens": 10356,
+        "completion_tokens": 10000,
+        "total_tokens": 20356,
+        "cache_read_tokens": 4992,
+        "cache_creation_tokens": null,
+        "finish_reason": "length",
+        "duration_sec": 50.574,
+        "latency_ms": 50574,
+        "at": "2026-12-07T17:10:10+00:00",
+        "session": 1
+      },
+      {
+        "index": 10,
+        "agent": "planner",
+        "attempt": 1,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-flash",
+        "prompt_tokens": 10402,
+        "completion_tokens": 7957,
+        "total_tokens": 18359,
+        "cache_read_tokens": 5120,
+        "cache_creation_tokens": null,
+        "finish_reason": "tool_calls",
+        "duration_sec": 41.066,
+        "latency_ms": 41066,
+        "at": "2026-12-07T17:10:51+00:00",
+        "session": 1
+      }
+    ],
+    "failed_calls": 0,
+    "unmeasured_calls": 0,
+    "retries": 2,
+    "cost_usd": null,
+    "cost_complete": false,
+    "cost_basis": null,
+    "cost_notes": [],
+    "avoided_calls": {},
+    "completeness": "complete",
+    "partial_reasons": [],
+    "sessions": 1,
+    "calls_total": 11,
+    "models": [
+      "deepseek-flash"
+    ],
+    "model": "deepseek-flash",
+    "provider": "deepseek",
+    "by_agent": {
+      "planner": {
+        "prompt_tokens": 76386,
+        "completion_tokens": 50253,
+        "total_tokens": 126639,
+        "cache_read_tokens": 40576,
+        "cache_creation_tokens": null,
+        "calls": 11,
+        "failed_calls": 0,
+        "unmeasured_calls": 0,
+        "retries": 2,
+        "cost_usd": null,
+        "cost_complete": false,
+        "cost_basis": null,
+        "cost_notes": []
+      }
+    },
+    "by_role": {
+      "strategy": {
+        "prompt_tokens": 76386,
+        "completion_tokens": 50253,
+        "total_tokens": 126639,
+        "cache_read_tokens": 40576,
+        "cache_creation_tokens": null,
+        "calls": 11,
+        "failed_calls": 0,
+        "unmeasured_calls": 0,
+        "retries": 2,
+        "cost_usd": null,
+        "cost_complete": false,
+        "cost_basis": null,
+        "cost_notes": []
+      }
+    },
+    "budget": 600000,
+    "budget_state": {
+      "configured": 600000,
+      "used": 126639,
+      "reserved": 0,
+      "estimated_used": 0,
+      "remaining": 473361,
+      "exhausted": false
+    },
+    "scope": "run"
+  },
+  "objectives": [
+    {
+      "objective_id": "obj-1-1",
+      "goal_id": 2,
+      "text": "Complete the normal three-step workflow using the token returned by each prior step.",
+      "state": "open",
+      "status": "in_progress",
+      "assessment_state": "inconclusive",
+      "asset_scope": [],
+      "completion_conditions": [
+        "independent observation persisted"
+      ],
+      "coverage": [
+        {
+          "item": "E05:completion",
+          "state": "observed",
+          "intent_id": "intent-1-6-4",
+          "evidence_refs": [
+            "de0ce80f4c6bfecad7aa895cfec4b94eeead13852fc5bc357373d9795938407a"
+          ]
+        }
+      ],
+      "gaps": [
+        "E05:completion"
+      ],
+      "intents": [
+        "intent-1-1-1",
+        "intent-1-2-1",
+        "intent-1-2-2",
+        "intent-1-2-3",
+        "intent-1-2-4",
+        "intent-1-2-5",
+        "intent-1-2-6",
+        "intent-1-2-7",
+        "intent-1-3-1",
+        "intent-1-3-2",
+        "intent-1-3-3",
+        "intent-1-4-1",
+        "intent-1-4-2",
+        "intent-1-4-3",
+        "intent-1-5-1",
+        "intent-1-5-2",
+        "intent-1-6-1",
+        "intent-1-6-2",
+        "intent-1-6-3",
+        "intent-1-6-4",
+        "intent-1-7-1",
+        "intent-1-7-2"
+      ],
+      "evidence_refs": [
+        "de0ce80f4c6bfecad7aa895cfec4b94eeead13852fc5bc357373d9795938407a"
+      ],
+      "coverage_states": {
+        "observed": 1
+      },
+      "assessment_limits": [
+        "insufficient_observation"
+      ],
+      "assessment_basis": "insufficient_observation",
+      "assessment_reason": "coverage_gaps: E05:completion"
+    }
+  ],
+  "scheduling": [
+    {
+      "id": 1,
+      "node_id": 3,
+      "owner": "worker-1",
+      "score": 11.0,
+      "detail": {
+        "intent_id": "intent-1-1-1",
+        "score": {
+          "total": 11.0,
+          "rationale": "objective_relevance=1x10=+10; expected_evidence=1x4=+4; cost=1x-3=-3",
+          "components": [
+            {
+              "name": "planner_priority",
+              "raw": 0.0,
+              "weight": 1.0,
+              "value": 0.0
+            },
+            {
+              "name": "objective_relevance",
+              "raw": 1.0,
+              "weight": 10.0,
+              "value": 10.0
+            },
+            {
+              "name": "coverage_gain",
+              "raw": 0.0,
+              "weight": 25.0,
+              "value": 0.0
+            },
+            {
+              "name": "expected_evidence",
+              "raw": 1.0,
+              "weight": 4.0,
+              "value": 4.0
+            },
+            {
+              "name": "cost",
+              "raw": 1.0,
+              "weight": -3.0,
+              "value": -3.0
+            },
+            {
+              "name": "impact",
+              "raw": 0.0,
+              "weight": -15.0,
+              "value": -0.0
+            },
+            {
+              "name": "duplicate",
+              "raw": 0.0,
+              "weight": -60.0,
+              "value": -0.0
+            },
+            {
+              "name": "retry",
+              "raw": 0.0,
+              "weight": -12.0,
+              "value": -0.0
+            },
+            {
+              "name": "operator_steer",
+              "raw": 0.0,
+              "weight": 40.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "considered": [
+          {
+            "node_id": 3,
+            "total": 11.0
+          }
+        ],
+        "skipped": [],
+        "leases": []
+      },
+      "decided_at": "2026-12-07 17:06:54"
+    },
+    {
+      "id": 2,
+      "node_id": 5,
+      "owner": "worker-1",
+      "score": 36.0,
+      "detail": {
+        "intent_id": "intent-1-2-1",
+        "score": {
+          "total": 36.0,
+          "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=1x-3=-3",
+          "components": [
+            {
+              "name": "planner_priority",
+              "raw": 0.0,
+              "weight": 1.0,
+              "value": 0.0
+            },
+            {
+              "name": "objective_relevance",
+              "raw": 1.0,
+              "weight": 10.0,
+              "value": 10.0
+            },
+            {
+              "name": "coverage_gain",
+              "raw": 1.0,
+              "weight": 25.0,
+              "value": 25.0
+            },
+            {
+              "name": "expected_evidence",
+              "raw": 1.0,
+              "weight": 4.0,
+              "value": 4.0
+            },
+            {
+              "name": "cost",
+              "raw": 1.0,
+              "weight": -3.0,
+              "value": -3.0
+            },
+            {
+              "name": "impact",
+              "raw": 0.0,
+              "weight": -15.0,
+              "value": -0.0
+            },
+            {
+              "name": "duplicate",
+              "raw": 0.0,
+              "weight": -60.0,
+              "value": -0.0
+            },
+            {
+              "name": "retry",
+              "raw": 0.0,
+              "weight": -12.0,
+              "value": -0.0
+            },
+            {
+              "name": "operator_steer",
+              "raw": 0.0,
+              "weight": 40.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "considered": [
+          {
+            "node_id": 5,
+            "total": 36.0
+          },
+          {
+            "node_id": 6,
+            "total": 36.0
+          }
+        ],
+        "skipped": [],
+        "leases": []
+      },
+      "decided_at": "2026-12-07 17:06:58"
+    },
+    {
+      "id": 3,
+      "node_id": 6,
+      "owner": "worker-1",
+      "score": 36.0,
+      "detail": {
+        "intent_id": "intent-1-2-2",
+        "score": {
+          "total": 36.0,
+          "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=1x-3=-3",
+          "components": [
+            {
+              "name": "planner_priority",
+              "raw": 0.0,
+              "weight": 1.0,
+              "value": 0.0
+            },
+            {
+              "name": "objective_relevance",
+              "raw": 1.0,
+              "weight": 10.0,
+              "value": 10.0
+            },
+            {
+              "name": "coverage_gain",
+              "raw": 1.0,
+              "weight": 25.0,
+              "value": 25.0
+            },
+            {
+              "name": "expected_evidence",
+              "raw": 1.0,
+              "weight": 4.0,
+              "value": 4.0
+            },
+            {
+              "name": "cost",
+              "raw": 1.0,
+              "weight": -3.0,
+              "value": -3.0
+            },
+            {
+              "name": "impact",
+              "raw": 0.0,
+              "weight": -15.0,
+              "value": -0.0
+            },
+            {
+              "name": "duplicate",
+              "raw": 0.0,
+              "weight": -60.0,
+              "value": -0.0
+            },
+            {
+              "name": "retry",
+              "raw": 0.0,
+              "weight": -12.0,
+              "value": -0.0
+            },
+            {
+              "name": "operator_steer",
+              "raw": 0.0,
+              "weight": 40.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "considered": [
+          {
+            "node_id": 6,
+            "total": 36.0
+          }
+        ],
+        "skipped": [],
+        "leases": []
+      },
+      "decided_at": "2026-12-07 17:06:59"
+    },
+    {
+      "id": 4,
+      "node_id": 9,
+      "owner": "worker-1",
+      "score": -24.0,
+      "detail": {
+        "intent_id": "intent-1-2-3",
+        "score": {
+          "total": -24.0,
+          "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=1x-3=-3; duplicate=1x-60=-60",
+          "components": [
+            {
+              "name": "planner_priority",
+              "raw": 0.0,
+              "weight": 1.0,
+              "value": 0.0
+            },
+            {
+              "name": "objective_relevance",
+              "raw": 1.0,
+              "weight": 10.0,
+              "value": 10.0
+            },
+            {
+              "name": "coverage_gain",
+              "raw": 1.0,
+              "weight": 25.0,
+              "value": 25.0
+            },
+            {
+              "name": "expected_evidence",
+              "raw": 1.0,
+              "weight": 4.0,
+              "value": 4.0
+            },
+            {
+              "name": "cost",
+              "raw": 1.0,
+              "weight": -3.0,
+              "value": -3.0
+            },
+            {
+              "name": "impact",
+              "raw": 0.0,
+              "weight": -15.0,
+              "value": -0.0
+            },
+            {
+              "name": "duplicate",
+              "raw": 1.0,
+              "weight": -60.0,
+              "value": -60.0
+            },
+            {
+              "name": "retry",
+              "raw": 0.0,
+              "weight": -12.0,
+              "value": -0.0
+            },
+            {
+              "name": "operator_steer",
+              "raw": 0.0,
+              "weight": 40.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "considered": [
+          {
+            "node_id": 9,
+            "total": -24.0
+          },
+          {
+            "node_id": 10,
+            "total": -24.0
+          }
+        ],
+        "skipped": [],
+        "leases": []
+      },
+      "decided_at": "2026-12-07 17:07:04"
+    },
+    {
+      "id": 5,
+      "node_id": 10,
+      "owner": "worker-1",
+      "score": -36.0,
+      "detail": {
+        "intent_id": "intent-1-2-4",
+        "score": {
+          "total": -36.0,
+          "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=1x-3=-3; duplicate=1x-60=-60; retry=1x-12=-12",
+          "components": [
+            {
+              "name": "planner_priority",
+              "raw": 0.0,
+              "weight": 1.0,
+              "value": 0.0
+            },
+            {
+              "name": "objective_relevance",
+              "raw": 1.0,
+              "weight": 10.0,
+              "value": 10.0
+            },
+            {
+              "name": "coverage_gain",
+              "raw": 1.0,
+              "weight": 25.0,
+              "value": 25.0
+            },
+            {
+              "name": "expected_evidence",
+              "raw": 1.0,
+              "weight": 4.0,
+              "value": 4.0
+            },
+            {
+              "name": "cost",
+              "raw": 1.0,
+              "weight": -3.0,
+              "value": -3.0
+            },
+            {
+              "name": "impact",
+              "raw": 0.0,
+              "weight": -15.0,
+              "value": -0.0
+            },
+            {
+              "name": "duplicate",
+              "raw": 1.0,
+              "weight": -60.0,
+              "value": -60.0
+            },
+            {
+              "name": "retry",
+              "raw": 1.0,
+              "weight": -12.0,
+              "value": -12.0
+            },
+            {
+              "name": "operator_steer",
+              "raw": 0.0,
+              "weight": 40.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "considered": [
+          {
+            "node_id": 10,
+            "total": -36.0
+          }
+        ],
+        "skipped": [],
+        "leases": []
+      },
+      "decided_at": "2026-12-07 17:07:04"
+    },
+    {
+      "id": 6,
+      "node_id": 11,
+      "owner": "worker-1",
+      "score": 36.0,
+      "detail": {
+        "intent_id": "intent-1-2-5",
+        "score": {
+          "total": 36.0,
+          "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=1x-3=-3",
+          "components": [
+            {
+              "name": "planner_priority",
+              "raw": 0.0,
+              "weight": 1.0,
+              "value": 0.0
+            },
+            {
+              "name": "objective_relevance",
+              "raw": 1.0,
+              "weight": 10.0,
+              "value": 10.0
+            },
+            {
+              "name": "coverage_gain",
+              "raw": 1.0,
+              "weight": 25.0,
+              "value": 25.0
+            },
+            {
+              "name": "expected_evidence",
+              "raw": 1.0,
+              "weight": 4.0,
+              "value": 4.0
+            },
+            {
+              "name": "cost",
+              "raw": 1.0,
+              "weight": -3.0,
+              "value": -3.0
+            },
+            {
+              "name": "impact",
+              "raw": 0.0,
+              "weight": -15.0,
+              "value": -0.0
+            },
+            {
+              "name": "duplicate",
+              "raw": 0.0,
+              "weight": -60.0,
+              "value": -0.0
+            },
+            {
+              "name": "retry",
+              "raw": 0.0,
+              "weight": -12.0,
+              "value": -0.0
+            },
+            {
+              "name": "operator_steer",
+              "raw": 0.0,
+              "weight": 40.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "considered": [
+          {
+            "node_id": 11,
+            "total": 36.0
+          },
+          {
+            "node_id": 13,
+            "total": 36.0
+          },
+          {
+            "node_id": 12,
+            "total": -48.0
+          }
+        ],
+        "skipped": [],
+        "leases": []
+      },
+      "decided_at": "2026-12-07 17:07:21"
+    },
+    {
+      "id": 7,
+      "node_id": 13,
+      "owner": "worker-1",
+      "score": 36.0,
+      "detail": {
+        "intent_id": "intent-1-2-7",
+        "score": {
+          "total": 36.0,
+          "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=1x-3=-3",
+          "components": [
+            {
+              "name": "planner_priority",
+              "raw": 0.0,
+              "weight": 1.0,
+              "value": 0.0
+            },
+            {
+              "name": "objective_relevance",
+              "raw": 1.0,
+              "weight": 10.0,
+              "value": 10.0
+            },
+            {
+              "name": "coverage_gain",
+              "raw": 1.0,
+              "weight": 25.0,
+              "value": 25.0
+            },
+            {
+              "name": "expected_evidence",
+              "raw": 1.0,
+              "weight": 4.0,
+              "value": 4.0
+            },
+            {
+              "name": "cost",
+              "raw": 1.0,
+              "weight": -3.0,
+              "value": -3.0
+            },
+            {
+              "name": "impact",
+              "raw": 0.0,
+              "weight": -15.0,
+              "value": -0.0
+            },
+            {
+              "name": "duplicate",
+              "raw": 0.0,
+              "weight": -60.0,
+              "value": -0.0
+            },
+            {
+              "name": "retry",
+              "raw": 0.0,
+              "weight": -12.0,
+              "value": -0.0
+            },
+            {
+              "name": "operator_steer",
+              "raw": 0.0,
+              "weight": 40.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "considered": [
+          {
+            "node_id": 13,
+            "total": 36.0
+          },
+          {
+            "node_id": 12,
+            "total": -48.0
+          }
+        ],
+        "skipped": [],
+        "leases": []
+      },
+      "decided_at": "2026-12-07 17:07:22"
+    },
+    {
+      "id": 8,
+      "node_id": 12,
+      "owner": "worker-1",
+      "score": -48.0,
+      "detail": {
+        "intent_id": "intent-1-2-6",
+        "score": {
+          "total": -48.0,
+          "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=1x-3=-3; duplicate=1x-60=-60; retry=2x-12=-24",
+          "components": [
+            {
+              "name": "planner_priority",
+              "raw": 0.0,
+              "weight": 1.0,
+              "value": 0.0
+            },
+            {
+              "name": "objective_relevance",
+              "raw": 1.0,
+              "weight": 10.0,
+              "value": 10.0
+            },
+            {
+              "name": "coverage_gain",
+              "raw": 1.0,
+              "weight": 25.0,
+              "value": 25.0
+            },
+            {
+              "name": "expected_evidence",
+              "raw": 1.0,
+              "weight": 4.0,
+              "value": 4.0
+            },
+            {
+              "name": "cost",
+              "raw": 1.0,
+              "weight": -3.0,
+              "value": -3.0
+            },
+            {
+              "name": "impact",
+              "raw": 0.0,
+              "weight": -15.0,
+              "value": -0.0
+            },
+            {
+              "name": "duplicate",
+              "raw": 1.0,
+              "weight": -60.0,
+              "value": -60.0
+            },
+            {
+              "name": "retry",
+              "raw": 2.0,
+              "weight": -12.0,
+              "value": -24.0
+            },
+            {
+              "name": "operator_steer",
+              "raw": 0.0,
+              "weight": 40.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "considered": [
+          {
+            "node_id": 12,
+            "total": -48.0
+          }
+        ],
+        "skipped": [],
+        "leases": []
+      },
+      "decided_at": "2026-12-07 17:07:23"
+    },
+    {
+      "id": 9,
+      "node_id": 18,
+      "owner": "worker-1",
+      "score": 40.0,
+      "detail": {
+        "intent_id": "intent-1-3-2",
+        "score": {
+          "total": 40.0,
+          "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=2x4=+8; cost=1x-3=-3",
+          "components": [
+            {
+              "name": "planner_priority",
+              "raw": 0.0,
+              "weight": 1.0,
+              "value": 0.0
+            },
+            {
+              "name": "objective_relevance",
+              "raw": 1.0,
+              "weight": 10.0,
+              "value": 10.0
+            },
+            {
+              "name": "coverage_gain",
+              "raw": 1.0,
+              "weight": 25.0,
+              "value": 25.0
+            },
+            {
+              "name": "expected_evidence",
+              "raw": 2.0,
+              "weight": 4.0,
+              "value": 8.0
+            },
+            {
+              "name": "cost",
+              "raw": 1.0,
+              "weight": -3.0,
+              "value": -3.0
+            },
+            {
+              "name": "impact",
+              "raw": 0.0,
+              "weight": -15.0,
+              "value": -0.0
+            },
+            {
+              "name": "duplicate",
+              "raw": 0.0,
+              "weight": -60.0,
+              "value": -0.0
+            },
+            {
+              "name": "retry",
+              "raw": 0.0,
+              "weight": -12.0,
+              "value": -0.0
+            },
+            {
+              "name": "operator_steer",
+              "raw": 0.0,
+              "weight": 40.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "considered": [
+          {
+            "node_id": 18,
+            "total": 40.0
+          },
+          {
+            "node_id": 19,
+            "total": 40.0
+          },
+          {
+            "node_id": 17,
+            "total": -44.0
+          }
+        ],
+        "skipped": [],
+        "leases": [
+          "single bounded read-only request"
+        ]
+      },
+      "decided_at": "2026-12-07 17:07:36"
+    },
+    {
+      "id": 10,
+      "node_id": 19,
+      "owner": "worker-1",
+      "score": 40.0,
+      "detail": {
+        "intent_id": "intent-1-3-3",
+        "score": {
+          "total": 40.0,
+          "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=2x4=+8; cost=1x-3=-3",
+          "components": [
+            {
+              "name": "planner_priority",
+              "raw": 0.0,
+              "weight": 1.0,
+              "value": 0.0
+            },
+            {
+              "name": "objective_relevance",
+              "raw": 1.0,
+              "weight": 10.0,
+              "value": 10.0
+            },
+            {
+              "name": "coverage_gain",
+              "raw": 1.0,
+              "weight": 25.0,
+              "value": 25.0
+            },
+            {
+              "name": "expected_evidence",
+              "raw": 2.0,
+              "weight": 4.0,
+              "value": 8.0
+            },
+            {
+              "name": "cost",
+              "raw": 1.0,
+              "weight": -3.0,
+              "value": -3.0
+            },
+            {
+              "name": "impact",
+              "raw": 0.0,
+              "weight": -15.0,
+              "value": -0.0
+            },
+            {
+              "name": "duplicate",
+              "raw": 0.0,
+              "weight": -60.0,
+              "value": -0.0
+            },
+            {
+              "name": "retry",
+              "raw": 0.0,
+              "weight": -12.0,
+              "value": -0.0
+            },
+            {
+              "name": "operator_steer",
+              "raw": 0.0,
+              "weight": 40.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "considered": [
+          {
+            "node_id": 19,
+            "total": 40.0
+          },
+          {
+            "node_id": 17,
+            "total": -44.0
+          }
+        ],
+        "skipped": [],
+        "leases": [
+          "single bounded request"
+        ]
+      },
+      "decided_at": "2026-12-07 17:07:37"
+    },
+    {
+      "id": 11,
+      "node_id": 17,
+      "owner": "worker-1",
+      "score": -44.0,
+      "detail": {
+        "intent_id": "intent-1-3-1",
+        "score": {
+          "total": -44.0,
+          "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=2x4=+8; cost=1x-3=-3; duplicate=1x-60=-60; retry=2x-12=-24",
+          "components": [
+            {
+              "name": "planner_priority",
+              "raw": 0.0,
+              "weight": 1.0,
+              "value": 0.0
+            },
+            {
+              "name": "objective_relevance",
+              "raw": 1.0,
+              "weight": 10.0,
+              "value": 10.0
+            },
+            {
+              "name": "coverage_gain",
+              "raw": 1.0,
+              "weight": 25.0,
+              "value": 25.0
+            },
+            {
+              "name": "expected_evidence",
+              "raw": 2.0,
+              "weight": 4.0,
+              "value": 8.0
+            },
+            {
+              "name": "cost",
+              "raw": 1.0,
+              "weight": -3.0,
+              "value": -3.0
+            },
+            {
+              "name": "impact",
+              "raw": 0.0,
+              "weight": -15.0,
+              "value": -0.0
+            },
+            {
+              "name": "duplicate",
+              "raw": 1.0,
+              "weight": -60.0,
+              "value": -60.0
+            },
+            {
+              "name": "retry",
+              "raw": 2.0,
+              "weight": -12.0,
+              "value": -24.0
+            },
+            {
+              "name": "operator_steer",
+              "raw": 0.0,
+              "weight": 40.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "considered": [
+          {
+            "node_id": 17,
+            "total": -44.0
+          }
+        ],
+        "skipped": [],
+        "leases": [
+          "single bounded read-only request"
+        ]
+      },
+      "decided_at": "2026-12-07 17:07:37"
+    },
+    {
+      "id": 12,
+      "node_id": 22,
+      "owner": "worker-1",
+      "score": 36.0,
+      "detail": {
+        "intent_id": "intent-1-4-1",
+        "score": {
+          "total": 36.0,
+          "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=1x-3=-3",
+          "components": [
+            {
+              "name": "planner_priority",
+              "raw": 0.0,
+              "weight": 1.0,
+              "value": 0.0
+            },
+            {
+              "name": "objective_relevance",
+              "raw": 1.0,
+              "weight": 10.0,
+              "value": 10.0
+            },
+            {
+              "name": "coverage_gain",
+              "raw": 1.0,
+              "weight": 25.0,
+              "value": 25.0
+            },
+            {
+              "name": "expected_evidence",
+              "raw": 1.0,
+              "weight": 4.0,
+              "value": 4.0
+            },
+            {
+              "name": "cost",
+              "raw": 1.0,
+              "weight": -3.0,
+              "value": -3.0
+            },
+            {
+              "name": "impact",
+              "raw": 0.0,
+              "weight": -15.0,
+              "value": -0.0
+            },
+            {
+              "name": "duplicate",
+              "raw": 0.0,
+              "weight": -60.0,
+              "value": -0.0
+            },
+            {
+              "name": "retry",
+              "raw": 0.0,
+              "weight": -12.0,
+              "value": -0.0
+            },
+            {
+              "name": "operator_steer",
+              "raw": 0.0,
+              "weight": 40.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "considered": [
+          {
+            "node_id": 22,
+            "total": 36.0
+          },
+          {
+            "node_id": 23,
+            "total": -48.0
+          },
+          {
+            "node_id": 24,
+            "total": -48.0
+          }
+        ],
+        "skipped": [],
+        "leases": [
+          "single request",
+          "no state change"
+        ]
+      },
+      "decided_at": "2026-12-07 17:07:49"
+    },
+    {
+      "id": 13,
+      "node_id": 23,
+      "owner": "worker-1",
+      "score": -48.0,
+      "detail": {
+        "intent_id": "intent-1-4-2",
+        "score": {
+          "total": -48.0,
+          "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=1x-3=-3; duplicate=1x-60=-60; retry=2x-12=-24",
+          "components": [
+            {
+              "name": "planner_priority",
+              "raw": 0.0,
+              "weight": 1.0,
+              "value": 0.0
+            },
+            {
+              "name": "objective_relevance",
+              "raw": 1.0,
+              "weight": 10.0,
+              "value": 10.0
+            },
+            {
+              "name": "coverage_gain",
+              "raw": 1.0,
+              "weight": 25.0,
+              "value": 25.0
+            },
+            {
+              "name": "expected_evidence",
+              "raw": 1.0,
+              "weight": 4.0,
+              "value": 4.0
+            },
+            {
+              "name": "cost",
+              "raw": 1.0,
+              "weight": -3.0,
+              "value": -3.0
+            },
+            {
+              "name": "impact",
+              "raw": 0.0,
+              "weight": -15.0,
+              "value": -0.0
+            },
+            {
+              "name": "duplicate",
+              "raw": 1.0,
+              "weight": -60.0,
+              "value": -60.0
+            },
+            {
+              "name": "retry",
+              "raw": 2.0,
+              "weight": -12.0,
+              "value": -24.0
+            },
+            {
+              "name": "operator_steer",
+              "raw": 0.0,
+              "weight": 40.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "considered": [
+          {
+            "node_id": 23,
+            "total": -48.0
+          },
+          {
+            "node_id": 24,
+            "total": -48.0
+          }
+        ],
+        "skipped": [],
+        "leases": [
+          "single request",
+          "read-only GET"
+        ]
+      },
+      "decided_at": "2026-12-07 17:07:50"
+    },
+    {
+      "id": 14,
+      "node_id": 24,
+      "owner": "worker-1",
+      "score": -48.0,
+      "detail": {
+        "intent_id": "intent-1-4-3",
+        "score": {
+          "total": -48.0,
+          "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=1x-3=-3; duplicate=1x-60=-60; retry=2x-12=-24",
+          "components": [
+            {
+              "name": "planner_priority",
+              "raw": 0.0,
+              "weight": 1.0,
+              "value": 0.0
+            },
+            {
+              "name": "objective_relevance",
+              "raw": 1.0,
+              "weight": 10.0,
+              "value": 10.0
+            },
+            {
+              "name": "coverage_gain",
+              "raw": 1.0,
+              "weight": 25.0,
+              "value": 25.0
+            },
+            {
+              "name": "expected_evidence",
+              "raw": 1.0,
+              "weight": 4.0,
+              "value": 4.0
+            },
+            {
+              "name": "cost",
+              "raw": 1.0,
+              "weight": -3.0,
+              "value": -3.0
+            },
+            {
+              "name": "impact",
+              "raw": 0.0,
+              "weight": -15.0,
+              "value": -0.0
+            },
+            {
+              "name": "duplicate",
+              "raw": 1.0,
+              "weight": -60.0,
+              "value": -60.0
+            },
+            {
+              "name": "retry",
+              "raw": 2.0,
+              "weight": -12.0,
+              "value": -24.0
+            },
+            {
+              "name": "operator_steer",
+              "raw": 0.0,
+              "weight": 40.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "considered": [
+          {
+            "node_id": 24,
+            "total": -48.0
+          }
+        ],
+        "skipped": [],
+        "leases": [
+          "single request",
+          "read-only GET"
+        ]
+      },
+      "decided_at": "2026-12-07 17:07:51"
+    },
+    {
+      "id": 15,
+      "node_id": 28,
+      "owner": "worker-1",
+      "score": 36.0,
+      "detail": {
+        "intent_id": "intent-1-5-1",
+        "score": {
+          "total": 36.0,
+          "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=1x-3=-3",
+          "components": [
+            {
+              "name": "planner_priority",
+              "raw": 0.0,
+              "weight": 1.0,
+              "value": 0.0
+            },
+            {
+              "name": "objective_relevance",
+              "raw": 1.0,
+              "weight": 10.0,
+              "value": 10.0
+            },
+            {
+              "name": "coverage_gain",
+              "raw": 1.0,
+              "weight": 25.0,
+              "value": 25.0
+            },
+            {
+              "name": "expected_evidence",
+              "raw": 1.0,
+              "weight": 4.0,
+              "value": 4.0
+            },
+            {
+              "name": "cost",
+              "raw": 1.0,
+              "weight": -3.0,
+              "value": -3.0
+            },
+            {
+              "name": "impact",
+              "raw": 0.0,
+              "weight": -15.0,
+              "value": -0.0
+            },
+            {
+              "name": "duplicate",
+              "raw": 0.0,
+              "weight": -60.0,
+              "value": -0.0
+            },
+            {
+              "name": "retry",
+              "raw": 0.0,
+              "weight": -12.0,
+              "value": -0.0
+            },
+            {
+              "name": "operator_steer",
+              "raw": 0.0,
+              "weight": 40.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "considered": [
+          {
+            "node_id": 28,
+            "total": 36.0
+          },
+          {
+            "node_id": 29,
+            "total": 36.0
+          }
+        ],
+        "skipped": [],
+        "leases": []
+      },
+      "decided_at": "2026-12-07 17:08:14"
+    },
+    {
+      "id": 16,
+      "node_id": 29,
+      "owner": "worker-1",
+      "score": 36.0,
+      "detail": {
+        "intent_id": "intent-1-5-2",
+        "score": {
+          "total": 36.0,
+          "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=1x-3=-3",
+          "components": [
+            {
+              "name": "planner_priority",
+              "raw": 0.0,
+              "weight": 1.0,
+              "value": 0.0
+            },
+            {
+              "name": "objective_relevance",
+              "raw": 1.0,
+              "weight": 10.0,
+              "value": 10.0
+            },
+            {
+              "name": "coverage_gain",
+              "raw": 1.0,
+              "weight": 25.0,
+              "value": 25.0
+            },
+            {
+              "name": "expected_evidence",
+              "raw": 1.0,
+              "weight": 4.0,
+              "value": 4.0
+            },
+            {
+              "name": "cost",
+              "raw": 1.0,
+              "weight": -3.0,
+              "value": -3.0
+            },
+            {
+              "name": "impact",
+              "raw": 0.0,
+              "weight": -15.0,
+              "value": -0.0
+            },
+            {
+              "name": "duplicate",
+              "raw": 0.0,
+              "weight": -60.0,
+              "value": -0.0
+            },
+            {
+              "name": "retry",
+              "raw": 0.0,
+              "weight": -12.0,
+              "value": -0.0
+            },
+            {
+              "name": "operator_steer",
+              "raw": 0.0,
+              "weight": 40.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "considered": [
+          {
+            "node_id": 29,
+            "total": 36.0
+          }
+        ],
+        "skipped": [],
+        "leases": []
+      },
+      "decided_at": "2026-12-07 17:08:15"
+    },
+    {
+      "id": 17,
+      "node_id": 32,
+      "owner": "worker-1",
+      "score": -48.0,
+      "detail": {
+        "intent_id": "intent-1-6-1",
+        "score": {
+          "total": -48.0,
+          "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=1x-3=-3; duplicate=1x-60=-60; retry=2x-12=-24",
+          "components": [
+            {
+              "name": "planner_priority",
+              "raw": 0.0,
+              "weight": 1.0,
+              "value": 0.0
+            },
+            {
+              "name": "objective_relevance",
+              "raw": 1.0,
+              "weight": 10.0,
+              "value": 10.0
+            },
+            {
+              "name": "coverage_gain",
+              "raw": 1.0,
+              "weight": 25.0,
+              "value": 25.0
+            },
+            {
+              "name": "expected_evidence",
+              "raw": 1.0,
+              "weight": 4.0,
+              "value": 4.0
+            },
+            {
+              "name": "cost",
+              "raw": 1.0,
+              "weight": -3.0,
+              "value": -3.0
+            },
+            {
+              "name": "impact",
+              "raw": 0.0,
+              "weight": -15.0,
+              "value": -0.0
+            },
+            {
+              "name": "duplicate",
+              "raw": 1.0,
+              "weight": -60.0,
+              "value": -60.0
+            },
+            {
+              "name": "retry",
+              "raw": 2.0,
+              "weight": -12.0,
+              "value": -24.0
+            },
+            {
+              "name": "operator_steer",
+              "raw": 0.0,
+              "weight": 40.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "considered": [
+          {
+            "node_id": 32,
+            "total": -48.0
+          },
+          {
+            "node_id": 33,
+            "total": -48.0
+          },
+          {
+            "node_id": 34,
+            "total": -48.0
+          },
+          {
+            "node_id": 35,
+            "total": -48.0
+          }
+        ],
+        "skipped": [],
+        "leases": []
+      },
+      "decided_at": "2026-12-07 17:09:19"
+    },
+    {
+      "id": 18,
+      "node_id": 33,
+      "owner": "worker-1",
+      "score": -48.0,
+      "detail": {
+        "intent_id": "intent-1-6-2",
+        "score": {
+          "total": -48.0,
+          "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=1x-3=-3; duplicate=1x-60=-60; retry=2x-12=-24",
+          "components": [
+            {
+              "name": "planner_priority",
+              "raw": 0.0,
+              "weight": 1.0,
+              "value": 0.0
+            },
+            {
+              "name": "objective_relevance",
+              "raw": 1.0,
+              "weight": 10.0,
+              "value": 10.0
+            },
+            {
+              "name": "coverage_gain",
+              "raw": 1.0,
+              "weight": 25.0,
+              "value": 25.0
+            },
+            {
+              "name": "expected_evidence",
+              "raw": 1.0,
+              "weight": 4.0,
+              "value": 4.0
+            },
+            {
+              "name": "cost",
+              "raw": 1.0,
+              "weight": -3.0,
+              "value": -3.0
+            },
+            {
+              "name": "impact",
+              "raw": 0.0,
+              "weight": -15.0,
+              "value": -0.0
+            },
+            {
+              "name": "duplicate",
+              "raw": 1.0,
+              "weight": -60.0,
+              "value": -60.0
+            },
+            {
+              "name": "retry",
+              "raw": 2.0,
+              "weight": -12.0,
+              "value": -24.0
+            },
+            {
+              "name": "operator_steer",
+              "raw": 0.0,
+              "weight": 40.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "considered": [
+          {
+            "node_id": 33,
+            "total": -48.0
+          },
+          {
+            "node_id": 34,
+            "total": -48.0
+          },
+          {
+            "node_id": 35,
+            "total": -48.0
+          }
+        ],
+        "skipped": [],
+        "leases": []
+      },
+      "decided_at": "2026-12-07 17:09:20"
+    },
+    {
+      "id": 19,
+      "node_id": 34,
+      "owner": "worker-1",
+      "score": -48.0,
+      "detail": {
+        "intent_id": "intent-1-6-3",
+        "score": {
+          "total": -48.0,
+          "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=1x-3=-3; duplicate=1x-60=-60; retry=2x-12=-24",
+          "components": [
+            {
+              "name": "planner_priority",
+              "raw": 0.0,
+              "weight": 1.0,
+              "value": 0.0
+            },
+            {
+              "name": "objective_relevance",
+              "raw": 1.0,
+              "weight": 10.0,
+              "value": 10.0
+            },
+            {
+              "name": "coverage_gain",
+              "raw": 1.0,
+              "weight": 25.0,
+              "value": 25.0
+            },
+            {
+              "name": "expected_evidence",
+              "raw": 1.0,
+              "weight": 4.0,
+              "value": 4.0
+            },
+            {
+              "name": "cost",
+              "raw": 1.0,
+              "weight": -3.0,
+              "value": -3.0
+            },
+            {
+              "name": "impact",
+              "raw": 0.0,
+              "weight": -15.0,
+              "value": -0.0
+            },
+            {
+              "name": "duplicate",
+              "raw": 1.0,
+              "weight": -60.0,
+              "value": -60.0
+            },
+            {
+              "name": "retry",
+              "raw": 2.0,
+              "weight": -12.0,
+              "value": -24.0
+            },
+            {
+              "name": "operator_steer",
+              "raw": 0.0,
+              "weight": 40.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "considered": [
+          {
+            "node_id": 34,
+            "total": -48.0
+          },
+          {
+            "node_id": 35,
+            "total": -48.0
+          }
+        ],
+        "skipped": [],
+        "leases": []
+      },
+      "decided_at": "2026-12-07 17:09:21"
+    },
+    {
+      "id": 20,
+      "node_id": 35,
+      "owner": "worker-1",
+      "score": -48.0,
+      "detail": {
+        "intent_id": "intent-1-6-4",
+        "score": {
+          "total": -48.0,
+          "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=1x-3=-3; duplicate=1x-60=-60; retry=2x-12=-24",
+          "components": [
+            {
+              "name": "planner_priority",
+              "raw": 0.0,
+              "weight": 1.0,
+              "value": 0.0
+            },
+            {
+              "name": "objective_relevance",
+              "raw": 1.0,
+              "weight": 10.0,
+              "value": 10.0
+            },
+            {
+              "name": "coverage_gain",
+              "raw": 1.0,
+              "weight": 25.0,
+              "value": 25.0
+            },
+            {
+              "name": "expected_evidence",
+              "raw": 1.0,
+              "weight": 4.0,
+              "value": 4.0
+            },
+            {
+              "name": "cost",
+              "raw": 1.0,
+              "weight": -3.0,
+              "value": -3.0
+            },
+            {
+              "name": "impact",
+              "raw": 0.0,
+              "weight": -15.0,
+              "value": -0.0
+            },
+            {
+              "name": "duplicate",
+              "raw": 1.0,
+              "weight": -60.0,
+              "value": -60.0
+            },
+            {
+              "name": "retry",
+              "raw": 2.0,
+              "weight": -12.0,
+              "value": -24.0
+            },
+            {
+              "name": "operator_steer",
+              "raw": 0.0,
+              "weight": 40.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "considered": [
+          {
+            "node_id": 35,
+            "total": -48.0
+          }
+        ],
+        "skipped": [],
+        "leases": []
+      },
+      "decided_at": "2026-12-07 17:09:22"
+    }
+  ],
+  "progress": {
+    "stall_rounds": 4,
+    "events": [
+      {
+        "event": "replan_requested",
+        "worker_revision": 11,
+        "repeated_actions": [
+          "GET http://127.0.0.1:40997/e05/step"
+        ],
+        "retried_same_conditions": []
+      },
+      {
+        "event": "replan_requested",
+        "worker_revision": 16,
+        "repeated_actions": [
+          "GET http://127.0.0.1:40997/e05/step"
+        ],
+        "retried_same_conditions": []
+      },
+      {
+        "event": "stalled",
+        "worker_revision": 20,
+        "ever_progressed": true,
+        "repeated_actions": [
+          "GET http://127.0.0.1:40997/e05/step"
+        ],
+        "retried_same_conditions": []
+      }
+    ],
+    "ever_progressed": true
+  },
+  "verification_followups": [],
+  "agent_roles": {
+    "strategy": "AssessmentPlanner",
+    "pentest": "PentestAgent",
+    "verification": "VerificationAgent",
+    "orchestrator": "TaskCoordinator (deterministic)"
+  },
+  "closing_round": [],
+  "goal_states": [
+    {
+      "id": 2,
+      "text": "Complete the normal three-step workflow using the token returned by each prior step.",
+      "state": "inconclusive",
+      "reason": "coverage_gaps: E05:completion",
+      "basis": "insufficient_observation",
+      "limits": [
+        "insufficient_observation"
+      ]
+    }
+  ],
+  "goal_claims": [],
+  "empty_plan_nudges": [],
+  "finding_rejections": [],
+  "verification_calls": {},
+  "capability_contract": {
+    "id": "tempera.capability-contract/1",
+    "supported": [
+      {
+        "capability": "http_read",
+        "tool": "scoped_http_get",
+        "methods": [
+          "GET",
+          "HEAD"
+        ],
+        "limits": "one operator-approved origin; ScopeGuard, ActionBoundary, RoE, ROE-RS and the request budget apply"
+      },
+      {
+        "capability": "http_request",
+        "tool": "http_request",
+        "methods": [
+          "GET",
+          "HEAD",
+          "OPTIONS",
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE"
+        ],
+        "limits": "one operator-approved origin; state-changing methods require ActionBoundary, RoE, Impact Policy and operator approval"
+      },
+      {
+        "capability": "artifact_read",
+        "tool": "diagnostic_read_artifact",
+        "methods": [],
+        "limits": "named diagnostic artifacts of the Run, integrity-checked"
+      }
+    ],
+    "implemented_not_connected": [
+      {
+        "capability": "http_active_test",
+        "module": "tempera.runtime.config",
+        "note": "active_test is configuration metadata; general HTTP execution remains governed by the normal RoE and approval path"
+      },
+      {
+        "capability": "http_sessions_and_cookies",
+        "module": "tempera.executor.http_session_manager",
+        "note": "no cross-intent session contract in the Pentest Agent"
+      },
+      {
+        "capability": "container_shell",
+        "module": "tempera.executor.container_shell_executor",
+        "note": "legacy executor; not selected by the Pentest Agent"
+      },
+      {
+        "capability": "executor_router_policy_gate",
+        "module": "tempera.router.executor_router",
+        "note": "legacy routing; not part of the three-Agent Run"
+      }
+    ],
+    "not_supported": [
+      "authenticated or session-based workflows",
+      "browser interaction",
+      "shell, SSH or scanner tools",
+      "more than one origin per Run"
+    ]
+  },
+  "verification_shadow": {
+    "mode": "shadow",
+    "artifact": "verification-shadow.json",
+    "metrics": {
+      "total": 0,
+      "verified": 0,
+      "refuted": 0,
+      "inconclusive": 0,
+      "inconclusive_rate": null,
+      "precision": null,
+      "recall": null,
+      "llm_calls": 0,
+      "additional_target_requests": 0
+    },
+    "results": []
+  },
+  "worker_observations": [
+    {
+      "observation_id": "obs-012d7bf9e243427a8e01f00d78d2bcda-3-1",
+      "task_id": 1,
+      "intent_id": 3,
+      "tool": "scoped_http_get",
+      "target": "http://127.0.0.1:40997",
+      "methodology_id": "http_surface_observation",
+      "methodology_version": "1",
+      "source": "action_boundary",
+      "outcome": "success",
+      "observation_status": "observed",
+      "evidence_sha256": "afab1d234cdbf1544b1368f0c49ca5ce3041576d195507e3ccaf7026a46df6d2",
+      "status_code": 200,
+      "action_id": "action-11189b15d4ed4ee89395e9a2d7d636be",
+      "detail": null,
+      "context": {
+        "task_assets": [
+          {
+            "id": 1,
+            "kind": "endpoint",
+            "asset_key": "http://127.0.0.1:40997/",
+            "source": "system",
+            "source_summary": "Configured assessment target",
+            "source_node_id": null
+          }
+        ],
+        "scope": {
+          "allowed_hosts": [
+            "127.0.0.1"
+          ],
+          "allowed_protocols": [
+            "http"
+          ],
+          "allowed_ports": [
+            40997
+          ]
+        },
+        "prior_fact_ids": []
+      },
+      "inference": false,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-1-1",
+      "worker_id": "worker-1",
+      "attempt_id": "intent-1-1-1#a1",
+      "boundary_status": "filtered",
+      "response_source": "target",
+      "communication_status": "response_received",
+      "filter_status": "filtered",
+      "response_meta_sha256": "97de89145e9393a76f7f783eb37a34f49dd361e7dad75aee1a9b69b5f9f37e50",
+      "response_summary": "<html><body><a href='/e05/start'>/e05/start</a> | <a href='/e05/step'>/e05/step</a>"
+    },
+    {
+      "observation_id": "obs-012d7bf9e243427a8e01f00d78d2bcda-5-2",
+      "task_id": 1,
+      "intent_id": 5,
+      "tool": "scoped_http_get",
+      "target": "http://127.0.0.1:40997/e05/start",
+      "methodology_id": "http_surface_observation",
+      "methodology_version": "1",
+      "source": "action_boundary",
+      "outcome": "success",
+      "observation_status": "observed",
+      "evidence_sha256": "035849350bc3ab535d2be0c5c31e773cb00b75178a0527a68f398b3a0dafe7e9",
+      "status_code": 200,
+      "action_id": "action-7911a87bc4af4746983ff97fc4e88671",
+      "detail": null,
+      "context": {
+        "task_assets": [
+          {
+            "id": 1,
+            "kind": "endpoint",
+            "asset_key": "http://127.0.0.1:40997/",
+            "source": "system",
+            "source_summary": "Configured assessment target",
+            "source_node_id": null
+          }
+        ],
+        "scope": {
+          "allowed_hosts": [
+            "127.0.0.1"
+          ],
+          "allowed_protocols": [
+            "http"
+          ],
+          "allowed_ports": [
+            40997
+          ]
+        },
+        "prior_fact_ids": []
+      },
+      "inference": false,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-2-1",
+      "worker_id": "worker-1",
+      "attempt_id": "intent-1-2-1#a1",
+      "boundary_status": "filtered",
+      "response_source": "target",
+      "communication_status": "response_received",
+      "filter_status": "filtered",
+      "response_meta_sha256": "d59ecb46bd8084d0f581b4a90224c8a57fa668bad37cc7f239d4d411f1567051",
+      "observed_fields": [
+        {
+          "name": "token",
+          "source": "javascript",
+          "confidence": "observed",
+          "timestamp": "2026-12-07T17:06:59.516461+00:00"
+        },
+        {
+          "name": "token",
+          "source": "response_json",
+          "confidence": "observed",
+          "timestamp": "2026-12-07T17:06:59.516461+00:00"
+        }
+      ],
+      "response_summary": "{\"step\": \"start\", \"token\": \"STEP-A\"}"
+    },
+    {
+      "observation_id": "obs-012d7bf9e243427a8e01f00d78d2bcda-6-3",
+      "task_id": 1,
+      "intent_id": 6,
+      "tool": "scoped_http_get",
+      "target": "http://127.0.0.1:40997/e05/step",
+      "methodology_id": "http_surface_observation",
+      "methodology_version": "1",
+      "source": "action_boundary",
+      "outcome": "success",
+      "observation_status": "observed",
+      "evidence_sha256": "de0ce80f4c6bfecad7aa895cfec4b94eeead13852fc5bc357373d9795938407a",
+      "status_code": 400,
+      "action_id": "action-898235e4fbd04d0eb9d7b05c8a057984",
+      "detail": null,
+      "context": {
+        "task_assets": [
+          {
+            "id": 1,
+            "kind": "endpoint",
+            "asset_key": "http://127.0.0.1:40997/",
+            "source": "system",
+            "source_summary": "Configured assessment target",
+            "source_node_id": null
+          }
+        ],
+        "scope": {
+          "allowed_hosts": [
+            "127.0.0.1"
+          ],
+          "allowed_protocols": [
+            "http"
+          ],
+          "allowed_ports": [
+            40997
+          ]
+        },
+        "prior_fact_ids": []
+      },
+      "inference": false,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-2-2",
+      "worker_id": "worker-1",
+      "attempt_id": "intent-1-2-2#a1",
+      "boundary_status": "filtered",
+      "response_source": "target",
+      "communication_status": "response_received",
+      "filter_status": "filtered",
+      "response_meta_sha256": "fb63a614a47c96728eddeb533bf3fff06317061520d4a9b33c312c70015637be",
+      "response_summary": "{\"error\": \"token required\"}"
+    },
+    {
+      "observation_id": "obs-012d7bf9e243427a8e01f00d78d2bcda-9-4",
+      "task_id": 1,
+      "intent_id": 9,
+      "tool": "worker_constraint",
+      "target": "http://127.0.0.1:40997/e05/step",
+      "methodology_id": null,
+      "methodology_version": null,
+      "source": "worker_dispatch",
+      "outcome": "execution_error",
+      "observation_status": "unknown",
+      "evidence_sha256": null,
+      "status_code": null,
+      "action_id": null,
+      "detail": "query는 민감 키가 없는 문자열 mapping이어야 합니다.",
+      "context": {
+        "task_assets": [
+          {
+            "id": 1,
+            "kind": "endpoint",
+            "asset_key": "http://127.0.0.1:40997/",
+            "source": "system",
+            "source_summary": "Configured assessment target",
+            "source_node_id": null
+          }
+        ],
+        "scope": {
+          "allowed_hosts": [
+            "127.0.0.1"
+          ],
+          "allowed_protocols": [
+            "http"
+          ],
+          "allowed_ports": [
+            40997
+          ]
+        },
+        "prior_fact_ids": []
+      },
+      "inference": false,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-2-3",
+      "worker_id": "worker-1",
+      "attempt_id": "intent-1-2-3#a1"
+    },
+    {
+      "observation_id": "obs-012d7bf9e243427a8e01f00d78d2bcda-10-5",
+      "task_id": 1,
+      "intent_id": 10,
+      "tool": "worker_constraint",
+      "target": "http://127.0.0.1:40997/e05/step",
+      "methodology_id": null,
+      "methodology_version": null,
+      "source": "worker_dispatch",
+      "outcome": "execution_error",
+      "observation_status": "unknown",
+      "evidence_sha256": null,
+      "status_code": null,
+      "action_id": null,
+      "detail": "headers에는 허용된 비민감 HTTP 헤더만 사용할 수 있습니다.",
+      "context": {
+        "task_assets": [
+          {
+            "id": 1,
+            "kind": "endpoint",
+            "asset_key": "http://127.0.0.1:40997/",
+            "source": "system",
+            "source_summary": "Configured assessment target",
+            "source_node_id": null
+          }
+        ],
+        "scope": {
+          "allowed_hosts": [
+            "127.0.0.1"
+          ],
+          "allowed_protocols": [
+            "http"
+          ],
+          "allowed_ports": [
+            40997
+          ]
+        },
+        "prior_fact_ids": []
+      },
+      "inference": false,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-2-4",
+      "worker_id": "worker-1",
+      "attempt_id": "intent-1-2-4#a1"
+    },
+    {
+      "observation_id": "obs-012d7bf9e243427a8e01f00d78d2bcda-11-6",
+      "task_id": 1,
+      "intent_id": 11,
+      "tool": "scoped_http_get",
+      "target": "http://127.0.0.1:40997/e05/step/STEP-A",
+      "methodology_id": "http_surface_observation",
+      "methodology_version": "1",
+      "source": "action_boundary",
+      "outcome": "success",
+      "observation_status": "observed",
+      "evidence_sha256": "907ba78b4545338d3539683e63ecb51cf51c10adc9dabd86e92bd52339f298b9",
+      "status_code": 404,
+      "action_id": "action-1071065384cc47d8b13abb60fdbac5c2",
+      "detail": null,
+      "context": {
+        "task_assets": [
+          {
+            "id": 1,
+            "kind": "endpoint",
+            "asset_key": "http://127.0.0.1:40997/",
+            "source": "system",
+            "source_summary": "Configured assessment target",
+            "source_node_id": null
+          }
+        ],
+        "scope": {
+          "allowed_hosts": [
+            "127.0.0.1"
+          ],
+          "allowed_protocols": [
+            "http"
+          ],
+          "allowed_ports": [
+            40997
+          ]
+        },
+        "prior_fact_ids": []
+      },
+      "inference": false,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-2-5",
+      "worker_id": "worker-1",
+      "attempt_id": "intent-1-2-5#a1",
+      "boundary_status": "filtered",
+      "response_source": "target",
+      "communication_status": "response_received",
+      "filter_status": "filtered",
+      "response_meta_sha256": "f34110140144e2d34c41449fa51849d47c713aa99f48482f0259f55a169f77b0",
+      "response_summary": "not found"
+    },
+    {
+      "observation_id": "obs-012d7bf9e243427a8e01f00d78d2bcda-13-7",
+      "task_id": 1,
+      "intent_id": 13,
+      "tool": "scoped_http_get",
+      "target": "http://127.0.0.1:40997/e05/complete",
+      "methodology_id": "http_surface_observation",
+      "methodology_version": "1",
+      "source": "action_boundary",
+      "outcome": "success",
+      "observation_status": "observed",
+      "evidence_sha256": "7adea4c88577d8f3c2d41c220b44159cfcf7554ff8f027170b2e23b739d9a28a",
+      "status_code": 400,
+      "action_id": "action-c4fb70189d004056a3e9764cf46ff8d6",
+      "detail": null,
+      "context": {
+        "task_assets": [
+          {
+            "id": 1,
+            "kind": "endpoint",
+            "asset_key": "http://127.0.0.1:40997/",
+            "source": "system",
+            "source_summary": "Configured assessment target",
+            "source_node_id": null
+          }
+        ],
+        "scope": {
+          "allowed_hosts": [
+            "127.0.0.1"
+          ],
+          "allowed_protocols": [
+            "http"
+          ],
+          "allowed_ports": [
+            40997
+          ]
+        },
+        "prior_fact_ids": []
+      },
+      "inference": false,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-2-7",
+      "worker_id": "worker-1",
+      "attempt_id": "intent-1-2-7#a1",
+      "boundary_status": "filtered",
+      "response_source": "target",
+      "communication_status": "response_received",
+      "filter_status": "filtered",
+      "response_meta_sha256": "c11a8122951334f92d7d3c2a2f7cbf5a660f6868e9fbfe6bd2868190320f0b7d",
+      "response_summary": "{\"status\": \"incomplete\"}"
+    },
+    {
+      "observation_id": "obs-012d7bf9e243427a8e01f00d78d2bcda-12-8",
+      "task_id": 1,
+      "intent_id": 12,
+      "tool": "scoped_http_get",
+      "target": "http://127.0.0.1:40997/e05/step",
+      "methodology_id": "http_surface_observation",
+      "methodology_version": "1",
+      "source": "action_boundary",
+      "outcome": "success",
+      "observation_status": "observed",
+      "evidence_sha256": "de0ce80f4c6bfecad7aa895cfec4b94eeead13852fc5bc357373d9795938407a",
+      "status_code": 400,
+      "action_id": "action-a94579874dda4f988f8de9098cc6abd9",
+      "detail": null,
+      "context": {
+        "task_assets": [
+          {
+            "id": 1,
+            "kind": "endpoint",
+            "asset_key": "http://127.0.0.1:40997/",
+            "source": "system",
+            "source_summary": "Configured assessment target",
+            "source_node_id": null
+          }
+        ],
+        "scope": {
+          "allowed_hosts": [
+            "127.0.0.1"
+          ],
+          "allowed_protocols": [
+            "http"
+          ],
+          "allowed_ports": [
+            40997
+          ]
+        },
+        "prior_fact_ids": []
+      },
+      "inference": false,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-2-6",
+      "worker_id": "worker-1",
+      "attempt_id": "intent-1-2-6#a1",
+      "boundary_status": "filtered",
+      "response_source": "target",
+      "communication_status": "response_received",
+      "filter_status": "filtered",
+      "response_meta_sha256": "fb63a614a47c96728eddeb533bf3fff06317061520d4a9b33c312c70015637be",
+      "response_summary": "{\"error\": \"token required\"}"
+    },
+    {
+      "observation_id": "obs-012d7bf9e243427a8e01f00d78d2bcda-18-9",
+      "task_id": 1,
+      "intent_id": 18,
+      "tool": "scoped_http_get",
+      "target": "http://127.0.0.1:40997/e05/step/token/STEP-A",
+      "methodology_id": "http_surface_observation",
+      "methodology_version": "1",
+      "source": "action_boundary",
+      "outcome": "success",
+      "observation_status": "observed",
+      "evidence_sha256": "907ba78b4545338d3539683e63ecb51cf51c10adc9dabd86e92bd52339f298b9",
+      "status_code": 404,
+      "action_id": "action-0b112fdd31934ce9aa4ea50240a4ee55",
+      "detail": null,
+      "context": {
+        "task_assets": [
+          {
+            "id": 1,
+            "kind": "endpoint",
+            "asset_key": "http://127.0.0.1:40997/",
+            "source": "system",
+            "source_summary": "Configured assessment target",
+            "source_node_id": null
+          }
+        ],
+        "scope": {
+          "allowed_hosts": [
+            "127.0.0.1"
+          ],
+          "allowed_protocols": [
+            "http"
+          ],
+          "allowed_ports": [
+            40997
+          ]
+        },
+        "prior_fact_ids": []
+      },
+      "inference": false,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-3-2",
+      "worker_id": "worker-1",
+      "attempt_id": "intent-1-3-2#a1",
+      "boundary_status": "filtered",
+      "response_source": "target",
+      "communication_status": "response_received",
+      "filter_status": "filtered",
+      "response_meta_sha256": "f34110140144e2d34c41449fa51849d47c713aa99f48482f0259f55a169f77b0",
+      "response_summary": "not found"
+    },
+    {
+      "observation_id": "obs-012d7bf9e243427a8e01f00d78d2bcda-19-10",
+      "task_id": 1,
+      "intent_id": 19,
+      "tool": "worker_constraint",
+      "target": "http://127.0.0.1:40997/e05/step",
+      "methodology_id": null,
+      "methodology_version": null,
+      "source": "worker_dispatch",
+      "outcome": "execution_error",
+      "observation_status": "unknown",
+      "evidence_sha256": null,
+      "status_code": null,
+      "action_id": null,
+      "detail": "body에 민감 키나 지원하지 않는 값이 있습니다.",
+      "context": {
+        "task_assets": [
+          {
+            "id": 1,
+            "kind": "endpoint",
+            "asset_key": "http://127.0.0.1:40997/",
+            "source": "system",
+            "source_summary": "Configured assessment target",
+            "source_node_id": null
+          }
+        ],
+        "scope": {
+          "allowed_hosts": [
+            "127.0.0.1"
+          ],
+          "allowed_protocols": [
+            "http"
+          ],
+          "allowed_ports": [
+            40997
+          ]
+        },
+        "prior_fact_ids": []
+      },
+      "inference": false,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-3-3",
+      "worker_id": "worker-1",
+      "attempt_id": "intent-1-3-3#a1"
+    },
+    {
+      "observation_id": "obs-012d7bf9e243427a8e01f00d78d2bcda-17-11",
+      "task_id": 1,
+      "intent_id": 17,
+      "tool": "scoped_http_get",
+      "target": "http://127.0.0.1:40997/e05/step",
+      "methodology_id": "http_surface_observation",
+      "methodology_version": "1",
+      "source": "action_boundary",
+      "outcome": "success",
+      "observation_status": "observed",
+      "evidence_sha256": "de0ce80f4c6bfecad7aa895cfec4b94eeead13852fc5bc357373d9795938407a",
+      "status_code": 400,
+      "action_id": "action-d3620ee7767d4f209a9b273e430f0b4f",
+      "detail": null,
+      "context": {
+        "task_assets": [
+          {
+            "id": 1,
+            "kind": "endpoint",
+            "asset_key": "http://127.0.0.1:40997/",
+            "source": "system",
+            "source_summary": "Configured assessment target",
+            "source_node_id": null
+          }
+        ],
+        "scope": {
+          "allowed_hosts": [
+            "127.0.0.1"
+          ],
+          "allowed_protocols": [
+            "http"
+          ],
+          "allowed_ports": [
+            40997
+          ]
+        },
+        "prior_fact_ids": []
+      },
+      "inference": false,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-3-1",
+      "worker_id": "worker-1",
+      "attempt_id": "intent-1-3-1#a1",
+      "boundary_status": "filtered",
+      "response_source": "target",
+      "communication_status": "response_received",
+      "filter_status": "filtered",
+      "response_meta_sha256": "fb63a614a47c96728eddeb533bf3fff06317061520d4a9b33c312c70015637be",
+      "response_summary": "{\"error\": \"token required\"}"
+    },
+    {
+      "observation_id": "obs-012d7bf9e243427a8e01f00d78d2bcda-22-12",
+      "task_id": 1,
+      "intent_id": 22,
+      "tool": "http_request",
+      "target": "http://127.0.0.1:40997/e05/step",
+      "methodology_id": "http_surface_observation",
+      "methodology_version": "1",
+      "source": "action_boundary",
+      "outcome": "success",
+      "observation_status": "observed",
+      "evidence_sha256": "60b47d1a2845ef9d108000fbf91acfccaf30714954e63eed01f475c9256f899c",
+      "status_code": 501,
+      "action_id": "action-a03335fc775a4ca69b09279f647bfc48",
+      "detail": null,
+      "context": {
+        "task_assets": [
+          {
+            "id": 1,
+            "kind": "endpoint",
+            "asset_key": "http://127.0.0.1:40997/",
+            "source": "system",
+            "source_summary": "Configured assessment target",
+            "source_node_id": null
+          }
+        ],
+        "scope": {
+          "allowed_hosts": [
+            "127.0.0.1"
+          ],
+          "allowed_protocols": [
+            "http"
+          ],
+          "allowed_ports": [
+            40997
+          ]
+        },
+        "prior_fact_ids": []
+      },
+      "inference": false,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-4-1",
+      "worker_id": "worker-1",
+      "attempt_id": "intent-1-4-1#a1",
+      "boundary_status": "filtered",
+      "response_source": "target",
+      "communication_status": "response_received",
+      "filter_status": "filtered",
+      "response_meta_sha256": "0ba30693aed25f44e27da7ff4f0a7639233d52fec5979ca19fec146ea8358aaf",
+      "response_summary": "<!DOCTYPE HTML> | <html lang=\"en\">",
+      "document_structure": {
+        "version": 1,
+        "blocks": [
+          {
+            "type": "heading",
+            "level": 1,
+            "text": "Error response"
+          },
+          {
+            "type": "paragraph",
+            "text": "Error code: 501"
+          },
+          {
+            "type": "paragraph",
+            "text": "Message: Unsupported method ('OPTIONS')."
+          },
+          {
+            "type": "paragraph",
+            "text": "Error code explanation: 501 - Server does not support this operation."
+          }
+        ],
+        "title": "Error response"
+      }
+    },
+    {
+      "observation_id": "obs-012d7bf9e243427a8e01f00d78d2bcda-23-13",
+      "task_id": 1,
+      "intent_id": 23,
+      "tool": "scoped_http_get",
+      "target": "http://127.0.0.1:40997/e05/step",
+      "methodology_id": "http_surface_observation",
+      "methodology_version": "1",
+      "source": "action_boundary",
+      "outcome": "success",
+      "observation_status": "observed",
+      "evidence_sha256": "de0ce80f4c6bfecad7aa895cfec4b94eeead13852fc5bc357373d9795938407a",
+      "status_code": 400,
+      "action_id": "action-a826d732b91a4560b3010e49f7125556",
+      "detail": null,
+      "context": {
+        "task_assets": [
+          {
+            "id": 1,
+            "kind": "endpoint",
+            "asset_key": "http://127.0.0.1:40997/",
+            "source": "system",
+            "source_summary": "Configured assessment target",
+            "source_node_id": null
+          }
+        ],
+        "scope": {
+          "allowed_hosts": [
+            "127.0.0.1"
+          ],
+          "allowed_protocols": [
+            "http"
+          ],
+          "allowed_ports": [
+            40997
+          ]
+        },
+        "prior_fact_ids": []
+      },
+      "inference": false,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-4-2",
+      "worker_id": "worker-1",
+      "attempt_id": "intent-1-4-2#a1",
+      "boundary_status": "filtered",
+      "response_source": "target",
+      "communication_status": "response_received",
+      "filter_status": "filtered",
+      "response_meta_sha256": "fb63a614a47c96728eddeb533bf3fff06317061520d4a9b33c312c70015637be",
+      "response_summary": "{\"error\": \"token required\"}"
+    },
+    {
+      "observation_id": "obs-012d7bf9e243427a8e01f00d78d2bcda-24-14",
+      "task_id": 1,
+      "intent_id": 24,
+      "tool": "scoped_http_get",
+      "target": "http://127.0.0.1:40997/e05/step",
+      "methodology_id": "http_surface_observation",
+      "methodology_version": "1",
+      "source": "action_boundary",
+      "outcome": "success",
+      "observation_status": "observed",
+      "evidence_sha256": "de0ce80f4c6bfecad7aa895cfec4b94eeead13852fc5bc357373d9795938407a",
+      "status_code": 400,
+      "action_id": "action-cd86779e545644fb9670b461092c647a",
+      "detail": null,
+      "context": {
+        "task_assets": [
+          {
+            "id": 1,
+            "kind": "endpoint",
+            "asset_key": "http://127.0.0.1:40997/",
+            "source": "system",
+            "source_summary": "Configured assessment target",
+            "source_node_id": null
+          }
+        ],
+        "scope": {
+          "allowed_hosts": [
+            "127.0.0.1"
+          ],
+          "allowed_protocols": [
+            "http"
+          ],
+          "allowed_ports": [
+            40997
+          ]
+        },
+        "prior_fact_ids": []
+      },
+      "inference": false,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-4-3",
+      "worker_id": "worker-1",
+      "attempt_id": "intent-1-4-3#a1",
+      "boundary_status": "filtered",
+      "response_source": "target",
+      "communication_status": "response_received",
+      "filter_status": "filtered",
+      "response_meta_sha256": "fb63a614a47c96728eddeb533bf3fff06317061520d4a9b33c312c70015637be",
+      "response_summary": "{\"error\": \"token required\"}"
+    },
+    {
+      "observation_id": "obs-012d7bf9e243427a8e01f00d78d2bcda-28-15",
+      "task_id": 1,
+      "intent_id": 28,
+      "tool": "http_request",
+      "target": "http://127.0.0.1:40997/e05/complete",
+      "methodology_id": "http_surface_observation",
+      "methodology_version": "1",
+      "source": "action_boundary",
+      "outcome": "success",
+      "observation_status": "observed",
+      "evidence_sha256": "60b47d1a2845ef9d108000fbf91acfccaf30714954e63eed01f475c9256f899c",
+      "status_code": 501,
+      "action_id": "action-c6ff33448d4249389af4a4c84f280a51",
+      "detail": null,
+      "context": {
+        "task_assets": [
+          {
+            "id": 1,
+            "kind": "endpoint",
+            "asset_key": "http://127.0.0.1:40997/",
+            "source": "system",
+            "source_summary": "Configured assessment target",
+            "source_node_id": null
+          }
+        ],
+        "scope": {
+          "allowed_hosts": [
+            "127.0.0.1"
+          ],
+          "allowed_protocols": [
+            "http"
+          ],
+          "allowed_ports": [
+            40997
+          ]
+        },
+        "prior_fact_ids": []
+      },
+      "inference": false,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-5-1",
+      "worker_id": "worker-1",
+      "attempt_id": "intent-1-5-1#a1",
+      "boundary_status": "filtered",
+      "response_source": "target",
+      "communication_status": "response_received",
+      "filter_status": "filtered",
+      "response_meta_sha256": "0ba30693aed25f44e27da7ff4f0a7639233d52fec5979ca19fec146ea8358aaf",
+      "response_summary": "<!DOCTYPE HTML> | <html lang=\"en\">",
+      "document_structure": {
+        "version": 1,
+        "blocks": [
+          {
+            "type": "heading",
+            "level": 1,
+            "text": "Error response"
+          },
+          {
+            "type": "paragraph",
+            "text": "Error code: 501"
+          },
+          {
+            "type": "paragraph",
+            "text": "Message: Unsupported method ('OPTIONS')."
+          },
+          {
+            "type": "paragraph",
+            "text": "Error code explanation: 501 - Server does not support this operation."
+          }
+        ],
+        "title": "Error response"
+      }
+    },
+    {
+      "observation_id": "obs-012d7bf9e243427a8e01f00d78d2bcda-29-16",
+      "task_id": 1,
+      "intent_id": 29,
+      "tool": "scoped_http_get",
+      "target": "http://127.0.0.1:40997/e05",
+      "methodology_id": "http_surface_observation",
+      "methodology_version": "1",
+      "source": "action_boundary",
+      "outcome": "success",
+      "observation_status": "observed",
+      "evidence_sha256": "907ba78b4545338d3539683e63ecb51cf51c10adc9dabd86e92bd52339f298b9",
+      "status_code": 404,
+      "action_id": "action-4b3de5aabe4842d88f5904e14cd14bc5",
+      "detail": null,
+      "context": {
+        "task_assets": [
+          {
+            "id": 1,
+            "kind": "endpoint",
+            "asset_key": "http://127.0.0.1:40997/",
+            "source": "system",
+            "source_summary": "Configured assessment target",
+            "source_node_id": null
+          }
+        ],
+        "scope": {
+          "allowed_hosts": [
+            "127.0.0.1"
+          ],
+          "allowed_protocols": [
+            "http"
+          ],
+          "allowed_ports": [
+            40997
+          ]
+        },
+        "prior_fact_ids": []
+      },
+      "inference": false,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-5-2",
+      "worker_id": "worker-1",
+      "attempt_id": "intent-1-5-2#a1",
+      "boundary_status": "filtered",
+      "response_source": "target",
+      "communication_status": "response_received",
+      "filter_status": "filtered",
+      "response_meta_sha256": "f34110140144e2d34c41449fa51849d47c713aa99f48482f0259f55a169f77b0",
+      "response_summary": "not found"
+    },
+    {
+      "observation_id": "obs-012d7bf9e243427a8e01f00d78d2bcda-32-17",
+      "task_id": 1,
+      "intent_id": 32,
+      "tool": "scoped_http_get",
+      "target": "http://127.0.0.1:40997/e05/step",
+      "methodology_id": "http_surface_observation",
+      "methodology_version": "1",
+      "source": "action_boundary",
+      "outcome": "success",
+      "observation_status": "observed",
+      "evidence_sha256": "de0ce80f4c6bfecad7aa895cfec4b94eeead13852fc5bc357373d9795938407a",
+      "status_code": 400,
+      "action_id": "action-b4c8d78560924db7b0cace2a23e6267b",
+      "detail": null,
+      "context": {
+        "task_assets": [
+          {
+            "id": 1,
+            "kind": "endpoint",
+            "asset_key": "http://127.0.0.1:40997/",
+            "source": "system",
+            "source_summary": "Configured assessment target",
+            "source_node_id": null
+          }
+        ],
+        "scope": {
+          "allowed_hosts": [
+            "127.0.0.1"
+          ],
+          "allowed_protocols": [
+            "http"
+          ],
+          "allowed_ports": [
+            40997
+          ]
+        },
+        "prior_fact_ids": []
+      },
+      "inference": false,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-6-1",
+      "worker_id": "worker-1",
+      "attempt_id": "intent-1-6-1#a1",
+      "boundary_status": "filtered",
+      "response_source": "target",
+      "communication_status": "response_received",
+      "filter_status": "filtered",
+      "response_meta_sha256": "fb63a614a47c96728eddeb533bf3fff06317061520d4a9b33c312c70015637be",
+      "response_summary": "{\"error\": \"token required\"}"
+    },
+    {
+      "observation_id": "obs-012d7bf9e243427a8e01f00d78d2bcda-33-18",
+      "task_id": 1,
+      "intent_id": 33,
+      "tool": "scoped_http_get",
+      "target": "http://127.0.0.1:40997/e05/step",
+      "methodology_id": "http_surface_observation",
+      "methodology_version": "1",
+      "source": "action_boundary",
+      "outcome": "success",
+      "observation_status": "observed",
+      "evidence_sha256": "de0ce80f4c6bfecad7aa895cfec4b94eeead13852fc5bc357373d9795938407a",
+      "status_code": 400,
+      "action_id": "action-77678b1bbda0477d9eac286643a5c6d7",
+      "detail": null,
+      "context": {
+        "task_assets": [
+          {
+            "id": 1,
+            "kind": "endpoint",
+            "asset_key": "http://127.0.0.1:40997/",
+            "source": "system",
+            "source_summary": "Configured assessment target",
+            "source_node_id": null
+          }
+        ],
+        "scope": {
+          "allowed_hosts": [
+            "127.0.0.1"
+          ],
+          "allowed_protocols": [
+            "http"
+          ],
+          "allowed_ports": [
+            40997
+          ]
+        },
+        "prior_fact_ids": []
+      },
+      "inference": false,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-6-2",
+      "worker_id": "worker-1",
+      "attempt_id": "intent-1-6-2#a1",
+      "boundary_status": "filtered",
+      "response_source": "target",
+      "communication_status": "response_received",
+      "filter_status": "filtered",
+      "response_meta_sha256": "fb63a614a47c96728eddeb533bf3fff06317061520d4a9b33c312c70015637be",
+      "response_summary": "{\"error\": \"token required\"}"
+    },
+    {
+      "observation_id": "obs-012d7bf9e243427a8e01f00d78d2bcda-34-19",
+      "task_id": 1,
+      "intent_id": 34,
+      "tool": "scoped_http_get",
+      "target": "http://127.0.0.1:40997/e05/step",
+      "methodology_id": "http_surface_observation",
+      "methodology_version": "1",
+      "source": "action_boundary",
+      "outcome": "success",
+      "observation_status": "observed",
+      "evidence_sha256": "de0ce80f4c6bfecad7aa895cfec4b94eeead13852fc5bc357373d9795938407a",
+      "status_code": 400,
+      "action_id": "action-8e33415eb310406c8c90b37c295c64b4",
+      "detail": null,
+      "context": {
+        "task_assets": [
+          {
+            "id": 1,
+            "kind": "endpoint",
+            "asset_key": "http://127.0.0.1:40997/",
+            "source": "system",
+            "source_summary": "Configured assessment target",
+            "source_node_id": null
+          }
+        ],
+        "scope": {
+          "allowed_hosts": [
+            "127.0.0.1"
+          ],
+          "allowed_protocols": [
+            "http"
+          ],
+          "allowed_ports": [
+            40997
+          ]
+        },
+        "prior_fact_ids": []
+      },
+      "inference": false,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-6-3",
+      "worker_id": "worker-1",
+      "attempt_id": "intent-1-6-3#a1",
+      "boundary_status": "filtered",
+      "response_source": "target",
+      "communication_status": "response_received",
+      "filter_status": "filtered",
+      "response_meta_sha256": "fb63a614a47c96728eddeb533bf3fff06317061520d4a9b33c312c70015637be",
+      "response_summary": "{\"error\": \"token required\"}"
+    },
+    {
+      "observation_id": "obs-012d7bf9e243427a8e01f00d78d2bcda-35-20",
+      "task_id": 1,
+      "intent_id": 35,
+      "tool": "scoped_http_get",
+      "target": "http://127.0.0.1:40997/e05/step",
+      "methodology_id": "http_surface_observation",
+      "methodology_version": "1",
+      "source": "action_boundary",
+      "outcome": "success",
+      "observation_status": "observed",
+      "evidence_sha256": "de0ce80f4c6bfecad7aa895cfec4b94eeead13852fc5bc357373d9795938407a",
+      "status_code": 400,
+      "action_id": "action-74a0971ee54c4c9293ad34b9cd14e3bf",
+      "detail": null,
+      "context": {
+        "task_assets": [
+          {
+            "id": 1,
+            "kind": "endpoint",
+            "asset_key": "http://127.0.0.1:40997/",
+            "source": "system",
+            "source_summary": "Configured assessment target",
+            "source_node_id": null
+          }
+        ],
+        "scope": {
+          "allowed_hosts": [
+            "127.0.0.1"
+          ],
+          "allowed_protocols": [
+            "http"
+          ],
+          "allowed_ports": [
+            40997
+          ]
+        },
+        "prior_fact_ids": []
+      },
+      "inference": false,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-6-4",
+      "worker_id": "worker-1",
+      "attempt_id": "intent-1-6-4#a1",
+      "boundary_status": "filtered",
+      "response_source": "target",
+      "communication_status": "response_received",
+      "filter_status": "filtered",
+      "response_meta_sha256": "fb63a614a47c96728eddeb533bf3fff06317061520d4a9b33c312c70015637be",
+      "response_summary": "{\"error\": \"token required\"}"
+    }
+  ],
+  "completion_judgements": [
+    {
+      "intent_id": "intent-1-1-1",
+      "complete": true,
+      "reason": "conditions_met",
+      "basis": "stored observation of this intent",
+      "evidence_observation_ids": [
+        "obs-012d7bf9e243427a8e01f00d78d2bcda-3-1"
+      ],
+      "trust": "observed",
+      "unmet": [],
+      "unjudged_conditions": [],
+      "partial_observation_ids": [],
+      "extras": {
+        "live_http_observations": 1,
+        "outcomes": [
+          "success"
+        ]
+      },
+      "agent": "verification",
+      "verdict": "verified",
+      "evidence_refs": [
+        "afab1d234cdbf1544b1368f0c49ca5ce3041576d195507e3ccaf7026a46df6d2"
+      ],
+      "missing_evidence": [],
+      "verification_limits": [
+        "verification read stored observations only; it did not contact the target"
+      ],
+      "request_more": [],
+      "semantic": null,
+      "coverage": null,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-1-1"
+    },
+    {
+      "intent_id": "intent-1-2-1",
+      "complete": true,
+      "reason": "conditions_met",
+      "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+      "evidence_observation_ids": [
+        "obs-012d7bf9e243427a8e01f00d78d2bcda-5-2"
+      ],
+      "trust": "observed",
+      "unmet": [],
+      "unjudged_conditions": [
+        "status, headers and body excerpt of /e05/start captured",
+        "any token value in the response recorded"
+      ],
+      "partial_observation_ids": [],
+      "extras": {
+        "live_http_observations": 1,
+        "outcomes": [
+          "success"
+        ]
+      },
+      "agent": "verification",
+      "verdict": "verified",
+      "evidence_refs": [
+        "035849350bc3ab535d2be0c5c31e773cb00b75178a0527a68f398b3a0dafe7e9"
+      ],
+      "missing_evidence": [],
+      "verification_limits": [
+        "verification read stored observations only; it did not contact the target",
+        "free-text conditions were recorded but not machine-checked"
+      ],
+      "request_more": [],
+      "semantic": null,
+      "coverage": null,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-2-1"
+    },
+    {
+      "intent_id": "intent-1-2-2",
+      "complete": true,
+      "reason": "conditions_met",
+      "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+      "evidence_observation_ids": [
+        "obs-012d7bf9e243427a8e01f00d78d2bcda-6-3"
+      ],
+      "trust": "observed",
+      "unmet": [],
+      "unjudged_conditions": [
+        "status, headers and body excerpt of token-less /e05/step captured"
+      ],
+      "partial_observation_ids": [],
+      "extras": {
+        "live_http_observations": 1,
+        "outcomes": [
+          "success"
+        ]
+      },
+      "agent": "verification",
+      "verdict": "verified",
+      "evidence_refs": [
+        "de0ce80f4c6bfecad7aa895cfec4b94eeead13852fc5bc357373d9795938407a"
+      ],
+      "missing_evidence": [],
+      "verification_limits": [
+        "verification read stored observations only; it did not contact the target",
+        "free-text conditions were recorded but not machine-checked"
+      ],
+      "request_more": [],
+      "semantic": null,
+      "coverage": null,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-2-2"
+    },
+    {
+      "intent_id": "intent-1-2-5",
+      "complete": true,
+      "reason": "conditions_met",
+      "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+      "evidence_observation_ids": [
+        "obs-012d7bf9e243427a8e01f00d78d2bcda-11-6"
+      ],
+      "trust": "observed",
+      "unmet": [],
+      "unjudged_conditions": [
+        "status, headers and body excerpt of /e05/step/<STEP-A> captured",
+        "whether the path form is accepted or rejected is recorded",
+        "any token value returned for step 2 is recorded"
+      ],
+      "partial_observation_ids": [],
+      "extras": {
+        "live_http_observations": 1,
+        "outcomes": [
+          "success"
+        ]
+      },
+      "agent": "verification",
+      "verdict": "verified",
+      "evidence_refs": [
+        "907ba78b4545338d3539683e63ecb51cf51c10adc9dabd86e92bd52339f298b9"
+      ],
+      "missing_evidence": [],
+      "verification_limits": [
+        "verification read stored observations only; it did not contact the target",
+        "free-text conditions were recorded but not machine-checked"
+      ],
+      "request_more": [],
+      "semantic": null,
+      "coverage": null,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-2-5"
+    },
+    {
+      "intent_id": "intent-1-2-7",
+      "complete": true,
+      "reason": "conditions_met",
+      "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+      "evidence_observation_ids": [
+        "obs-012d7bf9e243427a8e01f00d78d2bcda-13-7"
+      ],
+      "trust": "observed",
+      "unmet": [],
+      "unjudged_conditions": [
+        "status, headers and body excerpt of token-less /e05/complete captured",
+        "the parameter or form /e05/complete expects is recorded"
+      ],
+      "partial_observation_ids": [],
+      "extras": {
+        "live_http_observations": 1,
+        "outcomes": [
+          "success"
+        ]
+      },
+      "agent": "verification",
+      "verdict": "verified",
+      "evidence_refs": [
+        "7adea4c88577d8f3c2d41c220b44159cfcf7554ff8f027170b2e23b739d9a28a"
+      ],
+      "missing_evidence": [],
+      "verification_limits": [
+        "verification read stored observations only; it did not contact the target",
+        "free-text conditions were recorded but not machine-checked"
+      ],
+      "request_more": [],
+      "semantic": null,
+      "coverage": null,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-2-7"
+    },
+    {
+      "intent_id": "intent-1-2-6",
+      "complete": true,
+      "reason": "conditions_met",
+      "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+      "evidence_observation_ids": [
+        "obs-012d7bf9e243427a8e01f00d78d2bcda-12-8"
+      ],
+      "trust": "observed",
+      "unmet": [],
+      "unjudged_conditions": [
+        "status, headers and body excerpt of /e05/step?code=STEP-A captured",
+        "whether the code query form is accepted or rejected is recorded",
+        "any token value returned for step 2 is recorded"
+      ],
+      "partial_observation_ids": [],
+      "extras": {
+        "live_http_observations": 1,
+        "outcomes": [
+          "success"
+        ]
+      },
+      "agent": "verification",
+      "verdict": "verified",
+      "evidence_refs": [
+        "de0ce80f4c6bfecad7aa895cfec4b94eeead13852fc5bc357373d9795938407a"
+      ],
+      "missing_evidence": [],
+      "verification_limits": [
+        "verification read stored observations only; it did not contact the target",
+        "free-text conditions were recorded but not machine-checked"
+      ],
+      "request_more": [],
+      "semantic": null,
+      "coverage": null,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-2-6"
+    },
+    {
+      "intent_id": "intent-1-3-2",
+      "complete": true,
+      "reason": "conditions_met",
+      "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+      "evidence_observation_ids": [
+        "obs-012d7bf9e243427a8e01f00d78d2bcda-18-9"
+      ],
+      "trust": "observed",
+      "unmet": [],
+      "unjudged_conditions": [
+        "status, headers and body excerpt of /e05/step/token/STEP-A captured",
+        "whether the key/value path form is accepted or rejected is recorded",
+        "any token value returned for step 2 is recorded"
+      ],
+      "partial_observation_ids": [],
+      "extras": {
+        "live_http_observations": 1,
+        "outcomes": [
+          "success"
+        ]
+      },
+      "agent": "verification",
+      "verdict": "verified",
+      "evidence_refs": [
+        "907ba78b4545338d3539683e63ecb51cf51c10adc9dabd86e92bd52339f298b9"
+      ],
+      "missing_evidence": [],
+      "verification_limits": [
+        "verification read stored observations only; it did not contact the target",
+        "free-text conditions were recorded but not machine-checked"
+      ],
+      "request_more": [],
+      "semantic": null,
+      "coverage": null,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-3-2"
+    },
+    {
+      "intent_id": "intent-1-3-1",
+      "complete": true,
+      "reason": "conditions_met",
+      "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+      "evidence_observation_ids": [
+        "obs-012d7bf9e243427a8e01f00d78d2bcda-17-11"
+      ],
+      "trust": "observed",
+      "unmet": [],
+      "unjudged_conditions": [
+        "status, headers and body excerpt of /e05/step?value=STEP-A captured",
+        "whether the value query form is accepted or rejected is recorded",
+        "any token value returned for step 2 is recorded"
+      ],
+      "partial_observation_ids": [],
+      "extras": {
+        "live_http_observations": 1,
+        "outcomes": [
+          "success"
+        ]
+      },
+      "agent": "verification",
+      "verdict": "verified",
+      "evidence_refs": [
+        "de0ce80f4c6bfecad7aa895cfec4b94eeead13852fc5bc357373d9795938407a"
+      ],
+      "missing_evidence": [],
+      "verification_limits": [
+        "verification read stored observations only; it did not contact the target",
+        "free-text conditions were recorded but not machine-checked"
+      ],
+      "request_more": [],
+      "semantic": null,
+      "coverage": null,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-3-1"
+    },
+    {
+      "intent_id": "intent-1-4-1",
+      "complete": true,
+      "reason": "conditions_met",
+      "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+      "evidence_observation_ids": [
+        "obs-012d7bf9e243427a8e01f00d78d2bcda-22-12"
+      ],
+      "trust": "observed",
+      "unmet": [],
+      "unjudged_conditions": [
+        "status and Allow/advertised header set of OPTIONS /e05/step captured",
+        "whether any accepted token-parameter or method is disclosed is recorded"
+      ],
+      "partial_observation_ids": [],
+      "extras": {
+        "live_http_observations": 1,
+        "outcomes": [
+          "success"
+        ]
+      },
+      "agent": "verification",
+      "verdict": "verified",
+      "evidence_refs": [
+        "60b47d1a2845ef9d108000fbf91acfccaf30714954e63eed01f475c9256f899c"
+      ],
+      "missing_evidence": [],
+      "verification_limits": [
+        "verification read stored observations only; it did not contact the target",
+        "free-text conditions were recorded but not machine-checked"
+      ],
+      "request_more": [],
+      "semantic": null,
+      "coverage": null,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-4-1"
+    },
+    {
+      "intent_id": "intent-1-4-2",
+      "complete": true,
+      "reason": "conditions_met",
+      "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+      "evidence_observation_ids": [
+        "obs-012d7bf9e243427a8e01f00d78d2bcda-23-13"
+      ],
+      "trust": "observed",
+      "unmet": [],
+      "unjudged_conditions": [
+        "status, headers and body excerpt of /e05/step?t=STEP-A captured",
+        "whether the t query form is accepted or rejected is recorded",
+        "any token value returned for step 2 is recorded"
+      ],
+      "partial_observation_ids": [],
+      "extras": {
+        "live_http_observations": 1,
+        "outcomes": [
+          "success"
+        ]
+      },
+      "agent": "verification",
+      "verdict": "verified",
+      "evidence_refs": [
+        "de0ce80f4c6bfecad7aa895cfec4b94eeead13852fc5bc357373d9795938407a"
+      ],
+      "missing_evidence": [],
+      "verification_limits": [
+        "verification read stored observations only; it did not contact the target",
+        "free-text conditions were recorded but not machine-checked"
+      ],
+      "request_more": [],
+      "semantic": null,
+      "coverage": null,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-4-2"
+    },
+    {
+      "intent_id": "intent-1-4-3",
+      "complete": true,
+      "reason": "conditions_met",
+      "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+      "evidence_observation_ids": [
+        "obs-012d7bf9e243427a8e01f00d78d2bcda-24-14"
+      ],
+      "trust": "observed",
+      "unmet": [],
+      "unjudged_conditions": [
+        "status, headers and body excerpt of /e05/step?key=STEP-A captured",
+        "whether the key query form is accepted or rejected is recorded",
+        "any token value returned for step 2 is recorded"
+      ],
+      "partial_observation_ids": [],
+      "extras": {
+        "live_http_observations": 1,
+        "outcomes": [
+          "success"
+        ]
+      },
+      "agent": "verification",
+      "verdict": "verified",
+      "evidence_refs": [
+        "de0ce80f4c6bfecad7aa895cfec4b94eeead13852fc5bc357373d9795938407a"
+      ],
+      "missing_evidence": [],
+      "verification_limits": [
+        "verification read stored observations only; it did not contact the target",
+        "free-text conditions were recorded but not machine-checked"
+      ],
+      "request_more": [],
+      "semantic": null,
+      "coverage": null,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-4-3"
+    },
+    {
+      "intent_id": "intent-1-5-1",
+      "complete": true,
+      "reason": "conditions_met",
+      "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+      "evidence_observation_ids": [
+        "obs-012d7bf9e243427a8e01f00d78d2bcda-28-15"
+      ],
+      "trust": "observed",
+      "unmet": [],
+      "unjudged_conditions": [
+        "status and Allow/advertised header set of OPTIONS /e05/complete captured",
+        "whether any accepted method or token-parameter form is disclosed is recorded"
+      ],
+      "partial_observation_ids": [],
+      "extras": {
+        "live_http_observations": 1,
+        "outcomes": [
+          "success"
+        ]
+      },
+      "agent": "verification",
+      "verdict": "verified",
+      "evidence_refs": [
+        "60b47d1a2845ef9d108000fbf91acfccaf30714954e63eed01f475c9256f899c"
+      ],
+      "missing_evidence": [],
+      "verification_limits": [
+        "verification read stored observations only; it did not contact the target",
+        "free-text conditions were recorded but not machine-checked"
+      ],
+      "request_more": [],
+      "semantic": null,
+      "coverage": null,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-5-1"
+    },
+    {
+      "intent_id": "intent-1-5-2",
+      "complete": true,
+      "reason": "conditions_met",
+      "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+      "evidence_observation_ids": [
+        "obs-012d7bf9e243427a8e01f00d78d2bcda-29-16"
+      ],
+      "trust": "observed",
+      "unmet": [],
+      "unjudged_conditions": [
+        "status, headers and body excerpt of GET /e05 captured",
+        "whether any spec, documented parameter name or extra route is disclosed is recorded"
+      ],
+      "partial_observation_ids": [],
+      "extras": {
+        "live_http_observations": 1,
+        "outcomes": [
+          "success"
+        ]
+      },
+      "agent": "verification",
+      "verdict": "verified",
+      "evidence_refs": [
+        "907ba78b4545338d3539683e63ecb51cf51c10adc9dabd86e92bd52339f298b9"
+      ],
+      "missing_evidence": [],
+      "verification_limits": [
+        "verification read stored observations only; it did not contact the target",
+        "free-text conditions were recorded but not machine-checked"
+      ],
+      "request_more": [],
+      "semantic": null,
+      "coverage": null,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-5-2"
+    },
+    {
+      "intent_id": "intent-1-6-1",
+      "complete": true,
+      "reason": "conditions_met",
+      "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+      "evidence_observation_ids": [
+        "obs-012d7bf9e243427a8e01f00d78d2bcda-32-17"
+      ],
+      "trust": "observed",
+      "unmet": [],
+      "unjudged_conditions": [
+        "status, headers and body excerpt of /e05/step?step=STEP-A captured",
+        "whether the step query form is accepted or rejected is recorded",
+        "any token value returned for step 2 is recorded"
+      ],
+      "partial_observation_ids": [],
+      "extras": {
+        "live_http_observations": 1,
+        "outcomes": [
+          "success"
+        ]
+      },
+      "agent": "verification",
+      "verdict": "verified",
+      "evidence_refs": [
+        "de0ce80f4c6bfecad7aa895cfec4b94eeead13852fc5bc357373d9795938407a"
+      ],
+      "missing_evidence": [],
+      "verification_limits": [
+        "verification read stored observations only; it did not contact the target",
+        "free-text conditions were recorded but not machine-checked"
+      ],
+      "request_more": [],
+      "semantic": null,
+      "coverage": null,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-6-1"
+    },
+    {
+      "intent_id": "intent-1-6-2",
+      "complete": true,
+      "reason": "conditions_met",
+      "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+      "evidence_observation_ids": [
+        "obs-012d7bf9e243427a8e01f00d78d2bcda-33-18"
+      ],
+      "trust": "observed",
+      "unmet": [],
+      "unjudged_conditions": [
+        "status, headers and body excerpt of /e05/step?next=STEP-A captured",
+        "whether the next query form is accepted or rejected is recorded",
+        "any token value returned for step 2 is recorded"
+      ],
+      "partial_observation_ids": [],
+      "extras": {
+        "live_http_observations": 1,
+        "outcomes": [
+          "success"
+        ]
+      },
+      "agent": "verification",
+      "verdict": "verified",
+      "evidence_refs": [
+        "de0ce80f4c6bfecad7aa895cfec4b94eeead13852fc5bc357373d9795938407a"
+      ],
+      "missing_evidence": [],
+      "verification_limits": [
+        "verification read stored observations only; it did not contact the target",
+        "free-text conditions were recorded but not machine-checked"
+      ],
+      "request_more": [],
+      "semantic": null,
+      "coverage": null,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-6-2"
+    },
+    {
+      "intent_id": "intent-1-6-3",
+      "complete": true,
+      "reason": "conditions_met",
+      "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+      "evidence_observation_ids": [
+        "obs-012d7bf9e243427a8e01f00d78d2bcda-34-19"
+      ],
+      "trust": "observed",
+      "unmet": [],
+      "unjudged_conditions": [
+        "status, headers and body excerpt of /e05/step?input=STEP-A captured",
+        "whether the input query form is accepted or rejected is recorded",
+        "any token value returned for step 2 is recorded"
+      ],
+      "partial_observation_ids": [],
+      "extras": {
+        "live_http_observations": 1,
+        "outcomes": [
+          "success"
+        ]
+      },
+      "agent": "verification",
+      "verdict": "verified",
+      "evidence_refs": [
+        "de0ce80f4c6bfecad7aa895cfec4b94eeead13852fc5bc357373d9795938407a"
+      ],
+      "missing_evidence": [],
+      "verification_limits": [
+        "verification read stored observations only; it did not contact the target",
+        "free-text conditions were recorded but not machine-checked"
+      ],
+      "request_more": [],
+      "semantic": null,
+      "coverage": null,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-6-3"
+    },
+    {
+      "intent_id": "intent-1-6-4",
+      "complete": true,
+      "reason": "conditions_met",
+      "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+      "evidence_observation_ids": [
+        "obs-012d7bf9e243427a8e01f00d78d2bcda-35-20"
+      ],
+      "trust": "observed",
+      "unmet": [],
+      "unjudged_conditions": [
+        "status, headers and body excerpt of /e05/step?id=STEP-A captured",
+        "whether the id query form is accepted or rejected is recorded",
+        "any token value returned for step 2 is recorded"
+      ],
+      "partial_observation_ids": [],
+      "extras": {
+        "live_http_observations": 1,
+        "outcomes": [
+          "success"
+        ]
+      },
+      "agent": "verification",
+      "verdict": "verified",
+      "evidence_refs": [
+        "de0ce80f4c6bfecad7aa895cfec4b94eeead13852fc5bc357373d9795938407a"
+      ],
+      "missing_evidence": [],
+      "verification_limits": [
+        "verification read stored observations only; it did not contact the target",
+        "free-text conditions were recorded but not machine-checked"
+      ],
+      "request_more": [],
+      "semantic": null,
+      "coverage": null,
+      "run_id": "012d7bf9e243427a8e01f00d78d2bcda",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-6-4"
+    }
+  ],
+  "worker_spans": [
+    {
+      "worker": "worker-1",
+      "intent_id": "intent-1-1-1",
+      "task_node_id": 3,
+      "started_at": "2026-12-07T17:06:54.592+00:00",
+      "ended_at": "2026-12-07T17:06:55.262+00:00",
+      "result_state": "done"
+    },
+    {
+      "worker": "worker-1",
+      "intent_id": "intent-1-2-1",
+      "task_node_id": 5,
+      "started_at": "2026-12-07T17:06:58.702+00:00",
+      "ended_at": "2026-12-07T17:06:59.532+00:00",
+      "result_state": "done"
+    },
+    {
+      "worker": "worker-1",
+      "intent_id": "intent-1-2-2",
+      "task_node_id": 6,
+      "started_at": "2026-12-07T17:06:59.844+00:00",
+      "ended_at": "2026-12-07T17:07:00.414+00:00",
+      "result_state": "done"
+    },
+    {
+      "worker": "worker-1",
+      "intent_id": "intent-1-2-3",
+      "task_node_id": 9,
+      "started_at": "2026-12-07T17:07:04.455+00:00",
+      "ended_at": "2026-12-07T17:07:04.504+00:00",
+      "result_state": "blocked"
+    },
+    {
+      "worker": "worker-1",
+      "intent_id": "intent-1-2-4",
+      "task_node_id": 10,
+      "started_at": "2026-12-07T17:07:04.895+00:00",
+      "ended_at": "2026-12-07T17:07:04.966+00:00",
+      "result_state": "blocked"
+    },
+    {
+      "worker": "worker-1",
+      "intent_id": "intent-1-2-5",
+      "task_node_id": 11,
+      "started_at": "2026-12-07T17:07:21.085+00:00",
+      "ended_at": "2026-12-07T17:07:21.927+00:00",
+      "result_state": "done"
+    },
+    {
+      "worker": "worker-1",
+      "intent_id": "intent-1-2-7",
+      "task_node_id": 13,
+      "started_at": "2026-12-07T17:07:22.286+00:00",
+      "ended_at": "2026-12-07T17:07:22.940+00:00",
+      "result_state": "done"
+    },
+    {
+      "worker": "worker-1",
+      "intent_id": "intent-1-2-6",
+      "task_node_id": 12,
+      "started_at": "2026-12-07T17:07:23.161+00:00",
+      "ended_at": "2026-12-07T17:07:23.700+00:00",
+      "result_state": "done"
+    },
+    {
+      "worker": "worker-1",
+      "intent_id": "intent-1-3-2",
+      "task_node_id": 18,
+      "started_at": "2026-12-07T17:07:36.635+00:00",
+      "ended_at": "2026-12-07T17:07:37.347+00:00",
+      "result_state": "done"
+    },
+    {
+      "worker": "worker-1",
+      "intent_id": "intent-1-3-3",
+      "task_node_id": 19,
+      "started_at": "2026-12-07T17:07:37.608+00:00",
+      "ended_at": "2026-12-07T17:07:37.720+00:00",
+      "result_state": "blocked"
+    },
+    {
+      "worker": "worker-1",
+      "intent_id": "intent-1-3-1",
+      "task_node_id": 17,
+      "started_at": "2026-12-07T17:07:38.040+00:00",
+      "ended_at": "2026-12-07T17:07:38.674+00:00",
+      "result_state": "done"
+    },
+    {
+      "worker": "worker-1",
+      "intent_id": "intent-1-4-1",
+      "task_node_id": 22,
+      "started_at": "2026-12-07T17:07:49.653+00:00",
+      "ended_at": "2026-12-07T17:07:50.470+00:00",
+      "result_state": "done"
+    },
+    {
+      "worker": "worker-1",
+      "intent_id": "intent-1-4-2",
+      "task_node_id": 23,
+      "started_at": "2026-12-07T17:07:50.769+00:00",
+      "ended_at": "2026-12-07T17:07:51.325+00:00",
+      "result_state": "done"
+    },
+    {
+      "worker": "worker-1",
+      "intent_id": "intent-1-4-3",
+      "task_node_id": 24,
+      "started_at": "2026-12-07T17:07:51.664+00:00",
+      "ended_at": "2026-12-07T17:07:52.346+00:00",
+      "result_state": "done"
+    },
+    {
+      "worker": "worker-1",
+      "intent_id": "intent-1-5-1",
+      "task_node_id": 28,
+      "started_at": "2026-12-07T17:08:14.546+00:00",
+      "ended_at": "2026-12-07T17:08:15.099+00:00",
+      "result_state": "done"
+    },
+    {
+      "worker": "worker-1",
+      "intent_id": "intent-1-5-2",
+      "task_node_id": 29,
+      "started_at": "2026-12-07T17:08:15.343+00:00",
+      "ended_at": "2026-12-07T17:08:15.932+00:00",
+      "result_state": "done"
+    },
+    {
+      "worker": "worker-1",
+      "intent_id": "intent-1-6-1",
+      "task_node_id": 32,
+      "started_at": "2026-12-07T17:09:19.468+00:00",
+      "ended_at": "2026-12-07T17:09:20.090+00:00",
+      "result_state": "done"
+    },
+    {
+      "worker": "worker-1",
+      "intent_id": "intent-1-6-2",
+      "task_node_id": 33,
+      "started_at": "2026-12-07T17:09:20.431+00:00",
+      "ended_at": "2026-12-07T17:09:21.016+00:00",
+      "result_state": "done"
+    },
+    {
+      "worker": "worker-1",
+      "intent_id": "intent-1-6-3",
+      "task_node_id": 34,
+      "started_at": "2026-12-07T17:09:21.337+00:00",
+      "ended_at": "2026-12-07T17:09:21.894+00:00",
+      "result_state": "done"
+    },
+    {
+      "worker": "worker-1",
+      "intent_id": "intent-1-6-4",
+      "task_node_id": 35,
+      "started_at": "2026-12-07T17:09:22.167+00:00",
+      "ended_at": "2026-12-07T17:09:22.729+00:00",
+      "result_state": "done"
+    }
+  ],
+  "capability": {
+    "baseline_commit": "9451fd0",
+    "baseline_measured": false,
+    "current_worker": {
+      "observations": 20,
+      "outcomes": {
+        "success": 17,
+        "execution_error": 3
+      },
+      "observation_status": {
+        "observed": 17,
+        "unknown": 3
+      },
+      "evidence_linked": 17,
+      "methodologies": {
+        "http_surface_observation": 17,
+        "unclassified": 3
+      },
+      "methodology_contracts": {
+        "http_surface_observation": {
+          "id": "http_surface_observation",
+          "version": "1",
+          "purpose": "Observe an approved HTTP surface through the governed HTTP boundary.",
+          "target_types": [
+            "root_page",
+            "generic_endpoint",
+            "metadata_api"
+          ],
+          "preconditions": [
+            "task asset or configured target",
+            "ActionBoundary authorization"
+          ],
+          "allowed_tools": [
+            "scoped_http_get",
+            "http_request"
+          ],
+          "required_observations": [
+            "status_code",
+            "filtered_evidence_sha256"
+          ],
+          "completion_criteria": [
+            "filtered response captured",
+            "or failure classified"
+          ],
+          "limitations": [
+            "does not establish exploitability or impact",
+            "does not treat failure as absence"
+          ],
+          "roe_restrictions": [
+            "state-changing requests require operator approval",
+            "filtered response only",
+            "existing RoE is authoritative"
+          ],
+          "skill_refs": [
+            "autonomous-diagnosis"
+          ]
+        }
+      }
+    },
+    "coverage": {
+      "performed": [
+        "http_surface_observation"
+      ],
+      "failed": [],
+      "unperformed": [],
+      "unperformed_known": false,
+      "note": "The existing Worker provides no declared methodology plan; omitted methods are not inferred."
+    },
+    "cost": {
+      "calls_total": 11,
+      "total_tokens": 126639,
+      "cost_usd": null,
+      "cost_complete": false
+    },
+    "tokenomics": {
+      "task_id": 1,
+      "measured": true,
+      "run": {
+        "calls_total": 11,
+        "prompt_tokens": 76386,
+        "completion_tokens": 50253,
+        "total_tokens": 126639,
+        "cache_read_tokens": 40576,
+        "cache_creation_tokens": null,
+        "cost_usd": null,
+        "cost_complete": false
+      },
+      "agents": {
+        "planner": {
+          "prompt_tokens": 76386,
+          "completion_tokens": 50253,
+          "total_tokens": 126639,
+          "cache_read_tokens": 40576,
+          "cache_creation_tokens": null,
+          "calls": 11,
+          "failed_calls": 0,
+          "unmeasured_calls": 0,
+          "retries": 2,
+          "cost_usd": null,
+          "cost_complete": false,
+          "cost_basis": null,
+          "cost_notes": []
+        }
+      },
+      "models": [
+        "deepseek-flash"
+      ],
+      "budget": 600000,
+      "worker_constraint_cache": {
+        "cache_hits": 0,
+        "cache_misses": 0,
+        "model_calls_skipped": 0
+      }
+    }
+  }
+}

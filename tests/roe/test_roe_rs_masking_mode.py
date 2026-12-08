@@ -124,6 +124,12 @@ class MaskingModes(unittest.TestCase):
         self.assertIsInstance(selected, _MetadataOnlyFilter)
         self.assertEqual(selected.filter(b"target response", "text/plain", truncated=False), b"")
         selected = _response_filter_for_run(
+            {"enforce_policy": False, "run_profile": "benchmark", "http_test_mode": "active_test"},
+            Path("config.yml"), None,
+        )
+        self.assertIsInstance(selected, _PassThroughFilter)
+        self.assertEqual(selected.filter(b"target response", "text/plain", truncated=False), b"target response")
+        selected = _response_filter_for_run(
             {"enforce_policy": False, "run_profile": "assessment", "http_test_mode": "active_test"},
             Path("config.yml"), None,
         )

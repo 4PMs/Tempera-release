@@ -126,7 +126,8 @@ def build_worker_context(state: dict[str, Any], intent: dict[str, Any],
                         "observation_status", "evidence_sha256", "action_id", "status_code",
                         "observed_scripts", "observed_action", "observed_fields",
                         "observed_role_fields", "write_action", "request_field_set",
-                        "response_summary", "attempt_history", "attempt_history_hint")
+                        "response_summary", "attempt_history", "attempt_history_hint",
+                        "document_structure")
             if item.get(key) is not None
         }
         for item in worker_observations[-6:]
@@ -242,6 +243,7 @@ class WorkerObservation:
     response_summary: str = ""
     attempt_history: tuple[dict[str, Any], ...] = ()
     attempt_history_hint: str | None = None
+    document_structure: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         record = self._base_dict()
@@ -270,6 +272,8 @@ class WorkerObservation:
             record["attempt_history"] = deepcopy(list(self.attempt_history))
         if self.attempt_history_hint:
             record["attempt_history_hint"] = self.attempt_history_hint
+        if self.document_structure is not None:
+            record["document_structure"] = deepcopy(self.document_structure)
         return record
 
     def _base_dict(self) -> dict[str, Any]:
@@ -309,6 +313,10 @@ class WorkerObservation:
         if self.observed_fields:
             text += "; observed fields: " + ", ".join(
                 str(item.get("name")) for item in self.observed_fields[:32]
+            )
+        if self.document_structure is not None:
+            text += "; html document blocks: " + str(
+                len(self.document_structure.get("blocks", ()))
             )
         return text
 

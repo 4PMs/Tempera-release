@@ -99,6 +99,33 @@ class WorkerCapabilityTests(unittest.TestCase):
         self.assertEqual(observation["attempt_history"][0]["response_status"], 400)
         self.assertIn("already", observation["attempt_history_hint"])
 
+    def test_context_exposes_html_document_structure(self):
+        context = build_worker_context(
+            {"task_id": 7, "goal": "understand document"},
+            {"id": 11, "text": "GET http://example.test/"},
+            [],
+            type("Scope", (), {"allowed_hosts": ("example.test",),
+                                "allowed_protocols": ("http",),
+                                "allowed_ports": (80,)})(),
+            methodology=methodology_for_tool("scoped_http_get"),
+            worker_observations=[{
+                "observation_id": "obs-1",
+                "tool": "scoped_http_get",
+                "methodology_id": "http_surface_observation",
+                "target": "http://example.test/",
+                "outcome": "success",
+                "observation_status": "observed",
+                "document_structure": {
+                    "version": 1,
+                    "blocks": [{"type": "table", "rows": [["A", "B"]]}],
+                },
+            }],
+        )
+        self.assertEqual(
+            context["related_observations"][0]["document_structure"]["blocks"][0]["type"],
+            "table",
+        )
+
     def test_failure_is_not_absence_and_success_requires_observation(self):
         self.assertEqual(classify_tool_outcome("filter_failed", status_code=200),
                          ("response_error", "partial"))

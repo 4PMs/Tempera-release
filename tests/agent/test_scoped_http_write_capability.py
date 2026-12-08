@@ -110,7 +110,7 @@ class ScopedHttpWriteCapability(unittest.TestCase):
             "run_profile": "assessment",
             "http_test_mode": "active_test",
         }))
-        self.assertFalse(capability_only_http_write_enabled({
+        self.assertTrue(capability_only_http_write_enabled({
             "enforce_policy": False,
             "run_profile": "benchmark",
             "http_test_mode": "active_test",

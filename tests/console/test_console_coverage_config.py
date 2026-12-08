@@ -128,6 +128,11 @@ class Config(unittest.TestCase):
         self.assertEqual((config["run_profile"], config["http_test_mode"], config["enforce_policy"]),
                          ("assessment", "active_test", False))
 
+    def test_benchmark_capability_only_disables_runtime_approval(self):
+        config = self.build(run_profile="benchmark", http_test_mode="active_test", enforce_policy=False)
+        self.assertFalse(config["approval"]["enabled"])
+        self.assertFalse(config["approval"]["aitl"])
+
     def test_invalid_requests_are_refused_and_scope_cannot_widen(self):
         for bad in ([{"goal": ""}], [{"goal": "g", "coverage": ["x", "x"]}], [{"goal": "g", "preset": "nope"}],
                     [{"goal": "g", "asset_scope": ["http://elsewhere.example/"]}],

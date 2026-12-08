@@ -15,7 +15,11 @@ from tempera.agent.action_boundary import ActionBoundary, ActionOutcome, HttpAct
 from tempera.agent.methodology import classify_tool_outcome, methodology_for_tool
 from tempera.db.tasks import TaskStore
 from tempera.evidence.store import EvidenceStore
-from tempera.tools.diagnostic_artifact import DiagnosticArtifactReader, DiagnosticArtifactStore
+from tempera.state.html_document import extract_html_document
+from tempera.tools.diagnostic_artifact import (
+    DiagnosticArtifactReader,
+    DiagnosticArtifactStore,
+)
 from tempera.tools.registry import get_tool_capability
 from tempera.verification.safe_proof import SafeProofEngine
 
@@ -303,6 +307,7 @@ class WorkerToolResult:
     write_action: str | None = None
     request_field_set: tuple[str, ...] = ()
     response_summary: str = ""
+    document_structure: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -333,6 +338,7 @@ class WorkerToolResult:
             "write_action": self.write_action,
             "request_field_set": list(self.request_field_set),
             "response_summary": self.response_summary,
+            "document_structure": self.document_structure,
         }
 
 
@@ -698,6 +704,7 @@ class WorkerToolDispatcher:
                 f"diagnostic-{intent_id}.json", outcome.body or b"",
             )
         observed_action, observed_fields, observed_role_fields = _structured_observations(outcome.body or b"")
+        document_structure = extract_html_document(outcome.body or b"")
         return WorkerToolResult(
             tool=tool_name,
             status=outcome.status,
@@ -726,6 +733,7 @@ class WorkerToolDispatcher:
             write_action=_write_action(normalized_method, body),
             request_field_set=tuple(sorted(body)) if isinstance(body, dict) else (),
             response_summary=_response_summary(outcome.body or b"", outcome.filter_error),
+            document_structure=document_structure,
         )
 
     @staticmethod

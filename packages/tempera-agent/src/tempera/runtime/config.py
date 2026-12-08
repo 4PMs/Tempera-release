@@ -159,10 +159,10 @@ def merge_console_run_config(config_path: Path, config: dict[str, Any]) -> dict[
 
 
 def capability_only_http_write_enabled(config: dict[str, Any]) -> bool:
-    """Enable writes only for the explicitly active, policy-free assessment profile."""
+    """Enable writes only for an explicitly active, policy-free evaluation profile."""
     return (
         config.get("enforce_policy") is False
-        and config.get("run_profile") == "assessment"
+        and config.get("run_profile") in {"assessment", "benchmark"}
         and config.get("http_test_mode") == "active_test"
     )
 

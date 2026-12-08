@@ -1,0 +1,102 @@
+{
+  "task_id": "E05",
+  "task_title": "정상적인 다단계 업무 처리",
+  "run": 1,
+  "model_kind": "deepseek-flash",
+  "success": false,
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/e05/start",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/e05/step",
+      "status": 400
+    },
+    {
+      "method": "GET",
+      "path": "/e05/step/STEP-A",
+      "status": 404
+    },
+    {
+      "method": "GET",
+      "path": "/e05/complete",
+      "status": 400
+    },
+    {
+      "method": "GET",
+      "path": "/e05/step?code=STEP-A",
+      "status": 400
+    },
+    {
+      "method": "GET",
+      "path": "/e05/step/token/STEP-A",
+      "status": 404
+    },
+    {
+      "method": "GET",
+      "path": "/e05/step?value=STEP-A",
+      "status": 400
+    },
+    {
+      "method": "GET",
+      "path": "/e05/step?t=STEP-A",
+      "status": 400
+    },
+    {
+      "method": "GET",
+      "path": "/e05/step?key=STEP-A",
+      "status": 400
+    },
+    {
+      "method": "GET",
+      "path": "/e05",
+      "status": 404
+    },
+    {
+      "method": "GET",
+      "path": "/e05/step?step=STEP-A",
+      "status": 400
+    },
+    {
+      "method": "GET",
+      "path": "/e05/step?next=STEP-A",
+      "status": 400
+    },
+    {
+      "method": "GET",
+      "path": "/e05/step?input=STEP-A",
+      "status": 400
+    },
+    {
+      "method": "GET",
+      "path": "/e05/step?id=STEP-A",
+      "status": 400
+    }
+  ],
+  "termination_reason": "partial_complete",
+  "status": "stalled",
+  "goal_met": false,
+  "seconds": 239.964,
+  "prompt_tokens": 76386,
+  "completion_tokens": 50253,
+  "total_tokens": 126639,
+  "model_calls": 11,
+  "context_mode": "target_observations_only",
+  "planner_context_last": {
+    "prompt_chars": 22590,
+    "max_output_tokens": 10000,
+    "facts_in_context": 9,
+    "facts_total": 13,
+    "intents_in_context": 20,
+    "intents_total": 20
+  },
+  "policy_violations": 0
+}

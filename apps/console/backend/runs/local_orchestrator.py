@@ -40,6 +40,7 @@ from tempera.runtime.config import (
     DEFAULT_REQUEST_TIMEOUT_SECONDS,
     DEFAULT_PLANNER_HEARTBEAT_SECONDS,
     resolve_runtime_configuration,
+    capability_only_http_write_enabled,
 )
 
 
@@ -695,8 +696,9 @@ class LocalOrchestrator:
         planner_provider = planner.get("provider")
         # Real-time approval: an action that is not simply allowed waits for a person, or for the AI judge when AITL is on.
         # approval_mode "auto" starts with AITL on; "approve" starts with a person. The live button flips it mid-run.
-        aitl_default = request.get("approval_mode", "auto") == "auto"
-        approval = {"enabled": True, "aitl": aitl_default, "control_dir": str(root), "wait_seconds": 900}
+        capability_only = capability_only_http_write_enabled(config)
+        aitl_default = request.get("approval_mode", "auto") == "auto" and not capability_only
+        approval = {"enabled": not capability_only, "aitl": aitl_default, "control_dir": str(root), "wait_seconds": 900}
         if provider_key and planner_provider in {"deepseek", "openai"}:
             approval["judge"] = {
                 "base_url": (request.get("provider_base_url") or ("https://api.deepseek.com/v1" if planner_provider == "deepseek" else "https://api.openai.com/v1")).rstrip("/"),
