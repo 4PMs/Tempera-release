@@ -645,7 +645,7 @@ class TaskCoordinator:
                 state = self.store.show(task_id)
                 deadline = state['deadline_at']
                 if state['status'] in ('done', 'failed', 'timeout'):
-                    return state['status']
+                    return finish(state['status'])
                 now = self.clock()
                 if deadline is not None and (state['settling'] or now >= deadline):
                     if not state['settling'] and not self.store.begin_timeout_settlement(task_id, now=now):

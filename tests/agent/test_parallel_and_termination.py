@@ -122,6 +122,16 @@ class ParallelExecutionTests(unittest.TestCase):
 
 
 class TerminationPathTests(unittest.TestCase):
+    def test_preterminal_state_still_records_execution_metrics(self):
+        temp, store, task_id = _store()
+        self.addCleanup(temp.cleanup)
+        store.set_terminal(task_id, "done")
+
+        coordinator = TaskCoordinator(store, lambda _s: PlanResult(), lambda *a: WorkerResult())
+        self.assertEqual(coordinator.run(task_id, max_steps=None), "done")
+        self.assertEqual(coordinator.execution_metrics["termination_reason"], "done")
+        self.assertEqual(coordinator.execution_metrics["total_steps"], 0)
+
     def test_execution_metrics_are_persisted_with_worker_artifact(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
