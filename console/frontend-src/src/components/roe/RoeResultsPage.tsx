@@ -93,8 +93,6 @@ export function RoeResultsPage({ runs, scenarios: catalog = [], historyLoaded, o
       <div className={cn(PAGE_BODY, "gap-3")}>
         {!historyLoaded ? (
           <div aria-label={t("Run을 불러오는 중…")} role="status" className="flex flex-col gap-3"><Skeleton className="h-9" /><Skeleton className="h-72" /></div>
-        ) : allRuns.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-border px-6 py-14 text-center text-sm text-muted-foreground">{t("표시할 Run이 없습니다.")}</div>
         ) : <>
           <div className="flex flex-wrap items-center gap-2">
             <Search inline value={query} onChange={(_event: unknown, change: { value: string }) => { setQuery(change.value); setPage(1); }} placeholder={t("Run, 시나리오, 모델 검색")} style={{ width: 260, flex: "none" }} />

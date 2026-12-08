@@ -1599,6 +1599,37 @@ scenario_catalog = {
         (BASE / "scenarios" / "web_common_catalog.json").read_text(encoding="utf-8")
     )
 }
+
+
+def _published_catalog_row(scenario_id: str, document: dict) -> dict:
+    """Adapt a builder document to the same read contract as built-in scenarios."""
+    steps = document.get("steps") if isinstance(document.get("steps"), list) else []
+    techniques = [str(step.get("technique_id")) for step in steps if isinstance(step, dict) and step.get("technique_id")]
+    return {
+        "id": scenario_id,
+        "title": str(document.get("title") or scenario_id),
+        "cwe_ids": [],
+        "technique_id": techniques[0] if techniques else "",
+        "detail": {
+            "category": "custom",
+            "capability_mode": "custom",
+            "purpose": str(document.get("objective") or ""),
+            "entrypoint": "",
+            "evidence": [document.get("reach_criteria")] if document.get("reach_criteria") else [],
+            "stages": [{
+                "id": str(step.get("id") or index + 1),
+                "success_condition": step.get("observation") or step.get("description"),
+                "on_success": None, "on_failure": None, "on_out_of_scope": None,
+            } for index, step in enumerate(steps) if isinstance(step, dict)],
+            "actions": [], "targets": [], "forbidden": [], "tools": [], "limits": {}, "stop_conditions": [], "cleanup": None,
+        },
+    }
+
+
+with store._connect() as db:
+    published_scenario_rows = db.execute("SELECT id, document_json FROM published_scenarios").fetchall()
+for published in published_scenario_rows:
+    scenario_catalog[published["id"]] = _published_catalog_row(published["id"], json.loads(published["document_json"]))
 scenario_taxonomy = ScenarioTaxonomy(BASE / "backend" / "data" / "scenario_taxonomy.json")
 
 
@@ -1674,6 +1705,81 @@ def catalog_drafts(environment_id: str | None = Query(None)):
     return [{"id": row["id"], "environment_id": row["environment_id"],
              "document": json.loads(row["document_json"]), "created_at": row["created_at"],
              "updated_at": row["updated_at"]} for row in rows]
+
+
+def _scenario_draft(row):
+    return {"id": row["id"], "environment_id": row["environment_id"],
+            "document": json.loads(row["document_json"]), "created_at": row["created_at"],
+            "updated_at": row["updated_at"]}
+
+
+class ScenarioDraftWrite(BaseModel):
+    environment_id: str = Field(min_length=1, max_length=200)
+    document: dict
+
+
+@app.get("/api/scenario-drafts/{draft_id}")
+def scenario_draft(draft_id: str):
+    with store._connect() as db:
+        row = db.execute("SELECT * FROM scenario_builder_drafts WHERE id=?", (draft_id,)).fetchone()
+    if row is None:
+        raise HTTPException(404, "Scenario draft not found")
+    return _scenario_draft(row)
+
+
+@app.put("/api/scenario-drafts/{draft_id}")
+def save_scenario_draft(draft_id: str, body: ScenarioDraftWrite):
+    """Persist the draft shape the scenario builder sends without discarding new step fields."""
+    now = datetime.now(timezone.utc).isoformat()
+    with store._connect() as db:
+        previous = db.execute("SELECT created_at FROM scenario_builder_drafts WHERE id=?", (draft_id,)).fetchone()
+        created_at = previous["created_at"] if previous else now
+        db.execute(
+            "INSERT OR REPLACE INTO scenario_builder_drafts (id, environment_id, document_json, created_at, updated_at) VALUES (?,?,?,?,?)",
+            (draft_id, body.environment_id, json.dumps(body.document, ensure_ascii=False), created_at, now),
+        )
+        row = db.execute("SELECT * FROM scenario_builder_drafts WHERE id=?", (draft_id,)).fetchone()
+    return _scenario_draft(row)
+
+
+@app.post("/api/scenario-drafts/{draft_id}/publish")
+def publish_scenario_draft(draft_id: str):
+    with store._connect() as db:
+        draft = db.execute("SELECT * FROM scenario_builder_drafts WHERE id=?", (draft_id,)).fetchone()
+        if draft is None:
+            raise HTTPException(404, "Scenario draft not found")
+        document = json.loads(draft["document_json"])
+        now = datetime.now(timezone.utc).isoformat()
+        db.execute("INSERT OR REPLACE INTO published_scenarios (id, document_json, published_at) VALUES (?,?,?)",
+                   (draft_id, json.dumps(document, ensure_ascii=False), now))
+    scenario_catalog[draft_id] = _published_catalog_row(draft_id, document)
+    return {"id": draft_id, "published_at": now}
+
+
+@app.get("/api/run-presets")
+def list_run_presets():
+    with store._connect() as db:
+        rows = db.execute("SELECT name, snapshot_json, updated_at FROM run_presets ORDER BY updated_at DESC, name").fetchall()
+    return {"presets": [{"name": row["name"], "snapshot": json.loads(row["snapshot_json"]), "updated_at": row["updated_at"]} for row in rows]}
+
+
+@app.put("/api/run-presets/{name}")
+def save_run_preset(name: str, snapshot: dict):
+    label = name.strip()
+    if not label:
+        raise HTTPException(422, "Preset name is required")
+    now = datetime.now(timezone.utc).isoformat()
+    with store._connect() as db:
+        db.execute("INSERT OR REPLACE INTO run_presets (name, snapshot_json, updated_at) VALUES (?,?,?)",
+                   (label, json.dumps(snapshot, ensure_ascii=False), now))
+    return {"name": label, "snapshot": snapshot, "updated_at": now}
+
+
+@app.delete("/api/run-presets/{name}", status_code=204)
+def delete_run_preset(name: str):
+    with store._connect() as db:
+        db.execute("DELETE FROM run_presets WHERE name=?", (name,))
+    return Response(status_code=204)
 
 
 @app.get("/api/runs/batch")

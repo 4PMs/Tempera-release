@@ -8,7 +8,7 @@ export type Intensity = { id: IntensityId; maxSteps: string; budget: string; tim
 
 export const INTENSITIES: Intensity[] = [
   { id: "quick", maxSteps: "20", budget: "10000", timeout: "60" },
-  { id: "standard", maxSteps: "", budget: "20000", timeout: "120" },
+  { id: "standard", maxSteps: "", budget: "20000", timeout: "" },
   { id: "deep", maxSteps: "100", budget: "60000", timeout: "600" },
 ];
 
