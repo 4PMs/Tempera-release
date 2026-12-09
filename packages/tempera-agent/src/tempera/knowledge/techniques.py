@@ -85,6 +85,48 @@ CATALOG: tuple[Technique, ...] = (
             "not per item in a batched/aliased request, which can multiply a single request's effect."
         ),
     ),
+    # These two are deliberately about *how to find out*, not about any one target: they apply whenever the
+    # software is open-source and its parameter names or auth logic are unknown, regardless of which CVE,
+    # plugin, or language is involved.
+    Technique(
+        tags=("open_source", "unknown_parameters", "parameter_names", "plugin", "package", "guessing"),
+        note=(
+            "Guessing an unauthenticated handler's parameter names from its outward behavior wastes attempts and "
+            "can even hide a real vulnerability behind a 'required field missing' response. If the software is "
+            "open-source (a WordPress/CMS plugin, an npm/PyPI package, anything with a public repository or "
+            "package registry), its true parameter names and auth logic live in a public source file that is "
+            "outside this assessment's approved target scope to fetch directly -- do not propose a request to an "
+            "external host for it. Instead: exhaust what the target itself serves in scope first (a changelog, a "
+            "readme, a sourcemap, a JS file that calls the same action and names its own fields), and when those "
+            "run out, report to the operator that the handler's real parameters likely require reading this "
+            "version's public source out-of-band, naming the plugin/package and version if known, rather than "
+            "spending further in-scope attempts on guesses."
+        ),
+    ),
+    Technique(
+        tags=("missing_authorization", "nonce", "csrf_token", "sibling_endpoint", "asymmetry"),
+        note=(
+            "When one endpoint/action enforces an authorization or anti-forgery check (a nonce, a CSRF token, a "
+            "capability check) and a closely related sibling action (the same feature's other half, such as "
+            "register next to login, or update next to read) does not, that asymmetry is itself a strong signal: "
+            "the unchecked sibling is often the actual vulnerable path, not the one that kept returning 401/403."
+        ),
+    ),
+    Technique(
+        tags=("php", "jsp", "asp", "server_side_script", "source_disclosure", "action_name"),
+        note=(
+            "A GET to a server-executed script path (.php, .jsp, .aspx, ...) never returns that file's source: a "
+            "correctly configured server executes it instead, so its *output* comes back, not its code. A 404/403 "
+            "there means no route matched that path, not 'the source is unreadable' -- repeating this with "
+            "different guessed filenames will not succeed, because source disclosure over plain HTTP is itself a "
+            "separate, rarer misconfiguration (a backup/.bak/.swp file, a exposed .git/.svn directory, a debug "
+            "endpoint), not the default outcome of guessing paths. To find an action's real name or parameters "
+            "without the source, look at what the target itself already reveals: client-side JS/CSS that calls the "
+            "same feature (data-action attributes, a localized script object, a form's field names), a sitemap or "
+            "REST index, or the feature's own form markup on a page that uses it -- not further path guesses "
+            "against the interpreter."
+        ),
+    ),
 )
 
 
