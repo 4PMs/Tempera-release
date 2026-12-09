@@ -202,7 +202,10 @@ export function LiveRunPage({ runId, run, title, onStop, onTogglePane, onOpenRun
             aria-label={t("에이전트에게 추가 지시")}
             className={cn("block max-h-32 w-full resize-none border-0 bg-transparent px-4 py-3 text-sm leading-5 text-foreground shadow-none outline-none ring-0 focus:border-0 focus:shadow-none focus:outline-none focus:ring-0 placeholder:text-muted-foreground", idle ? "min-h-24" : "min-h-11")}
           />
-          <div className="flex items-center gap-2 px-3 pb-2.5">
+          {/* flex-wrap, not a single forced row: the approval menu, model name, step counter and the primary action all
+              fighting one `ml-auto` row left nothing to give under a narrow pane — wrapping lets the step counter and
+              buttons drop to a second line instead of compressing or clipping. */}
+          <div className="flex flex-wrap items-center gap-2 px-3 pb-2.5">
             <ApprovalMenu runId={runId} />
             <DraftModelPicker runId={runId} onOpenRun={onOpenRun} fallback={run?.model ? <span className="inline-flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">{logoFor(run.model) ? <ModelLogo model={run.model} className="size-3.5" /> : <Sparkles className="size-3.5 shrink-0" aria-hidden />}<span className="truncate">{run.model}</span></span> : null} />
             <span className="ml-auto flex items-center gap-2 text-xs tabular-nums text-muted-foreground">{draft.length > 3600 && <span className={draft.length >= 4000 ? "font-medium text-destructive" : undefined}>{draft.length}/4000</span>}{!idle && <>{t("단계")} {step}{max ? ` / ${max}` : ""}</>}</span>

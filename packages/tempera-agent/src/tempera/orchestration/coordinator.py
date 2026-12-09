@@ -44,6 +44,7 @@ class IntentRequest:
     # The customer objective this intent serves, and the coverage items it claims to cover once verified.
     objective_id: str | None = None
     covers: tuple[str, ...] = ()
+    attack_phase: str = "analysis"
 
 
 @dataclass(frozen=True)
@@ -433,10 +434,21 @@ class TaskCoordinator:
         # the action budget meaningful while retaining a hard safety ceiling for
         # repeated planning or finalization rounds.
         if max_planner_calls is None:
-            # One bounded finalization turn is reserved for evidence produced by
-            # the last allowed Worker action.
+            # `max_steps + 1` (one bounded finalization turn) assumed one Planner call per
+            # Worker action. In practice a single action routinely costs the Planner two calls --
+            # one to issue the http_request/scoped_http_get intent, a second to issue the
+            # diagnostic_read_artifact that actually reads what it returned, since the Worker's
+            # own completion message carries only a summary (status, sha256, extracted field
+            # names), not the filtered body -- plus occasional re-plan turns that commit no new
+            # intent at all. At that true ratio the Planner-call budget was exhausted at ~75% of
+            # the configured action budget on observed runs (e.g. 46/46 Planner calls against only
+            # 34/45 Worker actions), ending the run on `step_limit` with real action budget still
+            # unspent -- a tighter ceiling than max_steps was ever meant to express, not a
+            # deliberate ratio. Double the allowance (plus the one finalization turn) so the
+            # configured action budget, not this derived one, is what actually constrains a run.
             max_planner_calls = (
-                max_steps_ceiling if unbounded_steps else max_steps + 1
+                max_steps_ceiling if unbounded_steps
+                else min(max_steps * 2 + 1, max_steps_ceiling + 1)
             )
         planner_call_ceiling = max_steps_ceiling if unbounded_steps else max_steps_ceiling + 1
         if max_planner_calls > planner_call_ceiling:

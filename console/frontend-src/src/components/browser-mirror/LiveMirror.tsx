@@ -91,13 +91,15 @@ export function LiveMirror({ runId, live, waiting = live, model, loaded }: { run
   const box = recent && viewport && current?.box ? current.box : undefined;
   if (loaded && actions.length === 0 && !held) return <PanelEmpty>{waiting ? t("아직 브라우저 화면이 없습니다") : t("브라우저 화면이 없습니다")}</PanelEmpty>;
   return <div className="flex flex-col gap-3 p-3">
-    <div className="overflow-hidden rounded-lg border border-border bg-background">
+    <div className="@container overflow-hidden rounded-lg border border-border bg-background">
+      {/* Below ~360px of pane width (sidebar expanded, split at its minimum) the decorative dots and the control labels
+          would otherwise fight the URL for space; each drops its label and keeps only its control so the URL always has room. */}
       <div className="flex h-[34px] items-center gap-2 border-b border-border bg-secondary px-3">
-        <span className="flex gap-1.5" aria-hidden>{[0, 1, 2].map((dot) => <i key={dot} className="size-2.5 rounded-full bg-muted-foreground/30" />)}</span>
+        <span className="hidden gap-1.5 @[22rem]:flex" aria-hidden>{[0, 1, 2].map((dot) => <i key={dot} className="size-2.5 rounded-full bg-muted-foreground/30" />)}</span>
         <span className="min-w-0 flex-1 truncate rounded bg-background px-2 py-0.5 font-mono text-xs text-muted-foreground" title={url}>{url || "about:blank"}</span>
-        <label className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground"><input type="checkbox" checked={showMarks} onChange={(event) => setShowMarks(event.target.checked)} />{t("요소 번호")}</label>
-        {live && picked == null && <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-success"><Radio className="size-3.5 animate-pulse" aria-hidden />라이브</span>}
-        {picked != null && <Button type="button" variant="outline" size="sm" className="h-6 px-2 text-xs" onClick={() => setPicked(null)}>라이브</Button>}
+        <label className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground" title={t("요소 번호")}><input type="checkbox" checked={showMarks} onChange={(event) => setShowMarks(event.target.checked)} /><span className="hidden @[26rem]:inline">{t("요소 번호")}</span></label>
+        {live && picked == null && <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-success" title="라이브"><Radio className="size-3.5 animate-pulse" aria-hidden /><span className="hidden @[20rem]:inline">라이브</span></span>}
+        {picked != null && <Button type="button" variant="outline" size="sm" className="h-6 px-2 text-xs" title="라이브" onClick={() => setPicked(null)}><span className="hidden @[20rem]:inline">라이브</span><span className="@[20rem]:hidden">●</span></Button>}
       </div>
       {held ? (
         <div className="relative w-full overflow-hidden bg-black" style={{ aspectRatio: viewport ? `${viewport.width} / ${viewport.height}` : "16 / 9" }}>

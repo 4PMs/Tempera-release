@@ -36,6 +36,15 @@ class IntentContractTests(unittest.TestCase):
         self.assertEqual(second["intent_id"], "verify")
         self.assertEqual(second["depends_on"], ["discover"])
 
+    def test_attack_phase_is_persisted_for_specialist_assignment(self):
+        self.store.apply_plan(
+            self.task_id,
+            observed_worker_revision=0,
+            intents=(IntentRequest("validate", intent_id="validate", attack_phase="exploitation"),),
+        )
+        intent = self.store.show(self.task_id)["intents"][0]
+        self.assertEqual(intent["attack_phase"], "exploitation")
+
     def test_cyclic_dependencies_are_rejected_atomically(self):
         with self.assertRaisesRegex(ValueError, "cyclic"):
             self.store.apply_plan(

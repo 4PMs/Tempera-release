@@ -2983,10 +2983,6 @@ class LocalOrchestrator:
                 "status": (result or {}).get("status", "completed"),
             }
         )
-        if not findings:
-            events = [
-                event for event in events if event.get("agent_group") != "report-writer"
-            ]
         if status == "failed":
             emit(
                 {
@@ -3189,10 +3185,23 @@ class LocalOrchestrator:
         final.setdefault("roe", self._roe_result(root))
         # Findings the agent reported become a reviewable assessment; a Run that already carries one keeps it.
         if not isinstance(final.get("assessment"), dict):
+            reported_findings = (result or {}).get("findings") or []
+            reason = termination.get("reason") or "assessment_not_completed"
+            if reported_findings:
+                conclusion = None
+            elif (result or {}).get("goal_met") is True:
+                conclusion = "no_finding"
+            elif reason in {"policy_blocked", "policy_limited", "roe_blocked"}:
+                conclusion = "blocked"
+            else:
+                conclusion = "inconclusive"
             assessment, agent_events = build_assessment(
-                (result or {}).get("findings") or [],
+                reported_findings,
                 events,
                 gateway_evidence=gateway_evidence,
+                conclusion=conclusion,
+                termination_reason=reason,
+                limitations=[f"termination_reason={reason}"] if not reported_findings else None,
             )
             if assessment:
                 # ARTEX-style autonomous report flow: the finding was produced
@@ -3615,7 +3624,12 @@ class LocalOrchestrator:
         except (OSError, ValueError):
             pass
         assessment, agent_events = build_assessment(
-            previous.get("findings") or [], events, gateway_evidence=evidence
+            previous.get("findings") or [],
+            events,
+            gateway_evidence=evidence,
+            conclusion="inconclusive" if not (previous.get("findings") or []) else None,
+            termination_reason="operator_stopped",
+            limitations=["termination_reason=operator_stopped"],
         )
         final.pop("assessment", None)
         final.pop("agent_events", None)

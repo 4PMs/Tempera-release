@@ -81,11 +81,15 @@ function StepCard({ step, number, picture, query, durationS, agentLabel }: { ste
         {step.technique && <span className="text-2xs text-muted-foreground/70" title={step.technique.name}>· {step.technique.id}</span>}
         <button type="button" aria-label={t("복사")} onClick={copy} className="ml-auto grid size-5 place-items-center rounded border-0 bg-transparent p-0 text-muted-foreground shadow-none hover:text-foreground">{copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}</button>
       </div>
-      <div className={cn("space-y-2.5 rounded-lg border bg-card px-4 py-3 text-sm", violation ? "border-destructive/50" : "border-border")}>
+      {/* No bg-card and a lighter border than before: the feed is a passive log, so it should read as quieter than the
+          composer below it — the one surface actually asking for input — instead of matching it card-for-card. */}
+      <div className={cn("space-y-2.5 rounded-lg border px-4 py-3 text-sm", violation ? "border-destructive/50" : "border-border/60")}>
         {violation && <div className="flex items-center gap-1.5 text-xs font-medium text-destructive"><ShieldAlert className="size-3.5" aria-hidden />{t("RoE 위반")}{step.reason ? ` · ${step.reason}` : ""}</div>}
         {picture && <img src={picture} alt={t("이 단계의 브라우저 화면")} loading="lazy" className="block max-h-72 w-auto max-w-full rounded-lg border border-border bg-background object-contain" />}
         {step.thought && <div className="space-y-1"><div className="text-xs font-medium text-muted-foreground">{t("에이전트 판단")}</div><p className="m-0 whitespace-pre-wrap break-words leading-relaxed">{step.thought}</p></div>}
-        {guess && <div className="space-y-1"><div className="text-2xs font-medium uppercase tracking-wide text-muted-foreground/70">{t("추정 (에이전트가 설명을 남기지 않음)")}</div><p className="m-0 whitespace-pre-wrap break-words italic leading-relaxed text-muted-foreground">{guess}</p></div>}
+        {/* A guess the agent left no words for: one quiet line, not its own labeled block — it shouldn't take as much
+            weight on screen as an action the agent actually explained. */}
+        {guess && <p className="m-0 whitespace-pre-wrap break-words text-xs italic leading-relaxed text-muted-foreground/80" title={t("에이전트가 설명을 남기지 않아 호출 내용으로 추정한 것입니다")}><span className="not-italic">{t("추정")}:</span> {guess}</p>}
         {call && (
           <div className="flex items-baseline gap-3">
             <code className={cn("min-w-0 flex-1 break-all font-mono", step.thought || guess ? "text-xs text-muted-foreground" : "text-sm")}>{call}</code>
@@ -95,7 +99,7 @@ function StepCard({ step, number, picture, query, durationS, agentLabel }: { ste
         )}
         {hasDetail && (
           <div className="text-xs text-muted-foreground">
-            <button type="button" onClick={() => setOpen(!open)} aria-expanded={open || Boolean(query)} className="rounded-md border-0 bg-transparent p-0 text-xs font-normal text-muted-foreground shadow-none hover:text-foreground">{open || query ? t("접기") : t("자세히")}</button>
+            <button type="button" onClick={() => setOpen(!open)} aria-expanded={open || Boolean(query)} className="inline-flex items-center gap-0.5 rounded-md border-0 bg-transparent p-0 text-xs font-normal text-primary underline decoration-primary/40 underline-offset-2 shadow-none hover:decoration-primary">{open || query ? <ChevronDown className="size-3" aria-hidden /> : <ChevronRight className="size-3" aria-hidden />}{open || query ? t("접기") : t("자세히")}</button>
             {(open || query) && (
               <div className="mt-2 space-y-2">
                 {step.proposed ? <Block label={t("실행한 액션")}>{JSON.stringify(step.proposed, null, 2)}</Block> : null}
