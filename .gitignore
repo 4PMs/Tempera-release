@@ -13,6 +13,8 @@ __pycache__/
 # Ignore private records in older checkouts during migration.
 /input/
 /tmp/mobile-lab/
+/deployment/windows/mobile-enrollments.json
+/deployment/windows/mobile-lab/
 
 **/*.pyc
 

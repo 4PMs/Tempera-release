@@ -5,7 +5,7 @@ New-Item -ItemType Directory -Force -Path $out | Out-Null
 $stage = New-Item -ItemType Directory -Path (Join-Path $out ([guid]::NewGuid().ToString('N')))
 try {
     Copy-Item -LiteralPath (Join-Path $product 'deployment/docker/compose.yaml') -Destination $stage.FullName
-    foreach ($name in @('start.bat','stop.bat','diagnose.bat','start.ps1','stop.ps1','diagnose.ps1','README.md')) {
+    foreach ($name in @('start.bat','start-mobile-lab.bat','stop.bat','diagnose.bat','start.ps1','initialize-mobile-lab.ps1','stop.ps1','diagnose.ps1','README.md')) {
         Copy-Item -LiteralPath (Join-Path $product "deployment/windows/$name") -Destination $stage.FullName
     }
     $release = (Get-Content -Raw (Join-Path $product 'RELEASE')).Trim()
@@ -24,7 +24,7 @@ try {
     $package = Join-Path $stage.FullName 'release.zip'
     $zip = [IO.Compression.ZipFile]::Open($package, 'Create')
     try {
-        foreach ($name in @('compose.yaml','tempera-console.tar','start.bat','stop.bat','diagnose.bat','start.ps1','stop.ps1','diagnose.ps1','README.md')) {
+        foreach ($name in @('compose.yaml','tempera-console.tar','start.bat','start-mobile-lab.bat','stop.bat','diagnose.bat','start.ps1','initialize-mobile-lab.ps1','stop.ps1','diagnose.ps1','README.md')) {
             [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $stage.FullName $name), $name) | Out-Null
         }
     } finally { $zip.Dispose() }
