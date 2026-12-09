@@ -113,7 +113,8 @@ def _related_assets(task_assets: list[dict[str, Any]], intent: dict[str, Any]) -
 def build_worker_context(state: dict[str, Any], intent: dict[str, Any],
                          task_assets: list[dict[str, Any]], scope: Any, *,
                          methodology: Methodology | None = None,
-                         worker_observations: list[dict[str, Any]] = ()) -> dict[str, Any]:
+                         worker_observations: list[dict[str, Any]] = (),
+                         fresh_only: bool = False) -> dict[str, Any]:
     """Build bounded, system-owned context; task links are not treated as scope authority."""
     related_assets = _related_assets(task_assets, intent)
     related_methodology = methodology.to_dict() if methodology is not None else None
@@ -122,7 +123,7 @@ def build_worker_context(state: dict[str, Any], intent: dict[str, Any],
     related_observations = [
         {
             key: item.get(key)
-            for key in ("observation_id", "tool", "methodology_id", "target", "outcome",
+            for key in ("observation_id", "intent_id", "tool", "methodology_id", "target", "outcome",
                         "observation_status", "evidence_sha256", "action_id", "status_code",
                         "observed_scripts", "observed_action", "observed_fields",
                         "observed_role_fields", "write_action", "request_field_set",
@@ -131,6 +132,7 @@ def build_worker_context(state: dict[str, Any], intent: dict[str, Any],
             if item.get(key) is not None
         }
         for item in worker_observations[-6:]
+        if not fresh_only or item.get("intent_id") == intent.get("id")
         if not methodology or item.get("methodology_id") == methodology.id
         if target_host is None or not isinstance(item.get("target"), str)
         or (urlsplit(item["target"]).hostname or "").lower() == target_host
@@ -146,6 +148,15 @@ def build_worker_context(state: dict[str, Any], intent: dict[str, Any],
         if isinstance(fact, dict) and fact.get("state") == "confirmed"
         and isinstance(fact.get("text"), str)
         and fact.get("id") in related_fact_ids
+    ][-6:]
+    # Delegation like LangGraph's task(): the Worker gets the goal, RoE and the task's already-
+    # confirmed findings, not the Strategy Agent's reasoning or the rest of the task graph. Bounded
+    # the same way confirmed_facts is, so a long-running task cannot grow this per-intent context.
+    related_findings = [
+        {"id": finding.get("id"), "text": _bounded_text(finding.get("text"), 240)}
+        for finding in state.get("findings", ())
+        if isinstance(finding, dict) and finding.get("state") == "confirmed"
+        and isinstance(finding.get("text"), str)
     ][-6:]
     policy = getattr(scope, "impact_policy", None)
     return {
@@ -178,6 +189,7 @@ def build_worker_context(state: dict[str, Any], intent: dict[str, Any],
         ],
         "related_observations": related_observations,
         "confirmed_facts": confirmed_facts,
+        "related_findings": related_findings,
         "scope": {
             "allowed_hosts": list(getattr(scope, "allowed_hosts", ())),
             "allowed_protocols": list(getattr(scope, "allowed_protocols", ())),

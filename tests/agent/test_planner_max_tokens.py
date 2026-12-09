@@ -123,7 +123,10 @@ def test_planner_context_compacts_identical_http_observations_but_keeps_sources(
 
     assert context["context_limits"] == {"facts_in_context": 1, "facts_archived": 0,
                                           "facts_total": 2, "intents_in_context": 0,
-                                          "intents_archived": 0, "intents_total": 0}
+                                          "intents_archived": 0, "intents_total": 0,
+                                          "facts_summarized_in_closed_phases": 0,
+                                          "intents_summarized_in_closed_phases": 0,
+                                          "closed_phases": 0}
     assert context["facts"][0]["duplicate_count"] == 2
     assert context["facts"][0]["source_intent_ids"] == [3, 5]
 

@@ -36,6 +36,14 @@ OLLAMA_READ_TIMEOUT_SECONDS = DEFAULT_PROVIDER_REQUEST_TIMEOUT_SECONDS
 SUPPORTED_PROVIDERS = ("deepseek", "ollama", "openai")
 
 
+def provider_api_key(provider: str) -> str | None:
+    """Read only the selected provider's environment credential."""
+    load_dotenv()
+    return {"deepseek": os.environ.get("DEEPSEEK_API_KEY"),
+            "openai": os.environ.get("OPENAI_API_KEY"),
+            "ollama": os.environ.get("OLLAMA_API_KEY")}.get(provider)
+
+
 class PlannerProviderError(Exception):
     """Provider 호출 중 발생한 오류. credential/secret 문자열을 담지 않는다."""
 
@@ -730,3 +738,21 @@ def build_planner_provider(
         f"알 수 없는 planner provider입니다: {provider_name!r} "
         f"(지원되는 provider: {SUPPORTED_PROVIDERS})"
     )
+
+
+def build_planner_provider_chain(primary: dict, fallbacks: list[dict] | tuple[dict, ...] = ()):
+    """Build an ordered provider chain from explicit, credential-backed profiles."""
+    from tempera.agent.fallback import FallbackPlannerProvider
+
+    profiles = (primary, *fallbacks)
+    providers = []
+    for profile in profiles:
+        if not isinstance(profile, dict):
+            raise ValueError("planner fallback profiles must be objects")
+        name = str(profile.get("provider") or "").strip().lower()
+        if name not in SUPPORTED_PROVIDERS:
+            raise ValueError(f"unsupported planner provider: {name!r}")
+        providers.append(build_planner_provider(
+            name, model=profile.get("model"), api_key=profile.get("api_key") or provider_api_key(name),
+            base_url=profile.get("base_url"), timeout_seconds=profile.get("timeout_seconds")))
+    return FallbackPlannerProvider(providers) if len(providers) > 1 else providers[0]

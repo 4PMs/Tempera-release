@@ -39,6 +39,7 @@ DEFAULT_WORKER_COUNT = 1
 DEFAULT_PLANNER_HEARTBEAT_SECONDS = 5.0
 DEFAULT_PLANNER_COALESCE_SECONDS = 0.0
 DEFAULT_STALL_ROUNDS = 4
+DEFAULT_SEMANTIC_FAILURE_LIMIT = 3
 DEFAULT_SAFETY_STEP_CEILING = 1000
 
 
@@ -54,6 +55,7 @@ class RuntimeConfiguration:
     planner_heartbeat_seconds: int | float
     planner_coalesce_seconds: int | float
     stall_rounds: int
+    semantic_failure_limit: int
     safety_step_ceiling: int
 
     def as_dict(self) -> dict[str, Any]:
@@ -102,6 +104,9 @@ def resolve_runtime_configuration(config: dict[str, Any]) -> RuntimeConfiguratio
     stall_rounds = runtime.get("stall_rounds", DEFAULT_STALL_ROUNDS)
     if type(stall_rounds) is not int or stall_rounds < 1:
         raise ValueError("runtime.stall_rounds must be an integer >= 1")
+    semantic_failure_limit = runtime.get("semantic_failure_limit", DEFAULT_SEMANTIC_FAILURE_LIMIT)
+    if type(semantic_failure_limit) is not int or semantic_failure_limit < 1:
+        raise ValueError("runtime.semantic_failure_limit must be an integer >= 1")
     safety_step_ceiling = runtime.get("safety_step_ceiling", DEFAULT_SAFETY_STEP_CEILING)
     if type(safety_step_ceiling) is not int or safety_step_ceiling < 1:
         raise ValueError("runtime.safety_step_ceiling must be an integer >= 1")
@@ -116,6 +121,7 @@ def resolve_runtime_configuration(config: dict[str, Any]) -> RuntimeConfiguratio
         planner_heartbeat_seconds=positive_number("planner_heartbeat_seconds", DEFAULT_PLANNER_HEARTBEAT_SECONDS, allow_zero=True),
         planner_coalesce_seconds=positive_number("planner_coalesce_seconds", DEFAULT_PLANNER_COALESCE_SECONDS, allow_zero=True),
         stall_rounds=stall_rounds,
+        semantic_failure_limit=semantic_failure_limit,
         safety_step_ceiling=safety_step_ceiling,
     )
 

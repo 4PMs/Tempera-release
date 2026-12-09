@@ -12,8 +12,6 @@ CONTRACT_ID = "tempera.capability-contract/1"
 SUPPORTED = (
     {"capability": "http_read", "tool": "scoped_http_get", "methods": ("GET", "HEAD"),
      "limits": "one operator-approved origin; ScopeGuard, ActionBoundary, RoE, ROE-RS and the request budget apply"},
-    {"capability": "http_session", "tool": "session_ref", "methods": (),
-     "limits": "one origin-bound in-memory cookie jar per Run; session references are opaque and secrets are never persisted"},
     {"capability": "http_request", "tool": "http_request",
      "methods": ("GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"),
      "limits": "one operator-approved origin; state-changing methods require ActionBoundary, RoE, Impact Policy and operator approval"},
@@ -38,6 +36,14 @@ IMPLEMENTED_NOT_CONNECTED = (
      "note": "legacy executor; not selected by the Pentest Agent"},
     {"capability": "executor_router_policy_gate", "module": "tempera.router.executor_router",
      "note": "legacy routing; not part of the three-Agent Run"},
+    {"capability": "persistent_tmux", "module": "tempera.executor.persistent_tmux",
+     "note": "explicit-container session primitive; not exposed as a Planner tool"},
+    {"capability": "specialist_roles", "module": "tempera.agents.specialists",
+     "note": "role assignment is recorded per intent; separate model contexts are not spawned"},
+    {"capability": "knowledge_graph", "module": "tempera.knowledge.graph",
+     "note": "Run result graph derived from committed assets, intents and evidence"},
+    {"capability": "attack_chain_benchmark", "module": "tempera.benchmark.attack_chain",
+     "note": "deterministic metrics helper; external benchmark fixtures remain operator-supplied"},
 )
 
 # Not available in a Run at all.

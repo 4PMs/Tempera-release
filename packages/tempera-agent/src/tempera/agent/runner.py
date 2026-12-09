@@ -78,12 +78,18 @@ from tempera.agents.strategy.planner import (
     parse_artifact_read_intent,
     parse_http_read_intent,
 )
-from tempera.agent.provider import build_planner_provider
+from tempera.agent.provider import build_planner_provider_chain
+from tempera.agent.fresh_context import FreshContextStore
+from tempera.agents.specialists import assignments
 from tempera.db.assets import AssetStore
 from tempera.db.tasks import TaskStore
 from tempera.evidence.finding_recorder import FindingRecorder
 from tempera.evidence.store import EvidenceStore
 from tempera.executor.http_session_manager import HttpSessionManager
+from tempera.knowledge.graph import (
+    build_run_graph, plan_attack_chains, suggest_objectives_from_chains,
+)
+from tempera.benchmark.attack_chain import score_attack_chains
 from tempera.intents.goal_completion import latest_http_status
 from tempera.report.report import publish
 from tempera.roe_rs.response_filter import RoeRsResponseFilter, build_response_filter
@@ -389,14 +395,14 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
     control_channel = RunControlChannel(Path(control_file_env)) if control_file_env else None
     if planner_mode == "llm" and model_provider is None:
         load_dotenv()
-        model_provider = build_planner_provider(
-            summary["provider"], model=summary["model"],
-            api_key={
-                "deepseek": os.environ.get("DEEPSEEK_API_KEY"),
-                "openai": os.environ.get("OPENAI_API_KEY"),
-            }.get(summary["provider"]),
-            base_url=config.get("planner", {}).get("base_url"),
-        )
+        planner_config = config.get("planner", {})
+        primary_profile = {"provider": summary["provider"], "model": summary["model"],
+                           "base_url": planner_config.get("base_url")}
+        fallback_profiles = planner_config.get("fallbacks", ())
+        if fallback_profiles and (not isinstance(fallback_profiles, list)
+                                  or len(fallback_profiles) > 3):
+            raise ValueError("planner.fallbacks must contain at most 3 profiles")
+        model_provider = build_planner_provider_chain(primary_profile, fallback_profiles or ())
     if control_channel is not None and model_provider is not None:
         setattr(model_provider, "control", control_channel)
     # Every model call outside the planner (reviewers, approval judge, response screener) is metered into one log.
@@ -585,6 +591,42 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             "error": None if verdict is not None else "shadow verifier failed",
         })
 
+    def _record_session_access_relation(intent: dict, tool_result, target_value: str | None) -> None:
+        """A session/credential captured at one endpoint was used to reach another: record it as an
+        asset_edges relation (relation='enables_access_to'), live, so the next Planner turn can see
+        a path is already open instead of only learning it from the final report. Advisory only: it
+        reads an already-executed, already-filtered observation and never grants or widens access."""
+        if not target_value or getattr(tool_result, "status", None) != "filtered":
+            return
+        status_code = getattr(tool_result, "status_code", None)
+        if type(status_code) is not int or not 200 <= status_code < 300:
+            return
+        try:
+            session_ref = json.loads(intent.get("text") or "").get("session_ref")
+        except (TypeError, ValueError, AttributeError):
+            return
+        if not isinstance(session_ref, str) or not session_ref:
+            return
+        origin = session_manager.origin_of(session_ref)
+        if origin is None:
+            return
+        try:
+            target_parts = urlsplit(target_value)
+            target_port = target_parts.port or (443 if target_parts.scheme == "https" else 80)
+            target_tuple = (target_parts.scheme, (target_parts.hostname or "").lower(), target_port)
+        except ValueError:
+            return
+        if target_tuple == origin or not target_parts.hostname:
+            return  # Same endpoint the session was already bound to: not a pivot.
+        try:
+            origin_asset = assets.upsert("endpoint", f"{origin[0]}://{origin[1]}:{origin[2]}/")
+            assets.link(task_id, origin_asset, source="worker", summary="Session/credential captured here")
+            target_asset_id = assets.upsert("endpoint", target_value)
+            assets.link(task_id, target_asset_id, source="worker", summary="Reached with that session")
+            assets.link_relation(task_id, origin_asset, "enables_access_to", target_asset_id)
+        except ValueError:
+            pass  # Best-effort graph enrichment; never fail the observation over it.
+
     def record_worker_observation(intent: dict, tool_result, context: dict,
                                   *, worker_id: str | None = None, outcome: str | None = None,
                                   observation_status: str | None = None,
@@ -662,6 +704,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                 },
             )
             worker_observations.append(observation.to_dict())
+            _record_session_access_relation(intent, tool_result, target_value)
             return observation
 
     completion_judgements: list[dict[str, object]] = []
@@ -785,6 +828,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         task_assets=worker_task_assets, record_observation=record_worker_observation,
         prior_observations=lambda: _snapshot(worker_observations, worker_observation_lock),
         capability_only=capability_only,
+        persist_context=FreshContextStore(run_dir).write,
     )
     work = pentest.execute
 
@@ -822,6 +866,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         budget_gate=lambda: bool(usage_log.budget_state().get("exhausted")),
         schedule_weights=schedule_weights,
         stall_rounds=stall_rounds,
+        semantic_failure_limit=runtime_config.semantic_failure_limit,
         capability_only=capability_only,
         closing_round=any(o.get('coverage') for o in (objectives or ()) if isinstance(o, dict)),
         # Model-led claims are judged. The model-free HTTP-status mode proves only by its own deterministic match.
@@ -947,8 +992,10 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                 "intent_id": intent.get("intent_id") or intent.get("id"),
                 "node_id": intent.get("id"),
                 "state": intent.get("state"),
+                "phase": intent.get("attack_phase") or "analysis",
                 "preconditions": {
                     "depends_on": list(intent.get("depends_on") or ()),
+                    "asset_scope": list(intent.get("asset_scope") or ()),
                     "required_evidence": list(intent.get("required_evidence") or ()),
                     "completion_conditions": list(intent.get("completion_conditions") or ()),
                 },
@@ -969,6 +1016,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             }
             for intent in state["intents"]
         ],
+        "specialists": assignments(state["intents"]),
         "completion_judgements": completion_judgements,
         "objectives": state.get("objectives", []),
         "scheduling": state.get("scheduling", []),
@@ -994,6 +1042,16 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                                             if str(intent.get("status_reason") or "").startswith("dependency")],
         },
     }
+    result["attack_chain_success"] = bool(goal_met and result["attack_chain"])
+    result["knowledge_graph"] = build_run_graph(
+        assets=result["assets"], attack_chain=result["attack_chain"])
+    result["ranked_attack_chains"] = plan_attack_chains(
+        result["knowledge_graph"], objectives=state.get("objectives", ()))
+    result["suggested_objectives"] = suggest_objectives_from_chains(
+        result["ranked_attack_chains"],
+        existing={item.get("objective_id") for item in state.get("objectives", ())},
+    )
+    result["attack_chain_metrics"] = score_attack_chains([result])
     if failure_code == "token_budget_exhausted":
         result["termination_reason"] = "token_budget_exhausted"
     if verification_mode == "shadow":

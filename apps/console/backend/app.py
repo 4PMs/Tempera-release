@@ -2971,17 +2971,22 @@ def rows(path):
         return []
     if path.stat().st_size > 32 * 1024 * 1024:
         raise HTTPException(413, "이 이벤트 파일은 대화형 판정 크기를 초과합니다. 원본은 다운로드할 수 있습니다.")
+    with path.open(encoding="utf-8") as stream:
+        lines = stream.readlines()
     result = []
-    try:
-        with path.open(encoding="utf-8") as stream:
-            for line in stream:
-                if line.strip():
-                    value = json.loads(line)
-                    if not isinstance(value, dict):
-                        raise ValueError("expected an event object")
-                    result.append(value)
-    except (ValueError, UnicodeError) as exc:
-        raise HTTPException(422, f"이벤트 기록을 읽을 수 없습니다 ({path.name}, {len(result) + 1}번째 레코드).") from exc
+    for index, line in enumerate(lines):
+        if not line.strip():
+            continue
+        try:
+            value = json.loads(line)
+            if not isinstance(value, dict):
+                raise ValueError("expected an event object")
+        except (ValueError, UnicodeError):
+            # A live Run keeps appending to this file without atomic line writes, so a
+            # concurrent reader can observe a torn/partial line anywhere, not only at the
+            # end. Skip it rather than failing the whole read; it is retried on the next poll.
+            continue
+        result.append(value)
     return result
 
 

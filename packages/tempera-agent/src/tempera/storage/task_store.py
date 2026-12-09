@@ -14,7 +14,9 @@ from dataclasses import replace
 from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
 
-from tempera.intents.scheduling import action_signature, score_intent
+from tempera.intents.scheduling import (
+    MAX_SEMANTIC_FAILURES, score_intent, semantic_action_signature, vulnerability_class,
+)
 from tempera.storage import objective_ledger as ledger
 
 _TERMINAL = ('done', 'failed', 'timeout')
@@ -936,19 +938,31 @@ class TaskStore:
                     skipped.append({'node_id': row['id'], 'reason': reason})
                     continue
                 candidates.append(intent)
-            if not candidates:
-                return None
             objectives = ledger.scheduling_index(db, exp)
             seen, failed = set(), {}
             for other in db.execute("SELECT text,state FROM nodes WHERE exploration_id=? AND kind='intent' "
                                     "AND state IN ('done','running','blocked','exhausted','stopped')", (exp,)):
-                signature = action_signature(other['text'])
+                signature = semantic_action_signature(other['text'])
                 if signature is None:
                     continue
                 if other['state'] in ('done', 'running'):
                     seen.add(signature)
                 else:
                     failed[signature] = failed.get(signature, 0) + 1
+            filtered_candidates = []
+            for intent in candidates:
+                semantic_signature = semantic_action_signature(intent.get('text'))
+                if semantic_signature is not None and failed.get(semantic_signature, 0) >= MAX_SEMANTIC_FAILURES:
+                    reason = 'semantic_retry_exhausted'
+                    db.execute("UPDATE nodes SET status_reason=? WHERE id=? AND state='open'",
+                               (reason, intent['id']))
+                    skipped.append({'node_id': intent['id'], 'reason': reason,
+                                    'vulnerability_class': vulnerability_class(intent.get('text'))})
+                    continue
+                filtered_candidates.append(intent)
+            candidates = filtered_candidates
+            if not candidates:
+                return None
             scored = sorted(((score_intent(item, objectives=objectives, seen_signatures=seen,
                                            failed_attempts=failed, weights=weights), item)
                              for item in candidates), key=lambda pair: (-pair[0].total, pair[1]['id']))

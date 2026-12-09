@@ -299,6 +299,14 @@ class HttpSessionManager:
             raise ValueError("unknown session reference")
         return self._origins.get(session_ref) is not None
 
+    def origin_of(self, session_ref: str | None) -> tuple[str, str, int] | None:
+        """The (scheme, host, port) a session reference is bound to, or None when it is
+        unknown, closed, or the unbound anonymous session. Used only to attribute a captured
+        session/credential to the asset it was captured at; it never grants or widens access."""
+        if self._closed or session_ref is None or session_ref not in self._sessions:
+            return None
+        return self._origins.get(session_ref)
+
     def clear_transient_secrets(self, session_ref: str) -> None:
         """Invalidate CSRF/nonce refs previously captured for one session."""
         if self._closed or session_ref not in self._sessions:

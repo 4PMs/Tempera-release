@@ -12,7 +12,9 @@ from __future__ import annotations
 
 from collections import Counter
 
-from tempera.intents.scheduling import action_signature
+from tempera.intents.scheduling import (
+    MAX_SEMANTIC_FAILURES, action_signature, semantic_action_signature, vulnerability_class,
+)
 
 DEFAULT_STALL_ROUNDS = 4
 CAPABILITY_ONLY_STALL_ROUNDS = 16
@@ -26,7 +28,7 @@ def _coverage_attempts(state: dict) -> int:
     for intent in state.get("intents", ()):
         if intent.get("state") != "done":
             continue
-        signature = action_signature(intent.get("text"))
+        signature = semantic_action_signature(intent.get("text"))
         if not signature:
             continue
         for item in intent.get("covers") or ():
@@ -51,6 +53,7 @@ def repetition(state: dict) -> dict:
     """Same action attempted more than once, and the same action retried with the same conditions."""
     actions: Counter = Counter()
     conditions: Counter = Counter()
+    vulnerability_failures: Counter = Counter()
     for intent in state.get("intents", ()):
         if intent.get("state") not in {"done", "blocked", "exhausted", "stopped"}:
             continue
@@ -60,17 +63,30 @@ def repetition(state: dict) -> dict:
         actions[signature] += 1
         conditions[(signature, tuple(intent.get("completion_conditions") or ()),
                     tuple(intent.get("covers") or ()))] += 1
+        if intent.get("state") in {"blocked", "exhausted", "stopped"}:
+            tag = vulnerability_class(intent.get("text"))
+            if tag:
+                vulnerability_failures[tag] += 1
     return {
         "repeated_actions": sorted(sig for sig, n in actions.items() if n > 1),
         "retried_same_conditions": sorted(sig for (sig, _c, _v), n in conditions.items() if n > 1),
+        "vulnerability_class_failures": dict(sorted(vulnerability_failures.items())),
     }
 
 
+def semantic_failure_counts(state: dict) -> dict[str, int]:
+    return repetition(state)["vulnerability_class_failures"]
+
+
 class ProgressTracker:
-    def __init__(self, stall_rounds: int = DEFAULT_STALL_ROUNDS, *, capability_only: bool = False):
+    def __init__(self, stall_rounds: int = DEFAULT_STALL_ROUNDS, *, capability_only: bool = False,
+                 semantic_failure_limit: int = MAX_SEMANTIC_FAILURES):
         if type(stall_rounds) is not int or stall_rounds < 1:
             raise ValueError("stall_rounds must be a positive integer")
         self.stall_rounds = max(stall_rounds, CAPABILITY_ONLY_STALL_ROUNDS) if capability_only else stall_rounds
+        if type(semantic_failure_limit) is not int or semantic_failure_limit < 1:
+            raise ValueError("semantic_failure_limit must be a positive integer")
+        self.semantic_failure_limit = semantic_failure_limit
         self._marks: dict[str, int] | None = None
         self.idle = 0
         self.replans = 0
@@ -91,6 +107,18 @@ class ProgressTracker:
             self.idle, self.replans, self.ever_progressed = 0, 0, True
             self._replan_floor = None
             return "progress"
+        semantic_failures = semantic_failure_counts(state)
+        exhausted = {tag: count for tag, count in semantic_failures.items()
+                     if count >= self.semantic_failure_limit}
+        if exhausted and self.replans < MAX_REPLANS_PER_STALL:
+            self.replans += 1
+            self.idle = 0
+            self._replan_floor = max((i["id"] for i in state.get("intents", ()) if isinstance(i.get("id"), int)),
+                                     default=0)
+            self.events.append({"event": "semantic_replan_requested",
+                                "worker_revision": state.get("worker_revision"),
+                                "vulnerability_classes": exhausted, **repetition(state)})
+            return "replan"
         self.idle += 1
         if self.idle < self.stall_rounds:
             return "idle"
@@ -120,4 +148,5 @@ class ProgressTracker:
         """What the Strategy Agent is told when a limited re-plan is requested."""
         return {"idle_results": self.stall_rounds, "marks": progress_marks(state), **repetition(state),
                 "instruction": "No new coverage or evidence in the last results. Choose a different "
-                               "action that targets a remaining coverage gap, or propose nothing."}
+                               "vulnerability class or target path that addresses a remaining coverage gap, "
+                               "or propose nothing."}

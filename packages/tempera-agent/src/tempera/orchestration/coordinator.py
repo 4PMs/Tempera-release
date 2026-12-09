@@ -17,9 +17,12 @@ from math import isfinite
 from threading import Thread
 from time import monotonic, time
 
+from tempera.db.assets import AssetStore
 from tempera.db.tasks import TaskStore
+from tempera.knowledge.graph import build_run_graph, chains_enabled_by_access, plan_attack_chains
 from tempera.orchestration.control import AbortCause, RunControlChannel
 from tempera.orchestration.progress import DEFAULT_STALL_ROUNDS, ProgressTracker
+from tempera.intents.scheduling import MAX_SEMANTIC_FAILURES
 from tempera.verification.claims import ClaimSpec
 
 
@@ -161,6 +164,7 @@ class TaskCoordinator:
                  verification_observer=None, intent_completion_verifier=None,
                  followup_admitter=None, eligibility=None, budget_gate=None,
                  schedule_weights=None, stall_rounds=DEFAULT_STALL_ROUNDS,
+                 semantic_failure_limit=MAX_SEMANTIC_FAILURES,
                  closing_round=False, closing_round_seconds=120.0, goal_claim_verifier=None,
                  capability_only=False, control: RunControlChannel | None = None):
         if (type(planner_coalesce_seconds) not in (int, float)
@@ -199,7 +203,8 @@ class TaskCoordinator:
         self.capability_only = capability_only
         self.max_empty_plan_nudges = (CAPABILITY_ONLY_EMPTY_PLAN_NUDGES
                                       if capability_only else MAX_EMPTY_PLAN_NUDGES)
-        self.progress = ProgressTracker(stall_rounds, capability_only=capability_only)
+        self.progress = ProgressTracker(stall_rounds, capability_only=capability_only,
+                                        semantic_failure_limit=semantic_failure_limit)
         # When every objective is met, give the Strategy Agent one last look at what the Workers found, so findings
         # they support are recorded before the run closes. No new intents are accepted in that round.
         self.closing_round = closing_round
@@ -357,7 +362,44 @@ class TaskCoordinator:
         state = self.store.show(task_id)     # verification_feedback comes from the store, so it survives a restart
         if stall is not None:
             state['stall'] = stall
+        state['asset_relations'] = self._live_asset_relations(task_id)
+        state['suggested_next_steps'] = self._live_attack_chain_suggestions(task_id, state)
         return state
+
+    def _live_asset_relations(self, task_id) -> list[dict]:
+        try:
+            return AssetStore(self.store).task_asset_edges(task_id)
+        except (ValueError, TypeError, KeyError):
+            return []  # Advisory enrichment only: a lookup failure must never block planning.
+
+    def _live_attack_chain_suggestions(self, task_id, state: dict) -> list[dict]:
+        """Rank in-progress attack paths from evidence already recorded this run -- including any
+        captured-access relation (AssetStore.link_relation) -- so the Planner can see a path a
+        prior turn's evidence already opened instead of only learning it from the final report.
+        Read-only and advisory: it is handed to the Planner as a hint, never consulted by
+        ActionBoundary, and it cannot create, approve or widen anything by itself."""
+        try:
+            asset_store = AssetStore(self.store)
+            assets = asset_store.task_assets(task_id)
+            relations = state.get('asset_relations') or asset_store.task_asset_edges(task_id)
+            attack_chain = [{
+                'node_id': intent['id'],
+                'state': intent['state'],
+                'phase': intent.get('attack_phase') or 'analysis',
+                'preconditions': {
+                    'depends_on': list(intent.get('depends_on') or ()),
+                    'asset_scope': list(intent.get('asset_scope') or ()),
+                },
+                'result': {'evidence_refs': [
+                    edge['target'] for edge in state.get('edges', ())
+                    if edge['source'] == intent['id'] and edge['relation'] == 'yields'
+                ]},
+            } for intent in state.get('intents', ())]
+            graph = build_run_graph(assets=assets, attack_chain=attack_chain, asset_relations=relations)
+            ranked = plan_attack_chains(graph, objectives=state.get('objectives', ()), limit=5)
+            return chains_enabled_by_access(graph, ranked)
+        except (ValueError, TypeError, KeyError):
+            return []  # Advisory enrichment only: a lookup failure must never block planning.
 
     def run(self, task_id: int, *, owner: str = 'worker-1', max_steps: int | None = None,
             worker_count: int = 1, resident: bool = False,
