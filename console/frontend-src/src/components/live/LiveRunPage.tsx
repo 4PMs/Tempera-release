@@ -238,8 +238,10 @@ export function LiveRunPage({ runId, run, title, onStop, onTogglePane, onOpenRun
         <button type="button" aria-label={t("Run 목록")} onClick={onTogglePane} className="grid size-8 shrink-0 place-items-center rounded-md border-0 bg-transparent p-0 text-muted-foreground shadow-none hover:bg-accent hover:text-foreground max-lg:hidden"><PanelLeft className="size-4" /></button>
         <StatusMark live={live} ended={ended} paused={paused} idle={idle} />
         <h1 className="m-0 min-w-0 truncate text-sm font-medium" title={runId}>{named?.label || (idle ? t("새 Run") : title)}</h1>
+        {/* The current step count lives in the composer footer, where it's visible while actually working the Run; this line
+            only adds what that footer doesn't carry, so the two never show the same number in two places at once. */}
         <span className="min-w-0 flex-1 truncate text-xs tabular-nums text-muted-foreground">{[
-          run?.goal_step != null ? t("{n}단계에서 목표 도달", { n: run.goal_step }) : step > 0 ? t("{n}단계", { n: step }) : "",
+          run?.goal_step != null ? t("{n}단계에서 목표 도달", { n: run.goal_step }) : "",
           ...(named?.tags ?? []).map((tag) => `#${tag}`),
           stopReason === "goal_reached" ? t("목표에 도달해 중단") : stopReason?.startsWith("violations:") ? t("RoE 위반 {n}회로 중단", { n: stopReason.split(":")[1] }) : "",
           run?.duration_sec ? (run.duration_sec < 60 ? t("{n}초", { n: Math.round(run.duration_sec) }) : t("{n}분", { n: Math.round(run.duration_sec / 60) })) : "",

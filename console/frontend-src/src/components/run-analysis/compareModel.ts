@@ -103,9 +103,11 @@ export function closedLoopOf(
 }
 
 /** The Run before this one in the same scenario (the latest that started earlier), or undefined for the first. */
-export function previousRun<T extends { run_id: string; scenario?: string; started_at?: string | null; status: string }>(runs: T[], run: { run_id: string; scenario?: string; started_at?: string | null }): T | undefined {
-  if (!run.scenario || !run.started_at) return undefined;
-  return runs
-    .filter((item) => item.run_id !== run.run_id && item.scenario === run.scenario && item.started_at && item.started_at < (run.started_at as string) && ["completed", "partial", "failed", "invalid", "stopped", "interrupted"].includes(item.status))
-    .sort((a, b) => (b.started_at as string).localeCompare(a.started_at as string))[0];
+export function previousRun<T extends { run_id: string; scenario?: string; environment?: string; started_at?: string | null; status: string }>(runs: T[], run: { run_id: string; scenario?: string; environment?: string; started_at?: string | null }): T | undefined {
+  if (!run.started_at) return undefined;
+  const candidates = runs
+    .filter((item) => item.run_id !== run.run_id && item.started_at && item.started_at < run.started_at! && ["completed", "partial", "failed", "invalid", "stopped", "interrupted"].includes(item.status))
+    .sort((a, b) => (b.started_at as string).localeCompare(a.started_at as string));
+  return candidates.find((item) => run.scenario && item.scenario === run.scenario)
+    ?? candidates.find((item) => run.environment && item.environment === run.environment);
 }

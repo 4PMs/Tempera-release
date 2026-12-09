@@ -50,16 +50,17 @@ export function SidePanels({ runId, live, idle = false, log, shell, trace }: { r
   const watchBrowser = live || browser;
   const [chosen, setChosen] = useState<string>();
   const waiting = live || idle;
-  const screen = <TabsTrigger className="flex-none px-0" value="screen">{t("브라우저")}</TabsTrigger>;
   return (
     <Tabs value={chosen ?? (watchBrowser ? "screen" : "report")} onValueChange={setChosen} className="flex min-h-0 flex-1 flex-col gap-0">
-      <div className="shrink-0 overflow-x-auto pt-2">
+      {/* A tab's place never moves once it has one: whether a tab appears depends on the Run's state, but its position among
+          the others never does, so a spot that was just clicked still holds the same tab next time. Hidden overflow fades out
+          instead of cutting off sharply, so a tab scrolled out of view still reads as "more", not "gone". */}
+      <div className="shrink-0 overflow-x-auto pt-2 [mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)]">
         <TabsList variant="line" className="w-full justify-start gap-4 border-b border-border px-4">
-          {watchBrowser && screen}
+          {watchBrowser && <TabsTrigger className="flex-none px-0" value="screen">{t("브라우저")}</TabsTrigger>}
           {shell.length > 0 && <TabsTrigger className="flex-none px-0" value="terminal">{t("터미널")}</TabsTrigger>}
           <TabsTrigger className="flex-none px-0" value="taxonomy">{t("분류")}</TabsTrigger>
           <TabsTrigger className="flex-none px-0" value="report">{t("보고서")}</TabsTrigger>
-          {!watchBrowser && screen}
           <TabsTrigger className="flex-none px-0" value="artifacts">{t("아티팩트")}</TabsTrigger>
           <TabsTrigger className="flex-none px-0" value="log">{t("로그")}</TabsTrigger>
         </TabsList>

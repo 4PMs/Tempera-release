@@ -19,4 +19,15 @@ assert.equal(previousRun(runs, run("4", { scenario: "other" })), undefined);
 assert.equal(previousRun(runs, { run_id: "x", scenario: "s", started_at: null }), undefined);
 assert.equal(previousRun(runs, run("9"))?.run_id, "3", "a Run still going is not a comparison");
 
+// A legacy Run with no scenario recorded, or one renamed since, still gets a comparison: the latest finished Run of the same
+// environment stands in, so a Run history isn't silently empty just because its scenario field doesn't match.
+const envRuns = [
+  { run_id: "e1", scenario: undefined, environment: "staging", started_at: "2026-10-01T00:00:00Z", status: "completed" },
+  { run_id: "e2", scenario: "renamed-scenario", environment: "staging", started_at: "2026-10-02T00:00:00Z", status: "completed" },
+  { run_id: "e3", scenario: "other-env-scenario", environment: "prod", started_at: "2026-10-01T12:00:00Z", status: "completed" },
+];
+assert.equal(previousRun(envRuns, { run_id: "e2", scenario: "renamed-scenario", environment: "staging", started_at: "2026-10-02T00:00:00Z" })?.run_id, "e1", "no earlier Run shares the (renamed) scenario, so the latest earlier Run of the same environment is used instead");
+assert.equal(previousRun(envRuns, { run_id: "x", scenario: "unseen-scenario", environment: "prod", started_at: "2026-10-03T00:00:00Z" })?.run_id, "e3", "an environment match is only a fallback, and still only matches Runs in that same environment");
+assert.equal(previousRun(envRuns, { run_id: "x", scenario: "unseen-scenario", started_at: "2026-10-03T00:00:00Z" }), undefined, "with neither scenario nor environment to match, there is nothing to compare against");
+
 console.log("run compare model tests passed");
