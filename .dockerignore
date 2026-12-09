@@ -22,6 +22,7 @@
 !scripts/
 scripts/*
 !scripts/fetch_embedding_model.py
+!scripts/mobile_playwright_capture.mjs
 
 !console/
 !console/frontend-src/
