@@ -23,8 +23,16 @@
 
   const sessionKey = (event) =>
     event.session_id || (event.role === "planner" ? "planner" : event.intent_id ? `worker:${event.intent_id}` : "main");
-  const sessionLabel = (key) =>
-    key === "planner" ? "Planner" : key === "main" ? "기본 Agent" : key.startsWith("worker:") ? `Worker · ${key.slice(7)}` : key;
+  const sessionLabel = (key) => {
+    const labels = {
+      planner: "Planner",
+      main: "기본 Agent",
+      "mobile-assessment": "모바일 점검",
+      gateway: "독립 Gateway",
+      verification: "검증",
+    };
+    return labels[key] || (key.startsWith("worker:") ? `Worker · ${key.slice(7)}` : key);
+  };
   const sessionRank = (key) => (key === "planner" ? 0 : key === "main" ? 1 : 2);
 
   const summaryOf = (event) => {
@@ -33,6 +41,7 @@
       const parts = [action.method, action.path || action.url, action.action].filter((part) => typeof part === "string");
       if (parts.length) return parts.join(" ");
     }
+    if (typeof event.content === "string") return event.content;
     if (typeof event.intent === "string") return event.intent;
     if (typeof event.reason === "string") return event.reason;
     if (typeof event.error_type === "string") return event.error_type;

@@ -48,6 +48,7 @@ from console.backend.reporting import environment_report, environment_review
 from starlette.concurrency import run_in_threadpool
 from console.contracts.models import ConnectionTestRequest, EnvironmentCreate, EnvironmentUpdate, RunConfig
 from console.contracts.models import AssetDiscoveryRequest, AssetDiscoveryImport, EnvironmentAssetCreate, EnvironmentAssetLinkCreate
+from console.backend.mobile_registry import enrolled_mobile_options
 from console.backend.web_environment import environment_extras, validate_scope, web_candidate
 from console.backend.runs import agent_history, environment_link, finding_verification, native_coverage, orchestration_view, readiness
 from console.backend.runs import finding_view
@@ -1003,6 +1004,12 @@ def environment_assets(name: str):
     return store.list_environment_assets(name)
 
 
+@app.get("/api/mobile/enrollments")
+def mobile_enrollments():
+    """Safe enrollment choices; local serials stay on the connector host."""
+    return {"enrollments": enrolled_mobile_options()}
+
+
 @app.get("/api/environments/{name}/asset-links")
 def environment_links(name: str):
     return store.list_environment_asset_links(name)
@@ -1885,13 +1892,17 @@ def run_contract_preview(config: RunConfig):
         roe = {"id": snapshot.get("policy_id"), "version": snapshot.get("policy_version"), "policy_hash": snapshot.get("policy_hash"),
                "impact_policy": roe_contract.describe_impact_policy(compiled.get("impact_policy")),
                "effective_roe": snapshot.get("effective_roe")}
+    mobile = cfg.get("mobile") if isinstance(cfg.get("mobile"), dict) else None
     return {
-        "target": cfg["target"]["url"], "environment": cfg.get("environment_id"),
-        "scope": {"include": cfg["scope"]["operator_include_urls"], "exclude": cfg["scope"]["operator_exclude_urls"],
-                  "forbidden": cfg["scope"]["operator_forbidden"]},
+        "target": cfg.get("target", {}).get("url") if not mobile else None,
+        "mobile": mobile,
+        "environment": cfg.get("environment_id"),
+        "scope": {"include": cfg.get("scope", {}).get("operator_include_urls", []), "exclude": cfg.get("scope", {}).get("operator_exclude_urls", []),
+                  "forbidden": cfg.get("scope", {}).get("operator_forbidden", [])},
         "goal": {"goals": cfg["goal"].get("goals", []), "objectives": cfg["goal"].get("objectives", [])},
         "runtime": {key: cfg["runtime"].get(key) for key in ("max_steps", "unbounded_steps", "worker_count", "max_run_seconds")},
-        "model": {"provider": cfg["planner"]["provider"], "model": cfg["planner"]["model"], "api_key": "provided" if key_provided else "missing"},
+        "model": ({"provider": cfg["planner"]["provider"], "model": cfg["planner"]["model"], "api_key": "provided" if key_provided else "missing"}
+                  if not mobile else None),
         "budgets": {key: cfg.get(key) for key in ("run_token_budget", "max_tokens", "temperature", "seed")},
         "approval": {"mode": payload.get("approval_mode", "auto"), "aitl": cfg["approval"]["aitl"]},
         "roe": roe, "roe_tier": None if roe else payload.get("roe_tier"),
@@ -2328,6 +2339,13 @@ def live_agent_events(run_id: str, cursor: int | None = Query(None, ge=0), limit
         try:
             root = directory(run_id)
             events = rows(agent_log(root))
+            progress = root / "mobile-progress.jsonl"
+            if progress.is_file():
+                known_captures = {event.get("capture_id") for event in events if isinstance(event, dict) and event.get("capture_id")}
+                for event in rows(progress):
+                    if event.get("event") == "mobile_screen_capture" and event.get("capture_id") not in known_captures:
+                        events.append(event)
+                        known_captures.add(event.get("capture_id"))
             if not events and (native := agent_history.report(root)):
                 # Finished Agent exports only carry run.json/report.json, so derive the action stream.
                 events = list(agent_history.events(native))
@@ -2412,6 +2430,26 @@ def _browser_media(run_id: str, artifact: str, request: Request):
     if not candidate.is_file() or candidate.is_symlink():
         raise HTTPException(404, "browser artifact not found")
     return FileResponse(candidate)
+
+
+_MOBILE_CAPTURE_ID = re.compile(r"^emulator-[a-f0-9]{16}$")
+
+
+@app.get("/api/runs/{run_id}/mobile-media/{capture_id}.png")
+def mobile_capture_media(run_id: str, capture_id: str):
+    """Serve one approved emulator capture from this Run only."""
+    if coordinator_run(run_id) or not _MOBILE_CAPTURE_ID.fullmatch(capture_id):
+        raise HTTPException(404, "mobile capture not found")
+    root = directory(run_id)
+    capture_root = (root / "mobile" / "screens").resolve()
+    candidate = (capture_root / f"{capture_id}.png").resolve()
+    try:
+        candidate.relative_to(capture_root)
+    except ValueError as exc:
+        raise HTTPException(400, "invalid mobile capture") from exc
+    if not candidate.is_file() or candidate.is_symlink():
+        raise HTTPException(404, "mobile capture not found")
+    return FileResponse(candidate, media_type="image/png", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/runs/{run_id}/browser-media/{artifact:path}")
@@ -2958,9 +2996,19 @@ def download(run_id: str, source: str, name: str):
     if coordinator_client and not (RUNS / run_id / ".inventory.json").is_file():
         materialize_remote_run(run_id)
     root = directory(run_id)
-    if name not in inventory(root).get(source, {}):
+    # The published web Console historically requested local runner files
+    # under ``agent/``.  The current local orchestrator stores its canonical
+    # snapshots at the Run root, where loaders and reports consume them. Keep
+    # this narrow read-only alias so a mobile Run can use the same detail page
+    # without duplicating or moving the signed result after completion.
+    local_aliases = {
+        "agent/result.json": "result.json",
+        "agent/agent-config.json": "agent-config.json",
+    }
+    resolved_name = local_aliases.get(name, name) if source == "agent" and not coordinator_run(run_id) else name
+    if resolved_name not in inventory(root).get(source, {}):
         raise HTTPException(404, "파일 없음")
-    path = file_path(root / "gateway-export" if source == "gateway" else root, name)
+    path = file_path(root / "gateway-export" if source == "gateway" else root, resolved_name)
     if source == "gateway" and verified_gateway(root, inventory(root)["gateway"]) != "verified":
         raise HTTPException(409, "Gateway export integrity could not be verified")
     return FileResponse(path, filename=path.name, media_type="application/octet-stream")

@@ -39,9 +39,12 @@ from console.backend.runs import steering
 from console.backend.runs.loader import usage_for_run
 from console.backend.runs.local_gateway import (
     GatewayControllerClient,
+    existing_independent_gateway_evidence,
     independent_gateway_evidence,
     seal_gateway_export,
 )
+from console.backend.runs.mobile_safe_proof_request import request_configured_safe_proof
+from console.backend.runs.mobile_verification import apply_gateway_verdict
 from tempera.runtime.config import (
     DEFAULT_EXHAUSTIVE_MAX_RUN_SECONDS,
     DEFAULT_MAX_RUN_SECONDS,
@@ -351,6 +354,35 @@ def _operator_roe(base: str | None, operator: dict) -> str:
     return "\n".join(parts) + "\n"
 
 
+def _mobile_inputs(request: dict) -> dict[str, object]:
+    """Read only Console-safe mobile references; the ADB serial stays local."""
+    mobile = request.get("mobile")
+    if not isinstance(mobile, dict):
+        raise ValueError("mobile Run configuration is required")
+    device_ref = mobile.get("device_ref")
+    package_name = mobile.get("package_name")
+    if not isinstance(device_ref, str) or not re.fullmatch(r"android-[a-f0-9]{16}", device_ref):
+        raise ValueError("mobile Run requires an opaque android-* device reference")
+    if not isinstance(package_name, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+", package_name):
+        raise ValueError("mobile Run requires a valid Android package name")
+    candidate_id = mobile.get("verification_candidate_id")
+    allowed = {
+        "mobile-allow-backup-review", "mobile-debuggable-review",
+        "mobile-exported-component-review", "mobile-target-sdk-review",
+        "mobile-client-side-secret-guard-review",
+    }
+    if candidate_id is not None and candidate_id not in allowed:
+        raise ValueError("mobile verification candidate is not supported")
+    if not isinstance(mobile.get("live_preview", False), bool):
+        raise ValueError("mobile live preview must be a boolean")
+    return {
+        "device_ref": device_ref,
+        "package_name": package_name,
+        "live_preview": mobile.get("live_preview", False),
+        **({"verification_candidate_id": candidate_id} if candidate_id else {}),
+    }
+
+
 _CONFIGURATION_CONTRACT_KEYS = (
     "roe_rs_masking_mode",
     "model",
@@ -602,11 +634,17 @@ class LocalOrchestrator:
         idempotency_key: str | None = None,
         provider_key: str | None = None,
     ) -> None:
-        self._ensure_gateway_session(run_id, root)
         agent_config = root / "agent-config.json"
         config_for_launch = json.loads(agent_config.read_text(encoding="utf-8"))
+        is_mobile = isinstance(config_for_launch.get("mobile"), dict)
+        if is_mobile:
+            if resume_dir is not None:
+                raise ValueError("mobile profile Runs cannot be resumed")
+            command = [sys.executable, "-m", "tempera.mobile.runner", str(agent_config)]
+        else:
+            self._ensure_gateway_session(run_id, root)
         metadata_only = bool(config_for_launch.get("http_metadata_only"))
-        if metadata_only and resume_dir is None:
+        if not is_mobile and metadata_only and resume_dir is None:
             manifest_path = root / "http-metadata-manifest.json"
             manifest = config_for_launch.get("http_metadata_manifest")
             if not isinstance(manifest, dict):
@@ -622,7 +660,7 @@ class LocalOrchestrator:
                 str(agent_config),
                 str(manifest_path),
             ]
-        else:
+        elif not is_mobile:
             command = [sys.executable, "-m", "tempera_agent_cli.cli", "run"]
             if resume_dir is None:
                 command.append(str(agent_config))
@@ -635,7 +673,7 @@ class LocalOrchestrator:
             + os.pathsep
             + env.get("PYTHONPATH", "")
         )
-        if provider_key:
+        if provider_key and not is_mobile:
             config = json.loads(agent_config.read_text(encoding="utf-8"))
             planner_provider = (config.get("planner") or {}).get("provider")
             env[
@@ -784,6 +822,8 @@ class LocalOrchestrator:
         """Everything start() and start_draft() share: the agent config, written to disk, and the raw provider key
         (never written to disk itself; the caller decides when to save or use it)."""
         official_prompt = _official_one_day_prompt(request)
+        if request.get("mobile") is not None:
+            return self._build_mobile_config(root, request)
         operator = _operator_inputs(
             request, cve_bench_evaluator=official_prompt is not None
         )
@@ -1121,6 +1161,26 @@ class LocalOrchestrator:
             "_started": started,
         }, request.get("provider_api_key")
 
+    def _build_mobile_config(self, root: Path, request: dict) -> tuple[dict, None]:
+        """Build a bounded mobile profile Run without an HTTP target or ADB serial."""
+        mobile = _mobile_inputs(request)
+        started = _now()
+        goal = request.get("initial_instruction") or "Profile the approved Android application without accessing application data."
+        config: dict[str, object] = {
+            "mobile": mobile,
+            "goal": {"description": goal, "goals": [goal]},
+            "policy": {"execution_profile": "read_only_first"},
+            "runtime": {"artifact_dir": str(root / "agent"), "max_steps": 1, "unbounded_steps": False},
+            "approval": {"enabled": False, "aitl": False},
+        }
+        if environment_id := str(request.get("environment") or "").strip():
+            config["environment_id"] = environment_id
+        if request.get("roe_policy_snapshot"):
+            config["roe_policy_snapshot"] = request["roe_policy_snapshot"]
+        public_request = {key: value for key, value in request.items() if key != "provider_api_key"}
+        public_request = {**public_request, "run_id": root.name, "started_at": started, "execution_mode": "local"}
+        return {**public_request, "_config": config, "_target": mobile["device_ref"], "_started": started}, None
+
     def start(self, request: dict, idempotency_key: str | None = None) -> dict:
         run_id = uuid.uuid4().hex
         root = self.runs_dir / run_id
@@ -1153,23 +1213,26 @@ class LocalOrchestrator:
                 },
             },
         )
+        is_mobile = isinstance(config.get("mobile"), dict)
+        agent_group = "mobile-assessment" if is_mobile else "auto"
+        role = "worker" if is_mobile else "planner"
         initial_events = [
             {
                 "event": "session_started",
-                "agent_group": "auto",
-                "role": "planner",
+                "agent_group": agent_group,
+                "role": role,
                 "timestamp": started,
                 "kind": "agent",
-                "session_id": "auto",
+                "session_id": agent_group,
             },
             {
                 "event": "message",
-                "agent_group": "auto",
-                "role": "planner",
-                "content": "Run을 시작했습니다. 대상과 정책을 확인하는 중입니다.",
+                "agent_group": agent_group,
+                "role": role,
+                "content": "승인된 모바일 앱 프로파일을 시작했습니다." if is_mobile else "Run을 시작했습니다. 대상과 정책을 확인하는 중입니다.",
                 "timestamp": started,
                 "kind": "agent",
-                "session_id": "auto",
+                "session_id": agent_group,
             },
         ]
         (root / "agent" / "events.jsonl").parent.mkdir(parents=True, exist_ok=True)
@@ -3196,7 +3259,16 @@ class LocalOrchestrator:
                 except Exception:  # noqa: BLE001 - the closure records its own failures; a Run is never failed by it
                     pass
         else:
-            gateway_evidence = seal_gateway_export(root, run_id, actions)
+            # A mobile Safe Proof is Gateway-owned. Never replace a sealed
+            # independent export with local transport observations.
+            safe_proof = request_configured_safe_proof(root, run_id, agent_config, result or {})
+            if safe_proof is not None and isinstance((result or {}).get("mobile_assessment"), dict):
+                result["mobile_assessment"]["safe_proof"] = safe_proof
+            existing_mobile_proof = (
+                existing_independent_gateway_evidence(root, run_id)
+                if isinstance(agent_config.get("mobile"), dict) else None
+            )
+            gateway_evidence = existing_mobile_proof or seal_gateway_export(root, run_id, actions)
         final = {
             **(result or {}),
             "run_id": run_id,
@@ -3204,9 +3276,21 @@ class LocalOrchestrator:
             "termination": termination,
             "finished_at": finished,
             "evidence": gateway_evidence,
+            # Keep evidence channels explicit: gateway observations remain an
+            # independently sealed verification input, while Agent actions are
+            # merely a record of what the Agent did and claimed.
+            "evidence_channels": {
+                "agent_actions": {"event_count": len(events), "stream": "agent/events.jsonl"},
+                "independent_gateway": gateway_evidence,
+            },
             "error": error,
         }
         final.setdefault("roe", self._roe_result(root))
+        # This verdict is the only mobile path that may read sealed Gateway
+        # evidence. It runs after Agent execution and cannot become an Agent
+        # planning input.
+        if isinstance(agent_config.get("mobile"), dict):
+            apply_gateway_verdict(final, root, run_id)
         # Findings the agent reported become a reviewable assessment; a Run that already carries one keeps it.
         if not isinstance(final.get("assessment"), dict):
             reported_findings = (result or {}).get("findings") or []

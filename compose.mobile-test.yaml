@@ -1,0 +1,38 @@
+# Isolated local Console for the mobile-adapter branch.
+# Start it with: docker compose -p tempera-mobile-test -f compose.yaml -f compose.mobile-test.yaml up -d --build
+# The project name separates containers and named volumes from the regular Console.
+services:
+  console:
+    image: tempera-console:mobile-adapter-test
+    build:
+      # The base build tags the normal release image. Override, rather than
+      # append, so a test build never retags the regular Console image.
+      tags: !override
+        - tempera-console:mobile-adapter-test
+      args:
+        TEMPERA_MOBILE_SAFE_PROOF: "1"
+        TEMPERA_MOBILE_PRESENTATION_CAPTURE: "1"
+    ports: !override
+      - "127.0.0.1:${TEMPERA_MOBILE_TEST_PORT:-19080}:8000"
+    environment:
+      # This command is deployment-owned, never supplied by the Console UI.
+      TEMPERA_MOBILE_SAFE_PROOF_COMMAND: '["python","-m","tempera_gateway.mobile_safe_proof_runner"]'
+      TEMPERA_MOBILE_SAFE_PROOF_CANDIDATE_ID: ${TEMPERA_MOBILE_SAFE_PROOF_CANDIDATE_ID:-}
+      TEMPERA_MOBILE_SAFE_PROOF_PACKAGE: ${TEMPERA_MOBILE_SAFE_PROOF_PACKAGE:-}
+      TEMPERA_MOBILE_SAFE_PROOF_METHOD_ID: ${TEMPERA_MOBILE_SAFE_PROOF_METHOD_ID:-}
+      TEMPERA_MOBILE_SAFE_PROOF_MARKER: ${TEMPERA_MOBILE_SAFE_PROOF_MARKER:-}
+      TEMPERA_MOBILE_SAFE_PROOF_SCRIPT: /input/mobile/safe-proof.js
+      TEMPERA_MOBILE_FRIDA_ADDRESS: ${TEMPERA_MOBILE_FRIDA_ADDRESS:-host.docker.internal:27042}
+      TEMPERA_MOBILE_SAFE_PROOF_TIMEOUT_SECONDS: ${TEMPERA_MOBILE_SAFE_PROOF_TIMEOUT_SECONDS:-30}
+      # Optional host Gateway bridge for Windows Docker Desktop.  When set,
+      # the Console sends only a Run binding to the host-owned worker and
+      # accepts only a sealed independent export back.
+      TEMPERA_MOBILE_SAFE_PROOF_BRIDGE_DIR: /input/mobile-proof-bridge
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ${TEMPERA_MOBILE_SAFE_PROOF_SCRIPT:-./deployment/config/mobile-safe-proof.empty.js}:/input/mobile/safe-proof.js:ro
+      - ${TEMPERA_MOBILE_SAFE_PROOF_BRIDGE_HOST_DIR:-./tmp/mobile-proof-bridge}:/input/mobile-proof-bridge
+
+  gateway-controller:
+    image: tempera-console:mobile-adapter-test

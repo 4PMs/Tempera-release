@@ -1,3 +1,4 @@
+import re
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
@@ -18,6 +19,28 @@ class ObjectiveSpec(BaseModel):
     preset: Literal["exposure-review"] | None = None
     completion_conditions: list[str] = Field(default_factory=list, max_length=16)
     asset_scope: list[str] = Field(default_factory=list, max_length=16)
+
+
+class MobileRunSpec(BaseModel):
+    """Console-safe mobile Run selection; ADB enrollment stays on the connector host."""
+
+    device_ref: str = Field(pattern=r"^android-[a-f0-9]{16}$")
+    package_name: str = Field(
+        pattern=r"^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$"
+    )
+    # Presentation-only option.  The agent still accepts it only when the
+    # connector enrollment separately authorizes an emulator capture; it is
+    # never a permission to access a physical device or to automate the app.
+    live_preview: bool = False
+    # A recheck may name only a candidate emitted by the read-only Android
+    # adapter.  It is not a free-form command and never changes the app.
+    verification_candidate_id: Literal[
+        "mobile-allow-backup-review",
+        "mobile-debuggable-review",
+        "mobile-exported-component-review",
+        "mobile-target-sdk-review",
+        "mobile-client-side-secret-guard-review",
+    ] | None = None
 
 
 class RunConfig(BaseModel):
@@ -60,6 +83,9 @@ class RunConfig(BaseModel):
     upstream: str | None = None
     target: str | None = None
     target_url: str | None = None
+    # A mobile Run identifies only the locally enrolled device reference and
+    # one approved package. The raw ADB serial is never a Console field.
+    mobile: MobileRunSpec | None = None
     policy: str | None = None
     # Approved engagement RoE to bind to this Run. The console stores the
     # resulting immutable snapshot in the Coordinator request contract.
@@ -152,6 +178,12 @@ class RunConfig(BaseModel):
 
     @model_validator(mode="after")
     def _scenario_or_adhoc(self):
+        if self.mobile is not None:
+            if self.scenario.strip() or self.adhoc is not None:
+                raise ValueError("mobile Runs cannot combine a scenario or ad-hoc HTTP definition")
+            if any(value and value.strip() for value in (self.target_url, self.target, self.upstream, self.target_id)):
+                raise ValueError("mobile Runs cannot include an HTTP target")
+            return self
         has_scenario = bool(self.scenario.strip())
         if has_scenario and self.adhoc is not None:
             raise ValueError("give either a scenario or an ad-hoc definition, not both")
@@ -468,6 +500,7 @@ class EnvironmentAssetCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     asset_type: Literal[
         "external", "pc", "server", "vm", "container", "network-device",
+        "mobile-device", "mobile-application",
         "web", "web-app", "api", "service", "database", "other",
     ]
     address: str | None = Field(default=None, max_length=300)
@@ -475,6 +508,17 @@ class EnvironmentAssetCreate(BaseModel):
     ip_addresses: list[str] = Field(default_factory=list, max_length=32)
     interface_name: str | None = Field(default=None, max_length=120)
     platform: str | None = Field(default=None, max_length=120)
+
+    @model_validator(mode="after")
+    def mobile_assets_keep_only_safe_identifiers(self):
+        value = (self.address or "").strip()
+        if self.asset_type == "mobile-device" and value and not re.fullmatch(r"android-[a-f0-9]{16}", value):
+            raise ValueError("mobile-device address must be an opaque android-* device reference")
+        if self.asset_type == "mobile-application" and value and not re.fullmatch(
+            r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+", value
+        ):
+            raise ValueError("mobile-application address must be an Android package name")
+        return self
 
 
 class EnvironmentAssetLinkCreate(BaseModel):
@@ -518,7 +562,7 @@ class AssetDiscoveryRequest(BaseModel):
 class AssetDiscoveryCandidate(BaseModel):
     id: str = Field(min_length=2, max_length=80, pattern=r"^[A-Za-z0-9_-]+$")
     name: str = Field(min_length=1, max_length=200)
-    asset_type: Literal["pc", "server", "vm", "container", "network-device", "interface", "service", "web-app", "api", "other"]
+    asset_type: Literal["pc", "server", "vm", "container", "network-device", "mobile-device", "mobile-application", "interface", "service", "web-app", "api", "other"]
     address: str | None = Field(default=None, max_length=300)
     description: str | None = Field(default=None, max_length=1000)
     parent_id: str | None = Field(default=None, max_length=80)
@@ -572,7 +616,7 @@ class EnvironmentContact(BaseModel):
 
 EnvironmentType = Literal[
     "pc", "server", "vm", "container", "network-device",
-    "web-app", "api", "network", "service", "other",
+    "mobile-device", "mobile-application", "web-app", "api", "network", "service", "other",
 ]
 
 

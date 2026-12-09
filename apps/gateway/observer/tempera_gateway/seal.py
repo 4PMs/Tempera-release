@@ -49,6 +49,22 @@ def _client_url(attributes: dict[str, Any]) -> str | None:
 
 def _flatten(event: dict[str, Any]) -> dict[str, Any]:
     attributes = event.get("attributes") if isinstance(event.get("attributes"), dict) else {}
+    if event.get("kind") == "mobile_safe_proof":
+        # Preserve only the Gateway-owned, non-sensitive Safe Proof contract.
+        # Target process output, app data, and the transient proof value never
+        # enter a sealed export.
+        allowed = (
+            "candidate_id", "package_name", "apk_sha256", "observation",
+            "safe_proof_approved", "proof_method_id", "proof_sha256",
+        )
+        return {
+            "run_id": event.get("run_id"),
+            "kind": "mobile_safe_proof",
+            "source": "gateway",
+            "independent": True,
+            "observed_by": OBSERVER,
+            "attributes": {key: attributes.get(key) for key in allowed},
+        }
     identity = attributes.get("policy_identity") if isinstance(attributes.get("policy_identity"), dict) else {}
     action_id = attributes.get("action_id") or identity.get("action_id")
     return {

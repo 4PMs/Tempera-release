@@ -2,6 +2,7 @@
 /tests/artifacts/
 /.gateway-local/
 .env
+node_modules/
 __pycache__/
 .pytest_cache/
 *.pyc
@@ -11,6 +12,7 @@ __pycache__/
 /gateway/*
 # Ignore private records in older checkouts during migration.
 /input/
+/tmp/mobile-lab/
 
 **/*.pyc
 

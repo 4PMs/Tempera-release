@@ -1,6 +1,7 @@
 """Common typed envelope for planner-proposed actions."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any, ClassVar
 
@@ -55,12 +56,76 @@ class FileWritePayload:
         return payload
 
 
-ActionPayload = HttpActionPayload | ShellCommandPayload | FileWritePayload
+@dataclass
+class MobileDeviceBaselinePayload:
+    """Opaque enrolled-device reference for a minimal Android posture check.
+
+    This deliberately cannot carry a raw ADB serial, package name, shell
+    command, file path, or capture request.  The local connector resolves the
+    opaque reference to its private enrollment policy.
+    """
+
+    device_ref: str
+
+    def validate(self) -> None:
+        if not isinstance(self.device_ref, str) or not self.device_ref.startswith("android-"):
+            raise ValueError("mobile_device_baseline payload requires an android-* device_ref")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"device_ref": self.device_ref}
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> MobileDeviceBaselinePayload:
+        _reject_unknown_payload_fields(data, {"device_ref"})
+        if "device_ref" not in data:
+            raise ValueError("mobile_device_baseline payload requires device_ref")
+        payload = cls(device_ref=data["device_ref"])
+        payload.validate()
+        return payload
+
+
+@dataclass
+class MobileApplicationProfilePayload:
+    """An opaque device reference plus exactly one approved Android package."""
+
+    device_ref: str
+    package_name: str
+
+    def validate(self) -> None:
+        if not isinstance(self.device_ref, str) or not self.device_ref.startswith("android-"):
+            raise ValueError("mobile_app_profile payload requires an android-* device_ref")
+        if not isinstance(self.package_name, str) or not re.fullmatch(
+            r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+", self.package_name
+        ):
+            raise ValueError("mobile_app_profile payload requires a valid Android package name")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"device_ref": self.device_ref, "package_name": self.package_name}
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> MobileApplicationProfilePayload:
+        _reject_unknown_payload_fields(data, {"device_ref", "package_name"})
+        if "device_ref" not in data or "package_name" not in data:
+            raise ValueError("mobile_app_profile payload requires device_ref and package_name")
+        payload = cls(device_ref=data["device_ref"], package_name=data["package_name"])
+        payload.validate()
+        return payload
+
+
+ActionPayload = (
+    HttpActionPayload
+    | ShellCommandPayload
+    | FileWritePayload
+    | MobileDeviceBaselinePayload
+    | MobileApplicationProfilePayload
+)
 
 _PAYLOAD_TYPES: dict[str, type[ActionPayload]] = {
     "http_request": HttpActionPayload,
     "shell_command": ShellCommandPayload,
     "file_write": FileWritePayload,
+    "mobile_device_baseline": MobileDeviceBaselinePayload,
+    "mobile_app_profile": MobileApplicationProfilePayload,
 }
 
 

@@ -22,6 +22,8 @@ from tempera.scope.models import HttpScopeRule
 from tempera.state.action_envelope import (
     ActionEnvelope,
     FileWritePayload,
+    MobileApplicationProfilePayload,
+    MobileDeviceBaselinePayload,
     ShellCommandPayload,
 )
 from tempera.state.http_action import HttpActionPayload
@@ -114,12 +116,14 @@ class ActionProposal:
     reason: str = ""  # 행동의 이유 (공통 필드)
     risk: str = "low" # 위험도 (공통 필드)
     may_modify_state: bool = False # 상태를 수정할 수 있는지 여부(서버상태를 바꿀 수 있는가?) (공통 필드)
-    action_type: str = "http_request" # http_request / shell_command / file_write
+    action_type: str = "http_request" # http_request / shell_command / file_write / mobile_device_baseline / mobile_app_profile
     action_id: str | None = None # Runtime이 부여하는 실행 추적 ID. 기본값은 None.
     command: str = ""  # shell_command 전용: 실행을 "제안"하는 명령 문자열. 실제 실행은 하지 않는다.
     path: str = ""  # file_write 전용: 쓰려는 파일 경로. 실제 쓰기는 하지 않는다.
     content: str = ""  # file_write 전용: 쓰려는 파일 내용. 실제 쓰기는 하지 않는다.
     container_id: str = ""  # shell_command를 실행할 Docker container id.
+    device_ref: str = ""  # mobile_device_baseline 전용: opaque Android device reference.
+    package_name: str = ""  # mobile_app_profile 전용: one approved Android package.
 
     query: dict[str, str] = field(default_factory=dict)
     headers: dict[str, str] = field(default_factory=dict)
@@ -146,10 +150,12 @@ class ActionProposal:
         "http_request",
         "shell_command",
         "file_write",
+        "mobile_device_baseline",
+        "mobile_app_profile",
     )
 
     @property
-    def payload(self) -> HttpActionPayload | ShellCommandPayload | FileWritePayload:
+    def payload(self) -> HttpActionPayload | ShellCommandPayload | FileWritePayload | MobileDeviceBaselinePayload | MobileApplicationProfilePayload:
         """현재 flat compatibility fields를 canonical typed payload로 변환한다."""
         if self.action_type == "http_request":
             return HttpActionPayload(
@@ -172,6 +178,13 @@ class ActionProposal:
             )
         if self.action_type == "file_write":
             return FileWritePayload(path=self.path, content=self.content)
+        if self.action_type == "mobile_device_baseline":
+            return MobileDeviceBaselinePayload(device_ref=self.device_ref)
+        if self.action_type == "mobile_app_profile":
+            return MobileApplicationProfilePayload(
+                device_ref=self.device_ref,
+                package_name=self.package_name,
+            )
         raise ValueError(f"허용되지 않은 action_type입니다: {self.action_type!r}")
 
     def to_envelope(self) -> ActionEnvelope:
@@ -227,6 +240,14 @@ class ActionProposal:
                 **common,
                 path=envelope.payload.path,
                 content=envelope.payload.content,
+            )
+        if isinstance(envelope.payload, MobileDeviceBaselinePayload):
+            return cls(**common, device_ref=envelope.payload.device_ref)
+        if isinstance(envelope.payload, MobileApplicationProfilePayload):
+            return cls(
+                **common,
+                device_ref=envelope.payload.device_ref,
+                package_name=envelope.payload.package_name,
             )
         raise TypeError(f"지원하지 않는 payload 타입입니다: {type(envelope.payload)!r}")
 

@@ -60,7 +60,7 @@ export const CHECK_STATUS_TONE: Record<CheckStatus, Tone> = { pass: "success", w
 export const BLOCKING = BLOCKING_CHECKS;
 
 export const DAY_LABEL = [msg("월"), msg("화"), msg("수"), msg("목"), msg("금"), msg("토"), msg("일")];
-export const ASSET_LABEL: Record<string, string> = { docker: msg("컨테이너"), container: msg("컨테이너"), vm: "VM", pc: "PC", server: msg("서버"), "network-device": msg("네트워크 장비"), "web-app": msg("Web 앱"), api: "API", network: msg("네트워크"), service: msg("서비스"), other: msg("기타") };
+export const ASSET_LABEL: Record<string, string> = { docker: msg("컨테이너"), container: msg("컨테이너"), vm: "VM", pc: "PC", server: msg("서버"), "network-device": msg("네트워크 장비"), "mobile-device": msg("모바일 기기"), "mobile-application": msg("모바일 앱"), "web-app": msg("Web 앱"), api: "API", network: msg("네트워크"), service: msg("서비스"), other: msg("기타") };
 
 /** The kinds the server accepts (`EnvironmentType`), with what the address field asks for each: a host for a machine, a URL for a web app, host:port for a service. */
 export const ASSET_TYPES = [
@@ -71,6 +71,8 @@ export const ASSET_TYPES = [
   { value: "pc", address: "IP / 호스트", placeholder: "10.20.30.41" },
   { value: "container", address: "호스트 : 포트", placeholder: "10.20.30.40:2375" },
   { value: "network-device", address: "장비 IP / 호스트", placeholder: "10.20.30.1" },
+  { value: "mobile-device", address: "기기 참조", placeholder: "android-0123456789abcdef" },
+  { value: "mobile-application", address: "패키지명", placeholder: "com.example.app" },
   { value: "network", address: "대표 IP / 호스트", placeholder: "10.20.30.1" },
   { value: "service", address: "호스트 : 포트", placeholder: "10.20.30.40:5432" },
   { value: "other", address: "IP / 호스트 / URL", placeholder: "10.20.30.40:8080" },
