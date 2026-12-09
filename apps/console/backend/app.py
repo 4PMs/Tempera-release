@@ -1799,7 +1799,7 @@ def active_batch_jobs():
 def _prepare_run_payload(config: RunConfig, *, draft: bool = False) -> dict:
     """What start_batch and the draft endpoint both need resolved before the orchestrator ever sees the request: the
     provider key (never returned to the browser or written to the run directory as plain text) and the RoE filter text."""
-    if not draft and not config.model.strip():
+    if not draft and config.mobile is None and not config.model.strip():
         raise HTTPException(422, "모델을 선택하세요")
     payload = config.model_dump(mode="json", exclude_none=True)
     if config.provider_api_key is not None:

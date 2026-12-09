@@ -27,6 +27,7 @@ import { DEFAULT_SETTINGS } from "./runSettings";
 import { builderText } from "../scenario-builder/catalogCopy";
 import { useKorean } from "@/lib/koreanText";
 import { RunFormSection as Section } from "./RunFormSection";
+import { MobileRunPanel } from "./MobileRunPanel";
 
 type Form = ReturnType<typeof useRunForm>;
 
@@ -170,7 +171,8 @@ function AdhocScope({ form }: { form: Form }) {
  * as artex puts the few things that must be filled first and folds the rest away: the target and the model are open, the scope opens when it has
  * something to say, and the limits are folded until wanted.
  */
-export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onFirstPromptChange, started }: { form: Form; scenarios: Scenario[]; scenariosLoading: boolean; firstPrompt: string; onFirstPromptChange: (value: string) => void; started: boolean }) {
+export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onFirstPromptChange, started, start, onStarted }: { form: Form; scenarios: Scenario[]; scenariosLoading: boolean; firstPrompt: string; onFirstPromptChange: (value: string) => void; started: boolean; start: (requests: object[]) => Promise<string | undefined>; onStarted: () => void }) {
+  const [runKind, setRunKind] = useState<"web" | "mobile">("web");
   const lang = useLang();
   const ko = useKorean([builderText(form.description ?? "")]);
   const [authorized, setAuthorized] = useState(false);
@@ -221,6 +223,15 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
 
   return (
     <main className="min-h-0 flex-1 overflow-y-auto" aria-label={t("팬테스팅")}>
+      <div className="mx-auto w-full max-w-[1440px] px-4 pt-4 md:px-6">
+        <TabBar activeTabId={runKind} onChange={(_event: unknown, change: { selectedTabId?: string }) => setRunKind(String(change.selectedTabId) as "web" | "mobile")}>
+          <TabBar.Tab tabId="web" label={t("웹/API 점검")} />
+          <TabBar.Tab tabId="mobile" label={t("Android 모바일 앱")} />
+        </TabBar>
+      </div>
+      {runKind === "mobile" ? (
+        <MobileRunPanel environments={form.environments.filter((item) => item.asset_type === "mobile-device" || item.asset_type === "mobile-application")} start={start} onStarted={onStarted} />
+      ) : (
       <form onSubmit={(event) => event.preventDefault()} className="mx-auto grid w-full max-w-[1440px] gap-5 px-4 pb-8 pt-4 md:px-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-5">
           <Section id="section-goal" title={t("점검 목표")} need={adhocMode ? "required" : "optional"} showErrors={attempted}
@@ -359,6 +370,7 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
 
         <LaunchSummary form={form} targets={targets} checks={checks} authorized={authorized} onAuthorized={onAuthorized} started={started} onGo={go} firstPrompt={firstPrompt} />
       </form>
+      )}
     </main>
   );
 }

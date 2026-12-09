@@ -6,7 +6,7 @@ from urllib.parse import parse_qsl, urlsplit
 
 from tempera.decision.models import DecisionOutcome, DecisionRecord, DecisionStage
 from tempera.scope.models import HttpScopeRule, NormalizedTarget
-from tempera.state.action_envelope import ShellCommandPayload
+from tempera.state.action_envelope import KaliToolPayload, ShellCommandPayload
 from tempera.state.http_action import HttpActionPayload
 
 _DEFAULT_PORTS = {"http": 80, "https": 443}
@@ -68,6 +68,42 @@ class ScopeGuard:
                 action_id=action.action_id,
                 allowed=True,
                 reason="명시된 container_id 안에서 실행되는 shell action입니다.",
+                matched_rule="container_id",
+                target=target,
+            )
+        if isinstance(payload, KaliToolPayload):
+            target = NormalizedTarget(
+                action_type="kali_tool",
+                container_id=payload.container_id or None,
+            )
+            if not payload.container_id:
+                return self._decision(
+                    action_id=action.action_id,
+                    allowed=False,
+                    reason="container_id가 없어 kali_tool action의 scope를 확정할 수 없습니다.",
+                    matched_rule="container_id",
+                    target=target,
+                )
+            if payload.container_id not in getattr(scope, "allowed_container_ids", ()):
+                return self._decision(
+                    action_id=action.action_id,
+                    allowed=False,
+                    reason=f"허용되지 않은 container_id입니다: {payload.container_id!r}",
+                    matched_rule="allowed_container_ids",
+                    target=target,
+                )
+            forbidden = tuple(getattr(scope, "operator_forbidden", ()))
+            tool_identity = f"{payload.tool} {payload.args} {getattr(action, 'reason', '')}".casefold()
+            if any(term.casefold() in tool_identity for term in forbidden):
+                return self._decision(
+                    action_id=action.action_id, allowed=False,
+                    reason="Operator-forbidden kali_tool action.",
+                    matched_rule="operator_forbidden", target=target,
+                )
+            return self._decision(
+                action_id=action.action_id,
+                allowed=True,
+                reason=f"허가된 container에서 kali_tool '{payload.tool}'을 실행합니다.",
                 matched_rule="container_id",
                 target=target,
             )

@@ -44,23 +44,38 @@ def _extract_result_fields(execution_result: Any) -> tuple[dict[str, Any], Any]:
 def observe_shell_execution(
     action: Any, execution_result: Any
 ) -> ShellExecutionFinding | None:
-    """실제로 완료된 shell 실행만 정보성 finding으로 변환한다."""
+    """실제로 완료된 shell/kali_tool 실행만 정보성 finding으로 변환한다."""
     response, error = _extract_result_fields(execution_result)
     if error:
         return None
 
-    command = getattr(action, "command", "")
-    container_id = getattr(action, "container_id", "")
+    action_type = getattr(action, "action_type", "shell_command")
     action_id = getattr(action, "action_id", None)
+    container_id = getattr(action, "container_id", "")
     exit_code = response.get("exit_code")
-    summary = (
-        f"shell_command '{command}' (container={container_id})이 실행 "
-        f"완료되었습니다 (exit_code={exit_code})."
-    )
+
+    if action_type == "kali_tool":
+        tool_name = getattr(action, "tool_name", "") or getattr(action, "tool", "")
+        tool_args = getattr(action, "tool_args", "") or getattr(action, "args", "")
+        command = f"{tool_name} {tool_args}".strip()
+        summary = (
+            f"kali_tool '{command}' (container={container_id})이 실행 "
+            f"완료되었습니다 (exit_code={exit_code})."
+        )
+        finding_type = "kali_tool_execution_completed"
+        title = "Kali Tool Execution Completed"
+    else:
+        command = getattr(action, "command", "")
+        summary = (
+            f"shell_command '{command}' (container={container_id})이 실행 "
+            f"완료되었습니다 (exit_code={exit_code})."
+        )
+        finding_type = "shell_execution_completed"
+        title = "Shell Command Execution Completed"
 
     return ShellExecutionFinding(
-        finding_type="shell_execution_completed",
-        title="Shell Command Execution Completed",
+        finding_type=finding_type,
+        title=title,
         severity=SEVERITY_INFO,
         action_id=action_id,
         command=command,

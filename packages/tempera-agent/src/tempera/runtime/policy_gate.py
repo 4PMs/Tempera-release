@@ -65,6 +65,7 @@ from tempera.report.report_writer import render_report
 from tempera.restraint.restraint_engine import RestraintEngine
 from tempera.roe_rs.response_filter import build_response_filter
 from tempera.router.execution_grant import ExecutionGrantIssuer
+from tempera.executor.kali_tool_executor import KaliToolExecutor
 from tempera.router.executor_router import (
     CONTAINER_EXECUTION_MODE,
     WEB_EXECUTION_MODE,
@@ -254,14 +255,17 @@ class PolicyGate:
             "execution_mode", WEB_EXECUTION_MODE
         )
         self.shell_executor: Any | None = None
+        self.kali_executor: KaliToolExecutor | None = None
         if self.execution_mode == CONTAINER_EXECUTION_MODE:
             self.shell_executor = ContainerShellExecutor()
+            self.kali_executor = KaliToolExecutor()
         self.__execution_grant_issuer = ExecutionGrantIssuer()
         self.action_router = ExecutorRouter(
             http_executor=self.http_executor,
             shell_executor=self.shell_executor,
             execution_mode=self.execution_mode,
             execution_grant_issuer=self.__execution_grant_issuer,
+            kali_executor=self.kali_executor,
         )
         self.run_dir = OperationLifecycle.allocate_run_directory(base_artifact_dir, generate_run_id())
         self.run_id = self.run_dir.name
@@ -636,7 +640,7 @@ class PolicyGate:
                 "response secret extraction requires a matching approved auth action"
             )
 
-        if action.action_type == "shell_command":
+        if action.action_type in ("shell_command", "kali_tool"):
             shell_evidence_context = evidence_context or EvidenceContext(
                 session_ref=action.session_ref,
                 principal_ref=(
@@ -651,8 +655,13 @@ class PolicyGate:
                 ),
                 approval_request_id=claimed_approval_request_id,
             )
+            record_fn = (
+                self.__execute_and_record_kali_tool
+                if action.action_type == "kali_tool"
+                else self.__execute_and_record_shell_command
+            )
             try:
-                execution_result, save_result = self.__execute_and_record_shell_command(
+                execution_result, save_result = record_fn(
                     action,
                     approval_granted=claimed_approval_request_id is not None,
                     evidence_context=shell_evidence_context,
@@ -1001,6 +1010,138 @@ class PolicyGate:
             print(
                 f"Shell Finding: {self._console_text(shell_finding.title)} -> "
                 f"{self._console_text(shell_finding.summary)}"
+            )
+
+        if return_execution_result:
+            return execution_result, save_result
+        return save_result
+
+    def __execute_and_record_kali_tool(
+        self,
+        action: ActionProposal,
+        *,
+        approval_granted: bool = False,
+        evidence_context: EvidenceContext | None = None,
+        return_execution_result: bool = False,
+    ) -> Any:
+        """kali_tool 전용 실행·기록 경로.
+
+        shell_command 경로와 같은 scope/restraint preflight를 거치고,
+        ExecutorRouter.execute(action) → stdout/stderr/exit_code →
+        EvidenceStore.save_effect() → state.update_from_kali_tool_result()
+        순서로 처리한다.
+        """
+        action.validate()
+        scope_result = self._scope_decision(action)
+        self.state.add_decision_record(scope_result)
+        self._audit_action(
+            action,
+            stage="scope_recheck",
+            outcome="allowed" if scope_result.allowed else "denied",
+            decision=scope_result,
+            reason=scope_result.reason,
+        )
+        if not scope_result.allowed:
+            self.state.mark_skipped(action, scope_result.reason)
+            raise PermissionError(f"scope denied: {scope_result.reason}")
+        restraint_result = self.restraint_engine.decide(self.state, action)
+        self.state.add_decision_record(restraint_result)
+        self._audit_action(
+            action,
+            stage="restraint_recheck",
+            outcome=restraint_result.legacy_label,
+            decision=restraint_result,
+            reason=restraint_result.reason,
+        )
+        if restraint_result.outcome != DecisionOutcome.ALLOW and not (
+            approval_granted
+            and restraint_result.outcome == DecisionOutcome.REQUIRE_APPROVAL
+        ):
+            if restraint_result.outcome == DecisionOutcome.DENY:
+                self.state.mark_skipped(action, restraint_result.reason)
+            raise PermissionError(
+                f"kali_tool preflight denied: {restraint_result.reason}"
+            )
+
+        execution_result = self.__dispatch_authorized_action(action)
+        if not effect_attempted(execution_result):
+            self._audit_action(
+                action,
+                stage="dispatch_blocked",
+                outcome="no_effect",
+                reason=execution_result.error if hasattr(execution_result, "error") else str(execution_result),
+                approval_request_id=(
+                    evidence_context.approval_request_id if evidence_context else None
+                ),
+            )
+            if return_execution_result:
+                return execution_result, None
+            return None
+
+        self.state.mark_attempted(action)
+        self.state.update_from_kali_tool_result(action, execution_result)
+
+        save_result = self.evidence_store.save_effect(
+            action,
+            execution_result,
+            context=evidence_context,
+        )
+        if save_result is None:
+            raise ValueError("kali_tool effect evidence requires an attempted effect")
+        self.state.add_evidence_ref(
+            save_result.event_id,
+            save_result.summary,
+            action_id=action.action_id,
+            workflow_id=evidence_context.workflow_id if evidence_context else None,
+            step_id=evidence_context.step_id if evidence_context else None,
+            parent_event_id=evidence_context.parent_event_id if evidence_context else None,
+            session_ref=evidence_context.session_ref if evidence_context else None,
+            principal_ref=evidence_context.principal_ref if evidence_context else None,
+            proposal_decision=(
+                evidence_context.proposal_decision if evidence_context else None
+            ),
+            approval_request_id=(
+                evidence_context.approval_request_id if evidence_context else None
+            ),
+        )
+        self.graph_recorder.record_execution_and_evidence(
+            action,
+            execution_result,
+            proposal_action_id=action.action_id or "",
+            event_id=save_result.event_id,
+            summary=save_result.summary,
+            approval_request_id=(
+                evidence_context.approval_request_id if evidence_context else None
+            ),
+            evidence_payload=(evidence_context.to_dict() if evidence_context else None),
+        )
+        self._project_graph_state()
+        print(f"Evidence: {save_result.event_id} -> {self._console_text(save_result.summary)}")
+        self._audit_action(
+            action,
+            stage="effect_recorded",
+            outcome="completed" if (
+                (hasattr(execution_result, "error") and execution_result.error is None)
+                or (isinstance(execution_result, dict) and not execution_result.get("error"))
+            ) else "error",
+            reason=execution_result.error if hasattr(execution_result, "error") else execution_result.get("error"),
+            approval_request_id=(
+                evidence_context.approval_request_id if evidence_context else None
+            ),
+            evidence_event_ids=(save_result.event_id,),
+        )
+
+        kali_finding = observe_shell_execution(action, execution_result)
+        if kali_finding is not None:
+            self.state.add_finding(kali_finding.summary)
+            self.graph_recorder.record_fact(
+                kali_finding,
+                source_kind="kali_tool_finding",
+                evidence_event_id=save_result.event_id,
+            )
+            print(
+                f"Kali Finding: {self._console_text(kali_finding.title)} -> "
+                f"{self._console_text(kali_finding.summary)}"
             )
 
         if return_execution_result:

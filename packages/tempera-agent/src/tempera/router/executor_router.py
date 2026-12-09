@@ -31,6 +31,7 @@ from typing import Any
 
 from tempera.executor.container_shell_executor import ShellExecutionAuthorization
 from tempera.executor.http_executor import HttpExecutionAuthorization, HttpExecutor
+from tempera.executor.kali_tool_executor import KaliToolExecutor
 from tempera.executor.protocol import ExecutorBinding, RouterAuthorizedExecutor
 from tempera.router.execution_grant import ExecutionGrant, ExecutionGrantIssuer
 from tempera.state.action_envelope import ActionEnvelope
@@ -126,11 +127,13 @@ class ExecutorRouter:
         shell_executor: Any | None = None,
         execution_mode: str = WEB_EXECUTION_MODE,
         execution_grant_issuer: ExecutionGrantIssuer | None = None,
+        kali_executor: KaliToolExecutor | None = None,
         *,
         executor_bindings: Iterable[ExecutorBinding] = (),
     ) -> None:
         self.http_executor = http_executor
         self.shell_executor = shell_executor
+        self.kali_executor = kali_executor
         self.execution_mode = execution_mode
         self.__execution_grant_issuer = execution_grant_issuer
         self.requires_execution_grant = execution_grant_issuer is not None
@@ -152,6 +155,15 @@ class ExecutorRouter:
                 action_type="shell_command",
                 executor=shell_executor,
                 authorization_factory=self._shell_authorization,
+            )
+        if (
+            execution_mode == CONTAINER_EXECUTION_MODE
+            and kali_executor is not None
+        ):
+            bindings["kali_tool"] = ExecutorBinding(
+                action_type="kali_tool",
+                executor=kali_executor,
+                authorization_factory=self._kali_authorization,
             )
         for binding in executor_bindings:
             if binding.action_type in bindings:
@@ -183,6 +195,8 @@ class ExecutorRouter:
             self.http_executor._bind_transport_authority(self.__transport_token)
             if self.shell_executor is not None:
                 self.shell_executor._bind_transport_authority(self.__transport_token)
+            if self.kali_executor is not None:
+                self.kali_executor._bind_transport_authority(self.__transport_token)
         self._executor_bindings = MappingProxyType(bindings)
         self.__custom_executor_adapters = MappingProxyType(custom_executor_adapters)
 
@@ -207,6 +221,20 @@ class ExecutorRouter:
         del approval_request_id
         if transport_token is None:
             raise RuntimeError("shell transport authorization requires a token")
+        return ShellExecutionAuthorization(
+            action_fingerprint=action.typed_payload_digest(),
+            transport_token=transport_token,
+        )
+
+    def _kali_authorization(
+        self,
+        action: ActionProposal,
+        approval_request_id: str | None,
+        transport_token: object | None,
+    ) -> ShellExecutionAuthorization:
+        del approval_request_id
+        if transport_token is None:
+            raise RuntimeError("kali transport authorization requires a token")
         return ShellExecutionAuthorization(
             action_fingerprint=action.typed_payload_digest(),
             transport_token=transport_token,

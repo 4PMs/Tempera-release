@@ -64,11 +64,12 @@ export function StartPage({ scenarios, scenariosLoading = false, scenarioRequest
     const text = typed.current.trim();
     return start(text ? requests.map((request) => ({ ...request, initial_instruction: text })) : requests);
   };
-  const form = useRunForm({ scenarios, scenariosLoading, scenarioRequest, knownModels, start: startAndTell, onStarted: () => { setStarted(true); onStarted(); } });
+  const markStarted = () => { setStarted(true); onStarted(); };
+  const form = useRunForm({ scenarios, scenariosLoading, scenarioRequest, knownModels, start: startAndTell, onStarted: markStarted });
   if (!metadataReady || !workersLoaded || environmentKind === null) return <main className="flex-1 p-6 text-sm text-muted-foreground">실행 환경 확인 중…</main>;
   return <>
     {environmentKind !== "js"
       ? availableKinds.includes(environmentKind) ? <AutoPenRunForm kind={environmentKind} environmentName={launchEnvironment} onStarted={(jobId) => onBenchmarkStarted(environmentKind, jobId)} initialTargetIp={initialTargetIp} initialTask={initialTask} /> : <main className="p-6 text-sm text-muted-foreground">{workersLoaded ? "벤치마크 worker가 설정되지 않았거나 연결을 확인할 수 없습니다." : "벤치마크 worker 확인 중…"}</main>
-      : <NewRunPage form={form} scenarios={scenarios} scenariosLoading={scenariosLoading} firstPrompt={firstPrompt} onFirstPromptChange={setFirstPrompt} started={started} />}
+      : <NewRunPage form={form} scenarios={scenarios} scenariosLoading={scenariosLoading} firstPrompt={firstPrompt} onFirstPromptChange={setFirstPrompt} started={started} start={start} onStarted={markStarted} />}
   </>;
 }

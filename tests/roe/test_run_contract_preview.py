@@ -79,7 +79,6 @@ class RunContractPreview(unittest.TestCase):
 
     def test_mobile_preview_contains_no_http_target_or_provider_secret(self):
         mobile = self.client.post("/api/runs/contract-preview", json={
-            "model": "not-used-for-mobile-profile",
             "mobile": {
                 "device_ref": "android-0123456789abcdef",
                 "package_name": "owasp.mstg.uncrackable1",

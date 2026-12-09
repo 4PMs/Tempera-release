@@ -50,6 +50,7 @@ export type RunStep = {
 
 export type BenchRun = {
   runId: string;
+  status?: string;
   runProfile?: "assessment" | "benchmark";
   scenario: string;
   scenarioTitle: string;
@@ -78,6 +79,7 @@ export function mapConsoleRuns(runs: PageRun[], scenarios: Array<{ id: string; t
     const scenario = scenarioById.get(run.scenario ?? "");
     return {
       runId: run.run_id,
+      status: run.status,
       runProfile: run.run_profile ?? (run.assessment ? "assessment" : "benchmark"),
       scenario: run.scenario ?? "unknown",
       scenarioTitle: scenario?.title ?? run.scenario ?? run.run_id,

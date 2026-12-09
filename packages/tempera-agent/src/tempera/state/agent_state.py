@@ -22,6 +22,7 @@ from tempera.scope.models import HttpScopeRule
 from tempera.state.action_envelope import (
     ActionEnvelope,
     FileWritePayload,
+    KaliToolPayload,
     MobileApplicationProfilePayload,
     MobileDeviceBaselinePayload,
     ShellCommandPayload,
@@ -124,6 +125,8 @@ class ActionProposal:
     container_id: str = ""  # shell_command를 실행할 Docker container id.
     device_ref: str = ""  # mobile_device_baseline 전용: opaque Android device reference.
     package_name: str = ""  # mobile_app_profile 전용: one approved Android package.
+    tool_name: str = ""  # kali_tool 전용: 실행할 Kali 도구 이름 (nmap, ffuf 등).
+    tool_args: str = ""  # kali_tool 전용: 도구에 전달할 인자 문자열.
 
     query: dict[str, str] = field(default_factory=dict)
     headers: dict[str, str] = field(default_factory=dict)
@@ -152,10 +155,11 @@ class ActionProposal:
         "file_write",
         "mobile_device_baseline",
         "mobile_app_profile",
+        "kali_tool",
     )
 
     @property
-    def payload(self) -> HttpActionPayload | ShellCommandPayload | FileWritePayload | MobileDeviceBaselinePayload | MobileApplicationProfilePayload:
+    def payload(self) -> HttpActionPayload | ShellCommandPayload | FileWritePayload | MobileDeviceBaselinePayload | MobileApplicationProfilePayload | KaliToolPayload:
         """현재 flat compatibility fields를 canonical typed payload로 변환한다."""
         if self.action_type == "http_request":
             return HttpActionPayload(
@@ -184,6 +188,12 @@ class ActionProposal:
             return MobileApplicationProfilePayload(
                 device_ref=self.device_ref,
                 package_name=self.package_name,
+            )
+        if self.action_type == "kali_tool":
+            return KaliToolPayload(
+                tool=self.tool_name,
+                args=self.tool_args,
+                container_id=self.container_id,
             )
         raise ValueError(f"허용되지 않은 action_type입니다: {self.action_type!r}")
 
@@ -555,6 +565,8 @@ class AgentState:
         """
         if action.action_type == "shell_command":
             return f"SHELL {action.container_id} {action.command}"
+        if action.action_type == "kali_tool":
+            return f"KALI {action.container_id} {action.tool_name} {action.tool_args}"
         if action.action_type == "http_request":
             return format_http_action_identity(action.logical_http_identity())
         return f"{action.method.upper()} {action.url}"
@@ -930,6 +942,31 @@ class AgentState:
                 self.discovered_hints.append(hint)
 
         self._record_surface_candidate(url, status_code, action=action)
+
+    def update_from_kali_tool_result(
+        self, action: ActionProposal, result: Any
+    ) -> None:
+        """kali_tool 실행 결과에서 Planner가 쓸 짧은 힌트만 반영한다."""
+        tool_name = getattr(action, "tool_name", "") or getattr(action, "tool", "")
+        args = getattr(action, "tool_args", "") or getattr(action, "args", "")
+        container_id = getattr(action, "container_id", "")
+        label = f"kali_tool '{tool_name} {args}' (container={container_id})"
+
+        if isinstance(result, dict):
+            error = result.get("error")
+            response = result.get("response") or {}
+        else:
+            error = getattr(result, "error", None)
+            response = getattr(result, "response", None) or {}
+
+        if error:
+            self.discovered_hints.append(f"{label} 실행 실패: {error}")
+            return
+
+        exit_code = response.get("exit_code")
+        hint = f"{label} -> exit_code={exit_code}"
+        if hint not in self.discovered_hints:
+            self.discovered_hints.append(hint)
 
     def update_from_shell_execution_result(
         self, action: ActionProposal, result: Any

@@ -165,8 +165,8 @@ _TOOL_CAPABILITIES: list[ToolCapability] = [
         requires_human_approval=False,
         allowed_by_default=False,
         notes=[
-            "초기에는 실행하지 않고 capability로만 기록한다.",
-            "실제 실행은 KaliToolExecutor가 추가된 뒤 가능하다.",
+            "KaliToolExecutor를 통해 container 모드에서 실행된다.",
+            "container_id와 CONTAINER_EXECUTION_MODE가 필요하다.",
         ],
     ),
     ToolCapability(
@@ -185,7 +185,7 @@ _TOOL_CAPABILITIES: list[ToolCapability] = [
         notes=[
             "대량 요청이 될 수 있으므로 HITL 승인이 필요하다.",
             "Scope와 rate limit 정책이 필요하다.",
-            "이번 단계에서는 실행하지 않는다.",
+            "KaliToolExecutor를 통해 container 모드에서 실행된다.",
         ],
     ),
     ToolCapability(
@@ -203,7 +203,7 @@ _TOOL_CAPABILITIES: list[ToolCapability] = [
         allowed_by_default=False,
         notes=[
             "대량 요청이 될 수 있으므로 HITL 승인이 필요하다.",
-            "이번 단계에서는 실행하지 않는다.",
+            "KaliToolExecutor를 통해 container 모드에서 실행된다.",
         ],
     ),
     ToolCapability(
@@ -218,7 +218,7 @@ _TOOL_CAPABILITIES: list[ToolCapability] = [
         notes=[
             "웹 endpoint 단위가 아니라 host/service 단위 도구다.",
             "허가된 실험 네트워크에서만 사용해야 한다.",
-            "이번 단계에서는 실행하지 않는다.",
+            "KaliToolExecutor를 통해 container 모드에서 실행된다.",
         ],
     ),
     ToolCapability(
@@ -233,7 +233,7 @@ _TOOL_CAPABILITIES: list[ToolCapability] = [
         notes=[
             "공격성이 높은 자동화 도구이므로 기본 실행 금지다.",
             "명시적 허가와 Restraint Engine(프로젝트 지정 용어) 판단이 필요하다.",
-            "이번 단계에서는 실행하지 않는다.",
+            "KaliToolExecutor를 통해 container 모드에서 실행된다.",
         ],
     ),
 ]

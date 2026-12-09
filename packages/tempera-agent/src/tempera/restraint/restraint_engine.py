@@ -67,6 +67,8 @@ class RestraintEngine:
             )
         if action.action_type == "shell_command":
             return self._decide_shell_command(state, action)
+        if action.action_type == "kali_tool":
+            return self._decide_kali_tool(state, action)
         return self._decide_http_request(state, action)
 
     def _decide_http_request(
@@ -153,6 +155,42 @@ class RestraintEngine:
             reason=(
                 "명시된 container 대상이고, 중복이 아니며, 위험도가 "
                 "낮은 shell_command입니다."
+            ),
+            policy_ref="low_risk_action",
+        )
+
+    def _decide_kali_tool(
+        self, state: Any, action: Any
+    ) -> DecisionRecord:
+        """Kali 도구 전용 판단.
+
+        1. 이미 시도한 (container_id, tool_name, tool_args) 조합이면 DENY
+        2. risk가 high이거나 may_modify_state가 true이면 REQUIRE_APPROVAL
+        3. 그 외에는 ALLOW
+        """
+        if state.has_attempted(action):
+            return self._decision(
+                action,
+                outcome=DecisionOutcome.DENY,
+                reason=f"이미 시도한 Action입니다: {state.action_key(action)}",
+                policy_ref="duplicate_action",
+            )
+        if action.risk == "high" or action.may_modify_state:
+            return self._decision(
+                action,
+                outcome=DecisionOutcome.REQUIRE_APPROVAL,
+                reason=(
+                    "위험도가 높거나 상태를 변경할 가능성이 있는 kali_tool입니다. "
+                    "사람 승인이 필요합니다."
+                ),
+                policy_ref="human_approval_required",
+            )
+        return self._decision(
+            action,
+            outcome=DecisionOutcome.ALLOW,
+            reason=(
+                "명시된 container 대상이고, 중복이 아니며, 위험도가 "
+                "낮은 kali_tool입니다."
             ),
             policy_ref="low_risk_action",
         )

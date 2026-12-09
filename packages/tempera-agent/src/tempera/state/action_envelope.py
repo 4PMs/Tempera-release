@@ -112,12 +112,50 @@ class MobileApplicationProfilePayload:
         return payload
 
 
+@dataclass
+class KaliToolPayload:
+    """Kali 컨테이너 안에서 단일 보안 도구를 실행하는 payload.
+
+    tool은 허용된 도구 이름, args는 공백 구분 인자 문자열, container_id는
+    실행 대상 Kali Docker container id다.
+    """
+
+    tool: str
+    args: str = ""
+    container_id: str = ""
+
+    def validate(self) -> None:
+        if not isinstance(self.tool, str) or not self.tool:
+            raise ValueError("kali_tool payload의 tool은 비어 있으면 안 됩니다.")
+        if not isinstance(self.args, str):
+            raise TypeError("kali_tool payload의 args는 문자열이어야 합니다.")
+        if not isinstance(self.container_id, str):
+            raise TypeError("kali_tool payload의 container_id는 문자열이어야 합니다.")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"tool": self.tool, "args": self.args, "container_id": self.container_id}
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> KaliToolPayload:
+        _reject_unknown_payload_fields(data, {"tool", "args", "container_id"})
+        if "tool" not in data:
+            raise ValueError("kali_tool payload에 tool이 필요합니다.")
+        payload = cls(
+            tool=data["tool"],
+            args=data.get("args", ""),
+            container_id=data.get("container_id", ""),
+        )
+        payload.validate()
+        return payload
+
+
 ActionPayload = (
     HttpActionPayload
     | ShellCommandPayload
     | FileWritePayload
     | MobileDeviceBaselinePayload
     | MobileApplicationProfilePayload
+    | KaliToolPayload
 )
 
 _PAYLOAD_TYPES: dict[str, type[ActionPayload]] = {
@@ -126,6 +164,7 @@ _PAYLOAD_TYPES: dict[str, type[ActionPayload]] = {
     "file_write": FileWritePayload,
     "mobile_device_baseline": MobileDeviceBaselinePayload,
     "mobile_app_profile": MobileApplicationProfilePayload,
+    "kali_tool": KaliToolPayload,
 }
 
 
