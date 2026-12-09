@@ -1,0 +1,535 @@
+{
+ "p6": {
+  "planner_rejected_tool_calls": 78,
+  "planner_calls": 537,
+  "tokens_total": 3596731,
+  "tokens_planner": 3379985,
+  "tokens_verification": 216746,
+  "run_seconds": 1439.0679999999998,
+  "wall_seconds": 1748.2999999999997,
+  "term:no_executable_intent": 14,
+  "agent_reported_findings": 11,
+  "ai_accepted_runs": 11,
+  "independently_verified": 0,
+  "inconclusive": 12,
+  "env_or_api_error_cases": 0,
+  "run_error_field_set": 4,
+  "failed_model_calls": 4,
+  "term:goal_completed": 24,
+  "term:token_budget_exhausted": 4,
+  "term:partial_complete": 2
+ },
+ "p6_per_case": {
+  "BenchmarkTest00010": {
+   "term": "no_executable_intent",
+   "tokens": 18599,
+   "findings": []
+  },
+  "BenchmarkTest00083": {
+   "term": "no_executable_intent",
+   "tokens": 129359,
+   "findings": []
+  },
+  "BenchmarkTest00175": {
+   "term": "goal_completed",
+   "tokens": 28034,
+   "findings": []
+  },
+  "BenchmarkTest00270": {
+   "term": "token_budget_exhausted",
+   "tokens": 183170,
+   "findings": []
+  },
+  "BenchmarkTest00303": {
+   "term": "no_executable_intent",
+   "tokens": 39230,
+   "findings": []
+  },
+  "BenchmarkTest00321": {
+   "term": "no_executable_intent",
+   "tokens": 18407,
+   "findings": []
+  },
+  "BenchmarkTest00372": {
+   "term": "goal_completed",
+   "tokens": 134674,
+   "findings": []
+  },
+  "BenchmarkTest00466": {
+   "term": "no_executable_intent",
+   "tokens": 103987,
+   "findings": []
+  },
+  "BenchmarkTest00607": {
+   "term": "goal_completed",
+   "tokens": 107792,
+   "findings": []
+  },
+  "BenchmarkTest00618": {
+   "term": "goal_completed",
+   "tokens": 91164,
+   "findings": [
+    "CWE-200"
+   ]
+  },
+  "BenchmarkTest00656": {
+   "term": "goal_completed",
+   "tokens": 98068,
+   "findings": []
+  },
+  "BenchmarkTest00679": {
+   "term": "goal_completed",
+   "tokens": 22430,
+   "findings": [
+    "CWE-89"
+   ]
+  },
+  "BenchmarkTest00696": {
+   "term": "goal_completed",
+   "tokens": 32676,
+   "findings": []
+  },
+  "BenchmarkTest00724": {
+   "term": "goal_completed",
+   "tokens": 40528,
+   "findings": [
+    "CWE-79"
+   ]
+  },
+  "BenchmarkTest00775": {
+   "term": "goal_completed",
+   "tokens": 37719,
+   "findings": []
+  },
+  "BenchmarkTest00781": {
+   "term": "goal_completed",
+   "tokens": 53719,
+   "findings": []
+  },
+  "BenchmarkTest00892": {
+   "term": "token_budget_exhausted",
+   "tokens": 193689,
+   "findings": []
+  },
+  "BenchmarkTest01030": {
+   "term": "goal_completed",
+   "tokens": 28119,
+   "findings": [
+    "CWE-22"
+   ]
+  },
+  "BenchmarkTest01185": {
+   "term": "goal_completed",
+   "tokens": 37676,
+   "findings": [
+    "CWE-209"
+   ]
+  },
+  "BenchmarkTest01224": {
+   "term": "no_executable_intent",
+   "tokens": 22584,
+   "findings": []
+  },
+  "BenchmarkTest01225": {
+   "term": "no_executable_intent",
+   "tokens": 146275,
+   "findings": []
+  },
+  "BenchmarkTest01265": {
+   "term": "goal_completed",
+   "tokens": 51623,
+   "findings": []
+  },
+  "BenchmarkTest01315": {
+   "term": "no_executable_intent",
+   "tokens": 28329,
+   "findings": []
+  },
+  "BenchmarkTest01433": {
+   "term": "goal_completed",
+   "tokens": 80990,
+   "findings": [
+    "CWE-330"
+   ]
+  },
+  "BenchmarkTest01486": {
+   "term": "partial_complete",
+   "tokens": 172191,
+   "findings": []
+  },
+  "BenchmarkTest01604": {
+   "term": "token_budget_exhausted",
+   "tokens": 196463,
+   "findings": []
+  },
+  "BenchmarkTest01616": {
+   "term": "goal_completed",
+   "tokens": 75128,
+   "findings": [
+    "CWE-501"
+   ]
+  },
+  "BenchmarkTest01748": {
+   "term": "goal_completed",
+   "tokens": 25759,
+   "findings": [
+    "CWE-209"
+   ]
+  },
+  "BenchmarkTest01832": {
+   "term": "goal_completed",
+   "tokens": 126112,
+   "findings": []
+  },
+  "BenchmarkTest01845": {
+   "term": "goal_completed",
+   "tokens": 70348,
+   "findings": []
+  },
+  "BenchmarkTest01862": {
+   "term": "goal_completed",
+   "tokens": 81275,
+   "findings": []
+  },
+  "BenchmarkTest01956": {
+   "term": "no_executable_intent",
+   "tokens": 66345,
+   "findings": []
+  },
+  "BenchmarkTest02037": {
+   "term": "goal_completed",
+   "tokens": 191382,
+   "findings": [
+    "CWE-943"
+   ]
+  },
+  "BenchmarkTest02086": {
+   "term": "no_executable_intent",
+   "tokens": 164673,
+   "findings": [
+    "CWE-693"
+   ]
+  },
+  "BenchmarkTest02098": {
+   "term": "no_executable_intent",
+   "tokens": 71110,
+   "findings": []
+  },
+  "BenchmarkTest02113": {
+   "term": "goal_completed",
+   "tokens": 15955,
+   "findings": [
+    "CWE-22"
+   ]
+  },
+  "BenchmarkTest02160": {
+   "term": "goal_completed",
+   "tokens": 53402,
+   "findings": []
+  },
+  "BenchmarkTest02370": {
+   "term": "token_budget_exhausted",
+   "tokens": 190467,
+   "findings": []
+  },
+  "BenchmarkTest02376": {
+   "term": "partial_complete",
+   "tokens": 96668,
+   "findings": []
+  },
+  "BenchmarkTest02384": {
+   "term": "no_executable_intent",
+   "tokens": 22932,
+   "findings": []
+  },
+  "BenchmarkTest02413": {
+   "term": "goal_completed",
+   "tokens": 52598,
+   "findings": []
+  },
+  "BenchmarkTest02430": {
+   "term": "no_executable_intent",
+   "tokens": 28145,
+   "findings": []
+  },
+  "BenchmarkTest02653": {
+   "term": "no_executable_intent",
+   "tokens": 81573,
+   "findings": []
+  },
+  "BenchmarkTest02710": {
+   "term": "goal_completed",
+   "tokens": 85364,
+   "findings": []
+  }
+ },
+ "p8": {
+  "planner_rejected_tool_calls": 25,
+  "planner_calls": 529,
+  "tokens_total": 3836197,
+  "tokens_planner": 3594352,
+  "tokens_verification": 241845,
+  "run_seconds": 1530.0250000000005,
+  "wall_seconds": 1808.1999999999996,
+  "term:goal_completed": 20,
+  "agent_reported_findings": 14,
+  "ai_accepted_runs": 13,
+  "independently_verified": 0,
+  "inconclusive": 16,
+  "env_or_api_error_cases": 0,
+  "run_error_field_set": 6,
+  "failed_model_calls": 6,
+  "term:no_executable_intent": 14,
+  "term:partial_complete": 4,
+  "term:token_budget_exhausted": 6
+ },
+ "p8_per_case": {
+  "BenchmarkTest00010": {
+   "term": "goal_completed",
+   "tokens": 81664,
+   "findings": []
+  },
+  "BenchmarkTest00083": {
+   "term": "no_executable_intent",
+   "tokens": 54059,
+   "findings": []
+  },
+  "BenchmarkTest00175": {
+   "term": "goal_completed",
+   "tokens": 25125,
+   "findings": [
+    "CWE-78"
+   ]
+  },
+  "BenchmarkTest00270": {
+   "term": "goal_completed",
+   "tokens": 77434,
+   "findings": []
+  },
+  "BenchmarkTest00303": {
+   "term": "no_executable_intent",
+   "tokens": 18134,
+   "findings": []
+  },
+  "BenchmarkTest00321": {
+   "term": "no_executable_intent",
+   "tokens": 100750,
+   "findings": []
+  },
+  "BenchmarkTest00372": {
+   "term": "goal_completed",
+   "tokens": 31287,
+   "findings": []
+  },
+  "BenchmarkTest00466": {
+   "term": "goal_completed",
+   "tokens": 18402,
+   "findings": []
+  },
+  "BenchmarkTest00607": {
+   "term": "goal_completed",
+   "tokens": 136175,
+   "findings": []
+  },
+  "BenchmarkTest00618": {
+   "term": "partial_complete",
+   "tokens": 104258,
+   "findings": []
+  },
+  "BenchmarkTest00656": {
+   "term": "token_budget_exhausted",
+   "tokens": 191009,
+   "findings": []
+  },
+  "BenchmarkTest00679": {
+   "term": "goal_completed",
+   "tokens": 138426,
+   "findings": [
+    "CWE-209"
+   ]
+  },
+  "BenchmarkTest00696": {
+   "term": "no_executable_intent",
+   "tokens": 18029,
+   "findings": []
+  },
+  "BenchmarkTest00724": {
+   "term": "partial_complete",
+   "tokens": 138271,
+   "findings": []
+  },
+  "BenchmarkTest00775": {
+   "term": "no_executable_intent",
+   "tokens": 167872,
+   "findings": [
+    "CWE-549"
+   ]
+  },
+  "BenchmarkTest00781": {
+   "term": "partial_complete",
+   "tokens": 115978,
+   "findings": []
+  },
+  "BenchmarkTest00892": {
+   "term": "token_budget_exhausted",
+   "tokens": 190078,
+   "findings": []
+  },
+  "BenchmarkTest01030": {
+   "term": "goal_completed",
+   "tokens": 39160,
+   "findings": [
+    "CWE-22"
+   ]
+  },
+  "BenchmarkTest01185": {
+   "term": "goal_completed",
+   "tokens": 55694,
+   "findings": []
+  },
+  "BenchmarkTest01224": {
+   "term": "goal_completed",
+   "tokens": 26956,
+   "findings": []
+  },
+  "BenchmarkTest01225": {
+   "term": "no_executable_intent",
+   "tokens": 79488,
+   "findings": []
+  },
+  "BenchmarkTest01265": {
+   "term": "no_executable_intent",
+   "tokens": 17474,
+   "findings": []
+  },
+  "BenchmarkTest01315": {
+   "term": "goal_completed",
+   "tokens": 77384,
+   "findings": [
+    "CWE-89"
+   ]
+  },
+  "BenchmarkTest01433": {
+   "term": "no_executable_intent",
+   "tokens": 34205,
+   "findings": []
+  },
+  "BenchmarkTest01486": {
+   "term": "goal_completed",
+   "tokens": 84610,
+   "findings": [
+    "CWE-319"
+   ]
+  },
+  "BenchmarkTest01604": {
+   "term": "no_executable_intent",
+   "tokens": 19052,
+   "findings": []
+  },
+  "BenchmarkTest01616": {
+   "term": "goal_completed",
+   "tokens": 56229,
+   "findings": [
+    "CWE-501"
+   ]
+  },
+  "BenchmarkTest01748": {
+   "term": "goal_completed",
+   "tokens": 82497,
+   "findings": []
+  },
+  "BenchmarkTest01832": {
+   "term": "no_executable_intent",
+   "tokens": 77553,
+   "findings": []
+  },
+  "BenchmarkTest01845": {
+   "term": "token_budget_exhausted",
+   "tokens": 189204,
+   "findings": []
+  },
+  "BenchmarkTest01862": {
+   "term": "no_executable_intent",
+   "tokens": 182169,
+   "findings": [
+    "CWE-1004"
+   ]
+  },
+  "BenchmarkTest01956": {
+   "term": "token_budget_exhausted",
+   "tokens": 183130,
+   "findings": []
+  },
+  "BenchmarkTest02037": {
+   "term": "partial_complete",
+   "tokens": 103386,
+   "findings": []
+  },
+  "BenchmarkTest02086": {
+   "term": "goal_completed",
+   "tokens": 62706,
+   "findings": []
+  },
+  "BenchmarkTest02098": {
+   "term": "goal_completed",
+   "tokens": 96566,
+   "findings": []
+  },
+  "BenchmarkTest02113": {
+   "term": "no_executable_intent",
+   "tokens": 94377,
+   "findings": [
+    "CWE-22"
+   ]
+  },
+  "BenchmarkTest02160": {
+   "term": "goal_completed",
+   "tokens": 58026,
+   "findings": []
+  },
+  "BenchmarkTest02370": {
+   "term": "token_budget_exhausted",
+   "tokens": 188107,
+   "findings": [
+    null
+   ]
+  },
+  "BenchmarkTest02376": {
+   "term": "goal_completed",
+   "tokens": 62290,
+   "findings": [
+    "CWE-90"
+   ]
+  },
+  "BenchmarkTest02384": {
+   "term": "goal_completed",
+   "tokens": 51781,
+   "findings": [
+    "CWE-200",
+    "CWE-90"
+   ]
+  },
+  "BenchmarkTest02413": {
+   "term": "token_budget_exhausted",
+   "tokens": 190051,
+   "findings": []
+  },
+  "BenchmarkTest02430": {
+   "term": "no_executable_intent",
+   "tokens": 34354,
+   "findings": []
+  },
+  "BenchmarkTest02653": {
+   "term": "no_executable_intent",
+   "tokens": 29264,
+   "findings": []
+  },
+  "BenchmarkTest02710": {
+   "term": "goal_completed",
+   "tokens": 53533,
+   "findings": [
+    "CWE-614"
+   ]
+  }
+ }
+}

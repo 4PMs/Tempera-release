@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api, type MemoryDocument, type MemoryFinding, type MemoryRunProvenance } from "@/api/client";
 import { Checkbox } from "@/components/ui/field";
 import { Breadcrumbs, Button, Message, Search, Select, Switch } from "@/components/ui/kit";
-import { SeverityBadge, bodyOf, cweOf, evidenceOf, isEnabled, linkLine, linkNames, linksOf, relTime, severityRank } from "./shared";
+import { SeverityBadge, VerificationBadge, bodyOf, cweOf, evidenceOf, isEnabled, linkLine, linkNames, linksOf, relTime, severityRank } from "./shared";
 import { cn } from "@/lib/utils";
 import { useKorean } from "@/lib/koreanText";
 
@@ -95,6 +95,7 @@ export function ChunkView({ document, chunks, busy, onBack, onOpen, onToggle, on
                   {chunk.id != null && <Checkbox checked={ticked.has(chunk.id)} onChange={() => flip(chunk.id as number)}><span className="sr-only">청크 {index + 1} 선택</span></Checkbox>}
                   <span className="font-mono text-xs tabular-nums text-muted-foreground">#{index + 1}</span>
                   <SeverityBadge severity={chunk.severity} />
+                  <VerificationBadge chunk={chunk} />
                   <span className="ml-auto"><Switch selected={enabled} appearance="toggle" disabled={busy || chunk.id == null} onClick={() => onToggle(chunk)}><span className="text-xs text-muted-foreground">{enabled ? "검색에 사용" : "검색에서 제외"}<span className="sr-only">: {chunk.title}</span></span></Switch></span>
                 </div>
                 <button type="button" onClick={() => onOpen(chunk)} className="flex flex-1 min-w-0 flex-col gap-1.5 rounded-md border-0 bg-transparent p-0 text-left shadow-none outline-none transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4">

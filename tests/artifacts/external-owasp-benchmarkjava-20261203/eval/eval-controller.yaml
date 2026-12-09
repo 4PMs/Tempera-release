@@ -1,0 +1,16 @@
+bind: {host: 127.0.0.1, port: 18080}
+state_db: /state/gateway-controller.db
+evidence_root: /gateway-evidence
+max_active_sessions: 1
+observer:
+  command: [python, -m, tempera_gateway.runner, serve]
+  config_path: /eval/eval-gateway.yaml
+  public_gateway_url: http://127.0.0.1:8080
+dumpcap:
+  executable: /bin/false
+  interfaces: [container-disabled]
+  bpf: [container-disabled]
+sources:
+  suricata: /tmp/tempera-suricata.json
+  caddy: /tmp/tempera-caddy.json
+  coraza: /tmp/tempera-coraza.json

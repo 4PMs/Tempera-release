@@ -1,0 +1,17 @@
+{
+  "run_id": "210c8fbbe083415bb0b8c26c239f28fd",
+  "started_at": "2026-12-03T12:35:37.645107+00:00",
+  "updated_at": "2026-12-03T12:36:28.513577+00:00",
+  "state": "completed",
+  "execution": {
+    "status": "completed"
+  },
+  "agent": {
+    "current_step": 4,
+    "max_steps": null
+  },
+  "termination": {
+    "reason": "goal_completed"
+  },
+  "error": null
+}

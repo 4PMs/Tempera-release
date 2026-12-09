@@ -15,6 +15,8 @@ const POLL_MS = 2500;
  */
 export function useRunMonitor(runId: string, active: boolean) {
   const [status, setStatus] = useState<LiveStatus>();
+  const [contract, setContract] = useState<Record<string, any>>();
+  const [usage, setUsage] = useState<Record<string, any>>();
   // What the stream has said so far, and what the Run's record says. Shown together, the stream's rows count only until the record has caught up
   // with them: a step is one row, not one from each.
   const [live, setLive] = useState<RunDetailAction[]>([]);
@@ -25,7 +27,7 @@ export function useRunMonitor(runId: string, active: boolean) {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    setStatus(undefined); setLive([]); setSaved([]); setOverlay(undefined); setLog([]); setShell([]); setLoaded(false);
+    setStatus(undefined); setContract(undefined); setUsage(undefined); setLive([]); setSaved([]); setOverlay(undefined); setLog([]); setShell([]); setLoaded(false);
   }, [runId]);
 
   useEffect(() => {
@@ -84,6 +86,7 @@ export function useRunMonitor(runId: string, active: boolean) {
         }].slice(-1000));
       } else if (kind === "terminal" && data && typeof data === "object") {
         setStatus((current) => ({ ...current, ...(data as LiveStatus) }));
+        source.close();
       } else if (kind === "stream_error" && data && typeof data === "object") {
         const error = data as { message?: string };
         setLog((current) => [...current, {
@@ -100,13 +103,21 @@ export function useRunMonitor(runId: string, active: boolean) {
     let stale = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const load = async () => {
-      const [nextActions, nextOverlay, nextLog, nextShell] = await Promise.all([
+      const [batch, nextContract, nextUsage, nextActions, nextOverlay, nextLog, nextShell] = await Promise.all([
+        api.getBatch(runId).catch(() => undefined),
+        api.getRunContract(runId).catch(() => undefined),
+        api.getUsage(runId).catch(() => undefined),
         api.getActions(runId).catch(() => undefined),
         api.getOverlay(runId).catch(() => undefined),
         api.getLog(runId).catch(() => undefined),
         api.getTerminal(runId).catch(() => undefined),
       ]);
       if (stale) return;
+      const row = batch && typeof batch === "object" && Array.isArray((batch as { runs?: unknown[] }).runs)
+        ? (batch as { runs: LiveStatus[] }).runs[0] : undefined;
+      if (row) setStatus((current) => ({ ...current, ...row }));
+      if (nextContract && typeof nextContract === "object") setContract(nextContract as Record<string, any>);
+      if (nextUsage && typeof nextUsage === "object") setUsage(nextUsage as Record<string, any>);
       if (Array.isArray(nextActions) && nextActions.length > 0) setSaved(nextActions);
       if (nextOverlay) setOverlay(nextOverlay);
       if (Array.isArray(nextLog) && nextLog.length > 0) setLog(nextLog);
@@ -134,5 +145,5 @@ export function useRunMonitor(runId: string, active: boolean) {
       return true;
     });
   }, [active, saved, live]);
-  return { status, actions, overlay, log, shell, loaded };
+  return { status, contract, usage, actions, overlay, log, shell, loaded };
 }

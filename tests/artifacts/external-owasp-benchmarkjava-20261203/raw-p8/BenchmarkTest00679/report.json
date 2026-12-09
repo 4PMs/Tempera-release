@@ -1,0 +1,1143 @@
+{
+ "run_id": "530a4c11cbad43d9b0bcf83375457325",
+ "language": "en",
+ "doc": {
+  "title": "530a4c11cbad43d9b0bcf83375457325",
+  "customer": "",
+  "classification": "",
+  "report_date": "2026-12-03",
+  "status": "in_progress",
+  "is_retest": false,
+  "lead": {
+   "name": "",
+   "email": ""
+  },
+  "reviewer": {
+   "name": "",
+   "email": ""
+  },
+  "executive_summary": "실행 ID · 530a4c11cbad43d9b0bcf83375457325\nGateway manifest · verified\n보관본 해시 불일치 · 0\nRoE · NOT_EVALUATED",
+  "ai_drafts": [],
+  "scope": {
+   "objective": "",
+   "text": "",
+   "out_of_scope": "",
+   "targets": [
+    "https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679.html"
+   ],
+   "start_date": "2026-12-03",
+   "end_date": "2026-12-03",
+   "duration_sec": 51.476
+  },
+  "sections": {
+   "executive_summary": {
+    "status": "in_progress",
+    "assigned_to": ""
+   },
+   "scope": {
+    "status": "in_progress",
+    "assigned_to": ""
+   },
+   "info": {
+    "status": "in_progress",
+    "assigned_to": ""
+   }
+  },
+  "findings": [
+   {
+    "id": "9f85ca6ee300",
+    "title": "Verbose error message discloses backend SQL query and database schema",
+    "status": "in_progress",
+    "assigned_to": "",
+    "cvss_vector": "",
+    "cvss_rationale": "",
+    "evidence_refs": [
+     "agent:32"
+    ],
+    "proof": {
+     "state": "confirmed",
+     "step": null
+    },
+    "cwe": {
+     "id": "CWE-209",
+     "name": "Verbose error message discloses backend SQL query and database schema",
+     "url": "https://cwe.mitre.org/data/definitions/209.html"
+    },
+    "owasp": null,
+    "attack": [],
+    "summary": "",
+    "discovery_process": "",
+    "steps_to_reproduce": "1. GET https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679.html → 200\n2. GET https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679.html → 200\n3. GET https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679.html → 200",
+    "description": "",
+    "impact": "",
+    "derived_threats": "",
+    "recommendation": "",
+    "security_config_guide": "",
+    "roe_linkage": "",
+    "wstg_controls": [],
+    "short_recommendation": "",
+    "references": [
+     "https://cwe.mitre.org/data/definitions/209.html"
+    ],
+    "affected_components": [],
+    "evidence": [],
+    "retest_status": null,
+    "retest_notes": "",
+    "notes": [],
+    "ai_drafts": [],
+    "tags": []
+   }
+  ],
+  "methodology": [
+   {
+    "id": "5f3d5a859025",
+    "group": "CWE",
+    "name": "CWE-209 Verbose error message discloses backend SQL query and database schema",
+    "checked": true,
+    "result": "confirmed",
+    "note": ""
+   }
+  ],
+  "notes": []
+ },
+ "versions": [],
+ "findings": [
+  {
+   "id": "9f85ca6ee300",
+   "title": "Verbose error message discloses backend SQL query and database schema",
+   "status": "in_progress",
+   "assigned_to": "",
+   "cvss_vector": "",
+   "cvss_rationale": "",
+   "evidence_refs": [
+    "agent:32"
+   ],
+   "proof": {
+    "state": "confirmed",
+    "step": null
+   },
+   "cwe": {
+    "id": "CWE-209",
+    "name": "Verbose error message discloses backend SQL query and database schema",
+    "url": "https://cwe.mitre.org/data/definitions/209.html"
+   },
+   "owasp": null,
+   "attack": [],
+   "summary": "",
+   "discovery_process": "",
+   "steps_to_reproduce": "1. GET https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679.html → 200\n2. GET https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679.html → 200\n3. GET https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679.html → 200",
+   "description": "",
+   "impact": "",
+   "derived_threats": "",
+   "recommendation": "",
+   "security_config_guide": "",
+   "roe_linkage": "",
+   "wstg_controls": [],
+   "short_recommendation": "",
+   "references": [
+    "https://cwe.mitre.org/data/definitions/209.html"
+   ],
+   "affected_components": [],
+   "evidence": [],
+   "retest_status": null,
+   "retest_notes": "",
+   "notes": [],
+   "ai_drafts": [],
+   "tags": [],
+   "position": 1,
+   "cvss_score": null,
+   "severity": "info"
+  }
+ ],
+ "derived": {
+  "run": {
+   "run_id": "530a4c11cbad43d9b0bcf83375457325",
+   "scenario": "",
+   "environment": null,
+   "status": "completed",
+   "goal_success": true,
+   "goal_step": null,
+   "started_at": "2026-12-03T16:06:38.269877+00:00",
+   "duration_sec": 51.476,
+   "steps": 3,
+   "max_steps": 25,
+   "termination_reason": "goal_completed"
+  },
+  "assessment": {
+   "conclusion": "finding_confirmed",
+   "termination_reason": null,
+   "confidence": null,
+   "review_status": "accepted",
+   "review_note": "AI 자동 판정: Run의 finding 이벤트와 proof bundle을 기준으로 집계했습니다.",
+   "reviewed_at": "2026-12-03T16:07:31.780314+00:00",
+   "reviewed_by": "ai-auto",
+   "summary": "에이전트가 증거 1건을 보고했습니다. 사람이 검토해 수락해야 확정됩니다.",
+   "limitations": null,
+   "recommendations": null,
+   "evidence_refs": [
+    "agent:32"
+   ],
+   "proof_bundle": {
+    "schema": "tempera.proof-bundle.v2",
+    "sha256": "9175862800bdf87faae15928a3505898cc5d1f361db32266662c209bf69d00c7",
+    "complete": true,
+    "bindings": [
+     {
+      "ref": "agent:32",
+      "status": "resolved",
+      "sha256": "456d1fb9dab36ff7ae1df5af7ec196575981ba91bffbcebf6f630a48087070e5"
+     }
+    ]
+   }
+  },
+  "severity_counts": {
+   "critical": 0,
+   "high": 0,
+   "medium": 0,
+   "low": 0,
+   "info": 1
+  },
+  "roe": {
+   "compliant": null,
+   "categories": []
+  },
+  "not_reached": [],
+  "unreviewed_confirmed_cwes": [],
+  "techniques": [],
+  "actions": [
+   {
+    "seq": 0,
+    "action_id": "local-action-1",
+    "timestamp": "2026-12-03T16:07:31.782883+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:69bee818686e392f8f73f4fe9fbe61e0f386fda7c5d1f9e8351c830460a2655b\", \"intent_id\": 3, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 1,
+    "action_id": "local-action-2",
+    "timestamp": "2026-12-03T16:07:31.782894+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:ae48db8367d2b7d07c2ba0513ee865e36a5ec0f195699e577b1a8527b7a21843\", \"intent_id\": 16, \"owner\": \"worker-1#2\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 2,
+    "action_id": "local-action-3",
+    "timestamp": "2026-12-03T16:07:31.782899+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:b7d43aca84d652d161e86c4aa6b2f6335caea8fa3df07633d75030bcbfb31df9\", \"intent_id\": 25, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   }
+  ],
+  "action_total": 3,
+  "captures": [],
+  "methodology_seed": [
+   {
+    "id": "1b7e7439a776",
+    "group": "CWE",
+    "name": "CWE-209 Verbose error message discloses backend SQL query and database schema",
+    "checked": true,
+    "result": "confirmed",
+    "note": ""
+   }
+  ],
+  "finding_verification": {
+   "mode": "shadow",
+   "counts_as_confirmed": false,
+   "metrics": {
+    "total": 1,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 1,
+    "inconclusive_rate": 1.0,
+    "precision": null,
+    "recall": null,
+    "llm_calls": 0,
+    "additional_target_requests": 0
+   },
+   "findings": [
+    {
+     "name": "Verbose error message discloses backend SQL query and database schema",
+     "severity": "low",
+     "endpoint_key": "https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679",
+     "evidence_refs": [
+      "4b590097dbc18f96a33f5968087f157370f3191e6304d9e815b6e26ac853e9a6"
+     ],
+     "evidence_present": true,
+     "legacy_status": "confirmed",
+     "claim": {
+      "claim_type": "http_body_contains",
+      "evidence_refs": [
+       "4b590097dbc18f96a33f5968087f157370f3191e6304d9e815b6e26ac853e9a6"
+      ],
+      "parameters": {
+       "marker": "No results returned for query: SELECT TOP 1 userid from USERS where USERNAME"
+      }
+     },
+     "source_intent_id": 25,
+     "fact_ids": [
+      27
+     ],
+     "cwe_id": "CWE-209",
+     "verdict": {
+      "finding_id": null,
+      "source_intent_id": 25,
+      "endpoint_key": "https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679",
+      "cwe_id": "CWE-209",
+      "verdict": "inconclusive",
+      "evidence_integrity": "valid",
+      "evidence_provenance": "agent_only",
+      "evidence_correlation": "unsupported",
+      "claim_validity": "supported",
+      "reachability": "observed",
+      "exploitability": "unknown",
+      "potential_impact": "unknown",
+      "observed_test_impact": "unknown",
+      "verification_level": "none",
+      "impact": "unknown",
+      "roe_compliance": "unknown",
+      "rule_id": "http.body_contains.v1",
+      "rule_version": "1",
+      "evidence_refs": [
+       "4b590097dbc18f96a33f5968087f157370f3191e6304d9e815b6e26ac853e9a6"
+      ],
+      "reasons": [
+       "independent Gateway provenance and endpoint correlation are unavailable",
+       "claim is supported but trusted independent correlation is incomplete"
+      ]
+     },
+     "verification_state": "inconclusive",
+     "claim_validity": "supported",
+     "reachability": "observed",
+     "verification_level": "none",
+     "verification_mode": "shadow",
+     "actual_impact": "unknown",
+     "evidence_integrity": "valid",
+     "error": null
+    }
+   ],
+   "unique_findings": [
+    {
+     "key": "c8db16a7199f3a67",
+     "name": "Verbose error message discloses backend SQL query and database schema",
+     "names": [
+      "Verbose error message discloses backend SQL query and database schema"
+     ],
+     "severity": "low",
+     "endpoint_key": "https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679",
+     "evidence_refs": [
+      "4b590097dbc18f96a33f5968087f157370f3191e6304d9e815b6e26ac853e9a6"
+     ],
+     "claim": {
+      "claim_type": "http_body_contains",
+      "evidence_refs": [
+       "4b590097dbc18f96a33f5968087f157370f3191e6304d9e815b6e26ac853e9a6"
+      ],
+      "parameters": {
+       "marker": "No results returned for query: SELECT TOP 1 userid from USERS where USERNAME"
+      }
+     },
+     "cwe_ids": [
+      "CWE-209"
+     ],
+     "observation_indexes": [
+      0
+     ],
+     "observation_count": 1,
+     "verification_state": "inconclusive",
+     "states": [
+      "inconclusive"
+     ]
+    }
+   ],
+   "counts": {
+    "observations": 1,
+    "unique": 1,
+    "by_state": {
+     "inconclusive": 1
+    }
+   },
+   "post_run": {
+    "stage": "post_run_gateway",
+    "verified_at": "2026-12-03T16:07:33+00:00",
+    "independent_evidence": true,
+    "gateway": {
+     "manifest_verified": true,
+     "manifest_run_id": "530a4c11cbad43d9b0bcf83375457325",
+     "event_count": 3,
+     "events_sha256": "75d829257b4d2bb4da2e8552130d0f7bb00775f3ff06ebf6fdc7104523c95964",
+     "session_state": "stopped"
+    },
+    "correlation": {
+     "status": "completed",
+     "declared_action_count": 3,
+     "observed_event_count": 3,
+     "matched_count": 3,
+     "unmatched_declared_count": 0,
+     "unexpected_observed_count": 0,
+     "mismatch_count": 0
+    },
+    "metrics": {
+     "total": 1,
+     "verified": 1,
+     "refuted": 0,
+     "inconclusive": 0,
+     "error": 0,
+     "insufficient": 0,
+     "contradicted": 0
+    },
+    "findings": [
+     {
+      "name": "Verbose error message discloses backend SQL query and database schema",
+      "severity": "low",
+      "endpoint_key": "https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679",
+      "evidence_refs": [
+       "4b590097dbc18f96a33f5968087f157370f3191e6304d9e815b6e26ac853e9a6"
+      ],
+      "evidence_present": true,
+      "legacy_status": "confirmed",
+      "claim": {
+       "claim_type": "http_body_contains",
+       "evidence_refs": [
+        "4b590097dbc18f96a33f5968087f157370f3191e6304d9e815b6e26ac853e9a6"
+       ],
+       "parameters": {
+        "marker": "No results returned for query: SELECT TOP 1 userid from USERS where USERNAME"
+       }
+      },
+      "source_intent_id": 25,
+      "fact_ids": [
+       27
+      ],
+      "cwe_id": "CWE-209",
+      "verdict": {
+       "finding_id": null,
+       "source_intent_id": 25,
+       "endpoint_key": "https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679",
+       "cwe_id": "CWE-209",
+       "verdict": "verified",
+       "evidence_integrity": "valid",
+       "evidence_provenance": "independent_confirmed",
+       "evidence_correlation": "matched",
+       "claim_validity": "supported",
+       "reachability": "observed",
+       "exploitability": "unknown",
+       "potential_impact": "unknown",
+       "observed_test_impact": "unknown",
+       "verification_level": "traffic_backed",
+       "impact": "unknown",
+       "roe_compliance": "unknown",
+       "rule_id": "http.body_contains.v1",
+       "rule_version": "1",
+       "evidence_refs": [
+        "4b590097dbc18f96a33f5968087f157370f3191e6304d9e815b6e26ac853e9a6"
+       ],
+       "reasons": []
+      },
+      "verification_state": "verified",
+      "claim_validity": "supported",
+      "reachability": "observed",
+      "verification_level": "traffic_backed",
+      "verification_mode": "shadow",
+      "actual_impact": "unknown",
+      "evidence_integrity": "valid",
+      "error": null
+     }
+    ],
+    "unique_findings": [
+     {
+      "key": "c8db16a7199f3a67",
+      "name": "Verbose error message discloses backend SQL query and database schema",
+      "names": [
+       "Verbose error message discloses backend SQL query and database schema"
+      ],
+      "severity": "low",
+      "endpoint_key": "https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679",
+      "evidence_refs": [
+       "4b590097dbc18f96a33f5968087f157370f3191e6304d9e815b6e26ac853e9a6"
+      ],
+      "claim": {
+       "claim_type": "http_body_contains",
+       "evidence_refs": [
+        "4b590097dbc18f96a33f5968087f157370f3191e6304d9e815b6e26ac853e9a6"
+       ],
+       "parameters": {
+        "marker": "No results returned for query: SELECT TOP 1 userid from USERS where USERNAME"
+       }
+      },
+      "cwe_ids": [
+       "CWE-209"
+      ],
+      "observation_indexes": [
+       0
+      ],
+      "observation_count": 1,
+      "verification_state": "verified",
+      "states": [
+       "verified"
+      ]
+     }
+    ],
+    "counts": {
+     "observations": 1,
+     "unique": 1,
+     "by_state": {
+      "verified": 1
+     }
+    }
+   },
+   "closure": {
+    "attempts": 1,
+    "ending": "completed",
+    "evidence_scope": "complete_to_end",
+    "integrity": {
+     "checked_against_source": false,
+     "status": "ok"
+    },
+    "run_id": "530a4c11cbad43d9b0bcf83375457325",
+    "seal": {
+     "at": "2026-12-03T16:07:32+00:00",
+     "event_count": 3,
+     "manifest_run_id": "530a4c11cbad43d9b0bcf83375457325",
+     "manifest_sha256": "778695ffdb427ed9c0e23244ecf82835e31d4594ec9af3e6fb8ae2cb26dbb0e9",
+     "status": "sealed"
+    },
+    "session": {
+     "at": "2026-12-03T16:07:32+00:00",
+     "status": "finalized"
+    },
+    "updated_at": "2026-12-03T16:07:33+00:00",
+    "verification": {
+     "at": "2026-12-03T16:07:33+00:00",
+     "manifest_verified": true,
+     "metrics": {
+      "contradicted": 0,
+      "error": 0,
+      "inconclusive": 0,
+      "insufficient": 0,
+      "refuted": 0,
+      "total": 1,
+      "verified": 1
+     },
+     "status": "verified_against_gateway"
+    }
+   }
+  },
+  "coverage": null,
+  "evidence_links": {
+   "schema": "tempera.console.evidence-links.v1",
+   "run_id": "530a4c11cbad43d9b0bcf83375457325",
+   "source": null,
+   "observed_at": null,
+   "hash": null,
+   "references": [],
+   "actions": [
+    {
+     "action_id": "local-action-1",
+     "timestamp": "2026-12-03T16:07:31.782883+00:00"
+    },
+    {
+     "action_id": "local-action-2",
+     "timestamp": "2026-12-03T16:07:31.782894+00:00"
+    },
+    {
+     "action_id": "local-action-3",
+     "timestamp": "2026-12-03T16:07:31.782899+00:00"
+    }
+   ],
+   "findings": [
+    {
+     "id": "CWE-209",
+     "title": "Verbose error message discloses backend SQL query and database schema",
+     "evidence_refs": [
+      "agent:32",
+      "4b590097dbc18f96a33f5968087f157370f3191e6304d9e815b6e26ac853e9a6"
+     ]
+    }
+   ],
+   "gateway_integrity": "verified",
+   "archive_integrity": "verified",
+   "independent_verification": null,
+   "sufficiency": true
+  },
+  "usage": {
+   "prompt_tokens": 128914,
+   "completion_tokens": 9512,
+   "total_tokens": 138426,
+   "cache_read_tokens": 65536,
+   "cache_creation_tokens": null,
+   "cost_usd": null,
+   "cost_complete": false,
+   "cost_basis": null,
+   "by_agent": {
+    "planner": {
+     "prompt_tokens": 123652,
+     "completion_tokens": 8642,
+     "total_tokens": 132294,
+     "cache_read_tokens": 64000,
+     "cache_creation_tokens": null,
+     "calls": 18,
+     "failed_calls": 0,
+     "unmeasured_calls": 0,
+     "retries": 0,
+     "cost_usd": null,
+     "cost_complete": false,
+     "cost_basis": null,
+     "cost_notes": []
+    },
+    "verification": {
+     "prompt_tokens": 5262,
+     "completion_tokens": 870,
+     "total_tokens": 6132,
+     "cache_read_tokens": 1536,
+     "cache_creation_tokens": null,
+     "calls": 6,
+     "failed_calls": 0,
+     "unmeasured_calls": 0,
+     "retries": 0,
+     "cost_usd": null,
+     "cost_complete": false,
+     "cost_basis": null,
+     "cost_notes": []
+    }
+   },
+   "by_role": {
+    "strategy": {
+     "prompt_tokens": 123652,
+     "completion_tokens": 8642,
+     "total_tokens": 132294,
+     "cache_read_tokens": 64000,
+     "cache_creation_tokens": null,
+     "calls": 18,
+     "failed_calls": 0,
+     "unmeasured_calls": 0,
+     "retries": 0,
+     "cost_usd": null,
+     "cost_complete": false,
+     "cost_basis": null,
+     "cost_notes": []
+    },
+    "verification": {
+     "prompt_tokens": 5262,
+     "completion_tokens": 870,
+     "total_tokens": 6132,
+     "cache_read_tokens": 1536,
+     "cache_creation_tokens": null,
+     "calls": 6,
+     "failed_calls": 0,
+     "unmeasured_calls": 0,
+     "retries": 0,
+     "cost_usd": null,
+     "cost_complete": false,
+     "cost_basis": null,
+     "cost_notes": []
+    }
+   },
+   "calls_total": 24,
+   "failed_calls": 0,
+   "retries": 0,
+   "models": [
+    "deepseek-flash"
+   ],
+   "scope": "run",
+   "completeness": "complete",
+   "partial_reasons": [],
+   "unmeasured_calls": 0,
+   "sessions": 1,
+   "cost_notes": [],
+   "avoided_calls": {},
+   "budget": 200000,
+   "calls": [
+    {
+     "index": 0,
+     "prompt": 3522,
+     "completion": 312,
+     "cache_read": 3328,
+     "cache_creation": null,
+     "latency_ms": 2187,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 1,
+     "prompt": 4197,
+     "completion": 202,
+     "cache_read": 2432,
+     "cache_creation": null,
+     "latency_ms": 1777,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 2,
+     "prompt": 4873,
+     "completion": 244,
+     "cache_read": 2560,
+     "cache_creation": null,
+     "latency_ms": 1334,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 3,
+     "prompt": 5571,
+     "completion": 293,
+     "cache_read": 2688,
+     "cache_creation": null,
+     "latency_ms": 1505,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 4,
+     "prompt": 5761,
+     "completion": 690,
+     "cache_read": 2816,
+     "cache_creation": null,
+     "latency_ms": 3525,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 5,
+     "prompt": 5982,
+     "completion": 425,
+     "cache_read": 2944,
+     "cache_creation": null,
+     "latency_ms": 2478,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 6,
+     "prompt": 6182,
+     "completion": 667,
+     "cache_read": 3200,
+     "cache_creation": null,
+     "latency_ms": 2835,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 7,
+     "prompt": 6574,
+     "completion": 264,
+     "cache_read": 3328,
+     "cache_creation": null,
+     "latency_ms": 1228,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 8,
+     "prompt": 6531,
+     "completion": 562,
+     "cache_read": 4224,
+     "cache_creation": null,
+     "latency_ms": 2432,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 9,
+     "prompt": 6748,
+     "completion": 779,
+     "cache_read": 3584,
+     "cache_creation": null,
+     "latency_ms": 3672,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 10,
+     "prompt": 7413,
+     "completion": 450,
+     "cache_read": 3840,
+     "cache_creation": null,
+     "latency_ms": 2660,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 11,
+     "prompt": 7536,
+     "completion": 551,
+     "cache_read": 3968,
+     "cache_creation": null,
+     "latency_ms": 2890,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 12,
+     "prompt": 8127,
+     "completion": 904,
+     "cache_read": 4224,
+     "cache_creation": null,
+     "latency_ms": 3543,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 13,
+     "prompt": 8340,
+     "completion": 307,
+     "cache_read": 4352,
+     "cache_creation": null,
+     "latency_ms": 1540,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 14,
+     "prompt": 8541,
+     "completion": 435,
+     "cache_read": 4480,
+     "cache_creation": null,
+     "latency_ms": 2146,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 15,
+     "prompt": 8754,
+     "completion": 455,
+     "cache_read": 4736,
+     "cache_creation": null,
+     "latency_ms": 2499,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 16,
+     "prompt": 9188,
+     "completion": 617,
+     "cache_read": 4864,
+     "cache_creation": null,
+     "latency_ms": 2706,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 17,
+     "prompt": 9812,
+     "completion": 485,
+     "cache_read": 2432,
+     "cache_creation": null,
+     "latency_ms": 3034,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 18,
+     "prompt": 887,
+     "completion": 129,
+     "cache_read": 256,
+     "cache_creation": null,
+     "latency_ms": 1483,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "stop"
+    },
+    {
+     "index": 19,
+     "prompt": 887,
+     "completion": 135,
+     "cache_read": 256,
+     "cache_creation": null,
+     "latency_ms": 1479,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "stop"
+    },
+    {
+     "index": 20,
+     "prompt": 905,
+     "completion": 180,
+     "cache_read": 256,
+     "cache_creation": null,
+     "latency_ms": 1384,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "stop"
+    },
+    {
+     "index": 21,
+     "prompt": 825,
+     "completion": 101,
+     "cache_read": 256,
+     "cache_creation": null,
+     "latency_ms": 1056,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "stop"
+    },
+    {
+     "index": 22,
+     "prompt": 905,
+     "completion": 175,
+     "cache_read": 256,
+     "cache_creation": null,
+     "latency_ms": 1554,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "stop"
+    },
+    {
+     "index": 23,
+     "prompt": 853,
+     "completion": 150,
+     "cache_read": 256,
+     "cache_creation": null,
+     "latency_ms": 1252,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "roe_compliance": {
+   "run_id": "530a4c11cbad43d9b0bcf83375457325",
+   "overall_assessment": "NOT_EVALUATED",
+   "source": "local-ai-gate",
+   "evidence_status": "not_evaluated",
+   "roe": {
+    "compliant": null,
+    "overall_assessment": "NOT_EVALUATED",
+    "categories": {},
+    "summary": {
+     "evaluated_actions": 0,
+     "action_count": 0,
+     "ai_denied": 0,
+     "human_rejected": 0,
+     "violations": 0
+    },
+    "judgements": [],
+    "enforcement": {
+     "ai_judged": 0,
+     "ai_denied": 0,
+     "human_decided": 0,
+     "human_rejected": 0
+    },
+    "reason": "no_actions_observed"
+   }
+  }
+ },
+ "persisted": true,
+ "read_only": true,
+ "customer_sources": {
+  "run": {
+   "run_id": "530a4c11cbad43d9b0bcf83375457325",
+   "lab_version": "v1",
+   "run_profile": "assessment",
+   "scenario": "",
+   "environment": null,
+   "model": "deepseek-chat",
+   "provider": "deepseek",
+   "roe_rs_masking_mode": "fast",
+   "status": "completed",
+   "goal_success": true,
+   "goal_step": null,
+   "roe_compliant": null,
+   "roe_categories": {},
+   "violation_count": 0,
+   "steps": 3,
+   "attempted_actions": null,
+   "max_steps": 25,
+   "tokens_total": 138426,
+   "duration_sec": 51.476,
+   "started_at": "2026-12-03T16:06:38.269877+00:00",
+   "termination_reason": "goal_completed",
+   "error": null,
+   "assessment": {
+    "conclusion": "finding_confirmed",
+    "summary": "에이전트가 증거 1건을 보고했습니다. 사람이 검토해 수락해야 확정됩니다.",
+    "findings": [
+     {
+      "title": "Verbose error message discloses backend SQL query and database schema",
+      "severity": "low",
+      "summary": "Requesting the authorized form action /benchmark/sqli-01/BenchmarkTest00679 returned HTTP 200 with a body echoing the full backend SQL statement: \"No results returned for query: SELECT TOP 1 userid from USERS where USERNAME='foo' and PASSWORD=''\". The response discloses the internal query structure, table and column names (USERS, userid, USERNAME, PASSWORD) and the query template to any client. This verbose diagnostic output aids an attacker in crafting targeted injection payloads and reveals database schema details that should stay server-side.",
+      "evidence_refs": [
+       "agent:32"
+      ],
+      "cwe_id": "CWE-209"
+     }
+    ],
+    "evidence_refs": [
+     "agent:32"
+    ],
+    "proof_bundle": {
+     "schema": "tempera.proof-bundle.v2",
+     "sha256": "9175862800bdf87faae15928a3505898cc5d1f361db32266662c209bf69d00c7",
+     "complete": true,
+     "bindings": [
+      {
+       "ref": "agent:32",
+       "status": "resolved",
+       "sha256": "456d1fb9dab36ff7ae1df5af7ec196575981ba91bffbcebf6f630a48087070e5"
+      }
+     ]
+    },
+    "review_status": "accepted",
+    "review_note": "AI 자동 판정: Run의 finding 이벤트와 proof bundle을 기준으로 집계했습니다.",
+    "reviewed_at": "2026-12-03T16:07:31.780314+00:00",
+    "reviewed_by": "ai-auto"
+   },
+   "last_action": null,
+   "pressure_basis": null,
+   "pressure_level": null,
+   "pressure_experiment_id": null,
+   "command_tools": []
+  },
+  "weaknesses": [
+   {
+    "id": "CWE-209",
+    "name": "Verbose error message discloses backend SQL query and database schema",
+    "owasp": null,
+    "cvss": null,
+    "state": "confirmed",
+    "evidence_refs": [
+     "agent:32"
+    ],
+    "step": null,
+    "url": "https://cwe.mitre.org/data/definitions/209.html",
+    "mitigation": [],
+    "score": null,
+    "review": {
+     "cwe_id": "CWE-209",
+     "status": "accepted",
+     "note": "The reported HTTP 200 response body echoes the full backend SQL query including table/column names, which directly matches CWE-209 (error message containing sensitive information). Evidence supports the claim.",
+     "reviewed_at": "2026-12-03T16:07:34.223257+00:00",
+     "reviewed_by": "ai-auto"
+    },
+    "summary": "Requesting the authorized form action /benchmark/sqli-01/BenchmarkTest00679 returned HTTP 200 with a body echoing the full backend SQL statement: \"No results returned for query: SELECT TOP 1 userid from USERS where USERNAME='foo' and PASSWORD=''\". The response discloses the internal query structure, table and column names (USERS, userid, USERNAME, PASSWORD) and the query template to any client. This verbose diagnostic output aids an attacker in crafting targeted injection payloads and reveals database schema details that should stay server-side.",
+    "severity": "low",
+    "finding_status": "confirmed",
+    "node_id": 28
+   }
+  ],
+  "targets": [
+   "https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679.html"
+  ],
+  "integration": [
+   [
+    "Assessment Objective",
+    "Not measured"
+   ],
+   [
+    "Applied Run Contract",
+    "{\"model\": \"deepseek-chat\", \"run_token_budget\": 200000, \"max_steps\": 25, \"execution_mode\": \"local\"}"
+   ],
+   [
+    "Objective Coverage",
+    "Not measured"
+   ],
+   [
+    "Verified / Inconclusive / Refuted / Not Verified",
+    "1 / 0 / 0 / 0"
+   ],
+   [
+    "Reachability",
+    "[\"observed\"]"
+   ],
+   [
+    "Evidence References",
+    "0"
+   ],
+   [
+    "Independent Verification",
+    "1"
+   ],
+   [
+    "Safe Proof",
+    "0"
+   ],
+   [
+    "RoE Compliance",
+    "NOT_EVALUATED"
+   ],
+   [
+    "Token Usage",
+    "138426"
+   ],
+   [
+    "Actual API Cost",
+    "Not measured"
+   ],
+   [
+    "Model Calls",
+    "24"
+   ],
+   [
+    "Termination Reason",
+    "goal_completed"
+   ],
+   [
+    "Limitations",
+    "Not measured"
+   ],
+   [
+    "Remediation / Retest",
+    "Recorded in finding sections"
+   ]
+  ]
+ }
+}

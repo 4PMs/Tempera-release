@@ -13,6 +13,11 @@ try {
     if ($composeText -notmatch [regex]::Escape("tempera-console:$release")) {
         throw "Staged Compose references a different release than $release"
     }
+    Push-Location $product
+    try {
+        docker compose build console
+        if ($LASTEXITCODE -ne 0) { throw 'Docker image build failed' }
+    } finally { Pop-Location }
     docker image save --output (Join-Path $stage.FullName 'tempera-console.tar') "tempera-console:$release"
     if ($LASTEXITCODE -ne 0) { throw 'Docker image export failed' }
     Add-Type -AssemblyName System.IO.Compression.FileSystem

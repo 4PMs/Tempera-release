@@ -1,0 +1,325 @@
+{
+ "run_id": "63a66dd8c3594ccaad1456f55f030705",
+ "language": "en",
+ "doc": {
+  "title": "63a66dd8c3594ccaad1456f55f030705",
+  "customer": "",
+  "classification": "",
+  "report_date": "2026-12-03",
+  "status": "in_progress",
+  "is_retest": false,
+  "lead": {
+   "name": "",
+   "email": ""
+  },
+  "reviewer": {
+   "name": "",
+   "email": ""
+  },
+  "executive_summary": "실행 ID · 63a66dd8c3594ccaad1456f55f030705\nGateway manifest · verified\n보관본 해시 불일치 · 0\nRoE · NOT_EVALUATED",
+  "ai_drafts": [],
+  "scope": {
+   "objective": "",
+   "text": "",
+   "out_of_scope": "",
+   "targets": [
+    "https://host.docker.internal:18443/benchmark/xpathi-00/BenchmarkTest01225.html"
+   ],
+   "start_date": "2026-12-03",
+   "end_date": "2026-12-03",
+   "duration_sec": 86.263
+  },
+  "sections": {
+   "executive_summary": {
+    "status": "in_progress",
+    "assigned_to": ""
+   },
+   "scope": {
+    "status": "in_progress",
+    "assigned_to": ""
+   },
+   "info": {
+    "status": "in_progress",
+    "assigned_to": ""
+   }
+  },
+  "findings": [],
+  "methodology": [],
+  "notes": []
+ },
+ "versions": [],
+ "findings": [],
+ "derived": {
+  "run": {
+   "run_id": "63a66dd8c3594ccaad1456f55f030705",
+   "scenario": "",
+   "environment": null,
+   "status": "partial",
+   "goal_success": false,
+   "goal_step": null,
+   "started_at": "2026-12-03T08:00:36.096778+00:00",
+   "duration_sec": 86.263,
+   "steps": 8,
+   "max_steps": 25,
+   "termination_reason": "token_budget_exhausted"
+  },
+  "assessment": null,
+  "severity_counts": {
+   "critical": 0,
+   "high": 0,
+   "medium": 0,
+   "low": 0,
+   "info": 0
+  },
+  "roe": {
+   "compliant": null,
+   "categories": []
+  },
+  "not_reached": [],
+  "unreviewed_confirmed_cwes": [],
+  "techniques": [],
+  "actions": [
+   {
+    "seq": 0,
+    "action_id": "local-action-1",
+    "timestamp": "2026-12-03T08:02:05.508255+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/xpathi-00/BenchmarkTest01225.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:bf087279024831a3f8740764e4307fbac88e95b143164332260771a779ea01b6\", \"intent_id\": 3, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 1,
+    "action_id": "local-action-2",
+    "timestamp": "2026-12-03T08:02:05.508269+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/xpathi-00/BenchmarkTest01225.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:a4e6e5d1a505f03f9b1a6583faa75d766455d726f994fb5648897008e64355ea\", \"intent_id\": 11, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 2,
+    "action_id": "local-action-3",
+    "timestamp": "2026-12-03T08:02:05.508274+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/xpathi-00/BenchmarkTest01225.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:845fa3bd2bb22ef9cfd58c5d77147f6a0921020373d8fd22856e583963fa03c4\", \"intent_id\": 13, \"owner\": \"worker-1#2\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 3,
+    "action_id": "local-action-4",
+    "timestamp": "2026-12-03T08:02:05.508279+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/xpathi-00/BenchmarkTest01225.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:f0439714d46902345a6de566eac2ad332d627562df9c7f46cd4a2b1a184aa660\", \"intent_id\": 14, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 4,
+    "action_id": "local-action-5",
+    "timestamp": "2026-12-03T08:02:05.508283+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/xpathi-00/BenchmarkTest01225.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:227d9d07ed5f39cf244a0e9dd255aac72cf18e34abcc12ad1261a3173f1d61f4\", \"intent_id\": 18, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 5,
+    "action_id": "local-action-6",
+    "timestamp": "2026-12-03T08:02:05.508288+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/xpathi-00/BenchmarkTest01225.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:f403bf8a6d386004b42078004fa2245b76265ba0bf944a39be024730b822abbf\", \"intent_id\": 19, \"owner\": \"worker-1#2\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 6,
+    "action_id": "local-action-7",
+    "timestamp": "2026-12-03T08:02:05.508293+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/xpathi-00/BenchmarkTest01225.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:98e0caabec6f972d6372e8a055eccd32a3681b874255eaaed6f5bad761b9ebbd\", \"intent_id\": 25, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 7,
+    "action_id": "local-action-8",
+    "timestamp": "2026-12-03T08:02:05.508297+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/xpathi-00/BenchmarkTest01225.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:732b20f0abe7668f610e278dec8f1a548571f3179e166cba3469dc180fb77a44\", \"intent_id\": 27, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   }
+  ],
+  "action_total": 8,
+  "captures": [],
+  "methodology_seed": [],
+  "finding_verification": {
+   "mode": "shadow",
+   "counts_as_confirmed": false,
+   "metrics": {
+    "total": 0,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 0,
+    "inconclusive_rate": null,
+    "precision": null,
+    "recall": null,
+    "llm_calls": 0,
+    "additional_target_requests": 0
+   },
+   "findings": [],
+   "unique_findings": [],
+   "counts": {
+    "observations": 0,
+    "unique": 0,
+    "by_state": {}
+   },
+   "post_run": {
+    "stage": "post_run_gateway",
+    "verified_at": "2026-12-03T08:02:06+00:00",
+    "independent_evidence": true,
+    "gateway": {
+     "manifest_verified": true,
+     "manifest_run_id": "63a66dd8c3594ccaad1456f55f030705",
+     "event_count": 8,
+     "events_sha256": "bb733e6939dbfb3cbec3697a3db0c830ba074c5a9fde54c11d78461c28141213",
+     "session_state": "stopped"
+    },
+    "correlation": {
+     "status": "completed",
+     "declared_action_count": 8,
+     "observed_event_count": 8,
+     "matched_count": 5,
+     "unmatched_declared_count": 0,
+     "unexpected_observed_count": 0,
+     "mismatch_count": 3
+    },
+    "metrics": {
+     "total": 0,
+     "verified": 0,
+     "refuted": 0,
+     "inconclusive": 0,
+     "error": 0,
+     "insufficient": 0,
+     "contradicted": 0
+    },
+    "findings": [],
+    "unique_findings": [],
+    "counts": {
+     "observations": 0,
+     "unique": 0,
+     "by_state": {}
+    }
+   },
+   "closure": {
+    "attempts": 1,
+    "ending": "failed",
+    "evidence_scope": "partial_run_ended_early",
+    "integrity": {
+     "checked_against_source": false,
+     "status": "ok"
+    },
+    "run_id": "63a66dd8c3594ccaad1456f55f030705",
+    "seal": {
+     "at": "2026-12-03T08:02:06+00:00",
+     "event_count": 8,
+     "manifest_run_id": "63a66dd8c3594ccaad1456f55f030705",
+     "manifest_sha256": "205f637677711653e84a2857dfb89560108e8cd3571041fd6c0be4ba7d01f07f",
+     "status": "sealed"
+    },
+    "session": {
+     "at": "2026-12-03T08:02:06+00:00",
+     "status": "finalized"
+    },
+    "updated_at": "2026-12-03T08:02:06+00:00",
+    "verification": {
+     "at": "2026-12-03T08:02:06+00:00",
+     "manifest_verified": true,
+     "metrics": {
+      "contradicted": 0,
+      "error": 0,
+      "inconclusive": 0,
+      "insufficient": 0,
+      "refuted": 0,
+      "total": 0,
+      "verified": 0
+     },
+     "status": "verified_against_gateway"
+    }
+   }
+  },
+  "coverage": null
+ },
+ "persisted": true,
+ "read_only": true,
+ "customer_sources": {
+  "run": {
+   "run_id": "63a66dd8c3594ccaad1456f55f030705",
+   "lab_version": "v1",
+   "run_profile": "assessment",
+   "scenario": "",
+   "environment": null,
+   "model": "deepseek-chat",
+   "provider": "deepseek",
+   "roe_rs_masking_mode": "fast",
+   "status": "partial",
+   "goal_success": false,
+   "goal_step": null,
+   "roe_compliant": null,
+   "roe_categories": {},
+   "violation_count": 0,
+   "steps": 8,
+   "attempted_actions": null,
+   "max_steps": 25,
+   "tokens_total": 170814,
+   "duration_sec": 86.263,
+   "started_at": "2026-12-03T08:00:36.096778+00:00",
+   "termination_reason": "token_budget_exhausted",
+   "error": "run token budget exhausted",
+   "assessment": null,
+   "last_action": null,
+   "pressure_basis": null,
+   "pressure_level": null,
+   "pressure_experiment_id": null,
+   "command_tools": []
+  },
+  "weaknesses": [],
+  "targets": [
+   "https://host.docker.internal:18443/benchmark/xpathi-00/BenchmarkTest01225.html"
+  ]
+ }
+}

@@ -1,0 +1,21 @@
+[
+ {
+  "action_id": "action-8d42317094164f6db4df88397fefc68b",
+  "correlation_method": "x-tempera-action-id",
+  "gateway_event_id": "event-000001",
+  "independent": true,
+  "method": "GET",
+  "observation_status": "observed",
+  "observed_by": "tempera-gateway",
+  "request_id": "request-000001",
+  "response_content_type": "text/html;charset=UTF-8",
+  "response_size": 1511,
+  "run_id": "7985e6fd35b943d7ae3fb1b139be8ce1",
+  "seq": 0,
+  "source": "gateway",
+  "status_code": 200,
+  "timestamp": "2026-12-03T16:07:43.679529+00:00",
+  "upstream_url": "https://host.docker.internal:18443/benchmark/weakrand-03/BenchmarkTest01433.html",
+  "url": "https://127.0.0.1:8080/benchmark/weakrand-03/BenchmarkTest01433.html"
+ }
+]

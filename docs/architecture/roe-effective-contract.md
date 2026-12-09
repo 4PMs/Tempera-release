@@ -17,7 +17,7 @@ The Console keeps the existing RoE JSON and `roe-run-snapshot.v1` contract. On a
 4. Impact `require_approval` remains human-only; an AI recommendation cannot authorize it.
 5. Gateway observation is independent evidence and does not grant authorization.
 
-`approved_test_resources` is currently an ImpactPolicy conditional allow inside the Agent classifier. It does not bypass ScopeGuard or AssetStore checks, but it can bypass another Impact category decision. This is an explicit compatibility behavior and remains a P0 policy decision before any broadening.
+`approved_test_resources` is an ImpactPolicy conditional allow inside the Agent classifier. It does not bypass ScopeGuard or AssetStore checks, and it does not override an explicit Impact `deny` or `require_approval`; it only resolves an otherwise unclassified action. This keeps fixture resources useful without weakening a declared safety boundary.
 
 ## Enforcement declaration
 

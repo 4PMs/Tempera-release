@@ -1,0 +1,151 @@
+{
+  "config_path": "/state/runs/ee5ca6de111249dc9a056ea0063aef85/agent-config.json",
+  "config_sha256": "12bf9672a1ad1722a9c57409ac5a2b0a7f5f6535e5d3b3db598b4b1c70f9eb3e",
+  "task_id": 1,
+  "verification_mode": "shadow",
+  "artifacts": [
+    {
+      "name": "diagnostic-3.json",
+      "sha256": "b96e8ec8cbf2114e773bce0d144bb8ad9d964c921c0b0154f3654a6637f2de3e",
+      "size": 1302
+    },
+    {
+      "name": "diagnostic-7.json",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0
+    },
+    {
+      "name": "diagnostic-11.json",
+      "sha256": "81ea1bfd78eb2bb51fd36b81b7e143e47f6a565c4fa528c10aca0086861851cb",
+      "size": 25
+    },
+    {
+      "name": "diagnostic-15.json",
+      "sha256": "81ea1bfd78eb2bb51fd36b81b7e143e47f6a565c4fa528c10aca0086861851cb",
+      "size": 25
+    },
+    {
+      "name": "diagnostic-14.json",
+      "sha256": "b96e8ec8cbf2114e773bce0d144bb8ad9d964c921c0b0154f3654a6637f2de3e",
+      "size": 1302
+    },
+    {
+      "name": "worker-results.json",
+      "sha256": "ac95a75c567a8e8b38fd79c1b83d16f4a7c4efb7400392567537dcd71d694bd8",
+      "size": 70755
+    },
+    {
+      "name": "report.json",
+      "sha256": "5152bdc7c6ca9e146167418b2d9ac32b9079d77f9a37fc44f5889b52572d0000",
+      "size": 72781
+    },
+    {
+      "name": "verification-shadow.json",
+      "sha256": "76523e1d8b0b18d22ef89c1c8c6909a39e289c87dce34ee94a2ec778168f4338",
+      "size": 265
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 47074,
+    "completion_tokens": 4549,
+    "total_tokens": 51623,
+    "cache_read_tokens": 24704,
+    "cache_creation_tokens": null,
+    "failed_calls": 0,
+    "unmeasured_calls": 0,
+    "retries": 0,
+    "cost_usd": null,
+    "cost_complete": false,
+    "cost_basis": null,
+    "cost_notes": [],
+    "avoided_calls": {},
+    "completeness": "complete",
+    "partial_reasons": [],
+    "sessions": 1,
+    "calls_total": 14,
+    "models": [
+      "deepseek-flash"
+    ],
+    "model": "deepseek-flash",
+    "provider": "deepseek",
+    "by_agent": {
+      "planner": {
+        "prompt_tokens": 42441,
+        "completion_tokens": 4009,
+        "total_tokens": 46450,
+        "cache_read_tokens": 23424,
+        "cache_creation_tokens": null,
+        "calls": 8,
+        "failed_calls": 0,
+        "unmeasured_calls": 0,
+        "retries": 0,
+        "cost_usd": null,
+        "cost_complete": false,
+        "cost_basis": null,
+        "cost_notes": []
+      },
+      "verification": {
+        "prompt_tokens": 4633,
+        "completion_tokens": 540,
+        "total_tokens": 5173,
+        "cache_read_tokens": 1280,
+        "cache_creation_tokens": null,
+        "calls": 6,
+        "failed_calls": 0,
+        "unmeasured_calls": 0,
+        "retries": 0,
+        "cost_usd": null,
+        "cost_complete": false,
+        "cost_basis": null,
+        "cost_notes": []
+      }
+    },
+    "by_role": {
+      "strategy": {
+        "prompt_tokens": 42441,
+        "completion_tokens": 4009,
+        "total_tokens": 46450,
+        "cache_read_tokens": 23424,
+        "cache_creation_tokens": null,
+        "calls": 8,
+        "failed_calls": 0,
+        "unmeasured_calls": 0,
+        "retries": 0,
+        "cost_usd": null,
+        "cost_complete": false,
+        "cost_basis": null,
+        "cost_notes": []
+      },
+      "verification": {
+        "prompt_tokens": 4633,
+        "completion_tokens": 540,
+        "total_tokens": 5173,
+        "cache_read_tokens": 1280,
+        "cache_creation_tokens": null,
+        "calls": 6,
+        "failed_calls": 0,
+        "unmeasured_calls": 0,
+        "retries": 0,
+        "cost_usd": null,
+        "cost_complete": false,
+        "cost_basis": null,
+        "cost_notes": []
+      }
+    },
+    "budget": 200000,
+    "budget_state": {
+      "configured": 200000,
+      "used": 51623,
+      "reserved": 0,
+      "estimated_used": 0,
+      "remaining": 148377,
+      "exhausted": false
+    },
+    "scope": "run"
+  },
+  "timing": {
+    "started_at": "2026-12-03T12:48:54+00:00",
+    "ended_at": "2026-12-03T12:49:17+00:00",
+    "duration_sec": 22.399
+  }
+}

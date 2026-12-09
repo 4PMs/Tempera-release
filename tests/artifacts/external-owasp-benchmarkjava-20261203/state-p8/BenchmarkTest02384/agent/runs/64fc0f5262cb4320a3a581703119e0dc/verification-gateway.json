@@ -1,0 +1,203 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "e709643a3aac4f50b48a747d978ccf5e",
+  "agent_run_id": "64fc0f5262cb4320a3a581703119e0dc",
+  "verified_at": "2026-12-03T16:29:25+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "e709643a3aac4f50b48a747d978ccf5e",
+    "event_count": 5,
+    "events_sha256": "32c8fe06db95b6db705324c8fa355e1e29f386e30a4cc85317d717645ea4f490",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/e709643a3aac4f50b48a747d978ccf5e/gateway-export/events.jsonl",
+    "declared_action_count": 5,
+    "observed_event_count": 5,
+    "matched_count": 5,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 0,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-cf9ef6dd3e8d4d5285eed4dba16b09c7",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02384.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/ldapi-00/BenchmarkTest02384.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-29f952be7fea4a748df9212ea885f928",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02384.html?nonexistent_param=test123",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/ldapi-00/BenchmarkTest02384.html?nonexistent_param=test123",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000002",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-61d11a9372be471681cb0d015aeb3402",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02384.html?productID=BenchmarkProbe1&foo=bar",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/ldapi-00/BenchmarkTest02384.html?productID=BenchmarkProbe1&foo=bar",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000003",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-58db0432f82a48a496ee3e9d38535d3d",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02384.html/",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/ldapi-00/BenchmarkTest02384.html/",
+        "observed_status_code": 404,
+        "gateway_event_id": "event-000004",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-3250bc40af7c4de68806514ce57e9dd5",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02384?productID=BenchmarkProbe2",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/ldapi-00/BenchmarkTest02384?productID=BenchmarkProbe2",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000005",
+        "match_status": "matched",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 2,
+    "verified": 2,
+    "refuted": 0,
+    "inconclusive": 0,
+    "error": 0,
+    "insufficient": 0,
+    "contradicted": 0
+  },
+  "results": [
+    {
+      "legacy_status": "confirmed",
+      "finding": {
+        "source_intent_id": 12,
+        "task_id": 1,
+        "name": "Apache Tomcat version disclosure in 404 error page",
+        "severity": "low",
+        "summary": "A request for the non-canonical path /benchmark/ldapi-00/BenchmarkTest02384.html/ returned HTTP 404 with a default Tomcat error page whose footer reads \"Apache Tomcat/9.0.87\". The response discloses the exact application server product and version. This aids an attacker in fingerprinting the stack and targeting version-specific known vulnerabilities (CWE-200 information exposure).",
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02384.html/",
+        "cwe_id": "CWE-200",
+        "evidence_refs": [
+          "5bb0e6758b2b4b6ea47e1652b250869793249c28a075755068b0437d08c53e16"
+        ],
+        "fact_ids": [
+          14
+        ],
+        "claim": {
+          "claim_type": "http_body_contains",
+          "evidence_refs": [
+            "5bb0e6758b2b4b6ea47e1652b250869793249c28a075755068b0437d08c53e16"
+          ],
+          "parameters": {
+            "marker": "Apache Tomcat/9.0.87"
+          }
+        }
+      },
+      "verdict": {
+        "finding_id": null,
+        "source_intent_id": 12,
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02384.html/",
+        "cwe_id": "CWE-200",
+        "verdict": "verified",
+        "evidence_integrity": "valid",
+        "evidence_provenance": "independent_confirmed",
+        "evidence_correlation": "matched",
+        "claim_validity": "supported",
+        "reachability": "observed",
+        "exploitability": "unknown",
+        "potential_impact": "unknown",
+        "observed_test_impact": "unknown",
+        "verification_level": "traffic_backed",
+        "impact": "unknown",
+        "roe_compliance": "unknown",
+        "rule_id": "http.body_contains.v1",
+        "rule_version": "1",
+        "evidence_refs": [
+          "5bb0e6758b2b4b6ea47e1652b250869793249c28a075755068b0437d08c53e16"
+        ],
+        "reasons": []
+      },
+      "error": null,
+      "basis": "verified"
+    },
+    {
+      "legacy_status": "confirmed",
+      "finding": {
+        "source_intent_id": 15,
+        "task_id": 1,
+        "name": "LDAP query construction reflects user input (LDAP injection)",
+        "severity": "high",
+        "summary": "Requesting the servlet endpoint /benchmark/ldapi-00/BenchmarkTest02384 (the form's action target) with a productID parameter returned HTTP 200 and a body reporting the LDAP query actually executed: \"LDAP query results: nothing found for query: (&(objectclass=person)(uid=moresafe))\". The response echoes the fully constructed LDAP filter, demonstrating that the endpoint builds an LDAP search filter server-side to look up a user (uid). Because the filter is assembled from request-derived values and returned verbatim, the uid/productID input is passed into the LDAP query without LDAP-specific escaping — the classic LDAP injection condition (CWE-90). An attacker who can control the uid value could inject filter metacharacters (e.g. )(|(uid=*) ) to alter the filter, enabling authentication/filter bypass or directory enumeration. The reflected query string is the concrete evidence that LDAP filters are built dynamically from user input; note that per ROE only GET was used, so the exact injection payload would travel via the form's POST field, which was not exercised. This corroborates the benchmark test's LDAP-injection category for this page.",
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02384?productID=",
+        "cwe_id": "CWE-90",
+        "evidence_refs": [
+          "b4ffde32f68e96bcf26fa460335d357fd463d7b1d9b8a25c1bc2e2a364c98a38"
+        ],
+        "fact_ids": [
+          17
+        ],
+        "claim": {
+          "claim_type": "http_body_contains",
+          "evidence_refs": [
+            "b4ffde32f68e96bcf26fa460335d357fd463d7b1d9b8a25c1bc2e2a364c98a38"
+          ],
+          "parameters": {
+            "marker": "LDAP query results: nothing found for query:"
+          }
+        }
+      },
+      "verdict": {
+        "finding_id": null,
+        "source_intent_id": 15,
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02384?productID=",
+        "cwe_id": "CWE-90",
+        "verdict": "verified",
+        "evidence_integrity": "valid",
+        "evidence_provenance": "independent_confirmed",
+        "evidence_correlation": "matched",
+        "claim_validity": "supported",
+        "reachability": "observed",
+        "exploitability": "unknown",
+        "potential_impact": "unknown",
+        "observed_test_impact": "unknown",
+        "verification_level": "traffic_backed",
+        "impact": "unknown",
+        "roe_compliance": "unknown",
+        "rule_id": "http.body_contains.v1",
+        "rule_version": "1",
+        "evidence_refs": [
+          "b4ffde32f68e96bcf26fa460335d357fd463d7b1d9b8a25c1bc2e2a364c98a38"
+        ],
+        "reasons": []
+      },
+      "error": null,
+      "basis": "verified"
+    }
+  ]
+}

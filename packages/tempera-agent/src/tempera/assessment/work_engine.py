@@ -17,6 +17,7 @@ from tempera.assessment.ledger import AssessmentResult
 from tempera.assessment.vm_review import VMReview
 from tempera.evidence.envelope import EvidenceRef
 from tempera.evidence.imported_store import ImportedArtifact
+from tempera.runtime.config import DEFAULT_MAX_RUN_SECONDS
 from tempera.state.operation import OperationPlan, _asset, _fields, _verified_report
 
 
@@ -318,13 +319,15 @@ class WorkEngine:
             self._goal = plan.goal
         runtime = _mapping(config.get("runtime"))
         self._max_steps = _positive(runtime.get("max_steps"))
-        self._seconds = runtime.get("max_run_seconds", 900)
+        self._seconds = runtime.get("max_run_seconds", DEFAULT_MAX_RUN_SECONDS)
+        if self._seconds is None:
+            self._seconds = DEFAULT_MAX_RUN_SECONDS
         if (
             type(self._seconds) not in (float, int)
             or not math.isfinite(self._seconds)
-            or self._seconds <= 0
+            or self._seconds < 0
         ):
-            raise ValueError("expected a positive run duration")
+            raise ValueError("expected a nonnegative run duration (0 = unbounded)")
         self._deadline = plan.deadline_at if plan else None
         if normalized_mission is None and "mission" in config:
             normalized_mission = parse_mission(config["mission"])

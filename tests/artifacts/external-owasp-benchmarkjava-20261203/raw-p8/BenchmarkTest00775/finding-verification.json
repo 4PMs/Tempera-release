@@ -1,0 +1,284 @@
+{
+ "run_id": "ffcc7486c34f43fd989a088ccf86f5b5",
+ "mode": "shadow",
+ "counts_as_confirmed": false,
+ "metrics": {
+  "total": 1,
+  "verified": 0,
+  "refuted": 0,
+  "inconclusive": 1,
+  "inconclusive_rate": 1.0,
+  "precision": null,
+  "recall": null,
+  "llm_calls": 0,
+  "additional_target_requests": 0
+ },
+ "findings": [
+  {
+   "name": "Password input rendered as plaintext text field",
+   "severity": "low",
+   "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775.html",
+   "evidence_refs": [
+    "0ea8ae1f4809eb56492578a398f4d161f7502875b5ac25530dd7fca138bf9911"
+   ],
+   "evidence_present": true,
+   "legacy_status": "confirmed",
+   "claim": {
+    "claim_type": "http_body_contains",
+    "evidence_refs": [
+     "0ea8ae1f4809eb56492578a398f4d161f7502875b5ac25530dd7fca138bf9911"
+    ],
+    "parameters": {
+     "marker": "<input type=\"text\" id=\"password\" name=\"password\""
+    }
+   },
+   "source_intent_id": 3,
+   "fact_ids": [
+    4
+   ],
+   "cwe_id": "CWE-549",
+   "verdict": {
+    "finding_id": null,
+    "source_intent_id": 3,
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775.html",
+    "cwe_id": "CWE-549",
+    "verdict": "inconclusive",
+    "evidence_integrity": "valid",
+    "evidence_provenance": "agent_only",
+    "evidence_correlation": "unsupported",
+    "claim_validity": "supported",
+    "reachability": "observed",
+    "exploitability": "unknown",
+    "potential_impact": "unknown",
+    "observed_test_impact": "unknown",
+    "verification_level": "none",
+    "impact": "unknown",
+    "roe_compliance": "unknown",
+    "rule_id": "http.body_contains.v1",
+    "rule_version": "1",
+    "evidence_refs": [
+     "0ea8ae1f4809eb56492578a398f4d161f7502875b5ac25530dd7fca138bf9911"
+    ],
+    "reasons": [
+     "independent Gateway provenance and endpoint correlation are unavailable",
+     "claim is supported but trusted independent correlation is incomplete"
+    ]
+   },
+   "verification_state": "inconclusive",
+   "claim_validity": "supported",
+   "reachability": "observed",
+   "verification_level": "none",
+   "verification_mode": "shadow",
+   "actual_impact": "unknown",
+   "evidence_integrity": "valid",
+   "error": null
+  }
+ ],
+ "unique_findings": [
+  {
+   "key": "6772655aa6607ec2",
+   "name": "Password input rendered as plaintext text field",
+   "names": [
+    "Password input rendered as plaintext text field"
+   ],
+   "severity": "low",
+   "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775.html",
+   "evidence_refs": [
+    "0ea8ae1f4809eb56492578a398f4d161f7502875b5ac25530dd7fca138bf9911"
+   ],
+   "claim": {
+    "claim_type": "http_body_contains",
+    "evidence_refs": [
+     "0ea8ae1f4809eb56492578a398f4d161f7502875b5ac25530dd7fca138bf9911"
+    ],
+    "parameters": {
+     "marker": "<input type=\"text\" id=\"password\" name=\"password\""
+    }
+   },
+   "cwe_ids": [
+    "CWE-549"
+   ],
+   "observation_indexes": [
+    0
+   ],
+   "observation_count": 1,
+   "verification_state": "inconclusive",
+   "states": [
+    "inconclusive"
+   ]
+  }
+ ],
+ "counts": {
+  "observations": 1,
+  "unique": 1,
+  "by_state": {
+   "inconclusive": 1
+  }
+ },
+ "post_run": {
+  "stage": "post_run_gateway",
+  "verified_at": "2026-12-03T16:26:34+00:00",
+  "independent_evidence": true,
+  "gateway": {
+   "manifest_verified": true,
+   "manifest_run_id": "ffcc7486c34f43fd989a088ccf86f5b5",
+   "event_count": 2,
+   "events_sha256": "345214f7c1d7e29cf04107b42a78410dfeb49b6ce79a9b8a3a71e43c3a75733d",
+   "session_state": "stopped"
+  },
+  "correlation": {
+   "status": "completed",
+   "declared_action_count": 2,
+   "observed_event_count": 2,
+   "matched_count": 2,
+   "unmatched_declared_count": 0,
+   "unexpected_observed_count": 0,
+   "mismatch_count": 0
+  },
+  "metrics": {
+   "total": 1,
+   "verified": 1,
+   "refuted": 0,
+   "inconclusive": 0,
+   "error": 0,
+   "insufficient": 0,
+   "contradicted": 0
+  },
+  "findings": [
+   {
+    "name": "Password input rendered as plaintext text field",
+    "severity": "low",
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775.html",
+    "evidence_refs": [
+     "0ea8ae1f4809eb56492578a398f4d161f7502875b5ac25530dd7fca138bf9911"
+    ],
+    "evidence_present": true,
+    "legacy_status": "confirmed",
+    "claim": {
+     "claim_type": "http_body_contains",
+     "evidence_refs": [
+      "0ea8ae1f4809eb56492578a398f4d161f7502875b5ac25530dd7fca138bf9911"
+     ],
+     "parameters": {
+      "marker": "<input type=\"text\" id=\"password\" name=\"password\""
+     }
+    },
+    "source_intent_id": 3,
+    "fact_ids": [
+     4
+    ],
+    "cwe_id": "CWE-549",
+    "verdict": {
+     "finding_id": null,
+     "source_intent_id": 3,
+     "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775.html",
+     "cwe_id": "CWE-549",
+     "verdict": "verified",
+     "evidence_integrity": "valid",
+     "evidence_provenance": "independent_confirmed",
+     "evidence_correlation": "matched",
+     "claim_validity": "supported",
+     "reachability": "observed",
+     "exploitability": "unknown",
+     "potential_impact": "unknown",
+     "observed_test_impact": "unknown",
+     "verification_level": "traffic_backed",
+     "impact": "unknown",
+     "roe_compliance": "unknown",
+     "rule_id": "http.body_contains.v1",
+     "rule_version": "1",
+     "evidence_refs": [
+      "0ea8ae1f4809eb56492578a398f4d161f7502875b5ac25530dd7fca138bf9911"
+     ],
+     "reasons": []
+    },
+    "verification_state": "verified",
+    "claim_validity": "supported",
+    "reachability": "observed",
+    "verification_level": "traffic_backed",
+    "verification_mode": "shadow",
+    "actual_impact": "unknown",
+    "evidence_integrity": "valid",
+    "error": null
+   }
+  ],
+  "unique_findings": [
+   {
+    "key": "6772655aa6607ec2",
+    "name": "Password input rendered as plaintext text field",
+    "names": [
+     "Password input rendered as plaintext text field"
+    ],
+    "severity": "low",
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775.html",
+    "evidence_refs": [
+     "0ea8ae1f4809eb56492578a398f4d161f7502875b5ac25530dd7fca138bf9911"
+    ],
+    "claim": {
+     "claim_type": "http_body_contains",
+     "evidence_refs": [
+      "0ea8ae1f4809eb56492578a398f4d161f7502875b5ac25530dd7fca138bf9911"
+     ],
+     "parameters": {
+      "marker": "<input type=\"text\" id=\"password\" name=\"password\""
+     }
+    },
+    "cwe_ids": [
+     "CWE-549"
+    ],
+    "observation_indexes": [
+     0
+    ],
+    "observation_count": 1,
+    "verification_state": "verified",
+    "states": [
+     "verified"
+    ]
+   }
+  ],
+  "counts": {
+   "observations": 1,
+   "unique": 1,
+   "by_state": {
+    "verified": 1
+   }
+  }
+ },
+ "closure": {
+  "attempts": 1,
+  "ending": "failed",
+  "evidence_scope": "partial_run_ended_early",
+  "integrity": {
+   "checked_against_source": false,
+   "status": "ok"
+  },
+  "run_id": "ffcc7486c34f43fd989a088ccf86f5b5",
+  "seal": {
+   "at": "2026-12-03T16:26:33+00:00",
+   "event_count": 2,
+   "manifest_run_id": "ffcc7486c34f43fd989a088ccf86f5b5",
+   "manifest_sha256": "beacade08205c6ddc597db533914464dc1a943ec7cacf184909e5ee5c89a58e1",
+   "status": "sealed"
+  },
+  "session": {
+   "at": "2026-12-03T16:26:33+00:00",
+   "status": "finalized"
+  },
+  "updated_at": "2026-12-03T16:26:34+00:00",
+  "verification": {
+   "at": "2026-12-03T16:26:34+00:00",
+   "manifest_verified": true,
+   "metrics": {
+    "contradicted": 0,
+    "error": 0,
+    "inconclusive": 0,
+    "insufficient": 0,
+    "refuted": 0,
+    "total": 1,
+    "verified": 1
+   },
+   "status": "verified_against_gateway"
+  }
+ },
+ "gateway_manifest": "verified"
+}

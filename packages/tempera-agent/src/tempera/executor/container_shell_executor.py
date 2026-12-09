@@ -6,6 +6,8 @@ fallback하지 않는다. Docker SDK는 실제 실행 시에만 지연 import한
 from __future__ import annotations
 
 import time
+import re
+import shlex
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -135,9 +137,15 @@ def _normalize_exec_run_output(raw_output: Any) -> tuple[str, str]:
 class ContainerShellExecutor:
     """shell_command를 명시된 Docker container 안에서만 실행한다."""
 
-    def __init__(self, docker_client: Any | None = None) -> None:
+    DEFAULT_READ_ONLY_COMMANDS = frozenset({
+        "cat", "find", "grep", "head", "id", "ls", "pwd", "tail", "uname", "whoami",
+    })
+
+    def __init__(self, docker_client: Any | None = None,
+                 allowed_commands: set[str] | frozenset[str] | None = None) -> None:
         self._injected_docker_client = docker_client
         self.__transport_token: object | None = None
+        self.allowed_commands = frozenset(allowed_commands or self.DEFAULT_READ_ONLY_COMMANDS)
 
     def _bind_transport_authority(self, transport_token: object) -> None:
         if self.__transport_token is not None:
@@ -194,6 +202,22 @@ class ContainerShellExecutor:
                 command,
                 container_id,
                 "container_id가 없어 실행하지 않습니다 (host fallback 없음).",
+                start,
+            )
+
+        try:
+            parts = shlex.split(command, posix=True)
+        except ValueError:
+            parts = []
+        executable = parts[0].rsplit("/", 1)[-1] if parts else ""
+        if (
+            not parts
+            or executable not in self.allowed_commands
+            or re.search(r"[;&|`$()<>\n\r]", command)
+        ):
+            return self._error_result(
+                action_id, action_type, command, container_id,
+                "shell command is outside the read-only allowlist",
                 start,
             )
 

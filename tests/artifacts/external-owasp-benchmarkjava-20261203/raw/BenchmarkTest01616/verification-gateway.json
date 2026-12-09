@@ -1,0 +1,129 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "708bae7503234ac59976572775d707f0",
+  "agent_run_id": "1a21e8d5f6a94c2ab31c445efe94d921",
+  "verified_at": "2026-12-03T07:47:03+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "708bae7503234ac59976572775d707f0",
+    "event_count": 3,
+    "events_sha256": "0e2e8ff19981923456040c1a63911c2bff87e6292b1dd416952592bffaea4a31",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/708bae7503234ac59976572775d707f0/gateway-export/events.jsonl",
+    "declared_action_count": 3,
+    "observed_event_count": 3,
+    "matched_count": 3,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 0,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-3a3698f57f4a49bbbe76708f5a81a126",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/trustbound-00/BenchmarkTest01616.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-1d099860714c47a199380c0daa90fc43",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/trustbound-00/BenchmarkTest01616",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000002",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-5766454cf5f7446ca444e085f87ffa0f",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616?BenchmarkTest01616=alice",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/trustbound-00/BenchmarkTest01616?BenchmarkTest01616=alice",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000003",
+        "match_status": "matched",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 1,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 1,
+    "error": 0,
+    "insufficient": 1,
+    "contradicted": 0
+  },
+  "results": [
+    {
+      "legacy_status": "confirmed",
+      "finding": {
+        "source_intent_id": 23,
+        "task_id": 1,
+        "name": "User-controlled request parameter stored directly into session attribute 'userid' (trust boundary violation)",
+        "severity": "medium",
+        "summary": "GET /benchmark/trustbound-00/BenchmarkTest01616?BenchmarkTest01616=alice returned HTTP 200 with body \"Item: 'userid' with value: 'alice' saved in session.\" The baseline parameterless request (fact 21) stored an empty value for the same session item, confirming the value originates from the attacker-controllable request parameter. The application places untrusted HTTP request data directly into the server-side session under a security-relevant attribute name (userid) without validation, allowing an attacker to control session state across the trust boundary (session variable injection / trust boundary violation, CWE-501).",
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616?BenchmarkTest01616=",
+        "evidence_refs": [
+          "02adc68e338a24b8c15dc78bd6d23d58bc16fabc5acea37b911dfbebf9676418"
+        ],
+        "fact_ids": [
+          26
+        ],
+        "claim": {
+          "claim_type": "http_body_contains",
+          "evidence_refs": [
+            "02adc68e338a24b8c15dc78bd6d23d58bc16fabc5acea37b911dfbebf9676418"
+          ],
+          "parameters": {
+            "substring": "Item: 'userid' with value: 'alice' saved in session."
+          }
+        }
+      },
+      "verdict": {
+        "finding_id": null,
+        "source_intent_id": 23,
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616?BenchmarkTest01616=",
+        "cwe_id": null,
+        "verdict": "inconclusive",
+        "evidence_integrity": "valid",
+        "evidence_provenance": "independent_confirmed",
+        "evidence_correlation": "matched",
+        "claim_validity": "inconclusive",
+        "reachability": "observed",
+        "exploitability": "unknown",
+        "potential_impact": "unknown",
+        "observed_test_impact": "unknown",
+        "verification_level": "traffic_backed",
+        "impact": "unknown",
+        "roe_compliance": "unknown",
+        "rule_id": "http.body_contains.v1",
+        "rule_version": "1",
+        "evidence_refs": [
+          "02adc68e338a24b8c15dc78bd6d23d58bc16fabc5acea37b911dfbebf9676418"
+        ],
+        "reasons": [
+          "http_body_contains claim requires marker"
+        ]
+      },
+      "error": null,
+      "basis": "insufficient"
+    }
+  ]
+}

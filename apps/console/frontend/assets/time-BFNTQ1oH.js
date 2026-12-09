@@ -1,0 +1,1 @@
+import{t as e}from"./jsx-runtime-lBn2MXaT.js";import{a as t,n,o as r}from"./format-j7iegzw4.js";var i=e();function a({value:e,className:a,seconds:o=!0}){return e?(0,i.jsx)(`time`,{dateTime:e,title:`${t(e)} · ${r(e)}`,className:a,children:n(e,o)}):(0,i.jsx)(`span`,{className:a,children:`—`})}export{a as t};

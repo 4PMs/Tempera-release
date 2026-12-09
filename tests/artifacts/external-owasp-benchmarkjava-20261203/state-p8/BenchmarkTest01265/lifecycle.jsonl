@@ -1,0 +1,1 @@
+{"seq": 0, "action_id": "local-action-1", "phase": "executed", "raw_action": {"action_key": "logical:b058681b977eb429bb941323c3e547ad1a0a20b29708c5b17c59d8e199a7b3e4", "intent_id": 3, "owner": "worker-1#1", "status": "filtered", "status_code": 200}, "normalized_action": {"resource": "https://host.docker.internal:18443/benchmark/xss-02/BenchmarkTest01265.html"}}

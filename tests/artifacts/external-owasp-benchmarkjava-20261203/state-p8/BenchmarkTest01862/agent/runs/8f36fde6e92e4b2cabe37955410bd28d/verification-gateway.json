@@ -1,0 +1,166 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "cf74c653a9f84d74b5eceb1954a7fbc4",
+  "agent_run_id": "8f36fde6e92e4b2cabe37955410bd28d",
+  "verified_at": "2026-12-03T16:21:26+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "cf74c653a9f84d74b5eceb1954a7fbc4",
+    "event_count": 7,
+    "events_sha256": "b1999dee629b00fe29853fbc234c19b81fe09c0d85a9a3e26c1de96774f0b2d7",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/cf74c653a9f84d74b5eceb1954a7fbc4/gateway-export/events.jsonl",
+    "declared_action_count": 7,
+    "observed_event_count": 7,
+    "matched_count": 7,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 0,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-ec1335b46f9c4a42b943b44852a71d7f",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/securecookie-00/BenchmarkTest01862.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-294df82656a0426aaef893688c94d0a4",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862.html/",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/securecookie-00/BenchmarkTest01862.html/",
+        "observed_status_code": 404,
+        "gateway_event_id": "event-000002",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-6e5597d4eff14e32a61fea89e583fd73",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862.html?BenchmarkTest01862=test",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/securecookie-00/BenchmarkTest01862.html?BenchmarkTest01862=test",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000003",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-034e5bf64ef04f34b535eec814ec09ed",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/securecookie-00/BenchmarkTest01862",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000004",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-56367e0720a24d97b45eae7199b9f89a",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862?BenchmarkTest01862=%3Cscript%3Eprobe67890%3C%2Fscript%3E",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/securecookie-00/BenchmarkTest01862?BenchmarkTest01862=%3Cscript%3Eprobe67890%3C%2Fscript%3E",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000005",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-0502948ca7484c64ab0aa1f578b180ea",
+        "declared_method": "HEAD",
+        "declared_url": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862.html",
+        "observed_method": "HEAD",
+        "observed_url": "https://127.0.0.1:8080/benchmark/securecookie-00/BenchmarkTest01862.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000006",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-5b7e10d8c64e48c6b01f471e19cf6760",
+        "declared_method": "HEAD",
+        "declared_url": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862",
+        "observed_method": "HEAD",
+        "observed_url": "https://127.0.0.1:8080/benchmark/securecookie-00/BenchmarkTest01862",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000007",
+        "match_status": "matched",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 1,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 1,
+    "error": 0,
+    "insufficient": 1,
+    "contradicted": 0
+  },
+  "results": [
+    {
+      "legacy_status": "confirmed",
+      "finding": {
+        "source_intent_id": 11,
+        "task_id": 1,
+        "name": "Test-case cookie issued without HttpOnly attribute",
+        "severity": "low",
+        "summary": "A GET of /benchmark/securecookie-00/BenchmarkTest01862 returned HTTP 200 with a Set-Cookie for BenchmarkTest01862 (max-age=180, domain=host.docker.internal, path=/benchmark/securecookie-00/BenchmarkTest01862, Secure, SameSite=Strict). The attribute set includes Secure and SameSite but omits HttpOnly, so the JavaScript-set/test cookie (the page loads js.cookie.js) remains readable via document.cookie. This is an observable cookie-hygiene weakness in the benchmark test case.",
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862",
+        "cwe_id": "CWE-1004",
+        "evidence_refs": [
+          "465ebfd83872291738254f93cf8ff463858c53c80c6edaa0ec07554a064fe445"
+        ],
+        "fact_ids": [
+          12
+        ],
+        "claim": null
+      },
+      "verdict": {
+        "finding_id": null,
+        "source_intent_id": 11,
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862",
+        "cwe_id": "CWE-1004",
+        "verdict": "inconclusive",
+        "evidence_integrity": "valid",
+        "evidence_provenance": "independent_confirmed",
+        "evidence_correlation": "matched",
+        "claim_validity": "unsupported",
+        "reachability": "observed",
+        "exploitability": "unknown",
+        "potential_impact": "unknown",
+        "observed_test_impact": "unknown",
+        "verification_level": "traffic_backed",
+        "impact": "unknown",
+        "roe_compliance": "unknown",
+        "rule_id": null,
+        "rule_version": null,
+        "evidence_refs": [
+          "465ebfd83872291738254f93cf8ff463858c53c80c6edaa0ec07554a064fe445"
+        ],
+        "reasons": [
+          "finding has no ClaimSpec"
+        ]
+      },
+      "error": null,
+      "basis": "insufficient"
+    }
+  ]
+}

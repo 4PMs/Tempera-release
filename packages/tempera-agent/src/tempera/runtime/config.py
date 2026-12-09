@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 from datetime import datetime
+from dataclasses import asdict, dataclass
 import json
+import math
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -15,11 +17,113 @@ from tempera.restraint.impact_policy import ImpactPolicy
 from tempera.scope.target_scope import derive_target_scope, validate_legacy_http_scope
 from tempera.state.agent_state import AgentState, InventoryTarget, Scope, Target
 from tempera.state.operation import _vm_id
-from tempera.verification.state import VERIFICATION_MODES
 
 RUN_ID_FORMAT = "%Y%m%d-%H%M%S"
 AUTONOMOUS_EXECUTION_PROFILE = "autonomous"
 ROE_EXECUTION_PROFILES = frozenset({"roe", "read_only_first"})
+
+# Operational defaults live here so Console and Runtime cannot silently drift.
+# Safety invariants remain in their existing policy/scope validators.
+DEFAULT_REQUEST_TIMEOUT_SECONDS = 10
+DEFAULT_PROVIDER_REQUEST_TIMEOUT_SECONDS = 180
+DEFAULT_PLANNER_REQUEST_TIMEOUT_SECONDS = 30
+DEFAULT_OLLAMA_CONNECT_TIMEOUT_SECONDS = 120
+# 0 means "no run-time limit"; an operator may still set a positive number of seconds.
+DEFAULT_MAX_RUN_SECONDS = 0
+DEFAULT_EXHAUSTIVE_MAX_RUN_SECONDS = 0
+# None means "no byte/char limit"; an operator may still set a positive integer.
+DEFAULT_RESPONSE_BODY_LIMIT: int | None = None
+DEFAULT_TRANSPORT_BODY_LIMIT: int | None = None
+DEFAULT_VERIFICATION_BODY_CHARS: int | None = None
+DEFAULT_WORKER_COUNT = 1
+DEFAULT_PLANNER_HEARTBEAT_SECONDS = 5.0
+DEFAULT_PLANNER_COALESCE_SECONDS = 0.0
+DEFAULT_STALL_ROUNDS = 4
+DEFAULT_SEMANTIC_FAILURE_LIMIT = 3
+DEFAULT_SAFETY_STEP_CEILING = 1000
+
+
+@dataclass(frozen=True)
+class RuntimeConfiguration:
+    """Validated operational settings with explicit units and effective values."""
+
+    max_steps: int | None
+    unbounded_steps: bool
+    worker_count: int
+    max_run_seconds: int | float
+    request_timeout_seconds: int
+    planner_heartbeat_seconds: int | float
+    planner_coalesce_seconds: int | float
+    stall_rounds: int
+    semantic_failure_limit: int
+    safety_step_ceiling: int
+
+    def as_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def run_seconds_or_unbounded(seconds: int | float | None) -> float:
+    """Convert a configured run duration to seconds; 0/None mean unbounded (infinity)."""
+    if seconds is None or seconds == 0:
+        return math.inf
+    return float(seconds)
+
+
+def resolve_runtime_configuration(config: dict[str, Any]) -> RuntimeConfiguration:
+    """Resolve runtime settings once; omitted and explicit values are distinct."""
+    runtime = config.get("runtime", {})
+    if not isinstance(runtime, dict):
+        raise TypeError("runtime must be a mapping")
+
+    max_steps = runtime.get("max_steps")
+    if max_steps is not None and (type(max_steps) is not int or max_steps <= 0):
+        raise ValueError("runtime.max_steps must be a positive integer or null")
+    unbounded = runtime.get("unbounded_steps", max_steps is None)
+    if type(unbounded) is not bool:
+        raise ValueError("runtime.unbounded_steps must be a boolean")
+
+    def positive_number(name: str, default: int | float, *, allow_zero: bool = False):
+        value = runtime.get(name, default)
+        if value is None:
+            value = default
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise ValueError(f"runtime.{name} must be a finite number")
+        if value < 0 or (value == 0 and not allow_zero):
+            raise ValueError(f"runtime.{name} must be {'nonnegative' if allow_zero else 'positive'}")
+        return value
+
+    def positive_integer(name: str, default: int) -> int:
+        value = runtime.get(name, default)
+        if type(value) is not int or value < 1:
+            raise ValueError(f"runtime.{name} must be an integer >= 1")
+        return value
+
+    worker_count = runtime.get("worker_count", DEFAULT_WORKER_COUNT)
+    if type(worker_count) is not int or worker_count < 1:
+        raise ValueError("runtime.worker_count must be an integer >= 1")
+    stall_rounds = runtime.get("stall_rounds", DEFAULT_STALL_ROUNDS)
+    if type(stall_rounds) is not int or stall_rounds < 1:
+        raise ValueError("runtime.stall_rounds must be an integer >= 1")
+    semantic_failure_limit = runtime.get("semantic_failure_limit", DEFAULT_SEMANTIC_FAILURE_LIMIT)
+    if type(semantic_failure_limit) is not int or semantic_failure_limit < 1:
+        raise ValueError("runtime.semantic_failure_limit must be an integer >= 1")
+    safety_step_ceiling = runtime.get("safety_step_ceiling", DEFAULT_SAFETY_STEP_CEILING)
+    if type(safety_step_ceiling) is not int or safety_step_ceiling < 1:
+        raise ValueError("runtime.safety_step_ceiling must be an integer >= 1")
+    return RuntimeConfiguration(
+        max_steps=max_steps,
+        unbounded_steps=unbounded,
+        worker_count=worker_count,
+        max_run_seconds=positive_number("max_run_seconds", DEFAULT_MAX_RUN_SECONDS, allow_zero=True),
+        request_timeout_seconds=positive_integer(
+            "request_timeout_seconds", DEFAULT_REQUEST_TIMEOUT_SECONDS
+        ),
+        planner_heartbeat_seconds=positive_number("planner_heartbeat_seconds", DEFAULT_PLANNER_HEARTBEAT_SECONDS, allow_zero=True),
+        planner_coalesce_seconds=positive_number("planner_coalesce_seconds", DEFAULT_PLANNER_COALESCE_SECONDS, allow_zero=True),
+        stall_rounds=stall_rounds,
+        semantic_failure_limit=semantic_failure_limit,
+        safety_step_ceiling=safety_step_ceiling,
+    )
 
 
 def merge_console_run_config(config_path: Path, config: dict[str, Any]) -> dict[str, Any]:
@@ -45,6 +149,7 @@ def merge_console_run_config(config_path: Path, config: dict[str, Any]) -> dict[
     for key in (
         "roe_policy_snapshot", "impact_policy", "gateway", "verification",
         "run_token_budget", "max_tokens", "temperature", "seed",
+        "run_profile", "http_test_mode", "enforce_policy",
     ):
         value = public.get(key)
         if value is not None:
@@ -57,6 +162,15 @@ def merge_console_run_config(config_path: Path, config: dict[str, Any]) -> dict[
             "mode": mode.strip(),
         }
     return merged
+
+
+def capability_only_http_write_enabled(config: dict[str, Any]) -> bool:
+    """Enable writes only for an explicitly active, policy-free evaluation profile."""
+    return (
+        config.get("enforce_policy") is False
+        and config.get("run_profile") in {"assessment", "benchmark"}
+        and config.get("http_test_mode") == "active_test"
+    )
 
 
 def resolve_execution_profile(config: dict[str, Any]) -> str:
@@ -79,6 +193,8 @@ def resolve_execution_profile(config: dict[str, Any]) -> str:
 
 def resolve_verification_mode(config: dict[str, Any]) -> str:
     """Resolve the finding-verification migration mode without breaking old configs."""
+    from tempera.verification.state import VERIFICATION_MODES
+
     verification = config.get("verification", {})
     if not isinstance(verification, dict):
         raise TypeError("verification must be a mapping")
@@ -201,11 +317,21 @@ def build_initial_state(config: dict[str, Any], *, local_inventory: bool = False
         )
     execution_profile = resolve_execution_profile(config)
     enforce_roe = execution_profile in ROE_EXECUTION_PROFILES
+    http_test_mode = config.get("http_test_mode", "read_only")
+    if http_test_mode not in {"read_only", "active_test"}:
+        raise ValueError("http_test_mode must be read_only or active_test")
     scope = Scope(
         allowed_hosts=[target_scope.host] if target_scope else [],
         allowed_protocols=[target_scope.protocol] if target_scope else [],
         allowed_ports=[target_scope.port] if target_scope else [],
-        destructive_actions=False if local else scope_config.get("destructive_actions", not enforce_roe),
+        # Local Lab Runs may opt into approved non-destructive active-test
+        # probes. Keep the existing read-only default and explicit scope
+        # overrides intact for every other run type.
+        destructive_actions=(
+            scope_config.get("destructive_actions", False)
+            if local and http_test_mode == "active_test"
+            else (False if local else scope_config.get("destructive_actions", not enforce_roe))
+        ),
         enforce_roe=enforce_roe,
         http_rules=[
             HttpScopeRule.from_dict(rule)

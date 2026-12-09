@@ -45,7 +45,7 @@ function fmtMs(ms: number | null | undefined): string {
   return `${ms}ms`;
 }
 
-function fmtCost(usd: number): string {
+export function fmtCost(usd: number): string {
   if (usd < 0.001) return `<$0.001`;
   if (usd < 0.01)  return `$${usd.toFixed(4)}`;
   return `$${usd.toFixed(3)}`;
@@ -55,29 +55,45 @@ type Call = RunUsageDetail["calls"][number];
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export function TokenUsageTable({ usage }: { usage: RunUsageDetail }) {
+function sumsOf(usage: RunUsageDetail) {
+  const calls = usage.calls ?? [];
+  const totals = calls.reduce(
+    (acc, c) => ({ prompt: acc.prompt + (c.prompt ?? 0), cache_read: acc.cache_read + (c.cache_read ?? 0), cache_creation: acc.cache_creation + (c.cache_creation ?? 0), completion: acc.completion + (c.completion ?? 0), cost: acc.cost + costOf(c) }),
+    { prompt: 0, cache_read: 0, cache_creation: 0, completion: 0, cost: 0 },
+  );
+  const totalFromHeader = (usage.prompt_tokens ?? 0) + (usage.cache_read_tokens ?? 0) + (usage.cache_creation_tokens ?? 0) + (usage.completion_tokens ?? 0);
+  return { totals, total: totalFromHeader || totals.prompt + totals.completion };
+}
+
+/** The Run's cost, summed over its calls. */
+export function usageCost(usage: RunUsageDetail): number { return sumsOf(usage).totals.cost; }
+/** The Run's token use as four figures, small enough for a narrow column (its cost is in the result strip); the per-call table is `TokenUsageTable`. */
+export function TokenSummary({ usage }: { usage: RunUsageDetail }) {
+  const { totals, total } = sumsOf(usage);
+  const cards = [
+    { label: t("입력"), value: fmt(usage.prompt_tokens), span: "" },
+    { label: t("출력"), value: fmt(usage.completion_tokens), span: "" },
+    { label: t("캐시 읽기"), value: fmt((usage.cache_read_tokens ?? totals.cache_read) || null), span: "" },
+    { label: t("캐시 포함 합계"), value: fmt(total), span: "" },
+  ];
+  return (
+    <div className="grid grid-cols-2 gap-x-6 gap-y-4">
+      {cards.map(({ label, value, span }) => (
+        <div key={label} className={cn("flex flex-col gap-1", span)}>
+          <span className="text-xs text-muted-foreground">{label}</span>
+          <span className="text-2xl font-semibold leading-none tabular-nums text-foreground">{value}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function TokenUsageTable({ usage, summary = true }: { usage: RunUsageDetail; /** Draw the summary cards above the table (off where they stand on their own elsewhere). */ summary?: boolean }) {
   const calls = usage.calls ?? [];
   const hasCacheRead   = calls.some((c) => c.cache_read   != null && c.cache_read   > 0);
   const hasCacheWrite  = calls.some((c) => c.cache_creation != null && c.cache_creation > 0);
   const hasLatency     = calls.some((c) => c.latency_ms != null);
   const hasModel       = calls.some((c) => c.model != null);
-
-  const totals = calls.reduce(
-    (acc, c) => ({
-      prompt:       acc.prompt       + (c.prompt       ?? 0),
-      cache_read:   acc.cache_read   + (c.cache_read   ?? 0),
-      cache_creation: acc.cache_creation + (c.cache_creation ?? 0),
-      completion:   acc.completion   + (c.completion   ?? 0),
-      cost:         acc.cost         + costOf(c),
-    }),
-    { prompt: 0, cache_read: 0, cache_creation: 0, completion: 0, cost: 0 },
-  );
-
-  const totalFromHeader =
-    (usage.prompt_tokens ?? 0)
-    + (usage.cache_read_tokens ?? 0)
-    + (usage.cache_creation_tokens ?? 0)
-    + (usage.completion_tokens ?? 0);
 
   const Th = ({ children, right }: { children: React.ReactNode; right?: boolean }) => (
     <th className={cn("px-3 py-2 text-xs font-medium text-muted-foreground", right ? "text-right" : "text-left")}>
@@ -92,25 +108,12 @@ export function TokenUsageTable({ usage }: { usage: RunUsageDetail }) {
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Summary strip */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {[
-          { label: t("입력"), value: fmt(usage.prompt_tokens), tone: "text-foreground" },
-          { label: t("캐시 읽기"), value: fmt((usage.cache_read_tokens ?? totals.cache_read) || null), tone: "text-info" },
-          { label: t("출력"), value: fmt(usage.completion_tokens), tone: "text-primary" },
-          { label: t("총 비용"), value: fmtCost(totals.cost), tone: "text-muted-foreground" },
-        ].map(({ label, value, tone }) => (
-          <div key={label} className="flex flex-col gap-0.5 rounded-lg border border-border bg-muted/30 px-3 py-2">
-            <span className="text-xs text-muted-foreground">{label}</span>
-            <span className={cn("text-lg font-semibold tabular-nums", tone)}>{value}</span>
-          </div>
-        ))}
-      </div>
+      {summary && <TokenSummary usage={usage} />}
 
       {/* Per-call table */}
       {calls.length > 0 && (
         <div className="overflow-hidden rounded-lg border border-border bg-card">
-          <div className="max-h-96 overflow-auto">
+          <div className="max-h-80 overflow-auto">
             <table className="w-full min-w-[520px] border-collapse text-sm">
               <thead className="sticky top-0 z-10 bg-card">
                 <tr className="border-b border-border bg-muted/40">
@@ -127,11 +130,12 @@ export function TokenUsageTable({ usage }: { usage: RunUsageDetail }) {
               </thead>
               <tbody>
                 {calls.map((call, i) => {
+                  const measured = [call.prompt, call.cache_read, call.cache_creation, call.completion].some((n) => n != null);
                   const total = (call.prompt ?? 0) + (call.cache_read ?? 0) + (call.cache_creation ?? 0) + (call.completion ?? 0);
                   const cost = costOf(call);
                   return (
                     <tr key={call.index ?? i} className="border-b border-border/60 last:border-0 hover:bg-accent/20">
-                      <Td muted mono>{call.index ?? i + 1}</Td>
+                      <Td muted mono>{(call.index ?? i) + 1}</Td>
                       {hasModel && (
                         <Td muted>
                           <span className="max-w-[10rem] truncate block" title={call.model ?? "—"}>
@@ -143,28 +147,15 @@ export function TokenUsageTable({ usage }: { usage: RunUsageDetail }) {
                       {hasCacheRead  && <Td right muted>{fmt(call.cache_read)}</Td>}
                       {hasCacheWrite && <Td right muted>{fmt(call.cache_creation)}</Td>}
                       <Td right>
-                        <span className="font-medium text-primary">{fmt(call.completion)}</span>
+                        {fmt(call.completion)}
                       </Td>
-                      <Td right muted>{fmt(total)}</Td>
+                      <Td right muted>{measured ? fmt(total) : "—"}</Td>
                       {hasLatency && <Td right muted>{fmtMs(call.latency_ms)}</Td>}
                       <Td right muted>{fmtCost(cost)}</Td>
                     </tr>
                   );
                 })}
               </tbody>
-              <tfoot>
-                <tr className="border-t-2 border-border bg-muted/30 font-semibold">
-                  <Td mono>∑</Td>
-                  {hasModel && <Td />}
-                  <Td right>{fmt(totals.prompt)}</Td>
-                  {hasCacheRead  && <Td right muted>{fmt(totals.cache_read)}</Td>}
-                  {hasCacheWrite && <Td right muted>{fmt(totals.cache_creation)}</Td>}
-                  <Td right><span className="text-primary">{fmt(totals.completion)}</span></Td>
-                  <Td right>{fmt(totalFromHeader || totals.prompt + totals.completion)}</Td>
-                  {hasLatency && <Td />}
-                  <Td right>{fmtCost(totals.cost)}</Td>
-                </tr>
-              </tfoot>
             </table>
           </div>
         </div>

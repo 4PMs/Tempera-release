@@ -12,6 +12,8 @@ import { AgentStepsTab } from "./AgentStepsTab";
 import { EvidenceTab } from "./EvidenceTab";
 import { ReplayTab } from "../browser-mirror/ReplayTab";
 import { RunAnalysisHeader } from "./RunAnalysisHeader";
+import { SchedulerPanel } from "./SchedulerPanel";
+import { FindingVerificationPanel } from "./FindingVerificationPanel";
 
 const ReportEditor = lazy(() => import("../report/ReportEditor").then((module) => ({ default: module.ReportEditor })));
 
@@ -65,13 +67,14 @@ export function RunAnalysis({ view, run, title, onView, onBack, previous, onOpen
         ) : view === "trace" ? (
           <AgentStepsTab run={displayedRun} title={title} rows={rows} stages={stages} usage={usage} config={config} selected={selected} onSelect={setSelected} />
         ) : view === "findings" ? (
-          <FindingsTab runId={run.run_id} weaknesses={weaknesses} normalizedFindings={normalizedFindings} rows={rows} onOpenStep={openStep} />
+          <><FindingsTab runId={run.run_id} weaknesses={weaknesses} normalizedFindings={normalizedFindings} rows={rows} onOpenStep={openStep} /><FindingVerificationPanel runId={run.run_id} /></>
         ) : view === "flow" ? (
-          <AttackFlowTab rows={rows} weaknesses={weaknesses} selected={selected} onSelect={setSelected} />
+          <AttackFlowTab runId={run.run_id} rows={rows} weaknesses={weaknesses} selected={selected} onSelect={setSelected} />
         ) : (
           <OverviewTab run={displayedRun} rows={rows} stages={stages} usage={usage} weaknesses={weaknesses} config={config} title={title} previous={previous} onOpenRun={onOpenRun} onOpen={(next, seq) => { if (seq != null) setSelected(seq); onView(next); }} />
         )}
       </div>
+      {view === "flow" && <SchedulerPanel runId={run.run_id} />}
     </section>
   );
 }

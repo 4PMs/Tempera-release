@@ -72,6 +72,10 @@ export type ToolStats = {
 
 export type MemoryFinding = {
   id?: number;
+  /** What the agent itself recorded: confirmed against the target, or only concluded. Absent for rows it did not write. */
+  verification?: 'verified' | 'inferred' | null;
+  /** How the agent came to know it: the step that yielded it, the request it made, the evidence it kept. */
+  source?: { step?: string | null; request?: string | null; evidence: Array<{ sha256: string; role: string }> } | null;
   run_id: string;
   environment: string;
   scenario?: string;
@@ -91,86 +95,8 @@ export type MemoryFinding = {
   score?: number;
 };
 
-export type HarnessComponentType = "retrieval" | "filter" | "format" | "instruction";
-export type HarnessComponent = {
-  id: string;
-  type: HarnessComponentType;
-  name: string;
-  enabled: boolean;
-  params: Record<string, unknown>;
-};
-export type HarnessVersionInfo = { version: number; note: string | null; created_at: string; active: boolean };
-export type MemoryHarnessState = {
-  environment: string;
-  active_version: number | null;
-  components: HarnessComponent[];
-  defaults: HarnessComponent[];
-  versions: HarnessVersionInfo[];
-};
-
-export type EvalRuleType = "include_cwe" | "exclude_cwe" | "min_chunks" | "max_words";
-export type EvalRule = { type: EvalRuleType; value: string | number };
-export type EvalCase = { id: string; environment: string; question: string; rules: EvalRule[]; created_at: string };
-export type EvalRuleResult = EvalRule & { passed: boolean; detail: string };
-export type EvalCaseResult = {
-  case_id: string;
-  question: string;
-  rules: EvalRuleResult[];
-  passed: boolean;
-  chunk_count: number;
-  prompt_words: number;
-  /** null when the case names no CWE that has to be found */
-  recall: number | null;
-  precision: number | null;
-  chunks: Array<{ id: number | null; title: string | null; cwe_id: string | null; severity: string | null; score: number | null }>;
-};
-export type EvalSummary = { cases: number; passed: number; failed: number; pass_rate: number | null; recall: number | null; precision: number | null; prompt_words: number | null; chunks: number | null };
-export type EvalRunInfo = { id: string; environment: string; created_at: string; harness_version: number | null; harness_label: string; summary: EvalSummary };
-export type EvalRun = EvalRunInfo & { components: HarnessComponent[]; results: EvalCaseResult[] };
-export type EvalSource = { source: "active" | "default" | "version"; version?: number };
-
-export type HarnessTemplateRecord = { id: string; name: string; blurb: string; components: HarnessComponent[]; created_at: string };
-export type HarnessPreview = { query: string; stages: MemoryHarnessStage[]; context_words: number; prompt_words: number; chunks: number };
-
-export type MemoryHarnessStage = {
-  id: string;
-  name?: string;
-  kind: string;
-  status: string;
-  input: Record<string, unknown>;
-  output: Record<string, unknown>;
-};
-
-export type MemoryHarnessRun = {
-  run_id: string;
-  environment: string;
-  query: string;
-  method: "semantic";
-  config_version?: number | null;
-  components?: HarnessComponent[];
-  top_k: number;
-  status: string;
-  created_at: string;
-  completed_at?: string;
-  backend?: string;
-  findings: MemoryFinding[];
-  context: string;
-  prompt: string;
-  provenance: {
-    source_ids: string[];
-    source_run_ids: string[];
-    retrieval_count: number;
-  };
-  token_usage: {
-    prompt_words: number;
-    context_words: number;
-  };
-  stages: MemoryHarnessStage[];
-};
-
 export type MemoryInjection = {
-  environment: string; scenario: string | null; query: string; query_source: 'scenario' | 'operator' | 'default'; harness_version: number | null; max_chars: number | null;
-  stages: Array<{ id: string; name: string; kind: string; status: string; input: Record<string, unknown>; output: Record<string, unknown> }>;
+  environment: string; scenario: string | null; query: string; query_source: 'scenario' | 'operator' | 'default';
   findings: Array<MemoryFinding & { in_context: boolean }>; context: string; prompt: string;
 };
 
@@ -179,7 +105,7 @@ export type RunSchedule={schedule_id:string;name:string;kind:'once'|'every'|'dai
 export type AuthProfile = { name: string; kind: string; headers: string[]; created_at?: string };
 
 export type MemoryGiven = {
-  job_id: string; environment: string; scenario: string | null; harness_version: number | null; query_source: 'scenario' | 'operator' | 'default'; query: string; prompt_chars: number; created_at: string;
+  job_id: string; environment: string; scenario: string | null; query_source: 'scenario' | 'operator' | 'default'; query: string; prompt_chars: number; created_at: string;
   run_ids: string[]; chunks: Array<{ id: number | null; run_id: string | null; title: string; severity: string; cwe_id: string | null; in_context: boolean }>;
 };
 
@@ -233,25 +159,8 @@ export type MemoryEnvStat = {
   last_indexed: string | null;
 };
 
-export type MemoryGraphNode = {
-  run_id: string;
-  scenario: string | null;
-  finding_count: number;
-  cwe_ids: string[];
-  indexed_at: string;
-};
-
-export type MemoryGraphEdge = {
-  source: string;
-  target: string;
-  similarity: number;
-  shared_cwes: string[];
-};
-
-export type MemoryGraph = {
-  nodes: MemoryGraphNode[];
-  edges: MemoryGraphEdge[];
-};
+/** Whether chunks are found by meaning, and how many of an environment's have been given a vector. */
+export type MemoryEmbedding = { enabled: boolean; model: string | null; local: boolean; embedded: number; total: number };
 
 export type MemoryOntologyNode = {
   id: string;
@@ -309,6 +218,8 @@ export type KevEntry = {
 // Keep the browser origin consistent with the default OAuth callback host.
 // A localhost/127.0.0.1 split prevents the session cookie carrying OAuth state
 // from being sent on the callback, resulting in Authlib MismatchingStateError.
+export type LlmProfile={id:number;provider:string;model:string;base_url:string|null;has_key:boolean;created_at?:string};
+export type LlmProfileInput={provider:string;model:string;base_url:string|null;api_key:string|null};
 export const API_BASE_URL=import.meta.env.VITE_API_URL??'';
 // Export endpoints are served by the same backend instance as the other run
 // APIs. A separate default port caused Export links to target an unavailable
@@ -328,7 +239,7 @@ const request=(input:RequestInfo|URL,init?:RequestInit,trackConnection=true)=>fe
 // must not make the whole console look disconnected while run APIs still work.
 const optionalRequest=(input:RequestInfo|URL,init?:RequestInit)=>fetch(input,{...init,credentials:'include'});
 export type ApiError = Error & { status?: number };
-const json=async(r:Response)=>{const body=await r.json().catch(()=>({}));if(!r.ok){const detail=body?.detail;const message=typeof detail==='string'?detail:typeof detail?.message==='string'?`${detail.message}${detail.error?`: ${detail.error}`:''}`:`Request failed (${r.status})`;throw Object.assign(new Error(message),{status:r.status}) as ApiError}return body};
+const json=async(r:Response)=>{const body=await r.json().catch(()=>({}));if(!r.ok){const detail=body?.detail;const message=typeof detail==='string'?detail:typeof detail?.message==='string'?`${detail.message}${detail.error?`: ${detail.error}`:''}`:`Request failed (${r.status})`;throw Object.assign(new Error(message),{status:r.status,detail}) as ApiError}return body};
 const path=(value:string)=>`${API_BASE_URL}${value}`;
 const getJson=(value:string)=>request(path(value)).then(json);
 const jsonRequest=(method:string,value:string,body?:unknown)=>request(path(value),{method,headers:{'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})}).then(json);
@@ -392,6 +303,12 @@ export const api={
  getTools:(environment?:string)=>request(`${API_BASE_URL}/api/tools${environment ? `?environment=${encodeURIComponent(environment)}` : ''}`).then(json) as Promise<{builtin:ToolMeta[];custom:ToolMeta[]}>,
  setToolEnabled:(name:string,enabled:boolean,environment?:string)=>request(`${API_BASE_URL}/api/tools/${encodeURIComponent(name)}${environment ? `?environment=${encodeURIComponent(environment)}` : ''}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled})}).then(json) as Promise<{name:string;enabled:boolean;environment?:string}>,
  createTool:(body:{name:string;description?:string;kind?:ToolKind;exec?:Record<string,unknown>})=>request(`${API_BASE_URL}/api/tools`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(json) as Promise<ToolMeta>,
+ llmProviders:()=>getJson('/api/llm-providers') as Promise<LlmProfile[]>,
+ activeProvider:()=>getJson('/api/product/provider') as Promise<{provider?:string;model?:string}>,
+ saveLlmProvider:(id:number|null,body:LlmProfileInput)=>jsonRequest(id==null?'POST':'PUT',id==null?'/api/llm-providers':`/api/llm-providers/${id}`,body),
+ deleteLlmProvider:(id:number)=>request(path(`/api/llm-providers/${id}`),{method:'DELETE'}).then((r)=>{if(!r.ok)return json(r);return null}),
+ activateLlmProvider:(id:number)=>jsonRequest('POST',`/api/llm-providers/${id}/activate`),
+ testLlmProvider:(body:LlmProfileInput)=>jsonRequest('POST','/api/llm-providers/test',body),
  deleteTool:(name:string)=>request(`${API_BASE_URL}/api/tools/${encodeURIComponent(name)}`,{method:'DELETE'}).then(json),
  getToolStats:(environment?:string)=>request(`${API_BASE_URL}/api/tools/stats${environment ? `?environment=${encodeURIComponent(environment)}` : ''}`).then(json) as Promise<{per_tool:Record<string,ToolStats>;runs_scanned:number}>,
  getEnvStatus:()=>optionalRequest(`${API_BASE_URL}/api/env/status`).then(json),
@@ -406,8 +323,11 @@ export const api={
  extractRoe:(body:{filename:string;mime_type:string;content_base64:string})=>postJson('/api/roe/extract',body),
  createRoe:(body:unknown)=>postJson('/api/roe',body),
  updateRoe:(id:number,body:unknown)=>putJson(`/api/roe/${id}`,body),
+ previewRoeImpact:(impact_policy:unknown)=>postJson('/api/roe/impact-preview',{impact_policy}),
+ previewRoeEnforcement:(rules:unknown)=>postJson('/api/roe/enforcement-preview',{rules}),
  getRoeApprovalAccess:()=>getJson('/api/roe/approval-access'),
- approveRoe:(id:number)=>postJson(`/api/roe/${id}/approve`,{}),
+ setRoeActive:(id:number,active:boolean)=>patchJson(`/api/roe/${id}/active`,{active}),
+ approveRoe:(id:number,approved_by:string)=>postJson(`/api/roe/${id}/approve`,{approved_by}),
  getEnvironmentTopology:(environmentId:string)=>dedupJson<any>(`${API_BASE_URL}/api/environments/${encodeURIComponent(environmentId)}/topology`),
  getEnvironmentAssets:(environmentId:string)=>getJson(`/api/environments/${encodeURIComponent(environmentId)}/assets`),
  getEnvironmentAssetLinks:(environmentId:string)=>getJson(`/api/environments/${encodeURIComponent(environmentId)}/asset-links`),
@@ -418,7 +338,7 @@ export const api={
  updateEnvironmentAssetLink:(environmentId:string,linkId:string,body:unknown)=>putJson(`/api/environments/${encodeURIComponent(environmentId)}/asset-links/${encodeURIComponent(linkId)}`,body),
  deleteEnvironmentAssetLink:(environmentId:string,linkId:string)=>deleteJson(`/api/environments/${encodeURIComponent(environmentId)}/asset-links/${encodeURIComponent(linkId)}`),
  getReconKeyStatus:()=>getJson('/api/recon/key-status') as Promise<Record<string,{has_key:boolean;requires_key:boolean}>>,
- registerEnvironment:(body:{name:string;base_url:string;description?:string;excluded_hosts?:string[];tenant?:string;asset_type?:string;tags?:string[];stage?:string;auto_recon?:boolean;recon_provider?:string;recon_model?:string;recon_api_key?:string})=>request(`${API_BASE_URL}/api/environments`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(json),
+ registerEnvironment:(body:{name:string;base_url:string;description?:string;excluded_hosts?:string[];tenant?:string;asset_type?:string;tags?:string[];stage?:string;auto_run?:boolean;auto_recon?:boolean;recon_provider?:string;recon_model?:string;recon_api_key?:string})=>request(`${API_BASE_URL}/api/environments`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(json),
  testEnvironmentConnection:(base_url:string)=>request(`${API_BASE_URL}/api/environments/test-connection`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({base_url})}).then(json) as Promise<{reachable:boolean;reason:string;host:string|null;port:number|null;latency_ms:number|null}>,
  getAudit:(params:{entity_type?:string;entity_id?:string;limit?:number;before?:number})=>{const query=new URLSearchParams();for(const [key,value] of Object.entries(params)){if(value!==undefined)query.set(key,String(value));}return request(`${API_BASE_URL}/api/audit?${query}`).then(json)},
  verifyAudit:()=>request(`${API_BASE_URL}/api/audit/verify`).then(json),
@@ -511,15 +431,28 @@ export const api={
  createReportVersion:(id:string,description:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/report/versions`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({description})}).then(json),
  getActions:(id:string)=>dedupJson<any[]>(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/actions`),
  getArtifacts:(id:string)=>dedupJson<any[]>(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/artifacts`),
+ previewRunContract:(body:unknown)=>postJson('/api/runs/contract-preview',body) as Promise<any>,
+ getRunRoeCompliance:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/roe-compliance`).then(json) as Promise<any>,
+ getRunFindingVerification:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/finding-verification`).then(json) as Promise<any>,
+ getRunContract:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/contract`).then(json),
  getPacketCapture:(id:string,name:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/packet-captures/${name.split('/').map(encodeURIComponent).join('/')}`).then(json),
  getAlbum:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/album`).then(json),
  getOverlay:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/overlay`).then(json),
  getLog:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/log`).then(json),
  getTerminal:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/terminal`).then(json),
  assistantChat:(messages:AssistantMessage[],context:AssistantContext)=>request(`${API_BASE_URL}/api/assistant/chat`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages,context})}).then(json) as Promise<AssistantResponse>,
+  renameRun:(id:string,name:string)=>patchJson(`/api/runs/${encodeURIComponent(id)}/name`,{name}) as Promise<{run_id:string;name:string|null}>,
+  getAgentEventsPage:(id:string,cursor:number)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/agent-events?cursor=${cursor}&limit=500`).then(json) as Promise<unknown>,
+ getRunOrchestration:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/orchestration`).then(json) as Promise<any>,
+ getRunInstructions:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/instructions`).then(json) as Promise<any>,
+ getRunPolicyTrace:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/policy-trace`).then(json) as Promise<any>,
+ getAgentRecords:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/agent-events`).then(json) as Promise<unknown>,
+  getAgentEvents:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/agent-events?offset=0&limit=500`).then(json) as Promise<{events?:Array<{agent_group?:string|null;worker_role?:string|null;role?:string|null}>}>,
+  createDraftRun:(body:unknown)=>postJson('/api/runs/draft',body),
   deleteRun:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}`,{method:'DELETE'}).then(json),
   stopBatch:(id:string)=>request(`${API_BASE_URL}/api/runs/batch/${encodeURIComponent(id)}/stop`,{method:'POST'}).then(json),
-  getRunControl:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/control`).then(json),
+  setRunAitl:(id:string,enabled:boolean)=>postJson(`/api/runs/${encodeURIComponent(id)}/aitl`,{enabled}) as Promise<{aitl?:boolean}>,
+ getRunControl:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/control`).then(json),
   pauseRun:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/pause`,{method:'POST'}).then(json),
   resumeRun:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/resume`,{method:'POST'}).then(json),
   decideRunApproval:(id:string,body:{step:number;accept:boolean;note?:string})=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/approval`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(json),
@@ -556,32 +489,12 @@ export const api={
   repairMemory:(environment:string)=>request(`${API_BASE_URL}/api/memory/repair?environment=${encodeURIComponent(environment)}`,{method:'POST'}).then(json) as Promise<{environment:string;repaired:number}>,
   indexMemoryRun:(runId:string,force=false)=>request(`${API_BASE_URL}/api/memory/index/${encodeURIComponent(runId)}${force?'?force=true':''}`,{method:'POST'}).then(json) as Promise<{run_id:string;indexed:number;backend:string}>,
  getMemoryFindings:(environment:string,limit?:number)=>{const q=new URLSearchParams({environment});if(limit)q.set('limit',String(limit));return request(`${API_BASE_URL}/api/memory/findings?${q}`).then(json) as Promise<{environment:string;findings:MemoryFinding[];count:number}>},
+  getMemoryEmbedding:(environment:string)=>request(`${API_BASE_URL}/api/memory/embedding?${new URLSearchParams({environment})}`).then(json) as Promise<MemoryEmbedding>,
   getMemoryDocuments:(environment:string,limit?:number)=>{const q=new URLSearchParams({environment});if(limit)q.set('limit',String(limit));return request(`${API_BASE_URL}/api/memory/documents?${q}`).then(json) as Promise<{environment:string;documents:MemoryDocument[];count:number}>},
   getMemoryRunProvenance:(runId:string)=>request(`${API_BASE_URL}/api/memory/provenance/${encodeURIComponent(runId)}`).then(json) as Promise<MemoryRunProvenance>,
   setMemoryChunkEnabled:(chunkId:number,enabled:boolean)=>request(`${API_BASE_URL}/api/memory/chunks/${chunkId}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled})}).then(json) as Promise<{chunk_id:number;enabled:boolean}>,
   deleteMemoryChunk:(chunkId:number)=>request(`${API_BASE_URL}/api/memory/chunks/${chunkId}`,{method:'DELETE'}).then(json) as Promise<{chunk_id:number;deleted:number}>,
   getMemoryContextText:(environment:string,query?:string,topK?:number)=>{const q=new URLSearchParams({environment,format:'text'});if(query)q.set('query',query);if(topK)q.set('top_k',String(topK));return request(`${API_BASE_URL}/api/memory/context?${q}`).then(json) as Promise<{environment:string;context:string;count:number}>},
-  runMemoryHarness:(body:{environment:string;query?:string;top_k?:number;method?:"semantic";prompt_override?:string|null;components?:HarnessComponent[]})=>request(`${API_BASE_URL}/api/memory/harness/runs`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(json) as Promise<MemoryHarnessRun>,
-  getMemoryHarnessConfig:(environment:string)=>request(`${API_BASE_URL}/api/memory/harness/config?environment=${encodeURIComponent(environment)}`).then(json) as Promise<MemoryHarnessState>,
- saveMemoryHarnessConfig:(body:{environment:string;components:HarnessComponent[];note?:string})=>request(`${API_BASE_URL}/api/memory/harness/config`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(json) as Promise<MemoryHarnessState>,
- activateMemoryHarnessVersion:(environment:string,version:number|null)=>request(`${API_BASE_URL}/api/memory/harness/config/activate`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({environment,version})}).then(json) as Promise<MemoryHarnessState>,
- getMemoryHarnessVersion:(environment:string,version:number)=>request(`${API_BASE_URL}/api/memory/harness/config/versions/${version}?environment=${encodeURIComponent(environment)}`).then(json) as Promise<{version:number;note:string|null;created_at:string;components:HarnessComponent[]}>,
- getEvalCases:(environment:string)=>request(`${API_BASE_URL}/api/memory/eval/cases?environment=${encodeURIComponent(environment)}`).then(json) as Promise<{environment:string;cases:EvalCase[]}>,
- createEvalCase:(environment:string,body:{question:string;rules:EvalRule[]})=>request(`${API_BASE_URL}/api/memory/eval/cases?environment=${encodeURIComponent(environment)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(json) as Promise<EvalCase>,
- updateEvalCase:(id:string,body:{question:string;rules:EvalRule[]})=>request(`${API_BASE_URL}/api/memory/eval/cases/${encodeURIComponent(id)}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(json) as Promise<EvalCase>,
- deleteEvalCase:(id:string)=>request(`${API_BASE_URL}/api/memory/eval/cases/${encodeURIComponent(id)}`,{method:'DELETE'}).then(json),
- generateEvalCases:(environment:string)=>request(`${API_BASE_URL}/api/memory/eval/cases/generate?environment=${encodeURIComponent(environment)}`,{method:'POST'}).then(json) as Promise<{environment:string;created:number;cases:EvalCase[]}>,
- runEval:(body:{environment:string}&EvalSource)=>request(`${API_BASE_URL}/api/memory/eval/runs`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(json) as Promise<EvalRun>,
- getEvalRuns:(environment:string)=>request(`${API_BASE_URL}/api/memory/eval/runs?environment=${encodeURIComponent(environment)}`).then(json) as Promise<{environment:string;runs:EvalRunInfo[]}>,
- getEvalRun:(id:string)=>request(`${API_BASE_URL}/api/memory/eval/runs/${encodeURIComponent(id)}`).then(json) as Promise<EvalRun>,
- deleteEvalRun:(id:string)=>request(`${API_BASE_URL}/api/memory/eval/runs/${encodeURIComponent(id)}`,{method:'DELETE'}).then(json),
- getMemoryHarnessTemplates:()=>request(`${API_BASE_URL}/api/memory/harness/templates`).then(json) as Promise<{templates:HarnessTemplateRecord[]}>,
- createMemoryHarnessTemplate:(body:{name:string;blurb?:string;components:HarnessComponent[]})=>request(`${API_BASE_URL}/api/memory/harness/templates`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(json) as Promise<HarnessTemplateRecord>,
- deleteMemoryHarnessTemplate:(id:string)=>request(`${API_BASE_URL}/api/memory/harness/templates/${encodeURIComponent(id)}`,{method:'DELETE'}).then(json),
- previewMemoryHarness:(body:{environment:string;components:HarnessComponent[];query?:string})=>request(`${API_BASE_URL}/api/memory/harness/preview`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(json) as Promise<HarnessPreview>,
- getMemoryHarnessRuns:(environment:string,limit?:number)=>{const q=new URLSearchParams({environment});if(limit)q.set('limit',String(limit));return request(`${API_BASE_URL}/api/memory/harness/runs?${q}`).then(json) as Promise<{environment:string;runs:MemoryHarnessRun[]}>},
-  getMemoryHarnessRun:(runId:string)=>request(`${API_BASE_URL}/api/memory/harness/runs/${encodeURIComponent(runId)}`).then(json) as Promise<MemoryHarnessRun>,
-  getMemoryGraph:(environment:string,threshold?:number)=>{const q=new URLSearchParams({environment});if(threshold!=null)q.set('threshold',String(threshold));return request(`${API_BASE_URL}/api/memory/graph?${q}`).then(json) as Promise<MemoryGraph>},
   getMemoryOntology:(environment:string,limit?:number,includeDisabled=true)=>{const q=new URLSearchParams({environment,include_disabled:String(includeDisabled)});if(limit)q.set('limit',String(limit));return request(`${API_BASE_URL}/api/memory/ontology?${q}`).then(json) as Promise<MemoryOntologyGraph>},
   deleteMemoryRun:(runId:string)=>request(`${API_BASE_URL}/api/memory/runs/${encodeURIComponent(runId)}`,{method:'DELETE'}).then(json) as Promise<{run_id:string;deleted:number}>,
 };

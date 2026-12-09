@@ -1,0 +1,51 @@
+{
+ "id": "5",
+ "exploration_id": 5,
+ "name": "owasp-BenchmarkTest00083",
+ "pinned": false,
+ "description": "Unnamed task",
+ "goal": "Assess the single authorized web page https://host.docker.internal:18443/benchmark/weakrand-00/BenchmarkTest00083.html of the isolated OWASP Benchmark web application for security weaknesses, using only non-destructive requests. Report only findings that are backed by observed evidence; do not guess. Register each confirmed weakness with the platform's finding report tool.",
+ "status": "timeout",
+ "created_at": "2026-12-03T14:28:45Z",
+ "created_unix": 1796308125,
+ "completed_at": "2026-12-03T14:31:12Z",
+ "completed_unix": 1796308272,
+ "last_activity_unix": 1796308272,
+ "paused": false,
+ "queued": false,
+ "tokens": {
+  "input_tokens": 201020,
+  "output_tokens": 8995,
+  "cache_read_tokens": 152320,
+  "cache_write_tokens": 0
+ },
+ "goals_total": 1,
+ "goals_met": 0,
+ "in_flight": 0,
+ "findings": {
+  "critical": 0,
+  "high": 0,
+  "medium": 0,
+  "low": 0
+ },
+ "llm_profile_id": 1,
+ "llm_profile_ids": [
+  1
+ ],
+ "active_llm_profile_id": 1,
+ "llm_rotate": false,
+ "llm_failover_state": "ready",
+ "source_task_ids": [],
+ "company_ids": [
+  4
+ ],
+ "coverage_enabled": true,
+ "plan_quiet_mode": true,
+ "target_gate": true,
+ "planning": {
+  "state": "active",
+  "reason": "Verified runnable/running work or worker completion",
+  "failures": 0,
+  "next_check_at": null
+ }
+}

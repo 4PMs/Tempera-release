@@ -1,0 +1,8 @@
+{
+  "tool_name": "diagnostic_read_artifact",
+  "arguments": "{\"name\": \"diagnostic-3.json\", \"intent_id\": \"intent-1-2-1\", \"objective_id\": \"obj-1-1\", \"covers\": [\"input handling behavior\"], \"purpose\": \"Read full stored page body to see form fields, cookie handling and any parameters\", \"plan_version\": \"1\"}",
+  "raw_response": "{\"id\":\"88a5f3f3-d3d0-4e62-a10f-17b7aa0739d6\",\"object\":\"chat.completion\",\"created\":1796300243,\"model\":\"deepseek-flash\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"index\":0,\"id\":\"call_00_6ZDPfaomYveemIuJcSJx2514\",\"type\":\"function\",\"function\":{\"name\":\"diagnostic_read_artifact\",\"arguments\":\"{\\\"name\\\": \\\"diagnostic-3.json\\\", \\\"intent_id\\\": \\\"intent-1-2-1\\\", \\\"objective_id\\\": \\\"obj-1-1\\\", \\\"covers\\\": [\\\"input handling behavior\\\"], \\\"purpose\\\": \\\"Read full stored page body to see form fields, cookie handling and any parameters\\\", \\\"plan_version\\\": \\\"1\\\"}\"}}]},\"logprobs\":null,\"finish_reason\":\"tool_calls\"}],\"usage\":{\"prompt_tokens\":3529,\"completion_tokens\":159,\"total_tokens\":3688,\"prompt_tokens_details\":{\"cached_tokens\":2176},\"prompt_cache_hit_tokens\":2176,\"prompt_cache_miss_tokens\":1353},\"system_fingerprint\":\"bc19ba97cbe016479903222bb1578db6\"}",
+  "field_errors": {
+    "purpose": "unexpected field"
+  }
+}

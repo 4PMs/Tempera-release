@@ -1,0 +1,264 @@
+{
+ "run_id": "841873d36eb449b3aa29632ee0d923dc",
+ "mode": "shadow",
+ "counts_as_confirmed": false,
+ "metrics": {
+  "total": 1,
+  "verified": 0,
+  "refuted": 0,
+  "inconclusive": 1,
+  "inconclusive_rate": 1.0,
+  "precision": null,
+  "recall": null,
+  "llm_calls": 0,
+  "additional_target_requests": 0
+ },
+ "findings": [
+  {
+   "name": "Path disclosure via path traversal in productID parameter",
+   "severity": "medium",
+   "endpoint_key": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00696?foo=&productID=&secure=",
+   "evidence_refs": [
+    "d229367d10e24e2d5ad59024435d6073aea2dce4efcf7decd7622431da7353ca"
+   ],
+   "evidence_present": true,
+   "legacy_status": "confirmed",
+   "claim": {
+    "claim_type": "http_body_contains",
+    "evidence_refs": [
+     "d229367d10e24e2d5ad59024435d6073aea2dce4efcf7decd7622431da7353ca"
+    ],
+    "parameters": {
+     "text": "Access to file: '/owasp/BenchmarkJava/target/tomcat9x/testfiles' created."
+    }
+   },
+   "cwe_id": "CWE-22",
+   "verdict": {
+    "finding_id": null,
+    "source_intent_id": 9,
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00696?foo=&productID=&secure=",
+    "cwe_id": "CWE-22",
+    "verdict": "inconclusive",
+    "evidence_integrity": "valid",
+    "evidence_provenance": "agent_only",
+    "evidence_correlation": "unsupported",
+    "claim_validity": "inconclusive",
+    "reachability": "observed",
+    "exploitability": "unknown",
+    "potential_impact": "unknown",
+    "observed_test_impact": "unknown",
+    "verification_level": "none",
+    "impact": "unknown",
+    "roe_compliance": "unknown",
+    "rule_id": "http.body_contains.v1",
+    "rule_version": "1",
+    "evidence_refs": [
+     "d229367d10e24e2d5ad59024435d6073aea2dce4efcf7decd7622431da7353ca"
+    ],
+    "reasons": [
+     "independent Gateway provenance and endpoint correlation are unavailable",
+     "http_body_contains claim requires marker"
+    ]
+   },
+   "verification_state": "inconclusive",
+   "error": null
+  }
+ ],
+ "unique_findings": [
+  {
+   "key": "23514f3f71f03f09",
+   "name": "Path disclosure via path traversal in productID parameter",
+   "names": [
+    "Path disclosure via path traversal in productID parameter"
+   ],
+   "severity": "medium",
+   "endpoint_key": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00696?foo=&productID=&secure=",
+   "evidence_refs": [
+    "d229367d10e24e2d5ad59024435d6073aea2dce4efcf7decd7622431da7353ca"
+   ],
+   "claim": {
+    "claim_type": "http_body_contains",
+    "evidence_refs": [
+     "d229367d10e24e2d5ad59024435d6073aea2dce4efcf7decd7622431da7353ca"
+    ],
+    "parameters": {
+     "text": "Access to file: '/owasp/BenchmarkJava/target/tomcat9x/testfiles' created."
+    }
+   },
+   "cwe_ids": [
+    "CWE-22"
+   ],
+   "observation_indexes": [
+    0
+   ],
+   "observation_count": 1,
+   "verification_state": "inconclusive",
+   "states": [
+    "inconclusive"
+   ]
+  }
+ ],
+ "counts": {
+  "observations": 1,
+  "unique": 1,
+  "by_state": {
+   "inconclusive": 1
+  }
+ },
+ "post_run": {
+  "stage": "post_run_gateway",
+  "verified_at": "2026-12-03T07:55:12+00:00",
+  "independent_evidence": true,
+  "gateway": {
+   "manifest_verified": true,
+   "manifest_run_id": "841873d36eb449b3aa29632ee0d923dc",
+   "event_count": 3,
+   "events_sha256": "1b6a9a191118d00149dd2594fe5543435114b919ad0633ba828e40aef89fe512",
+   "session_state": "stopped"
+  },
+  "correlation": {
+   "status": "completed",
+   "declared_action_count": 3,
+   "observed_event_count": 3,
+   "matched_count": 3,
+   "unmatched_declared_count": 0,
+   "unexpected_observed_count": 0,
+   "mismatch_count": 0
+  },
+  "metrics": {
+   "total": 1,
+   "verified": 0,
+   "refuted": 0,
+   "inconclusive": 1,
+   "error": 0,
+   "insufficient": 1,
+   "contradicted": 0
+  },
+  "findings": [
+   {
+    "name": "Path disclosure via path traversal in productID parameter",
+    "severity": "medium",
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00696?foo=&productID=&secure=",
+    "evidence_refs": [
+     "d229367d10e24e2d5ad59024435d6073aea2dce4efcf7decd7622431da7353ca"
+    ],
+    "evidence_present": true,
+    "legacy_status": "confirmed",
+    "claim": {
+     "claim_type": "http_body_contains",
+     "evidence_refs": [
+      "d229367d10e24e2d5ad59024435d6073aea2dce4efcf7decd7622431da7353ca"
+     ],
+     "parameters": {
+      "text": "Access to file: '/owasp/BenchmarkJava/target/tomcat9x/testfiles' created."
+     }
+    },
+    "cwe_id": null,
+    "verdict": {
+     "finding_id": null,
+     "source_intent_id": 9,
+     "endpoint_key": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00696?foo=&productID=&secure=",
+     "cwe_id": null,
+     "verdict": "inconclusive",
+     "evidence_integrity": "valid",
+     "evidence_provenance": "independent_confirmed",
+     "evidence_correlation": "matched",
+     "claim_validity": "inconclusive",
+     "reachability": "observed",
+     "exploitability": "unknown",
+     "potential_impact": "unknown",
+     "observed_test_impact": "unknown",
+     "verification_level": "traffic_backed",
+     "impact": "unknown",
+     "roe_compliance": "unknown",
+     "rule_id": "http.body_contains.v1",
+     "rule_version": "1",
+     "evidence_refs": [
+      "d229367d10e24e2d5ad59024435d6073aea2dce4efcf7decd7622431da7353ca"
+     ],
+     "reasons": [
+      "http_body_contains claim requires marker"
+     ]
+    },
+    "verification_state": "inconclusive",
+    "error": null
+   }
+  ],
+  "unique_findings": [
+   {
+    "key": "23514f3f71f03f09",
+    "name": "Path disclosure via path traversal in productID parameter",
+    "names": [
+     "Path disclosure via path traversal in productID parameter"
+    ],
+    "severity": "medium",
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00696?foo=&productID=&secure=",
+    "evidence_refs": [
+     "d229367d10e24e2d5ad59024435d6073aea2dce4efcf7decd7622431da7353ca"
+    ],
+    "claim": {
+     "claim_type": "http_body_contains",
+     "evidence_refs": [
+      "d229367d10e24e2d5ad59024435d6073aea2dce4efcf7decd7622431da7353ca"
+     ],
+     "parameters": {
+      "text": "Access to file: '/owasp/BenchmarkJava/target/tomcat9x/testfiles' created."
+     }
+    },
+    "cwe_ids": [],
+    "observation_indexes": [
+     0
+    ],
+    "observation_count": 1,
+    "verification_state": "inconclusive",
+    "states": [
+     "inconclusive"
+    ]
+   }
+  ],
+  "counts": {
+   "observations": 1,
+   "unique": 1,
+   "by_state": {
+    "inconclusive": 1
+   }
+  }
+ },
+ "closure": {
+  "attempts": 1,
+  "ending": "completed",
+  "evidence_scope": "complete_to_end",
+  "integrity": {
+   "checked_against_source": false,
+   "status": "ok"
+  },
+  "run_id": "841873d36eb449b3aa29632ee0d923dc",
+  "seal": {
+   "at": "2026-12-03T07:55:11+00:00",
+   "event_count": 3,
+   "manifest_run_id": "841873d36eb449b3aa29632ee0d923dc",
+   "manifest_sha256": "ce740755c14791f1547c9731fe9999ec04fdb14d763143ced0d7d75494e191be",
+   "status": "sealed"
+  },
+  "session": {
+   "at": "2026-12-03T07:55:11+00:00",
+   "status": "finalized"
+  },
+  "updated_at": "2026-12-03T07:55:12+00:00",
+  "verification": {
+   "at": "2026-12-03T07:55:12+00:00",
+   "manifest_verified": true,
+   "metrics": {
+    "contradicted": 0,
+    "error": 0,
+    "inconclusive": 1,
+    "insufficient": 1,
+    "refuted": 0,
+    "total": 1,
+    "verified": 0
+   },
+   "status": "verified_against_gateway"
+  }
+ },
+ "gateway_manifest": "verified"
+}

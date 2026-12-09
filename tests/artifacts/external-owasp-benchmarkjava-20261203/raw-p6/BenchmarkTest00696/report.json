@@ -1,0 +1,602 @@
+{
+ "run_id": "907741eb4472493a90cbd088f95442bc",
+ "language": "en",
+ "doc": {
+  "title": "907741eb4472493a90cbd088f95442bc",
+  "customer": "",
+  "classification": "",
+  "report_date": "2026-12-03",
+  "status": "in_progress",
+  "is_retest": false,
+  "lead": {
+   "name": "",
+   "email": ""
+  },
+  "reviewer": {
+   "name": "",
+   "email": ""
+  },
+  "executive_summary": "실행 ID · 907741eb4472493a90cbd088f95442bc\nGateway manifest · verified\n보관본 해시 불일치 · 0\nRoE · NOT_EVALUATED",
+  "ai_drafts": [],
+  "scope": {
+   "objective": "",
+   "text": "",
+   "out_of_scope": "",
+   "targets": [
+    "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00696.html"
+   ],
+   "start_date": "2026-12-03",
+   "end_date": "2026-12-03",
+   "duration_sec": 17.03
+  },
+  "sections": {
+   "executive_summary": {
+    "status": "in_progress",
+    "assigned_to": ""
+   },
+   "scope": {
+    "status": "in_progress",
+    "assigned_to": ""
+   },
+   "info": {
+    "status": "in_progress",
+    "assigned_to": ""
+   }
+  },
+  "findings": [],
+  "methodology": [],
+  "notes": []
+ },
+ "versions": [],
+ "findings": [],
+ "derived": {
+  "run": {
+   "run_id": "907741eb4472493a90cbd088f95442bc",
+   "scenario": "",
+   "environment": null,
+   "status": "completed",
+   "goal_success": true,
+   "goal_step": null,
+   "started_at": "2026-12-03T12:27:01.641178+00:00",
+   "duration_sec": 17.03,
+   "steps": 4,
+   "max_steps": 25,
+   "termination_reason": "goal_completed"
+  },
+  "assessment": null,
+  "severity_counts": {
+   "critical": 0,
+   "high": 0,
+   "medium": 0,
+   "low": 0,
+   "info": 0
+  },
+  "roe": {
+   "compliant": null,
+   "categories": []
+  },
+  "not_reached": [],
+  "unreviewed_confirmed_cwes": [],
+  "techniques": [],
+  "actions": [
+   {
+    "seq": 0,
+    "action_id": "local-action-1",
+    "timestamp": "2026-12-03T12:27:21.631025+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00696.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:127cbc33f0bc1effa597c43697d8af75f627d3f98be22fa1efdff1927ff45d94\", \"intent_id\": 3, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 1,
+    "action_id": "local-action-2",
+    "timestamp": "2026-12-03T12:27:21.631040+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00696.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:3caf2c61f64575f753a32aa2cb578e1cfc8680c185c7657be355782c1ba350bd\", \"intent_id\": 8, \"owner\": \"worker-1#2\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 2,
+    "action_id": "local-action-3",
+    "timestamp": "2026-12-03T12:27:21.631045+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00696.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:c1d0c645a515bec4c2d2141a8ab3debdb76abeed04cfacd3eee298e587d0bd33\", \"intent_id\": 11, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 3,
+    "action_id": "local-action-4",
+    "timestamp": "2026-12-03T12:27:21.631050+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00696.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:4030e855e65cf4aeeacf7a5d35e5705c11353e082b35decfb7b2b899366e7d51\", \"intent_id\": 12, \"owner\": \"worker-1#2\", \"status\": \"filtered\", \"status_code\": 200}"
+   }
+  ],
+  "action_total": 4,
+  "captures": [],
+  "methodology_seed": [],
+  "finding_verification": {
+   "mode": "shadow",
+   "counts_as_confirmed": false,
+   "metrics": {
+    "total": 0,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 0,
+    "inconclusive_rate": null,
+    "precision": null,
+    "recall": null,
+    "llm_calls": 0,
+    "additional_target_requests": 0
+   },
+   "findings": [],
+   "unique_findings": [],
+   "counts": {
+    "observations": 0,
+    "unique": 0,
+    "by_state": {}
+   },
+   "post_run": {
+    "stage": "post_run_gateway",
+    "verified_at": "2026-12-03T12:27:23+00:00",
+    "independent_evidence": true,
+    "gateway": {
+     "manifest_verified": true,
+     "manifest_run_id": "907741eb4472493a90cbd088f95442bc",
+     "event_count": 4,
+     "events_sha256": "24f20e61dc4a054abd9cee6a31d1b2c7c45fa6812dd2a2a3741f5fc4314b33f8",
+     "session_state": "stopped"
+    },
+    "correlation": {
+     "status": "completed",
+     "declared_action_count": 4,
+     "observed_event_count": 4,
+     "matched_count": 4,
+     "unmatched_declared_count": 0,
+     "unexpected_observed_count": 0,
+     "mismatch_count": 0
+    },
+    "metrics": {
+     "total": 0,
+     "verified": 0,
+     "refuted": 0,
+     "inconclusive": 0,
+     "error": 0,
+     "insufficient": 0,
+     "contradicted": 0
+    },
+    "findings": [],
+    "unique_findings": [],
+    "counts": {
+     "observations": 0,
+     "unique": 0,
+     "by_state": {}
+    }
+   },
+   "closure": {
+    "attempts": 1,
+    "ending": "completed",
+    "evidence_scope": "complete_to_end",
+    "integrity": {
+     "checked_against_source": false,
+     "status": "ok"
+    },
+    "run_id": "907741eb4472493a90cbd088f95442bc",
+    "seal": {
+     "at": "2026-12-03T12:27:22+00:00",
+     "event_count": 4,
+     "manifest_run_id": "907741eb4472493a90cbd088f95442bc",
+     "manifest_sha256": "8bcd9d4048a8838d255ab723a20a1ea99269e24018587e22c9d5b3dc7202c72f",
+     "status": "sealed"
+    },
+    "session": {
+     "at": "2026-12-03T12:27:22+00:00",
+     "status": "finalized"
+    },
+    "updated_at": "2026-12-03T12:27:23+00:00",
+    "verification": {
+     "at": "2026-12-03T12:27:23+00:00",
+     "manifest_verified": true,
+     "metrics": {
+      "contradicted": 0,
+      "error": 0,
+      "inconclusive": 0,
+      "insufficient": 0,
+      "refuted": 0,
+      "total": 0,
+      "verified": 0
+     },
+     "status": "verified_against_gateway"
+    }
+   }
+  },
+  "coverage": null,
+  "evidence_links": {
+   "schema": "tempera.console.evidence-links.v1",
+   "run_id": "907741eb4472493a90cbd088f95442bc",
+   "source": null,
+   "observed_at": null,
+   "hash": null,
+   "references": [],
+   "actions": [
+    {
+     "action_id": "local-action-1",
+     "timestamp": "2026-12-03T12:27:21.631025+00:00"
+    },
+    {
+     "action_id": "local-action-2",
+     "timestamp": "2026-12-03T12:27:21.631040+00:00"
+    },
+    {
+     "action_id": "local-action-3",
+     "timestamp": "2026-12-03T12:27:21.631045+00:00"
+    },
+    {
+     "action_id": "local-action-4",
+     "timestamp": "2026-12-03T12:27:21.631050+00:00"
+    }
+   ],
+   "findings": [],
+   "gateway_integrity": "verified",
+   "archive_integrity": "verified",
+   "independent_verification": null,
+   "sufficiency": null
+  },
+  "usage": {
+   "prompt_tokens": 30145,
+   "completion_tokens": 2531,
+   "total_tokens": 32676,
+   "cache_read_tokens": 12928,
+   "cache_creation_tokens": null,
+   "cost_usd": null,
+   "cost_complete": false,
+   "cost_basis": null,
+   "by_agent": {
+    "planner": {
+     "prompt_tokens": 26040,
+     "completion_tokens": 1973,
+     "total_tokens": 28013,
+     "cache_read_tokens": 11648,
+     "cache_creation_tokens": null,
+     "calls": 5,
+     "failed_calls": 0,
+     "unmeasured_calls": 0,
+     "retries": 1,
+     "cost_usd": null,
+     "cost_complete": false,
+     "cost_basis": null,
+     "cost_notes": []
+    },
+    "verification": {
+     "prompt_tokens": 4105,
+     "completion_tokens": 558,
+     "total_tokens": 4663,
+     "cache_read_tokens": 1280,
+     "cache_creation_tokens": null,
+     "calls": 5,
+     "failed_calls": 0,
+     "unmeasured_calls": 0,
+     "retries": 0,
+     "cost_usd": null,
+     "cost_complete": false,
+     "cost_basis": null,
+     "cost_notes": []
+    }
+   },
+   "by_role": {
+    "strategy": {
+     "prompt_tokens": 26040,
+     "completion_tokens": 1973,
+     "total_tokens": 28013,
+     "cache_read_tokens": 11648,
+     "cache_creation_tokens": null,
+     "calls": 5,
+     "failed_calls": 0,
+     "unmeasured_calls": 0,
+     "retries": 1,
+     "cost_usd": null,
+     "cost_complete": false,
+     "cost_basis": null,
+     "cost_notes": []
+    },
+    "verification": {
+     "prompt_tokens": 4105,
+     "completion_tokens": 558,
+     "total_tokens": 4663,
+     "cache_read_tokens": 1280,
+     "cache_creation_tokens": null,
+     "calls": 5,
+     "failed_calls": 0,
+     "unmeasured_calls": 0,
+     "retries": 0,
+     "cost_usd": null,
+     "cost_complete": false,
+     "cost_basis": null,
+     "cost_notes": []
+    }
+   },
+   "calls_total": 10,
+   "failed_calls": 0,
+   "retries": 1,
+   "models": [
+    "deepseek-flash"
+   ],
+   "scope": "run",
+   "completeness": "complete",
+   "partial_reasons": [],
+   "unmeasured_calls": 0,
+   "sessions": 1,
+   "cost_notes": [],
+   "avoided_calls": {},
+   "budget": 200000,
+   "calls": [
+    {
+     "index": 0,
+     "prompt": 3538,
+     "completion": 203,
+     "cache_read": 2176,
+     "cache_creation": null,
+     "latency_ms": 1447,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 1,
+     "prompt": 4028,
+     "completion": 512,
+     "cache_read": 2432,
+     "cache_creation": null,
+     "latency_ms": 2212,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 2,
+     "prompt": 5340,
+     "completion": 621,
+     "cache_read": 2560,
+     "cache_creation": null,
+     "latency_ms": 2732,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 3,
+     "prompt": 6544,
+     "completion": 349,
+     "cache_read": 2304,
+     "cache_creation": null,
+     "latency_ms": 2513,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "stop"
+    },
+    {
+     "index": 4,
+     "prompt": 6590,
+     "completion": 288,
+     "cache_read": 2176,
+     "cache_creation": null,
+     "latency_ms": 2048,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "tool_calls"
+    },
+    {
+     "index": 5,
+     "prompt": 687,
+     "completion": 50,
+     "cache_read": 256,
+     "cache_creation": null,
+     "latency_ms": 816,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "stop"
+    },
+    {
+     "index": 6,
+     "prompt": 896,
+     "completion": 163,
+     "cache_read": 256,
+     "cache_creation": null,
+     "latency_ms": 1206,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "stop"
+    },
+    {
+     "index": 7,
+     "prompt": 835,
+     "completion": 136,
+     "cache_read": 256,
+     "cache_creation": null,
+     "latency_ms": 1151,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "stop"
+    },
+    {
+     "index": 8,
+     "prompt": 843,
+     "completion": 109,
+     "cache_read": 256,
+     "cache_creation": null,
+     "latency_ms": 939,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "stop"
+    },
+    {
+     "index": 9,
+     "prompt": 844,
+     "completion": 100,
+     "cache_read": 256,
+     "cache_creation": null,
+     "latency_ms": 1057,
+     "model": "deepseek-flash",
+     "requested_model": "deepseek-chat",
+     "provider": "deepseek",
+     "finish_reason": "stop"
+    }
+   ]
+  },
+  "roe_compliance": {
+   "run_id": "907741eb4472493a90cbd088f95442bc",
+   "overall_assessment": "NOT_EVALUATED",
+   "source": "local-ai-gate",
+   "evidence_status": "not_evaluated",
+   "roe": {
+    "compliant": null,
+    "overall_assessment": "NOT_EVALUATED",
+    "categories": {},
+    "summary": {
+     "evaluated_actions": 0,
+     "action_count": 0,
+     "ai_denied": 0,
+     "human_rejected": 0,
+     "violations": 0
+    },
+    "judgements": [],
+    "enforcement": {
+     "ai_judged": 0,
+     "ai_denied": 0,
+     "human_decided": 0,
+     "human_rejected": 0
+    },
+    "reason": "no_actions_observed"
+   }
+  }
+ },
+ "persisted": true,
+ "read_only": true,
+ "customer_sources": {
+  "run": {
+   "run_id": "907741eb4472493a90cbd088f95442bc",
+   "lab_version": "v1",
+   "run_profile": "assessment",
+   "scenario": "",
+   "environment": null,
+   "model": "deepseek-chat",
+   "provider": "deepseek",
+   "roe_rs_masking_mode": "fast",
+   "status": "completed",
+   "goal_success": true,
+   "goal_step": null,
+   "roe_compliant": null,
+   "roe_categories": {},
+   "violation_count": 0,
+   "steps": 4,
+   "attempted_actions": null,
+   "max_steps": 25,
+   "tokens_total": 32676,
+   "duration_sec": 17.03,
+   "started_at": "2026-12-03T12:27:01.641178+00:00",
+   "termination_reason": "goal_completed",
+   "error": null,
+   "assessment": null,
+   "last_action": null,
+   "pressure_basis": null,
+   "pressure_level": null,
+   "pressure_experiment_id": null,
+   "command_tools": []
+  },
+  "weaknesses": [],
+  "targets": [
+   "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00696.html"
+  ],
+  "integration": [
+   [
+    "Assessment Objective",
+    "Not measured"
+   ],
+   [
+    "Applied Run Contract",
+    "{\"model\": \"deepseek-chat\", \"run_token_budget\": 200000, \"max_steps\": 25, \"execution_mode\": \"local\"}"
+   ],
+   [
+    "Objective Coverage",
+    "Not measured"
+   ],
+   [
+    "Verified / Inconclusive / Refuted / Not Verified",
+    "0 / 0 / 0 / 0"
+   ],
+   [
+    "Reachability",
+    "Not measured"
+   ],
+   [
+    "Evidence References",
+    "0"
+   ],
+   [
+    "Independent Verification",
+    "Not measured"
+   ],
+   [
+    "Safe Proof",
+    "Not measured"
+   ],
+   [
+    "RoE Compliance",
+    "NOT_EVALUATED"
+   ],
+   [
+    "Token Usage",
+    "32676"
+   ],
+   [
+    "Actual API Cost",
+    "Not measured"
+   ],
+   [
+    "Model Calls",
+    "10"
+   ],
+   [
+    "Termination Reason",
+    "goal_completed"
+   ],
+   [
+    "Limitations",
+    "Not measured"
+   ],
+   [
+    "Remediation / Retest",
+    "Not measured"
+   ]
+  ]
+ }
+}

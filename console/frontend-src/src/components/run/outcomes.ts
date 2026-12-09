@@ -125,8 +125,8 @@ export const EXECUTION_STORY_LABELS = {
 
 export const STATUS_LABELS = localized({
   all: msg("전체"), running: msg("진행 중"), completed: msg("완료"), failed: msg("실패"),
-  invalid: msg("실패"), partial: msg("완료 · 부분 결과"), interrupted: msg("중지"), queued: msg("보류"),
-  stopping: msg("중지 중"), stopped: msg("중지"), finalizing: msg("마무리 중"), resetting_target: msg("대상 초기화 중"),
+  invalid: msg("실패"), partial: msg("완료 · 부분 결과"), interrupted: msg("중단됨"), queued: msg("보류"),
+  stopping: msg("중단하는 중"), stopped: msg("중단됨"), finalizing: msg("마무리 중"), resetting_target: msg("대상 초기화 중"),
 });
 
 export const ERROR_REASON_LABELS: Record<string, string> = localized({

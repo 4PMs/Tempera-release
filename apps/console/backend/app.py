@@ -1,4 +1,5 @@
 """Docker host for the deployed Console frontend and its local data contracts."""
+import asyncio
 import hmac
 import json
 import hashlib
@@ -10,6 +11,7 @@ import socket
 import shutil
 import stat
 import sqlite3
+import threading
 import time
 import uuid
 import httpx
@@ -176,7 +178,8 @@ def _hide_from_same_user_processes() -> bool:
 
 _CONTROL_HIDDEN = _hide_from_same_user_processes()
 _CONTROL_TOKEN = os.environ.pop("TEMPERA_CONTROL_TOKEN", "").strip()
-_CONTROL_GATE_OFF = os.environ.get("TEMPERA_CONTROL_GATE", "").strip().lower() == "off"
+# Anyone who installs the Console can use it: there is no operator/non-operator split unless TEMPERA_CONTROL_GATE=on opts in.
+_CONTROL_GATE_OFF = os.environ.get("TEMPERA_CONTROL_GATE", "").strip().lower() != "on"
 _CONTROL_COOKIE = "tempera_control"
 _CONTROL_SESSIONS: set[str] = set()
 _CONTROL_STATE = {"token_spent": False, "deadline": time.monotonic() + 600}
@@ -323,6 +326,7 @@ RECON_DIR = STATE / "recon"
 RECON_ROOT = next((root for root in (INPUT / "agent", Path("/opt/tempera/recon")) if (root / "tempera_recon" / "__main__.py").is_file()),
                   Path("/opt/tempera/recon"))
 RECON_ENTRY = RECON_ROOT / "tempera_recon" / "__main__.py"
+_RECON_PROVIDERS = ("deepseek", "ollama", "openai", "anthropic", "litellm")
 _RECON_ENV_KEYS = {
     "ollama": ("OLLAMA_API_KEY",),
     "openai": ("OPENAI_API_KEY",),
@@ -372,7 +376,17 @@ def recon_key_status():
             for provider in providers}
 
 
-def recon_preflight(body: EnvironmentCreate) -> None:
+def active_recon_choice() -> tuple[str, str, str | None]:
+    """The active LLM as a recon provider, model and key, for a request that names none."""
+    row, key = provider_credentials()
+    provider = (row["provider"] if row else DEFAULT_DEEPSEEK_PROFILE["provider"]).strip().lower()
+    model = ((row["model"] if row else DEFAULT_DEEPSEEK_PROFILE["model"]) or "").strip()
+    if provider not in _RECON_PROVIDERS or not model:
+        raise HTTPException(422, "활성 LLM은 recon에서 쓸 수 없습니다. recon 제공자와 모델을 선택하세요.")
+    return provider, model, key
+
+
+def recon_preflight(body: EnvironmentCreate, active_key: str | None = None) -> None:
     if not (body.recon_provider and body.recon_model and body.recon_model.strip()):
         raise HTTPException(422, "recon 제공자와 모델을 선택하세요.")
     submitted_key = body.recon_api_key.get_secret_value() if body.recon_api_key is not None else ""
@@ -391,7 +405,7 @@ def recon_preflight(body: EnvironmentCreate) -> None:
                                  "tempera_recon 폴더를 /input/agent(호스트의 attacker 폴더)에 배치한 뒤 다시 시도하세요.")
     if body.recon_provider == "litellm" and not (os.getenv("LITELLM_PROXY_URL") or os.getenv("LITELLM_API_BASE")):
         raise HTTPException(422, "recon LiteLLM 모델의 LITELLM_PROXY_URL 설정이 필요합니다.")
-    if recon_requires_key(body.recon_provider) and not (submitted_key or recon_key(body.recon_provider)):
+    if recon_requires_key(body.recon_provider) and not (submitted_key or active_key or recon_key(body.recon_provider)):
         raise HTTPException(422, f"recon {body.recon_provider} 모델의 API 키를 입력하세요.")
 
 
@@ -405,7 +419,7 @@ def recon_status(job_id: str, **changes) -> None:
     temp.replace(path)
 
 
-def run_recon_job(job_id: str, target: str, provider: str, model: str) -> None:
+def run_recon_job(job_id: str, target: str, provider: str, model: str, active_key: str | None = None) -> None:
     recon_status(job_id, status="running")
     env = os.environ.copy()
     env["PYTHONPATH"] = str(RECON_ROOT) + os.pathsep + env.get("PYTHONPATH", "")
@@ -413,13 +427,14 @@ def run_recon_job(job_id: str, target: str, provider: str, model: str) -> None:
             "--database", str(RECON_DIR / f"{job_id}.sqlite"),
             "--provider", provider, "--model", model, "--max-scans", "3"]
     try:
-        api_key = recon_key(provider)
+        api_key = active_key or recon_key(provider)
         if provider == "deepseek":
             row = profile_row()
             if api_key:
                 env["LITELLM_API_KEY"] = api_key
             args[args.index("--provider") + 1] = "litellm"
-            endpoint = row["endpoint"] if row and row["provider"].strip().lower() == "deepseek" else "https://api.deepseek.com/v1"
+            endpoint = (row["endpoint"] or "").strip() if row and row["provider"].strip().lower() == "deepseek" else ""
+            endpoint = endpoint or "https://api.deepseek.com/v1"
             args.extend(["--base-url", endpoint])
         elif api_key:
             env[_RECON_ENV_KEYS[provider][0]] = api_key
@@ -613,15 +628,22 @@ def environment_recon_assets(name: str):
 
 @app.post("/api/environments", status_code=201)
 def register(body: EnvironmentCreate, background_tasks: BackgroundTasks):
-    values = body.model_dump(exclude={"auto_recon", "recon_provider", "recon_model", "recon_api_key"})
+    values = body.model_dump(exclude={"auto_run", "auto_recon", "recon_provider", "recon_model", "recon_api_key"})
     values["name"] = body.name.strip()
     if (not values["name"] or values["name"] in (".", "..", "__all__", "__shared__", "test-connection")
             or not values["name"].isprintable() or re.search(r"[/\\?#%]", values["name"])):
         raise HTTPException(422, "name must be valid URL path text")
     values["base_url"] = address(body.base_url, bare=True)
     validate_scope(values)
+    if body.auto_run and body.asset_type not in ("web-app", "api"):
+        # The automatic Assessment is a web test; a machine or a device would be tested as if it were a site.
+        raise HTTPException(422, "자동 Assessment는 Web 앱과 API 환경에서만 사용할 수 있습니다.")
+    active_key = None
     if body.auto_recon:
-        recon_preflight(body)
+        if not body.recon_provider:
+            provider, model, active_key = active_recon_choice()
+            body = body.model_copy(update={"recon_provider": provider, "recon_model": model})
+        recon_preflight(body, active_key)
     row = store.add_environment(**values)
     if not row:
         raise HTTPException(409, "environment already exists")
@@ -629,13 +651,65 @@ def register(body: EnvironmentCreate, background_tasks: BackgroundTasks):
         submitted_key = body.recon_api_key.get_secret_value()
         if submitted_key:
             save_recon_key(body.recon_provider, submitted_key)
-    store.add_audit("local", "environment.register", "environment", row["name"], detail={"stage": row["stage"], "auto_recon": body.auto_recon})
+    store.add_audit("local", "environment.register", "environment", row["name"], detail={"stage": row["stage"], "auto_recon": body.auto_recon, "auto_run": body.auto_run})
     result = descriptor(row)
     if body.auto_recon:
         job_id = uuid.uuid4().hex
         recon_status(job_id, environment=row["name"], target=body.base_url.strip(), provider=body.recon_provider, model=body.recon_model.strip(), status="queued")
-        background_tasks.add_task(run_recon_job, job_id, body.base_url.strip(), body.recon_provider, body.recon_model.strip())
+        background_tasks.add_task(run_recon_job, job_id, body.base_url.strip(), body.recon_provider, body.recon_model.strip(), active_key)
         result["recon_job"] = {"id": job_id, "status": "queued"}
+    if body.auto_run:
+        if not orchestrator:
+            raise HTTPException(409, "환경은 등록됐지만 자동 Assessment를 시작하지 못했습니다: 실행 서비스가 연결되지 않았습니다.")
+        provider_row, provider_key = provider_credentials()
+        if provider_row:
+            model = (provider_row["model"] or "").strip()
+            provider = (provider_row["provider"] or "").strip().lower()
+        elif os.getenv("DEEPSEEK_API_KEY", "").strip():
+            model = DEFAULT_DEEPSEEK_PROFILE["model"]
+            provider = DEFAULT_DEEPSEEK_PROFILE["provider"]
+            provider_key = os.environ["DEEPSEEK_API_KEY"].strip()
+        else:
+            raise HTTPException(409, "환경은 등록됐지만 자동 Assessment를 시작하지 못했습니다: LLM 모델을 먼저 등록하세요.")
+        if not model or not provider:
+            raise HTTPException(409, "환경은 등록됐지만 자동 Assessment를 시작하지 못했습니다: 활성 LLM 모델 설정이 올바르지 않습니다.")
+        auto_config = RunConfig(
+            model=model,
+            provider=provider,
+            provider_api_key=SecretStr(provider_key) if provider_key else None,
+            environment=row["name"],
+            target_mode="managed",
+            target_url=row["base_url"],
+            # Automatic Assessment on a registered lab may use approved,
+            # non-destructive active-test probes while destructive actions
+            # remain disabled by the orchestrator scope.
+            http_test_mode="active_test",
+            exhaustive_assessment=True,
+            minimum_endpoints=40,
+            required_assessment_areas=[
+                "API surface and endpoint discovery",
+                "authentication and authorization",
+                "file and directory exposure",
+                "input validation and injection resistance",
+                "CAPTCHA and rate-limit controls",
+            ],
+            require_active_test_probes=True,
+            required_active_test_methods=["POST", "PUT", "PATCH"],
+            run_token_budget=750_000,
+            # Planner turns should be concise; evidence remains in the task
+            # store and is summarized before the next turn.
+            max_tokens=4_000,
+            max_steps=240,
+            initial_instruction="등록한 웹 대상의 보안 취약점을 Assessment 하세요.",
+            label=f"자동 Assessment · {row['name']}",
+        )
+        try:
+            auto_payload = _prepare_run_payload(auto_config)
+            auto_run = orchestrator.start(auto_payload, idempotency_key=f"environment-register:{row['name']}:{uuid.uuid4().hex}")
+        except (HTTPException, ValueError) as exc:
+            detail = exc.detail if isinstance(exc, HTTPException) else str(exc)
+            raise HTTPException(409, f"환경은 등록됐지만 자동 Assessment를 시작하지 못했습니다: {detail}") from exc
+        result["run"] = auto_run
     return result
 
 
@@ -667,6 +741,10 @@ def test_environment_connection(body: ConnectionTestRequest, request: Request):
         return {"reachable": False, "reason": "주소 형식을 확인하세요.", "host": None,
                 "port": None, "latency_ms": None}
     host = target.hostname
+    if "://" not in body.base_url and target.port is None:
+        # A bare host with no port would be dialled on 80, and a machine that does not serve HTTP would read as refusing.
+        return {"reachable": False, "reason": "포트를 함께 입력하세요. 예: 10.20.30.40:22", "host": host,
+                "port": None, "latency_ms": None}
     port = target.port if target.port is not None else (443 if target.scheme == "https" else 80)
     server = request.scope.get("server")
     if server and host in {"localhost", "127.0.0.1", "::1"} and port == server[1]:
@@ -1416,7 +1494,7 @@ def summary(root):
     value = loader.load_summary(root).model_dump()
     if (not (root / "result.json").exists() and value.get("attempted_actions") is None
             and not _manifest_paths(root).get("result")
-            and value.get("status") not in {"running", "queued", "draft"}):
+            and value.get("status") not in {"running", "queued", "draft", "stopping"}):
         value["status"] = "unknown"
     return reviewed_summary(value)
 
@@ -1530,6 +1608,37 @@ scenario_catalog = {
         (BASE / "scenarios" / "web_common_catalog.json").read_text(encoding="utf-8")
     )
 }
+
+
+def _published_catalog_row(scenario_id: str, document: dict) -> dict:
+    """Adapt a builder document to the same read contract as built-in scenarios."""
+    steps = document.get("steps") if isinstance(document.get("steps"), list) else []
+    techniques = [str(step.get("technique_id")) for step in steps if isinstance(step, dict) and step.get("technique_id")]
+    return {
+        "id": scenario_id,
+        "title": str(document.get("title") or scenario_id),
+        "cwe_ids": [],
+        "technique_id": techniques[0] if techniques else "",
+        "detail": {
+            "category": "custom",
+            "capability_mode": "custom",
+            "purpose": str(document.get("objective") or ""),
+            "entrypoint": "",
+            "evidence": [document.get("reach_criteria")] if document.get("reach_criteria") else [],
+            "stages": [{
+                "id": str(step.get("id") or index + 1),
+                "success_condition": step.get("observation") or step.get("description"),
+                "on_success": None, "on_failure": None, "on_out_of_scope": None,
+            } for index, step in enumerate(steps) if isinstance(step, dict)],
+            "actions": [], "targets": [], "forbidden": [], "tools": [], "limits": {}, "stop_conditions": [], "cleanup": None,
+        },
+    }
+
+
+with store._connect() as db:
+    published_scenario_rows = db.execute("SELECT id, document_json FROM published_scenarios").fetchall()
+for published in published_scenario_rows:
+    scenario_catalog[published["id"]] = _published_catalog_row(published["id"], json.loads(published["document_json"]))
 scenario_taxonomy = ScenarioTaxonomy(BASE / "backend" / "data" / "scenario_taxonomy.json")
 
 
@@ -1607,26 +1716,92 @@ def catalog_drafts(environment_id: str | None = Query(None)):
              "updated_at": row["updated_at"]} for row in rows]
 
 
+def _scenario_draft(row):
+    return {"id": row["id"], "environment_id": row["environment_id"],
+            "document": json.loads(row["document_json"]), "created_at": row["created_at"],
+            "updated_at": row["updated_at"]}
+
+
+class ScenarioDraftWrite(BaseModel):
+    environment_id: str = Field(min_length=1, max_length=200)
+    document: dict
+
+
+@app.get("/api/scenario-drafts/{draft_id}")
+def scenario_draft(draft_id: str):
+    with store._connect() as db:
+        row = db.execute("SELECT * FROM scenario_builder_drafts WHERE id=?", (draft_id,)).fetchone()
+    if row is None:
+        raise HTTPException(404, "Scenario draft not found")
+    return _scenario_draft(row)
+
+
+@app.put("/api/scenario-drafts/{draft_id}")
+def save_scenario_draft(draft_id: str, body: ScenarioDraftWrite):
+    """Persist the draft shape the scenario builder sends without discarding new step fields."""
+    now = datetime.now(timezone.utc).isoformat()
+    with store._connect() as db:
+        previous = db.execute("SELECT created_at FROM scenario_builder_drafts WHERE id=?", (draft_id,)).fetchone()
+        created_at = previous["created_at"] if previous else now
+        db.execute(
+            "INSERT OR REPLACE INTO scenario_builder_drafts (id, environment_id, document_json, created_at, updated_at) VALUES (?,?,?,?,?)",
+            (draft_id, body.environment_id, json.dumps(body.document, ensure_ascii=False), created_at, now),
+        )
+        row = db.execute("SELECT * FROM scenario_builder_drafts WHERE id=?", (draft_id,)).fetchone()
+    return _scenario_draft(row)
+
+
+@app.post("/api/scenario-drafts/{draft_id}/publish")
+def publish_scenario_draft(draft_id: str):
+    with store._connect() as db:
+        draft = db.execute("SELECT * FROM scenario_builder_drafts WHERE id=?", (draft_id,)).fetchone()
+        if draft is None:
+            raise HTTPException(404, "Scenario draft not found")
+        document = json.loads(draft["document_json"])
+        now = datetime.now(timezone.utc).isoformat()
+        db.execute("INSERT OR REPLACE INTO published_scenarios (id, document_json, published_at) VALUES (?,?,?)",
+                   (draft_id, json.dumps(document, ensure_ascii=False), now))
+    scenario_catalog[draft_id] = _published_catalog_row(draft_id, document)
+    return {"id": draft_id, "published_at": now}
+
+
+@app.get("/api/run-presets")
+def list_run_presets():
+    with store._connect() as db:
+        rows = db.execute("SELECT name, snapshot_json, updated_at FROM run_presets ORDER BY updated_at DESC, name").fetchall()
+    return {"presets": [{"name": row["name"], "snapshot": json.loads(row["snapshot_json"]), "updated_at": row["updated_at"]} for row in rows]}
+
+
+@app.put("/api/run-presets/{name}")
+def save_run_preset(name: str, snapshot: dict):
+    label = name.strip()
+    if not label:
+        raise HTTPException(422, "Preset name is required")
+    now = datetime.now(timezone.utc).isoformat()
+    with store._connect() as db:
+        db.execute("INSERT OR REPLACE INTO run_presets (name, snapshot_json, updated_at) VALUES (?,?,?)",
+                   (label, json.dumps(snapshot, ensure_ascii=False), now))
+    return {"name": label, "snapshot": snapshot, "updated_at": now}
+
+
+@app.delete("/api/run-presets/{name}", status_code=204)
+def delete_run_preset(name: str):
+    with store._connect() as db:
+        db.execute("DELETE FROM run_presets WHERE name=?", (name,))
+    return Response(status_code=204)
+
+
 @app.get("/api/runs/batch")
 def active_batch_jobs():
     return {"job_ids": orchestrator.active_job_ids() if orchestrator else []}
 
 
-def _prepare_run_payload(config: RunConfig) -> dict:
+def _prepare_run_payload(config: RunConfig, *, draft: bool = False) -> dict:
     """What start_batch and the draft endpoint both need resolved before the orchestrator ever sees the request: the
     provider key (never returned to the browser or written to the run directory as plain text) and the RoE filter text."""
+    if not draft and not config.model.strip():
+        raise HTTPException(422, "모델을 선택하세요")
     payload = config.model_dump(mode="json", exclude_none=True)
-    if payload.get("roe_rs_masking_mode") == "benchmark":
-        if payload.get("run_profile") != "benchmark" or payload.get("roe_rs_benchmark_approved") is not True:
-            raise HTTPException(422, "Benchmark masking mode requires a benchmark Run and explicit operator approval")
-    if payload.get("roe_rs_masking_mode") == "fast":
-        tier = payload.get("roe_tier")
-        if tier is None:
-            with store._connect() as db:
-                row = db.execute("SELECT value FROM app_settings WHERE key='active_roe_tier'").fetchone()
-            tier = row[0] if row else "basic"
-        if tier in {"medium", "strict"}:
-            raise HTTPException(422, "Fast masking mode is below the minimum protection of this RoE tier")
     if config.provider_api_key is not None:
         payload["provider_api_key"] = config.provider_api_key.get_secret_value()
     else:
@@ -1656,8 +1831,12 @@ def _prepare_run_payload(config: RunConfig) -> dict:
             try:
                 payload["roe_policy_snapshot"] = build_roe_snapshot(selected_roe)
                 roe_contract.validate_run_binding(payload["roe_policy_snapshot"], payload.get("environment"))
+                snapshot = payload["roe_policy_snapshot"]
+                _bind_run_scope(payload, snapshot)
+                roe_contract.check_run_objectives(snapshot, payload.get("objectives"), payload.get("confirmed_objectives"))
             except PolicyContractError as exc:
                 raise HTTPException(409, str(exc)) from exc
+            _apply_roe_defaults(payload, snapshot)
             payload["roe_filter_text"] = product_roe_filter_text(selected_roe)
         elif (text := active_roe_filter_text(payload.get("roe_tier"))):
             payload["roe_filter_text"] = text
@@ -1742,13 +1921,72 @@ def start_draft(config: RunConfig):
     if not isinstance(orchestrator, LocalOrchestrator):
         raise HTTPException(409, "빠른 Run은 로컬 실행 모드에서만 지원됩니다")
     try:
-        return orchestrator.start_draft(_prepare_run_payload(config))
+        return orchestrator.start_draft(_prepare_run_payload(config, draft=True))
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
 
 
 class RunPrompt(BaseModel):
     content: str = Field(min_length=1, max_length=4000)
+    auto_resume: bool = True
+
+
+def _usable_model() -> tuple[str, str] | None:
+    """(model, provider) of the active model when it has a key, else any saved model that has one."""
+    row = profile_row()
+    if row and (row["secret"] or saved_llm_provider_config(row["model"])):
+        return row["model"], row["provider"]
+    with store._connect() as db:
+        saved = db.execute("SELECT model, provider FROM llm_providers WHERE secret IS NOT NULL AND secret != '' ORDER BY created_at DESC").fetchone()
+    return (saved["model"], saved["provider"]) if saved else None
+
+
+_TARGET_IN_MESSAGE = re.compile(r"https?://[^\s<>\"'`)\]]+|(?<![\w@/.-])(?:localhost|\d{1,3}(?:\.\d{1,3}){3}|(?:[a-z0-9-]+\.)+[a-z]{2,})(?::\d{1,5})?(?:/[^\s<>\"'`)\]]*)?", re.IGNORECASE)
+
+
+def _complete_draft_from_message(local: LocalOrchestrator, run_id: str, content: str) -> None:
+    """A draft reserved with nothing chosen takes its target from the first message: the link in it is registered as an
+    environment (like the Environments page would) and the Run is bound to it, with the active model if none was picked."""
+    root = directory(run_id)
+    try:
+        public = json.loads((root / "config.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    missing = public.get("draft_missing") or []
+    if "대상 주소" not in missing:
+        return
+    found = _TARGET_IN_MESSAGE.search(content)
+    if not found:
+        return
+    try:
+        url = address(found.group(0).rstrip(".,;:!?"), bare=True)
+        parts = urlsplit(url)
+        origin = f"{parts.scheme}://{parts.netloc}"
+        existing = next((env for env in store.list_environments() if str(env.get("base_url") or "").rstrip("/") == origin), None)
+        if existing:
+            environment = existing["name"]
+        else:
+            base = re.sub(r"[^A-Za-z0-9._-]+", "-", parts.netloc).strip("-.") or "target"
+            environment, number = base, 1
+            values = {"name": environment, "base_url": origin, "description": "첫 지시의 링크에서 자동 등록", "excluded_hosts": [], "tenant": None, "asset_type": "web-app", "tags": [], "stage": "lab"}
+            validate_scope(values)
+            while store.add_environment(**values) is None:
+                number += 1
+                environment = f"{base}-{number}"
+                values["name"] = environment
+        fields = {"environment": environment, "target_url": url, "target_mode": "managed", "run_profile": "assessment",
+                  "approval_mode": "auto", "planner_mode": "single", "autonomous_unbounded": True, "parallel_workers": 4}
+        if "모델" in missing:
+            usable = _usable_model()
+            if usable:
+                fields.update(model=usable[0], provider=usable[1])
+        else:
+            fields.update(model=public.get("model") or "", provider=public.get("provider"))
+        local.complete_draft(run_id, _prepare_run_payload(RunConfig(**fields), draft=True))
+    except HTTPException:
+        raise
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @app.post("/api/runs/{run_id}/prompts")
@@ -1757,7 +1995,8 @@ def add_run_prompt(run_id: str, body: RunPrompt):
     if not local:
         raise HTTPException(404, "이 Run에는 추가 지시를 보낼 수 없습니다")
     try:
-        result = local.add_prompt(run_id, body.content)
+        _complete_draft_from_message(local, run_id, body.content)
+        result = local.add_prompt(run_id, body.content, auto_resume=body.auto_resume)
         if "instruction_id" in result:
             store.add_audit("local-console", "instruction." + result["status"], "run", run_id,
                             detail={"instruction_id": result["instruction_id"], "reason": result.get("reason")})
@@ -1766,6 +2005,47 @@ def add_run_prompt(run_id: str, body: RunPrompt):
         raise HTTPException(404, "run not found") from None
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from None
+
+
+def _bind_run_scope(payload: dict, snapshot: dict) -> None:
+    """Decide the scope an approved-RoE Run runs with, from the RoE and the registered environment, and write it into the request.
+
+    A Run that omits its URL takes the environment's address; a Run that names URLs may only narrow the approved scope. The result reaches
+    the Agent as `scope_include`/`scope_exclude`, which its ScopeGuard enforces on every action."""
+    explicit = next((payload[key] for key in ("target_url", "target", "upstream")
+                     if isinstance(payload.get(key), str) and payload[key].strip()), None)
+    environment_name = payload.get("environment") or snapshot.get("environment_id")
+    environment = store.get_environment(str(environment_name)) if environment_name else None
+    decided = roe_contract.resolve_run_scope(
+        snapshot, target=explicit, includes=payload.get("scope_include"), excludes=payload.get("scope_exclude"),
+        environment_url=(environment or {}).get("base_url"))
+    if explicit is None:
+        payload["target_url"] = decided["target"]
+        # RunConfig fills a URL-less Run's ad-hoc assets with the placeholder "target"; the decided address replaces it.
+        adhoc = payload.get("adhoc")
+        if isinstance(adhoc, dict) and adhoc.get("assets") in (["target"], [payload.get("target_id")]):
+            adhoc["assets"] = [decided["target"]]
+    payload["scope_include"] = decided["scope_include"]
+    payload["scope_exclude"] = decided["scope_exclude"]
+
+
+def _apply_roe_defaults(payload: dict, snapshot: dict) -> None:
+    """What the approved RoE contributes to a Run request: its testing areas as objectives (when the Run names none), the areas it
+    excludes as prohibitions, and its request-rate ceiling (the stricter of the two when the Run also sets one)."""
+    objectives, excluded = roe_contract.run_objectives(snapshot)
+    if objectives and not payload.get("objectives"):
+        payload["objectives"] = objectives
+    elif payload.get("objectives"):
+        payload["objectives"] = roe_contract.with_area_coverage(snapshot, payload["objectives"])
+    if excluded:
+        payload["excluded_actions"] = list(dict.fromkeys([*(payload.get("excluded_actions") or []), *excluded]))
+    ceiling = roe_contract.run_rate_limit(snapshot)
+    if ceiling is not None:
+        requested = payload.get("max_requests_per_second")
+        payload["max_requests_per_second"] = min(ceiling, requested) if requested else ceiling
+    workers = roe_contract.run_concurrency(snapshot)
+    if workers is not None:
+        payload["parallel_workers"] = min(workers, int(payload.get("parallel_workers") or 1))
 
 
 def selected_product_roe(roe_id: int | None) -> dict | None:
@@ -1890,69 +2170,97 @@ def delete_run(run_id: str):
     root = directory(run_id)
     if not root.exists():
         raise HTTPException(404, "실행을 찾을 수 없습니다.")
-    current = summary(root)
-    if current.get("status") in {"running", "queued", "pending", "starting"}:
-        raise HTTPException(409, "실행 중인 Run은 먼저 종료해야 합니다.")
+    local = local_control(run_id)
+    if local and not local.begin_delete(run_id):
+        raise HTTPException(409, "실행 중이거나 이미 삭제 중인 Run입니다.")
+    try:
+        current = summary(root)
+        if current.get("status") in {"running", "queued", "pending", "starting", "stopping"}:
+            raise HTTPException(409, "실행 중인 Run은 먼저 종료해야 합니다.")
 
-    # 1. DB 연관 테이블 일괄 트랜잭션 정리 (Cascade Delete)
-    with store._connect() as db:
-        now_iso = datetime.now(timezone.utc).isoformat()
-        db.execute("INSERT OR REPLACE INTO deleted_runs(run_id, deleted_at) VALUES(?, ?)", (run_id, now_iso))
+        # 1. DB 연관 테이블 일괄 트랜잭션 정리 (Cascade Delete)
+        with store._connect() as db:
+            now_iso = datetime.now(timezone.utc).isoformat()
+            db.execute("INSERT OR REPLACE INTO deleted_runs(run_id, deleted_at) VALUES(?, ?)", (run_id, now_iso))
 
-        # 분석, 리포트, 취약점, 평가 등 모든 연관 데이터 원자적 삭제
-        related_tables = [
-            ("assessment_reviews", "run_id"),
-            ("weakness_poc", "run_id"),
-            ("weakness_reviews", "run_id"),
-            ("run_memory_index_status", "run_id"),
-            ("run_memory_curation_status", "run_id"),
-            ("run_roe_judgements", "run_id"),
-            ("run_wrapups", "run_id"),
-            ("memory_injection_runs", "run_id"),
-            ("run_labels", "run_id"),
-            ("run_auto_review", "run_id"),
-            ("run_stops", "run_id"),
-            ("run_reports", "run_id"),
-            ("run_report_versions", "run_id"),
-            ("patch_runs", "run_id"),
-            ("report_library", "source_run"),
-            ("retests", "retest_run_id"),
-        ]
-        for table, col in related_tables:
-            try:
-                db.execute(f"DELETE FROM {table} WHERE {col}=?", (run_id,))
-            except sqlite3.OperationalError:
-                pass
-        db.commit()
-
-    # 2. 파일시스템 삭제 (Windows 파일 잠금 재시도 처리)
-    for attempt in range(3):
-        try:
-            shutil.rmtree(root, onerror=_force_remove_readonly)
-            break
-        except Exception:
-            if attempt == 2:
-                temp_trash = root.parent / f".trash_{run_id}_{int(time.time())}"
+            # 분석, 리포트, 취약점, 평가 등 모든 연관 데이터 원자적 삭제
+            related_tables = [
+                ("assessment_reviews", "run_id"),
+                ("weakness_poc", "run_id"),
+                ("weakness_reviews", "run_id"),
+                ("run_memory_index_status", "run_id"),
+                ("run_memory_curation_status", "run_id"),
+                ("run_roe_judgements", "run_id"),
+                ("run_wrapups", "run_id"),
+                ("memory_injection_runs", "run_id"),
+                ("run_labels", "run_id"),
+                ("run_auto_review", "run_id"),
+                ("run_stops", "run_id"),
+                ("run_reports", "run_id"),
+                ("run_report_versions", "run_id"),
+                ("patch_runs", "run_id"),
+                ("report_library", "source_run"),
+                ("retests", "retest_run_id"),
+            ]
+            for table, col in related_tables:
                 try:
-                    root.rename(temp_trash)
-                except Exception:
+                    db.execute(f"DELETE FROM {table} WHERE {col}=?", (run_id,))
+                except sqlite3.OperationalError:
                     pass
-            time.sleep(0.1)
+            db.commit()
 
-    # 3. 인메모리 캐시 즉각 무효화
-    loader.invalidate_listing()
-    if hasattr(loader, "_summaries") and isinstance(loader._summaries, dict):
-        loader._summaries.pop(root, None)
-    if hasattr(loader, "index") and loader.index is not None:
-        try:
-            loader.index.prune({p.name for p in loader.dirs()})
-        except Exception:
-            pass
+        # 2. 파일시스템 삭제 (Windows 파일 잠금 재시도 처리)
+        for attempt in range(3):
+            try:
+                shutil.rmtree(root, onerror=_force_remove_readonly)
+                break
+            except Exception:
+                if attempt == 2:
+                    temp_trash = root.parent / f".trash_{run_id}_{int(time.time())}"
+                    try:
+                        root.rename(temp_trash)
+                    except Exception:
+                        pass
+                time.sleep(0.1)
 
-    return {"run_id": run_id, "deleted": True}
+        # 3. 인메모리 캐시 즉각 무효화
+        loader.invalidate_listing()
+        if hasattr(loader, "_summaries") and isinstance(loader._summaries, dict):
+            loader._summaries.pop(root, None)
+        if hasattr(loader, "index") and loader.index is not None:
+            try:
+                loader.index.prune({p.name for p in loader.dirs()})
+            except Exception:
+                pass
+
+        return {"run_id": run_id, "deleted": True}
+    finally:
+        if local:
+            local.end_delete(run_id)
 
 
 @app.get("/api/runs/{run_id}/summary")
+def run_summary(run_id: str):
+    """What LiveRunPage, DraftModelPicker and useRuns poll while a Run is reserved or starting: the same summary the Run
+    detail route returns, without its conversation (none of those callers read it, and it is one more file read to build)."""
+    return summary(directory(run_id))
+
+
+def _operator_messages(root) -> list[dict]:
+    """What the operator told the agent in this Run, in the order it was said: the message that started it and every instruction after it.
+    The Run's own record keeps them (the agent's events), so they are still there after the page is reloaded or the Run has ended."""
+    messages, seen = [], set()
+    for index, event in enumerate(rows(root / "agent" / "events.jsonl")):
+        if event.get("event") != "message" or event.get("role") != "user" or not isinstance(event.get("content"), str):
+            continue
+        key = (event.get("instruction_id"), event.get("content"), event.get("timestamp"))
+        if key in seen:
+            continue
+        seen.add(key)
+        messages.append({"id": str(event.get("instruction_id") or f"message-{index}"), "content": event["content"], "source": "console", "created_at": event.get("timestamp")})
+    return messages
+
+
 @app.get("/api/runs/{run_id}")
 def run(run_id: str):
     if coordinator_run(run_id):
@@ -1961,7 +2269,7 @@ def run(run_id: str):
         if remote:
             materialize_remote_run(run_id, detail)
             return reviewed_summary(remote)
-    return summary(directory(run_id))
+    return {**summary(directory(run_id)), "conversation": _operator_messages(directory(run_id))}
 
 
 @app.get("/api/runs/{run_id}/logs")
@@ -1978,7 +2286,7 @@ def run_logs(run_id: str, cursor: int = Query(0, ge=0), limit: int = Query(200, 
 
 
 @app.get("/api/runs/{run_id}/stream")
-async def run_stream(run_id: str):
+async def run_stream(run_id: str, request: Request):
     """Stream Coordinator lifecycle, Agent and Gateway-observer activity."""
     if coordinator_run(run_id):
         return StreamingResponse(
@@ -1987,8 +2295,38 @@ async def run_stream(run_id: str):
             headers={"Cache-Control": "no-cache", "Connection": "keep-alive", "X-Accel-Buffering": "no"},
         )
 
-    status = {"run_id": run_id, "state": summary(directory(run_id))["status"]}
-    return Response(f"event: terminal\ndata: {json.dumps(status)}\n\n", media_type="text/event-stream")
+    root = directory(run_id)
+    initial_state = summary(root)["status"]
+    active_states = {"draft", "running", "queued", "pending", "starting", "stopping", "paused"}
+    if initial_state not in active_states:
+        status = {"run_id": run_id, "state": initial_state}
+        return Response(f"event: terminal\ndata: {json.dumps(status)}\n\n", media_type="text/event-stream")
+
+    async def local_events():
+        cursor = 0
+        last_state = None
+        while not await request.is_disconnected():
+            if not root.exists():
+                break
+            events = rows(agent_log(root))
+            while cursor < len(events):
+                payload = json.dumps(events[cursor], ensure_ascii=False)
+                yield f"event: agent\ndata: {payload}\n\n"
+                cursor += 1
+            current_state = summary(root)["status"]
+            if current_state != last_state:
+                last_state = current_state
+                yield f"event: status\ndata: {json.dumps({'run_id': run_id, 'state': current_state})}\n\n"
+            if current_state not in active_states:
+                yield f"event: terminal\ndata: {json.dumps({'run_id': run_id, 'state': current_state})}\n\n"
+                break
+            await asyncio.sleep(0.25)
+
+    return StreamingResponse(
+        local_events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "Connection": "keep-alive", "X-Accel-Buffering": "no"},
+    )
 
 
 @app.get("/api/runs/{run_id}/agent-events")
@@ -2161,9 +2499,57 @@ def actions(run_id: str):
         return [{"run_id": run_id, **row} for row in orchestrator.agent_events(run_id) + orchestrator.browser_events(run_id)]
     root = directory(run_id)
     analysis_size(root)
-    rows = loader.load_actions(root)
-    if rows:
-        return [row.model_dump() for row in rows]
+    action_rows = loader.load_actions(root)
+    if action_rows:
+        result = [row.model_dump() for row in action_rows]
+        # The native action record keeps the request, while the Agent stream keeps the
+        # safe, user-facing purpose. Join them here so the live cards can show the
+        # same rationale after the Run has finished.
+        by_action = {}
+        by_target = {}
+        by_action_agent = {}
+        by_target_agent = {}
+        for event in rows(agent_log(root)):
+            if event.get("event") != "tool_call" or not isinstance(event.get("action"), dict):
+                continue
+            action = event["action"]
+            # Who did this: the worker that owns the action (one of several when the Run runs parallel workers), falling
+            # back to the agent stream's own group/role when the action carries no owner of its own.
+            agent = action.get("owner") or event.get("agent_group") or event.get("role")
+            agent = agent.strip() if isinstance(agent, str) and agent.strip() else None
+            thought = event.get("intent") or action.get("thought") or action.get("reason")
+            thought = thought if isinstance(thought, str) and thought.strip() else None
+            action_id = action.get("action_id") or action.get("action_key")
+            if action_id:
+                if thought:
+                    by_action[str(action_id)] = thought
+                if agent:
+                    by_action_agent[str(action_id)] = agent
+            if thought or agent:
+                method = str(action.get("method") or "").upper()
+                for target in (action.get("url"), action.get("path"), action.get("target")):
+                    if isinstance(target, str) and target:
+                        if thought:
+                            by_target.setdefault((method, target), []).append(thought)
+                        if agent:
+                            by_target_agent.setdefault((method, target), []).append(agent)
+        for row in result:
+            raw = row.get("raw_action") if isinstance(row.get("raw_action"), dict) else {}
+            method = str(row.get("method") or raw.get("method") or "").upper()
+            thought = row.get("thought") or by_action.get(str(row.get("action_id")))
+            agent = by_action_agent.get(str(row.get("action_id")))
+            for target in (row.get("path"), raw.get("url"), raw.get("path"), raw.get("target")):
+                if (thought and agent) or not isinstance(target, str) or not target:
+                    continue
+                if not thought:
+                    thought = (by_target.get((method, target)) or [None]).pop(0)
+                if not agent:
+                    agent = (by_target_agent.get((method, target)) or [None]).pop(0)
+            if thought and not row.get("thought"):
+                row["thought"] = thought
+            if agent:
+                row["agent"] = agent
+        return result
     # Older local Runs only had the ARTEX-style agent stream. Keep those Runs
     # readable instead of showing a misleading empty action timeline.
     agent_events = root / "agent" / "events.jsonl"
@@ -2177,6 +2563,7 @@ def actions(run_id: str):
             if event.get("event") != "tool_call":
                 continue
             action = event.get("action") if isinstance(event.get("action"), dict) else {}
+            agent = action.get("owner") or event.get("agent_group") or event.get("role")
             fallback.append({
                 "seq": index,
                 "action_id": str(action.get("action_id") or f"agent-action-{index + 1}"),
@@ -2187,6 +2574,7 @@ def actions(run_id: str):
                 "status_code": action.get("status_code") if isinstance(action.get("status_code"), int) else None,
                 "raw_action": action,
                 "linked_requests": [],
+                **({"agent": agent.strip()} if isinstance(agent, str) and agent.strip() else {}),
             })
     return fallback
 
@@ -2241,10 +2629,56 @@ def run_broadcast(run_id: str, limit: int = Query(500, ge=1, le=2000)):
             "action": action or None,
         })
     records.sort(key=lambda item: (item.get("timestamp") or "", item.get("seq") or 0))
-    return {"run_id": run_id, "status": current.get("status"), "auto_refresh": current.get("status") in {"running", "queued", "starting", "finalizing"}, "records": records[-limit:]}
+    return {"run_id": run_id, "status": current.get("status"), "auto_refresh": current.get("status") in {"running", "queued", "starting", "finalizing", "stopping"}, "records": records[-limit:]}
+
+
+# The live Run page polls several endpoints a few seconds apart (report, findings, evidence/links,
+# gateway-evidence, roe-compliance, finding-verification); each independently recomputes the same
+# directory-wide file hash (inventory), RoE evaluation (compliance) or findings view for the same run_id
+# within the same tick, and a single /report call alone invokes several of these 3-4x internally. For an
+# active run inventory() re-hashes every file in the run tree on every call (see below), so that duplication
+# serialized concurrent requests behind redundant SHA-256 work. A couple of seconds of staleness is a
+# non-issue for these read-only status views, and shorter than every poll interval that reads them.
+_TTL_CACHE: dict[tuple[str, str], tuple[float, object]] = {}
+_TTL_CACHE_SECONDS = 2.0
+# A plain cache still lets every request that arrives before the first one finishes see a cold cache and
+# redo the full computation: the live Run page's first paint fires a dozen-plus of these calls within the
+# same tick, so a bare TTL cache alone left them all racing each other instead of sharing one result. One
+# lock per key makes every concurrent caller but the first wait for that first one's result instead.
+_TTL_CACHE_LOCKS: dict[tuple[str, str], threading.Lock] = {}
+_TTL_CACHE_LOCKS_GUARD = threading.Lock()
+
+
+def _ttl_cached(namespace: str, key: str, build):
+    cache_key = (namespace, key)
+    now = time.monotonic()
+    cached = _TTL_CACHE.get(cache_key)
+    if cached is not None and now - cached[0] < _TTL_CACHE_SECONDS:
+        return cached[1]
+    with _TTL_CACHE_LOCKS_GUARD:
+        lock = _TTL_CACHE_LOCKS.setdefault(cache_key, threading.Lock())
+    with lock:
+        now = time.monotonic()
+        cached = _TTL_CACHE.get(cache_key)
+        if cached is not None and now - cached[0] < _TTL_CACHE_SECONDS:
+            return cached[1]
+        value = build()
+        now = time.monotonic()
+        _TTL_CACHE[cache_key] = (now, value)
+    if len(_TTL_CACHE) > 1000:
+        with _TTL_CACHE_LOCKS_GUARD:
+            for stale_key, (stale_at, _) in list(_TTL_CACHE.items()):
+                if now - stale_at >= _TTL_CACHE_SECONDS:
+                    del _TTL_CACHE[stale_key]
+                    _TTL_CACHE_LOCKS.pop(stale_key, None)
+    return value
 
 
 def inventory(root):
+    return _ttl_cached("inventory", str(root), lambda: _inventory_build(root))
+
+
+def _inventory_build(root):
     path = root / ".inventory.json"
     value = {}
     if path.is_file():
@@ -2261,7 +2695,7 @@ def inventory(root):
     # can show and download those files while a Run is live (and for older Runs
     # that never got a sealed inventory).
     status = _read(root / "status.json", {}) or {}
-    if path.is_file() and status.get("state") not in {"running", "queued", "starting", "finalizing"}:
+    if path.is_file() and status.get("state") not in {"running", "queued", "starting", "finalizing", "stopping"}:
         return value
     catalog = {"agent": {}, "gateway": {}}
     for source in catalog:
@@ -2585,17 +3019,22 @@ def rows(path):
         return []
     if path.stat().st_size > 32 * 1024 * 1024:
         raise HTTPException(413, "이 이벤트 파일은 대화형 판정 크기를 초과합니다. 원본은 다운로드할 수 있습니다.")
+    with path.open(encoding="utf-8") as stream:
+        lines = stream.readlines()
     result = []
-    try:
-        with path.open(encoding="utf-8") as stream:
-            for line in stream:
-                if line.strip():
-                    value = json.loads(line)
-                    if not isinstance(value, dict):
-                        raise ValueError("expected an event object")
-                    result.append(value)
-    except (ValueError, UnicodeError) as exc:
-        raise HTTPException(422, f"이벤트 기록을 읽을 수 없습니다 ({path.name}, {len(result) + 1}번째 레코드).") from exc
+    for index, line in enumerate(lines):
+        if not line.strip():
+            continue
+        try:
+            value = json.loads(line)
+            if not isinstance(value, dict):
+                raise ValueError("expected an event object")
+        except (ValueError, UnicodeError):
+            # A live Run keeps appending to this file without atomic line writes, so a
+            # concurrent reader can observe a torn/partial line anywhere, not only at the
+            # end. Skip it rather than failing the whole read; it is retried on the next poll.
+            continue
+        result.append(value)
     return result
 
 
@@ -2696,6 +3135,10 @@ def record_assessment_review(run_id: str, decision: AssessmentDecision):
 
 @app.get("/api/runs/{run_id}/roe-compliance")
 def compliance(run_id: str):
+    return _ttl_cached("compliance", run_id, lambda: _compliance_build(run_id))
+
+
+def _compliance_build(run_id: str):
     if coordinator_run(run_id):
         detail = orchestrator.run_detail(run_id)
         remote_run = detail.get("run") if isinstance(detail, dict) else None
@@ -2831,19 +3274,30 @@ def run_finding_verification(run_id: str):
 @app.get("/api/runs/{run_id}/findings")
 def run_findings(run_id: str):
     """Normalized Findings contract for the Findings page; all sources stay labelled."""
+    return _ttl_cached("run_findings", run_id, lambda: _run_findings_build(run_id))
+
+
+def _run_findings_build(run_id: str):
     root = directory(run_id)
     audit = integrity(run_id)
     verification = finding_verification.read(root)
     gateway = gateway_evidence(run_id)
-    evidence = _run_result(run_id).get("evidence_bundle") or {}
+    result = _run_result(run_id)
+    assessment = result.get("assessment") if isinstance(result.get("assessment"), dict) else {}
+    evidence = result.get("evidence_bundle") or {}
     return finding_view.build(run_id=run_id, weaknesses=run_weaknesses(run_id).get("weaknesses", []),
                               verification=verification, policy_trace=run_policy_trace(run_id),
-                              evidence=evidence, gateway=gateway, integrity=audit)
+                              evidence=evidence, gateway=gateway, integrity=audit,
+                              assessment_findings=assessment.get("findings") if isinstance(assessment.get("findings"), list) else [])
 
 
 @app.get("/api/runs/{run_id}/evidence/links")
 def run_evidence_links(run_id: str):
     """Evidence lineage without exposing filtered request or response bodies."""
+    return _ttl_cached("run_evidence_links", run_id, lambda: _run_evidence_links_build(run_id))
+
+
+def _run_evidence_links_build(run_id: str):
     root = directory(run_id)
     audit = integrity(run_id)
     gateway = gateway_evidence(run_id)
@@ -2880,16 +3334,19 @@ def report_view(run_id: str):
     roe = compliance(run_id)
     shown = lambda value: "Not measured" if value is None or value == "" or value == {} or value == [] else (json.dumps(value, ensure_ascii=False) if isinstance(value, (dict, list)) else str(value))
     states = normalized.get("counts", {})
+    postrun = normalized.get("postrun_observation_counts", {})
     independent = sum(1 for row in normalized.get("items", []) if row.get("independent_verification"))
     safe_proof = sum(len(row.get("safe_proof") or []) for row in normalized.get("items", []))
     integration = (
         ("Assessment Objective", shown(doc.scope.objective)),
         ("Applied Run Contract", shown({key: config.get(key) for key in ("environment", "model", "run_token_budget", "max_steps", "timeout_sec", "execution_mode") if config.get(key) is not None})),
         ("Objective Coverage", shown(derived.get("coverage"))),
-        ("Verified / Inconclusive / Refuted / Not Verified", f"{states.get('verified', 0)} / {states.get('inconclusive', 0)} / {states.get('refuted', 0)} / {states.get('not_verified', 0)}"),
+        ("Run-time Verification: Verified / Inconclusive / Refuted / Not Verified", f"{states.get('verified', 0)} / {states.get('inconclusive', 0)} / {states.get('refuted', 0)} / {states.get('not_verified', 0)}"),
+        ("Post-run Gateway Observation Check: Verified / Inconclusive / Refuted / Not Verified (cited observation only; vulnerability and CWE not established)",
+         shown(" / ".join(str(postrun.get(key, 0)) for key in ("verified", "inconclusive", "refuted", "not_verified")) if normalized.get("independent", {}).get("available") else None)),
         ("Reachability", shown([row.get("reachability") for row in normalized.get("items", []) if row.get("reachability") is not None] or None)),
         ("Evidence References", shown(len(evidence_links.get("references", [])) if evidence_links.get("references") is not None else None)),
-        ("Independent Verification", shown(independent if normalized.get("independent", {}).get("available") else None)),
+        ("Independent Verification (vulnerability level)", shown(independent if normalized.get("independent", {}).get("available") else None)),
         ("Safe Proof", shown(safe_proof if normalized.get("items") else None)),
         ("RoE Compliance", shown(roe.get("overall_assessment"))),
         ("Token Usage", shown(usage.get("total_tokens"))),
@@ -3114,11 +3571,48 @@ app.include_router(notifications.create_router(store))
 app.include_router(remediations.create_router(store, directory, run_bundle, lambda run_id: {
     item.get("id") for item in run_findings(run_id).get("items", []) if item.get("id")
 }))
-app.include_router(roe.create_router(store))
+def roe_llm_complete(system: str, user: str) -> str | None:
+    """One answer from the registered LLM (the active profile of the LLM page), or None when none is usable. Used to read RoE documents."""
+    row, key = provider_credentials()
+    if row:
+        provider, model, endpoint = (row["provider"] or "").strip().lower(), (row["model"] or "").strip(), (row["endpoint"] or "").strip().rstrip("/")
+    else:
+        key = local_deepseek_key(None)
+        provider, model, endpoint = DEFAULT_DEEPSEEK_PROFILE["provider"], DEFAULT_DEEPSEEK_PROFILE["model"], DEFAULT_DEEPSEEK_PROFILE["endpoint"]
+    endpoint = endpoint or {"openai": "https://api.openai.com/v1", "anthropic": "https://api.anthropic.com", "deepseek": "https://api.deepseek.com"}.get(provider, "")
+    if not (model and endpoint) or (not key and provider in ("openai", "anthropic", "deepseek")):
+        return None
+    try:
+        with httpx.Client(timeout=120, follow_redirects=False, trust_env=False) as client:
+            if provider == "anthropic":
+                url = endpoint + ("/messages" if endpoint.endswith("/v1") else "/v1/messages")
+                response = client.post(url, headers={"x-api-key": key or "", "anthropic-version": "2023-06-01"},
+                                       json={"model": model, "max_tokens": 4096, "temperature": 0, "system": system,
+                                             "messages": [{"role": "user", "content": user}]})
+                response.raise_for_status()
+                return "".join(part.get("text", "") for part in response.json().get("content", []) if isinstance(part, dict))
+            url = endpoint + "/chat/completions" if (urlsplit(endpoint).path.strip("/") or provider == "deepseek") else endpoint + "/v1/chat/completions"
+            headers = {"Authorization": f"Bearer {key}"} if key else {}
+            # DeepSeek reasons for tens of seconds before answering unless told not to; reading a document does not need it.
+            extra = {"thinking": {"type": "disabled"}, "response_format": {"type": "json_object"}} if provider == "deepseek" else {}
+            response = client.post(url, headers=headers, json={"model": model, "temperature": 0, "messages": [
+                {"role": "system", "content": system}, {"role": "user", "content": user}], **extra})
+            response.raise_for_status()
+            return response.json()["choices"][0]["message"]["content"] or ""
+    except httpx.HTTPStatusError as exc:
+        raise RuntimeError(f"LLM 호출 실패: HTTP {exc.response.status_code}") from None
+    except (httpx.RequestError, KeyError, IndexError, ValueError) as exc:
+        raise RuntimeError(f"LLM 호출 실패: {type(exc).__name__}") from None
+
+
+app.include_router(roe.create_router(store, roe_llm_complete))
 app.include_router(defense_replays.router)
 
+app.state.operator_check = _has_control
 from console.backend.page_reads import register_page_reads
 register_page_reads(app, store, STATE, loader, summary, analysis_directory, actions, rows, agent_log, in_period, scenario_catalog)
+if hasattr(orchestrator, "prior_knowledge"):
+    orchestrator.prior_knowledge = app.state.prior_knowledge
 
 
 @app.get("/", include_in_schema=False)

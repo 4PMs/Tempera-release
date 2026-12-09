@@ -21,6 +21,7 @@ from tempera.db.assets import AssetStore
 from tempera.decision.models import DecisionOutcome, DecisionRecord, DecisionStage
 from tempera.restraint.restraint_engine import RestraintEngine
 from tempera.restraint.impact_policy import ImpactPolicy, assess_action
+from tempera.roe_rs.header_policy import filter_response_headers
 from tempera.roe_rs.response_filter import (
     FILTER_INTERNAL_ERROR,
     ResponseFilterError,
@@ -93,6 +94,9 @@ class RawResponse:
     body: bytes
     truncated: bool = False
     encoding: str | None = None
+    # Every (name, value) pair as received, duplicates kept. None means the transport did not capture headers, which is
+    # recorded as such and never read as "the response had no headers". Released only through roe_rs.header_policy.
+    headers: tuple[tuple[str, str], ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -106,6 +110,30 @@ class ActionOutcome:
     action_id: str | None = None
     impact_categories: tuple[str, ...] = ()
     impact_reason: str | None = None
+    # The DecisionRecord's own reference and reason, when `status` came from a decision (denied/approval_required).
+    # Not set for `duplicate`/`task_unavailable`: those are reservation/lifecycle outcomes, never a policy decision,
+    # and must stay distinguishable from a genuine ScopeGuard/RoE/impact-policy refusal.
+    policy_ref: str | None = None
+    policy_reason: str | None = None
+    # The response metadata ActionBoundary released with a filtered body: method, status, body_state and the
+    # header-policy view of the headers. Never raw header values.
+    response_meta: dict | None = None
+
+
+def _raw_headers(response) -> tuple[tuple[str, str], ...]:
+    raw = getattr(getattr(response, 'raw', None), 'headers', None)
+    items = raw.items() if raw is not None and hasattr(raw, 'items') else response.headers.items()
+    return tuple((str(name), str(value)) for name, value in items)
+
+
+def _body_state(method: str, raw_body: bytes, filtered: bytes) -> str:
+    """What the stored body means: a HEAD has none by design, an empty body is a real empty response, and a body the
+    filter reduced to nothing is not the same as one the target never sent."""
+    if method == 'HEAD':
+        return 'not_requested'
+    if not raw_body:
+        return 'empty'
+    return 'present' if filtered else 'removed_by_filter'
 
 
 class _DecisionState:
@@ -178,11 +206,12 @@ class RequestsHttpTransport:
                     body.extend(chunk)
                     if len(body) > self.body_limit:
                         return RawResponse(response.status_code, response.headers.get('Content-Type'),
-                                           b'', truncated=True, encoding=response.encoding)
+                                           b'', truncated=True, encoding=response.encoding,
+                                           headers=_raw_headers(response))
                 if action.cancel_check is not None and action.cancel_check():
                     raise TimeoutError('request cancelled after response')
                 return RawResponse(response.status_code, response.headers.get('Content-Type'),
-                                   bytes(body), encoding=response.encoding)
+                                   bytes(body), encoding=response.encoding, headers=_raw_headers(response))
         finally:
             if self.session is None:
                 session.close()
@@ -251,15 +280,22 @@ class ActionBoundary:
         )
         impact = assess_action(self.scope.impact_policy, action)
         if decision.outcome == DecisionOutcome.DENY:
+            is_lifecycle = decision.policy_ref == 'task_unavailable'
             return ActionOutcome(
-                'task_unavailable' if decision.policy_ref == 'task_unavailable' else 'denied',
+                'task_unavailable' if is_lifecycle else 'denied',
                 decision.outcome.value,
                 impact_categories=impact.categories if impact else (),
                 impact_reason=decision.reason if decision.policy_ref == 'impact_aware_roe' else None,
+                # A lifecycle refusal (the run was paused/stopped) was never evaluated against policy, so it
+                # carries no policy_ref/policy_reason; a genuine ScopeGuard/asset-scope/RoE denial does.
+                policy_ref=None if is_lifecycle else decision.policy_ref,
+                policy_reason=None if is_lifecycle else decision.reason,
             )
 
         from tempera.agent.intercept import review_action
 
+        # An Impact-aware RoE `require_approval` is for a person alone; the AI judge may only comment on it.
+        human_only = decision.outcome == DecisionOutcome.REQUIRE_APPROVAL and decision.policy_ref == 'impact_aware_roe'
         mandatory_approval = (decision.outcome == DecisionOutcome.REQUIRE_APPROVAL
                               or action.method == 'POST' or action.may_modify_state
                               or action.risk == 'high')
@@ -271,22 +307,30 @@ class ActionBoundary:
             intercept_action, pending_id = "allow", None
         else:
             intercept_action, pending_id = review_action(
-                self.store, task_id, intent_id, action, require_approval=mandatory_approval)
+                self.store, task_id, intent_id, action, require_approval=mandatory_approval, human_only=human_only)
         if self.approval_gate is not None:
             intercept_action, pending_id = self.approval_gate.resolve(
-                self.store, task_id, intent_id, owner, action, intercept_action, pending_id, mandatory_approval)
+                self.store, task_id, intent_id, owner, action, intercept_action, pending_id, mandatory_approval,
+                human_only=human_only)
         if intercept_action == "ask":
             return ActionOutcome("approval_required", "ask", pending_id=pending_id,
                                  impact_categories=impact.categories if impact else (),
-                                 impact_reason=impact.reason if impact else None)
+                                 impact_reason=impact.reason if impact else None,
+                                 policy_ref="human_only_approval" if human_only else "intercept_gate",
+                                 policy_reason=impact.reason if impact else "action requires approval before it runs")
         if intercept_action == "deny":
             return ActionOutcome("denied", "deny", pending_id=pending_id,
                                  impact_categories=impact.categories if impact else (),
-                                 impact_reason=impact.reason if impact else None)
+                                 impact_reason=impact.reason if impact else None,
+                                 policy_ref="intercept_gate",
+                                 policy_reason=impact.reason if impact else "action was denied by the approval gate")
 
         key = _attempt_key(action, self.scope)
         if not self.store.reserve_action(task_id, intent_id, owner, key,
                                          expected_pause_generation=expected_pause_generation):
+            # Neither case was evaluated against policy: `duplicate` is an idempotency guard (the same action was
+            # already attempted) and `task_unavailable` is a lifecycle race (the run stopped/paused concurrently).
+            # policy_ref/policy_reason stay unset so these are never mistaken for a ScopeGuard/RoE refusal.
             status = ('duplicate' if self.store.has_action_attempt(task_id, key)
                       else 'task_unavailable')
             return ActionOutcome(status, DecisionOutcome.DENY.value)
@@ -333,6 +377,14 @@ class ActionBoundary:
             filtered = self.response_filter.filter(
                 response_body, raw.content_type, truncated=raw.truncated, encoding=raw.encoding,
             )
+            # Headers are released only through their own deny-by-default policy; a failure there withholds the whole
+            # response exactly like a body filter failure.
+            response_meta = {
+                'method': action.method, 'status_code': raw.status_code,
+                'body_state': _body_state(action.method, response_body, filtered),
+                'body_bytes': len(filtered),
+                **filter_response_headers(raw.headers),
+            }
         except ResponseFilterError as exc:
             if cancelled():
                 return cancelled_outcome()
@@ -375,4 +427,5 @@ class ActionBoundary:
                              status_code=raw.status_code, body=filtered,
                              filter_error=filter_error, action_id=action.action_id,
                              impact_categories=impact.categories if impact else (),
-                             impact_reason=impact.reason if impact else None)
+                             impact_reason=impact.reason if impact else None,
+                             response_meta=response_meta)

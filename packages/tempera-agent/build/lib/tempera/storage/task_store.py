@@ -8,6 +8,7 @@ from __future__ import annotations
 import sqlite3
 import time
 import json
+from collections import Counter
 from contextlib import closing, contextmanager
 from dataclasses import replace
 from graphlib import CycleError, TopologicalSorter
@@ -114,6 +115,14 @@ CREATE TABLE IF NOT EXISTS constraints (
     id INTEGER PRIMARY KEY, exploration_id INTEGER NOT NULL REFERENCES explorations(id),
     kind TEXT NOT NULL CHECK(kind IN ('allow', 'deny')), text TEXT NOT NULL, origin TEXT NOT NULL
 );
+-- What the operator said to a running task, and how far it got: queued (received) -> processing (handed to Strategy) ->
+-- applied (Strategy's plan was committed) | rejected (policy or an invalid plan) | failed (Strategy could not answer).
+CREATE TABLE IF NOT EXISTS operator_instructions (
+    id INTEGER PRIMARY KEY, task_id INTEGER NOT NULL REFERENCES tasks(id), text TEXT NOT NULL,
+    state TEXT NOT NULL DEFAULT 'queued', reason TEXT, source TEXT NOT NULL DEFAULT 'operator',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, processing_at TEXT, finished_at TEXT,
+    intent_ids TEXT NOT NULL DEFAULT '[]', superseded_intent_ids TEXT NOT NULL DEFAULT '[]'
+);
 CREATE TABLE IF NOT EXISTS action_attempts (
     task_id INTEGER NOT NULL REFERENCES tasks(id),
     action_key TEXT NOT NULL,
@@ -208,6 +217,78 @@ AFTER UPDATE OF status ON finding_records WHEN NEW.status<>OLD.status BEGIN
     VALUES(NEW.id,'finding_status_changed',NEW.name,NEW.severity,NEW.status,NEW.summary);
 END;
 '''
+
+
+LIMIT_ORDER = ('policy', 'product_capability', 'execution_error', 'insufficient_observation')
+
+
+def _assessment_limits(goal, concluded, scope_refused, capability_refused, execution_errors):
+    """What kept an unfinished goal from being established, as separate kinds (never merged into one 'inconclusive'):
+    policy (the operator's scope/RoE refused something), product_capability (it needs something this product does not offer),
+    execution_error (a Worker failed), insufficient_observation (what was observed does not settle it). Empty when the goal
+    is met or abandoned, or is still being worked on."""
+    if goal['state'] in ('met', 'abandoned'):
+        return []
+    found = set()
+    if goal.get('assessment_state') == 'policy_limited' or scope_refused:
+        found.add('policy')
+    if capability_refused:
+        found.add('product_capability')
+    if execution_errors:
+        found.add('execution_error')
+    if concluded and goal.get('assessment_state') in ('inconclusive', 'partially_met'):
+        found.add('insufficient_observation')
+    return [kind for kind in LIMIT_ORDER if kind in found]
+
+
+def _basis_without_limit(goal):
+    return {'met': 'established', 'abandoned': 'not_met'}.get(goal['state'])
+
+
+def _assessment_reason(goal, objective, claim, policy_blocked, failures=None, scope_refused=(), capability_refused=()):
+    """Why a goal is in its assessment state, from what is recorded: never inferred from a finding count."""
+    if goal['state'] == 'met':
+        return 'goal_claim_verified' if claim and claim.get('verdict') == 'verified' else 'agreed_coverage_complete'
+    if goal['state'] == 'abandoned':
+        return 'abandoned'
+    gaps = (objective or {}).get('gaps') or []
+    if gaps:
+        # The current gaps, not the ones a claim was refused for earlier (coverage may have advanced since).
+        last = f"; last claim: {claim.get('verdict')}:{claim.get('reason')}" if claim else ''
+        return 'coverage_gaps: ' + ', '.join(gaps[:8]) + last
+    if capability_refused and goal.get('assessment_state') != 'policy_limited':
+        # What the goal needs includes something this product does not offer: a product limit, not a policy decision.
+        last = f"; last claim: {claim.get('verdict')}:{claim.get('reason')}" if claim else ''
+        return (f"product_capability: {len(capability_refused)} requested action(s) are outside what this product supports"
+                f" and were not run (e.g. {capability_refused[0]})" + last)
+    if scope_refused and goal.get('assessment_state') == 'policy_limited':
+        # The operator's own scope kept part of the goal from being checked: a policy limit, not a failed or unfinished check.
+        last = f"; last claim: {claim.get('verdict')}:{claim.get('reason')}" if claim else ''
+        return (f"operator_scope: {len(scope_refused)} requested read(s) outside the approved scope were refused and not run"
+                f" (e.g. {scope_refused[0]})" + last)
+    if claim:
+        missing = claim.get('missing') or []
+        return f"claim_{claim.get('verdict')}:{claim.get('reason')}" + (f" (missing: {', '.join(map(str, missing[:4]))})"
+                                                                        if missing else '')
+    if goal.get('assessment_state') == 'policy_limited':
+        return f'policy_blocked_actions: {policy_blocked}'
+    if failures:
+        return 'no_completion_claim; blocked: ' + ', '.join(f'{k}={v}' for k, v in failures.items())
+    return 'no_completion_claim'
+
+
+def read_label(summary) -> str:
+    """`GET http://host/path` for a stored read intent; the text itself when it is not one."""
+    try:
+        value = json.loads(summary)
+        if isinstance(value, dict) and value.get('kind') == 'unsupported_tool':
+            return f"tool {value.get('tool')}"[:200]
+        if isinstance(value, dict) and isinstance(value.get('url'), str):
+            method = value.get('method') if isinstance(value.get('method'), str) and value.get('method') else 'GET'
+            return f"{method.upper()[:12]} {value['url']}"[:200]
+    except (TypeError, ValueError):
+        pass
+    return str(summary)[:200]
 
 
 def _text(value):
@@ -736,6 +817,47 @@ class TaskStore:
                 db.execute('INSERT INTO edges VALUES(?,?,?)', (dep_id, 'depends_on', intent))
             return intent
 
+    SCOPE_REFUSAL_REASON = 'policy_restricted:out_of_operator_scope'
+    CAPABILITY_REFUSAL_REASON = 'capability_unsupported:not_offered_by_this_product'
+
+    def record_scope_refusal(self, task_id, summary, *, asset_scope=()):
+        return self.record_refused_proposal(task_id, summary, self.SCOPE_REFUSAL_REASON, asset_scope=asset_scope)
+
+    def record_capability_refusal(self, task_id, summary, *, asset_scope=()):
+        """A proposal for something this product does not offer (a write method, an unregistered tool). Kept like a scope
+        refusal, but reported as a product limit, never as a policy decision."""
+        return self.record_refused_proposal(task_id, summary, self.CAPABILITY_REFUSAL_REASON, asset_scope=asset_scope)
+
+    def record_refused_proposal(self, task_id, summary, reason, *, asset_scope=()):
+        """Keep a Planner proposal that was refused as outside the operator-approved scope.
+
+        It is stored as a blocked intent (never queued, never executed, no revision bump, so it triggers no re-plan). That
+        reuses the Objective Ledger and the existing policy accounting: the goal it would have served is reported as limited by
+        the operator's scope, and the model sees the refusal in its intents on every later turn instead of only the next one.
+        Returns False when the same read was already recorded or the task no longer accepts intents."""
+        text = _text(summary)
+        request = type('IntentContract', (), {
+            'intent_id': None, 'depends_on': (), 'asset_scope': tuple(asset_scope), 'methodology_id': None,
+            'methodology_version': None, 'completion_conditions': (), 'required_evidence': (),
+            'roe_snapshot': None, 'resource_constraints': (), 'plan_version': '1',
+        })()
+        with self._connect() as db:
+            task = self._task(db, task_id)
+            if not task['bootstrapped'] or task['status'] in _TERMINAL or task['settling']:
+                return False
+            exp = task['exploration_id']
+            if db.execute("SELECT 1 FROM nodes WHERE exploration_id=? AND kind='intent' AND text=? AND state='blocked' "
+                          "AND status_reason=?", (exp, text, reason)).fetchone():
+                return False
+            intent = self._node(db, exp, 'intent', 'blocked', text, 'planner', 0)
+            db.execute('UPDATE nodes SET status_reason=?,completed_at=CURRENT_TIMESTAMP WHERE id=?',
+                       (reason, intent))
+            db.execute('INSERT INTO edges VALUES(?,?,?)', (self._origin(db, exp), 'derived_from', intent))
+            payload = ledger.resolve_objective(db, exp, self._contract_payload(request))
+            payload['intent_id'] = payload['intent_id'] or f'intent-{task_id}-{intent}'
+            self._insert_contract(db, intent, payload)
+            return True
+
     @staticmethod
     def _intent_node_id(db, exploration, intent_id):
         row = db.execute(
@@ -972,6 +1094,78 @@ class TaskStore:
             return bool(db.execute("UPDATE tasks SET status='created' WHERE id=? AND status='paused'",
                                    (task_id,)).rowcount)
 
+    # ---- operator steering ------------------------------------------------------------------------------------------
+    def add_instruction(self, task_id, text, *, source='operator'):
+        """Record what the operator said. Only a task that can still act on it queues it; the rest is recorded as rejected."""
+        text = _text(text).strip()
+        if not text or len(text) > 4000:
+            raise ValueError('instruction must be 1-4000 characters')
+        if source != 'operator':
+            raise ValueError('only the operator can steer a task')
+        with self._connect() as db:
+            task = self._task(db, task_id)
+            state, reason = 'queued', None
+            if task['status'] in _TERMINAL:
+                state, reason = 'rejected', 'run_not_active'
+            return db.execute('INSERT INTO operator_instructions(task_id,text,state,reason,source,finished_at) VALUES(?,?,?,?,?,?)',
+                              (task_id, text, state, reason, source,
+                               None if state == 'queued' else time.strftime('%Y-%m-%d %H:%M:%S'))).lastrowid
+
+    def queued_instruction_count(self, task_id):
+        with self._connect(write=False) as db:
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='operator_instructions'").fetchone():
+                return 0
+            return db.execute("SELECT COUNT(*) FROM operator_instructions WHERE task_id=? AND state='queued'",
+                              (task_id,)).fetchone()[0]
+
+    def claim_instructions(self, task_id):
+        """Hand every queued instruction to Strategy at once, at a safe boundary (between two Planner calls).
+
+        Work that has not started (open intents) is set aside so the new direction is planned against it, not behind it;
+        Strategy sees what was set aside and re-proposes whatever is still wanted. Running work is never touched."""
+        with self._connect() as db:
+            task = self._task(db, task_id)
+            if task['status'] in _TERMINAL or task['status'] == 'paused':
+                return [], []
+            rows = db.execute("SELECT id,text FROM operator_instructions WHERE task_id=? AND state='queued' ORDER BY id",
+                              (task_id,)).fetchall()
+            if not rows:
+                return [], []
+            open_rows = db.execute(
+                "SELECT n.id,n.text,k.intent_id FROM nodes n LEFT JOIN intent_contracts k ON k.node_id=n.id "
+                "WHERE n.exploration_id=? AND n.kind='intent' AND n.state='open' ORDER BY n.id",
+                (task['exploration_id'],)).fetchall()
+            for row in open_rows:
+                db.execute("UPDATE nodes SET state='stopped',status_reason='superseded_by_steer',"
+                           "completed_at=CURRENT_TIMESTAMP WHERE id=?", (row['id'],))
+            set_aside = [{'id': r['id'], 'intent_id': r['intent_id'], 'summary': r['text']} for r in open_rows]
+            ids = [r['id'] for r in rows]
+            db.execute("UPDATE operator_instructions SET state='processing',processing_at=CURRENT_TIMESTAMP,"
+                       "superseded_intent_ids=? WHERE id IN (%s)" % ','.join('?' * len(ids)),
+                       (json.dumps([r['id'] for r in open_rows]), *ids))
+            if open_rows:
+                db.execute('UPDATE tasks SET worker_revision=worker_revision+1 WHERE id=?', (task_id,))
+            return [{'id': r['id'], 'text': r['text']} for r in rows], set_aside
+
+    def requeue_instructions(self, ids):
+        """Planning was interrupted (a pause, a stop) before the plan was committed: the instruction waits again."""
+        ids = list(ids)
+        if ids:
+            with self._connect() as db:
+                db.execute("UPDATE operator_instructions SET state='queued',processing_at=NULL WHERE state='processing' "
+                           "AND id IN (%s)" % ','.join('?' * len(ids)), ids)
+
+    def finish_instructions(self, ids, state, reason=None, intent_ids=()):
+        if state not in ('applied', 'rejected', 'failed'):
+            raise ValueError('unknown instruction outcome')
+        ids = list(ids)
+        if not ids:
+            return
+        with self._connect() as db:
+            db.execute("UPDATE operator_instructions SET state=?,reason=?,intent_ids=?,finished_at=CURRENT_TIMESTAMP "
+                       "WHERE state='processing' AND id IN (%s)" % ','.join('?' * len(ids)),
+                       (state, reason, json.dumps(list(intent_ids)), *ids))
+
     def has_action_attempt(self, task_id, action_key):
         with self._connect(write=False) as db:
             self._task(db, task_id)
@@ -994,6 +1188,15 @@ class TaskStore:
                 "AND n.state='running' AND n.owner=?",
                 (task_id, intent_id, owner, action_key, task['pause_generation'], owner),
             ).fetchone() is not None
+
+    def approvals_waiting(self, task_id):
+        """How many actions of this task wait for a decision (a person's, or the AI judge's). Nothing new can be learned from
+        them until they are decided."""
+        with self._connect(write=False) as db:
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='intercept_pending'").fetchone():
+                return 0
+            return db.execute("SELECT COUNT(*) FROM intercept_pending WHERE task_id=? AND state='pending'",
+                              (task_id,)).fetchone()[0]
 
     def worker_still_active(self, task_id, intent_id, owner, *, expected_pause_generation=None):
         """Prevent a late filtered response becoming a Worker observation."""
@@ -1137,7 +1340,7 @@ class TaskStore:
             raise ValueError('invalid prepared finding')
         if not db.execute(
             "SELECT 1 FROM nodes WHERE id=? AND exploration_id=? "
-            "AND kind='intent' AND state='done'",
+            "AND kind='intent' AND state IN ('done','blocked')",   # blocked: a refused completion keeps its facts
             (intent_id, exploration_id),
         ).fetchone():
             raise ValueError('finding source must be a completed task intent')
@@ -1363,7 +1566,8 @@ class TaskStore:
 
     def apply_worker_result(self, task_id, intent_id, owner, *, state='done',
                             facts=(), findings=(), proofs=(), expected_pause_generation=None,
-                            reason=None, evidence_refs=()):
+                            reason=None, evidence_refs=(), live_observation=True, attempt_outcomes=(), covers_credited=None,
+                            coverage_unjudged=False):
         """Commit one Worker result, its evidence and goal proofs atomically."""
         if state not in ('done', 'blocked', 'stopped', 'exhausted'):
             raise ValueError('unknown intent settlement')
@@ -1398,10 +1602,14 @@ class TaskStore:
             db.execute('UPDATE nodes SET state=?,status_reason=?,completed_at=CURRENT_TIMESTAMP WHERE id=?',
                        (state, reason, intent_id))
             ledger.release_leases(db, task_id, intent_id)
+            if state != 'done':
+                ledger.record_attempt(db, exp, intent_id, state, reason, attempt_outcomes)
             if state == 'done':
                 # Intent completion is not objective completion: only a verified intent covers items, and an
                 # objective with no further completion conditions is met once every required item is covered.
-                for objective in ledger.record_coverage(db, exp, intent_id, evidence_refs):
+                for objective in ledger.record_coverage(db, exp, intent_id, evidence_refs,
+                                                        live_observation=live_observation,
+                                                        credited=covers_credited, unjudged=coverage_unjudged):
                     if (created and not json.loads(objective['completion_conditions'] or '[]')
                             and db.execute("SELECT state FROM nodes WHERE id=?",
                                            (objective['node_id'],)).fetchone()[0] == 'open'):
@@ -1452,9 +1660,13 @@ class TaskStore:
         with self._connect() as db:
             return self._terminal(db, task_id, state)
 
-    def show(self, task_id):
+    def show(self, task_id, *, concluded=None):
+        """`concluded` says the Run session has ended (it may still be resumable, e.g. after a step limit): open goals are
+        then reported as concluded assessments (inconclusive / policy_limited) rather than as work in progress. By default
+        only a terminal task status counts as concluded."""
         with self._connect(write=False) as db:
             result = dict(self._task(db, task_id))
+            concluded = result['status'] in _TERMINAL if concluded is None else bool(concluded)
             exp = result['exploration_id']
             result['origin_id'] = self._origin(db, exp)
             result['source_task_ids'] = [row[0] for row in db.execute(
@@ -1472,6 +1684,65 @@ class TaskStore:
                         "WHERE e.relation='depends_on' AND e.target=? ORDER BY c.intent_id",
                         (intent['id'],))]
             result['objectives'] = ledger.objective_rows(db, exp)
+            # Preserve the historical node ``state`` for callers that use it
+            # to schedule work, while exposing the independent customer-facing
+            # assessment state on both sides of the Goal/Objective link.
+            objective_by_goal = {row['goal_id']: row for row in result['objectives']}
+            for goal in result['goals']:
+                objective = objective_by_goal.get(goal['id'])
+                goal['assessment_state'] = (objective['assessment_state'] if objective is not None else
+                                            ledger.assessment_state(node_state=goal['state'], coverage=[]))
+                if (concluded and goal['state'] == 'open'
+                        and goal['assessment_state'] in {'pending', 'in_progress'}):
+                    # A terminal Run did not prove the customer outcome.  This
+                    # is intentionally not ``unmet``: no finding is a normal
+                    # assessment result, not a failed goal.
+                    goal['assessment_state'] = 'inconclusive'
+                    if objective is not None:
+                        objective['assessment_state'] = 'inconclusive'
+            # The latest judgement of a completion claim on each goal (`prove_goal` is a claim; see goal_completion).
+            claims = {row['node_id']: json.loads(row['feedback']) for row in db.execute(
+                "SELECT r.node_id, r.feedback FROM verification_reports r JOIN nodes n ON n.id=r.node_id "
+                "WHERE n.exploration_id=? AND n.kind='goal' AND r.feedback IS NOT NULL", (exp,))}
+            blocked_reasons = [str(i.get('status_reason') or 'unknown') for i in result['intents'] if i['state'] == 'blocked']
+            scope_refused = [read_label(i['text']) for i in result['intents']
+                             if i['state'] == 'blocked' and i.get('status_reason') == self.SCOPE_REFUSAL_REASON]
+            capability_refused = [read_label(i['text']) for i in result['intents']
+                                  if i['state'] == 'blocked' and i.get('status_reason') == self.CAPABILITY_REFUSAL_REASON]
+            execution_errors = sum(1 for reason in blocked_reasons if reason.startswith(('worker_failed', 'execution_error')))
+            policy_blocked = sum(1 for reason in blocked_reasons
+                                 if reason.startswith(('roe_blocked', 'policy_blocked', 'policy_restricted')))
+            other_blocked = len(blocked_reasons) - policy_blocked
+            # policy_limited only when policy was the only thing that stopped the work; otherwise the run is inconclusive
+            # and its reason counts what failed (e.g. ROE-RS failing closed is not a policy decision).
+            failure_summary = dict(sorted(Counter(reason.split(':')[0] if not reason.startswith('observation_unavailable')
+                                                  else reason for reason in blocked_reasons).items()))
+            for goal in result['goals']:
+                objective = objective_by_goal.get(goal['id'])
+                claim = claims.get(goal['id'])
+                coverage = (objective or {}).get('coverage') or []
+                if (concluded and goal['state'] == 'open' and policy_blocked and not other_blocked
+                        and not any(c['state'] == 'covered' for c in coverage)
+                        and goal['assessment_state'] in {'inconclusive', 'pending', 'in_progress'}
+                        and not (claim and claim.get('verdict') == 'verified')):
+                    # What could have established the goal was refused by policy, and nothing else established it.
+                    goal['assessment_state'] = 'policy_limited'
+                    if objective is not None:
+                        objective['assessment_state'] = 'policy_limited'
+                goal['assessment_reason'] = _assessment_reason(goal, objective, claim, policy_blocked,
+                                                               failure_summary if concluded else {}, scope_refused,
+                                                               capability_refused)
+                goal['assessment_limits'] = _assessment_limits(goal, concluded, scope_refused, capability_refused,
+                                                               execution_errors)
+                goal['assessment_basis'] = goal['assessment_limits'][0] if goal['assessment_limits'] else _basis_without_limit(goal)
+                if objective is not None:
+                    objective['assessment_limits'] = goal['assessment_limits']
+                    objective['assessment_basis'] = goal['assessment_basis']
+                goal['completion_claim'] = claim
+                if objective is not None:
+                    objective['assessment_reason'] = goal['assessment_reason']
+            result['goal_claim_feedback'] = [claims[g['id']] for g in result['goals']
+                                             if g['state'] == 'open' and g['id'] in claims]
             result['resource_leases'] = ledger.lease_rows(db, task_id)
             result['verification_feedback'] = [
                 {**json.loads(row['feedback'])} for row in db.execute(
@@ -1482,6 +1753,10 @@ class TaskStore:
             result['scheduling'] = [{**dict(row), 'detail': json.loads(row['detail'])} for row in db.execute(
                 'SELECT id,node_id,owner,score,detail,decided_at FROM scheduling_decisions '
                 'WHERE task_id=? ORDER BY id DESC LIMIT 50', (task_id,))][::-1]
+            result['instruction_log'] = [dict(row) for row in db.execute(
+                'SELECT id,text,state,reason,created_at,processing_at,finished_at,intent_ids,superseded_intent_ids '
+                'FROM operator_instructions WHERE task_id=? ORDER BY id DESC LIMIT 20', (task_id,))][::-1] \
+                if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='operator_instructions'").fetchone() else []
             result['open_goal_ids'] = [g['id'] for g in result['goals'] if g['state'] == 'open']
             result['constraints'] = [dict(row) for row in db.execute(
                 "SELECT * FROM constraints WHERE exploration_id=? ORDER BY (kind='deny'),id",

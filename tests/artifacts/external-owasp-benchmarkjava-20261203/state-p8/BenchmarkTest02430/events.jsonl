@@ -1,0 +1,1 @@
+{"seq": 0, "action_id": "local-action-1", "timestamp": "2026-12-03T16:06:27.681345+00:00", "target": "https://host.docker.internal:18443/benchmark/cmdi-02/BenchmarkTest02430.html", "attributes": {"method": "GET", "path": "https://host.docker.internal:18443/benchmark/cmdi-02/BenchmarkTest02430.html", "status": 200}}

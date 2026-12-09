@@ -1,0 +1,97 @@
+{
+ "run_id": "b92470ad791342bb8302d3c66665e194",
+ "mode": "shadow",
+ "counts_as_confirmed": false,
+ "metrics": {
+  "total": 0,
+  "verified": 0,
+  "refuted": 0,
+  "inconclusive": 0,
+  "inconclusive_rate": null,
+  "precision": null,
+  "recall": null,
+  "llm_calls": 0,
+  "additional_target_requests": 0
+ },
+ "findings": [],
+ "unique_findings": [],
+ "counts": {
+  "observations": 0,
+  "unique": 0,
+  "by_state": {}
+ },
+ "post_run": {
+  "stage": "post_run_gateway",
+  "verified_at": "2026-12-03T08:10:40+00:00",
+  "independent_evidence": true,
+  "gateway": {
+   "manifest_verified": true,
+   "manifest_run_id": "b92470ad791342bb8302d3c66665e194",
+   "event_count": 2,
+   "events_sha256": "fbd585c44cf455efcbd6be68e1074b0fe62875953a6683ad3b9aed2cc97b61b0",
+   "session_state": "stopped"
+  },
+  "correlation": {
+   "status": "completed",
+   "declared_action_count": 2,
+   "observed_event_count": 2,
+   "matched_count": 2,
+   "unmatched_declared_count": 0,
+   "unexpected_observed_count": 0,
+   "mismatch_count": 0
+  },
+  "metrics": {
+   "total": 0,
+   "verified": 0,
+   "refuted": 0,
+   "inconclusive": 0,
+   "error": 0,
+   "insufficient": 0,
+   "contradicted": 0
+  },
+  "findings": [],
+  "unique_findings": [],
+  "counts": {
+   "observations": 0,
+   "unique": 0,
+   "by_state": {}
+  }
+ },
+ "closure": {
+  "attempts": 1,
+  "ending": "completed",
+  "evidence_scope": "complete_to_end",
+  "integrity": {
+   "checked_against_source": false,
+   "status": "ok"
+  },
+  "run_id": "b92470ad791342bb8302d3c66665e194",
+  "seal": {
+   "at": "2026-12-03T08:10:39+00:00",
+   "event_count": 2,
+   "manifest_run_id": "b92470ad791342bb8302d3c66665e194",
+   "manifest_sha256": "bc67d06636b608c1eacb5bcce22c7093dd4799dbb94386dfa1ee4e27d093027b",
+   "status": "sealed"
+  },
+  "session": {
+   "at": "2026-12-03T08:10:39+00:00",
+   "status": "finalized"
+  },
+  "updated_at": "2026-12-03T08:10:40+00:00",
+  "verification": {
+   "at": "2026-12-03T08:10:40+00:00",
+   "manifest_verified": true,
+   "metrics": {
+    "contradicted": 0,
+    "error": 0,
+    "inconclusive": 0,
+    "insufficient": 0,
+    "refuted": 0,
+    "total": 0,
+    "verified": 0
+   },
+   "status": "verified_against_gateway"
+  }
+ },
+ "gateway_manifest": "verified"
+}

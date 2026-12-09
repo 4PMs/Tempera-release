@@ -1,0 +1,1 @@
+import{Vn as e,ea as t}from"./index-DxVDs5gv.js";import"./card-Bi2H8Y4Z.js";var n=t();function r({title:t,description:r,action:i,children:a,className:o,fit:s=!1}){return(0,n.jsxs)(e,{className:o,style:{width:`100%`,maxWidth:`none`,height:s?`auto`:`100%`},children:[(0,n.jsx)(e.Header,{title:t,subtitle:r,actions:i?()=>i:void 0}),(0,n.jsx)(e.Body,{children:a})]})}export{r as t};

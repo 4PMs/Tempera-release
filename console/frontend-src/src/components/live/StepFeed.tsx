@@ -1,12 +1,12 @@
-import { useState } from "react";
-import { Check, Copy, Flag, ListFilter, LoaderCircle, MousePointerClick, Network, Search, ShieldAlert, Terminal, X } from "@/components/ui/icons";
+import { useMemo, useState } from "react";
+import { Check, ChevronDown, ChevronRight, Copy, Flag, ListFilter, LoaderCircle, MousePointerClick, Network, Search, ShieldAlert, Terminal, X } from "@/components/ui/icons";
 import { Popover } from "radix-ui";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Conversation, ConversationContent, ConversationScrollButton } from "@/components/ui/ai/conversation";
 import { Shimmer } from "@/components/ui/ai/shimmer";
 import type { ConversationMessage } from "../run-detail/types";
-import { stepCall, stepTitle, type Step, type StepKind } from "./stageModel";
+import { agentLabel, agentsIn, groupStages, inferredSummary, stepCall, stepDurationS, stepTitle, type Stage, type StageSpan, type Step, type StepKind } from "./stageModel";
 
 type Entry = { at: number; key: string } & ({ kind: "step"; step: Step } | { kind: "operator"; message: ConversationMessage });
 
@@ -47,17 +47,25 @@ function Block({ label, children, prompt }: { label?: string; children: string; 
   );
 }
 
+/** How long a step took, read off the clock between it and the next thing in the feed: "320ms" under a second, otherwise "1.4초". */
+function durationLabel(seconds: number): string {
+  return seconds < 1 ? t("{n}ms", { n: Math.round(seconds * 1000) }) : t("{n}초", { n: Math.round(seconds * 10) / 10 });
+}
+
 /**
  * One step the way browser-use's web UI lays it out: "Step N", the picture the browser showed, what the agent meant to do (its reason), and the
  * action it sent as it sent it. What came back is under "응답", closed until asked for.
  */
-function StepCard({ step, number, picture, query }: { step: Step; number: number; picture?: string; query: string }) {
+function StepCard({ step, number, picture, query, durationS, agentLabel }: { step: Step; number: number; picture?: string; query: string; durationS?: number | null; /** Who did this, shown only once a Run actually mixed more than one agent. */ agentLabel?: string }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const violation = step.roe === "violation";
   const call = stepCall(step);
   const hasDetail = Boolean(step.proposed || step.response || (step.reason && !violation));
   const Icon = KIND_ICON[step.kind];
+  // The agent's own words win; a lighter model that gave none still gets a plain, honest guess built from the call itself —
+  // labeled as a guess, never mixed in as if the agent had said it.
+  const guess = step.thought ? undefined : inferredSummary(step);
   const copy = () => {
     void navigator.clipboard?.writeText([step.thought, step.proposed ? JSON.stringify(step.proposed, null, 2) : call, step.response].filter(Boolean).join("\n\n"));
     setCopied(true);
@@ -69,19 +77,22 @@ function StepCard({ step, number, picture, query }: { step: Step; number: number
         <Icon className="size-3.5" aria-label={t(KIND_LABEL[step.kind])} />
         <b className="text-sm font-semibold text-foreground">{t("단계")} {number}</b>
         <span className="tabular-nums">{clock(step.time)}</span>
+        {agentLabel && <span className="rounded-full bg-secondary px-1.5 py-0.5 text-2xs font-medium text-secondary-foreground">{agentLabel}</span>}
         {step.technique && <span className="text-2xs text-muted-foreground/70" title={step.technique.name}>· {step.technique.id}</span>}
         <button type="button" aria-label={t("복사")} onClick={copy} className="ml-auto grid size-5 place-items-center rounded border-0 bg-transparent p-0 text-muted-foreground shadow-none hover:text-foreground">{copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}</button>
       </div>
       <div className={cn("space-y-2.5 rounded-lg border bg-card px-4 py-3 text-sm", violation ? "border-destructive/50" : "border-border")}>
         {violation && <div className="flex items-center gap-1.5 text-xs font-medium text-destructive"><ShieldAlert className="size-3.5" aria-hidden />{t("RoE 위반")}{step.reason ? ` · ${step.reason}` : ""}</div>}
         {picture && <img src={picture} alt={t("이 단계의 브라우저 화면")} loading="lazy" className="block max-h-72 w-auto max-w-full rounded-lg border border-border bg-background object-contain" />}
-        {call ? (
+        {step.thought && <div className="space-y-1"><div className="text-xs font-medium text-muted-foreground">{t("에이전트 판단")}</div><p className="m-0 whitespace-pre-wrap break-words leading-relaxed">{step.thought}</p></div>}
+        {guess && <div className="space-y-1"><div className="text-2xs font-medium uppercase tracking-wide text-muted-foreground/70">{t("추정 (에이전트가 설명을 남기지 않음)")}</div><p className="m-0 whitespace-pre-wrap break-words italic leading-relaxed text-muted-foreground">{guess}</p></div>}
+        {call && (
           <div className="flex items-baseline gap-3">
-            <code className="min-w-0 flex-1 break-all font-mono text-sm">{call}</code>
+            <code className={cn("min-w-0 flex-1 break-all font-mono", step.thought || guess ? "text-xs text-muted-foreground" : "text-sm")}>{call}</code>
+            {durationS != null && <span className="shrink-0 font-mono text-2xs tabular-nums text-muted-foreground/70">{durationLabel(durationS)}</span>}
             {step.status != null && <span className={cn("shrink-0 font-mono text-xs tabular-nums", step.status >= 400 ? "font-medium text-foreground" : "text-muted-foreground")}>{step.status}</span>}
           </div>
-        ) : step.thought ? <p className="m-0 whitespace-pre-wrap break-words leading-relaxed">{step.thought}</p> : null}
-        {call && step.thought && <p className="m-0 whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">{step.thought}</p>}
+        )}
         {hasDetail && (
           <div className="text-xs text-muted-foreground">
             <button type="button" onClick={() => setOpen(!open)} aria-expanded={open || Boolean(query)} className="rounded-md border-0 bg-transparent p-0 text-xs font-normal text-muted-foreground shadow-none hover:text-foreground">{open || query ? t("접기") : t("자세히")}</button>
@@ -89,7 +100,7 @@ function StepCard({ step, number, picture, query }: { step: Step; number: number
               <div className="mt-2 space-y-2">
                 {step.proposed ? <Block label={t("실행한 액션")}>{JSON.stringify(step.proposed, null, 2)}</Block> : null}
                 {step.response && <Block label={t("응답")}>{step.response}</Block>}
-                {step.reason && !violation && <p className="m-0">{step.reason}</p>}
+                {step.reason && !violation && <div className="space-y-1"><div className="text-xs font-medium text-muted-foreground">{t("판정 근거")}</div><p className="m-0">{step.reason}</p></div>}
               </div>
             )}
           </div>
@@ -99,8 +110,8 @@ function StepCard({ step, number, picture, query }: { step: Step; number: number
   );
 }
 
-export type FeedFilter = { calls: boolean; violationsOnly: boolean; operator: boolean };
-export const DEFAULT_FILTER: FeedFilter = { calls: true, violationsOnly: false, operator: true };
+export type FeedFilter = { calls: boolean; violationsOnly: boolean; operator: boolean; /** Show only this one agent's steps; `null` is every agent. */ agent: string | null };
+export const DEFAULT_FILTER: FeedFilter = { calls: true, violationsOnly: false, operator: true, agent: null };
 
 /** One row of the filter menu: a check, what it shows, and how many that is. */
 function FilterRow({ checked, onChange, label, count }: { checked: boolean; onChange: (next: boolean) => void; label: string; count: number }) {
@@ -139,16 +150,52 @@ function WaitingNote({ waiting }: { waiting?: Waiting }) {
   );
 }
 
-export function StepFeed({ steps, operator, live, loading, waiting, pictureOf }: { steps: Step[]; operator: ConversationMessage[]; live: boolean; /** The Run's steps have not been read yet: say so instead of saying there are none. */ loading?: boolean; waiting?: Waiting; /** The browser picture taken at a step, if it has one. */ pictureOf?: (step: Step) => string | undefined }) {
+/** The header above a run of steps that share a stage: a disclosure that keeps a long Run scannable by collapsing the ones already
+ * done, while a stage still running, or one carrying a violation, stays open so nothing load-bearing hides by default. */
+function StageHeader({ stage, collapsed, onToggle }: { stage: Stage; collapsed: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" onClick={onToggle} aria-expanded={!collapsed} className="flex w-full max-w-3xl items-center gap-2 rounded-md border-0 bg-transparent px-1 py-1 text-left text-xs font-medium text-muted-foreground shadow-none hover:text-foreground">
+      {collapsed ? <ChevronRight className="size-3.5 shrink-0" aria-hidden /> : <ChevronDown className="size-3.5 shrink-0" aria-hidden />}
+      <span className="truncate">{stage.name ?? t("단계 묶음")}</span>
+      <span className="shrink-0 tabular-nums text-muted-foreground/70">{t("{n}개 단계", { n: stage.steps.length })}</span>
+      {stage.violations > 0 && <span className="ml-1 inline-flex shrink-0 items-center gap-1 rounded-full bg-destructive/10 px-1.5 py-0.5 text-2xs font-medium text-destructive"><ShieldAlert className="size-3" aria-hidden />{t("위반 {n}건", { n: stage.violations })}</span>}
+      {stage.state === "running" && <span className="ml-auto text-2xs text-muted-foreground/70">{t("진행 중")}</span>}
+    </button>
+  );
+}
+
+export function StepFeed({ steps, operator, live, loading, waiting, pictureOf, spans = [] }: { steps: Step[]; operator: ConversationMessage[]; live: boolean; /** The Run's steps have not been read yet: say so instead of saying there are none. */ loading?: boolean; waiting?: Waiting; /** The browser picture taken at a step, if it has one. */ pictureOf?: (step: Step) => string | undefined; /** The Run's own named stages, if it has any; steps without a match group by phase instead. */ spans?: StageSpan[] }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<FeedFilter>(DEFAULT_FILTER);
+  const [collapsedOverride, setCollapsedOverride] = useState<Record<string, boolean>>({});
   const q = query.trim();
   const every = feedEntries(steps, operator);
   const counts = { calls: every.filter((entry) => entry.kind === "step").length, operator: every.filter((entry) => entry.kind === "operator").length, violations: every.filter((entry) => entry.kind === "step" && entry.step.roe === "violation").length };
   const entries = every.filter((entry) => entry.kind === "operator"
     ? filter.operator && matches(entry.message.content, q)
-    : filter.calls && (!filter.violationsOnly || entry.step.roe === "violation") && matches(`${stepTitle(entry.step)} ${stepCall(entry.step)} ${entry.step.response ?? ""}`, q));
-  const narrowed = q !== "" || filter.violationsOnly || !filter.calls || !filter.operator;
+    : filter.calls && (!filter.violationsOnly || entry.step.roe === "violation") && (!filter.agent || entry.step.agent === filter.agent) && matches(`${stepTitle(entry.step)} ${stepCall(entry.step)} ${entry.step.response ?? ""}`, q));
+  const narrowed = q !== "" || filter.violationsOnly || !filter.calls || !filter.operator || filter.agent != null;
+  // A badge naming the agent earns its place only once a Run actually mixed more than one; a single-worker Run would just repeat itself.
+  const agents = useMemo(() => agentsIn(steps), [steps]);
+  const showAgents = agents.length > 1;
+  // A step's duration is read off the clock to whatever the feed records next (its own response rarely times itself).
+  const nextAtByKey = useMemo(() => {
+    const map = new Map<string, number>();
+    for (let index = 0; index < every.length - 1; index += 1) if (every[index].kind === "step") map.set(every[index].key, every[index + 1].at);
+    return map;
+  }, [every]);
+  // Stage headers only earn their place once there is more than one stage to tell apart; a single-phase Run stays a plain feed.
+  const stages = useMemo(() => groupStages(steps, spans, live), [steps, spans, live]);
+  const showStages = stages.length > 1;
+  const stageOfSeq = useMemo(() => {
+    const map = new Map<number, Stage>();
+    for (const stage of stages) for (const step of stage.steps) map.set(step.seq, stage);
+    return map;
+  }, [stages]);
+  const lastActiveStageId = stages.filter((stage) => stage.steps.length > 0).at(-1)?.id;
+  // Done and clean collapses by default; still running, or carrying a violation, stays open — nothing load-bearing hides unasked.
+  const isCollapsed = (stage: Stage) => !narrowed && (collapsedOverride[stage.id] ?? (stage.state === "done" && stage.violations === 0 && stage.id !== lastActiveStageId));
+  let openStage: Stage | undefined;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center gap-2 px-4 pb-3 pt-4">
@@ -159,7 +206,7 @@ export function StepFeed({ steps, operator, live, loading, waiting, pictureOf }:
         </div>
         <Popover.Root>
           <Popover.Trigger asChild>
-            <button type="button" aria-label={t("필터")} className={cn("grid size-9 shrink-0 place-items-center rounded-lg border border-input bg-background text-muted-foreground shadow-none hover:bg-accent hover:text-foreground", (filter.violationsOnly || !filter.calls || !filter.operator) && "border-primary text-primary")}><ListFilter className="size-4" /></button>
+            <button type="button" aria-label={t("필터")} className={cn("grid size-9 shrink-0 place-items-center rounded-lg border border-input bg-background text-muted-foreground shadow-none hover:bg-accent hover:text-foreground", (filter.violationsOnly || !filter.calls || !filter.operator || filter.agent != null) && "border-primary text-primary")}><ListFilter className="size-4" /></button>
           </Popover.Trigger>
           <Popover.Portal>
             <Popover.Content align="end" sideOffset={6} className="z-50 w-64 rounded-lg border border-border bg-popover p-1.5 shadow-lg outline-none">
@@ -167,7 +214,16 @@ export function StepFeed({ steps, operator, live, loading, waiting, pictureOf }:
               <FilterRow checked={filter.operator} onChange={(next) => setFilter({ ...filter, operator: next })} label={t("운영자 지시")} count={counts.operator} />
               <div className="my-1.5 border-t border-border" />
               <FilterRow checked={filter.violationsOnly} onChange={(next) => setFilter({ ...filter, violationsOnly: next })} label={t("RoE 위반만")} count={counts.violations} />
-              {(filter.violationsOnly || !filter.calls || !filter.operator) && (
+              {showAgents && (
+                <>
+                  <div className="my-1.5 border-t border-border" />
+                  <div className="px-2 pb-1 pt-1.5 text-2xs font-medium uppercase tracking-wide text-muted-foreground/70">{t("에이전트별 보기")}</div>
+                  {agents.map(({ agent, label, count }) => (
+                    <FilterRow key={agent} checked={filter.agent === agent} onChange={(next) => setFilter({ ...filter, agent: next ? agent : null })} label={label} count={count} />
+                  ))}
+                </>
+              )}
+              {(filter.violationsOnly || !filter.calls || !filter.operator || filter.agent != null) && (
                 <button type="button" onClick={() => setFilter(DEFAULT_FILTER)} className="mt-1.5 flex h-8 w-full items-center rounded-md border-0 bg-transparent px-2 text-left text-xs font-normal text-muted-foreground shadow-none hover:bg-accent hover:text-foreground">{t("필터 초기화")}</button>
               )}
             </Popover.Content>
@@ -177,14 +233,17 @@ export function StepFeed({ steps, operator, live, loading, waiting, pictureOf }:
       <Conversation>
         <ConversationContent className="gap-4 px-4 pb-4 pt-1">
           {entries.length === 0 && <p className="m-0 py-10 text-center text-sm text-muted-foreground">{narrowed ? t("조건에 맞는 메시지가 없습니다") : loading ? <span className="inline-flex items-center gap-2"><LoaderCircle className="size-4 animate-spin" aria-hidden /><Shimmer>{t("단계를 불러오는 중…")}</Shimmer></span> : live ? <><Shimmer>{t("에이전트가 첫 단계를 준비하는 중…")}</Shimmer><WaitingNote waiting={waiting} /></> : t("기록된 단계가 없습니다")}</p>}
-          {entries.map((entry) => entry.kind === "step" ? (
-            <StepCard key={entry.key} step={entry.step} number={steps.indexOf(entry.step) + 1} picture={pictureOf?.(entry.step)} query={q} />
-          ) : (
-            <div key={entry.key} className="ml-auto max-w-[85%] space-y-1">
-              <div className="rounded-2xl rounded-br-md bg-primary px-3.5 py-2.5 text-sm text-primary-foreground"><p className="m-0 whitespace-pre-wrap break-words">{entry.message.content}</p></div>
-              <div className="px-1 text-right text-xs text-muted-foreground">{t("운영자 지시")} {clock(entry.message.created_at)}</div>
-            </div>
-          ))}
+          {entries.flatMap((entry) => {
+            if (entry.kind === "operator") return [<div key={entry.key} className="ml-auto max-w-[85%] space-y-1"><div className="rounded-2xl rounded-br-md bg-primary px-3.5 py-2.5 text-sm text-primary-foreground"><p className="m-0 whitespace-pre-wrap break-words">{entry.message.content}</p></div><div className="px-1 text-right text-xs text-muted-foreground">{t("운영자 지시")} {clock(entry.message.created_at)}</div></div>];
+            const stage = showStages ? stageOfSeq.get(entry.step.seq) : undefined;
+            const nodes = [];
+            if (stage && stage !== openStage) {
+              openStage = stage;
+              nodes.push(<StageHeader key={`stage-${stage.id}`} stage={stage} collapsed={isCollapsed(stage)} onToggle={() => setCollapsedOverride((prev) => ({ ...prev, [stage.id]: !isCollapsed(stage) }))} />);
+            }
+            if (!stage || !isCollapsed(stage)) nodes.push(<StepCard key={entry.key} step={entry.step} number={steps.indexOf(entry.step) + 1} picture={pictureOf?.(entry.step)} query={q} durationS={stepDurationS(entry.step, nextAtByKey.get(entry.key))} agentLabel={showAgents && entry.step.agent ? agentLabel(entry.step.agent) : undefined} />);
+            return nodes;
+          })}
           {live && entries.length > 0 && !narrowed && <Shimmer>{t("에이전트 실행 중…")}</Shimmer>}
         </ConversationContent>
         <ConversationScrollButton />

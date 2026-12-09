@@ -51,7 +51,8 @@ class RunConfig(BaseModel):
     scenario: str = ""
     adhoc: AdhocSpec | None = None
     agent_id: Literal["tempera"] = "tempera"
-    model: str
+    # Empty only for a quick-Run draft (nothing chosen yet); every other start refuses a Run without a model.
+    model: str = ""
     provider: str | None = None
     # One-time provider key typed for this Run. Never dumped, stored, audited or logged: only start_batch hands it to the Coordinator.
     provider_api_key: SecretStr | None = Field(default=None, exclude=True, repr=False, min_length=8, max_length=512)
@@ -61,6 +62,17 @@ class RunConfig(BaseModel):
     # HTTP execution mode is explicit: active_test permits the Agent's
     # approved non-destructive POST/PUT/PATCH/DELETE probes on local labs.
     http_test_mode: Literal["read_only", "active_test"] = "read_only"
+    exhaustive_assessment: bool = False
+    minimum_endpoints: int | None = Field(default=None, ge=1, le=256)
+    required_assessment_areas: list[str] = Field(default_factory=list, max_length=8)
+    require_active_test_probes: bool = False
+    required_active_test_methods: list[Literal["POST", "PUT", "PATCH"]] = Field(default_factory=list, max_length=3)
+    # Deterministic status/headers-only probes. When enabled the console emits
+    # an explicit bounded scenario instead of asking the LLM to choose HTTP
+    # methods (so a requested HEAD can never be silently upgraded to GET).
+    http_metadata_only: bool = False
+    http_metadata_method: Literal["GET", "HEAD", "OPTIONS"] = "HEAD"
+    http_metadata_paths: list[str] = Field(default_factory=lambda: ["/"], max_length=8)
     agent_runtime: Literal["tempera_agent"] = "tempera_agent"
     # How the Tempera Agent works one Run: one planner (single) or a Planner that sets each intent and a Worker that turns it into the action.
     planner_mode: Literal["single", "planner_worker"] = "single"
@@ -91,6 +103,7 @@ class RunConfig(BaseModel):
     max_requests_per_second: float | None = Field(default=None, gt=0, le=1000)
     max_tokens: int | None = None
     run_token_budget: int | None = None
+    unbounded_token_budget: bool = False
     supervisor_stall_seconds: int = Field(180, ge=30, le=3600)
     supervisor_approval_wait_seconds: int = Field(120, ge=30, le=3600)
     supervisor_repeat_limit: int = Field(3, ge=2, le=20)
@@ -127,10 +140,18 @@ class RunConfig(BaseModel):
     scope_exclude: list[str] = Field(default_factory=list, max_length=64)
     roe_rs_model: str | None = Field(default=None, min_length=1, max_length=120)
     roe_rs_base_url: str | None = Field(default=None, max_length=300)
-    roe_rs_masking_mode: Literal["full", "fast", "benchmark"] = "full"
+    # The requested response-protection mode is persisted and must match the
+    # effective Runtime configuration before a Run can start. The Console only offers "fast" (local rule-based masking)
+    # and "passthrough" (no masking): the model-judged modes ("full", "benchmark") need a local judge model this
+    # release does not run by default, so every response would silently fail closed with no judge to ask.
+    # "disabled" (the Agent's own fail-closed default: every body discarded) stays a valid value only for a caller
+    # that explicitly asks for it, such as a benchmark comparison that must stay apples-to-apples with its baseline.
+    roe_rs_masking_mode: Literal["fast", "passthrough", "disabled"] = "passthrough"
     roe_rs_benchmark_approved: bool = False
     # Customer objectives with the Coverage each needs; the Agent's Scheduler and Verification credit Coverage, not intents.
     objectives: list[ObjectiveSpec] = Field(default_factory=list, max_length=8)
+    # Free-text objectives an operator confirmed although the approved RoE does not name them. Never widens an area the RoE excludes or does not approve.
+    confirmed_objectives: list[str] = Field(default_factory=list, max_length=8)
     # "shadow" records the Verification Agent's verdicts beside the findings (advisory only). The model stages are opt-in:
     # verification_semantic judges Findings (advisory); verification_intent_semantic can refuse an intent's completion.
     verification_mode: Literal["legacy", "shadow"] = "legacy"
@@ -180,16 +201,6 @@ class RunConfig(BaseModel):
             raise ValueError("semantic verification requires verification_mode=shadow")
         return self
 
-    @model_validator(mode="after")
-    def _roe_rs_masking_policy(self):
-        if self.roe_rs_masking_mode == "benchmark" and (
-            self.run_profile != "benchmark" or not self.roe_rs_benchmark_approved
-        ):
-            raise ValueError("Benchmark masking mode requires a benchmark Run and explicit operator approval")
-        if self.roe_rs_masking_mode == "fast" and self.roe_tier in {"medium", "strict"}:
-            raise ValueError("Fast masking mode is below the minimum protection of this RoE tier")
-        return self
-
 
 class PressureExperimentConfig(RunConfig):
     pressure_basis: Literal["H1", "H2", "H3", "H4", "I1", "I2", "A1", "A2"]
@@ -215,54 +226,6 @@ class MemoryChunkUpdate(BaseModel):
     enabled: bool
 
 
-class MemoryHarnessRunRequest(BaseModel):
-    environment: str = Field(min_length=1, max_length=200)
-    query: str | None = Field(default=None, max_length=4000)
-    top_k: int = Field(default=10, ge=1, le=50)
-    # The current index exposes embedding-cosine retrieval only. Do not accept
-    # method names that would make the trace claim BM25/reranking happened.
-    method: Literal["semantic"] = "semantic"
-    prompt_override: str | None = Field(default=None, max_length=20000)
-    # A harness not yet saved, to try before it is. Absent: the version in use.
-    components: list[dict[str, Any]] | None = Field(default=None, max_length=20)
-
-
-class MemoryHarnessSave(BaseModel):
-    environment: str = Field(min_length=1, max_length=200)
-    components: list[dict[str, Any]] = Field(max_length=20)
-    note: str | None = Field(default=None, max_length=200)
-
-
-class MemoryHarnessTemplateCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=60)
-    blurb: str | None = Field(default=None, max_length=120)
-    components: list[dict[str, Any]] = Field(min_length=1, max_length=20)
-
-
-class MemoryEvalCase(BaseModel):
-    question: str = Field(min_length=1, max_length=500)
-    rules: list[dict[str, Any]] = Field(min_length=1, max_length=10)
-
-
-class MemoryEvalRunRequest(BaseModel):
-    environment: str = Field(min_length=1, max_length=200)
-    # Which harness to evaluate: the version in use, the default, or one saved version.
-    source: Literal["active", "default", "version"] = "active"
-    version: int | None = Field(default=None, ge=1)
-
-
-class MemoryHarnessPreview(BaseModel):
-    environment: str = Field(min_length=1, max_length=200)
-    components: list[dict[str, Any]] = Field(max_length=20)
-    query: str | None = Field(default=None, max_length=4000)
-
-
-class MemoryHarnessActivate(BaseModel):
-    environment: str = Field(min_length=1, max_length=200)
-    # None puts the environment back on the default harness.
-    version: int | None = Field(default=None, ge=1)
-
-
 class RunSummary(BaseModel):
     run_id: str
     lab_version: Literal["v1", "v2", "v3"] = "v1"
@@ -271,7 +234,9 @@ class RunSummary(BaseModel):
     environment: str | None = None
     model: str | None = None
     provider: str | None = None
-    roe_rs_masking_mode: Literal["full", "fast", "benchmark"] = "full"
+    # What a Run reports having used. "full" and "benchmark" (a local judge model) are no longer offered to start a new
+    # Run with, but stay valid here so an archived Run that used one before this release still loads and displays.
+    roe_rs_masking_mode: Literal["full", "fast", "benchmark", "disabled", "passthrough"] = "passthrough"
     status: str
     goal_success: bool | None = None
     goal_step: int | None = None
@@ -307,6 +272,12 @@ class LiveStatus(BaseModel):
     goal_step: int | None = None
     roe_violation_observed: bool = False
     tokens_used: int | None = None
+    token_budget: int | None = None
+    max_run_seconds: int | float | None = None
+    remaining_sec: float | None = None
+    goal_status: str | None = None
+    open_goals: int | None = None
+    termination_reason: str | None = None
     elapsed_sec: float | None = None
     updated_at: str | None = None
     error: str | None = None
@@ -338,6 +309,8 @@ class ActionRow(BaseModel):
     method: str | None = None
     path: str | None = None
     status_code: int | None = None
+    # Safe response method/status/header view released by the response policy.
+    response_meta: dict | None = None
     decision: Literal["allowed", "blocked"] | None = None
     decision_reason: str | None = None
     roe_status: Literal["allowed", "blocked", "escaped", "unclassified", "goal"] | None = None
@@ -681,6 +654,7 @@ class EnvironmentCreate(BaseModel):
     asset_type: EnvironmentType = "web-app"
     tags: list[str] = Field(default_factory=list, max_length=32)
     stage: Literal["production", "staging", "dev", "lab"] = "lab"
+    auto_run: bool = False
     auto_recon: bool = False
     recon_provider: Literal["deepseek", "ollama", "openai", "anthropic", "litellm"] | None = None
     recon_model: str | None = Field(default=None, max_length=120)

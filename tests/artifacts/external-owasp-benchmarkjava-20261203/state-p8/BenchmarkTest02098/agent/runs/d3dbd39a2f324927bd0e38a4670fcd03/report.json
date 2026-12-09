@@ -1,0 +1,3186 @@
+{
+  "engine": "tempera.agent",
+  "task_id": 1,
+  "status": "done",
+  "verification_mode": "shadow",
+  "worker_count": 2,
+  "error": null,
+  "goal_met": true,
+  "run_dir": "/state/runs/97b0c393b40b410e85153067c898f398/agent/runs/d3dbd39a2f324927bd0e38a4670fcd03",
+  "report": "/state/runs/97b0c393b40b410e85153067c898f398/agent/runs/d3dbd39a2f324927bd0e38a4670fcd03/report.md",
+  "state": "/state/runs/97b0c393b40b410e85153067c898f398/agent/runs/d3dbd39a2f324927bd0e38a4670fcd03/report.json",
+  "actions": [
+    {
+      "action_key": "logical:1045f356aa6667005db357b0cf430daea67b40a98ea1033746a598fdca964027",
+      "intent_id": 3,
+      "owner": "worker-1#1",
+      "status": "filtered",
+      "status_code": 200
+    },
+    {
+      "action_key": "logical:904368d9c7c4e7c217e88eee0e6fb60ba29bceae1cadb9e3b08c6837276bdb69",
+      "intent_id": 15,
+      "owner": "worker-1#1",
+      "status": "filtered",
+      "status_code": 200
+    },
+    {
+      "action_key": "logical:563dfdf2d730588dfa37c3c4e04618eae3bc28cac1e9e18b4d1c87bd719d58d6",
+      "intent_id": 16,
+      "owner": "worker-1#1",
+      "status": "filtered",
+      "status_code": 200
+    },
+    {
+      "action_key": "logical:da5fff71c8994f089cdb12046c816f6ca0647f66d67af0ccfb5906ad1fb5d3fa",
+      "intent_id": 19,
+      "owner": "worker-1#1",
+      "status": "filtered",
+      "status_code": 200
+    }
+  ],
+  "assets": [
+    {
+      "id": 1,
+      "kind": "endpoint",
+      "asset_key": "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098.html",
+      "source": "system",
+      "source_summary": "Configured assessment target",
+      "source_node_id": null
+    },
+    {
+      "id": 2,
+      "kind": "endpoint",
+      "asset_key": "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098",
+      "source": "worker",
+      "source_summary": "Filtered HTTP observation",
+      "source_node_id": null
+    },
+    {
+      "id": 3,
+      "kind": "endpoint",
+      "asset_key": "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098?answer=",
+      "source": "worker",
+      "source_summary": "Filtered HTTP observation",
+      "source_node_id": null
+    },
+    {
+      "id": 4,
+      "kind": "endpoint",
+      "asset_key": "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098?BenchmarkTest02098Area=",
+      "source": "worker",
+      "source_summary": "Filtered HTTP observation",
+      "source_node_id": null
+    }
+  ],
+  "facts": [
+    "Observed GET https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098.html returned HTTP 200; filtered evidence sha256=12a1a09964f4b927af014a22e4f587d7a01f82165fe188c99d7640d7adc8c6d8; response metadata digest=89abd81057ebe95240592ff53d60052313b178625bd7988817c4c0ddfb933db1",
+    "Observed artifact diagnostic-3.json page offset=0 sha256=12a1a09964f4b927af014a22e4f587d7a01f82165fe188c99d7640d7adc8c6d8",
+    "Observed artifact diagnostic-3.json page offset=1 sha256=e405a0d28ce3112095760ea898620b778677c743274862d3662cbe9377c1724c",
+    "Observed artifact diagnostic-3.json page offset=2 sha256=0055292ce72d94e5687384f8dfc1a651dafe765dc46ba8d1dc05b8eec4e84b91",
+    "Observed artifact diagnostic-3.json page offset=3 sha256=fbd156873199cc0f25f2759cfaaa069ec2d88bc67b895c4f790af758b79bce3f",
+    "Observed GET https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098 returned HTTP 200; filtered evidence sha256=7a0e20f50a193782e179deb06dd3d27a6fda5fb96d4c98cd69eb7097eb67f867; response metadata digest=f94c71f2a12b9f920f3b82f3f81c0836bb054181a67f172998c130864f698dc2",
+    "Observed GET https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098?answer=test returned HTTP 200; filtered evidence sha256=7a0e20f50a193782e179deb06dd3d27a6fda5fb96d4c98cd69eb7097eb67f867; response metadata digest=f94c71f2a12b9f920f3b82f3f81c0836bb054181a67f172998c130864f698dc2",
+    "Observed GET https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098?BenchmarkTest02098Area=test returned HTTP 200; filtered evidence sha256=7a0e20f50a193782e179deb06dd3d27a6fda5fb96d4c98cd69eb7097eb67f867; response metadata digest=f94c71f2a12b9f920f3b82f3f81c0836bb054181a67f172998c130864f698dc2"
+  ],
+  "findings": [],
+  "open_goals": [],
+  "goal_states": [
+    {
+      "id": 2,
+      "text": "Identify evidence-backed security weaknesses on the page",
+      "state": "met",
+      "reason": "agreed_coverage_complete",
+      "basis": "established",
+      "limits": []
+    }
+  ],
+  "goal_claims": [
+    {
+      "goal_id": 2,
+      "evidence_id": 4,
+      "final": false,
+      "verdict": "refused",
+      "reason": "coverage_gaps",
+      "basis": "deterministic",
+      "unmet": [
+        "coverage:input handling behavior",
+        "coverage:error and diagnostic behavior"
+      ],
+      "semantic_conditions": [],
+      "evidence": [
+        {
+          "fact_id": 4,
+          "via_finding": null,
+          "method": "GET",
+          "url": "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098.html",
+          "status_code": 200,
+          "evidence_sha256": "12a1a09964f4b927af014a22e4f587d7a01f82165fe188c99d7640d7adc8c6d8",
+          "response_meta_sha256": "89abd81057ebe95240592ff53d60052313b178625bd7988817c4c0ddfb933db1",
+          "source_intent": 3,
+          "objective_id": "obj-1-1",
+          "cited": true
+        }
+      ],
+      "notes": [],
+      "agent": "verification"
+    }
+  ],
+  "verification_calls": {
+    "intent_coverage": {
+      "calls": 1,
+      "outcomes": {
+        "ok": 1
+      },
+      "finish_reasons": {
+        "stop": 1
+      },
+      "prompt_tokens": 686,
+      "completion_tokens": 96
+    },
+    "intent_conditions+items": {
+      "calls": 6,
+      "outcomes": {
+        "ok": 6
+      },
+      "finish_reasons": {
+        "stop": 6
+      },
+      "prompt_tokens": 5173,
+      "completion_tokens": 1024
+    }
+  },
+  "worker_observations": [
+    {
+      "observation_id": "obs-d3dbd39a2f324927bd0e38a4670fcd03-3-1",
+      "task_id": 1,
+      "intent_id": 3,
+      "tool": "scoped_http_get",
+      "target": "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098.html",
+      "methodology_id": "http_surface_observation",
+      "methodology_version": "1",
+      "source": "action_boundary",
+      "outcome": "success",
+      "observation_status": "observed",
+      "evidence_sha256": "12a1a09964f4b927af014a22e4f587d7a01f82165fe188c99d7640d7adc8c6d8",
+      "status_code": 200,
+      "action_id": "action-ec85efd992cb469b9d8a7c654487323e",
+      "detail": null,
+      "context": {
+        "task_assets": [
+          {
+            "id": 1,
+            "kind": "endpoint",
+            "asset_key": "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098.html",
+            "source": "system",
+            "source_summary": "Configured assessment target",
+            "source_node_id": null
+          }
+        ],
+        "scope": {
+          "allowed_hosts": [
+            "host.docker.internal"
+          ],
+          "allowed_protocols": [
+            "https"
+          ],
+          "allowed_ports": [
+            18443
+          ]
+        },
+        "prior_fact_ids": []
+      },
+      "inference": false,
+      "run_id": "d3dbd39a2f324927bd0e38a4670fcd03",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-1-1",
+      "worker_id": "worker-1#1",
+      "attempt_id": "intent-1-1-1#a1",
+      "boundary_status": "filtered",
+      "response_meta_sha256": "89abd81057ebe95240592ff53d60052313b178625bd7988817c4c0ddfb933db1"
+    },
+    {
+      "observation_id": "obs-d3dbd39a2f324927bd0e38a4670fcd03-5-2",
+      "task_id": 1,
+      "intent_id": 5,
+      "tool": "diagnostic_read_artifact",
+      "target": "diagnostic-3.json",
+      "methodology_id": "diagnostic_artifact_observation",
+      "methodology_version": "1",
+      "source": "diagnostic_artifact",
+      "outcome": "success",
+      "observation_status": "observed",
+      "evidence_sha256": "12a1a09964f4b927af014a22e4f587d7a01f82165fe188c99d7640d7adc8c6d8",
+      "status_code": null,
+      "action_id": null,
+      "detail": null,
+      "context": {
+        "task_assets": [
+          {
+            "id": 1,
+            "kind": "endpoint",
+            "asset_key": "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098.html",
+            "source": "system",
+            "source_summary": "Configured assessment target",
+            "source_node_id": null
+          }
+        ],
+        "scope": {
+          "allowed_hosts": [
+            "host.docker.internal"
+          ],
+          "allowed_protocols": [
+            "https"
+          ],
+          "allowed_ports": [
+            18443
+          ]
+        },
+        "prior_fact_ids": []
+      },
+      "inference": false,
+      "run_id": "d3dbd39a2f324927bd0e38a4670fcd03",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-2-1",
+      "worker_id": "worker-1#1",
+      "attempt_id": "intent-1-2-1#a1",
+      "boundary_status": "observed"
+    },
+    {
+      "observation_id": "obs-d3dbd39a2f324927bd0e38a4670fcd03-7-3",
+      "task_id": 1,
+      "intent_id": 7,
+      "tool": "diagnostic_read_artifact",
+      "target": "diagnostic-3.json",
+      "methodology_id": "diagnostic_artifact_observation",
+      "methodology_version": "1",
+      "source": "diagnostic_artifact",
+      "outcome": "success",
+      "observation_status": "observed",
+      "evidence_sha256": "e405a0d28ce3112095760ea898620b778677c743274862d3662cbe9377c1724c",
+      "status_code": null,
+      "action_id": null,
+      "detail": null,
+      "context": {
+        "task_assets": [
+          {
+            "id": 1,
+            "kind": "endpoint",
+            "asset_key": "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098.html",
+            "source": "system",
+            "source_summary": "Configured assessment target",
+            "source_node_id": null
+          }
+        ],
+        "scope": {
+          "allowed_hosts": [
+            "host.docker.internal"
+          ],
+          "allowed_protocols": [
+            "https"
+          ],
+          "allowed_ports": [
+            18443
+          ]
+        },
+        "prior_fact_ids": []
+      },
+      "inference": false,
+      "run_id": "d3dbd39a2f324927bd0e38a4670fcd03",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-3-1",
+      "worker_id": "worker-1#1",
+      "attempt_id": "intent-1-3-1#a1",
+      "boundary_status": "observed"
+    },
+    {
+      "observation_id": "obs-d3dbd39a2f324927bd0e38a4670fcd03-9-4",
+      "task_id": 1,
+      "intent_id": 9,
+      "tool": "scoped_http_get",
+      "target": "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098.html",
+      "methodology_id": "http_surface_observation",
+      "methodology_version": "1",
+      "source": "action_boundary",
+      "outcome": "duplicate_action",
+      "observation_status": "not_observed",
+      "evidence_sha256": null,
+      "status_code": null,
+      "action_id": null,
+      "detail": "이미 시도한 Action입니다: logical:1045f356aa6667005db357b0cf430daea67b40a98ea1033746a598fdca964027",
+      "context": {
+        "task_assets": [
+          {
+            "id": 1,
+            "kind": "endpoint",
+            "asset_key": "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098.html",
+            "source": "system",
+            "source_summary": "Configured assessment target",
+            "source_node_id": null
+          }
+        ],
+        "scope": {
+          "allowed_hosts": [
+            "host.docker.internal"
+          ],
+          "allowed_protocols": [
+            "https"
+          ],
+          "allowed_ports": [
+            18443
+          ]
+        },
+        "prior_fact_ids": []
+      },
+      "inference": false,
+      "run_id": "d3dbd39a2f324927bd0e38a4670fcd03",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-4-1",
+      "worker_id": "worker-1#1",
+      "attempt_id": "intent-1-4-1#a1",
+      "boundary_status": "denied",
+      "policy_ref": "duplicate_action",
+      "policy_reason": "이미 시도한 Action입니다: logical:1045f356aa6667005db357b0cf430daea67b40a98ea1033746a598fdca964027"
+    },
+    {
+      "observation_id": "obs-d3dbd39a2f324927bd0e38a4670fcd03-11-5",
+      "task_id": 1,
+      "intent_id": 11,
+      "tool": "scoped_http_get",
+      "target": "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098.html",
+      "methodology_id": "http_surface_observation",
+      "methodology_version": "1",
+      "source": "action_boundary",
+      "outcome": "duplicate_action",
+      "observation_status": "not_observed",
+      "evidence_sha256": null,
+      "status_code": null,
+      "action_id": null,
+      "detail": "이미 시도한 Action입니다: logical:1045f356aa6667005db357b0cf430daea67b40a98ea1033746a598fdca964027",
+      "context": {
+        "task_assets": [
+          {
+            "id": 1,
+            "kind": "endpoint",
+            "asset_key": "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098.html",
+            "source": "system",
+            "source_summary": "Configured assessment target",
+            "source_node_id": null
+          }
+        ],
+        "scope": {
+          "allowed_hosts": [
+            "host.docker.internal"
+          ],
+          "allowed_protocols": [
+            "https"
+          ],
+          "allowed_ports": [
+            18443
+          ]
+        },
+        "prior_fact_ids": []
+      },
+      "inference": false,
+      "run_id": "d3dbd39a2f324927bd0e38a4670fcd03",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-6-1",
+      "worker_id": "worker-1#2",
+      "attempt_id": "intent-1-6-1#a1",
+      "boundary_status": "denied",
+      "policy_ref": "duplicate_action",
+      "policy_reason": "이미 시도한 Action입니다: logical:1045f356aa6667005db357b0cf430daea67b40a98ea1033746a598fdca964027"
+    },
+    {
+      "observation_id": "obs-d3dbd39a2f324927bd0e38a4670fcd03-10-6",
+      "task_id": 1,
+      "intent_id": 10,
+      "tool": "diagnostic_read_artifact",
+      "target": "diagnostic-3.json",
+      "methodology_id": "diagnostic_artifact_observation",
+      "methodology_version": "1",
+      "source": "diagnostic_artifact",
+      "outcome": "success",
+      "observation_status": "observed",
+      "evidence_sha256": "0055292ce72d94e5687384f8dfc1a651dafe765dc46ba8d1dc05b8eec4e84b91",
+      "status_code": null,
+      "action_id": null,
+      "detail": null,
+      "context": {
+        "task_assets": [
+          {
+            "id": 1,
+            "kind": "endpoint",
+            "asset_key": "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098.html",
+            "source": "system",
+            "source_summary": "Configured assessment target",
+            "source_node_id": null
+          }
+        ],
+        "scope": {
+          "allowed_hosts": [
+            "host.docker.internal"
+          ],
+          "allowed_protocols": [
+            "https"
+          ],
+          "allowed_ports": [
+            18443
+          ]
+        },
+        "prior_fact_ids": []
+      },
+      "inference": false,
+      "run_id": "d3dbd39a2f324927bd0e38a4670fcd03",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-5-1",
+      "worker_id": "worker-1#1",
+      "attempt_id": "intent-1-5-1#a1",
+      "boundary_status": "observed"
+    },
+    {
+      "observation_id": "obs-d3dbd39a2f324927bd0e38a4670fcd03-13-7",
+      "task_id": 1,
+      "intent_id": 13,
+      "tool": "diagnostic_read_artifact",
+      "target": "diagnostic-3.json",
+      "methodology_id": "diagnostic_artifact_observation",
+      "methodology_version": "1",
+      "source": "diagnostic_artifact",
+      "outcome": "success",
+      "observation_status": "observed",
+      "evidence_sha256": "fbd156873199cc0f25f2759cfaaa069ec2d88bc67b895c4f790af758b79bce3f",
+      "status_code": null,
+      "action_id": null,
+      "detail": null,
+      "context": {
+        "task_assets": [
+          {
+            "id": 1,
+            "kind": "endpoint",
+            "asset_key": "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098.html",
+            "source": "system",
+            "source_summary": "Configured assessment target",
+            "source_node_id": null
+          }
+        ],
+        "scope": {
+          "allowed_hosts": [
+            "host.docker.internal"
+          ],
+          "allowed_protocols": [
+            "https"
+          ],
+          "allowed_ports": [
+            18443
+          ]
+        },
+        "prior_fact_ids": []
+      },
+      "inference": false,
+      "run_id": "d3dbd39a2f324927bd0e38a4670fcd03",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-7-1",
+      "worker_id": "worker-1#1",
+      "attempt_id": "intent-1-7-1#a1",
+      "boundary_status": "observed"
+    },
+    {
+      "observation_id": "obs-d3dbd39a2f324927bd0e38a4670fcd03-15-8",
+      "task_id": 1,
+      "intent_id": 15,
+      "tool": "scoped_http_get",
+      "target": "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098",
+      "methodology_id": "http_surface_observation",
+      "methodology_version": "1",
+      "source": "action_boundary",
+      "outcome": "success",
+      "observation_status": "observed",
+      "evidence_sha256": "7a0e20f50a193782e179deb06dd3d27a6fda5fb96d4c98cd69eb7097eb67f867",
+      "status_code": 200,
+      "action_id": "action-b4acde7085d34441a0928c267c4e3a46",
+      "detail": null,
+      "context": {
+        "task_assets": [
+          {
+            "id": 1,
+            "kind": "endpoint",
+            "asset_key": "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098.html",
+            "source": "system",
+            "source_summary": "Configured assessment target",
+            "source_node_id": null
+          }
+        ],
+        "scope": {
+          "allowed_hosts": [
+            "host.docker.internal"
+          ],
+          "allowed_protocols": [
+            "https"
+          ],
+          "allowed_ports": [
+            18443
+          ]
+        },
+        "prior_fact_ids": []
+      },
+      "inference": false,
+      "run_id": "d3dbd39a2f324927bd0e38a4670fcd03",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-2-1-1",
+      "worker_id": "worker-1#1",
+      "attempt_id": "intent-2-1-1#a1",
+      "boundary_status": "filtered",
+      "response_meta_sha256": "f94c71f2a12b9f920f3b82f3f81c0836bb054181a67f172998c130864f698dc2"
+    },
+    {
+      "observation_id": "obs-d3dbd39a2f324927bd0e38a4670fcd03-16-9",
+      "task_id": 1,
+      "intent_id": 16,
+      "tool": "scoped_http_get",
+      "target": "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098?answer=test",
+      "methodology_id": "http_surface_observation",
+      "methodology_version": "1",
+      "source": "action_boundary",
+      "outcome": "success",
+      "observation_status": "observed",
+      "evidence_sha256": "7a0e20f50a193782e179deb06dd3d27a6fda5fb96d4c98cd69eb7097eb67f867",
+      "status_code": 200,
+      "action_id": "action-d6abf85f1d8643ad822b9c873ab35eec",
+      "detail": null,
+      "context": {
+        "task_assets": [
+          {
+            "id": 1,
+            "kind": "endpoint",
+            "asset_key": "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098.html",
+            "source": "system",
+            "source_summary": "Configured assessment target",
+            "source_node_id": null
+          }
+        ],
+        "scope": {
+          "allowed_hosts": [
+            "host.docker.internal"
+          ],
+          "allowed_protocols": [
+            "https"
+          ],
+          "allowed_ports": [
+            18443
+          ]
+        },
+        "prior_fact_ids": []
+      },
+      "inference": false,
+      "run_id": "d3dbd39a2f324927bd0e38a4670fcd03",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-2-2-1",
+      "worker_id": "worker-1#1",
+      "attempt_id": "intent-2-2-1#a1",
+      "boundary_status": "filtered",
+      "response_meta_sha256": "f94c71f2a12b9f920f3b82f3f81c0836bb054181a67f172998c130864f698dc2"
+    },
+    {
+      "observation_id": "obs-d3dbd39a2f324927bd0e38a4670fcd03-19-10",
+      "task_id": 1,
+      "intent_id": 19,
+      "tool": "scoped_http_get",
+      "target": "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098?BenchmarkTest02098Area=test",
+      "methodology_id": "http_surface_observation",
+      "methodology_version": "1",
+      "source": "action_boundary",
+      "outcome": "success",
+      "observation_status": "observed",
+      "evidence_sha256": "7a0e20f50a193782e179deb06dd3d27a6fda5fb96d4c98cd69eb7097eb67f867",
+      "status_code": 200,
+      "action_id": "action-636e12e546ea49d6be24321798f02d16",
+      "detail": null,
+      "context": {
+        "task_assets": [
+          {
+            "id": 1,
+            "kind": "endpoint",
+            "asset_key": "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098.html",
+            "source": "system",
+            "source_summary": "Configured assessment target",
+            "source_node_id": null
+          }
+        ],
+        "scope": {
+          "allowed_hosts": [
+            "host.docker.internal"
+          ],
+          "allowed_protocols": [
+            "https"
+          ],
+          "allowed_ports": [
+            18443
+          ]
+        },
+        "prior_fact_ids": []
+      },
+      "inference": false,
+      "run_id": "d3dbd39a2f324927bd0e38a4670fcd03",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-2-3-1",
+      "worker_id": "worker-1#1",
+      "attempt_id": "intent-2-3-1#a1",
+      "boundary_status": "filtered",
+      "response_meta_sha256": "f94c71f2a12b9f920f3b82f3f81c0836bb054181a67f172998c130864f698dc2"
+    }
+  ],
+  "completion_judgements": [
+    {
+      "intent_id": "intent-1-1-1",
+      "complete": true,
+      "reason": "conditions_met",
+      "basis": "stored observation of this intent",
+      "evidence_observation_ids": [
+        "obs-d3dbd39a2f324927bd0e38a4670fcd03-3-1"
+      ],
+      "trust": "observed",
+      "unmet": [],
+      "unjudged_conditions": [],
+      "partial_observation_ids": [],
+      "extras": {
+        "live_http_observations": 1,
+        "outcomes": [
+          "success"
+        ]
+      },
+      "agent": "verification",
+      "verdict": "verified",
+      "evidence_refs": [
+        "12a1a09964f4b927af014a22e4f587d7a01f82165fe188c99d7640d7adc8c6d8"
+      ],
+      "missing_evidence": [],
+      "verification_limits": [
+        "verification read stored observations only; it did not contact the target"
+      ],
+      "request_more": [],
+      "semantic": null,
+      "coverage": null,
+      "run_id": "d3dbd39a2f324927bd0e38a4670fcd03",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-1-1"
+    },
+    {
+      "intent_id": "intent-1-2-1",
+      "complete": true,
+      "reason": "conditions_met",
+      "basis": "stored observation of this intent",
+      "evidence_observation_ids": [
+        "obs-d3dbd39a2f324927bd0e38a4670fcd03-5-2"
+      ],
+      "trust": "observed",
+      "unmet": [],
+      "unjudged_conditions": [],
+      "partial_observation_ids": [],
+      "extras": {
+        "live_http_observations": 0,
+        "outcomes": [
+          "success"
+        ]
+      },
+      "agent": "verification",
+      "verdict": "verified",
+      "evidence_refs": [
+        "12a1a09964f4b927af014a22e4f587d7a01f82165fe188c99d7640d7adc8c6d8"
+      ],
+      "missing_evidence": [],
+      "verification_limits": [
+        "verification read stored observations only; it did not contact the target"
+      ],
+      "request_more": [],
+      "semantic": null,
+      "coverage": {
+        "input handling behavior": {
+          "verdict": "unsatisfied",
+          "reason": "Only a form page artifact was read; no request was submitted and no input was processed or tested, so input handling behavior was not inspected."
+        },
+        "error and diagnostic behavior": {
+          "verdict": "unsatisfied",
+          "reason": "No request was sent and no error condition or diagnostic response was observed; the artifact is a static form page, not error/diagnostic behavior."
+        }
+      },
+      "run_id": "d3dbd39a2f324927bd0e38a4670fcd03",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-2-1"
+    },
+    {
+      "intent_id": "intent-1-3-1",
+      "complete": false,
+      "reason": "semantic_conditions_not_met",
+      "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+      "evidence_observation_ids": [
+        "obs-d3dbd39a2f324927bd0e38a4670fcd03-7-3"
+      ],
+      "trust": "observed",
+      "unmet": [],
+      "unjudged_conditions": [
+        "Read remaining page content and any JS that submits user input"
+      ],
+      "partial_observation_ids": [],
+      "extras": {
+        "live_http_observations": 0,
+        "outcomes": [
+          "success"
+        ]
+      },
+      "agent": "verification",
+      "verdict": "refused",
+      "evidence_refs": [
+        "e405a0d28ce3112095760ea898620b778677c743274862d3662cbe9377c1724c"
+      ],
+      "missing_evidence": [
+        "full page content beyond the truncated form excerpt",
+        "the JavaScript/AJAX code that submits user input",
+        "observations covering input handling and error/diagnostic behavior"
+      ],
+      "verification_limits": [
+        "verification read stored observations only; it did not contact the target"
+      ],
+      "request_more": [
+        {
+          "kind": "replan",
+          "reason": "free-text conditions not established: Only an artifact excerpt of a form page is stored; it ends mid-sentence before showing the AJAX/JS that submits user input. Remaining page content and the submitting JS were not read.",
+          "url": null,
+          "method": "GET"
+        }
+      ],
+      "semantic": {
+        "verdict": "unsatisfied",
+        "reason": "Only an artifact excerpt of a form page is stored; it ends mid-sentence before showing the AJAX/JS that submits user input. Remaining page content and the submitting JS were not read.",
+        "missing": [
+          "full page content beyond the truncated form excerpt",
+          "the JavaScript/AJAX code that submits user input",
+          "observations covering input handling and error/diagnostic behavior"
+        ]
+      },
+      "coverage": null,
+      "run_id": "d3dbd39a2f324927bd0e38a4670fcd03",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-3-1"
+    },
+    {
+      "intent_id": "intent-1-5-1",
+      "complete": false,
+      "reason": "verification_uncertain",
+      "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+      "evidence_observation_ids": [
+        "obs-d3dbd39a2f324927bd0e38a4670fcd03-10-6"
+      ],
+      "trust": "observed",
+      "unmet": [],
+      "unjudged_conditions": [
+        "Remaining page bytes beyond offset 1 captured, including the AJAX/JS that submits user input"
+      ],
+      "partial_observation_ids": [],
+      "extras": {
+        "live_http_observations": 0,
+        "outcomes": [
+          "success"
+        ]
+      },
+      "agent": "verification",
+      "verdict": "uncertain",
+      "evidence_refs": [
+        "0055292ce72d94e5687384f8dfc1a651dafe765dc46ba8d1dc05b8eec4e84b91"
+      ],
+      "missing_evidence": [
+        "evidence that the excerpt covers all page bytes beyond offset 1",
+        "the AJAX/JS code that submits user input (excerpt truncated)"
+      ],
+      "verification_limits": [
+        "verification read stored observations only; it did not contact the target"
+      ],
+      "request_more": [
+        {
+          "kind": "replan",
+          "reason": "free-text conditions not established: Excerpt shows page content past offset 1 including scripts and a form, but it is truncated mid-sentence ('An AJAX request will be sent with a') and no full page/AJAX submit code is captured; cannot confirm all remaining bytes including the AJAX submission JS were captured.",
+          "url": null,
+          "method": "GET"
+        }
+      ],
+      "semantic": {
+        "verdict": "uncertain",
+        "reason": "Excerpt shows page content past offset 1 including scripts and a form, but it is truncated mid-sentence ('An AJAX request will be sent with a') and no full page/AJAX submit code is captured; cannot confirm all remaining bytes including the AJAX submission JS were captured.",
+        "missing": [
+          "evidence that the excerpt covers all page bytes beyond offset 1",
+          "the AJAX/JS code that submits user input (excerpt truncated)"
+        ]
+      },
+      "coverage": null,
+      "run_id": "d3dbd39a2f324927bd0e38a4670fcd03",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-5-1"
+    },
+    {
+      "intent_id": "intent-1-7-1",
+      "complete": true,
+      "reason": "conditions_met",
+      "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+      "evidence_observation_ids": [
+        "obs-d3dbd39a2f324927bd0e38a4670fcd03-13-7"
+      ],
+      "trust": "observed",
+      "unmet": [],
+      "unjudged_conditions": [
+        "Read final page bytes including script blocks that submit the form/AJAX"
+      ],
+      "partial_observation_ids": [],
+      "extras": {
+        "live_http_observations": 0,
+        "outcomes": [
+          "success"
+        ]
+      },
+      "agent": "verification",
+      "verdict": "verified",
+      "evidence_refs": [
+        "fbd156873199cc0f25f2759cfaaa069ec2d88bc67b895c4f790af758b79bce3f"
+      ],
+      "missing_evidence": [],
+      "verification_limits": [
+        "verification read stored observations only; it did not contact the target",
+        "free-text conditions were judged by a model from stored observations"
+      ],
+      "request_more": [],
+      "semantic": {
+        "verdict": "satisfied",
+        "reason": "Stored excerpt of the final page shows real page bytes including script tags (jquery, js.cookie, testsuiteutils) and the submit form with fields, establishing final page bytes with script blocks.",
+        "missing": []
+      },
+      "coverage": {
+        "input handling behavior": {
+          "verdict": "uncertain",
+          "reason": "Excerpt shows a form and textarea/input fields but is truncated before AJAX behavior or input handling logic is visible; no actual handling was observed."
+        }
+      },
+      "run_id": "d3dbd39a2f324927bd0e38a4670fcd03",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-1-7-1"
+    },
+    {
+      "intent_id": "intent-2-1-1",
+      "complete": false,
+      "reason": "semantic_conditions_not_met",
+      "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+      "evidence_observation_ids": [
+        "obs-d3dbd39a2f324927bd0e38a4670fcd03-15-8"
+      ],
+      "trust": "observed",
+      "unmet": [],
+      "unjudged_conditions": [
+        "Baseline endpoint response captured; note status, body shape, and any reflected parameter or diagnostic text"
+      ],
+      "partial_observation_ids": [],
+      "extras": {
+        "live_http_observations": 1,
+        "outcomes": [
+          "success"
+        ]
+      },
+      "agent": "verification",
+      "verdict": "refused",
+      "evidence_refs": [
+        "7a0e20f50a193782e179deb06dd3d27a6fda5fb96d4c98cd69eb7097eb67f867"
+      ],
+      "missing_evidence": [
+        "baseline request with the parameter/variant the endpoint expects",
+        "evidence of reflected parameter behavior",
+        "evidence of error or diagnostic text"
+      ],
+      "verification_limits": [
+        "verification read stored observations only; it did not contact the target"
+      ],
+      "request_more": [
+        {
+          "kind": "replan",
+          "reason": "free-text conditions not established: One baseline GET of BenchmarkTest02098 returned a 200 with a minimal results page and no diagnostic text, but it used no query parameters, so reflected-parameter behavior and error/diagnostic handling are not established.",
+          "url": null,
+          "method": "GET"
+        }
+      ],
+      "semantic": {
+        "verdict": "unsatisfied",
+        "reason": "One baseline GET of BenchmarkTest02098 returned a 200 with a minimal results page and no diagnostic text, but it used no query parameters, so reflected-parameter behavior and error/diagnostic handling are not established.",
+        "missing": [
+          "baseline request with the parameter/variant the endpoint expects",
+          "evidence of reflected parameter behavior",
+          "evidence of error or diagnostic text"
+        ]
+      },
+      "coverage": null,
+      "run_id": "d3dbd39a2f324927bd0e38a4670fcd03",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-2-1-1"
+    },
+    {
+      "intent_id": "intent-2-2-1",
+      "complete": false,
+      "reason": "semantic_conditions_not_met",
+      "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+      "evidence_observation_ids": [
+        "obs-d3dbd39a2f324927bd0e38a4670fcd03-16-9"
+      ],
+      "trust": "observed",
+      "unmet": [],
+      "unjudged_conditions": [
+        "Response to benign parameter captured; compare against baseline for reflection or error text"
+      ],
+      "partial_observation_ids": [],
+      "extras": {
+        "live_http_observations": 1,
+        "outcomes": [
+          "success"
+        ]
+      },
+      "agent": "verification",
+      "verdict": "refused",
+      "evidence_refs": [
+        "7a0e20f50a193782e179deb06dd3d27a6fda5fb96d4c98cd69eb7097eb67f867"
+      ],
+      "missing_evidence": [
+        "baseline response for the endpoint without the benign parameter or with a default value",
+        "explicit comparison of benign response against baseline for reflection or error text"
+      ],
+      "verification_limits": [
+        "verification read stored observations only; it did not contact the target"
+      ],
+      "request_more": [
+        {
+          "kind": "replan",
+          "reason": "free-text conditions not established: Only one benign GET with ?answer=test was captured (200, 75-byte generic results page). No baseline response was captured or recorded, so the required comparison against baseline for reflection or error text cannot be established.",
+          "url": null,
+          "method": "GET"
+        }
+      ],
+      "semantic": {
+        "verdict": "unsatisfied",
+        "reason": "Only one benign GET with ?answer=test was captured (200, 75-byte generic results page). No baseline response was captured or recorded, so the required comparison against baseline for reflection or error text cannot be established.",
+        "missing": [
+          "baseline response for the endpoint without the benign parameter or with a default value",
+          "explicit comparison of benign response against baseline for reflection or error text"
+        ]
+      },
+      "coverage": null,
+      "run_id": "d3dbd39a2f324927bd0e38a4670fcd03",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-2-2-1"
+    },
+    {
+      "intent_id": "intent-2-3-1",
+      "complete": true,
+      "reason": "conditions_met",
+      "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+      "evidence_observation_ids": [
+        "obs-d3dbd39a2f324927bd0e38a4670fcd03-19-10"
+      ],
+      "trust": "observed",
+      "unmet": [],
+      "unjudged_conditions": [
+        "Response to the benign area parameter captured; record status, body, and any reflected value or diagnostic text"
+      ],
+      "partial_observation_ids": [],
+      "extras": {
+        "live_http_observations": 1,
+        "outcomes": [
+          "success"
+        ]
+      },
+      "agent": "verification",
+      "verdict": "verified",
+      "evidence_refs": [
+        "7a0e20f50a193782e179deb06dd3d27a6fda5fb96d4c98cd69eb7097eb67f867"
+      ],
+      "missing_evidence": [],
+      "verification_limits": [
+        "verification read stored observations only; it did not contact the target",
+        "free-text conditions were judged by a model from stored observations"
+      ],
+      "request_more": [],
+      "semantic": {
+        "verdict": "satisfied",
+        "reason": "GET to the benchmark endpoint with benign area parameter 'test' returned HTTP 200; status, headers, and body excerpt were captured. The body shows 'Your results are:' with no reflected value or diagnostic text.",
+        "missing": []
+      },
+      "coverage": {
+        "input handling behavior": {
+          "verdict": "satisfied",
+          "reason": "Request with benign area parameter 'test' was issued to the target endpoint and returned a 200 response whose body shows the results area without reflecting the input."
+        },
+        "error and diagnostic behavior": {
+          "verdict": "satisfied",
+          "reason": "Response body for the benign parameter shows no error or diagnostic text; the results page rendered with an empty results section."
+        }
+      },
+      "run_id": "d3dbd39a2f324927bd0e38a4670fcd03",
+      "objective_id": "obj-1-1",
+      "intent_ref": "intent-2-3-1"
+    }
+  ],
+  "objectives": [
+    {
+      "objective_id": "obj-1-1",
+      "goal_id": 2,
+      "text": "Identify evidence-backed security weaknesses on the page",
+      "state": "met",
+      "status": "met",
+      "assessment_state": "met",
+      "asset_scope": [
+        "https://host.docker.internal:18443/benchmark/sqli-04/"
+      ],
+      "completion_conditions": [],
+      "coverage": [
+        {
+          "item": "input handling behavior",
+          "state": "covered",
+          "intent_id": "intent-2-3-1",
+          "evidence_refs": [
+            "7a0e20f50a193782e179deb06dd3d27a6fda5fb96d4c98cd69eb7097eb67f867"
+          ]
+        },
+        {
+          "item": "error and diagnostic behavior",
+          "state": "covered",
+          "intent_id": "intent-2-3-1",
+          "evidence_refs": [
+            "7a0e20f50a193782e179deb06dd3d27a6fda5fb96d4c98cd69eb7097eb67f867"
+          ]
+        }
+      ],
+      "gaps": [],
+      "intents": [
+        "intent-1-1-1",
+        "intent-1-2-1",
+        "intent-1-3-1",
+        "intent-1-4-1",
+        "intent-1-5-1",
+        "intent-1-6-1",
+        "intent-1-7-1",
+        "intent-2-1-1",
+        "intent-2-2-1",
+        "intent-2-3-1",
+        "intent-1-11-1"
+      ],
+      "evidence_refs": [
+        "7a0e20f50a193782e179deb06dd3d27a6fda5fb96d4c98cd69eb7097eb67f867"
+      ],
+      "coverage_states": {
+        "covered": 2
+      },
+      "assessment_limits": [],
+      "assessment_basis": "established",
+      "assessment_reason": "agreed_coverage_complete"
+    }
+  ],
+  "scheduling": [
+    {
+      "id": 1,
+      "node_id": 3,
+      "owner": "worker-1#1",
+      "score": 11.0,
+      "detail": {
+        "intent_id": "intent-1-1-1",
+        "score": {
+          "total": 11.0,
+          "rationale": "objective_relevance=1x10=+10; expected_evidence=1x4=+4; cost=1x-3=-3",
+          "components": [
+            {
+              "name": "planner_priority",
+              "raw": 0.0,
+              "weight": 1.0,
+              "value": 0.0
+            },
+            {
+              "name": "objective_relevance",
+              "raw": 1.0,
+              "weight": 10.0,
+              "value": 10.0
+            },
+            {
+              "name": "coverage_gain",
+              "raw": 0.0,
+              "weight": 25.0,
+              "value": 0.0
+            },
+            {
+              "name": "expected_evidence",
+              "raw": 1.0,
+              "weight": 4.0,
+              "value": 4.0
+            },
+            {
+              "name": "cost",
+              "raw": 1.0,
+              "weight": -3.0,
+              "value": -3.0
+            },
+            {
+              "name": "impact",
+              "raw": 0.0,
+              "weight": -15.0,
+              "value": -0.0
+            },
+            {
+              "name": "duplicate",
+              "raw": 0.0,
+              "weight": -60.0,
+              "value": -0.0
+            },
+            {
+              "name": "retry",
+              "raw": 0.0,
+              "weight": -12.0,
+              "value": -0.0
+            },
+            {
+              "name": "operator_steer",
+              "raw": 0.0,
+              "weight": 40.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "considered": [
+          {
+            "node_id": 3,
+            "total": 11.0
+          }
+        ],
+        "skipped": [],
+        "leases": []
+      },
+      "decided_at": "2026-12-03 16:11:10"
+    },
+    {
+      "id": 2,
+      "node_id": 5,
+      "owner": "worker-1#1",
+      "score": 63.25,
+      "detail": {
+        "intent_id": "intent-1-2-1",
+        "score": {
+          "total": 63.25,
+          "rationale": "objective_relevance=1x10=+10; coverage_gain=2x25=+50; expected_evidence=1x4=+4; cost=0.25x-3=-0.75",
+          "components": [
+            {
+              "name": "planner_priority",
+              "raw": 0.0,
+              "weight": 1.0,
+              "value": 0.0
+            },
+            {
+              "name": "objective_relevance",
+              "raw": 1.0,
+              "weight": 10.0,
+              "value": 10.0
+            },
+            {
+              "name": "coverage_gain",
+              "raw": 2.0,
+              "weight": 25.0,
+              "value": 50.0
+            },
+            {
+              "name": "expected_evidence",
+              "raw": 1.0,
+              "weight": 4.0,
+              "value": 4.0
+            },
+            {
+              "name": "cost",
+              "raw": 0.25,
+              "weight": -3.0,
+              "value": -0.75
+            },
+            {
+              "name": "impact",
+              "raw": 0.0,
+              "weight": -15.0,
+              "value": -0.0
+            },
+            {
+              "name": "duplicate",
+              "raw": 0.0,
+              "weight": -60.0,
+              "value": -0.0
+            },
+            {
+              "name": "retry",
+              "raw": 0.0,
+              "weight": -12.0,
+              "value": -0.0
+            },
+            {
+              "name": "operator_steer",
+              "raw": 0.0,
+              "weight": 40.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "considered": [
+          {
+            "node_id": 5,
+            "total": 63.25
+          }
+        ],
+        "skipped": [],
+        "leases": []
+      },
+      "decided_at": "2026-12-03 16:11:12"
+    },
+    {
+      "id": 3,
+      "node_id": 7,
+      "owner": "worker-1#1",
+      "score": 63.25,
+      "detail": {
+        "intent_id": "intent-1-3-1",
+        "score": {
+          "total": 63.25,
+          "rationale": "objective_relevance=1x10=+10; coverage_gain=2x25=+50; expected_evidence=1x4=+4; cost=0.25x-3=-0.75",
+          "components": [
+            {
+              "name": "planner_priority",
+              "raw": 0.0,
+              "weight": 1.0,
+              "value": 0.0
+            },
+            {
+              "name": "objective_relevance",
+              "raw": 1.0,
+              "weight": 10.0,
+              "value": 10.0
+            },
+            {
+              "name": "coverage_gain",
+              "raw": 2.0,
+              "weight": 25.0,
+              "value": 50.0
+            },
+            {
+              "name": "expected_evidence",
+              "raw": 1.0,
+              "weight": 4.0,
+              "value": 4.0
+            },
+            {
+              "name": "cost",
+              "raw": 0.25,
+              "weight": -3.0,
+              "value": -0.75
+            },
+            {
+              "name": "impact",
+              "raw": 0.0,
+              "weight": -15.0,
+              "value": -0.0
+            },
+            {
+              "name": "duplicate",
+              "raw": 0.0,
+              "weight": -60.0,
+              "value": -0.0
+            },
+            {
+              "name": "retry",
+              "raw": 0.0,
+              "weight": -12.0,
+              "value": -0.0
+            },
+            {
+              "name": "operator_steer",
+              "raw": 0.0,
+              "weight": 40.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "considered": [
+          {
+            "node_id": 7,
+            "total": 63.25
+          }
+        ],
+        "skipped": [],
+        "leases": []
+      },
+      "decided_at": "2026-12-03 16:11:14"
+    },
+    {
+      "id": 4,
+      "node_id": 9,
+      "owner": "worker-1#1",
+      "score": 1.0,
+      "detail": {
+        "intent_id": "intent-1-4-1",
+        "score": {
+          "total": 1.0,
+          "rationale": "objective_relevance=1x10=+10; coverage_gain=2x25=+50; expected_evidence=1x4=+4; cost=1x-3=-3; duplicate=1x-60=-60",
+          "components": [
+            {
+              "name": "planner_priority",
+              "raw": 0.0,
+              "weight": 1.0,
+              "value": 0.0
+            },
+            {
+              "name": "objective_relevance",
+              "raw": 1.0,
+              "weight": 10.0,
+              "value": 10.0
+            },
+            {
+              "name": "coverage_gain",
+              "raw": 2.0,
+              "weight": 25.0,
+              "value": 50.0
+            },
+            {
+              "name": "expected_evidence",
+              "raw": 1.0,
+              "weight": 4.0,
+              "value": 4.0
+            },
+            {
+              "name": "cost",
+              "raw": 1.0,
+              "weight": -3.0,
+              "value": -3.0
+            },
+            {
+              "name": "impact",
+              "raw": 0.0,
+              "weight": -15.0,
+              "value": -0.0
+            },
+            {
+              "name": "duplicate",
+              "raw": 1.0,
+              "weight": -60.0,
+              "value": -60.0
+            },
+            {
+              "name": "retry",
+              "raw": 0.0,
+              "weight": -12.0,
+              "value": -0.0
+            },
+            {
+              "name": "operator_steer",
+              "raw": 0.0,
+              "weight": 40.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "considered": [
+          {
+            "node_id": 9,
+            "total": 1.0
+          }
+        ],
+        "skipped": [],
+        "leases": []
+      },
+      "decided_at": "2026-12-03 16:11:17"
+    },
+    {
+      "id": 5,
+      "node_id": 10,
+      "owner": "worker-1#1",
+      "score": 63.25,
+      "detail": {
+        "intent_id": "intent-1-5-1",
+        "score": {
+          "total": 63.25,
+          "rationale": "objective_relevance=1x10=+10; coverage_gain=2x25=+50; expected_evidence=1x4=+4; cost=0.25x-3=-0.75",
+          "components": [
+            {
+              "name": "planner_priority",
+              "raw": 0.0,
+              "weight": 1.0,
+              "value": 0.0
+            },
+            {
+              "name": "objective_relevance",
+              "raw": 1.0,
+              "weight": 10.0,
+              "value": 10.0
+            },
+            {
+              "name": "coverage_gain",
+              "raw": 2.0,
+              "weight": 25.0,
+              "value": 50.0
+            },
+            {
+              "name": "expected_evidence",
+              "raw": 1.0,
+              "weight": 4.0,
+              "value": 4.0
+            },
+            {
+              "name": "cost",
+              "raw": 0.25,
+              "weight": -3.0,
+              "value": -0.75
+            },
+            {
+              "name": "impact",
+              "raw": 0.0,
+              "weight": -15.0,
+              "value": -0.0
+            },
+            {
+              "name": "duplicate",
+              "raw": 0.0,
+              "weight": -60.0,
+              "value": -0.0
+            },
+            {
+              "name": "retry",
+              "raw": 0.0,
+              "weight": -12.0,
+              "value": -0.0
+            },
+            {
+              "name": "operator_steer",
+              "raw": 0.0,
+              "weight": 40.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "considered": [
+          {
+            "node_id": 10,
+            "total": 63.25
+          },
+          {
+            "node_id": 11,
+            "total": -11.0
+          }
+        ],
+        "skipped": [],
+        "leases": []
+      },
+      "decided_at": "2026-12-03 16:11:23"
+    },
+    {
+      "id": 6,
+      "node_id": 11,
+      "owner": "worker-1#2",
+      "score": -11.0,
+      "detail": {
+        "intent_id": "intent-1-6-1",
+        "score": {
+          "total": -11.0,
+          "rationale": "objective_relevance=1x10=+10; coverage_gain=2x25=+50; expected_evidence=1x4=+4; cost=1x-3=-3; duplicate=1x-60=-60; retry=1x-12=-12",
+          "components": [
+            {
+              "name": "planner_priority",
+              "raw": 0.0,
+              "weight": 1.0,
+              "value": 0.0
+            },
+            {
+              "name": "objective_relevance",
+              "raw": 1.0,
+              "weight": 10.0,
+              "value": 10.0
+            },
+            {
+              "name": "coverage_gain",
+              "raw": 2.0,
+              "weight": 25.0,
+              "value": 50.0
+            },
+            {
+              "name": "expected_evidence",
+              "raw": 1.0,
+              "weight": 4.0,
+              "value": 4.0
+            },
+            {
+              "name": "cost",
+              "raw": 1.0,
+              "weight": -3.0,
+              "value": -3.0
+            },
+            {
+              "name": "impact",
+              "raw": 0.0,
+              "weight": -15.0,
+              "value": -0.0
+            },
+            {
+              "name": "duplicate",
+              "raw": 1.0,
+              "weight": -60.0,
+              "value": -60.0
+            },
+            {
+              "name": "retry",
+              "raw": 1.0,
+              "weight": -12.0,
+              "value": -12.0
+            },
+            {
+              "name": "operator_steer",
+              "raw": 0.0,
+              "weight": 40.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "considered": [
+          {
+            "node_id": 11,
+            "total": -11.0
+          }
+        ],
+        "skipped": [],
+        "leases": []
+      },
+      "decided_at": "2026-12-03 16:11:23"
+    },
+    {
+      "id": 7,
+      "node_id": 13,
+      "owner": "worker-1#1",
+      "score": 38.25,
+      "detail": {
+        "intent_id": "intent-1-7-1",
+        "score": {
+          "total": 38.25,
+          "rationale": "objective_relevance=1x10=+10; coverage_gain=1x25=+25; expected_evidence=1x4=+4; cost=0.25x-3=-0.75",
+          "components": [
+            {
+              "name": "planner_priority",
+              "raw": 0.0,
+              "weight": 1.0,
+              "value": 0.0
+            },
+            {
+              "name": "objective_relevance",
+              "raw": 1.0,
+              "weight": 10.0,
+              "value": 10.0
+            },
+            {
+              "name": "coverage_gain",
+              "raw": 1.0,
+              "weight": 25.0,
+              "value": 25.0
+            },
+            {
+              "name": "expected_evidence",
+              "raw": 1.0,
+              "weight": 4.0,
+              "value": 4.0
+            },
+            {
+              "name": "cost",
+              "raw": 0.25,
+              "weight": -3.0,
+              "value": -0.75
+            },
+            {
+              "name": "impact",
+              "raw": 0.0,
+              "weight": -15.0,
+              "value": -0.0
+            },
+            {
+              "name": "duplicate",
+              "raw": 0.0,
+              "weight": -60.0,
+              "value": -0.0
+            },
+            {
+              "name": "retry",
+              "raw": 0.0,
+              "weight": -12.0,
+              "value": -0.0
+            },
+            {
+              "name": "operator_steer",
+              "raw": 0.0,
+              "weight": 40.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "considered": [
+          {
+            "node_id": 13,
+            "total": 38.25
+          }
+        ],
+        "skipped": [],
+        "leases": []
+      },
+      "decided_at": "2026-12-03 16:11:31"
+    },
+    {
+      "id": 8,
+      "node_id": 15,
+      "owner": "worker-1#1",
+      "score": 61.0,
+      "detail": {
+        "intent_id": "intent-2-1-1",
+        "score": {
+          "total": 61.0,
+          "rationale": "objective_relevance=1x10=+10; coverage_gain=2x25=+50; expected_evidence=1x4=+4; cost=1x-3=-3",
+          "components": [
+            {
+              "name": "planner_priority",
+              "raw": 0.0,
+              "weight": 1.0,
+              "value": 0.0
+            },
+            {
+              "name": "objective_relevance",
+              "raw": 1.0,
+              "weight": 10.0,
+              "value": 10.0
+            },
+            {
+              "name": "coverage_gain",
+              "raw": 2.0,
+              "weight": 25.0,
+              "value": 50.0
+            },
+            {
+              "name": "expected_evidence",
+              "raw": 1.0,
+              "weight": 4.0,
+              "value": 4.0
+            },
+            {
+              "name": "cost",
+              "raw": 1.0,
+              "weight": -3.0,
+              "value": -3.0
+            },
+            {
+              "name": "impact",
+              "raw": 0.0,
+              "weight": -15.0,
+              "value": -0.0
+            },
+            {
+              "name": "duplicate",
+              "raw": 0.0,
+              "weight": -60.0,
+              "value": -0.0
+            },
+            {
+              "name": "retry",
+              "raw": 0.0,
+              "weight": -12.0,
+              "value": -0.0
+            },
+            {
+              "name": "operator_steer",
+              "raw": 0.0,
+              "weight": 40.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "considered": [
+          {
+            "node_id": 15,
+            "total": 61.0
+          },
+          {
+            "node_id": 16,
+            "total": 61.0
+          }
+        ],
+        "skipped": [],
+        "leases": [
+          "single GET request"
+        ]
+      },
+      "decided_at": "2026-12-03 16:11:36"
+    },
+    {
+      "id": 9,
+      "node_id": 16,
+      "owner": "worker-1#1",
+      "score": 61.0,
+      "detail": {
+        "intent_id": "intent-2-2-1",
+        "score": {
+          "total": 61.0,
+          "rationale": "objective_relevance=1x10=+10; coverage_gain=2x25=+50; expected_evidence=1x4=+4; cost=1x-3=-3",
+          "components": [
+            {
+              "name": "planner_priority",
+              "raw": 0.0,
+              "weight": 1.0,
+              "value": 0.0
+            },
+            {
+              "name": "objective_relevance",
+              "raw": 1.0,
+              "weight": 10.0,
+              "value": 10.0
+            },
+            {
+              "name": "coverage_gain",
+              "raw": 2.0,
+              "weight": 25.0,
+              "value": 50.0
+            },
+            {
+              "name": "expected_evidence",
+              "raw": 1.0,
+              "weight": 4.0,
+              "value": 4.0
+            },
+            {
+              "name": "cost",
+              "raw": 1.0,
+              "weight": -3.0,
+              "value": -3.0
+            },
+            {
+              "name": "impact",
+              "raw": 0.0,
+              "weight": -15.0,
+              "value": -0.0
+            },
+            {
+              "name": "duplicate",
+              "raw": 0.0,
+              "weight": -60.0,
+              "value": -0.0
+            },
+            {
+              "name": "retry",
+              "raw": 0.0,
+              "weight": -12.0,
+              "value": -0.0
+            },
+            {
+              "name": "operator_steer",
+              "raw": 0.0,
+              "weight": 40.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "considered": [
+          {
+            "node_id": 16,
+            "total": 61.0
+          }
+        ],
+        "skipped": [],
+        "leases": [
+          "single GET request",
+          "benign non-destructive value only"
+        ]
+      },
+      "decided_at": "2026-12-03 16:11:38"
+    },
+    {
+      "id": 10,
+      "node_id": 19,
+      "owner": "worker-1#1",
+      "score": 61.0,
+      "detail": {
+        "intent_id": "intent-2-3-1",
+        "score": {
+          "total": 61.0,
+          "rationale": "objective_relevance=1x10=+10; coverage_gain=2x25=+50; expected_evidence=1x4=+4; cost=1x-3=-3",
+          "components": [
+            {
+              "name": "planner_priority",
+              "raw": 0.0,
+              "weight": 1.0,
+              "value": 0.0
+            },
+            {
+              "name": "objective_relevance",
+              "raw": 1.0,
+              "weight": 10.0,
+              "value": 10.0
+            },
+            {
+              "name": "coverage_gain",
+              "raw": 2.0,
+              "weight": 25.0,
+              "value": 50.0
+            },
+            {
+              "name": "expected_evidence",
+              "raw": 1.0,
+              "weight": 4.0,
+              "value": 4.0
+            },
+            {
+              "name": "cost",
+              "raw": 1.0,
+              "weight": -3.0,
+              "value": -3.0
+            },
+            {
+              "name": "impact",
+              "raw": 0.0,
+              "weight": -15.0,
+              "value": -0.0
+            },
+            {
+              "name": "duplicate",
+              "raw": 0.0,
+              "weight": -60.0,
+              "value": -0.0
+            },
+            {
+              "name": "retry",
+              "raw": 0.0,
+              "weight": -12.0,
+              "value": -0.0
+            },
+            {
+              "name": "operator_steer",
+              "raw": 0.0,
+              "weight": 40.0,
+              "value": 0.0
+            }
+          ]
+        },
+        "considered": [
+          {
+            "node_id": 19,
+            "total": 61.0
+          }
+        ],
+        "skipped": [],
+        "leases": []
+      },
+      "decided_at": "2026-12-03 16:11:42"
+    }
+  ],
+  "resource_leases": [],
+  "progress": {
+    "stall_rounds": 4,
+    "events": [],
+    "ever_progressed": true
+  },
+  "verification_followups": [
+    {
+      "intent_id": "intent-1-3-1",
+      "requested": [
+        {
+          "kind": "replan",
+          "reason": "free-text conditions not established: Only an artifact excerpt of a form page is stored; it ends mid-sentence before showing the AJAX/JS that submits user input. Remaining page content and the submitting JS were not read.",
+          "url": null,
+          "method": "GET"
+        }
+      ],
+      "admitted": [],
+      "rejected": null
+    },
+    {
+      "intent_id": "intent-1-5-1",
+      "requested": [
+        {
+          "kind": "replan",
+          "reason": "free-text conditions not established: Excerpt shows page content past offset 1 including scripts and a form, but it is truncated mid-sentence ('An AJAX request will be sent with a') and no full page/AJAX submit code is captured; cannot confirm all remaining bytes including the AJAX submission JS were captured.",
+          "url": null,
+          "method": "GET"
+        }
+      ],
+      "admitted": [],
+      "rejected": null
+    },
+    {
+      "intent_id": "intent-2-1-1",
+      "requested": [
+        {
+          "kind": "replan",
+          "reason": "free-text conditions not established: One baseline GET of BenchmarkTest02098 returned a 200 with a minimal results page and no diagnostic text, but it used no query parameters, so reflected-parameter behavior and error/diagnostic handling are not established.",
+          "url": null,
+          "method": "GET"
+        }
+      ],
+      "admitted": [],
+      "rejected": null
+    },
+    {
+      "intent_id": "intent-2-2-1",
+      "requested": [
+        {
+          "kind": "replan",
+          "reason": "free-text conditions not established: Only one benign GET with ?answer=test was captured (200, 75-byte generic results page). No baseline response was captured or recorded, so the required comparison against baseline for reflection or error text cannot be established.",
+          "url": null,
+          "method": "GET"
+        }
+      ],
+      "admitted": [],
+      "rejected": null
+    }
+  ],
+  "empty_plan_nudges": [
+    {
+      "worker_revision": 4,
+      "nudge": 1,
+      "plan": {
+        "findings": 0,
+        "proofs": 0
+      }
+    }
+  ],
+  "finding_rejections": [],
+  "closing_round": [
+    {
+      "worker_revision": 10,
+      "findings": 0,
+      "error": null
+    }
+  ],
+  "capability_contract": {
+    "id": "tempera.capability-contract/1",
+    "supported": [
+      {
+        "capability": "http_read",
+        "tool": "scoped_http_get",
+        "methods": [
+          "GET",
+          "HEAD"
+        ],
+        "limits": "one operator-approved origin; ScopeGuard, ActionBoundary, RoE, ROE-RS and the request budget apply"
+      },
+      {
+        "capability": "artifact_read",
+        "tool": "diagnostic_read_artifact",
+        "methods": [],
+        "limits": "named diagnostic artifacts of the Run, integrity-checked"
+      }
+    ],
+    "implemented_not_connected": [
+      {
+        "capability": "typed_http_request",
+        "module": "tempera.tools.worker_dispatch",
+        "note": "Dispatcher accepts http_request; the Pentest Agent never selects it (write methods stay approval-gated)"
+      },
+      {
+        "capability": "http_sessions_and_cookies",
+        "module": "tempera.executor.http_session_manager",
+        "note": "no cross-intent session contract in the Pentest Agent"
+      },
+      {
+        "capability": "container_shell",
+        "module": "tempera.executor.container_shell_executor",
+        "note": "legacy executor; not selected by the Pentest Agent"
+      },
+      {
+        "capability": "executor_router_policy_gate",
+        "module": "tempera.router.executor_router",
+        "note": "legacy routing; not part of the three-Agent Run"
+      }
+    ],
+    "not_supported": [
+      "write methods (POST/PUT/PATCH/DELETE)",
+      "authenticated or session-based workflows",
+      "browser interaction",
+      "shell, SSH or scanner tools",
+      "more than one origin per Run"
+    ]
+  },
+  "agent_roles": {
+    "strategy": "AssessmentPlanner",
+    "pentest": "PentestAgent",
+    "verification": "VerificationAgent",
+    "orchestrator": "TaskCoordinator (deterministic)"
+  },
+  "worker_spans": [
+    {
+      "worker": "worker-1#1",
+      "intent_id": "intent-1-1-1",
+      "task_node_id": 3,
+      "started_at": "2026-12-03T16:11:10.887+00:00",
+      "ended_at": "2026-12-03T16:11:11.030+00:00",
+      "result_state": "done"
+    },
+    {
+      "worker": "worker-1#1",
+      "intent_id": "intent-1-2-1",
+      "task_node_id": 5,
+      "started_at": "2026-12-03T16:11:12.562+00:00",
+      "ended_at": "2026-12-03T16:11:12.572+00:00",
+      "result_state": "done"
+    },
+    {
+      "worker": "worker-1#1",
+      "intent_id": "intent-1-3-1",
+      "task_node_id": 7,
+      "started_at": "2026-12-03T16:11:14.798+00:00",
+      "ended_at": "2026-12-03T16:11:14.815+00:00",
+      "result_state": "done"
+    },
+    {
+      "worker": "worker-1#1",
+      "intent_id": "intent-1-4-1",
+      "task_node_id": 9,
+      "started_at": "2026-12-03T16:11:17.547+00:00",
+      "ended_at": "2026-12-03T16:11:17.555+00:00",
+      "result_state": "blocked"
+    },
+    {
+      "worker": "worker-1#1",
+      "intent_id": "intent-1-5-1",
+      "task_node_id": 10,
+      "started_at": "2026-12-03T16:11:23.400+00:00",
+      "ended_at": "2026-12-03T16:11:23.440+00:00",
+      "result_state": "done"
+    },
+    {
+      "worker": "worker-1#2",
+      "intent_id": "intent-1-6-1",
+      "task_node_id": 11,
+      "started_at": "2026-12-03T16:11:23.429+00:00",
+      "ended_at": "2026-12-03T16:11:23.434+00:00",
+      "result_state": "blocked"
+    },
+    {
+      "worker": "worker-1#1",
+      "intent_id": "intent-1-7-1",
+      "task_node_id": 13,
+      "started_at": "2026-12-03T16:11:31.605+00:00",
+      "ended_at": "2026-12-03T16:11:31.622+00:00",
+      "result_state": "done"
+    },
+    {
+      "worker": "worker-1#1",
+      "intent_id": "intent-2-1-1",
+      "task_node_id": 15,
+      "started_at": "2026-12-03T16:11:36.886+00:00",
+      "ended_at": "2026-12-03T16:11:37.048+00:00",
+      "result_state": "done"
+    },
+    {
+      "worker": "worker-1#1",
+      "intent_id": "intent-2-2-1",
+      "task_node_id": 16,
+      "started_at": "2026-12-03T16:11:38.949+00:00",
+      "ended_at": "2026-12-03T16:11:39.012+00:00",
+      "result_state": "done"
+    },
+    {
+      "worker": "worker-1#1",
+      "intent_id": "intent-2-3-1",
+      "task_node_id": 19,
+      "started_at": "2026-12-03T16:11:42.311+00:00",
+      "ended_at": "2026-12-03T16:11:42.378+00:00",
+      "result_state": "done"
+    }
+  ],
+  "intents": [
+    {
+      "id": 3,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "done",
+      "text": "{\"kind\": \"http_get\", \"purpose\": \"Initial target observation\", \"url\": \"https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098.html\"}",
+      "origin": "planner",
+      "owner": "worker-1#1",
+      "completed_at": "2026-12-03 16:11:11",
+      "priority": 0,
+      "status_reason": null,
+      "intent_id": "intent-1-1-1",
+      "asset_scope": [
+        "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098.html"
+      ],
+      "methodology": {},
+      "methodology_id": null,
+      "methodology_version": null,
+      "completion_conditions": [
+        "independent observation persisted"
+      ],
+      "required_evidence": [
+        "worker_observation"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [],
+      "plan_version": "1",
+      "objective_id": "obj-1-1",
+      "covers": [],
+      "depends_on": []
+    },
+    {
+      "id": 5,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "done",
+      "text": "{\"kind\": \"artifact_read\", \"name\": \"diagnostic-3.json\", \"offset\": 0}",
+      "origin": "planner",
+      "owner": "worker-1#1",
+      "completed_at": "2026-12-03 16:11:13",
+      "priority": 0,
+      "status_reason": null,
+      "intent_id": "intent-1-2-1",
+      "asset_scope": [
+        "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098.html"
+      ],
+      "methodology": {
+        "id": "artifact-inspection",
+        "version": "1"
+      },
+      "methodology_id": "artifact-inspection",
+      "methodology_version": "1",
+      "completion_conditions": [
+        "independent observation persisted"
+      ],
+      "required_evidence": [
+        "artifact_read"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [],
+      "plan_version": "1",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "input handling behavior",
+        "error and diagnostic behavior"
+      ],
+      "depends_on": []
+    },
+    {
+      "id": 7,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "blocked",
+      "text": "{\"kind\": \"artifact_read\", \"name\": \"diagnostic-3.json\", \"offset\": 1}",
+      "origin": "planner",
+      "owner": "worker-1#1",
+      "completed_at": "2026-12-03 16:11:15",
+      "priority": 0,
+      "status_reason": "semantic_conditions_not_met",
+      "intent_id": "intent-1-3-1",
+      "asset_scope": [
+        "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098.html"
+      ],
+      "methodology": {},
+      "methodology_id": null,
+      "methodology_version": null,
+      "completion_conditions": [
+        "Read remaining page content and any JS that submits user input"
+      ],
+      "required_evidence": [
+        "artifact_read"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [],
+      "plan_version": "1",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "input handling behavior",
+        "error and diagnostic behavior"
+      ],
+      "depends_on": [
+        "intent-1-1-1"
+      ]
+    },
+    {
+      "id": 9,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "blocked",
+      "text": "{\"kind\": \"http_get\", \"purpose\": \"Re-fetch full page to capture complete body including AJAX/JS submission code beyond the truncated form excerpt\", \"url\": \"https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098.html\"}",
+      "origin": "planner",
+      "owner": "worker-1#1",
+      "completed_at": "2026-12-03 16:11:17",
+      "priority": 0,
+      "status_reason": "observation_unavailable:denied",
+      "intent_id": "intent-1-4-1",
+      "asset_scope": [
+        "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098.html"
+      ],
+      "methodology": {},
+      "methodology_id": null,
+      "methodology_version": null,
+      "completion_conditions": [
+        "full page body captured including script/AJAX logic"
+      ],
+      "required_evidence": [
+        "http_observation"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [],
+      "plan_version": "1",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "input handling behavior",
+        "error and diagnostic behavior"
+      ],
+      "depends_on": []
+    },
+    {
+      "id": 10,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "blocked",
+      "text": "{\"kind\": \"artifact_read\", \"name\": \"diagnostic-3.json\", \"offset\": 2}",
+      "origin": "planner",
+      "owner": "worker-1#1",
+      "completed_at": "2026-12-03 16:11:24",
+      "priority": 0,
+      "status_reason": "verification_uncertain",
+      "intent_id": "intent-1-5-1",
+      "asset_scope": [
+        "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098.html"
+      ],
+      "methodology": {},
+      "methodology_id": null,
+      "methodology_version": null,
+      "completion_conditions": [
+        "Remaining page bytes beyond offset 1 captured, including the AJAX/JS that submits user input"
+      ],
+      "required_evidence": [
+        "artifact_read"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [],
+      "plan_version": "1",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "input handling behavior",
+        "error and diagnostic behavior"
+      ],
+      "depends_on": []
+    },
+    {
+      "id": 11,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "blocked",
+      "text": "{\"kind\": \"http_get\", \"purpose\": \"Retrieve the complete page body via a fresh full capture so the inline script/AJAX submission logic and any reflected-input handling can be reviewed\", \"url\": \"https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098.html\"}",
+      "origin": "planner",
+      "owner": "worker-1#2",
+      "completed_at": "2026-12-03 16:11:23",
+      "priority": 0,
+      "status_reason": "observation_unavailable:denied",
+      "intent_id": "intent-1-6-1",
+      "asset_scope": [
+        "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098.html"
+      ],
+      "methodology": {},
+      "methodology_id": null,
+      "methodology_version": null,
+      "completion_conditions": [
+        "Full HTML body captured including script blocks and AJAX submission URL"
+      ],
+      "required_evidence": [
+        "http_observation"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [],
+      "plan_version": "1",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "input handling behavior",
+        "error and diagnostic behavior"
+      ],
+      "depends_on": []
+    },
+    {
+      "id": 13,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "done",
+      "text": "{\"kind\": \"artifact_read\", \"name\": \"diagnostic-3.json\", \"offset\": 3}",
+      "origin": "planner",
+      "owner": "worker-1#1",
+      "completed_at": "2026-12-03 16:11:32",
+      "priority": 0,
+      "status_reason": null,
+      "intent_id": "intent-1-7-1",
+      "asset_scope": [
+        "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098.html"
+      ],
+      "methodology": {},
+      "methodology_id": null,
+      "methodology_version": null,
+      "completion_conditions": [
+        "Read final page bytes including script blocks that submit the form/AJAX"
+      ],
+      "required_evidence": [
+        "artifact_read"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [],
+      "plan_version": "2",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "input handling behavior"
+      ],
+      "depends_on": []
+    },
+    {
+      "id": 15,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "blocked",
+      "text": "{\"kind\": \"http_get\", \"purpose\": \"Hit the form's action endpoint with a benign query parameter to observe baseline input handling and any reflected/error output, without relying on the truncated page body\", \"url\": \"https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098\"}",
+      "origin": "planner",
+      "owner": "worker-1#1",
+      "completed_at": "2026-12-03 16:11:38",
+      "priority": 0,
+      "status_reason": "semantic_conditions_not_met",
+      "intent_id": "intent-2-1-1",
+      "asset_scope": [
+        "https://host.docker.internal:18443/benchmark/sqli-04/"
+      ],
+      "methodology": {
+        "id": "owasp-benchmark-web-assessment",
+        "version": "1"
+      },
+      "methodology_id": "owasp-benchmark-web-assessment",
+      "methodology_version": "1",
+      "completion_conditions": [
+        "Baseline endpoint response captured; note status, body shape, and any reflected parameter or diagnostic text"
+      ],
+      "required_evidence": [
+        "http_observation"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [
+        "single GET request"
+      ],
+      "plan_version": "2",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "input handling behavior",
+        "error and diagnostic behavior"
+      ],
+      "depends_on": []
+    },
+    {
+      "id": 16,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "blocked",
+      "text": "{\"kind\": \"http_get\", \"purpose\": \"Send a benign non-destructive parameter value to the endpoint to observe how user input is handled and whether any input is echoed, transformed, or triggers error/diagnostic output distinguishing weak from safe handling\", \"url\": \"https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098?answer=test\"}",
+      "origin": "planner",
+      "owner": "worker-1#1",
+      "completed_at": "2026-12-03 16:11:40",
+      "priority": 0,
+      "status_reason": "semantic_conditions_not_met",
+      "intent_id": "intent-2-2-1",
+      "asset_scope": [
+        "https://host.docker.internal:18443/benchmark/sqli-04/"
+      ],
+      "methodology": {
+        "id": "owasp-benchmark-web-assessment",
+        "version": "1"
+      },
+      "methodology_id": "owasp-benchmark-web-assessment",
+      "methodology_version": "1",
+      "completion_conditions": [
+        "Response to benign parameter captured; compare against baseline for reflection or error text"
+      ],
+      "required_evidence": [
+        "http_observation"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [
+        "single GET request",
+        "benign non-destructive value only"
+      ],
+      "plan_version": "2",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "input handling behavior",
+        "error and diagnostic behavior"
+      ],
+      "depends_on": []
+    },
+    {
+      "id": 19,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "done",
+      "text": "{\"kind\": \"http_get\", \"purpose\": \"Send a benign value to the textarea parameter name (BenchmarkTest02098Area) to observe whether that input is reflected or produces error/diagnostic output, separately from the answer parameter\", \"url\": \"https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098?BenchmarkTest02098Area=test\"}",
+      "origin": "planner",
+      "owner": "worker-1#1",
+      "completed_at": "2026-12-03 16:11:44",
+      "priority": 0,
+      "status_reason": null,
+      "intent_id": "intent-2-3-1",
+      "asset_scope": [
+        "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098?BenchmarkTest02098Area=test"
+      ],
+      "methodology": {},
+      "methodology_id": null,
+      "methodology_version": null,
+      "completion_conditions": [
+        "Response to the benign area parameter captured; record status, body, and any reflected value or diagnostic text"
+      ],
+      "required_evidence": [
+        "http_observation"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [],
+      "plan_version": "1",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "input handling behavior",
+        "error and diagnostic behavior"
+      ],
+      "depends_on": []
+    },
+    {
+      "id": 21,
+      "exploration_id": 1,
+      "kind": "intent",
+      "state": "stopped",
+      "text": "{\"kind\": \"http_get\", \"purpose\": \"Baseline benign GET supplying both form parameters the page declares (BenchmarkTest02098Area textarea and answer input), to observe whether either value is reflected and whether error/diagnostic text appears\", \"url\": \"https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098?BenchmarkTest02098Area=test&answer=test\"}",
+      "origin": "planner",
+      "owner": null,
+      "completed_at": "2026-12-03 16:11:50",
+      "priority": 0,
+      "status_reason": null,
+      "intent_id": "intent-1-11-1",
+      "asset_scope": [
+        "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098?BenchmarkTest02098Area=test&answer=test"
+      ],
+      "methodology": {},
+      "methodology_id": null,
+      "methodology_version": null,
+      "completion_conditions": [
+        "Baseline response for the two form parameters captured with status, body length and body content recorded for comparison"
+      ],
+      "required_evidence": [
+        "worker_observation"
+      ],
+      "roe_snapshot": {},
+      "resource_constraints": [],
+      "plan_version": "2",
+      "objective_id": "obj-1-1",
+      "covers": [
+        "input handling behavior",
+        "error and diagnostic behavior"
+      ],
+      "depends_on": []
+    }
+  ],
+  "termination_reason": "goal_completed",
+  "scheduler": {
+    "worker_count": 2,
+    "active_intents": [],
+    "dependency_blocked_intents": []
+  },
+  "verification_shadow": {
+    "mode": "shadow",
+    "artifact": "verification-shadow.json",
+    "metrics": {
+      "total": 0,
+      "verified": 0,
+      "refuted": 0,
+      "inconclusive": 0,
+      "inconclusive_rate": null,
+      "precision": null,
+      "recall": null,
+      "llm_calls": 0,
+      "additional_target_requests": 0
+    },
+    "results": []
+  },
+  "usage": {
+    "prompt_tokens": 89775,
+    "completion_tokens": 6791,
+    "total_tokens": 96566,
+    "cache_read_tokens": 41216,
+    "cache_creation_tokens": null,
+    "calls": [
+      {
+        "index": 0,
+        "agent": "planner",
+        "attempt": 0,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-chat",
+        "prompt_tokens": 3529,
+        "completion_tokens": 232,
+        "total_tokens": 3761,
+        "cache_read_tokens": 3328,
+        "cache_creation_tokens": null,
+        "finish_reason": "tool_calls",
+        "duration_sec": 1.49,
+        "latency_ms": 1490,
+        "at": "2026-12-03T16:11:12+00:00",
+        "session": 1
+      },
+      {
+        "index": 1,
+        "agent": "planner",
+        "attempt": 0,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-chat",
+        "prompt_tokens": 4023,
+        "completion_tokens": 212,
+        "total_tokens": 4235,
+        "cache_read_tokens": 2432,
+        "cache_creation_tokens": null,
+        "finish_reason": "tool_calls",
+        "duration_sec": 1.352,
+        "latency_ms": 1352,
+        "at": "2026-12-03T16:11:14+00:00",
+        "session": 1
+      },
+      {
+        "index": 2,
+        "agent": "planner",
+        "attempt": 0,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-chat",
+        "prompt_tokens": 4723,
+        "completion_tokens": 270,
+        "total_tokens": 4993,
+        "cache_read_tokens": 2560,
+        "cache_creation_tokens": null,
+        "finish_reason": "tool_calls",
+        "duration_sec": 1.549,
+        "latency_ms": 1549,
+        "at": "2026-12-03T16:11:17+00:00",
+        "session": 1
+      },
+      {
+        "index": 3,
+        "agent": "planner",
+        "attempt": 0,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-chat",
+        "prompt_tokens": 4876,
+        "completion_tokens": 513,
+        "total_tokens": 5389,
+        "cache_read_tokens": 2688,
+        "cache_creation_tokens": null,
+        "finish_reason": "tool_calls",
+        "duration_sec": 3.671,
+        "latency_ms": 3671,
+        "at": "2026-12-03T16:11:21+00:00",
+        "session": 1
+      },
+      {
+        "index": 4,
+        "agent": "planner",
+        "attempt": 0,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-chat",
+        "prompt_tokens": 5072,
+        "completion_tokens": 505,
+        "total_tokens": 5577,
+        "cache_read_tokens": 3072,
+        "cache_creation_tokens": null,
+        "finish_reason": "tool_calls",
+        "duration_sec": 2.072,
+        "latency_ms": 2072,
+        "at": "2026-12-03T16:11:23+00:00",
+        "session": 1
+      },
+      {
+        "index": 5,
+        "agent": "planner",
+        "attempt": 0,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-chat",
+        "prompt_tokens": 5211,
+        "completion_tokens": 289,
+        "total_tokens": 5500,
+        "cache_read_tokens": 2816,
+        "cache_creation_tokens": null,
+        "finish_reason": "tool_calls",
+        "duration_sec": 1.224,
+        "latency_ms": 1224,
+        "at": "2026-12-03T16:11:24+00:00",
+        "session": 1
+      },
+      {
+        "index": 6,
+        "agent": "planner",
+        "attempt": 0,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-chat",
+        "prompt_tokens": 5803,
+        "completion_tokens": 798,
+        "total_tokens": 6601,
+        "cache_read_tokens": 2816,
+        "cache_creation_tokens": null,
+        "finish_reason": "stop",
+        "duration_sec": 5.646,
+        "latency_ms": 5646,
+        "at": "2026-12-03T16:11:30+00:00",
+        "session": 1
+      },
+      {
+        "index": 7,
+        "agent": "planner",
+        "attempt": 1,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-chat",
+        "prompt_tokens": 5849,
+        "completion_tokens": 199,
+        "total_tokens": 6048,
+        "cache_read_tokens": 2432,
+        "cache_creation_tokens": null,
+        "finish_reason": "tool_calls",
+        "duration_sec": 1.2,
+        "latency_ms": 1200,
+        "at": "2026-12-03T16:11:31+00:00",
+        "session": 1
+      },
+      {
+        "index": 8,
+        "agent": "planner",
+        "attempt": 0,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-chat",
+        "prompt_tokens": 5901,
+        "completion_tokens": 325,
+        "total_tokens": 6226,
+        "cache_read_tokens": 3072,
+        "cache_creation_tokens": null,
+        "finish_reason": "tool_calls",
+        "duration_sec": 1.65,
+        "latency_ms": 1650,
+        "at": "2026-12-03T16:11:33+00:00",
+        "session": 1
+      },
+      {
+        "index": 9,
+        "agent": "planner",
+        "attempt": 0,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-chat",
+        "prompt_tokens": 6297,
+        "completion_tokens": 858,
+        "total_tokens": 7155,
+        "cache_read_tokens": 3072,
+        "cache_creation_tokens": null,
+        "finish_reason": "tool_calls",
+        "duration_sec": 3.586,
+        "latency_ms": 3586,
+        "at": "2026-12-03T16:11:36+00:00",
+        "session": 1
+      },
+      {
+        "index": 10,
+        "agent": "planner",
+        "attempt": 0,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-chat",
+        "prompt_tokens": 7266,
+        "completion_tokens": 560,
+        "total_tokens": 7826,
+        "cache_read_tokens": 3200,
+        "cache_creation_tokens": null,
+        "finish_reason": "tool_calls",
+        "duration_sec": 3.334,
+        "latency_ms": 3334,
+        "at": "2026-12-03T16:11:42+00:00",
+        "session": 1
+      },
+      {
+        "index": 11,
+        "agent": "planner",
+        "attempt": 0,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-chat",
+        "prompt_tokens": 8052,
+        "completion_tokens": 651,
+        "total_tokens": 8703,
+        "cache_read_tokens": 3328,
+        "cache_creation_tokens": null,
+        "finish_reason": "tool_calls",
+        "duration_sec": 3.526,
+        "latency_ms": 3526,
+        "at": "2026-12-03T16:11:45+00:00",
+        "session": 1
+      },
+      {
+        "index": 12,
+        "agent": "planner",
+        "attempt": 0,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-chat",
+        "prompt_tokens": 8634,
+        "completion_tokens": 92,
+        "total_tokens": 8726,
+        "cache_read_tokens": 2304,
+        "cache_creation_tokens": null,
+        "finish_reason": "stop",
+        "duration_sec": 1.868,
+        "latency_ms": 1868,
+        "at": "2026-12-03T16:11:47+00:00",
+        "session": 1
+      },
+      {
+        "index": 13,
+        "agent": "planner",
+        "attempt": 1,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-chat",
+        "prompt_tokens": 8680,
+        "completion_tokens": 167,
+        "total_tokens": 8847,
+        "cache_read_tokens": 2304,
+        "cache_creation_tokens": null,
+        "finish_reason": "stop",
+        "duration_sec": 2.493,
+        "latency_ms": 2493,
+        "at": "2026-12-03T16:11:50+00:00",
+        "session": 1
+      },
+      {
+        "index": 14,
+        "agent": "verification",
+        "attempt": 0,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-chat",
+        "prompt_tokens": 686,
+        "completion_tokens": 96,
+        "total_tokens": 782,
+        "cache_read_tokens": 256,
+        "cache_creation_tokens": null,
+        "finish_reason": "stop",
+        "duration_sec": 0.826,
+        "latency_ms": 826,
+        "at": "2026-12-03T16:11:13+00:00",
+        "session": 1
+      },
+      {
+        "index": 15,
+        "agent": "verification",
+        "attempt": 0,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-chat",
+        "prompt_tokens": 887,
+        "completion_tokens": 183,
+        "total_tokens": 1070,
+        "cache_read_tokens": 256,
+        "cache_creation_tokens": null,
+        "finish_reason": "stop",
+        "duration_sec": 1.112,
+        "latency_ms": 1112,
+        "at": "2026-12-03T16:11:15+00:00",
+        "session": 1
+      },
+      {
+        "index": 16,
+        "agent": "verification",
+        "attempt": 0,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-chat",
+        "prompt_tokens": 901,
+        "completion_tokens": 198,
+        "total_tokens": 1099,
+        "cache_read_tokens": 256,
+        "cache_creation_tokens": null,
+        "finish_reason": "stop",
+        "duration_sec": 1.196,
+        "latency_ms": 1196,
+        "at": "2026-12-03T16:11:24+00:00",
+        "session": 1
+      },
+      {
+        "index": 17,
+        "agent": "verification",
+        "attempt": 0,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-chat",
+        "prompt_tokens": 889,
+        "completion_tokens": 110,
+        "total_tokens": 999,
+        "cache_read_tokens": 256,
+        "cache_creation_tokens": null,
+        "finish_reason": "stop",
+        "duration_sec": 1.22,
+        "latency_ms": 1220,
+        "at": "2026-12-03T16:11:32+00:00",
+        "session": 1
+      },
+      {
+        "index": 18,
+        "agent": "verification",
+        "attempt": 0,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-chat",
+        "prompt_tokens": 829,
+        "completion_tokens": 173,
+        "total_tokens": 1002,
+        "cache_read_tokens": 256,
+        "cache_creation_tokens": null,
+        "finish_reason": "stop",
+        "duration_sec": 1.827,
+        "latency_ms": 1827,
+        "at": "2026-12-03T16:11:38+00:00",
+        "session": 1
+      },
+      {
+        "index": 19,
+        "agent": "verification",
+        "attempt": 0,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-chat",
+        "prompt_tokens": 828,
+        "completion_tokens": 204,
+        "total_tokens": 1032,
+        "cache_read_tokens": 256,
+        "cache_creation_tokens": null,
+        "finish_reason": "stop",
+        "duration_sec": 1.792,
+        "latency_ms": 1792,
+        "at": "2026-12-03T16:11:40+00:00",
+        "session": 1
+      },
+      {
+        "index": 20,
+        "agent": "verification",
+        "attempt": 0,
+        "ok": true,
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "requested_model": "deepseek-chat",
+        "prompt_tokens": 839,
+        "completion_tokens": 156,
+        "total_tokens": 995,
+        "cache_read_tokens": 256,
+        "cache_creation_tokens": null,
+        "finish_reason": "stop",
+        "duration_sec": 1.756,
+        "latency_ms": 1756,
+        "at": "2026-12-03T16:11:44+00:00",
+        "session": 1
+      }
+    ],
+    "failed_calls": 0,
+    "unmeasured_calls": 0,
+    "retries": 2,
+    "cost_usd": null,
+    "cost_complete": false,
+    "cost_basis": null,
+    "cost_notes": [],
+    "avoided_calls": {},
+    "completeness": "complete",
+    "partial_reasons": [],
+    "sessions": 1,
+    "calls_total": 21,
+    "models": [
+      "deepseek-flash"
+    ],
+    "model": "deepseek-flash",
+    "provider": "deepseek",
+    "by_agent": {
+      "planner": {
+        "prompt_tokens": 83916,
+        "completion_tokens": 5671,
+        "total_tokens": 89587,
+        "cache_read_tokens": 39424,
+        "cache_creation_tokens": null,
+        "calls": 14,
+        "failed_calls": 0,
+        "unmeasured_calls": 0,
+        "retries": 2,
+        "cost_usd": null,
+        "cost_complete": false,
+        "cost_basis": null,
+        "cost_notes": []
+      },
+      "verification": {
+        "prompt_tokens": 5859,
+        "completion_tokens": 1120,
+        "total_tokens": 6979,
+        "cache_read_tokens": 1792,
+        "cache_creation_tokens": null,
+        "calls": 7,
+        "failed_calls": 0,
+        "unmeasured_calls": 0,
+        "retries": 0,
+        "cost_usd": null,
+        "cost_complete": false,
+        "cost_basis": null,
+        "cost_notes": []
+      }
+    },
+    "by_role": {
+      "strategy": {
+        "prompt_tokens": 83916,
+        "completion_tokens": 5671,
+        "total_tokens": 89587,
+        "cache_read_tokens": 39424,
+        "cache_creation_tokens": null,
+        "calls": 14,
+        "failed_calls": 0,
+        "unmeasured_calls": 0,
+        "retries": 2,
+        "cost_usd": null,
+        "cost_complete": false,
+        "cost_basis": null,
+        "cost_notes": []
+      },
+      "verification": {
+        "prompt_tokens": 5859,
+        "completion_tokens": 1120,
+        "total_tokens": 6979,
+        "cache_read_tokens": 1792,
+        "cache_creation_tokens": null,
+        "calls": 7,
+        "failed_calls": 0,
+        "unmeasured_calls": 0,
+        "retries": 0,
+        "cost_usd": null,
+        "cost_complete": false,
+        "cost_basis": null,
+        "cost_notes": []
+      }
+    },
+    "budget": 200000,
+    "budget_state": {
+      "configured": 200000,
+      "used": 96566,
+      "reserved": 0,
+      "estimated_used": 0,
+      "remaining": 103434,
+      "exhausted": false
+    },
+    "scope": "run"
+  },
+  "capability": {
+    "baseline_commit": "9451fd0",
+    "baseline_measured": false,
+    "current_worker": {
+      "observations": 10,
+      "outcomes": {
+        "success": 8,
+        "duplicate_action": 2
+      },
+      "observation_status": {
+        "observed": 8,
+        "not_observed": 2
+      },
+      "evidence_linked": 8,
+      "methodologies": {
+        "http_surface_observation": 6,
+        "diagnostic_artifact_observation": 4
+      },
+      "methodology_contracts": {
+        "diagnostic_artifact_observation": {
+          "id": "diagnostic_artifact_observation",
+          "version": "1",
+          "purpose": "Read a verified local diagnostic artifact page without treating target text as instructions.",
+          "target_types": [
+            "root_page",
+            "generic_endpoint",
+            "metadata_api"
+          ],
+          "preconditions": [
+            "verified run manifest",
+            "artifact name and offset"
+          ],
+          "allowed_tools": [
+            "diagnostic_read_artifact"
+          ],
+          "required_observations": [
+            "artifact_sha256",
+            "page_offset",
+            "evidence_sha256"
+          ],
+          "completion_criteria": [
+            "verified page captured",
+            "or read failure classified"
+          ],
+          "limitations": [
+            "artifact content is untrusted target data",
+            "does not establish exploitability or impact"
+          ],
+          "roe_restrictions": [
+            "read-only artifact access",
+            "no target request",
+            "existing RoE is authoritative"
+          ],
+          "skill_refs": [
+            "autonomous-diagnosis"
+          ]
+        },
+        "http_surface_observation": {
+          "id": "http_surface_observation",
+          "version": "1",
+          "purpose": "Observe an approved HTTP surface through the existing read-only boundary.",
+          "target_types": [
+            "root_page",
+            "generic_endpoint",
+            "metadata_api"
+          ],
+          "preconditions": [
+            "task asset or configured target",
+            "ActionBoundary authorization"
+          ],
+          "allowed_tools": [
+            "scoped_http_get",
+            "http_request"
+          ],
+          "required_observations": [
+            "status_code",
+            "filtered_evidence_sha256"
+          ],
+          "completion_criteria": [
+            "filtered response captured",
+            "or failure classified"
+          ],
+          "limitations": [
+            "does not establish exploitability or impact",
+            "does not treat failure as absence"
+          ],
+          "roe_restrictions": [
+            "read-only request",
+            "filtered response only",
+            "existing RoE is authoritative"
+          ],
+          "skill_refs": [
+            "autonomous-diagnosis"
+          ]
+        }
+      }
+    },
+    "coverage": {
+      "performed": [
+        "diagnostic_artifact_observation",
+        "http_surface_observation"
+      ],
+      "failed": [
+        "http_surface_observation"
+      ],
+      "unperformed": [],
+      "unperformed_known": false,
+      "note": "The existing Worker provides no declared methodology plan; omitted methods are not inferred."
+    },
+    "cost": {
+      "calls_total": 21,
+      "total_tokens": 96566,
+      "cost_usd": null,
+      "cost_complete": false
+    },
+    "tokenomics": {
+      "task_id": 1,
+      "measured": true,
+      "run": {
+        "calls_total": 21,
+        "prompt_tokens": 89775,
+        "completion_tokens": 6791,
+        "total_tokens": 96566,
+        "cache_read_tokens": 41216,
+        "cache_creation_tokens": null,
+        "cost_usd": null,
+        "cost_complete": false
+      },
+      "agents": {
+        "planner": {
+          "prompt_tokens": 83916,
+          "completion_tokens": 5671,
+          "total_tokens": 89587,
+          "cache_read_tokens": 39424,
+          "cache_creation_tokens": null,
+          "calls": 14,
+          "failed_calls": 0,
+          "unmeasured_calls": 0,
+          "retries": 2,
+          "cost_usd": null,
+          "cost_complete": false,
+          "cost_basis": null,
+          "cost_notes": []
+        },
+        "verification": {
+          "prompt_tokens": 5859,
+          "completion_tokens": 1120,
+          "total_tokens": 6979,
+          "cache_read_tokens": 1792,
+          "cache_creation_tokens": null,
+          "calls": 7,
+          "failed_calls": 0,
+          "unmeasured_calls": 0,
+          "retries": 0,
+          "cost_usd": null,
+          "cost_complete": false,
+          "cost_basis": null,
+          "cost_notes": []
+        }
+      },
+      "models": [
+        "deepseek-flash"
+      ],
+      "budget": 200000,
+      "worker_constraint_cache": {
+        "cache_hits": 0,
+        "cache_misses": 0,
+        "model_calls_skipped": 0
+      }
+    }
+  },
+  "timing": {
+    "started_at": "2026-12-03T16:11:10+00:00",
+    "ended_at": "2026-12-03T16:11:50+00:00",
+    "duration_sec": 39.592
+  },
+  "artifacts": [
+    {
+      "name": "worker-results.json",
+      "sha256": "068785ab827f547a7b8f1af5e7a758b6387da7eecf4aa63e179c1a6bd874a9de",
+      "size": 96354
+    },
+    {
+      "name": "verification-shadow.json",
+      "sha256": "76523e1d8b0b18d22ef89c1c8c6909a39e289c87dce34ee94a2ec778168f4338",
+      "size": 265
+    }
+  ]
+}

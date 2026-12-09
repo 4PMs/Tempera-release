@@ -1,0 +1,17 @@
+{
+ "test": "BenchmarkTest02037",
+ "dir": "ldapi-00",
+ "run_id": "b28f89007c0c45dd8001629d7d6c48cc",
+ "status": "partial",
+ "note": "in-flight when the operator stopped the pilot; allowed to finish, harvested after stop",
+ "api_http": {
+  "report": 200,
+  "usage": 200,
+  "finding-verification": 200,
+  "gateway-evidence": 200,
+  "gateway-events": 200,
+  "orchestration": 200,
+  "summary": 200,
+  "stop-reason": 200
+ }
+}

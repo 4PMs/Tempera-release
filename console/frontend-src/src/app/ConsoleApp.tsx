@@ -4,6 +4,8 @@ import { Play } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Toaster } from "@/components/ui/sonner";
+import { toast } from "sonner";
+import { createQuickDraft } from "../components/run-start/quickRun";
 import { ConfirmHost } from "@/components/ui/confirm";
 import { t } from "../i18n";
 import { isActiveRunStatus } from "../constants/status";
@@ -28,6 +30,8 @@ import { RunSummaryPanel } from "./RunSummaryPanel";
 import { useRoute } from "./useRoute";
 import { usePageTabs } from "./usePageTabs";
 import { useRuns } from "./useRuns";
+import { ContractReviewDialog } from "../components/run-start/ContractReviewDialog";
+import { QuickTargetDialog } from "../components/run-start/QuickTargetDialog";
 import { useRunNotifications } from "./useRunNotifications";
 import { filterRunsByRange, useTimeRange } from "../lib/timeRange";
 import { isTerminalStatus } from "../components/run-history/types";
@@ -99,6 +103,11 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
     const live = (run: (typeof runs)[number]) => !isTerminalStatus(run.status);
     return filterRunsByRange(runs, timeRange, live);
   }, [runs, timeRange]);
+  /** 빠른 Run: reserves a draft Run and opens the monitor chat; the agent starts on the first message. */
+  const startQuick = async () => {
+    try { navigate({ page: "monitor", runId: await createQuickDraft() }); }
+    catch (error) { toast.error(error instanceof Error ? t(error.message) : t("시작하지 못했습니다")); }
+  };
   /** Starting a pentest is a page of its own; a scenario can be preselected on the way in. */
   const openStart = (scenarioId?: string, model?: string) => {
     if (scenarioId) setScenarioRequest((current) => ({ id: scenarioId, model, nonce: (current?.nonce ?? 0) + 1 }));
@@ -230,16 +239,16 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
           />
           <div className="flex min-h-0 min-w-0 flex-1">
           {(page === "start" || (page === "monitor" && monitorPane)) && (
-            <RunPane runs={runs.filter((run) => !run.run_id.startsWith("ui-"))} kind={page === "start" ? startEnvironmentKind : route.page === "monitor" ? benchmarkRunReference(route.runId)?.kind ?? "js" : "js"} openRunId={route.page === "monitor" ? route.runId : undefined} titleOf={runTitle} onNew={() => openStart()} onOpen={(runId) => navigate({ page: "monitor", runId })} onStop={(run) => void stop(run)} />
+            <RunPane runs={runs.filter((run) => !run.run_id.startsWith("ui-"))} kind={page === "start" ? startEnvironmentKind : route.page === "monitor" ? benchmarkRunReference(route.runId)?.kind ?? "js" : "js"} openRunId={route.page === "monitor" ? route.runId : undefined} titleOf={runTitle} onNew={() => openStart()} onQuick={() => void startQuick()} onOpen={(runId) => navigate({ page: "monitor", runId })} onStop={(run) => void stop(run)} onDelete={async (run) => { await remove(run); if (route.page === "monitor" && route.runId === run.run_id) openStart(); }} />
           )}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <Suspense fallback={<PageFallback />}>
           {page === "home" ? (
-            <OverviewPage runs={rangedRuns} scenarios={scenarios} onOpenFindings={() => navigate({ page: "findings" })} onOpenLive={() => navigate({ page: "start" })} onOpenAlerts={(rule) => navigate(rule ? { page: "alerts", rule } : { page: "alerts" })} experiment={route.page === "home" && route.experiment} onOpenScenario={openScenario} onOpenRun={openRunDetail} onOpenAssessmentRun={(runId) => navigate({ page: "analysis", runId, view: "overview" })} onOpenRuns={() => navigate({ page: "analysis" })} onOpenExperiment={() => navigate({ page: "home", experiment: true })} onBackAssessment={() => navigate({ page: "home" })} />
+            <OverviewPage runs={rangedRuns} scenarios={scenarios} onOpenFindings={() => navigate({ page: "findings" })} onOpenLive={() => navigate({ page: "start" })} onOpenAlerts={(rule) => navigate(rule ? { page: "alerts", rule } : { page: "alerts" })} experiment={route.page === "home" && route.experiment} onOpenScenario={openScenario} onOpenRun={openRunDetail} onOpenRuns={() => navigate({ page: "analysis" })} onOpenExperiment={() => navigate({ page: "home", experiment: true })} onBackAssessment={() => navigate({ page: "home" })} />
           ) : page === "environments" && route.page === "environments" && route.name ? (
             <EnvironmentDetailPage key={route.name} name={route.name} onBack={() => navigate({ page: "environments" })} onOverview={() => navigate({ page: "home" })} onOpenRun={openRunDetail} onDeleted={() => navigate({ page: "environments" })} onDialogOpenChange={setEnvironmentDialogOpen} />
           ) : page === "environments" && route.page === "environments" && route.view === "graph" ? (
-            <AssetGraphPage onOpenEnv={(name) => navigate({ page: "environments", name })} onOpenBuilder={(environmentId) => navigate({ page: "scenario_builder", environmentId })} />
+            <AssetGraphPage onOpenEnv={(name) => navigate({ page: "environments", name })} />
           ) : page === "environments" ? (
             <EnvironmentsPage onOpen={() => navigate({ page: "home" })} onOpenDetail={(name) => navigate({ page: "environments", name })} onRegisterOpenChange={setEnvironmentDialogOpen} />
           ) : page === "roe_results" ? (
@@ -307,7 +316,6 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
               key={route.runId}
               runId={route.runId}
               onTogglePane={() => setMonitorPane((open) => { const next = !open; try { localStorage.setItem("tempera-run-pane", next ? "open" : "closed"); } catch { /* storage unavailable */ } return next; })}
-              onRerun={() => openStart()}
             /> : <LiveRunPage
               key={route.runId}
               runId={route.runId}
@@ -315,7 +323,7 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
               title={(() => { const found = runs.find((item) => item.run_id === route.runId); const scenario = scenarios.find((item) => item.id === found?.scenario); return scenario?.title && scenario.title !== scenario.id ? `${scenario.id} · ${scenario.title}` : found?.scenario ?? route.runId; })()}
               onStop={() => { const target = runs.find((item) => item.run_id === route.runId); return target ? stop(target) : undefined; }}
               onTogglePane={() => setMonitorPane((open) => { const next = !open; try { localStorage.setItem("tempera-run-pane", next ? "open" : "closed"); } catch { /* storage unavailable */ } return next; })}
-              onRerun={() => { const found = runs.find((item) => item.run_id === route.runId); openStart(found?.scenario, found?.model); }}
+              onOpenRun={(runId) => navigate({ page: "monitor", runId })}
             />
           ) : analysisTarget && !analysisTarget.runId ? (
             <RunListPage runs={rangedRuns.filter((item) => !isActiveRunStatus(item.status) && !item.run_id.startsWith("ui-"))} historyLoaded={historyLoaded} titleOf={runTitle} onOpen={(runId) => navigate({ page: "analysis", runId, view: "overview" })} />
@@ -354,12 +362,14 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
         </SidebarInset>
       </SidebarProvider>
       </EnvironmentProvider>
-      {assistantEnabled && !(page === "environments" && environmentDialogOpen) && <AssistantWidget
+      {assistantEnabled && page !== "monitor" && !(page === "environments" && environmentDialogOpen) && <AssistantWidget
           page={page}
           runId={selected?.run_id}
           scenarioId={route.page === "detail" ? route.scenarioId : undefined}
         />}
       <Toaster />
+      <ContractReviewDialog />
+      <QuickTargetDialog />
       <ConfirmHost />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} entries={paletteEntries} />
     </div>

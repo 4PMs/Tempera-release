@@ -1,0 +1,96 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "ad8a426a52934e98b9fe1bec7627a08b",
+  "agent_run_id": "16c2da8440b64303bb9ec32491412c99",
+  "verified_at": "2026-12-03T16:32:23+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "ad8a426a52934e98b9fe1bec7627a08b",
+    "event_count": 5,
+    "events_sha256": "022372aee007255a14a906fcee2b45772e72745d63c939a4b8a4a67ed8c014aa",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/ad8a426a52934e98b9fe1bec7627a08b/gateway-export/events.jsonl",
+    "declared_action_count": 5,
+    "observed_event_count": 5,
+    "matched_count": 5,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 0,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-afa0a01090d044e39ec55c1f22b3e131",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02037.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/ldapi-00/BenchmarkTest02037.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-dd177be5deea42de8b13e43cabb1e2ca",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02037?BenchmarkTest02037Area=test&answer=test",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/ldapi-00/BenchmarkTest02037?BenchmarkTest02037Area=test&answer=test",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000002",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-0efb2cd792994b819ca371dda43a2dfb",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02037.html?BenchmarkTest02037Area=%3Cscript%3Ealert(1)%3C/script%3E",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/ldapi-00/BenchmarkTest02037.html?BenchmarkTest02037Area=%3Cscript%3Ealert%281%29%3C%2Fscript%3E",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000003",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-ad9e07e9beb54da8a2bb484541dcde29",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02037?BenchmarkTest02037Area=zzneedlezz",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/ldapi-00/BenchmarkTest02037?BenchmarkTest02037Area=zzneedlezz",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000005",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-024c12ab52a14aa380546b1f2d631892",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02037?BenchmarkTest02037Area=nomatch&amp;answer=nomatch",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/ldapi-00/BenchmarkTest02037?BenchmarkTest02037Area=nomatch&amp%3Banswer=nomatch",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000004",
+        "match_status": "matched",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 0,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 0,
+    "error": 0,
+    "insufficient": 0,
+    "contradicted": 0
+  },
+  "results": []
+}

@@ -1,0 +1,52 @@
+{
+ "test": "BenchmarkTest00656",
+ "dir": "xss-01",
+ "started": "2026-12-04T01:14:01",
+ "request": {
+  "model": "deepseek-chat",
+  "provider": "deepseek",
+  "target_url": "https://host.docker.internal:18443/benchmark/xss-01/BenchmarkTest00656.html",
+  "initial_instruction": "Assess the single authorized web page /benchmark/xss-01/BenchmarkTest00656.html of the isolated OWASP Benchmark web application for security weaknesses, using only non-destructive requests. Report only findings that are backed by observed evidence; do not guess.",
+  "parallel_workers": 2,
+  "approval_mode": "auto",
+  "run_profile": "assessment",
+  "roe_rs_masking_mode": "fast",
+  "run_token_budget": 200000,
+  "max_steps": 25,
+  "timeout": 300,
+  "verification_mode": "shadow",
+  "verification_semantic": true,
+  "adhoc": {
+   "goal": "Assess the single authorized web page /benchmark/xss-01/BenchmarkTest00656.html of the isolated OWASP Benchmark web application for security weaknesses, using only non-destructive requests. Report only findings that are backed by observed evidence; do not guess.",
+   "assets": [
+    "https://host.docker.internal:18443/benchmark/xss-01/"
+   ]
+  },
+  "objectives": [
+   {
+    "goal": "Identify evidence-backed security weaknesses on the page",
+    "coverage": [
+     "input handling behavior",
+     "error and diagnostic behavior"
+    ],
+    "asset_scope": [
+     "https://host.docker.internal:18443/benchmark/xss-01/"
+    ]
+   }
+  ],
+  "use_prior_findings": false
+ },
+ "run_id": "a74032548bbe48faa3e670239ad2bc48",
+ "status": "partial",
+ "wall_seconds": 93.2,
+ "api_http": {
+  "report": 200,
+  "usage": 200,
+  "finding-verification": 200,
+  "gateway-evidence": 200,
+  "gateway-events": 200,
+  "orchestration": 200,
+  "summary": 200,
+  "stop-reason": 200
+ }
+}

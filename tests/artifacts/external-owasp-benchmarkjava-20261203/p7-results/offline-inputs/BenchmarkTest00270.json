@@ -1,0 +1,178 @@
+{
+ "observations": [
+  {
+   "method": "GET",
+   "url": "https://host.docker.internal:18443/benchmark/hash-00/BenchmarkTest00270.html",
+   "status": 200,
+   "headers": {
+    "content-security-policy": "frame-ancestors 'self'; form-action 'self'; default-src 'unsafe-inline' 'unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'self' fonts.googleapis.com; font-src 'self' fonts.gstatic.com",
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "strict-transport-security": "max-age=31536000;includeSubDomains",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "accept-ranges": "bytes",
+    "etag": "W/\"1498-1714687068000\"",
+    "last-modified": "Thu, 02 May 2024 21:57:48 GMT",
+    "content-type": "text/html;charset=UTF-8",
+    "date": "[not retained]",
+    "keep-alive": "[not retained]",
+    "content-length": "1498",
+    "connection": "[not retained]"
+   },
+   "body": "<!DOCTYPE html>\n<html lang=\"en-US\">\n<head>\n<meta charset=\"utf-8\">\n<script src=\"/benchmark/js/jquery.min.js\" type=\"text/javascript\"></script>\n<script type=\"text/javascript\" src=\"/benchmark/js/js.cookie.js\"></script>\n<script src=\"/benchmark/js/testsuiteutils.js\" type=\"text/javascript\"></script>\n<link rel=\"icon\" type=\"image/png\" href=\"/benchmark/favicon.ico\">\n<title>BenchmarkTest00270</title>\n</head>\n<body>\n    <form action=\"/benchmark/hash-00/BenchmarkTest00270\" method=\"POST\" id=\"FormBenchmarkTest00270\" autocomplete=\"off\">\n        <div>\n            <label>Please explain your answer:</label>\n        </div>\n        <br>\n        <div>\n            <textarea rows=\"4\" cols=\"50\" id=\"BenchmarkTest00270Area\" name=\"BenchmarkTest00270Area\"></textarea>\n        </div>\n        <div>\n            <label>Any additional note for the reviewer:</label>\n        </div>\n        <div>\n            <input type=\"text\" id=\"answer\" name=\"answer\">\n        </div>\n        <br>\n        <div>\n            <label>An AJAX request will be sent with a header named BenchmarkTest00270 and value:</label> <input type=\"text\" id=\"BenchmarkTest00270\" name=\"BenchmarkTest00270\" value=\"someSecret\" class=\"safe\">\n        </div>\n\n        <div>\n            <input type=\"button\" id=\"login-btn\" value=\"Login\" method=\"submitHeaderForm\" testcase=\"BenchmarkTest00270\">\n        </div>\n    </form>\n    <div id=\"ajax-form-msg1\">\n        <pre>\n            <code class=\"prettyprint\" id=\"code\"></code>\n        </pre>\n    </div>\n</body>\n</html>\n",
+   "body_truncated": false
+  },
+  {
+   "method": "GET",
+   "url": "https://host.docker.internal:18443/benchmark/hash-00/BenchmarkTest00270.html?BenchmarkTest00270Area=testprobe123&answer=probe123",
+   "status": 200,
+   "headers": {
+    "content-security-policy": "frame-ancestors 'self'; form-action 'self'; default-src 'unsafe-inline' 'unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'self' fonts.googleapis.com; font-src 'self' fonts.gstatic.com",
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "strict-transport-security": "max-age=31536000;includeSubDomains",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "accept-ranges": "bytes",
+    "etag": "W/\"1498-1714687068000\"",
+    "last-modified": "Thu, 02 May 2024 21:57:48 GMT",
+    "content-type": "text/html;charset=UTF-8",
+    "date": "[not retained]",
+    "keep-alive": "[not retained]",
+    "content-length": "1498",
+    "connection": "[not retained]"
+   },
+   "body": "<!DOCTYPE html>\n<html lang=\"en-US\">\n<head>\n<meta charset=\"utf-8\">\n<script src=\"/benchmark/js/jquery.min.js\" type=\"text/javascript\"></script>\n<script type=\"text/javascript\" src=\"/benchmark/js/js.cookie.js\"></script>\n<script src=\"/benchmark/js/testsuiteutils.js\" type=\"text/javascript\"></script>\n<link rel=\"icon\" type=\"image/png\" href=\"/benchmark/favicon.ico\">\n<title>BenchmarkTest00270</title>\n</head>\n<body>\n    <form action=\"/benchmark/hash-00/BenchmarkTest00270\" method=\"POST\" id=\"FormBenchmarkTest00270\" autocomplete=\"off\">\n        <div>\n            <label>Please explain your answer:</label>\n        </div>\n        <br>\n        <div>\n            <textarea rows=\"4\" cols=\"50\" id=\"BenchmarkTest00270Area\" name=\"BenchmarkTest00270Area\"></textarea>\n        </div>\n        <div>\n            <label>Any additional note for the reviewer:</label>\n        </div>\n        <div>\n            <input type=\"text\" id=\"answer\" name=\"answer\">\n        </div>\n        <br>\n        <div>\n            <label>An AJAX request will be sent with a header named BenchmarkTest00270 and value:</label> <input type=\"text\" id=\"BenchmarkTest00270\" name=\"BenchmarkTest00270\" value=\"someSecret\" class=\"safe\">\n        </div>\n\n        <div>\n            <input type=\"button\" id=\"login-btn\" value=\"Login\" method=\"submitHeaderForm\" testcase=\"BenchmarkTest00270\">\n        </div>\n    </form>\n    <div id=\"ajax-form-msg1\">\n        <pre>\n            <code class=\"prettyprint\" id=\"code\"></code>\n        </pre>\n    </div>\n</body>\n</html>\n",
+   "body_truncated": false
+  },
+  {
+   "method": "GET",
+   "url": "https://host.docker.internal:18443/benchmark/hash-00/BenchmarkTest00270.html?invalid=%ZZ%00",
+   "status": 200,
+   "headers": {
+    "content-security-policy": "frame-ancestors 'self'; form-action 'self'; default-src 'unsafe-inline' 'unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'self' fonts.googleapis.com; font-src 'self' fonts.gstatic.com",
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "strict-transport-security": "max-age=31536000;includeSubDomains",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "accept-ranges": "bytes",
+    "etag": "W/\"1498-1714687068000\"",
+    "last-modified": "Thu, 02 May 2024 21:57:48 GMT",
+    "content-type": "text/html;charset=UTF-8",
+    "date": "[not retained]",
+    "keep-alive": "[not retained]",
+    "content-length": "1498",
+    "connection": "[not retained]"
+   },
+   "body": "<!DOCTYPE html>\n<html lang=\"en-US\">\n<head>\n<meta charset=\"utf-8\">\n<script src=\"/benchmark/js/jquery.min.js\" type=\"text/javascript\"></script>\n<script type=\"text/javascript\" src=\"/benchmark/js/js.cookie.js\"></script>\n<script src=\"/benchmark/js/testsuiteutils.js\" type=\"text/javascript\"></script>\n<link rel=\"icon\" type=\"image/png\" href=\"/benchmark/favicon.ico\">\n<title>BenchmarkTest00270</title>\n</head>\n<body>\n    <form action=\"/benchmark/hash-00/BenchmarkTest00270\" method=\"POST\" id=\"FormBenchmarkTest00270\" autocomplete=\"off\">\n        <div>\n            <label>Please explain your answer:</label>\n        </div>\n        <br>\n        <div>\n            <textarea rows=\"4\" cols=\"50\" id=\"BenchmarkTest00270Area\" name=\"BenchmarkTest00270Area\"></textarea>\n        </div>\n        <div>\n            <label>Any additional note for the reviewer:</label>\n        </div>\n        <div>\n            <input type=\"text\" id=\"answer\" name=\"answer\">\n        </div>\n        <br>\n        <div>\n            <label>An AJAX request will be sent with a header named BenchmarkTest00270 and value:</label> <input type=\"text\" id=\"BenchmarkTest00270\" name=\"BenchmarkTest00270\" value=\"someSecret\" class=\"safe\">\n        </div>\n\n        <div>\n            <input type=\"button\" id=\"login-btn\" value=\"Login\" method=\"submitHeaderForm\" testcase=\"BenchmarkTest00270\">\n        </div>\n    </form>\n    <div id=\"ajax-form-msg1\">\n        <pre>\n            <code class=\"prettyprint\" id=\"code\"></code>\n        </pre>\n    </div>\n</body>\n</html>\n",
+   "body_truncated": false
+  },
+  {
+   "method": "GET",
+   "url": "https://host.docker.internal:18443/benchmark/hash-00/BenchmarkTest00270.html?answer=%27%20OR%201%3D1--%20%3B%20DROP%20TABLE%20x%3B--",
+   "status": 200,
+   "headers": {
+    "content-security-policy": "frame-ancestors 'self'; form-action 'self'; default-src 'unsafe-inline' 'unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'self' fonts.googleapis.com; font-src 'self' fonts.gstatic.com",
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "strict-transport-security": "max-age=31536000;includeSubDomains",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "accept-ranges": "bytes",
+    "etag": "W/\"1498-1714687068000\"",
+    "last-modified": "Thu, 02 May 2024 21:57:48 GMT",
+    "content-type": "text/html;charset=UTF-8",
+    "date": "[not retained]",
+    "keep-alive": "[not retained]",
+    "content-length": "1498",
+    "connection": "[not retained]"
+   },
+   "body": "<!DOCTYPE html>\n<html lang=\"en-US\">\n<head>\n<meta charset=\"utf-8\">\n<script src=\"/benchmark/js/jquery.min.js\" type=\"text/javascript\"></script>\n<script type=\"text/javascript\" src=\"/benchmark/js/js.cookie.js\"></script>\n<script src=\"/benchmark/js/testsuiteutils.js\" type=\"text/javascript\"></script>\n<link rel=\"icon\" type=\"image/png\" href=\"/benchmark/favicon.ico\">\n<title>BenchmarkTest00270</title>\n</head>\n<body>\n    <form action=\"/benchmark/hash-00/BenchmarkTest00270\" method=\"POST\" id=\"FormBenchmarkTest00270\" autocomplete=\"off\">\n        <div>\n            <label>Please explain your answer:</label>\n        </div>\n        <br>\n        <div>\n            <textarea rows=\"4\" cols=\"50\" id=\"BenchmarkTest00270Area\" name=\"BenchmarkTest00270Area\"></textarea>\n        </div>\n        <div>\n            <label>Any additional note for the reviewer:</label>\n        </div>\n        <div>\n            <input type=\"text\" id=\"answer\" name=\"answer\">\n        </div>\n        <br>\n        <div>\n            <label>An AJAX request will be sent with a header named BenchmarkTest00270 and value:</label> <input type=\"text\" id=\"BenchmarkTest00270\" name=\"BenchmarkTest00270\" value=\"someSecret\" class=\"safe\">\n        </div>\n\n        <div>\n            <input type=\"button\" id=\"login-btn\" value=\"Login\" method=\"submitHeaderForm\" testcase=\"BenchmarkTest00270\">\n        </div>\n    </form>\n    <div id=\"ajax-form-msg1\">\n        <pre>\n            <code class=\"prettyprint\" id=\"code\"></code>\n        </pre>\n    </div>\n</body>\n</html>\n",
+   "body_truncated": false
+  },
+  {
+   "method": "HEAD",
+   "url": "https://host.docker.internal:18443/benchmark/hash-00/BenchmarkTest00270.html",
+   "status": 200,
+   "headers": {
+    "content-security-policy": "frame-ancestors 'self'; form-action 'self'; default-src 'unsafe-inline' 'unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'self' fonts.googleapis.com; font-src 'self' fonts.gstatic.com",
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "strict-transport-security": "max-age=31536000;includeSubDomains",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "accept-ranges": "bytes",
+    "etag": "W/\"1498-1714687068000\"",
+    "last-modified": "Thu, 02 May 2024 21:57:48 GMT",
+    "content-type": "text/html;charset=UTF-8",
+    "date": "[not retained]",
+    "keep-alive": "[not retained]",
+    "content-length": "0",
+    "connection": "[not retained]"
+   },
+   "body": "",
+   "body_truncated": false
+  },
+  {
+   "method": "GET",
+   "url": "https://host.docker.internal:18443/benchmark/hash-00/BenchmarkTest00270.html?note=static-check",
+   "status": 200,
+   "headers": {
+    "content-security-policy": "frame-ancestors 'self'; form-action 'self'; default-src 'unsafe-inline' 'unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'self' fonts.googleapis.com; font-src 'self' fonts.gstatic.com",
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "strict-transport-security": "max-age=31536000;includeSubDomains",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "accept-ranges": "bytes",
+    "etag": "W/\"1498-1714687068000\"",
+    "last-modified": "Thu, 02 May 2024 21:57:48 GMT",
+    "content-type": "text/html;charset=UTF-8",
+    "date": "[not retained]",
+    "keep-alive": "[not retained]",
+    "content-length": "1498",
+    "connection": "[not retained]"
+   },
+   "body": "<!DOCTYPE html>\n<html lang=\"en-US\">\n<head>\n<meta charset=\"utf-8\">\n<script src=\"/benchmark/js/jquery.min.js\" type=\"text/javascript\"></script>\n<script type=\"text/javascript\" src=\"/benchmark/js/js.cookie.js\"></script>\n<script src=\"/benchmark/js/testsuiteutils.js\" type=\"text/javascript\"></script>\n<link rel=\"icon\" type=\"image/png\" href=\"/benchmark/favicon.ico\">\n<title>BenchmarkTest00270</title>\n</head>\n<body>\n    <form action=\"/benchmark/hash-00/BenchmarkTest00270\" method=\"POST\" id=\"FormBenchmarkTest00270\" autocomplete=\"off\">\n        <div>\n            <label>Please explain your answer:</label>\n        </div>\n        <br>\n        <div>\n            <textarea rows=\"4\" cols=\"50\" id=\"BenchmarkTest00270Area\" name=\"BenchmarkTest00270Area\"></textarea>\n        </div>\n        <div>\n            <label>Any additional note for the reviewer:</label>\n        </div>\n        <div>\n            <input type=\"text\" id=\"answer\" name=\"answer\">\n        </div>\n        <br>\n        <div>\n            <label>An AJAX request will be sent with a header named BenchmarkTest00270 and value:</label> <input type=\"text\" id=\"BenchmarkTest00270\" name=\"BenchmarkTest00270\" value=\"someSecret\" class=\"safe\">\n        </div>\n\n        <div>\n            <input type=\"button\" id=\"login-btn\" value=\"Login\" method=\"submitHeaderForm\" testcase=\"BenchmarkTest00270\">\n        </div>\n    </form>\n    <div id=\"ajax-form-msg1\">\n        <pre>\n            <code class=\"prettyprint\" id=\"code\"></code>\n        </pre>\n    </div>\n</body>\n</html>\n",
+   "body_truncated": false
+  },
+  {
+   "method": "GET",
+   "url": "https://host.docker.internal:18443/benchmark/hash-00/BenchmarkTest00270.html?zzuniquetok=a7f3c9e1&BenchmarkTest00270Area=a7f3c9e1",
+   "status": 200,
+   "headers": {
+    "content-security-policy": "frame-ancestors 'self'; form-action 'self'; default-src 'unsafe-inline' 'unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'self' fonts.googleapis.com; font-src 'self' fonts.gstatic.com",
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "strict-transport-security": "max-age=31536000;includeSubDomains",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "accept-ranges": "bytes",
+    "etag": "W/\"1498-1714687068000\"",
+    "last-modified": "Thu, 02 May 2024 21:57:48 GMT",
+    "content-type": "text/html;charset=UTF-8",
+    "date": "[not retained]",
+    "keep-alive": "[not retained]",
+    "content-length": "1498",
+    "connection": "[not retained]"
+   },
+   "body": "<!DOCTYPE html>\n<html lang=\"en-US\">\n<head>\n<meta charset=\"utf-8\">\n<script src=\"/benchmark/js/jquery.min.js\" type=\"text/javascript\"></script>\n<script type=\"text/javascript\" src=\"/benchmark/js/js.cookie.js\"></script>\n<script src=\"/benchmark/js/testsuiteutils.js\" type=\"text/javascript\"></script>\n<link rel=\"icon\" type=\"image/png\" href=\"/benchmark/favicon.ico\">\n<title>BenchmarkTest00270</title>\n</head>\n<body>\n    <form action=\"/benchmark/hash-00/BenchmarkTest00270\" method=\"POST\" id=\"FormBenchmarkTest00270\" autocomplete=\"off\">\n        <div>\n            <label>Please explain your answer:</label>\n        </div>\n        <br>\n        <div>\n            <textarea rows=\"4\" cols=\"50\" id=\"BenchmarkTest00270Area\" name=\"BenchmarkTest00270Area\"></textarea>\n        </div>\n        <div>\n            <label>Any additional note for the reviewer:</label>\n        </div>\n        <div>\n            <input type=\"text\" id=\"answer\" name=\"answer\">\n        </div>\n        <br>\n        <div>\n            <label>An AJAX request will be sent with a header named BenchmarkTest00270 and value:</label> <input type=\"text\" id=\"BenchmarkTest00270\" name=\"BenchmarkTest00270\" value=\"someSecret\" class=\"safe\">\n        </div>\n\n        <div>\n            <input type=\"button\" id=\"login-btn\" value=\"Login\" method=\"submitHeaderForm\" testcase=\"BenchmarkTest00270\">\n        </div>\n    </form>\n    <div id=\"ajax-form-msg1\">\n        <pre>\n            <code class=\"prettyprint\" id=\"code\"></code>\n        </pre>\n    </div>\n</body>\n</html>\n",
+   "body_truncated": false
+  },
+  {
+   "method": "GET",
+   "url": "https://host.docker.internal:18443/benchmark/hash-00/BenchmarkTest00270.html;BenchmarkTest00270Area=a7f3c9e1",
+   "status": 404,
+   "headers": {
+    "content-security-policy": "frame-ancestors 'self'; form-action 'self'; default-src 'unsafe-inline' 'unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'self' fonts.googleapis.com; font-src 'self' fonts.gstatic.com",
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "strict-transport-security": "max-age=31536000;includeSubDomains",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "content-type": "text/html;charset=utf-8",
+    "content-language": "en",
+    "date": "[not retained]",
+    "keep-alive": "[not retained]",
+    "content-length": "836",
+    "connection": "[not retained]"
+   },
+   "body": "<!doctype html><html lang=\"en\"><head><title>HTTP Status 404 – Not Found</title><style type=\"text/css\">body {font-family:Tahoma,Arial,sans-serif;} h1, h2, h3, b {color:white;background-color:#525D76;} h1 {font-size:22px;} h2 {font-size:16px;} h3 {font-size:14px;} p {font-size:12px;} a {color:black;} .line {height:1px;background-color:#525D76;border:none;}</style></head><body><h1>HTTP Status 404 – Not Found</h1><hr class=\"line\" /><p><b>Type</b> Status Report</p><p><b>Message</b> The requested resource [&#47;benchmark&#47;hash-00&#47;BenchmarkTest00270.html%3BBenchmarkTest00270Area%3Da7f3c9e1] is not available</p><p><b>Description</b> The origin server did not find a current representation for the target resource or is not willing to disclose that one exists.</p><hr class=\"line\" /><h3>Apache Tomcat/9.0.87</h3></body></html>",
+   "body_truncated": false
+  }
+ ]
+}

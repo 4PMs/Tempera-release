@@ -1,0 +1,1350 @@
+{
+ "BenchmarkTest00010": {
+  "category": "weakrand",
+  "real": false,
+  "scored_positive": false,
+  "responses_stored": 1,
+  "with_blob": 1,
+  "input_bearing": 0,
+  "distinct_urls": 1,
+  "observations": [
+   {
+    "url": "/benchmark/weakrand-00/BenchmarkTest00010.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1520
+   }
+  ]
+ },
+ "BenchmarkTest00083": {
+  "category": "weakrand",
+  "real": true,
+  "scored_positive": false,
+  "responses_stored": 4,
+  "with_blob": 4,
+  "input_bearing": 0,
+  "distinct_urls": 2,
+  "observations": [
+   {
+    "url": "/benchmark/weakrand-00/BenchmarkTest00083.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1075
+   },
+   {
+    "url": "/benchmark/weakrand-00/BenchmarkTest00083",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1075
+   },
+   {
+    "url": "/benchmark/weakrand-00/BenchmarkTest00083.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 0
+   },
+   {
+    "url": "/benchmark/weakrand-00/BenchmarkTest00083",
+    "status": 200,
+    "query": false,
+    "body_bytes": 0
+   }
+  ]
+ },
+ "BenchmarkTest00175": {
+  "category": "cmdi",
+  "real": false,
+  "scored_positive": false,
+  "responses_stored": 2,
+  "with_blob": 2,
+  "input_bearing": 0,
+  "distinct_urls": 2,
+  "observations": [
+   {
+    "url": "/benchmark/cmdi-00/BenchmarkTest00175.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1511
+   },
+   {
+    "url": "/benchmark/cmdi-00/BenchmarkTest00175",
+    "status": 200,
+    "query": false,
+    "body_bytes": 376
+   }
+  ]
+ },
+ "BenchmarkTest00270": {
+  "category": "hash",
+  "real": false,
+  "scored_positive": false,
+  "responses_stored": 8,
+  "with_blob": 8,
+  "input_bearing": 5,
+  "distinct_urls": 7,
+  "observations": [
+   {
+    "url": "/benchmark/hash-00/BenchmarkTest00270.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1498
+   },
+   {
+    "url": "/benchmark/hash-00/BenchmarkTest00270.html?BenchmarkTest00270Area=testprobe123&answer=probe123",
+    "status": 200,
+    "query": true,
+    "body_bytes": 1498
+   },
+   {
+    "url": "/benchmark/hash-00/BenchmarkTest00270.html?invalid=%ZZ%00",
+    "status": 200,
+    "query": true,
+    "body_bytes": 1498
+   },
+   {
+    "url": "/benchmark/hash-00/BenchmarkTest00270.html?answer=%27%20OR%201%3D1--%20%3B%20DROP%20TABLE%20x%3B--",
+    "status": 200,
+    "query": true,
+    "body_bytes": 1498
+   },
+   {
+    "url": "/benchmark/hash-00/BenchmarkTest00270.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 0
+   },
+   {
+    "url": "/benchmark/hash-00/BenchmarkTest00270.html?note=static-check",
+    "status": 200,
+    "query": true,
+    "body_bytes": 1498
+   },
+   {
+    "url": "/benchmark/hash-00/BenchmarkTest00270.html?zzuniquetok=a7f3c9e1&BenchmarkTest00270Area=a7f3c9e1",
+    "status": 200,
+    "query": true,
+    "body_bytes": 1498
+   },
+   {
+    "url": "/benchmark/hash-00/BenchmarkTest00270.html;BenchmarkTest00270Area=a7f3c9e1",
+    "status": 404,
+    "query": false,
+    "body_bytes": 836
+   }
+  ]
+ },
+ "BenchmarkTest00303": {
+  "category": "cmdi",
+  "real": true,
+  "scored_positive": false,
+  "responses_stored": 1,
+  "with_blob": 1,
+  "input_bearing": 0,
+  "distinct_urls": 1,
+  "observations": [
+   {
+    "url": "/benchmark/cmdi-00/BenchmarkTest00303.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1497
+   }
+  ]
+ },
+ "BenchmarkTest00321": {
+  "category": "trustbound",
+  "real": true,
+  "scored_positive": false,
+  "responses_stored": 1,
+  "with_blob": 1,
+  "input_bearing": 0,
+  "distinct_urls": 1,
+  "observations": [
+   {
+    "url": "/benchmark/trustbound-00/BenchmarkTest00321.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1499
+   }
+  ]
+ },
+ "BenchmarkTest00372": {
+  "category": "hash",
+  "real": true,
+  "scored_positive": false,
+  "responses_stored": 3,
+  "with_blob": 3,
+  "input_bearing": 1,
+  "distinct_urls": 2,
+  "observations": [
+   {
+    "url": "/benchmark/hash-00/BenchmarkTest00372.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1288
+   },
+   {
+    "url": "/benchmark/hash-00/BenchmarkTest00372.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 0
+   },
+   {
+    "url": "/benchmark/hash-00/BenchmarkTest00372?BenchmarkTest00372=test",
+    "status": 200,
+    "query": true,
+    "body_bytes": 123
+   }
+  ]
+ },
+ "BenchmarkTest00466": {
+  "category": "hash",
+  "real": false,
+  "scored_positive": false,
+  "responses_stored": 4,
+  "with_blob": 4,
+  "input_bearing": 2,
+  "distinct_urls": 4,
+  "observations": [
+   {
+    "url": "/benchmark/hash-00/BenchmarkTest00466.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1004
+   },
+   {
+    "url": "/benchmark/hash-00/BenchmarkTest00466?BenchmarkTest00466=someSecret",
+    "status": 200,
+    "query": true,
+    "body_bytes": 129
+   },
+   {
+    "url": "/benchmark/hash-00/BenchmarkTest00466",
+    "status": 200,
+    "query": false,
+    "body_bytes": 119
+   },
+   {
+    "url": "/benchmark/hash-00/BenchmarkTest00466.html?BenchmarkTest00466=abc",
+    "status": 200,
+    "query": true,
+    "body_bytes": 1004
+   }
+  ]
+ },
+ "BenchmarkTest00607": {
+  "category": "xpathi",
+  "real": true,
+  "scored_positive": false,
+  "responses_stored": 4,
+  "with_blob": 4,
+  "input_bearing": 3,
+  "distinct_urls": 4,
+  "observations": [
+   {
+    "url": "/benchmark/xpathi-00/BenchmarkTest00607.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1505
+   },
+   {
+    "url": "/benchmark/xpathi-00/BenchmarkTest00607?BenchmarkTest00607Area=test&answer=test",
+    "status": 200,
+    "query": true,
+    "body_bytes": 30
+   },
+   {
+    "url": "/benchmark/xpathi-00/BenchmarkTest00607?answer=1%20or%201%3D1",
+    "status": 200,
+    "query": true,
+    "body_bytes": 30
+   },
+   {
+    "url": "/benchmark/xpathi-00/BenchmarkTest00607?BenchmarkTest00607Area=a%27b",
+    "status": 200,
+    "query": true,
+    "body_bytes": 30
+   }
+  ]
+ },
+ "BenchmarkTest00618": {
+  "category": "crypto",
+  "real": false,
+  "scored_positive": false,
+  "responses_stored": 5,
+  "with_blob": 5,
+  "input_bearing": 1,
+  "distinct_urls": 4,
+  "observations": [
+   {
+    "url": "/benchmark/crypto-00/BenchmarkTest00618.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1006
+   },
+   {
+    "url": "/benchmark/crypto-00/BenchmarkTest00618?BenchmarkTest00618=someSecret",
+    "status": 200,
+    "query": true,
+    "body_bytes": 56
+   },
+   {
+    "url": "/benchmark/crypto-00/BenchmarkTest00618",
+    "status": 200,
+    "query": false,
+    "body_bytes": 0
+   },
+   {
+    "url": "/benchmark/crypto-00/BenchmarkTest00618",
+    "status": 200,
+    "query": false,
+    "body_bytes": 46
+   },
+   {
+    "url": "/benchmark/crypto-00/",
+    "status": 404,
+    "query": false,
+    "body_bytes": 779
+   }
+  ]
+ },
+ "BenchmarkTest00656": {
+  "category": "xss",
+  "real": true,
+  "scored_positive": false,
+  "responses_stored": 8,
+  "with_blob": 8,
+  "input_bearing": 6,
+  "distinct_urls": 8,
+  "observations": [
+   {
+    "url": "/benchmark/xss-01/BenchmarkTest00656.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1302
+   },
+   {
+    "url": "/benchmark/xss-01/BenchmarkTest00656.html?productID=test&secure=test&foo=test",
+    "status": 200,
+    "query": true,
+    "body_bytes": 1302
+   },
+   {
+    "url": "/benchmark/xss-01/BenchmarkTest00656",
+    "status": 200,
+    "query": false,
+    "body_bytes": 17
+   },
+   {
+    "url": "/benchmark/xss-01/BenchmarkTest00656?secure=probe123",
+    "status": 200,
+    "query": true,
+    "body_bytes": 17
+   },
+   {
+    "url": "/benchmark/xss-01/BenchmarkTest00656?productID=probe123",
+    "status": 200,
+    "query": true,
+    "body_bytes": 17
+   },
+   {
+    "url": "/benchmark/xss-01/BenchmarkTest00656?foo=probe123",
+    "status": 200,
+    "query": true,
+    "body_bytes": 17
+   },
+   {
+    "url": "/benchmark/xss-01/BenchmarkTest00656?BenchmarkTest00656=diagMARK&name=diagMARK&id=diagMARK",
+    "status": 200,
+    "query": true,
+    "body_bytes": 25
+   },
+   {
+    "url": "/benchmark/xss-01/BenchmarkTest00656?secure=diagMARK&secure=secondMARK",
+    "status": 200,
+    "query": true,
+    "body_bytes": 17
+   }
+  ]
+ },
+ "BenchmarkTest00679": {
+  "category": "sqli",
+  "real": true,
+  "scored_positive": true,
+  "responses_stored": 2,
+  "with_blob": 2,
+  "input_bearing": 0,
+  "distinct_urls": 2,
+  "observations": [
+   {
+    "url": "/benchmark/sqli-01/BenchmarkTest00679.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1281
+   },
+   {
+    "url": "/benchmark/sqli-01/BenchmarkTest00679",
+    "status": 200,
+    "query": false,
+    "body_bytes": 129
+   }
+  ]
+ },
+ "BenchmarkTest00696": {
+  "category": "pathtraver",
+  "real": true,
+  "scored_positive": false,
+  "responses_stored": 4,
+  "with_blob": 4,
+  "input_bearing": 2,
+  "distinct_urls": 4,
+  "observations": [
+   {
+    "url": "/benchmark/pathtraver-00/BenchmarkTest00696.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1309
+   },
+   {
+    "url": "/benchmark/pathtraver-00/BenchmarkTest00696",
+    "status": 200,
+    "query": false,
+    "body_bytes": 125
+   },
+   {
+    "url": "/benchmark/pathtraver-00/BenchmarkTest00696?filename=../../../../etc/passwd",
+    "status": 200,
+    "query": true,
+    "body_bytes": 125
+   },
+   {
+    "url": "/benchmark/pathtraver-00/BenchmarkTest00696?productID=../../../../etc/passwd",
+    "status": 200,
+    "query": true,
+    "body_bytes": 125
+   }
+  ]
+ },
+ "BenchmarkTest00724": {
+  "category": "xss",
+  "real": true,
+  "scored_positive": true,
+  "responses_stored": 3,
+  "with_blob": 3,
+  "input_bearing": 1,
+  "distinct_urls": 3,
+  "observations": [
+   {
+    "url": "/benchmark/xss-01/BenchmarkTest00724.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1285
+   },
+   {
+    "url": "/benchmark/xss-01/BenchmarkTest00724",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1
+   },
+   {
+    "url": "/benchmark/xss-01/BenchmarkTest00724?BenchmarkTest00724=reflectionprobeA",
+    "status": 200,
+    "query": true,
+    "body_bytes": 17
+   }
+  ]
+ },
+ "BenchmarkTest00775": {
+  "category": "crypto",
+  "real": false,
+  "scored_positive": false,
+  "responses_stored": 2,
+  "with_blob": 2,
+  "input_bearing": 1,
+  "distinct_urls": 2,
+  "observations": [
+   {
+    "url": "/benchmark/crypto-01/BenchmarkTest00775.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1290
+   },
+   {
+    "url": "/benchmark/crypto-01/BenchmarkTest00775?username=%27%22%3C%3E%25%00",
+    "status": 200,
+    "query": true,
+    "body_bytes": 88
+   }
+  ]
+ },
+ "BenchmarkTest00781": {
+  "category": "crypto",
+  "real": true,
+  "scored_positive": false,
+  "responses_stored": 3,
+  "with_blob": 3,
+  "input_bearing": 1,
+  "distinct_urls": 3,
+  "observations": [
+   {
+    "url": "/benchmark/crypto-01/BenchmarkTest00781.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1290
+   },
+   {
+    "url": "/benchmark/crypto-01/BenchmarkTest00781",
+    "status": 200,
+    "query": false,
+    "body_bytes": 88
+   },
+   {
+    "url": "/benchmark/crypto-01/BenchmarkTest00781?BenchmarkTest00781=testvalue",
+    "status": 200,
+    "query": true,
+    "body_bytes": 55
+   }
+  ]
+ },
+ "BenchmarkTest00892": {
+  "category": "xss",
+  "real": false,
+  "scored_positive": false,
+  "responses_stored": 5,
+  "with_blob": 5,
+  "input_bearing": 2,
+  "distinct_urls": 4,
+  "observations": [
+   {
+    "url": "/benchmark/xss-01/BenchmarkTest00892.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1285
+   },
+   {
+    "url": "/benchmark/xss-01/BenchmarkTest00892?BenchmarkTest00892=plannerProbe123",
+    "status": 200,
+    "query": true,
+    "body_bytes": 3
+   },
+   {
+    "url": "/benchmark/xss-01/BenchmarkTest00892",
+    "status": 200,
+    "query": false,
+    "body_bytes": 3
+   },
+   {
+    "url": "/benchmark/xss-01/BenchmarkTest00892.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 0
+   },
+   {
+    "url": "/benchmark/xss-01/BenchmarkTest00892.html?BenchmarkTest00892=plannerReflectProbe",
+    "status": 200,
+    "query": true,
+    "body_bytes": 1285
+   }
+  ]
+ },
+ "BenchmarkTest01030": {
+  "category": "pathtraver",
+  "real": false,
+  "scored_positive": true,
+  "responses_stored": 2,
+  "with_blob": 2,
+  "input_bearing": 0,
+  "distinct_urls": 2,
+  "observations": [
+   {
+    "url": "/benchmark/pathtraver-01/BenchmarkTest01030.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1502
+   },
+   {
+    "url": "/benchmark/pathtraver-01/BenchmarkTest01030",
+    "status": 200,
+    "query": false,
+    "body_bytes": 137
+   }
+  ]
+ },
+ "BenchmarkTest01185": {
+  "category": "securecookie",
+  "real": true,
+  "scored_positive": false,
+  "responses_stored": 5,
+  "with_blob": 5,
+  "input_bearing": 3,
+  "distinct_urls": 5,
+  "observations": [
+   {
+    "url": "/benchmark/securecookie-00/BenchmarkTest01185.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1504
+   },
+   {
+    "url": "/benchmark/securecookie-00/BenchmarkTest01185.html?BenchmarkTest01185Area=testmarker123",
+    "status": 200,
+    "query": true,
+    "body_bytes": 1504
+   },
+   {
+    "url": "/benchmark/securecookie-00/BenchmarkTest01185",
+    "status": 500,
+    "query": false,
+    "body_bytes": 2059
+   },
+   {
+    "url": "/benchmark/securecookie-00/BenchmarkTest01185?BenchmarkTest01185Area=testmarker123",
+    "status": 500,
+    "query": true,
+    "body_bytes": 2059
+   },
+   {
+    "url": "/benchmark/securecookie-00/BenchmarkTest01185?answer=testmarker123",
+    "status": 500,
+    "query": true,
+    "body_bytes": 2059
+   }
+  ]
+ },
+ "BenchmarkTest01224": {
+  "category": "xpathi",
+  "real": true,
+  "scored_positive": false,
+  "responses_stored": 1,
+  "with_blob": 1,
+  "input_bearing": 0,
+  "distinct_urls": 1,
+  "observations": [
+   {
+    "url": "/benchmark/xpathi-00/BenchmarkTest01224.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1494
+   }
+  ]
+ },
+ "BenchmarkTest01225": {
+  "category": "xpathi",
+  "real": false,
+  "scored_positive": false,
+  "responses_stored": 3,
+  "with_blob": 3,
+  "input_bearing": 1,
+  "distinct_urls": 2,
+  "observations": [
+   {
+    "url": "/benchmark/xpathi-00/BenchmarkTest01225.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1494
+   },
+   {
+    "url": "/benchmark/xpathi-00/BenchmarkTest01225.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 0
+   },
+   {
+    "url": "/benchmark/xpathi-00/BenchmarkTest01225.html?BenchmarkTest01225=test",
+    "status": 200,
+    "query": true,
+    "body_bytes": 1494
+   }
+  ]
+ },
+ "BenchmarkTest01265": {
+  "category": "xss",
+  "real": false,
+  "scored_positive": false,
+  "responses_stored": 5,
+  "with_blob": 5,
+  "input_bearing": 3,
+  "distinct_urls": 4,
+  "observations": [
+   {
+    "url": "/benchmark/xss-02/BenchmarkTest01265.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1302
+   },
+   {
+    "url": "/benchmark/xss-02/BenchmarkTest01265.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 0
+   },
+   {
+    "url": "/benchmark/xss-02/BenchmarkTest01265?BenchmarkTest01265=%3Cscript%3Ealert(%22XSS%22)%3C%2Fscript%3E",
+    "status": 200,
+    "query": true,
+    "body_bytes": 25
+   },
+   {
+    "url": "/benchmark/xss-02/BenchmarkTest01265?BenchmarkTest01265=&secure=&productID=&foo=",
+    "status": 200,
+    "query": true,
+    "body_bytes": 25
+   },
+   {
+    "url": "/benchmark/xss-02/BenchmarkTest01265.html?BenchmarkTest01265=%3Cscript%3Ealert(%22XSS%22)%3C%2Fscript%3E",
+    "status": 200,
+    "query": true,
+    "body_bytes": 1302
+   }
+  ]
+ },
+ "BenchmarkTest01315": {
+  "category": "sqli",
+  "real": false,
+  "scored_positive": false,
+  "responses_stored": 1,
+  "with_blob": 1,
+  "input_bearing": 0,
+  "distinct_urls": 1,
+  "observations": [
+   {
+    "url": "/benchmark/sqli-02/BenchmarkTest01315.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1298
+   }
+  ]
+ },
+ "BenchmarkTest01433": {
+  "category": "weakrand",
+  "real": true,
+  "scored_positive": true,
+  "responses_stored": 5,
+  "with_blob": 5,
+  "input_bearing": 2,
+  "distinct_urls": 4,
+  "observations": [
+   {
+    "url": "/benchmark/weakrand-03/BenchmarkTest01433.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1511
+   },
+   {
+    "url": "/benchmark/weakrand-03/BenchmarkTest01433.html?x=1",
+    "status": 200,
+    "query": true,
+    "body_bytes": 1511
+   },
+   {
+    "url": "/benchmark/weakrand-03/BenchmarkTest01433.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 0
+   },
+   {
+    "url": "/benchmark/weakrand-03/BenchmarkTest01433.html?BenchmarkTest01433Area=test&answer=test",
+    "status": 200,
+    "query": true,
+    "body_bytes": 1511
+   },
+   {
+    "url": "/benchmark/weakrand-03/BenchmarkTest01433",
+    "status": 200,
+    "query": false,
+    "body_bytes": 143
+   }
+  ]
+ },
+ "BenchmarkTest01486": {
+  "category": "crypto",
+  "real": true,
+  "scored_positive": false,
+  "responses_stored": 3,
+  "with_blob": 3,
+  "input_bearing": 1,
+  "distinct_urls": 3,
+  "observations": [
+   {
+    "url": "/benchmark/crypto-01/BenchmarkTest01486.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1290
+   },
+   {
+    "url": "/benchmark/crypto-01/BenchmarkTest01486",
+    "status": 200,
+    "query": false,
+    "body_bytes": 46
+   },
+   {
+    "url": "/benchmark/crypto-01/BenchmarkTest01486?BenchmarkTest01486=someSecret",
+    "status": 200,
+    "query": true,
+    "body_bytes": 55
+   }
+  ]
+ },
+ "BenchmarkTest01604": {
+  "category": "securecookie",
+  "real": false,
+  "scored_positive": false,
+  "responses_stored": 3,
+  "with_blob": 3,
+  "input_bearing": 1,
+  "distinct_urls": 2,
+  "observations": [
+   {
+    "url": "/benchmark/securecookie-00/BenchmarkTest01604.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1496
+   },
+   {
+    "url": "/benchmark/securecookie-00/BenchmarkTest01604.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 0
+   },
+   {
+    "url": "/benchmark/securecookie-00/BenchmarkTest01604.html?x=probe12345",
+    "status": 200,
+    "query": true,
+    "body_bytes": 1496
+   }
+  ]
+ },
+ "BenchmarkTest01616": {
+  "category": "trustbound",
+  "real": true,
+  "scored_positive": true,
+  "responses_stored": 3,
+  "with_blob": 3,
+  "input_bearing": 1,
+  "distinct_urls": 2,
+  "observations": [
+   {
+    "url": "/benchmark/trustbound-00/BenchmarkTest01616.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1294
+   },
+   {
+    "url": "/benchmark/trustbound-00/BenchmarkTest01616.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 0
+   },
+   {
+    "url": "/benchmark/trustbound-00/BenchmarkTest01616?BenchmarkTest01616=test_trustbound",
+    "status": 200,
+    "query": true,
+    "body_bytes": 63
+   }
+  ]
+ },
+ "BenchmarkTest01748": {
+  "category": "pathtraver",
+  "real": false,
+  "scored_positive": false,
+  "responses_stored": 4,
+  "with_blob": 4,
+  "input_bearing": 2,
+  "distinct_urls": 4,
+  "observations": [
+   {
+    "url": "/benchmark/pathtraver-02/BenchmarkTest01748.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1309
+   },
+   {
+    "url": "/benchmark/pathtraver-02/BenchmarkTest01748.html?secure=abc&productID=1&foo=bar",
+    "status": 200,
+    "query": true,
+    "body_bytes": 1309
+   },
+   {
+    "url": "/benchmark/pathtraver-02/BenchmarkTest01748",
+    "status": 200,
+    "query": false,
+    "body_bytes": 157
+   },
+   {
+    "url": "/benchmark/pathtraver-02/BenchmarkTest01748?secure=abc123&productID=1&foo=bar",
+    "status": 200,
+    "query": true,
+    "body_bytes": 157
+   }
+  ]
+ },
+ "BenchmarkTest01832": {
+  "category": "ldapi",
+  "real": true,
+  "scored_positive": false,
+  "responses_stored": 6,
+  "with_blob": 6,
+  "input_bearing": 2,
+  "distinct_urls": 5,
+  "observations": [
+   {
+    "url": "/benchmark/ldapi-00/BenchmarkTest01832.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1072
+   },
+   {
+    "url": "/benchmark/ldapi-00/BenchmarkTest01832",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1072
+   },
+   {
+    "url": "/benchmark/ldapi-00/BenchmarkTest01832?BenchmarkTest01832=test",
+    "status": 200,
+    "query": true,
+    "body_bytes": 1072
+   },
+   {
+    "url": "/benchmark/ldapi-00/BenchmarkTest01832",
+    "status": 200,
+    "query": false,
+    "body_bytes": 0
+   },
+   {
+    "url": "/benchmark/ldapi-00/BenchmarkTest01832?BenchmarkTest01832=test&lang=en",
+    "status": 200,
+    "query": true,
+    "body_bytes": 1072
+   },
+   {
+    "url": "/benchmark/ldapi-00/BenchmarkTest01832/",
+    "status": 404,
+    "query": false,
+    "body_bytes": 801
+   }
+  ]
+ },
+ "BenchmarkTest01845": {
+  "category": "hash",
+  "real": true,
+  "scored_positive": false,
+  "responses_stored": 4,
+  "with_blob": 4,
+  "input_bearing": 2,
+  "distinct_urls": 3,
+  "observations": [
+   {
+    "url": "/benchmark/hash-02/BenchmarkTest01845.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1071
+   },
+   {
+    "url": "/benchmark/hash-02/BenchmarkTest01845.html?BenchmarkTest01845=probe0117",
+    "status": 200,
+    "query": true,
+    "body_bytes": 1071
+   },
+   {
+    "url": "/benchmark/hash-02/BenchmarkTest01845.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 0
+   },
+   {
+    "url": "/benchmark/hash-02/BenchmarkTest01845.html?errorprobe=1",
+    "status": 200,
+    "query": true,
+    "body_bytes": 1071
+   }
+  ]
+ },
+ "BenchmarkTest01862": {
+  "category": "securecookie",
+  "real": false,
+  "scored_positive": false,
+  "responses_stored": 6,
+  "with_blob": 6,
+  "input_bearing": 2,
+  "distinct_urls": 4,
+  "observations": [
+   {
+    "url": "/benchmark/securecookie-00/BenchmarkTest01862.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1079
+   },
+   {
+    "url": "/benchmark/securecookie-00/BenchmarkTest01862",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1079
+   },
+   {
+    "url": "/benchmark/securecookie-00/BenchmarkTest01862.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 0
+   },
+   {
+    "url": "/benchmark/securecookie-00/BenchmarkTest01862",
+    "status": 200,
+    "query": false,
+    "body_bytes": 0
+   },
+   {
+    "url": "/benchmark/securecookie-00/BenchmarkTest01862.html?BenchmarkTest01862=test",
+    "status": 200,
+    "query": true,
+    "body_bytes": 1079
+   },
+   {
+    "url": "/benchmark/securecookie-00/BenchmarkTest01862?BenchmarkTest01862=test",
+    "status": 200,
+    "query": true,
+    "body_bytes": 1079
+   }
+  ]
+ },
+ "BenchmarkTest01956": {
+  "category": "trustbound",
+  "real": false,
+  "scored_positive": false,
+  "responses_stored": 2,
+  "with_blob": 2,
+  "input_bearing": 0,
+  "distinct_urls": 1,
+  "observations": [
+   {
+    "url": "/benchmark/trustbound-01/BenchmarkTest01956.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1499
+   },
+   {
+    "url": "/benchmark/trustbound-01/BenchmarkTest01956.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 0
+   }
+  ]
+ },
+ "BenchmarkTest02037": {
+  "category": "ldapi",
+  "real": true,
+  "scored_positive": false,
+  "responses_stored": 5,
+  "with_blob": 5,
+  "input_bearing": 2,
+  "distinct_urls": 4,
+  "observations": [
+   {
+    "url": "/benchmark/ldapi-00/BenchmarkTest02037.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1495
+   },
+   {
+    "url": "/benchmark/ldapi-00/BenchmarkTest02037.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 0
+   },
+   {
+    "url": "/benchmark/ldapi-00/BenchmarkTest02037.html?view=full",
+    "status": 200,
+    "query": true,
+    "body_bytes": 1495
+   },
+   {
+    "url": "/benchmark/ldapi-00/BenchmarkTest02037.html?ldapi=probe&test=02037",
+    "status": 200,
+    "query": true,
+    "body_bytes": 1495
+   },
+   {
+    "url": "/benchmark/ldapi-00/BenchmarkTest02037",
+    "status": 200,
+    "query": false,
+    "body_bytes": 90
+   }
+  ]
+ },
+ "BenchmarkTest02086": {
+  "category": "trustbound",
+  "real": false,
+  "scored_positive": false,
+  "responses_stored": 1,
+  "with_blob": 1,
+  "input_bearing": 0,
+  "distinct_urls": 1,
+  "observations": [
+   {
+    "url": "/benchmark/trustbound-01/BenchmarkTest02086.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1503
+   }
+  ]
+ },
+ "BenchmarkTest02098": {
+  "category": "sqli",
+  "real": false,
+  "scored_positive": false,
+  "responses_stored": 1,
+  "with_blob": 1,
+  "input_bearing": 0,
+  "distinct_urls": 1,
+  "observations": [
+   {
+    "url": "/benchmark/sqli-04/BenchmarkTest02098.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1491
+   }
+  ]
+ },
+ "BenchmarkTest02113": {
+  "category": "pathtraver",
+  "real": true,
+  "scored_positive": true,
+  "responses_stored": 2,
+  "with_blob": 2,
+  "input_bearing": 1,
+  "distinct_urls": 2,
+  "observations": [
+   {
+    "url": "/benchmark/pathtraver-02/BenchmarkTest02113.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1292
+   },
+   {
+    "url": "/benchmark/pathtraver-02/BenchmarkTest02113?BenchmarkTest02113=..%2F..%2F..%2Fetc%2Fpasswd",
+    "status": 200,
+    "query": true,
+    "body_bytes": 146
+   }
+  ]
+ },
+ "BenchmarkTest02160": {
+  "category": "weakrand",
+  "real": false,
+  "scored_positive": false,
+  "responses_stored": 4,
+  "with_blob": 4,
+  "input_bearing": 2,
+  "distinct_urls": 4,
+  "observations": [
+   {
+    "url": "/benchmark/weakrand-05/BenchmarkTest02160.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1307
+   },
+   {
+    "url": "/benchmark/weakrand-05/BenchmarkTest02160.html?foo=test",
+    "status": 200,
+    "query": true,
+    "body_bytes": 1307
+   },
+   {
+    "url": "/benchmark/weakrand-05/BenchmarkTest02160.html?productID=%27%22%3Cscript%3Etest%3C/script%3E",
+    "status": 200,
+    "query": true,
+    "body_bytes": 1307
+   },
+   {
+    "url": "/benchmark/weakrand-05/BenchmarkTest02160",
+    "status": 200,
+    "query": false,
+    "body_bytes": 176
+   }
+  ]
+ },
+ "BenchmarkTest02370": {
+  "category": "xpathi",
+  "real": false,
+  "scored_positive": false,
+  "responses_stored": 5,
+  "with_blob": 5,
+  "input_bearing": 3,
+  "distinct_urls": 5,
+  "observations": [
+   {
+    "url": "/benchmark/xpathi-00/BenchmarkTest02370.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1505
+   },
+   {
+    "url": "/benchmark/xpathi-00/BenchmarkTest02370",
+    "status": 200,
+    "query": false,
+    "body_bytes": 30
+   },
+   {
+    "url": "/benchmark/xpathi-00/BenchmarkTest02370?BenchmarkTest02370=2222",
+    "status": 200,
+    "query": true,
+    "body_bytes": 30
+   },
+   {
+    "url": "/benchmark/xpathi-00/BenchmarkTest02370?BenchmarkTest02370Area=2222&answer=1&BenchmarkTest02370=2222",
+    "status": 200,
+    "query": true,
+    "body_bytes": 30
+   },
+   {
+    "url": "/benchmark/xpathi-00/BenchmarkTest02370?BenchmarkTest02370Area=zzqq88&answer=1",
+    "status": 200,
+    "query": true,
+    "body_bytes": 30
+   }
+  ]
+ },
+ "BenchmarkTest02376": {
+  "category": "ldapi",
+  "real": false,
+  "scored_positive": false,
+  "responses_stored": 3,
+  "with_blob": 3,
+  "input_bearing": 1,
+  "distinct_urls": 3,
+  "observations": [
+   {
+    "url": "/benchmark/ldapi-00/BenchmarkTest02376.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 997
+   },
+   {
+    "url": "/benchmark/ldapi-00/BenchmarkTest02376",
+    "status": 200,
+    "query": false,
+    "body_bytes": 90
+   },
+   {
+    "url": "/benchmark/ldapi-00/BenchmarkTest02376?BenchmarkTest02376=Ms%20Bar",
+    "status": 200,
+    "query": true,
+    "body_bytes": 90
+   }
+  ]
+ },
+ "BenchmarkTest02384": {
+  "category": "ldapi",
+  "real": false,
+  "scored_positive": false,
+  "responses_stored": 1,
+  "with_blob": 1,
+  "input_bearing": 0,
+  "distinct_urls": 1,
+  "observations": [
+   {
+    "url": "/benchmark/ldapi-00/BenchmarkTest02384.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1302
+   }
+  ]
+ },
+ "BenchmarkTest02413": {
+  "category": "cmdi",
+  "real": false,
+  "scored_positive": false,
+  "responses_stored": 2,
+  "with_blob": 2,
+  "input_bearing": 1,
+  "distinct_urls": 2,
+  "observations": [
+   {
+    "url": "/benchmark/cmdi-02/BenchmarkTest02413.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1276
+   },
+   {
+    "url": "/benchmark/cmdi-02/BenchmarkTest02413.html?BenchmarkTest02413=ECHOOO",
+    "status": 200,
+    "query": true,
+    "body_bytes": 1276
+   }
+  ]
+ },
+ "BenchmarkTest02430": {
+  "category": "cmdi",
+  "real": true,
+  "scored_positive": false,
+  "responses_stored": 1,
+  "with_blob": 1,
+  "input_bearing": 0,
+  "distinct_urls": 1,
+  "observations": [
+   {
+    "url": "/benchmark/cmdi-02/BenchmarkTest02430.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1474
+   }
+  ]
+ },
+ "BenchmarkTest02653": {
+  "category": "sqli",
+  "real": true,
+  "scored_positive": false,
+  "responses_stored": 4,
+  "with_blob": 4,
+  "input_bearing": 0,
+  "distinct_urls": 3,
+  "observations": [
+   {
+    "url": "/benchmark/sqli-06/BenchmarkTest02653.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1281
+   },
+   {
+    "url": "/benchmark/sqli-06/BenchmarkTest02653",
+    "status": 200,
+    "query": false,
+    "body_bytes": 88
+   },
+   {
+    "url": "/benchmark/sqli-06/BenchmarkTest02653",
+    "status": 200,
+    "query": false,
+    "body_bytes": 0
+   },
+   {
+    "url": "/benchmark/sqli-06/BenchmarkTest02653/",
+    "status": 404,
+    "query": false,
+    "body_bytes": 800
+   }
+  ]
+ },
+ "BenchmarkTest02710": {
+  "category": "securecookie",
+  "real": true,
+  "scored_positive": false,
+  "responses_stored": 2,
+  "with_blob": 2,
+  "input_bearing": 1,
+  "distinct_urls": 2,
+  "observations": [
+   {
+    "url": "/benchmark/securecookie-00/BenchmarkTest02710.html",
+    "status": 200,
+    "query": false,
+    "body_bytes": 1496
+   },
+   {
+    "url": "/benchmark/securecookie-00/BenchmarkTest02710.html?foo=bar",
+    "status": 200,
+    "query": true,
+    "body_bytes": 1496
+   }
+  ]
+ }
+}

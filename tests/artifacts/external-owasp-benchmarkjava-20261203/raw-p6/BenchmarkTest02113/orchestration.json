@@ -1,0 +1,696 @@
+{
+ "available": true,
+ "finished": true,
+ "worker_count": 2,
+ "workers": [
+  {
+   "worker": "worker-1#1",
+   "intents": [
+    "intent-1-1-1",
+    "intent-1-1-2"
+   ],
+   "current_intent": null,
+   "observations": 2
+  },
+  {
+   "worker": "worker-1#2",
+   "intents": [
+    "intent-1-1-3"
+   ],
+   "current_intent": null,
+   "observations": 1
+  }
+ ],
+ "intents": [
+  {
+   "intent_id": "intent-1-1-1",
+   "state": "done",
+   "worker": "worker-1#1",
+   "status_reason": null,
+   "completed_at": "2026-12-03 12:26:01",
+   "depends_on": [],
+   "waiting_on": [],
+   "completion_conditions": [
+    "independent observation persisted"
+   ],
+   "required_evidence": [
+    "worker_observation"
+   ],
+   "methodology_id": null,
+   "started_at": "2026-12-03T12:26:01.580+00:00",
+   "ended_at": "2026-12-03T12:26:01.737+00:00",
+   "execution": "done",
+   "completion": {
+    "complete": true,
+    "reason": "conditions_met",
+    "basis": "stored observation of this intent",
+    "trust": "observed",
+    "unmet": [],
+    "unjudged_conditions": [],
+    "evidence_observation_ids": [
+     "obs-68a41c54c0fc4034bcb1b32bfbd246fa-3-1"
+    ],
+    "partial_observation_ids": []
+   },
+   "observation_ids": [
+    "obs-68a41c54c0fc4034bcb1b32bfbd246fa-3-1"
+   ]
+  },
+  {
+   "intent_id": "intent-1-1-2",
+   "state": "blocked",
+   "worker": "worker-1#1",
+   "status_reason": "execution_error",
+   "completed_at": "2026-12-03 12:26:04",
+   "depends_on": [
+    "intent-1-1-1"
+   ],
+   "waiting_on": [],
+   "completion_conditions": [
+    "record HTTP status and body excerpt"
+   ],
+   "required_evidence": [
+    "http_observation"
+   ],
+   "methodology_id": "pathtraver",
+   "started_at": "2026-12-03T12:26:04.448+00:00",
+   "ended_at": "2026-12-03T12:26:04.454+00:00",
+   "execution": "blocked",
+   "completion": null,
+   "observation_ids": [
+    "obs-68a41c54c0fc4034bcb1b32bfbd246fa-5-2"
+   ]
+  },
+  {
+   "intent_id": "intent-1-1-3",
+   "state": "done",
+   "worker": "worker-1#2",
+   "status_reason": null,
+   "completed_at": "2026-12-03 12:26:06",
+   "depends_on": [
+    "intent-1-1-1"
+   ],
+   "waiting_on": [],
+   "completion_conditions": [
+    "record HTTP status and body excerpt"
+   ],
+   "required_evidence": [
+    "http_observation"
+   ],
+   "methodology_id": "pathtraver",
+   "started_at": "2026-12-03T12:26:04.464+00:00",
+   "ended_at": "2026-12-03T12:26:04.622+00:00",
+   "execution": "done",
+   "completion": {
+    "complete": true,
+    "reason": "conditions_met",
+    "basis": "stored observation of this intent; free-text conditions were recorded but not machine-checked",
+    "trust": "observed",
+    "unmet": [],
+    "unjudged_conditions": [
+     "record HTTP status and body excerpt"
+    ],
+    "evidence_observation_ids": [
+     "obs-68a41c54c0fc4034bcb1b32bfbd246fa-6-3"
+    ],
+    "partial_observation_ids": []
+   },
+   "observation_ids": [
+    "obs-68a41c54c0fc4034bcb1b32bfbd246fa-6-3"
+   ]
+  },
+  {
+   "intent_id": "intent-1-1-4",
+   "state": "stopped",
+   "worker": null,
+   "status_reason": null,
+   "completed_at": "2026-12-03 12:26:10",
+   "depends_on": [
+    "intent-1-1-1"
+   ],
+   "waiting_on": [],
+   "completion_conditions": [
+    "record HTTP status and body excerpt"
+   ],
+   "required_evidence": [
+    "http_observation"
+   ],
+   "methodology_id": null,
+   "started_at": null,
+   "ended_at": null,
+   "execution": "stopped",
+   "completion": null,
+   "observation_ids": []
+  }
+ ],
+ "observations": [
+  {
+   "observation_id": "obs-68a41c54c0fc4034bcb1b32bfbd246fa-3-1",
+   "intent_id": 3,
+   "tool": "scoped_http_get",
+   "target": "https://host.docker.internal:18443/benchmark/pathtraver-02/BenchmarkTest02113.html",
+   "outcome": "success",
+   "observation_status": "observed",
+   "status_code": 200,
+   "evidence_sha256": "eb34f45106eaef4aef95eacf893dc9703294248c8c792eecccb21d3b15454772",
+   "source": "action_boundary",
+   "safe_proof": null,
+   "boundary_status": "filtered",
+   "policy_ref": null,
+   "policy_reason": null,
+   "action_id": "action-2625098d9edb44e8abf5efe6957cbbf0",
+   "detail": null
+  },
+  {
+   "observation_id": "obs-68a41c54c0fc4034bcb1b32bfbd246fa-5-2",
+   "intent_id": 5,
+   "tool": "worker_constraint",
+   "target": "https://host.docker.internal:18443/benchmark/pathtraver-02/BenchmarkTest02113?username=test&password=test&BenchmarkTest02113=plainvalue",
+   "outcome": "execution_error",
+   "observation_status": "unknown",
+   "status_code": null,
+   "evidence_sha256": null,
+   "source": "worker_dispatch",
+   "safe_proof": null,
+   "boundary_status": null,
+   "policy_ref": null,
+   "policy_reason": null,
+   "action_id": null,
+   "detail": "scoped_http_get input or dispatch was rejected"
+  },
+  {
+   "observation_id": "obs-68a41c54c0fc4034bcb1b32bfbd246fa-6-3",
+   "intent_id": 6,
+   "tool": "scoped_http_get",
+   "target": "https://host.docker.internal:18443/benchmark/pathtraver-02/BenchmarkTest02113?BenchmarkTest02113=..%2F..%2F..%2Fetc%2Fpasswd",
+   "outcome": "success",
+   "observation_status": "observed",
+   "status_code": 200,
+   "evidence_sha256": "b87c3b6df0a46e940212131c88ec56b7a992a643fc948ac1185a7b39319e5903",
+   "source": "action_boundary",
+   "safe_proof": null,
+   "boundary_status": "filtered",
+   "policy_ref": null,
+   "policy_reason": null,
+   "action_id": "action-e1c6ea7f7c7b4763b32e1673538ad932",
+   "detail": null
+  }
+ ],
+ "agents": {
+  "strategy": {
+   "component": "AssessmentPlanner",
+   "model": true,
+   "calls": 3,
+   "total_tokens": 13919,
+   "cost_usd": null
+  },
+  "pentest": {
+   "component": "PentestAgent",
+   "model": "constraint self-check only",
+   "executions": 3,
+   "calls": 0,
+   "total_tokens": null,
+   "cost_usd": null
+  },
+  "verification": {
+   "component": "VerificationAgent",
+   "model": "only for free-text conditions, when enabled",
+   "judgements": 2,
+   "calls": 2,
+   "total_tokens": 2036,
+   "cost_usd": null
+  },
+  "orchestrator": {
+   "component": "TaskCoordinator (deterministic)",
+   "model": false
+  }
+ },
+ "objectives": [
+  {
+   "objective_id": "obj-1-1",
+   "text": "Identify evidence-backed security weaknesses on the page",
+   "status": "met",
+   "assessment_state": "met",
+   "asset_scope": [
+    "https://host.docker.internal:18443/benchmark/pathtraver-02/"
+   ],
+   "completion_conditions": [],
+   "coverage": [
+    {
+     "item": "input handling behavior",
+     "state": "covered",
+     "evidence_refs": [
+      "b87c3b6df0a46e940212131c88ec56b7a992a643fc948ac1185a7b39319e5903"
+     ],
+     "intent_id": "intent-1-1-3"
+    },
+    {
+     "item": "error and diagnostic behavior",
+     "state": "covered",
+     "evidence_refs": [
+      "b87c3b6df0a46e940212131c88ec56b7a992a643fc948ac1185a7b39319e5903"
+     ],
+     "intent_id": "intent-1-1-3"
+    }
+   ],
+   "gaps": [],
+   "intents": [
+    "intent-1-1-1",
+    "intent-1-1-2",
+    "intent-1-1-3",
+    "intent-1-1-4"
+   ],
+   "evidence_refs": [
+    "b87c3b6df0a46e940212131c88ec56b7a992a643fc948ac1185a7b39319e5903"
+   ],
+   "assessment_reason": "agreed_coverage_complete",
+   "assessment_basis": "established",
+   "assessment_limits": []
+  }
+ ],
+ "goal_states": [
+  {
+   "id": 2,
+   "text": "Identify evidence-backed security weaknesses on the page",
+   "state": "met",
+   "reason": "agreed_coverage_complete",
+   "basis": "established",
+   "limits": []
+  }
+ ],
+ "goal_claims": [],
+ "capability_contract": {
+  "id": "tempera.capability-contract/1",
+  "supported": [
+   {
+    "capability": "http_read",
+    "tool": "scoped_http_get",
+    "methods": [
+     "GET",
+     "HEAD"
+    ],
+    "limits": "one operator-approved origin; ScopeGuard, ActionBoundary, RoE, ROE-RS and the request budget apply"
+   },
+   {
+    "capability": "artifact_read",
+    "tool": "diagnostic_read_artifact",
+    "methods": [],
+    "limits": "named diagnostic artifacts of the Run, integrity-checked"
+   }
+  ],
+  "implemented_not_connected": [
+   {
+    "capability": "typed_http_request",
+    "module": "tempera.tools.worker_dispatch",
+    "note": "Dispatcher accepts http_request; the Pentest Agent never selects it (write methods stay approval-gated)"
+   },
+   {
+    "capability": "http_sessions_and_cookies",
+    "module": "tempera.executor.http_session_manager",
+    "note": "no cross-intent session contract in the Pentest Agent"
+   },
+   {
+    "capability": "container_shell",
+    "module": "tempera.executor.container_shell_executor",
+    "note": "legacy executor; not selected by the Pentest Agent"
+   },
+   {
+    "capability": "executor_router_policy_gate",
+    "module": "tempera.router.executor_router",
+    "note": "legacy routing; not part of the three-Agent Run"
+   }
+  ],
+  "not_supported": [
+   "write methods (POST/PUT/PATCH/DELETE)",
+   "authenticated or session-based workflows",
+   "browser interaction",
+   "shell, SSH or scanner tools",
+   "more than one origin per Run"
+  ]
+ },
+ "scheduling": [
+  {
+   "intent_id": "intent-1-1-1",
+   "worker": "worker-1#1",
+   "score": 11.0,
+   "decided_at": "2026-12-03 12:26:01",
+   "rationale": "objective_relevance=1x10=+10; expected_evidence=1x4=+4; cost=1x-3=-3",
+   "components": [
+    {
+     "name": "planner_priority",
+     "raw": 0.0,
+     "weight": 1.0,
+     "value": 0.0
+    },
+    {
+     "name": "objective_relevance",
+     "raw": 1.0,
+     "weight": 10.0,
+     "value": 10.0
+    },
+    {
+     "name": "coverage_gain",
+     "raw": 0.0,
+     "weight": 25.0,
+     "value": 0.0
+    },
+    {
+     "name": "expected_evidence",
+     "raw": 1.0,
+     "weight": 4.0,
+     "value": 4.0
+    },
+    {
+     "name": "cost",
+     "raw": 1.0,
+     "weight": -3.0,
+     "value": -3.0
+    },
+    {
+     "name": "impact",
+     "raw": 0.0,
+     "weight": -15.0,
+     "value": -0.0
+    },
+    {
+     "name": "duplicate",
+     "raw": 0.0,
+     "weight": -60.0,
+     "value": -0.0
+    },
+    {
+     "name": "retry",
+     "raw": 0.0,
+     "weight": -12.0,
+     "value": -0.0
+    },
+    {
+     "name": "operator_steer",
+     "raw": 0.0,
+     "weight": 40.0,
+     "value": 0.0
+    }
+   ],
+   "considered": 1,
+   "skipped": [],
+   "leases": []
+  },
+  {
+   "intent_id": "intent-1-1-2",
+   "worker": "worker-1#1",
+   "score": 61.0,
+   "decided_at": "2026-12-03 12:26:04",
+   "rationale": "objective_relevance=1x10=+10; coverage_gain=2x25=+50; expected_evidence=1x4=+4; cost=1x-3=-3",
+   "components": [
+    {
+     "name": "planner_priority",
+     "raw": 0.0,
+     "weight": 1.0,
+     "value": 0.0
+    },
+    {
+     "name": "objective_relevance",
+     "raw": 1.0,
+     "weight": 10.0,
+     "value": 10.0
+    },
+    {
+     "name": "coverage_gain",
+     "raw": 2.0,
+     "weight": 25.0,
+     "value": 50.0
+    },
+    {
+     "name": "expected_evidence",
+     "raw": 1.0,
+     "weight": 4.0,
+     "value": 4.0
+    },
+    {
+     "name": "cost",
+     "raw": 1.0,
+     "weight": -3.0,
+     "value": -3.0
+    },
+    {
+     "name": "impact",
+     "raw": 0.0,
+     "weight": -15.0,
+     "value": -0.0
+    },
+    {
+     "name": "duplicate",
+     "raw": 0.0,
+     "weight": -60.0,
+     "value": -0.0
+    },
+    {
+     "name": "retry",
+     "raw": 0.0,
+     "weight": -12.0,
+     "value": -0.0
+    },
+    {
+     "name": "operator_steer",
+     "raw": 0.0,
+     "weight": 40.0,
+     "value": 0.0
+    }
+   ],
+   "considered": 2,
+   "skipped": [],
+   "leases": []
+  },
+  {
+   "intent_id": "intent-1-1-3",
+   "worker": "worker-1#2",
+   "score": 61.0,
+   "decided_at": "2026-12-03 12:26:04",
+   "rationale": "objective_relevance=1x10=+10; coverage_gain=2x25=+50; expected_evidence=1x4=+4; cost=1x-3=-3",
+   "components": [
+    {
+     "name": "planner_priority",
+     "raw": 0.0,
+     "weight": 1.0,
+     "value": 0.0
+    },
+    {
+     "name": "objective_relevance",
+     "raw": 1.0,
+     "weight": 10.0,
+     "value": 10.0
+    },
+    {
+     "name": "coverage_gain",
+     "raw": 2.0,
+     "weight": 25.0,
+     "value": 50.0
+    },
+    {
+     "name": "expected_evidence",
+     "raw": 1.0,
+     "weight": 4.0,
+     "value": 4.0
+    },
+    {
+     "name": "cost",
+     "raw": 1.0,
+     "weight": -3.0,
+     "value": -3.0
+    },
+    {
+     "name": "impact",
+     "raw": 0.0,
+     "weight": -15.0,
+     "value": -0.0
+    },
+    {
+     "name": "duplicate",
+     "raw": 0.0,
+     "weight": -60.0,
+     "value": -0.0
+    },
+    {
+     "name": "retry",
+     "raw": 0.0,
+     "weight": -12.0,
+     "value": -0.0
+    },
+    {
+     "name": "operator_steer",
+     "raw": 0.0,
+     "weight": 40.0,
+     "value": 0.0
+    }
+   ],
+   "considered": 1,
+   "skipped": [],
+   "leases": []
+  }
+ ],
+ "resources": {
+  "leases": [],
+  "waiting": []
+ },
+ "verification": {
+  "judgements": [
+   {
+    "intent_id": "intent-1-1-1",
+    "intent_ref": "intent-1-1-1",
+    "objective_id": "obj-1-1",
+    "verdict": "verified",
+    "reason": "conditions_met",
+    "evidence_refs": [
+     "eb34f45106eaef4aef95eacf893dc9703294248c8c792eecccb21d3b15454772"
+    ],
+    "missing_evidence": [],
+    "verification_limits": [
+     "verification read stored observations only; it did not contact the target"
+    ],
+    "request_more": [],
+    "semantic": null
+   },
+   {
+    "intent_id": "intent-1-1-3",
+    "intent_ref": "intent-1-1-3",
+    "objective_id": "obj-1-1",
+    "verdict": "verified",
+    "reason": "conditions_met",
+    "evidence_refs": [
+     "b87c3b6df0a46e940212131c88ec56b7a992a643fc948ac1185a7b39319e5903"
+    ],
+    "missing_evidence": [],
+    "verification_limits": [
+     "verification read stored observations only; it did not contact the target",
+     "free-text conditions were judged by a model from stored observations"
+    ],
+    "request_more": [],
+    "semantic": {
+     "verdict": "satisfied",
+     "reason": "Observation records HTTP 200 status and a stored body excerpt with the diagnostic error text, satisfying the condition to record status and body excerpt.",
+     "missing": []
+    }
+   }
+  ],
+  "feedback": [],
+  "followups": []
+ },
+ "progress": {
+  "stall_rounds": 4,
+  "events": [],
+  "ever_progressed": true
+ },
+ "model_usage": {
+  "by_agent": {
+   "planner": {
+    "prompt_tokens": 12032,
+    "completion_tokens": 1887,
+    "total_tokens": 13919,
+    "cache_read_tokens": 6912,
+    "cache_creation_tokens": null,
+    "calls": 3,
+    "failed_calls": 0,
+    "unmeasured_calls": 0,
+    "retries": 0,
+    "cost_usd": null,
+    "cost_complete": false,
+    "cost_basis": null,
+    "cost_notes": []
+   },
+   "verification": {
+    "prompt_tokens": 1768,
+    "completion_tokens": 268,
+    "total_tokens": 2036,
+    "cache_read_tokens": 896,
+    "cache_creation_tokens": null,
+    "calls": 2,
+    "failed_calls": 0,
+    "unmeasured_calls": 0,
+    "retries": 0,
+    "cost_usd": null,
+    "cost_complete": false,
+    "cost_basis": null,
+    "cost_notes": []
+   }
+  },
+  "by_role": {
+   "strategy": {
+    "prompt_tokens": 12032,
+    "completion_tokens": 1887,
+    "total_tokens": 13919,
+    "cache_read_tokens": 6912,
+    "cache_creation_tokens": null,
+    "calls": 3,
+    "failed_calls": 0,
+    "unmeasured_calls": 0,
+    "retries": 0,
+    "cost_usd": null,
+    "cost_complete": false,
+    "cost_basis": null,
+    "cost_notes": []
+   },
+   "verification": {
+    "prompt_tokens": 1768,
+    "completion_tokens": 268,
+    "total_tokens": 2036,
+    "cache_read_tokens": 896,
+    "cache_creation_tokens": null,
+    "calls": 2,
+    "failed_calls": 0,
+    "unmeasured_calls": 0,
+    "retries": 0,
+    "cost_usd": null,
+    "cost_complete": false,
+    "cost_basis": null,
+    "cost_notes": []
+   }
+  },
+  "total_tokens": 15955,
+  "cost_usd": null,
+  "cost_complete": false,
+  "budget_state": {
+   "configured": 200000,
+   "used": 15955,
+   "reserved": 0,
+   "estimated_used": 0,
+   "remaining": 184045,
+   "exhausted": false
+  },
+  "per_worker": null,
+  "per_worker_note": "Workers call tools, not a model; token and cost are attributed per agent role."
+ },
+ "finding_verification": {
+  "mode": "shadow",
+  "metrics": {
+   "total": 1,
+   "verified": 0,
+   "refuted": 0,
+   "inconclusive": 1,
+   "inconclusive_rate": 1.0,
+   "precision": null,
+   "recall": null,
+   "llm_calls": 0,
+   "additional_target_requests": 0
+  },
+  "results": [
+   {
+    "verdict": "inconclusive",
+    "error": null
+   }
+  ]
+ },
+ "termination": {
+  "status": "done",
+  "reason": "goal_completed",
+  "outcome": "goal_completed",
+  "error": null,
+  "error_code": null,
+  "goal_met": true,
+  "open_goals": []
+ },
+ "scheduler": {
+  "worker_count": 2,
+  "active_intents": [],
+  "dependency_blocked_intents": []
+ }
+}

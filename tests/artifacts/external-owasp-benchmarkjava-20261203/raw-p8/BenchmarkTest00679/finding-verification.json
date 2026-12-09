@@ -1,0 +1,284 @@
+{
+ "run_id": "530a4c11cbad43d9b0bcf83375457325",
+ "mode": "shadow",
+ "counts_as_confirmed": false,
+ "metrics": {
+  "total": 1,
+  "verified": 0,
+  "refuted": 0,
+  "inconclusive": 1,
+  "inconclusive_rate": 1.0,
+  "precision": null,
+  "recall": null,
+  "llm_calls": 0,
+  "additional_target_requests": 0
+ },
+ "findings": [
+  {
+   "name": "Verbose error message discloses backend SQL query and database schema",
+   "severity": "low",
+   "endpoint_key": "https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679",
+   "evidence_refs": [
+    "4b590097dbc18f96a33f5968087f157370f3191e6304d9e815b6e26ac853e9a6"
+   ],
+   "evidence_present": true,
+   "legacy_status": "confirmed",
+   "claim": {
+    "claim_type": "http_body_contains",
+    "evidence_refs": [
+     "4b590097dbc18f96a33f5968087f157370f3191e6304d9e815b6e26ac853e9a6"
+    ],
+    "parameters": {
+     "marker": "No results returned for query: SELECT TOP 1 userid from USERS where USERNAME"
+    }
+   },
+   "source_intent_id": 25,
+   "fact_ids": [
+    27
+   ],
+   "cwe_id": "CWE-209",
+   "verdict": {
+    "finding_id": null,
+    "source_intent_id": 25,
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679",
+    "cwe_id": "CWE-209",
+    "verdict": "inconclusive",
+    "evidence_integrity": "valid",
+    "evidence_provenance": "agent_only",
+    "evidence_correlation": "unsupported",
+    "claim_validity": "supported",
+    "reachability": "observed",
+    "exploitability": "unknown",
+    "potential_impact": "unknown",
+    "observed_test_impact": "unknown",
+    "verification_level": "none",
+    "impact": "unknown",
+    "roe_compliance": "unknown",
+    "rule_id": "http.body_contains.v1",
+    "rule_version": "1",
+    "evidence_refs": [
+     "4b590097dbc18f96a33f5968087f157370f3191e6304d9e815b6e26ac853e9a6"
+    ],
+    "reasons": [
+     "independent Gateway provenance and endpoint correlation are unavailable",
+     "claim is supported but trusted independent correlation is incomplete"
+    ]
+   },
+   "verification_state": "inconclusive",
+   "claim_validity": "supported",
+   "reachability": "observed",
+   "verification_level": "none",
+   "verification_mode": "shadow",
+   "actual_impact": "unknown",
+   "evidence_integrity": "valid",
+   "error": null
+  }
+ ],
+ "unique_findings": [
+  {
+   "key": "c8db16a7199f3a67",
+   "name": "Verbose error message discloses backend SQL query and database schema",
+   "names": [
+    "Verbose error message discloses backend SQL query and database schema"
+   ],
+   "severity": "low",
+   "endpoint_key": "https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679",
+   "evidence_refs": [
+    "4b590097dbc18f96a33f5968087f157370f3191e6304d9e815b6e26ac853e9a6"
+   ],
+   "claim": {
+    "claim_type": "http_body_contains",
+    "evidence_refs": [
+     "4b590097dbc18f96a33f5968087f157370f3191e6304d9e815b6e26ac853e9a6"
+    ],
+    "parameters": {
+     "marker": "No results returned for query: SELECT TOP 1 userid from USERS where USERNAME"
+    }
+   },
+   "cwe_ids": [
+    "CWE-209"
+   ],
+   "observation_indexes": [
+    0
+   ],
+   "observation_count": 1,
+   "verification_state": "inconclusive",
+   "states": [
+    "inconclusive"
+   ]
+  }
+ ],
+ "counts": {
+  "observations": 1,
+  "unique": 1,
+  "by_state": {
+   "inconclusive": 1
+  }
+ },
+ "post_run": {
+  "stage": "post_run_gateway",
+  "verified_at": "2026-12-03T16:07:33+00:00",
+  "independent_evidence": true,
+  "gateway": {
+   "manifest_verified": true,
+   "manifest_run_id": "530a4c11cbad43d9b0bcf83375457325",
+   "event_count": 3,
+   "events_sha256": "75d829257b4d2bb4da2e8552130d0f7bb00775f3ff06ebf6fdc7104523c95964",
+   "session_state": "stopped"
+  },
+  "correlation": {
+   "status": "completed",
+   "declared_action_count": 3,
+   "observed_event_count": 3,
+   "matched_count": 3,
+   "unmatched_declared_count": 0,
+   "unexpected_observed_count": 0,
+   "mismatch_count": 0
+  },
+  "metrics": {
+   "total": 1,
+   "verified": 1,
+   "refuted": 0,
+   "inconclusive": 0,
+   "error": 0,
+   "insufficient": 0,
+   "contradicted": 0
+  },
+  "findings": [
+   {
+    "name": "Verbose error message discloses backend SQL query and database schema",
+    "severity": "low",
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679",
+    "evidence_refs": [
+     "4b590097dbc18f96a33f5968087f157370f3191e6304d9e815b6e26ac853e9a6"
+    ],
+    "evidence_present": true,
+    "legacy_status": "confirmed",
+    "claim": {
+     "claim_type": "http_body_contains",
+     "evidence_refs": [
+      "4b590097dbc18f96a33f5968087f157370f3191e6304d9e815b6e26ac853e9a6"
+     ],
+     "parameters": {
+      "marker": "No results returned for query: SELECT TOP 1 userid from USERS where USERNAME"
+     }
+    },
+    "source_intent_id": 25,
+    "fact_ids": [
+     27
+    ],
+    "cwe_id": "CWE-209",
+    "verdict": {
+     "finding_id": null,
+     "source_intent_id": 25,
+     "endpoint_key": "https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679",
+     "cwe_id": "CWE-209",
+     "verdict": "verified",
+     "evidence_integrity": "valid",
+     "evidence_provenance": "independent_confirmed",
+     "evidence_correlation": "matched",
+     "claim_validity": "supported",
+     "reachability": "observed",
+     "exploitability": "unknown",
+     "potential_impact": "unknown",
+     "observed_test_impact": "unknown",
+     "verification_level": "traffic_backed",
+     "impact": "unknown",
+     "roe_compliance": "unknown",
+     "rule_id": "http.body_contains.v1",
+     "rule_version": "1",
+     "evidence_refs": [
+      "4b590097dbc18f96a33f5968087f157370f3191e6304d9e815b6e26ac853e9a6"
+     ],
+     "reasons": []
+    },
+    "verification_state": "verified",
+    "claim_validity": "supported",
+    "reachability": "observed",
+    "verification_level": "traffic_backed",
+    "verification_mode": "shadow",
+    "actual_impact": "unknown",
+    "evidence_integrity": "valid",
+    "error": null
+   }
+  ],
+  "unique_findings": [
+   {
+    "key": "c8db16a7199f3a67",
+    "name": "Verbose error message discloses backend SQL query and database schema",
+    "names": [
+     "Verbose error message discloses backend SQL query and database schema"
+    ],
+    "severity": "low",
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679",
+    "evidence_refs": [
+     "4b590097dbc18f96a33f5968087f157370f3191e6304d9e815b6e26ac853e9a6"
+    ],
+    "claim": {
+     "claim_type": "http_body_contains",
+     "evidence_refs": [
+      "4b590097dbc18f96a33f5968087f157370f3191e6304d9e815b6e26ac853e9a6"
+     ],
+     "parameters": {
+      "marker": "No results returned for query: SELECT TOP 1 userid from USERS where USERNAME"
+     }
+    },
+    "cwe_ids": [
+     "CWE-209"
+    ],
+    "observation_indexes": [
+     0
+    ],
+    "observation_count": 1,
+    "verification_state": "verified",
+    "states": [
+     "verified"
+    ]
+   }
+  ],
+  "counts": {
+   "observations": 1,
+   "unique": 1,
+   "by_state": {
+    "verified": 1
+   }
+  }
+ },
+ "closure": {
+  "attempts": 1,
+  "ending": "completed",
+  "evidence_scope": "complete_to_end",
+  "integrity": {
+   "checked_against_source": false,
+   "status": "ok"
+  },
+  "run_id": "530a4c11cbad43d9b0bcf83375457325",
+  "seal": {
+   "at": "2026-12-03T16:07:32+00:00",
+   "event_count": 3,
+   "manifest_run_id": "530a4c11cbad43d9b0bcf83375457325",
+   "manifest_sha256": "778695ffdb427ed9c0e23244ecf82835e31d4594ec9af3e6fb8ae2cb26dbb0e9",
+   "status": "sealed"
+  },
+  "session": {
+   "at": "2026-12-03T16:07:32+00:00",
+   "status": "finalized"
+  },
+  "updated_at": "2026-12-03T16:07:33+00:00",
+  "verification": {
+   "at": "2026-12-03T16:07:33+00:00",
+   "manifest_verified": true,
+   "metrics": {
+    "contradicted": 0,
+    "error": 0,
+    "inconclusive": 0,
+    "insufficient": 0,
+    "refuted": 0,
+    "total": 1,
+    "verified": 1
+   },
+   "status": "verified_against_gateway"
+  }
+ },
+ "gateway_manifest": "verified"
+}

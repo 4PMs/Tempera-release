@@ -1,0 +1,272 @@
+{
+ "seed": 20261204,
+ "n": 44,
+ "excluded_dev_set_n": 44,
+ "total_rows": 2740,
+ "cases": [
+  {
+   "test": "BenchmarkTest02231",
+   "category": "xss",
+   "cwe": "79",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest01016",
+   "category": "crypto",
+   "cwe": "327",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest00353",
+   "category": "crypto",
+   "cwe": "327",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest02143",
+   "category": "securecookie",
+   "cwe": "614",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest00090",
+   "category": "cmdi",
+   "cwe": "78",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest01754",
+   "category": "ldapi",
+   "cwe": "90",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest02151",
+   "category": "cmdi",
+   "cwe": "78",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest00097",
+   "category": "trustbound",
+   "cwe": "501",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest00207",
+   "category": "xpathi",
+   "cwe": "643",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest02190",
+   "category": "crypto",
+   "cwe": "327",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest00941",
+   "category": "xpathi",
+   "cwe": "643",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest01804",
+   "category": "sqli",
+   "cwe": "89",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest00820",
+   "category": "securecookie",
+   "cwe": "614",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest00041",
+   "category": "xss",
+   "cwe": "79",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest00947",
+   "category": "ldapi",
+   "cwe": "90",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest01763",
+   "category": "hash",
+   "cwe": "328",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest00045",
+   "category": "pathtraver",
+   "cwe": "22",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest00860",
+   "category": "ldapi",
+   "cwe": "90",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest01521",
+   "category": "securecookie",
+   "cwe": "614",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest01736",
+   "category": "xpathi",
+   "cwe": "643",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest02592",
+   "category": "xss",
+   "cwe": "79",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest00026",
+   "category": "sqli",
+   "cwe": "89",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest01758",
+   "category": "hash",
+   "cwe": "328",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest00266",
+   "category": "hash",
+   "cwe": "328",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest00912",
+   "category": "weakrand",
+   "cwe": "330",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest01856",
+   "category": "weakrand",
+   "cwe": "330",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest01442",
+   "category": "cmdi",
+   "cwe": "78",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest01369",
+   "category": "weakrand",
+   "cwe": "330",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest01243",
+   "category": "ldapi",
+   "cwe": "90",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest00458",
+   "category": "pathtraver",
+   "cwe": "22",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest00118",
+   "category": "xpathi",
+   "cwe": "643",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest00835",
+   "category": "trustbound",
+   "cwe": "501",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest00355",
+   "category": "crypto",
+   "cwe": "327",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest00910",
+   "category": "cmdi",
+   "cwe": "78",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest02711",
+   "category": "securecookie",
+   "cwe": "614",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest00902",
+   "category": "weakrand",
+   "cwe": "330",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest01619",
+   "category": "trustbound",
+   "cwe": "501",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest02033",
+   "category": "pathtraver",
+   "cwe": "22",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest02263",
+   "category": "trustbound",
+   "cwe": "501",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest02677",
+   "category": "hash",
+   "cwe": "328",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest00893",
+   "category": "xss",
+   "cwe": "79",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest01647",
+   "category": "pathtraver",
+   "cwe": "22",
+   "real": true
+  },
+  {
+   "test": "BenchmarkTest01629",
+   "category": "sqli",
+   "cwe": "89",
+   "real": false
+  },
+  {
+   "test": "BenchmarkTest01972",
+   "category": "sqli",
+   "cwe": "89",
+   "real": true
+  }
+ ]
+}

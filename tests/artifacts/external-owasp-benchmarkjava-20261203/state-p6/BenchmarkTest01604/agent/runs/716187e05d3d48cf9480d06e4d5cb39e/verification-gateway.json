@@ -1,0 +1,74 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "f712a2877ce3484e9535cebc9d106b10",
+  "agent_run_id": "716187e05d3d48cf9480d06e4d5cb39e",
+  "verified_at": "2026-12-03T12:37:47+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "f712a2877ce3484e9535cebc9d106b10",
+    "event_count": 3,
+    "events_sha256": "6e16153eafa547fdbe5f0343f80347884344be6c5879ff2eb7965b54f0fb55a7",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/f712a2877ce3484e9535cebc9d106b10/gateway-export/events.jsonl",
+    "declared_action_count": 3,
+    "observed_event_count": 3,
+    "matched_count": 3,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 0,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-20964194074a4e1d8fa8c822e909b44c",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01604.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/securecookie-00/BenchmarkTest01604.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-6b38de4746454d7f8cf364a9c8688b92",
+        "declared_method": "HEAD",
+        "declared_url": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01604.html",
+        "observed_method": "HEAD",
+        "observed_url": "https://127.0.0.1:8080/benchmark/securecookie-00/BenchmarkTest01604.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000002",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-c78d183996534889bcbf62aa31ef5976",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01604.html?x=probe12345",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/securecookie-00/BenchmarkTest01604.html?x=probe12345",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000003",
+        "match_status": "matched",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 0,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 0,
+    "error": 0,
+    "insufficient": 0,
+    "contradicted": 0
+  },
+  "results": []
+}

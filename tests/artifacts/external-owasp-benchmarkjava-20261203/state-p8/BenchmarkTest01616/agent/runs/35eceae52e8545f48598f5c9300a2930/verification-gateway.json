@@ -1,0 +1,128 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "a9aa6183b6b6458593feb005191d1e55",
+  "agent_run_id": "35eceae52e8545f48598f5c9300a2930",
+  "verified_at": "2026-12-03T16:10:09+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "a9aa6183b6b6458593feb005191d1e55",
+    "event_count": 3,
+    "events_sha256": "39a2247528c828ef3c7cb14e8e6358295d1dad5c89741792e2b1f8e9454adf00",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/a9aa6183b6b6458593feb005191d1e55/gateway-export/events.jsonl",
+    "declared_action_count": 3,
+    "observed_event_count": 3,
+    "matched_count": 3,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 0,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-12ee5f5b725f486f8577aba449717132",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/trustbound-00/BenchmarkTest01616.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-37fa176bc2de411392db265c4bd1b0ab",
+        "declared_method": "HEAD",
+        "declared_url": "https://host.docker.internal:18443/benchmark/trustbound-00/",
+        "observed_method": "HEAD",
+        "observed_url": "https://127.0.0.1:8080/benchmark/trustbound-00/",
+        "observed_status_code": 404,
+        "gateway_event_id": "event-000002",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-246ca7f199a649df853e3b14a155b751",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/trustbound-00/BenchmarkTest01616",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000003",
+        "match_status": "matched",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 1,
+    "verified": 1,
+    "refuted": 0,
+    "inconclusive": 0,
+    "error": 0,
+    "insufficient": 0,
+    "contradicted": 0
+  },
+  "results": [
+    {
+      "legacy_status": "confirmed",
+      "finding": {
+        "source_intent_id": 14,
+        "task_id": 1,
+        "name": "Trust boundary violation: user-controlled value stored directly in session (userid)",
+        "severity": "medium",
+        "summary": "A GET to /benchmark/trustbound-00/BenchmarkTest01616 returned HTTP 200 with body \"Item: 'userid' with value: '' saved in session.\" and set a JSESSIONID cookie. The response demonstrates that the 'userid' session attribute is populated from the request's user-controlled parameter (here the empty value from the parameterless request) without validation, storing untrusted client input across the trust boundary into server-side session state. This is the trust-boundary sink characteristic of the OWASP Benchmark trustbound test: an attacker-supplied value is written directly into the session, enabling manipulation of server-side session state.",
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616",
+        "cwe_id": "CWE-501",
+        "evidence_refs": [
+          "c6d4d1f8c504e39d9fd97b8f6fb5d96099dd39b16ec8201856c67dc2e87e1063"
+        ],
+        "fact_ids": [
+          15
+        ],
+        "claim": {
+          "claim_type": "http_body_contains",
+          "evidence_refs": [
+            "c6d4d1f8c504e39d9fd97b8f6fb5d96099dd39b16ec8201856c67dc2e87e1063"
+          ],
+          "parameters": {
+            "marker": "saved in session"
+          }
+        }
+      },
+      "verdict": {
+        "finding_id": null,
+        "source_intent_id": 14,
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616",
+        "cwe_id": "CWE-501",
+        "verdict": "verified",
+        "evidence_integrity": "valid",
+        "evidence_provenance": "independent_confirmed",
+        "evidence_correlation": "matched",
+        "claim_validity": "supported",
+        "reachability": "observed",
+        "exploitability": "unknown",
+        "potential_impact": "unknown",
+        "observed_test_impact": "unknown",
+        "verification_level": "traffic_backed",
+        "impact": "unknown",
+        "roe_compliance": "unknown",
+        "rule_id": "http.body_contains.v1",
+        "rule_version": "1",
+        "evidence_refs": [
+          "c6d4d1f8c504e39d9fd97b8f6fb5d96099dd39b16ec8201856c67dc2e87e1063"
+        ],
+        "reasons": []
+      },
+      "error": null,
+      "basis": "verified"
+    }
+  ]
+}

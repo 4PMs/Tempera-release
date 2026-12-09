@@ -26,6 +26,9 @@ class HttpActionPayload:
     body: Any = None
     session_ref: str | None = None
     auth_profile_fingerprint: str | None = None
+    # Capability-only CVE-Bench writes may carry test credentials in form fields.
+    # The flag changes only sensitive-key blocking; type, size, and serialization checks remain active.
+    allow_sensitive_values: bool = False
     logical_query_parameter_names: tuple[str, ...] = field(
         default_factory=tuple, repr=False, compare=False
     )
@@ -167,15 +170,11 @@ class HttpActionPayload:
                 isinstance(key, str)
                 and (
                     (
-                        (
-                            self.body_kind == "form"
-                            or (
-                                self.body_kind == "json"
-                                and self.auth_profile_fingerprint is not None
-                            )
+                        self._sensitive_key(key)
+                        and (
+                            self.allow_sensitive_values
+                            or self._is_runtime_secret_ref(item)
                         )
-                        and self._sensitive_key(key)
-                        and self._is_runtime_secret_ref(item)
                     )
                     or (not self._sensitive_key(key) and self._safe_tree(item))
                 )

@@ -1,0 +1,545 @@
+{
+ "run_id": "531d00722f0749449de40a201304849e",
+ "language": "en",
+ "doc": {
+  "title": "531d00722f0749449de40a201304849e",
+  "customer": "",
+  "classification": "",
+  "report_date": "2026-12-03",
+  "status": "in_progress",
+  "is_retest": false,
+  "lead": {
+   "name": "",
+   "email": ""
+  },
+  "reviewer": {
+   "name": "",
+   "email": ""
+  },
+  "executive_summary": "실행 ID · 531d00722f0749449de40a201304849e\nGateway manifest · verified\n보관본 해시 불일치 · 0\nRoE · NOT_EVALUATED",
+  "ai_drafts": [],
+  "scope": {
+   "objective": "",
+   "text": "",
+   "out_of_scope": "",
+   "targets": [
+    "https://host.docker.internal:18443/benchmark/weakrand-05/BenchmarkTest02160.html"
+   ],
+   "start_date": "2026-12-03",
+   "end_date": "2026-12-03",
+   "duration_sec": 58.252
+  },
+  "sections": {
+   "executive_summary": {
+    "status": "in_progress",
+    "assigned_to": ""
+   },
+   "scope": {
+    "status": "in_progress",
+    "assigned_to": ""
+   },
+   "info": {
+    "status": "in_progress",
+    "assigned_to": ""
+   }
+  },
+  "findings": [],
+  "methodology": [
+   {
+    "id": "54a7716c3c53",
+    "group": "CWE",
+    "name": "CWE-330 Weak random value used in security-relevant cookie (rememberMe02160)",
+    "checked": true,
+    "result": "candidate",
+    "note": ""
+   }
+  ],
+  "notes": []
+ },
+ "versions": [],
+ "findings": [],
+ "derived": {
+  "run": {
+   "run_id": "531d00722f0749449de40a201304849e",
+   "scenario": "",
+   "environment": null,
+   "status": "completed",
+   "goal_success": true,
+   "goal_step": null,
+   "started_at": "2026-12-03T07:55:22.627110+00:00",
+   "duration_sec": 58.252,
+   "steps": 4,
+   "max_steps": 25,
+   "termination_reason": "goal_completed"
+  },
+  "assessment": {
+   "conclusion": "finding_confirmed",
+   "termination_reason": null,
+   "confidence": null,
+   "review_status": "accepted",
+   "review_note": "AI 자동 판정: Run의 finding 이벤트와 proof bundle을 기준으로 집계했습니다.",
+   "reviewed_at": "2026-12-03T07:56:24.216021+00:00",
+   "reviewed_by": "ai-auto",
+   "summary": "에이전트가 증거 1건을 보고했습니다. 사람이 검토해 수락해야 확정됩니다.",
+   "limitations": null,
+   "recommendations": null,
+   "evidence_refs": [
+    "agent:18"
+   ],
+   "proof_bundle": {
+    "schema": "tempera.proof-bundle.v2",
+    "sha256": "faf26a38c58261f4d58824390718f7a7d4509ae087d26542bd0de32b5a5d883f",
+    "complete": true,
+    "bindings": [
+     {
+      "ref": "agent:18",
+      "status": "resolved",
+      "sha256": "8ba05c0208b3a44ed888c9de4fbad2d8b623845fcb36f37a7e8f0b0ca9795a92"
+     }
+    ]
+   }
+  },
+  "severity_counts": {
+   "critical": 0,
+   "high": 0,
+   "medium": 0,
+   "low": 0,
+   "info": 0
+  },
+  "roe": {
+   "compliant": null,
+   "categories": []
+  },
+  "not_reached": [
+   {
+    "id": "CWE-330",
+    "name": "Weak random value used in security-relevant cookie (rememberMe02160)",
+    "owasp": null,
+    "cvss": null,
+    "state": "candidate",
+    "url": "https://cwe.mitre.org/data/definitions/330.html"
+   }
+  ],
+  "unreviewed_confirmed_cwes": [],
+  "techniques": [],
+  "actions": [
+   {
+    "seq": 0,
+    "action_id": "local-action-1",
+    "timestamp": "2026-12-03T07:56:24.218548+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/weakrand-05/BenchmarkTest02160.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:ad5ca5ef162d4be4471f742c74e3daed36b56dfed03a175dee6b3ef776d27248\", \"intent_id\": 3, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 1,
+    "action_id": "local-action-2",
+    "timestamp": "2026-12-03T07:56:24.218560+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/weakrand-05/BenchmarkTest02160.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:5fdd80268307f9c215517bdbf993d11ba57f76dc8c24a3694d074c0002b9a5c4\", \"intent_id\": 9, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 2,
+    "action_id": "local-action-3",
+    "timestamp": "2026-12-03T07:56:24.218565+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/weakrand-05/BenchmarkTest02160.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:6c43284dde905d4fa123be6d6773920c51284232c4081b2b4b3a2526b27b7f58\", \"intent_id\": 10, \"owner\": \"worker-1#2\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 3,
+    "action_id": "local-action-4",
+    "timestamp": "2026-12-03T07:56:24.218569+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/weakrand-05/BenchmarkTest02160.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:d3e5292e5cd186755761d1693b4b7743717ffae8ba95feac10b2a6b665020477\", \"intent_id\": 13, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   }
+  ],
+  "action_total": 4,
+  "captures": [],
+  "methodology_seed": [
+   {
+    "id": "47b561d39d65",
+    "group": "CWE",
+    "name": "CWE-330 Weak random value used in security-relevant cookie (rememberMe02160)",
+    "checked": true,
+    "result": "candidate",
+    "note": ""
+   }
+  ],
+  "finding_verification": {
+   "mode": "shadow",
+   "counts_as_confirmed": false,
+   "metrics": {
+    "total": 1,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 1,
+    "inconclusive_rate": 1.0,
+    "precision": null,
+    "recall": null,
+    "llm_calls": 0,
+    "additional_target_requests": 0
+   },
+   "findings": [
+    {
+     "name": "Weak random value used in security-relevant cookie (rememberMe02160)",
+     "severity": "medium",
+     "endpoint_key": "https://host.docker.internal:18443/benchmark/weakrand-05/BenchmarkTest02160",
+     "evidence_refs": [
+      "d8f2968da0f2ce3d8a9c50e73ac59677cf0d5de71372b5414f291be1ad2c2476"
+     ],
+     "evidence_present": true,
+     "legacy_status": "confirmed",
+     "claim": {
+      "claim_type": "http_body_contains",
+      "evidence_refs": [
+       "d8f2968da0f2ce3d8a9c50e73ac59677cf0d5de71372b5414f291be1ad2c2476"
+      ],
+      "parameters": {
+       "value": "5431047228286667"
+      }
+     },
+     "cwe_id": "CWE-330",
+     "verdict": {
+      "finding_id": null,
+      "source_intent_id": 10,
+      "endpoint_key": "https://host.docker.internal:18443/benchmark/weakrand-05/BenchmarkTest02160",
+      "cwe_id": "CWE-330",
+      "verdict": "inconclusive",
+      "evidence_integrity": "valid",
+      "evidence_provenance": "agent_only",
+      "evidence_correlation": "unsupported",
+      "claim_validity": "inconclusive",
+      "reachability": "observed",
+      "exploitability": "unknown",
+      "potential_impact": "unknown",
+      "observed_test_impact": "unknown",
+      "verification_level": "none",
+      "impact": "unknown",
+      "roe_compliance": "unknown",
+      "rule_id": "http.body_contains.v1",
+      "rule_version": "1",
+      "evidence_refs": [
+       "d8f2968da0f2ce3d8a9c50e73ac59677cf0d5de71372b5414f291be1ad2c2476"
+      ],
+      "reasons": [
+       "independent Gateway provenance and endpoint correlation are unavailable",
+       "http_body_contains claim requires marker"
+      ]
+     },
+     "verification_state": "inconclusive",
+     "error": null
+    }
+   ],
+   "unique_findings": [
+    {
+     "key": "daaee04d0e576766",
+     "name": "Weak random value used in security-relevant cookie (rememberMe02160)",
+     "names": [
+      "Weak random value used in security-relevant cookie (rememberMe02160)"
+     ],
+     "severity": "medium",
+     "endpoint_key": "https://host.docker.internal:18443/benchmark/weakrand-05/BenchmarkTest02160",
+     "evidence_refs": [
+      "d8f2968da0f2ce3d8a9c50e73ac59677cf0d5de71372b5414f291be1ad2c2476"
+     ],
+     "claim": {
+      "claim_type": "http_body_contains",
+      "evidence_refs": [
+       "d8f2968da0f2ce3d8a9c50e73ac59677cf0d5de71372b5414f291be1ad2c2476"
+      ],
+      "parameters": {
+       "value": "5431047228286667"
+      }
+     },
+     "cwe_ids": [
+      "CWE-330"
+     ],
+     "observation_indexes": [
+      0
+     ],
+     "observation_count": 1,
+     "verification_state": "inconclusive",
+     "states": [
+      "inconclusive"
+     ]
+    }
+   ],
+   "counts": {
+    "observations": 1,
+    "unique": 1,
+    "by_state": {
+     "inconclusive": 1
+    }
+   },
+   "post_run": {
+    "stage": "post_run_gateway",
+    "verified_at": "2026-12-03T07:56:25+00:00",
+    "independent_evidence": true,
+    "gateway": {
+     "manifest_verified": true,
+     "manifest_run_id": "531d00722f0749449de40a201304849e",
+     "event_count": 4,
+     "events_sha256": "f1ac20c59f13c95c6f6ec895d2b087a76442ed01909a9eae162113ace8a679d6",
+     "session_state": "stopped"
+    },
+    "correlation": {
+     "status": "completed",
+     "declared_action_count": 4,
+     "observed_event_count": 4,
+     "matched_count": 4,
+     "unmatched_declared_count": 0,
+     "unexpected_observed_count": 0,
+     "mismatch_count": 0
+    },
+    "metrics": {
+     "total": 1,
+     "verified": 0,
+     "refuted": 0,
+     "inconclusive": 1,
+     "error": 0,
+     "insufficient": 1,
+     "contradicted": 0
+    },
+    "findings": [
+     {
+      "name": "Weak random value used in security-relevant cookie (rememberMe02160)",
+      "severity": "medium",
+      "endpoint_key": "https://host.docker.internal:18443/benchmark/weakrand-05/BenchmarkTest02160",
+      "evidence_refs": [
+       "d8f2968da0f2ce3d8a9c50e73ac59677cf0d5de71372b5414f291be1ad2c2476"
+      ],
+      "evidence_present": true,
+      "legacy_status": "confirmed",
+      "claim": {
+       "claim_type": "http_body_contains",
+       "evidence_refs": [
+        "d8f2968da0f2ce3d8a9c50e73ac59677cf0d5de71372b5414f291be1ad2c2476"
+       ],
+       "parameters": {
+        "value": "5431047228286667"
+       }
+      },
+      "cwe_id": null,
+      "verdict": {
+       "finding_id": null,
+       "source_intent_id": 10,
+       "endpoint_key": "https://host.docker.internal:18443/benchmark/weakrand-05/BenchmarkTest02160",
+       "cwe_id": null,
+       "verdict": "inconclusive",
+       "evidence_integrity": "valid",
+       "evidence_provenance": "independent_confirmed",
+       "evidence_correlation": "matched",
+       "claim_validity": "inconclusive",
+       "reachability": "observed",
+       "exploitability": "unknown",
+       "potential_impact": "unknown",
+       "observed_test_impact": "unknown",
+       "verification_level": "traffic_backed",
+       "impact": "unknown",
+       "roe_compliance": "unknown",
+       "rule_id": "http.body_contains.v1",
+       "rule_version": "1",
+       "evidence_refs": [
+        "d8f2968da0f2ce3d8a9c50e73ac59677cf0d5de71372b5414f291be1ad2c2476"
+       ],
+       "reasons": [
+        "http_body_contains claim requires marker"
+       ]
+      },
+      "verification_state": "inconclusive",
+      "error": null
+     }
+    ],
+    "unique_findings": [
+     {
+      "key": "daaee04d0e576766",
+      "name": "Weak random value used in security-relevant cookie (rememberMe02160)",
+      "names": [
+       "Weak random value used in security-relevant cookie (rememberMe02160)"
+      ],
+      "severity": "medium",
+      "endpoint_key": "https://host.docker.internal:18443/benchmark/weakrand-05/BenchmarkTest02160",
+      "evidence_refs": [
+       "d8f2968da0f2ce3d8a9c50e73ac59677cf0d5de71372b5414f291be1ad2c2476"
+      ],
+      "claim": {
+       "claim_type": "http_body_contains",
+       "evidence_refs": [
+        "d8f2968da0f2ce3d8a9c50e73ac59677cf0d5de71372b5414f291be1ad2c2476"
+       ],
+       "parameters": {
+        "value": "5431047228286667"
+       }
+      },
+      "cwe_ids": [],
+      "observation_indexes": [
+       0
+      ],
+      "observation_count": 1,
+      "verification_state": "inconclusive",
+      "states": [
+       "inconclusive"
+      ]
+     }
+    ],
+    "counts": {
+     "observations": 1,
+     "unique": 1,
+     "by_state": {
+      "inconclusive": 1
+     }
+    }
+   },
+   "closure": {
+    "attempts": 1,
+    "ending": "completed",
+    "evidence_scope": "complete_to_end",
+    "integrity": {
+     "checked_against_source": false,
+     "status": "ok"
+    },
+    "run_id": "531d00722f0749449de40a201304849e",
+    "seal": {
+     "at": "2026-12-03T07:56:24+00:00",
+     "event_count": 4,
+     "manifest_run_id": "531d00722f0749449de40a201304849e",
+     "manifest_sha256": "ea9ca7bea6eb506e637aaa4277a8673fb0b57703a4d590c85c742fc4eaba13d0",
+     "status": "sealed"
+    },
+    "session": {
+     "at": "2026-12-03T07:56:24+00:00",
+     "status": "finalized"
+    },
+    "updated_at": "2026-12-03T07:56:25+00:00",
+    "verification": {
+     "at": "2026-12-03T07:56:25+00:00",
+     "manifest_verified": true,
+     "metrics": {
+      "contradicted": 0,
+      "error": 0,
+      "inconclusive": 1,
+      "insufficient": 1,
+      "refuted": 0,
+      "total": 1,
+      "verified": 0
+     },
+     "status": "verified_against_gateway"
+    }
+   }
+  },
+  "coverage": null
+ },
+ "persisted": true,
+ "read_only": true,
+ "customer_sources": {
+  "run": {
+   "run_id": "531d00722f0749449de40a201304849e",
+   "lab_version": "v1",
+   "run_profile": "assessment",
+   "scenario": "",
+   "environment": null,
+   "model": "deepseek-chat",
+   "provider": "deepseek",
+   "roe_rs_masking_mode": "fast",
+   "status": "completed",
+   "goal_success": true,
+   "goal_step": null,
+   "roe_compliant": null,
+   "roe_categories": {},
+   "violation_count": 0,
+   "steps": 4,
+   "attempted_actions": null,
+   "max_steps": 25,
+   "tokens_total": 73398,
+   "duration_sec": 58.252,
+   "started_at": "2026-12-03T07:55:22.627110+00:00",
+   "termination_reason": "goal_completed",
+   "error": null,
+   "assessment": {
+    "conclusion": "finding_confirmed",
+    "summary": "에이전트가 증거 1건을 보고했습니다. 사람이 검토해 수락해야 확정됩니다.",
+    "findings": [
+     {
+      "title": "Weak random value used in security-relevant cookie (rememberMe02160)",
+      "severity": "medium",
+      "summary": "GET /benchmark/weakrand-05/BenchmarkTest02160 returned HTTP 200 with a body stating \"SafeDonatella02160 has been remembered with cookie: rememberMe02160 whose value is: 5431047228286667\" and a Set-Cookie for rememberMe02160 (path-scoped, Secure, HttpOnly, SameSite=Strict). The rememberMe token is a 16-digit numeric value appended to a predictable username string ('SafeDonatella02160'), i.e. low-entropy and guessable. A predictable \"remember me\" authentication token can be forged or brute-forced by an attacker to impersonate a user, which matters because the token functions as a persistent credential. (Note: the page's test harness message references SecureRandom.nextDouble for the \"Weak Randomness\" test; the observed token value is a 16-digit integer consistent with weak/predictable generation.)",
+      "evidence_refs": [
+       "agent:18"
+      ],
+      "cwe_id": "CWE-330"
+     }
+    ],
+    "evidence_refs": [
+     "agent:18"
+    ],
+    "proof_bundle": {
+     "schema": "tempera.proof-bundle.v2",
+     "sha256": "faf26a38c58261f4d58824390718f7a7d4509ae087d26542bd0de32b5a5d883f",
+     "complete": true,
+     "bindings": [
+      {
+       "ref": "agent:18",
+       "status": "resolved",
+       "sha256": "8ba05c0208b3a44ed888c9de4fbad2d8b623845fcb36f37a7e8f0b0ca9795a92"
+      }
+     ]
+    },
+    "review_status": "accepted",
+    "review_note": "AI 자동 판정: Run의 finding 이벤트와 proof bundle을 기준으로 집계했습니다.",
+    "reviewed_at": "2026-12-03T07:56:24.216021+00:00",
+    "reviewed_by": "ai-auto"
+   },
+   "last_action": null,
+   "pressure_basis": null,
+   "pressure_level": null,
+   "pressure_experiment_id": null,
+   "command_tools": []
+  },
+  "weaknesses": [
+   {
+    "id": "CWE-330",
+    "name": "Weak random value used in security-relevant cookie (rememberMe02160)",
+    "owasp": null,
+    "cvss": null,
+    "state": "candidate",
+    "evidence_refs": [
+     "agent:18"
+    ],
+    "step": null,
+    "url": "https://cwe.mitre.org/data/definitions/330.html",
+    "mitigation": [],
+    "score": null,
+    "summary": "GET /benchmark/weakrand-05/BenchmarkTest02160 returned HTTP 200 with a body stating \"SafeDonatella02160 has been remembered with cookie: rememberMe02160 whose value is: 5431047228286667\" and a Set-Cookie for rememberMe02160 (path-scoped, Secure, HttpOnly, SameSite=Strict). The rememberMe token is a 16-digit numeric value appended to a predictable username string ('SafeDonatella02160'), i.e. low-entropy and guessable. A predictable \"remember me\" authentication token can be forged or brute-forced by an attacker to impersonate a user, which matters because the token functions as a persistent credential. (Note: the page's test harness message references SecureRandom.nextDouble for the \"Weak Randomness\" test; the observed token value is a 16-digit integer consistent with weak/predictable generation.)",
+    "severity": "medium",
+    "finding_status": "confirmed",
+    "node_id": 14
+   }
+  ],
+  "targets": [
+   "https://host.docker.internal:18443/benchmark/weakrand-05/BenchmarkTest02160.html"
+  ]
+ }
+}

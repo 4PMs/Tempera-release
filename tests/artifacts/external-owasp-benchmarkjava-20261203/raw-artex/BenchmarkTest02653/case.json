@@ -1,0 +1,10 @@
+{
+ "test": "BenchmarkTest02653",
+ "dir": "sqli-06",
+ "started": "2026-12-03T23:49:19",
+ "url": "https://host.docker.internal:18443/benchmark/sqli-06/BenchmarkTest02653.html",
+ "timeout_seconds": 300,
+ "task_id": "11",
+ "status": "timeout",
+ "wall_seconds": 327.5
+}

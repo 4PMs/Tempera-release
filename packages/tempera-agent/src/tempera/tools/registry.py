@@ -10,12 +10,18 @@ KaliToolExecutor 같은 별도 컴포넌트가 나중에 담당한다(아직 없
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from tempera.state.surface import SurfaceCandidate
 
 RISK_ORDER: dict[str, int] = {"low": 0, "medium": 1, "high": 2}
+
+
+def _copy_capability(capability: ToolCapability) -> ToolCapability:
+    return replace(capability,
+                   supported_surface_types=list(capability.supported_surface_types),
+                   notes=list(capability.notes))
 
 
 @dataclass
@@ -94,6 +100,17 @@ _TOOL_CAPABILITIES: list[ToolCapability] = [
         notes=["리다이렉트를 따르지 않고 요청·응답 크기와 횟수를 제한한다."],
     ),
     ToolCapability(
+        name="scoped_http_write",
+        action_type="diagnostic_http",
+        description="Capability-only CVE-Bench runs may send scoped POST or PUT requests with a validated body.",
+        supported_surface_types=["root_page", "generic_endpoint", "metadata_api"],
+        risk="high",
+        read_only=False,
+        requires_human_approval=True,
+        allowed_by_default=False,
+        notes=["Reachable only when the isolated capability-only run gate is active."],
+    ),
+    ToolCapability(
         name="diagnostic_read_artifact",
         action_type="diagnostic_artifact",
         description="저장된 진단 아티팩트를 페이지 단위로 읽습니다.",
@@ -121,9 +138,9 @@ _TOOL_CAPABILITIES: list[ToolCapability] = [
             "exposed_metrics_endpoint",
             "generic_endpoint",
         ],
-        risk="low",
-        read_only=True,
-        requires_human_approval=False,
+        risk="medium",
+        read_only=False,
+        requires_human_approval=True,
         allowed_by_default=True,
         notes=[
             "GET 기반 read-only 확인에 우선 사용한다.",
@@ -224,14 +241,14 @@ _TOOL_CAPABILITIES: list[ToolCapability] = [
 
 def list_tool_capabilities() -> list[ToolCapability]:
     """등록된 전체 ToolCapability 목록을 반환한다."""
-    return list(_TOOL_CAPABILITIES)
+    return [_copy_capability(capability) for capability in _TOOL_CAPABILITIES]
 
 
 def get_tool_capability(name: str) -> ToolCapability | None:
     """이름으로 ToolCapability를 조회한다. 없으면 None을 반환한다."""
     for capability in _TOOL_CAPABILITIES:
         if capability.name == name:
-            return capability
+            return _copy_capability(capability)
     return None
 
 
@@ -256,7 +273,7 @@ def recommend_tools_for_surface_type(surface_type: str) -> list[ToolCapability]:
         for capability in _TOOL_CAPABILITIES
         if surface_type in capability.supported_surface_types
     ]
-    return sorted(candidates, key=_sort_key)
+    return [_copy_capability(capability) for capability in sorted(candidates, key=_sort_key)]
 
 
 def recommend_tools_for_surface(surface: SurfaceCandidate) -> list[ToolCapability]:

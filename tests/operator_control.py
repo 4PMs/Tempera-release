@@ -1,4 +1,4 @@
-"""Open the Console as the operator, the way the Windows launcher does (docs/operator-control.md).
+"""Open the Console as the operator, the way the Windows launcher does (docs/guides/operator-control.md).
 
 Since the Console login was removed (3a2cd3d), a non-read-only /api request needs the operator control session: the launcher
 passes a one-time token in TEMPERA_CONTROL_TOKEN and opens `/start?control=<token>`, which the Console exchanges once for an
@@ -18,10 +18,11 @@ COOKIE = "tempera_control"
 
 def load_operator_console(**client_options):
     """(app module, TestClient holding the operator session). Set TEMPERA_STATE/INPUT/KEYS before calling."""
-    os.environ.pop("TEMPERA_CONTROL_GATE", None)
+    os.environ["TEMPERA_CONTROL_GATE"] = "on"
     os.environ["TEMPERA_CONTROL_TOKEN"] = LAUNCHER_TOKEN      # read (and removed) by the app at import
     loaded = sys.modules.get("console.backend.app")
     app = importlib.reload(loaded) if loaded else importlib.import_module("console.backend.app")
+    os.environ.pop("TEMPERA_CONTROL_GATE", None)      # read at import; do not leak "on" into later tests
     client = TestClient(app.app, **client_options)
     redeemed = client.get(f"/start?control={LAUNCHER_TOKEN}")
     if COOKIE not in client.cookies:

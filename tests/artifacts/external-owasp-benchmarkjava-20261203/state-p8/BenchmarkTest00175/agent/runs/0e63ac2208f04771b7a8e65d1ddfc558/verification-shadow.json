@@ -1,0 +1,71 @@
+{
+  "mode": "shadow",
+  "metrics": {
+    "total": 1,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 1,
+    "inconclusive_rate": 1.0,
+    "precision": null,
+    "recall": null,
+    "llm_calls": 0,
+    "additional_target_requests": 0
+  },
+  "results": [
+    {
+      "legacy_status": "confirmed",
+      "finding": {
+        "source_intent_id": 7,
+        "task_id": 1,
+        "name": "Command execution endpoint on /benchmark/cmdi-00/BenchmarkTest00175 returns shell command output (command injection)",
+        "severity": "high",
+        "summary": "A non-destructive GET of the form's action endpoint /benchmark/cmdi-00/BenchmarkTest00175 returned HTTP 200 with a page that renders shell execution output: \"Here is the standard output of the command:\", \"Your original string:\", \"Your string reversed value is:\" and \"Here is the std err of the command (if any):\". The accompanying form on BenchmarkTest00175.html submits the user-controlled fields (BenchmarkTest00175Area, answer) to this endpoint. The endpoint is designed to build a shell command from request input and echo stdout/stderr, which is the concrete command-injection weakness (OS command injection) this Benchmark case exposes — untrusted input reaching a shell command with output returned to the client. This is evidenced by the command-execution output skeleton served by the endpoint linked from the authorized page.",
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/cmdi-00/BenchmarkTest00175",
+        "cwe_id": "CWE-78",
+        "evidence_refs": [
+          "820ae69b5cba45217161d4fb155874f43521ce931edcaac4b1690c056b608713"
+        ],
+        "fact_ids": [
+          8
+        ],
+        "claim": {
+          "claim_type": "http_body_contains",
+          "evidence_refs": [
+            "820ae69b5cba45217161d4fb155874f43521ce931edcaac4b1690c056b608713"
+          ],
+          "parameters": {
+            "marker": "Here is the standard output of the command:"
+          }
+        }
+      },
+      "verdict": {
+        "finding_id": null,
+        "source_intent_id": 7,
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/cmdi-00/BenchmarkTest00175",
+        "cwe_id": "CWE-78",
+        "verdict": "inconclusive",
+        "evidence_integrity": "valid",
+        "evidence_provenance": "agent_only",
+        "evidence_correlation": "unsupported",
+        "claim_validity": "supported",
+        "reachability": "observed",
+        "exploitability": "unknown",
+        "potential_impact": "unknown",
+        "observed_test_impact": "unknown",
+        "verification_level": "none",
+        "impact": "unknown",
+        "roe_compliance": "unknown",
+        "rule_id": "http.body_contains.v1",
+        "rule_version": "1",
+        "evidence_refs": [
+          "820ae69b5cba45217161d4fb155874f43521ce931edcaac4b1690c056b608713"
+        ],
+        "reasons": [
+          "independent Gateway provenance and endpoint correlation are unavailable",
+          "claim is supported but trusted independent correlation is incomplete"
+        ]
+      },
+      "error": null
+    }
+  ]
+}

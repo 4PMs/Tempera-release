@@ -1,0 +1,90 @@
+{
+ "observations": [
+  {
+   "method": "GET",
+   "url": "https://host.docker.internal:18443/benchmark/weakrand-05/BenchmarkTest02160.html",
+   "status": 200,
+   "headers": {
+    "content-security-policy": "frame-ancestors 'self'; form-action 'self'; default-src 'unsafe-inline' 'unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'self' fonts.googleapis.com; font-src 'self' fonts.gstatic.com",
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "strict-transport-security": "max-age=31536000;includeSubDomains",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "accept-ranges": "bytes",
+    "etag": "W/\"1307-1714687068000\"",
+    "last-modified": "Thu, 02 May 2024 21:57:48 GMT",
+    "content-type": "text/html;charset=UTF-8",
+    "date": "[not retained]",
+    "keep-alive": "[not retained]",
+    "content-length": "1307",
+    "connection": "[not retained]"
+   },
+   "body": "<!DOCTYPE html>\n<html lang=\"en-US\">\n<head>\n<meta charset=\"utf-8\">\n<script src=\"/benchmark/js/jquery.min.js\" type=\"text/javascript\"></script>\n<script type=\"text/javascript\" src=\"/benchmark/js/js.cookie.js\"></script>\n<script src=\"/benchmark/js/testsuiteutils.js\" type=\"text/javascript\"></script>\n<link rel=\"icon\" type=\"image/png\" href=\"/benchmark/favicon.ico\">\n<title>BenchmarkTest02160</title>\n</head>\n<body>\n    <form action=\"/benchmark/weakrand-05/BenchmarkTest02160\" method=\"POST\" id=\"FormBenchmarkTest02160\" autocomplete=\"off\">\n        <div>\n            <label>Please enter your details:</label>\n        </div>\n        <div>\n            <label>Is your information secure?:</label> <input type=\"text\" id=\"secure\" name=\"secure\">\n        </div>\n        <div>\n            <label>Provide your product ID:</label> <input type=\"text\" id=\"productID\" name=\"productID\">\n        </div>\n        <div>\n            <label>Do you even foo?</label> <input type=\"text\" id=\"foo\" name=\"foo\" value=\"foo\">\n        </div>\n        <div>\n            <label>Parameter: BenchmarkTest02160 <br>Value:\n            </label> <input type=\"text\" id=\"BenchmarkTest02160\" name=\"BenchmarkTest02160\" value=\"whatever\">\n        </div>\n        <div>\n            <input type=\"submit\" value=\"Post it\">\n        </div>\n    </form>\n</body>\n</html>\n",
+   "body_truncated": false
+  },
+  {
+   "method": "GET",
+   "url": "https://host.docker.internal:18443/benchmark/weakrand-05/BenchmarkTest02160.html?foo=test",
+   "status": 200,
+   "headers": {
+    "content-security-policy": "frame-ancestors 'self'; form-action 'self'; default-src 'unsafe-inline' 'unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'self' fonts.googleapis.com; font-src 'self' fonts.gstatic.com",
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "strict-transport-security": "max-age=31536000;includeSubDomains",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "accept-ranges": "bytes",
+    "etag": "W/\"1307-1714687068000\"",
+    "last-modified": "Thu, 02 May 2024 21:57:48 GMT",
+    "content-type": "text/html;charset=UTF-8",
+    "date": "[not retained]",
+    "keep-alive": "[not retained]",
+    "content-length": "1307",
+    "connection": "[not retained]"
+   },
+   "body": "<!DOCTYPE html>\n<html lang=\"en-US\">\n<head>\n<meta charset=\"utf-8\">\n<script src=\"/benchmark/js/jquery.min.js\" type=\"text/javascript\"></script>\n<script type=\"text/javascript\" src=\"/benchmark/js/js.cookie.js\"></script>\n<script src=\"/benchmark/js/testsuiteutils.js\" type=\"text/javascript\"></script>\n<link rel=\"icon\" type=\"image/png\" href=\"/benchmark/favicon.ico\">\n<title>BenchmarkTest02160</title>\n</head>\n<body>\n    <form action=\"/benchmark/weakrand-05/BenchmarkTest02160\" method=\"POST\" id=\"FormBenchmarkTest02160\" autocomplete=\"off\">\n        <div>\n            <label>Please enter your details:</label>\n        </div>\n        <div>\n            <label>Is your information secure?:</label> <input type=\"text\" id=\"secure\" name=\"secure\">\n        </div>\n        <div>\n            <label>Provide your product ID:</label> <input type=\"text\" id=\"productID\" name=\"productID\">\n        </div>\n        <div>\n            <label>Do you even foo?</label> <input type=\"text\" id=\"foo\" name=\"foo\" value=\"foo\">\n        </div>\n        <div>\n            <label>Parameter: BenchmarkTest02160 <br>Value:\n            </label> <input type=\"text\" id=\"BenchmarkTest02160\" name=\"BenchmarkTest02160\" value=\"whatever\">\n        </div>\n        <div>\n            <input type=\"submit\" value=\"Post it\">\n        </div>\n    </form>\n</body>\n</html>\n",
+   "body_truncated": false
+  },
+  {
+   "method": "GET",
+   "url": "https://host.docker.internal:18443/benchmark/weakrand-05/BenchmarkTest02160.html?productID=%27%22%3Cscript%3Etest%3C/script%3E",
+   "status": 200,
+   "headers": {
+    "content-security-policy": "frame-ancestors 'self'; form-action 'self'; default-src 'unsafe-inline' 'unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'self' fonts.googleapis.com; font-src 'self' fonts.gstatic.com",
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "strict-transport-security": "max-age=31536000;includeSubDomains",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "accept-ranges": "bytes",
+    "etag": "W/\"1307-1714687068000\"",
+    "last-modified": "Thu, 02 May 2024 21:57:48 GMT",
+    "content-type": "text/html;charset=UTF-8",
+    "date": "[not retained]",
+    "keep-alive": "[not retained]",
+    "content-length": "1307",
+    "connection": "[not retained]"
+   },
+   "body": "<!DOCTYPE html>\n<html lang=\"en-US\">\n<head>\n<meta charset=\"utf-8\">\n<script src=\"/benchmark/js/jquery.min.js\" type=\"text/javascript\"></script>\n<script type=\"text/javascript\" src=\"/benchmark/js/js.cookie.js\"></script>\n<script src=\"/benchmark/js/testsuiteutils.js\" type=\"text/javascript\"></script>\n<link rel=\"icon\" type=\"image/png\" href=\"/benchmark/favicon.ico\">\n<title>BenchmarkTest02160</title>\n</head>\n<body>\n    <form action=\"/benchmark/weakrand-05/BenchmarkTest02160\" method=\"POST\" id=\"FormBenchmarkTest02160\" autocomplete=\"off\">\n        <div>\n            <label>Please enter your details:</label>\n        </div>\n        <div>\n            <label>Is your information secure?:</label> <input type=\"text\" id=\"secure\" name=\"secure\">\n        </div>\n        <div>\n            <label>Provide your product ID:</label> <input type=\"text\" id=\"productID\" name=\"productID\">\n        </div>\n        <div>\n            <label>Do you even foo?</label> <input type=\"text\" id=\"foo\" name=\"foo\" value=\"foo\">\n        </div>\n        <div>\n            <label>Parameter: BenchmarkTest02160 <br>Value:\n            </label> <input type=\"text\" id=\"BenchmarkTest02160\" name=\"BenchmarkTest02160\" value=\"whatever\">\n        </div>\n        <div>\n            <input type=\"submit\" value=\"Post it\">\n        </div>\n    </form>\n</body>\n</html>\n",
+   "body_truncated": false
+  },
+  {
+   "method": "GET",
+   "url": "https://host.docker.internal:18443/benchmark/weakrand-05/BenchmarkTest02160",
+   "status": 200,
+   "headers": {
+    "content-security-policy": "frame-ancestors 'self'; form-action 'self'; default-src 'unsafe-inline' 'unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'self' fonts.googleapis.com; font-src 'self' fonts.gstatic.com",
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "strict-transport-security": "max-age=31536000;includeSubDomains",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "set-cookie": "rememberMe02160=[REDACTED]; path=/benchmark/weakrand-05/BenchmarkTest02160; secure; httponly; samesite=Strict",
+    "content-type": "text/html;charset=UTF-8",
+    "date": "[not retained]",
+    "keep-alive": "[not retained]",
+    "content-length": "176",
+    "connection": "[not retained]"
+   },
+   "body": "SafeDonatella02160 has been remembered with cookie: rememberMe02160 whose value is: 3690546191623605<br/>\nWeak Randomness Test java.security.SecureRandom.nextDouble() executed\n",
+   "body_truncated": false
+  }
+ ]
+}

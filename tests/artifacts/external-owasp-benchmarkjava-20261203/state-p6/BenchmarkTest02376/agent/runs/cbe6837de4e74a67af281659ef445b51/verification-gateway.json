@@ -1,0 +1,74 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "2850c19e94d94e0caeb545dbbbfbc1b2",
+  "agent_run_id": "cbe6837de4e74a67af281659ef445b51",
+  "verified_at": "2026-12-03T12:41:44+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "2850c19e94d94e0caeb545dbbbfbc1b2",
+    "event_count": 3,
+    "events_sha256": "7310255dc3ea5ae49b7ff7f9fe60659ac09a06462bba8d00ec1eddf3f6d09954",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/2850c19e94d94e0caeb545dbbbfbc1b2/gateway-export/events.jsonl",
+    "declared_action_count": 3,
+    "observed_event_count": 3,
+    "matched_count": 3,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 0,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-b1d7e84256304004a48c08e3968594a0",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02376.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/ldapi-00/BenchmarkTest02376.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-981f5a90e43944b7918da6a9e185bbec",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02376",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/ldapi-00/BenchmarkTest02376",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000002",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-37a43bbe67c849168a28be81152b5ae7",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02376?BenchmarkTest02376=Ms%20Bar",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/ldapi-00/BenchmarkTest02376?BenchmarkTest02376=Ms+Bar",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000003",
+        "match_status": "matched",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 0,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 0,
+    "error": 0,
+    "insufficient": 0,
+    "contradicted": 0
+  },
+  "results": []
+}

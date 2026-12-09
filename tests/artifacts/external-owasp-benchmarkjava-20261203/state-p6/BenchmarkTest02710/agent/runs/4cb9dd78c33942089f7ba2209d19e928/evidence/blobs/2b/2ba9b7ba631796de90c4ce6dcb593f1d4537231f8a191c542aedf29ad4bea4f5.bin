@@ -1,0 +1,30 @@
+
+<body>
+    <form action="/benchmark/securecookie-00/BenchmarkTest02710" method="POST" id="FormBenchmarkTest02710" autocomplete="off">
+        <div>
+            <label>Select your habits and edit the parameter [name,value]:</label>
+        </div>
+        <br>
+        <div>
+            <input type="checkbox" name="BenchmarkTest02710" value="whatever" checked>Reading. [BenchmarkTest02710, whatever]
+        </div>
+        <div>
+            <input type="checkbox" name="BenchmarkTest02710" value="Movies">Movies. [BenchmarkTest02710, Movies]
+        </div>
+        <div>
+            <input type="checkbox" name="BenchmarkTest02710" value="Writing">Writing. [BenchmarkTest02710, Writing]
+        </div>
+        <div>
+            <input type="checkbox" name="BenchmarkTest02710" value="Singing">Singing. [BenchmarkTest02710, Singing]
+        </div>
+        <div>
+            <label>Parameter foo, value:</label><input type="text" id="foo" name="foo" value="bar">
+        </div>
+        <br>
+        <div>
+            <input type="submit" value="Submit">
+        </div>
+    </form>
+
+</body>
+</html>

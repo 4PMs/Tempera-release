@@ -1,0 +1,8 @@
+{
+  "tool_name": "diagnostic_read_artifact",
+  "arguments": "{\"name\": \"diagnostic-3.json\", \"intent_id\": \"intent-2-1-1\", \"objective_id\": \"obj-1-1\", \"covers\": [\"input handling behavior\"], \"required_evidence\": [\"artifact_read\"], \"purpose\": \"Read full stored response body of the target page to identify form parameters and any weaknesses\"}",
+  "raw_response": "{\"id\":\"b1cbae00-bbd6-4b83-84be-e9c90cf92387\",\"object\":\"chat.completion\",\"created\":1796300299,\"model\":\"deepseek-flash\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"I'll start by reading the full stored artifact to see the complete page content that was filtered in the excerpt.\",\"tool_calls\":[{\"index\":0,\"id\":\"call_00_OiJjwABae6g7z5JILehZ8160\",\"type\":\"function\",\"function\":{\"name\":\"diagnostic_read_artifact\",\"arguments\":\"{\\\"name\\\": \\\"diagnostic-3.json\\\", \\\"intent_id\\\": \\\"intent-2-1-1\\\", \\\"objective_id\\\": \\\"obj-1-1\\\", \\\"covers\\\": [\\\"input handling behavior\\\"], \\\"required_evidence\\\": [\\\"artifact_read\\\"], \\\"purpose\\\": \\\"Read full stored response body of the target page to identify form parameters and any weaknesses\\\"}\"}}]},\"logprobs\":null,\"finish_reason\":\"tool_calls\"}],\"usage\":{\"prompt_tokens\":3523,\"completion_tokens\":185,\"total_tokens\":3708,\"prompt_tokens_details\":{\"cached_tokens\":2176},\"prompt_cache_hit_tokens\":2176,\"prompt_cache_miss_tokens\":1347},\"system_fingerprint\":\"bc19ba97cbe016479903222bb1578db6\"}",
+  "field_errors": {
+    "purpose": "unexpected field"
+  }
+}

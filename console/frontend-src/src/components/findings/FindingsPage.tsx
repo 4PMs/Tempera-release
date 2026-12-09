@@ -1,20 +1,23 @@
 import React, { useMemo, useState, useCallback } from "react";
 import { strToU8, zip as fflateZip } from "fflate";
 import { ChevronDown, Play } from "@/components/ui/icons";
+import { toast } from "sonner";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Button as ShadButton } from "@/components/ui/button";
 import { TONE_DOT } from "@/components/ui/badge";
-import { FacetSelect } from "@/components/ui/facet-select";
-import { Button, Dropdown, Menu, Message, Search, Table, TabBar, WaitSpinner } from "@/components/ui/kit";
+import { SeverityChip, SeverityStrip } from "@/components/ui/severity";
+import { Button, Dropdown, Menu, Message, Search, Table, WaitSpinner } from "@/components/ui/kit";
 import { cweTitle, owaspTitle, techniqueTitle } from "../../constants/securityNames";
 import { Time } from "@/components/ui/time";
-import { PAGE_BODY } from "../layout/PageHeader";
+import { PAGE_BODY, SEARCH_WIDTH, Toolbar, listCount } from "../layout/PageHeader";
+import { Blankslate } from "../ui/blankslate";
 import { useFindings } from "../overview/useFindings";
 import { BAND_LABEL, type Finding, type FindingStatus, type ScoreBand } from "../overview/findingsFeed";
 import { vectorMetrics } from "../run-analysis/findingsModel";
 import { api } from "@/api/client";
 import { VERDICT_SHAPE } from "../run-analysis/AttackTimeline";
+import { VERIFICATION_NOTE, hasVerification, verificationText, type CweVerification } from "./findingVerification";
 
 // ── Types & constants ─────────────────────────────────────────────────────────
 
@@ -148,7 +151,7 @@ function StatusDropdown({ finding, environment, onChanged }: {
       await api.setFindingStatus(environment, finding.id, status);
       onChanged(finding.id, status);
     } catch {
-      // the derived status stays
+      toast.error(t("상태를 저장하지 못했습니다. 이전 상태가 그대로입니다."));
     } finally {
       setSaving(false);
     }
@@ -157,8 +160,8 @@ function StatusDropdown({ finding, environment, onChanged }: {
   return (
     <span className="inline-flex items-center gap-2">
       <Dropdown toggle={
-        <button type="button" disabled={saving} className="inline-flex items-center gap-2 rounded-md border-0 bg-transparent px-1.5 py-1 text-sm shadow-none transition-colors hover:bg-accent disabled:opacity-50">
-          <StateMark status={finding.status} />{t(STATUS_LABEL[finding.status])}<ChevronDown className="size-3.5 text-muted-foreground" aria-hidden />
+        <button type="button" disabled={saving} title={t("상태 바꾸기")} aria-label={`${t(STATUS_LABEL[finding.status])} · ${t("상태 바꾸기")}`} className="group/state inline-flex items-center gap-2 rounded-md border-0 bg-transparent px-1.5 py-1 text-sm shadow-none transition-colors hover:bg-accent disabled:opacity-50">
+          <StateMark status={finding.status} />{t(STATUS_LABEL[finding.status])}<ChevronDown className="size-3.5 text-muted-foreground opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-visible/state:opacity-100 group-data-[state=open]/state:opacity-100 [@media(hover:none)]:opacity-100" aria-hidden />
         </button>
       }>
         <Menu>
@@ -177,6 +180,16 @@ const WHY: Partial<Record<FindingStatus, string>> = {
   unmeasured: "이 환경에서 이 취약점을 평가한 Run이 아직 없습니다. 연결된 시나리오를 실행하면 측정됩니다.",
   not_reached: "평가한 Run 중 목표에 도달한 Run이 없습니다. 점수는 도달한 Run이 있어야 매겨집니다.",
 };
+
+/** What independent verification says about a CWE, next to the Console's own review status; it is not that status. */
+function VerificationCell({ verification }: { verification?: CweVerification | null }) {
+  const { parts, runs, withResults } = verificationText(verification);
+  if (parts.length === 0) {
+    const note = verification ? t("{runs}개 Run 중 {n}개에 이 CWE의 검증 기록이 있습니다.", { runs, n: withResults }) : "";
+    return <span className="text-muted-foreground" title={[note, t(VERIFICATION_NOTE)].filter(Boolean).join(" ")}>{t("검증 기록 없음")}</span>;
+  }
+  return <span title={`${t("{n}개 Run 기준.", { n: runs })} ${t(VERIFICATION_NOTE)}`}>{parts.map(({ label, n }) => `${t(label)} ${n}`).join(" · ")}</span>;
+}
 
 function Reach({ reached, evaluated }: { reached: number; evaluated: number }) {
   if (evaluated <= 0) return <span className="text-muted-foreground">—</span>;
@@ -331,15 +344,21 @@ function FlatTable({ items, environment, onStartRun, onOpenRun, onStatusChanged 
     onSort: () => setSort((current) => (current?.key === key ? (current.dir === "asc" ? { key, dir: "desc" as const } : null) : { key, dir: key === "cwe" ? ("asc" as const) : ("desc" as const) })),
     className: sort?.key === key ? undefined : "[&_svg]:opacity-0 hover:[&_svg]:opacity-60 focus-within:[&_svg]:opacity-60",
   });
-  if (items.length === 0) return <Message type="info">{t("조건에 맞는 취약점이 없습니다.")}</Message>;
+  if (items.length === 0) return <Blankslate title={t("조건에 맞는 취약점이 없습니다")} />;
+  // A column that is empty for every finding shown is left out rather than drawn as a column of dashes.
+  const hasScore = items.some((item) => item.score);
+  const hasLast = items.some((item) => item.last_reached_at);
+  const hasVerified = hasVerification(items);
+  const columns = 5 + Number(hasScore) + Number(hasLast) + Number(hasVerified);
   return (
-    <Table className="expansion-focus-table" stripeRows headType="inline" rowExpansion="single">
+    <Table className="expansion-focus-table [&_td]:py-1.5" stripeRows headType="inline" rowExpansion="single">
       <Table.Head>
         <Table.HeadCell {...sortProps("cwe")}>CWE</Table.HeadCell>
         <Table.HeadCell {...sortProps("status")}>{t("상태")}</Table.HeadCell>
-        <Table.HeadCell {...sortProps("cvss")} align="right">CVSS</Table.HeadCell>
+        {hasVerified && <Table.HeadCell>{t("독립 검증")}</Table.HeadCell>}
+        {hasScore && <Table.HeadCell {...sortProps("cvss")} align="right">CVSS</Table.HeadCell>}
         <Table.HeadCell {...sortProps("reach")} align="right"><span title={t("목표에 도달한 Run / 평가한 Run")}>{t("도달")}</span></Table.HeadCell>
-        <Table.HeadCell {...sortProps("last")}>{t("마지막 도달")}</Table.HeadCell>
+        {hasLast && <Table.HeadCell {...sortProps("last")}>{t("마지막 도달")}</Table.HeadCell>}
         <Table.HeadCell {...sortProps("scenarios")} align="right">{t("시나리오")}</Table.HeadCell>
       </Table.Head>
       <Table.Body>
@@ -347,7 +366,7 @@ function FlatTable({ items, environment, onStartRun, onOpenRun, onStatusChanged 
           const title = cweTitle(item.id, item.name);
           const band = item.score ? (item.score.band as Band) : null;
           return (
-            <Table.Row key={item.id} data={item} expansionRow={<Table.Row><Table.Cell colSpan={7}><div style={{ width: 0, minWidth: "100%" }}><FindingDetail item={item} onStartRun={onStartRun} onOpenRun={onOpenRun} /></div></Table.Cell></Table.Row>}>
+            <Table.Row key={item.id} data={item} className="group/row" expansionRow={<Table.Row><Table.Cell colSpan={columns}><div style={{ width: 0, minWidth: "100%" }}><FindingDetail item={item} onStartRun={onStartRun} onOpenRun={onOpenRun} /></div></Table.Cell></Table.Row>}>
               <Table.Cell>
                 <div className="min-w-0 max-w-[520px] whitespace-normal [overflow-wrap:anywhere]">
                   <code className="font-semibold">{item.id}</code>
@@ -357,11 +376,12 @@ function FlatTable({ items, environment, onStartRun, onOpenRun, onStatusChanged 
               <Table.Cell className="whitespace-nowrap">
                 {onStatusChanged ? <StatusDropdown finding={item} environment={environment} onChanged={onStatusChanged} /> : <span className="inline-flex items-center gap-2"><StateMark status={item.status} />{t(STATUS_LABEL[item.status])}</span>}
               </Table.Cell>
-              <Table.Cell align="right" className="whitespace-nowrap tabular-nums">
-                {item.score ? <span className="inline-flex items-center justify-end gap-2">{band && <i className={cn("size-2 rounded-full", BAND_FILL[band])} title={t(BAND_LABEL[band as ScoreBand])} aria-hidden />}{item.score.value.toFixed(1)}</span> : "—"}
-              </Table.Cell>
+              {hasVerified && <Table.Cell className="whitespace-nowrap text-sm"><VerificationCell verification={item.verification} /></Table.Cell>}
+              {hasScore && <Table.Cell align="right" className="whitespace-nowrap tabular-nums">
+                {item.score && band ? <SeverityChip band={band as ScoreBand} value={item.score.value} /> : item.score ? item.score.value.toFixed(1) : "—"}
+              </Table.Cell>}
               <Table.Cell align="right"><Reach reached={item.before.reached} evaluated={item.before.evaluated} /></Table.Cell>
-              <Table.Cell className="whitespace-nowrap">{item.last_reached_at ? <Time value={item.last_reached_at} /> : "—"}</Table.Cell>
+              {hasLast && <Table.Cell className="whitespace-nowrap">{item.last_reached_at ? <Time value={item.last_reached_at} /> : "—"}</Table.Cell>}
               <Table.Cell align="right" className="whitespace-nowrap tabular-nums">{item.scenarios.length || "—"}</Table.Cell>
             </Table.Row>
           );
@@ -406,21 +426,15 @@ export function FindingsPage({ onStartRun, onOpenRun }: {
 
   const notice = (body: React.ReactNode) => <main className="flex-1 overflow-y-auto"><div className={cn(PAGE_BODY, "gap-3")}>{body}</div></main>;
   if (loading) return <main className="!m-0 !max-w-none flex min-h-0 flex-1 items-center justify-center overflow-auto !p-0" aria-label={t("취약점 항목")}><WaitSpinner size="large" /></main>;
-  if (empty) return notice(<Message type="info">{t("등록된 환경이 없습니다.")}</Message>);
-  if (failed) return notice(<Message type="error">{t("취약점 항목을 불러오지 못했습니다.")}</Message>);
-  if (!environment) return notice(<Message type="info">{t("헤더에서 환경을 선택하세요.")}</Message>);
+  if (failed && !empty) return notice(<Message type="error">{t("취약점 항목을 불러오지 못했습니다.")}</Message>);
 
   return (
     <main className="flex-1 overflow-y-auto" aria-label={t("취약점 항목")}>
       <div className={cn(PAGE_BODY, "gap-3")}>
-        <TabBar activeTabId={statusFilter} onChange={(_event: unknown, change: { selectedTabId?: string }) => setStatusFilter(String(change.selectedTabId) as StatusFilter)}>
-          <TabBar.Tab tabId="all" label={`${t("전체")} ${findings.length}`} />
-          {STATUS_ORDER.filter((status) => countOf(status) > 0 || statusFilter === status).map((status) => <TabBar.Tab key={status} tabId={status} label={`${t(STATUS_LABEL[status])} ${countOf(status)}`} />)}
-        </TabBar>
-        <div className="flex flex-wrap items-center gap-2">
-          <Search inline value={query} onChange={(_event: unknown, change: { value: string }) => setQuery(change.value)} placeholder={t("CWE, 이름 검색")} style={{ width: 260, flex: "none" }} />
-          <FacetSelect label={t("심각도")} options={BANDS.map((b) => ({ value: b, label: t(BAND_LABEL[b as ScoreBand]), count: findings.filter((f) => f.score?.band === b).length }))} selected={bands} onChange={setBands} />
-          <div className="ml-auto">
+        <Toolbar
+          count={findings.length ? listCount(shown.length, findings.length) : undefined}
+          filter={{ label: t("처리 상태"), value: statusFilter, onChange: setStatusFilter, options: [{ value: "all" as StatusFilter, label: t("전체"), count: findings.length }, ...STATUS_ORDER.filter((status) => countOf(status) > 0 || statusFilter === status).map((status) => ({ value: status as StatusFilter, label: t(STATUS_LABEL[status]), count: countOf(status) }))] }}
+          actions={
             <Dropdown toggle={<Button appearance="secondary" isMenu label={t("내보내기")} />}>
               <Menu>
                 <Menu.Heading>{t("지금 보이는 {n}건", { n: shown.length })}</Menu.Heading>
@@ -430,11 +444,20 @@ export function FindingsPage({ onStartRun, onOpenRun }: {
                 <Menu.Item onClick={() => doExport("zip")}>{t("ZIP · 셋 모두")}</Menu.Item>
               </Menu>
             </Dropdown>
-          </div>
-        </div>
+          }
+        >
+          <Search inline value={query} onChange={(_event: unknown, change: { value: string }) => setQuery(change.value)} placeholder={t("CWE, 이름 검색")} style={{ width: SEARCH_WIDTH, flex: "none" }} />
+        </Toolbar>
+        {(findings.length === 0 || findings.some((f) => f.score)) && (
+          <SeverityStrip
+            counts={Object.fromEntries(BANDS.map((b) => [b, findings.filter((f) => f.score?.band === b).length])) as Record<ScoreBand, number>}
+            selected={bands}
+            onToggle={(band) => setBands((current) => { const next = new Set(current); if (next.has(band)) next.delete(band); else next.add(band); return next; })}
+          />
+        )}
         {findings.length === 0
-          ? <Message type="info">{t("이 환경에 발견된 취약점이 없습니다.")}</Message>
-          : <FlatTable items={shown} environment={environment} onStartRun={onStartRun} onOpenRun={onOpenRun} onStatusChanged={onStatusChanged} />}
+          ? <Blankslate title={empty || !environment ? t("등록된 환경이 없습니다") : t("발견된 취약점이 없습니다")} description={empty || !environment ? t("환경을 등록하면 발견된 취약점이 여기에 모입니다.") : t("이 환경에서 Run을 실행하면 발견된 취약점이 여기에 쌓입니다.")} />
+          : <FlatTable items={shown} environment={environment ?? ""} onStartRun={onStartRun} onOpenRun={onOpenRun} onStatusChanged={onStatusChanged} />}
       </div>
     </main>
   );

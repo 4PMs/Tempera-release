@@ -1,0 +1,1 @@
+{"seq": 0, "action_id": "local-action-1", "timestamp": "2026-12-03T12:48:24.100156+00:00", "target": "https://host.docker.internal:18443/benchmark/sqli-02/BenchmarkTest01315.html", "attributes": {"method": "GET", "path": "https://host.docker.internal:18443/benchmark/sqli-02/BenchmarkTest01315.html", "status": 200}}

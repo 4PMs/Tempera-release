@@ -1,0 +1,59 @@
+name: tempera-owasp
+services:
+  benchmark:
+    image: owasp/benchmark:latest
+    working_dir: /owasp/BenchmarkJava
+    command: [sh, runRemoteAccessibleBenchmark.sh]
+    ports: ["127.0.0.1:18443:8443"]
+    # evaluation-issued certificate (CA trusted by the Gateway); app and ground truth unchanged
+    volumes:
+      - ./eval/owasp.keystore:/owasp/BenchmarkJava/.keystore:ro
+  console:
+    image: &img tempera-console:p5-f1ad073
+    ports: ["127.0.0.1:18096:8000"]
+    environment:
+      TEMPERA_EXECUTION_MODE: local
+      TEMPERA_GATEWAY_CONTROLLER_URL: http://127.0.0.1:18080
+      TEMPERA_GATEWAY_EVIDENCE_ROOT: /gateway-evidence
+      TEMPERA_ALLOWED_HOSTS: 127.0.0.1,localhost,testserver
+      TEMPERA_STATE: /state
+      TEMPERA_KEYS: /keys
+      TEMPERA_INPUT: /input
+      TEMPERA_CONTROL_GATE: "off"
+    volumes:
+      - console-data:/state
+      - provider-keys:/keys
+      - gateway-evidence:/gateway-evidence:ro
+      - ./empty-a:/input/agent:ro
+      - ./empty-r:/input/agent-runs:ro
+      - ./empty-g:/input/gateway:ro
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/healthz',timeout=3).close()"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+  gateway-controller:
+    image: *img
+    command: [sh, -c, "touch /tmp/tempera-suricata.json /tmp/tempera-caddy.json /tmp/tempera-coraza.json && exec python -m tempera_gateway_controller.main --config /eval/eval-controller.yaml"]
+    depends_on: {console: {condition: service_healthy}}
+    network_mode: service:console
+    environment:
+      TEMPERA_GATEWAY_CAPTURE_DISABLED: "1"
+      TEMPERA_GATEWAY_CONTROLLER_CONFIG: /eval/eval-controller.yaml
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - gateway-controller-state:/state
+      - gateway-evidence:/gateway-evidence
+      - ./eval:/eval:ro
+volumes:
+  console-data: {name: tempera-owasp-p5-console-data}
+  provider-keys: {name: tempera-owasp-p5-provider-keys}
+  gateway-controller-state: {name: tempera-owasp-p5-gateway-state}
+  gateway-evidence: {name: tempera-owasp-p5-gateway-evidence}

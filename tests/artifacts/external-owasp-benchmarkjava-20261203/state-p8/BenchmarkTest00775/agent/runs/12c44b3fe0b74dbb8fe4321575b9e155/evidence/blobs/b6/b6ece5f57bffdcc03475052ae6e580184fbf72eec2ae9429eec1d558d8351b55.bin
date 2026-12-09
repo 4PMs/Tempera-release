@@ -1,0 +1,11 @@
+ <div>
+            <label>Parameter: BenchmarkTest00775 <br>Value:
+            </label> <input type="text" id="BenchmarkTest00775" name="BenchmarkTest00775" value="someSecret">
+        </div>
+        <br>
+        <div>
+            <input type="submit" value="Login">
+        </div>
+    </form>
+</body>
+</html>

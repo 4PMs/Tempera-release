@@ -113,9 +113,10 @@ def heuristic_interpretation(text: str, filename: str) -> dict[str, Any]:
         if len(dates) >= 2:
             form["valid_from"], form["valid_until"] = dates[0].replace(" ", "T"), dates[1].replace(" ", "T")
             evidence.extend({"field": field, "source_excerpt": validity[1], "confidence": 0.96} for field in ("valid_from", "valid_until"))
-    retention = re.search(r"(\d+)\s*일\s*보존", text)
+    retention = re.search(r"(?m)^.*?(\d+)\s*일\s*보존.*$", text)
     if retention:
         form["data_policy"] = {"retention_days": int(retention.group(1))}
+        evidence.append({"field": "data_policy", "source_excerpt": retention.group(0).strip()[:300], "confidence": 0.95})
     stops = [line.lstrip("-* ").strip() for line in text.splitlines() if any(term in line for term in ("즉시 중지", "중지 요청", "시 중지"))]
     if stops:
         form["stop_conditions"] = stops[:10]

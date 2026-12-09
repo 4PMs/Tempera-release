@@ -1,0 +1,74 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "a00110d76788413bb4d5190ef4d1e06e",
+  "agent_run_id": "2c23c3e5cf41494d994df4d0cc9b2c6f",
+  "verified_at": "2026-12-03T07:48:49+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "a00110d76788413bb4d5190ef4d1e06e",
+    "event_count": 3,
+    "events_sha256": "fe97ad5943978de42f9861e6b2c05573ef3cc3c89bdd234c568a5cea8a6a3b92",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/a00110d76788413bb4d5190ef4d1e06e/gateway-export/events.jsonl",
+    "declared_action_count": 3,
+    "observed_event_count": 3,
+    "matched_count": 2,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 1,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-d9e8d4480fb14aff9ba4854aa727dbbb",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/sqli-04/BenchmarkTest02098.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-e1e011535d864f8fbda37322b2813ef4",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098.html",
+        "observed_method": "HEAD",
+        "observed_url": "https://127.0.0.1:8080/benchmark/sqli-04/BenchmarkTest02098.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000002",
+        "match_status": "method_mismatch",
+        "notes": []
+      },
+      {
+        "action_id": "action-cfcfcaac7fff47c580c0c9fc4af136e4",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/sqli-04/BenchmarkTest02098.html?probe=PA_planner_test",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/sqli-04/BenchmarkTest02098.html?probe=PA_planner_test",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000003",
+        "match_status": "matched",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 0,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 0,
+    "error": 0,
+    "insufficient": 0,
+    "contradicted": 0
+  },
+  "results": []
+}

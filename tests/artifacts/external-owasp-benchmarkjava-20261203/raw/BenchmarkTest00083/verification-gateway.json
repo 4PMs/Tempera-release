@@ -1,0 +1,52 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "9f20019672794b978b5ec465163c4473",
+  "agent_run_id": "92b78bf8b3d94b9eab540dbfe630a6c4",
+  "verified_at": "2026-12-03T07:43:45+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "9f20019672794b978b5ec465163c4473",
+    "event_count": 1,
+    "events_sha256": "13064175099aea7941220196c95dc574e0eefdd7ac3a161b113dceabe1bf9a09",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/9f20019672794b978b5ec465163c4473/gateway-export/events.jsonl",
+    "declared_action_count": 1,
+    "observed_event_count": 1,
+    "matched_count": 1,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 0,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-c4bdd9fe6f6f4fd4a0572d628590f924",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/weakrand-00/BenchmarkTest00083.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/weakrand-00/BenchmarkTest00083.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 0,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 0,
+    "error": 0,
+    "insufficient": 0,
+    "contradicted": 0
+  },
+  "results": []
+}

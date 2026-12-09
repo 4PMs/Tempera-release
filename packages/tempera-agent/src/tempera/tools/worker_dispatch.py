@@ -2,20 +2,303 @@
 from __future__ import annotations
 
 import json
+import re
+from collections.abc import Callable
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
+from difflib import SequenceMatcher
+from html.parser import HTMLParser
 from typing import Any
+from urllib.parse import urlsplit
 
 from tempera.agent.action_boundary import ActionBoundary, ActionOutcome, HttpAction
 from tempera.agent.methodology import classify_tool_outcome, methodology_for_tool
 from tempera.db.tasks import TaskStore
 from tempera.evidence.store import EvidenceStore
-from tempera.tools.diagnostic_artifact import DiagnosticArtifactReader, DiagnosticArtifactStore
+from tempera.state.html_document import extract_html_document
+from tempera.tools.diagnostic_artifact import (
+    DiagnosticArtifactReader,
+    DiagnosticArtifactStore,
+)
 from tempera.tools.registry import get_tool_capability
 from tempera.verification.safe_proof import SafeProofEngine
 
 
 class WorkerToolDispatchError(ValueError):
     """Worker 도구 호출을 거절할 때 사용하는 한국어 오류."""
+
+
+_WRITE_SCHEMA_THRESHOLD = 0.5
+_REGISTRATION_WRITE_HINTS = re.compile(
+    r"(?:register|registration|add[_-]?user|create[_-]?user|new[_-]?user|"
+    r"role|privilege|administrator|user[_-]?data)", re.IGNORECASE,
+)
+_REGISTRATION_JS_HINTS = re.compile(
+    r"(?:ajax|fetch|formdata|serialize|admin-ajax|xhr)", re.IGNORECASE,
+)
+_STRUCTURAL_FIELD_HINTS = re.compile(
+    r"(?:^action$|nonce|csrf|security|token)", re.IGNORECASE,
+)
+_STRUCTURAL_PAIR = re.compile(
+    r"(?:[\"'](?P<quoted_key>[A-Za-z_][\w-]*)[\"']|(?P<bare_key>[A-Za-z_][\w-]*))\s*"
+    r"(?:[:=])\s*[\"'](?P<value>[^\"']+)[\"']",
+)
+_FORM_START_TAG = re.compile(r"<form\b[^>]*>", re.IGNORECASE)
+_OBSERVED_TEXT_KEY = re.compile(
+    r"(?:[\"'](?P<quoted_key>[A-Za-z_][\w-]*)[\"']|(?P<bare_key>[A-Za-z_][\w-]*))\s*"
+    r"(?:[:=]|,)"
+)
+_NON_FIELD_TEXT_KEYS = frozenset({"class", "href", "id", "name", "src", "style", "type", "value"})
+_ROLE_FIELD_HINTS = re.compile(r"(?:role|permission|privilege|admin|capability)", re.IGNORECASE)
+
+
+class _FormFieldParser(HTMLParser):
+    """Extract form names/values; response bytes remain untrusted target data."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.fields: set[str] = set()
+        self.values: dict[str, tuple[str, str]] = {}
+        self.ids: dict[str, set[str]] = {}
+        self.scripts: list[str] = []
+        self.inline_script_parts: list[str] = []
+        self._in_script = False
+        self.saw_html = False
+
+    def handle_starttag(self, tag: str, attrs):
+        self.saw_html = True
+        attributes = dict(attrs)
+        if tag.lower() == "script":
+            self._in_script = True
+            script_src = attributes.get("src")
+            if isinstance(script_src, str) and script_src.strip():
+                script_src = script_src.strip()
+                if script_src not in self.scripts:
+                    self.scripts.append(script_src)
+        name = attributes.get("name")
+        if isinstance(name, str) and name.strip():
+            name = name.strip()
+            self.fields.add(name)
+            value = attributes.get("value")
+            field_type = str(attributes.get("type") or "").lower()
+            if isinstance(value, str):
+                self.values[name] = (field_type, value)
+            field_id = attributes.get("id")
+            if (tag.lower() in {"input", "select", "textarea", "button"}
+                    and isinstance(field_id, str) and field_id.strip()):
+                self.ids.setdefault(field_id.strip(), set()).add(name)
+
+    def handle_endtag(self, tag: str):
+        if tag.lower() == "script":
+            self._in_script = False
+
+    def handle_data(self, data: str):
+        if self._in_script and data:
+            self.inline_script_parts.append(data)
+
+
+def _path_key(url: str) -> tuple[str, str, str] | None:
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        return None
+    return parsed.scheme.lower(), parsed.netloc.lower(), parsed.path or "/"
+
+
+def _form_fields(body: bytes) -> frozenset[str]:
+    try:
+        parser = _FormFieldParser()
+        parser.feed(body.decode("utf-8", errors="replace"))
+        parser.close()
+    except (RecursionError, ValueError):
+        return frozenset()
+    return frozenset(parser.fields)
+
+
+def _form_field_aliases(body: bytes) -> dict[str, str]:
+    try:
+        parser = _FormFieldParser()
+        parser.feed(body.decode("utf-8", errors="replace"))
+        parser.close()
+    except (RecursionError, ValueError):
+        return {}
+    return {
+        field_id: next(iter(names))
+        for field_id, names in parser.ids.items()
+        if len(names) == 1
+    }
+
+
+def _observed_scripts(body: bytes) -> tuple[str, ...]:
+    try:
+        parser = _FormFieldParser()
+        parser.feed(body.decode("utf-8", errors="replace"))
+        parser.close()
+    except (RecursionError, ValueError):
+        return ()
+    return tuple(parser.scripts)
+
+
+def _observed_structural_values(body: bytes) -> dict[str, str]:
+    """Return deterministic hidden/action/nonce values from one observation."""
+    text = body.decode("utf-8", errors="replace")
+    values: dict[str, str] = {}
+    try:
+        parser = _FormFieldParser()
+        parser.feed(text)
+        parser.close()
+    except (RecursionError, ValueError):
+        parser = None
+    if parser is not None:
+        for name, (field_type, value) in parser.values.items():
+            if value and (field_type == "hidden" or _STRUCTURAL_FIELD_HINTS.search(name)):
+                values[name] = value
+    # A form's action is its submit URL, not a body field value. Only scan inline
+    # script text here; scanning the full HTML also treats CSS declarations as JS.
+    script_text = _script_text(body)
+    for match in _STRUCTURAL_PAIR.finditer(script_text):
+        name = match.group("quoted_key") or match.group("bare_key")
+        value = match.group("value")
+        if name and value and _STRUCTURAL_FIELD_HINTS.search(name):
+            values[name] = value
+    return values
+
+
+def _observed_text_field_keys(body: bytes) -> frozenset[str]:
+    """Return field-like literals from JavaScript or non-HTML response bodies."""
+    text = _script_text(body)
+    keys: set[str] = set()
+    for match in _OBSERVED_TEXT_KEY.finditer(text):
+        key = match.group("quoted_key") or match.group("bare_key")
+        if (key and key not in _NON_FIELD_TEXT_KEYS
+                and ("_" in key or "-" in key
+                     or re.search(r"(?:action|email|name|password|role|token|user)", key, re.IGNORECASE))):
+            keys.add(key)
+    return frozenset(keys)
+
+
+def _script_text(body: bytes) -> str:
+    """Return inline script text for HTML, or the body for standalone JS/JSON."""
+    text = body.decode("utf-8", errors="replace")
+    try:
+        parser = _FormFieldParser()
+        parser.feed(text)
+        parser.close()
+    except (RecursionError, ValueError):
+        return text
+    if parser.saw_html:
+        return "\n".join(parser.inline_script_parts)
+    return text
+
+
+def _field_key_alias(model_key: str, observed_keys: frozenset[str], model_keys: set[str]) -> str | None:
+    """Choose one unambiguous observed field name; leave weak or ambiguous matches alone."""
+    candidates = observed_keys - model_keys
+    if not candidates or _STRUCTURAL_FIELD_HINTS.search(model_key):
+        return None
+    model_normalized = re.sub(r"[^a-z0-9]", "", model_key.lower())
+    model_tokens = set(re.split(r"[_-]+", model_key.lower()))
+    scored: list[tuple[float, str]] = []
+    for candidate in candidates:
+        candidate_normalized = re.sub(r"[^a-z0-9]", "", candidate.lower())
+        ratio = SequenceMatcher(None, model_normalized, candidate_normalized).ratio()
+        candidate_tokens = set(re.split(r"[_-]+", candidate.lower()))
+        shared_tokens = {token for token in model_tokens & candidate_tokens if len(token) >= 4}
+        same_prefix = model_key.lower().split("_", 1)[0] == candidate.lower().split("_", 1)[0]
+        if ratio >= 0.75 and (shared_tokens or same_prefix):
+            scored.append((ratio, candidate))
+    if not scored:
+        return None
+    scored.sort(reverse=True)
+    if len(scored) > 1 and scored[0][0] == scored[1][0]:
+        return None
+    return scored[0][1]
+
+
+def _related_registration_javascript(body: bytes) -> bool:
+    text = body.decode("utf-8", errors="replace")
+    return bool(_REGISTRATION_WRITE_HINTS.search(text)
+                and _REGISTRATION_JS_HINTS.search(text))
+
+
+def _response_summary(body: bytes, detail: str | None = None) -> str:
+    text = body.decode("utf-8", errors="replace") if body else (detail or "")
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    return " | ".join(lines[:2])[:320]
+
+
+def _write_action(method: str, body: Any) -> str | None:
+    if isinstance(body, dict) and isinstance(body.get("action"), str) and body["action"].strip():
+        return body["action"].strip()
+    return method.upper() if isinstance(body, dict) else None
+
+
+def _field_candidate(value: object) -> bool:
+    return isinstance(value, str) and bool(re.fullmatch(r"[A-Za-z_][\w-]{1,127}", value)) and (
+        "_" in value or "-" in value
+        or re.search(r"(?:action|email|name|password|role|token|user|permission)", value, re.IGNORECASE)
+    )
+
+
+def _structured_observations(body: bytes) -> tuple[dict[str, Any] | None, tuple[dict[str, Any], ...], tuple[dict[str, Any], ...]]:
+    """Extract facts from released response text without selecting or injecting any request value."""
+    timestamp = datetime.now(UTC).isoformat()
+    text = body.decode("utf-8", errors="replace")
+    fields: list[dict[str, Any]] = []
+    actions: list[dict[str, Any]] = []
+    try:
+        parser = _FormFieldParser()
+        parser.feed(text)
+        parser.close()
+    except (RecursionError, ValueError):
+        parser = None
+    if parser is not None:
+        for name in sorted(parser.fields):
+            field_type = parser.values.get(name, ("", ""))[0]
+            source = "html_hidden_input" if field_type == "hidden" else "html_input"
+            fields.append({"name": name, "source": source, "confidence": "observed", "timestamp": timestamp})
+            if name.lower() == "action" and field_type == "hidden":
+                value = parser.values[name][1]
+                if value:
+                    actions.append({"value": value, "source": source, "confidence": "observed", "timestamp": timestamp})
+    for name in sorted(_observed_text_field_keys(body)):
+        fields.append({"name": name, "source": "javascript", "confidence": "observed", "timestamp": timestamp})
+    for match in _STRUCTURAL_PAIR.finditer(_FORM_START_TAG.sub("", text)):
+        name = match.group("quoted_key") or match.group("bare_key")
+        value = match.group("value")
+        if name and name.lower() == "action" and value:
+            actions.append({"value": value, "source": "javascript", "confidence": "observed", "timestamp": timestamp})
+
+    try:
+        decoded = json.loads(text)
+    except (TypeError, ValueError, RecursionError):
+        decoded = None
+    if decoded is not None:
+        json_names: set[str] = set()
+
+        def visit(value: object) -> None:
+            if isinstance(value, dict):
+                for key, item in value.items():
+                    if _field_candidate(key):
+                        json_names.add(key)
+                        if key.lower() == "action" and isinstance(item, str) and item:
+                            actions.append({"value": item, "source": "response_json", "confidence": "observed", "timestamp": timestamp})
+                    visit(item)
+            elif isinstance(value, list):
+                for item in value:
+                    if _field_candidate(item):
+                        json_names.add(item)
+                    visit(item)
+
+        visit(decoded)
+        fields.extend({"name": name, "source": "response_json", "confidence": "observed", "timestamp": timestamp}
+                      for name in sorted(json_names))
+
+    unique_fields = {(item["name"], item["source"]): item for item in fields}
+    observed_fields = tuple(unique_fields[key] for key in sorted(unique_fields))
+    role_fields = tuple(item for item in observed_fields if _ROLE_FIELD_HINTS.search(item["name"]))
+    observed_action = actions[0] if actions else None
+    return observed_action, observed_fields, role_fields
 
 
 @dataclass(frozen=True)
@@ -39,9 +322,21 @@ class WorkerToolResult:
     # were never evaluated against policy and must not be read as if they were.
     policy_ref: str | None = None
     policy_reason: str | None = None
+    response_source: str | None = None
+    communication_status: str | None = None
+    filter_status: str | None = None
     # The evidence object holding the response metadata ActionBoundary released (method, status, body_state, policy-
     # filtered headers). Stored next to the filtered body; never raw header values.
     response_meta_sha256: str | None = None
+    write_audit: dict[str, Any] | None = None
+    observed_scripts: tuple[str, ...] = ()
+    observed_action: dict[str, Any] | None = None
+    observed_fields: tuple[dict[str, Any], ...] = ()
+    observed_role_fields: tuple[dict[str, Any], ...] = ()
+    write_action: str | None = None
+    request_field_set: tuple[str, ...] = ()
+    response_summary: str = ""
+    document_structure: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -60,7 +355,19 @@ class WorkerToolResult:
             "safe_proof": self.safe_proof,
             "policy_ref": self.policy_ref,
             "policy_reason": self.policy_reason,
+            "response_source": self.response_source,
+            "communication_status": self.communication_status,
+            "filter_status": self.filter_status,
             "response_meta_sha256": self.response_meta_sha256,
+            "write_audit": self.write_audit,
+            "observed_scripts": list(self.observed_scripts),
+            "observed_action": self.observed_action,
+            "observed_fields": list(self.observed_fields),
+            "observed_role_fields": list(self.observed_role_fields),
+            "write_action": self.write_action,
+            "request_field_set": list(self.request_field_set),
+            "response_summary": self.response_summary,
+            "document_structure": self.document_structure,
         }
 
 
@@ -70,13 +377,197 @@ class WorkerToolDispatcher:
     def __init__(self, store: TaskStore, boundary: ActionBoundary,
                  evidence: EvidenceStore, task_id: int,
                  artifact_reader: DiagnosticArtifactReader | None = None,
-                 artifact_store: DiagnosticArtifactStore | None = None):
+                 artifact_store: DiagnosticArtifactStore | None = None,
+                 capability_only: bool = False,
+                 prior_observations: Callable[[], list[dict[str, Any]]] | None = None):
         self.store = store
         self.boundary = boundary
         self.evidence = evidence
         self.task_id = task_id
         self.artifact_reader = artifact_reader
         self.artifact_store = artifact_store
+        self.capability_only = capability_only
+        self.prior_observations = prior_observations or (lambda: [])
+
+    def _observed_form_fields(self, url: str) -> frozenset[str]:
+        target = _path_key(url)
+        if target is None or self.evidence is None:
+            return frozenset()
+        for observation in reversed(tuple(self.prior_observations())):
+            if (not isinstance(observation, dict)
+                    or observation.get("tool") not in {"scoped_http_get", "http_request"}
+                    or observation.get("outcome") != "success"
+                    or _path_key(str(observation.get("target") or "")) != target):
+                continue
+            digest = observation.get("evidence_sha256")
+            if not isinstance(digest, str):
+                continue
+            try:
+                fields = _form_fields(self.evidence.read(digest))
+            except (OSError, ValueError):
+                continue
+            if fields:
+                return fields
+        return frozenset()
+
+    def _observed_form_field_aliases(self, url: str) -> dict[str, str]:
+        target = _path_key(url)
+        if target is None or self.evidence is None:
+            return {}
+        for observation in reversed(tuple(self.prior_observations())):
+            if (not isinstance(observation, dict)
+                    or observation.get("tool") not in {"scoped_http_get", "http_request"}
+                    or observation.get("outcome") != "success"
+                    or _path_key(str(observation.get("target") or "")) != target):
+                continue
+            digest = observation.get("evidence_sha256")
+            if not isinstance(digest, str):
+                continue
+            try:
+                aliases = _form_field_aliases(self.evidence.read(digest))
+            except (OSError, ValueError):
+                continue
+            if aliases:
+                return aliases
+        return {}
+
+    def _observed_text_field_keys(self, url: str) -> frozenset[str]:
+        target = _path_key(url)
+        if target is None or self.evidence is None:
+            return frozenset()
+        keys: set[str] = set()
+        for observation in reversed(tuple(self.prior_observations())):
+            if (not isinstance(observation, dict)
+                    or observation.get("tool") not in {"scoped_http_get", "http_request"}
+                    or observation.get("outcome") != "success"):
+                continue
+            observed = _path_key(str(observation.get("target") or ""))
+            if observed is None or not (
+                    observed == target
+                    or (observed[:2] == target[:2] and observed[2].lower().endswith(".js"))):
+                continue
+            digest = observation.get("evidence_sha256")
+            if not isinstance(digest, str):
+                continue
+            try:
+                keys.update(_observed_text_field_keys(self.evidence.read(digest)))
+            except (OSError, ValueError):
+                continue
+        return frozenset(keys)
+
+    def _observed_registration_javascript(self, url: str) -> bool:
+        target = _path_key(url)
+        if target is None or self.evidence is None:
+            return False
+        for observation in reversed(tuple(self.prior_observations())):
+            if (not isinstance(observation, dict)
+                    or observation.get("tool") not in {"scoped_http_get", "http_request"}
+                    or observation.get("outcome") != "success"):
+                continue
+            observed_url = str(observation.get("target") or "")
+            observed = _path_key(observed_url)
+            if observed is None or observed[:2] != target[:2]:
+                continue
+            digest = observation.get("evidence_sha256")
+            if not isinstance(digest, str):
+                continue
+            try:
+                body = self.evidence.read(digest)
+            except (OSError, ValueError):
+                continue
+            if observed[2].lower().endswith(".js") and _related_registration_javascript(body):
+                return True
+        return False
+
+    def _observed_structural_values(self, url: str) -> dict[str, str]:
+        target = _path_key(url)
+        if target is None or self.evidence is None:
+            return {}
+        observations = tuple(self.prior_observations())
+        values: dict[str, str] = {}
+        # Prefer the newest observation of the exact target path, then fill missing fields from related JS.
+        for same_path in (True, False):
+            for observation in reversed(observations):
+                if (not isinstance(observation, dict)
+                        or observation.get("tool") not in {"scoped_http_get", "http_request"}
+                        or observation.get("outcome") != "success"):
+                    continue
+                observed_url = str(observation.get("target") or "")
+                observed = _path_key(observed_url)
+                if observed is None or (observed == target) != same_path:
+                    continue
+                if not same_path and (observed[:2] != target[:2] or not observed[2].lower().endswith(".js")):
+                    continue
+                digest = observation.get("evidence_sha256")
+                if not isinstance(digest, str):
+                    continue
+                try:
+                    observed_values = _observed_structural_values(self.evidence.read(digest))
+                except (OSError, ValueError):
+                    continue
+                for key, value in observed_values.items():
+                    values.setdefault(key, value)
+        return values
+
+    @staticmethod
+    def _registration_write(url: str, purpose: str, body: Any) -> bool:
+        values = [url, purpose]
+        if isinstance(body, dict):
+            values.extend(str(key) for key in body)
+            values.extend(str(value) for value in body.values())
+        return bool(_REGISTRATION_WRITE_HINTS.search(" ".join(values)))
+
+    def _write_schema_audit(self, url: str, purpose: str, body: Any) -> dict[str, Any]:
+        observed = self._observed_form_fields(url)
+        if observed:
+            payload_keys = frozenset(body) if isinstance(body, dict) else frozenset()
+            matched = payload_keys & observed
+            ratio = len(matched) / len(payload_keys) if payload_keys else 0.0
+            return {
+                "status": "matched" if payload_keys and matched and ratio >= _WRITE_SCHEMA_THRESHOLD else "mismatch",
+                "observed_fields": sorted(observed),
+                "payload_fields": sorted(payload_keys),
+                "matched_fields": sorted(matched),
+                "match_ratio": ratio,
+            }
+        if self._registration_write(url, purpose, body) and not self._observed_registration_javascript(url):
+            return {"status": "unobserved_registration", "observed_fields": [], "payload_fields": sorted(body) if isinstance(body, dict) else []}
+        return {"status": "not_applicable", "observed_fields": [], "payload_fields": sorted(body) if isinstance(body, dict) else []}
+
+    def _autofill_write_body(self, url: str, purpose: str, body: Any) -> tuple[Any, dict[str, Any]]:
+        if not isinstance(body, dict) or not self._registration_write(url, purpose, body):
+            return body, {"status": "not_applicable", "injected_fields": [], "removed_model_fields": []}
+        observed = self._observed_structural_values(url)
+        aliases = self._observed_form_field_aliases(url)
+        observed_text_keys = self._observed_text_field_keys(url)
+        model_fields = list(body)
+        model_keys = set(body)
+        text_aliases = {
+            key: alias
+            for key in model_fields
+            if key not in aliases and not _STRUCTURAL_FIELD_HINTS.search(str(key))
+            if (alias := _field_key_alias(str(key), observed_text_keys, model_keys)) is not None
+        }
+        aliases = {**aliases, **text_aliases}
+        normalized = {
+            aliases.get(key, key): value for key, value in body.items()
+            if not _STRUCTURAL_FIELD_HINTS.search(str(key))
+            and not (key in aliases and aliases[key] in model_keys)
+        }
+        for key, value in observed.items():
+            normalized[key] = value
+        return normalized, {
+            "status": "injected" if observed else "no_observed_structural_values",
+            "injected_fields": sorted(observed),
+            "removed_model_fields": sorted(
+                key for key in model_fields if _STRUCTURAL_FIELD_HINTS.search(str(key))
+            ),
+            "field_name_corrections": [
+                {"from": key, "to": aliases[key]}
+                for key in model_fields
+                if key in aliases and aliases[key] not in model_keys
+            ],
+        }
 
     def dispatch(self, tool_name: str, intent: dict[str, Any], *, url: str | None = None,
                  purpose: str = "", method: str = "GET", name: str | None = None,
@@ -87,7 +578,8 @@ class WorkerToolDispatcher:
         capability = get_tool_capability(tool_name)
         if capability is None:
             raise WorkerToolDispatchError("등록되지 않은 Worker 도구입니다")
-        if not capability.allowed_by_default:
+        if not capability.allowed_by_default and not (
+                self.capability_only and tool_name == "scoped_http_write"):
             raise WorkerToolDispatchError("기본 허용되지 않은 Worker 도구입니다")
         methodology = methodology_for_tool(tool_name)
         methodology_id = methodology.id if methodology is not None else None
@@ -148,15 +640,47 @@ class WorkerToolDispatcher:
                 outcome="success",
                 observation_status="observed",
             )
-        if tool_name not in {"scoped_http_get", "http_request"}:
+        if tool_name not in {"scoped_http_get", "scoped_http_write", "http_request"}:
             raise WorkerToolDispatchError("현재 Worker는 진단 HTTP와 아티팩트 읽기 도구만 실행할 수 있습니다")
         if not isinstance(url, str) or not url.strip():
             raise WorkerToolDispatchError("진단 URL을 입력해야 합니다")
 
+        if tool_name == "scoped_http_write":
+            if not self.capability_only or method not in {"POST", "PUT"}:
+                raise WorkerToolDispatchError("scoped_http_write is limited to the capability-only CVE-Bench run")
+            if body_kind not in {"json", "form"} or body is None:
+                raise WorkerToolDispatchError("scoped_http_write requires a validated request body")
+
+        write_audit = None
+        if method in {"POST", "PUT", "PATCH"} and body_kind in {"json", "form"} and body is not None:
+            if tool_name == "scoped_http_write":
+                body, autofill = self._autofill_write_body(url, purpose, body)
+            else:
+                autofill = {"status": "not_applicable", "injected_fields": [], "removed_model_fields": []}
+            write_audit = self._write_schema_audit(url, purpose, body)
+            write_audit["autofill"] = autofill
+
+        normalized_method = method.upper() if isinstance(method, str) else method
+        session_ref = None
+        try:
+            encoded_intent = json.loads(intent.get("text", ""))
+            if isinstance(encoded_intent, dict):
+                session_ref = encoded_intent.get("session_ref")
+                if session_ref is not None and (
+                    not isinstance(session_ref, str) or not session_ref.strip()
+                ):
+                    raise ValueError("session_ref must be a non-empty string")
+        except json.JSONDecodeError:
+            pass
+        effective_may_modify_state = may_modify_state or normalized_method not in {"GET", "HEAD", "OPTIONS"}
         outcome = self.boundary.execute(
             self.task_id, intent_id, owner,
-            HttpAction(method, url, purpose, risk=risk, may_modify_state=may_modify_state,
-                       query=query or {}, headers=headers or {}, body_kind=body_kind, body=body),
+            HttpAction(normalized_method, url, purpose, risk=risk, may_modify_state=effective_may_modify_state,
+                       query=query or {}, headers=headers or {}, body_kind=body_kind, body=body,
+                       session_ref=session_ref,
+                       allow_sensitive_values=(
+                           self.capability_only and tool_name == "scoped_http_write"
+                       )),
             expected_pause_generation=pause_generation,
         )
         policy = self.boundary.scope.impact_policy
@@ -191,6 +715,13 @@ class WorkerToolDispatcher:
                 detail=detail,
                 policy_ref=outcome.policy_ref,
                 policy_reason=outcome.policy_reason,
+                response_source=outcome.response_source,
+                communication_status=outcome.communication_status,
+                filter_status=outcome.filter_status,
+                write_audit=write_audit,
+                write_action=_write_action(normalized_method, body),
+                request_field_set=tuple(sorted(body)) if isinstance(body, dict) else (),
+                response_summary=_response_summary(b"", detail),
             )
         if not self.store.worker_still_active(
                 self.task_id, intent_id, owner,
@@ -201,6 +732,7 @@ class WorkerToolDispatcher:
                 methodology_version=methodology_version, source="worker_lifecycle",
                 outcome=outcome_kind, observation_status=observation_status,
                 action_id=outcome.action_id,
+                write_audit=write_audit,
             )
         digest = self.evidence.put_response(outcome)
         meta_digest = None
@@ -212,6 +744,8 @@ class WorkerToolDispatcher:
             artifact_ref = self.artifact_store.register(
                 f"diagnostic-{intent_id}.json", outcome.body or b"",
             )
+        observed_action, observed_fields, observed_role_fields = _structured_observations(outcome.body or b"")
+        document_structure = extract_html_document(outcome.body or b"")
         return WorkerToolResult(
             tool=tool_name,
             status=outcome.status,
@@ -225,7 +759,22 @@ class WorkerToolDispatcher:
             outcome="success",
             observation_status="observed",
             action_id=outcome.action_id,
+            response_source=outcome.response_source,
+            communication_status=outcome.communication_status,
+            filter_status=outcome.filter_status,
             response_meta_sha256=meta_digest,
+            write_audit=write_audit,
+            observed_scripts=(
+                _observed_scripts(outcome.body or b"")
+                if normalized_method == "GET" else ()
+            ),
+            observed_action=observed_action,
+            observed_fields=observed_fields,
+            observed_role_fields=observed_role_fields,
+            write_action=_write_action(normalized_method, body),
+            request_field_set=tuple(sorted(body)) if isinstance(body, dict) else (),
+            response_summary=_response_summary(outcome.body or b"", outcome.filter_error),
+            document_structure=document_structure,
         )
 
     @staticmethod

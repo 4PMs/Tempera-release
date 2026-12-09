@@ -96,6 +96,7 @@ Method policy:
 - Automatically executable candidates remain limited to GET / http_request / risk=low / may_modify_state=false.
 - HEAD/OPTIONS can be proposed as read-only, but are not automatically executed without policy opt-in.
 - POST proposals require requires_human_approval=true, may_modify_state=true, and risk medium or high.
+- This legacy proposal schema is approval-gated and does not grant capability-only write execution; that separate path is represented by the active planner's scoped_http_write contract when explicitly enabled by runtime.
 - Optional query, headers, body_kind (none/json/form), body, session_ref must never contain credentials, tokens, or cookies; use opaque session_ref only.
 - kali_tool action_type is dry-run/HITL only and is never an automatic execution candidate.
 - browser_action action_type is future work and is not currently supported.

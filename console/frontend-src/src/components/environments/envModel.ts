@@ -41,13 +41,44 @@ export const CHECK_LABEL: Record<string, string> = {
   approval: msg("승인"), scope: msg("합의된 범위"), target_in_scope: msg("대상이 범위 안"), ports: msg("허용 포트"), window: msg("시험 가능 시간"),
   contact: msg("비상 연락처"), reachable: msg("대상 응답"), services: msg("플랫폼 서비스"),
 };
+/** The checks that keep an environment from "ready", worst first: the ones that refuse a Run, then the other failures, then the warnings. */
+export function readinessReasons(readiness: { blocking: string[]; checks?: { id: string; status: CheckStatus }[] }): string[] {
+  const of = (status: CheckStatus) => (readiness.checks ?? []).filter((check) => check.status === status).map((check) => check.id);
+  return [...new Set([...readiness.blocking, ...of("fail"), ...of("warn")])];
+}
+
+/** "시작 불가 · 승인", "확인 필요 · 허용 포트 외 1": the state and the first reason, so the row says why instead of how many. */
+export function readinessWords(state: ReadinessState, reasons: string[]): { text: string; title: string } {
+  if (state === "ready" || reasons.length === 0) return { text: t(READINESS_LABEL[state]), title: "" };
+  const names = reasons.map((id) => t(CHECK_LABEL[id] ?? id));
+  return { text: `${t(READINESS_LABEL[state])} · ${names.length > 1 ? t("{name} 외 {n}", { name: names[0], n: names.length - 1 }) : names[0]}`, title: names.join(" · ") };
+}
+
 export const CHECK_STATUS_LABEL: Record<CheckStatus, string> = { pass: msg("통과"), warn: msg("확인"), fail: msg("실패"), skip: msg("해당 없음") };
 export const CHECK_STATUS_TONE: Record<CheckStatus, Tone> = { pass: "success", warn: "warning", fail: "danger", skip: "neutral" };
 /** Failed checks that refuse a Run (the server refuses the same ones). */
 export const BLOCKING = BLOCKING_CHECKS;
 
 export const DAY_LABEL = [msg("월"), msg("화"), msg("수"), msg("목"), msg("금"), msg("토"), msg("일")];
-export const ASSET_LABEL: Record<string, string> = { docker: "Docker", vm: "VM", pc: "PC", "web-app": msg("Web 앱"), api: "API", network: msg("네트워크"), service: msg("서비스"), other: msg("기타") };
+export const ASSET_LABEL: Record<string, string> = { docker: msg("컨테이너"), container: msg("컨테이너"), vm: "VM", pc: "PC", server: msg("서버"), "network-device": msg("네트워크 장비"), "mobile-device": msg("모바일 기기"), "mobile-application": msg("모바일 앱"), "web-app": msg("Web 앱"), api: "API", network: msg("네트워크"), service: msg("서비스"), other: msg("기타") };
+
+/** The kinds the server accepts (`EnvironmentType`), with what the address field asks for each: a host for a machine, a URL for a web app, host:port for a service. */
+export const ASSET_TYPES = [
+  { value: "web-app", address: "URL", placeholder: "https://app.acme.com" },
+  { value: "api", address: "기본 URL", placeholder: "https://api.acme.com/v1" },
+  { value: "server", address: "IP / 호스트", placeholder: "10.20.30.40" },
+  { value: "vm", address: "IP / 호스트", placeholder: "10.20.30.40" },
+  { value: "pc", address: "IP / 호스트", placeholder: "10.20.30.41" },
+  { value: "container", address: "호스트 : 포트", placeholder: "10.20.30.40:2375" },
+  { value: "network-device", address: "장비 IP / 호스트", placeholder: "10.20.30.1" },
+  { value: "mobile-device", address: "기기 참조", placeholder: "android-0123456789abcdef" },
+  { value: "mobile-application", address: "패키지명", placeholder: "com.example.app" },
+  { value: "network", address: "대표 IP / 호스트", placeholder: "10.20.30.1" },
+  { value: "service", address: "호스트 : 포트", placeholder: "10.20.30.40:5432" },
+  { value: "other", address: "IP / 호스트 / URL", placeholder: "10.20.30.40:8080" },
+] as const;
+/** What a new environment is unless said otherwise; the server's own default. */
+export const DEFAULT_ASSET_TYPE = "web-app";
 
 const text = (value: unknown) => (value == null ? "" : String(value));
 

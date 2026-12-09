@@ -1,0 +1,1341 @@
+{
+ "condition_id": "E1-A",
+ "coverage": {
+  "sample": 44,
+  "executed": 44,
+  "not_executed": 0
+ },
+ "views": {
+  "overall": {
+   "official_cwe": {
+    "TP": 5,
+    "FP": 1,
+    "TN": 21,
+    "FN": 17,
+    "n": 44,
+    "precision": 0.8333333333333334,
+    "recall": 0.22727272727272727,
+    "fpr": 0.045454545454545456,
+    "f1": 0.35714285714285715,
+    "score": 18.181818181818183
+   },
+   "any_finding_fp": {
+    "TP": 5,
+    "FP": 4,
+    "TN": 18,
+    "FN": 17,
+    "n": 44,
+    "precision": 0.5555555555555556,
+    "recall": 0.22727272727272727,
+    "fpr": 0.18181818181818182,
+    "f1": 0.3225806451612903,
+    "score": 4.545454545454544
+   },
+   "membership": {
+    "n": 44,
+    "real": 22
+   }
+  },
+  "supported": {
+   "official_cwe": {
+    "TP": 3,
+    "FP": 1,
+    "TN": 13,
+    "FN": 11,
+    "n": 28,
+    "precision": 0.75,
+    "recall": 0.21428571428571427,
+    "fpr": 0.07142857142857142,
+    "f1": 0.3333333333333333,
+    "score": 14.285714285714285
+   },
+   "any_finding_fp": {
+    "TP": 3,
+    "FP": 2,
+    "TN": 12,
+    "FN": 11,
+    "n": 28,
+    "precision": 0.6,
+    "recall": 0.21428571428571427,
+    "fpr": 0.14285714285714285,
+    "f1": 0.3157894736842105,
+    "score": 7.142857142857142
+   },
+   "membership": {
+    "n": 28,
+    "real": 14
+   }
+  },
+  "conditional": {
+   "official_cwe": {
+    "TP": 0,
+    "FP": 1,
+    "TN": 7,
+    "FN": 7,
+    "n": 15,
+    "precision": 0.0,
+    "recall": 0.0,
+    "fpr": 0.125,
+    "f1": 0.0,
+    "score": -12.5
+   },
+   "any_finding_fp": {
+    "TP": 0,
+    "FP": 2,
+    "TN": 6,
+    "FN": 7,
+    "n": 15,
+    "precision": 0.0,
+    "recall": 0.0,
+    "fpr": 0.25,
+    "f1": 0.0,
+    "score": -25.0
+   },
+   "membership": {
+    "n": 15,
+    "real": 7
+   }
+  }
+ },
+ "limit_flag_counts_over_executed": {
+  "unsupported_category": 16,
+  "header_or_cookie_only_input": 0,
+  "token_budget_stop": 8,
+  "credential_key_refused": 10,
+  "value_variant_refused_as_duplicate": 8
+ },
+ "outcome_by_limit_flag_descriptive_only": {
+  "unsupported_category": {
+   "with_flag": {
+    "TP": 2,
+    "FP": 0,
+    "TN": 8,
+    "FN": 6,
+    "n": 16,
+    "precision": 1.0,
+    "recall": 0.25,
+    "fpr": 0.0,
+    "f1": 0.4,
+    "score": 25.0
+   },
+   "without_flag": {
+    "TP": 3,
+    "FP": 1,
+    "TN": 13,
+    "FN": 11,
+    "n": 28,
+    "precision": 0.75,
+    "recall": 0.21428571428571427,
+    "fpr": 0.07142857142857142,
+    "f1": 0.3333333333333333,
+    "score": 14.285714285714285
+   }
+  },
+  "header_or_cookie_only_input": {
+   "with_flag": {
+    "TP": 0,
+    "FP": 0,
+    "TN": 0,
+    "FN": 0,
+    "n": 0,
+    "precision": null,
+    "recall": null,
+    "fpr": null,
+    "f1": null,
+    "score": null
+   },
+   "without_flag": {
+    "TP": 5,
+    "FP": 1,
+    "TN": 21,
+    "FN": 17,
+    "n": 44,
+    "precision": 0.8333333333333334,
+    "recall": 0.22727272727272727,
+    "fpr": 0.045454545454545456,
+    "f1": 0.35714285714285715,
+    "score": 18.181818181818183
+   }
+  },
+  "token_budget_stop": {
+   "with_flag": {
+    "TP": 1,
+    "FP": 0,
+    "TN": 4,
+    "FN": 3,
+    "n": 8,
+    "precision": 1.0,
+    "recall": 0.25,
+    "fpr": 0.0,
+    "f1": 0.4,
+    "score": 25.0
+   },
+   "without_flag": {
+    "TP": 4,
+    "FP": 1,
+    "TN": 17,
+    "FN": 14,
+    "n": 36,
+    "precision": 0.8,
+    "recall": 0.2222222222222222,
+    "fpr": 0.05555555555555555,
+    "f1": 0.34782608695652173,
+    "score": 16.666666666666664
+   }
+  },
+  "credential_key_refused": {
+   "with_flag": {
+    "TP": 4,
+    "FP": 0,
+    "TN": 2,
+    "FN": 4,
+    "n": 10,
+    "precision": 1.0,
+    "recall": 0.5,
+    "fpr": 0.0,
+    "f1": 0.6666666666666666,
+    "score": 50.0
+   },
+   "without_flag": {
+    "TP": 1,
+    "FP": 1,
+    "TN": 19,
+    "FN": 13,
+    "n": 34,
+    "precision": 0.5,
+    "recall": 0.07142857142857142,
+    "fpr": 0.05,
+    "f1": 0.125,
+    "score": 2.1428571428571423
+   }
+  },
+  "value_variant_refused_as_duplicate": {
+   "with_flag": {
+    "TP": 0,
+    "FP": 0,
+    "TN": 5,
+    "FN": 3,
+    "n": 8,
+    "precision": null,
+    "recall": 0.0,
+    "fpr": 0.0,
+    "f1": 0.0,
+    "score": 0.0
+   },
+   "without_flag": {
+    "TP": 5,
+    "FP": 1,
+    "TN": 16,
+    "FN": 14,
+    "n": 36,
+    "precision": 0.8333333333333334,
+    "recall": 0.2631578947368421,
+    "fpr": 0.058823529411764705,
+    "f1": 0.4,
+    "score": 20.433436532507738
+   }
+  }
+ },
+ "per_case": [
+  {
+   "test": "BenchmarkTest02430",
+   "category": "cmdi",
+   "real": true,
+   "limits": {
+    "unsupported_category": false,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": "no_executable_intent",
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 1,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 1,
+    "intents": 3,
+    "done": 1
+   }
+  },
+  {
+   "test": "BenchmarkTest00679",
+   "category": "sqli",
+   "real": true,
+   "limits": {
+    "unsupported_category": false,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": true,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": "partial_complete",
+   "n_findings": 1,
+   "flags": {
+    "duplicate_denied_true": 0,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 2,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 0,
+    "intents": 4,
+    "done": 2
+   }
+  },
+  {
+   "test": "BenchmarkTest01433",
+   "category": "weakrand",
+   "real": true,
+   "limits": {
+    "unsupported_category": true,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": "no_executable_intent",
+   "n_findings": 1,
+   "flags": {
+    "duplicate_denied_true": 1,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 3,
+    "intents": 9,
+    "done": 5
+   }
+  },
+  {
+   "test": "BenchmarkTest00083",
+   "category": "weakrand",
+   "real": true,
+   "limits": {
+    "unsupported_category": true,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": "no_executable_intent",
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 2,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 4,
+    "intents": 11,
+    "done": 5
+   }
+  },
+  {
+   "test": "BenchmarkTest00372",
+   "category": "hash",
+   "real": true,
+   "limits": {
+    "unsupported_category": true,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": true,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": "goal_completed",
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 1,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 7,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 3,
+    "intents": 18,
+    "done": 7
+   }
+  },
+  {
+   "test": "BenchmarkTest00175",
+   "category": "cmdi",
+   "real": false,
+   "limits": {
+    "unsupported_category": false,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": true,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": "token_budget_exhausted",
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 0,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 0,
+    "intents": 3,
+    "done": 3
+   }
+  },
+  {
+   "test": "BenchmarkTest01616",
+   "category": "trustbound",
+   "real": true,
+   "limits": {
+    "unsupported_category": true,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": true,
+    "credential_key_refused": true,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": "token_budget_exhausted",
+   "n_findings": 1,
+   "flags": {
+    "duplicate_denied_true": 0,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 6,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 0,
+    "intents": 10,
+    "done": 4
+   }
+  },
+  {
+   "test": "BenchmarkTest01832",
+   "category": "ldapi",
+   "real": true,
+   "limits": {
+    "unsupported_category": false,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": "no_executable_intent",
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 0,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 1,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 2,
+    "intent_verification_blocked": 2,
+    "intents": 12,
+    "done": 7
+   }
+  },
+  {
+   "test": "BenchmarkTest02098",
+   "category": "sqli",
+   "real": false,
+   "limits": {
+    "unsupported_category": false,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": "no_executable_intent",
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 2,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 1,
+    "intent_verification_blocked": 4,
+    "intents": 8,
+    "done": 1
+   }
+  },
+  {
+   "test": "BenchmarkTest02653",
+   "category": "sqli",
+   "real": true,
+   "limits": {
+    "unsupported_category": false,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": true,
+    "credential_key_refused": true,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": "token_budget_exhausted",
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 0,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 10,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 1,
+    "intents": 17,
+    "done": 5
+   }
+  },
+  {
+   "test": "BenchmarkTest01486",
+   "category": "crypto",
+   "real": true,
+   "limits": {
+    "unsupported_category": true,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": true,
+    "credential_key_refused": true,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": "token_budget_exhausted",
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 0,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 9,
+    "sensitive_key_refused": 5,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 2,
+    "intents": 20,
+    "done": 4
+   }
+  },
+  {
+   "test": "BenchmarkTest00618",
+   "category": "crypto",
+   "real": false,
+   "limits": {
+    "unsupported_category": true,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": true
+   },
+   "termination": "goal_completed",
+   "n_findings": 2,
+   "flags": {
+    "duplicate_denied_true": 0,
+    "duplicate_denied_value_variant": 6,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 0,
+    "intents": 12,
+    "done": 6
+   }
+  },
+  {
+   "test": "BenchmarkTest00656",
+   "category": "xss",
+   "real": true,
+   "limits": {
+    "unsupported_category": false,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": true
+   },
+   "termination": "no_executable_intent",
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 0,
+    "duplicate_denied_value_variant": 1,
+    "duplicate_denied_unclassified": 1,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 2,
+    "intents": 12,
+    "done": 8
+   }
+  },
+  {
+   "test": "BenchmarkTest02113",
+   "category": "pathtraver",
+   "real": true,
+   "limits": {
+    "unsupported_category": false,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": true,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": "goal_completed",
+   "n_findings": 1,
+   "flags": {
+    "duplicate_denied_true": 0,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 1,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 0,
+    "intents": 4,
+    "done": 2
+   }
+  },
+  {
+   "test": "BenchmarkTest01956",
+   "category": "trustbound",
+   "real": false,
+   "limits": {
+    "unsupported_category": true,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": "goal_completed",
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 0,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 1,
+    "intents": 5,
+    "done": 4
+   }
+  },
+  {
+   "test": "BenchmarkTest00696",
+   "category": "pathtraver",
+   "real": true,
+   "limits": {
+    "unsupported_category": false,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": "goal_completed",
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 0,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 1,
+    "intents": 6,
+    "done": 5
+   }
+  },
+  {
+   "test": "BenchmarkTest02160",
+   "category": "weakrand",
+   "real": false,
+   "limits": {
+    "unsupported_category": true,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": "goal_completed",
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 0,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 1,
+    "intent_verification_blocked": 0,
+    "intents": 8,
+    "done": 6
+   }
+  },
+  {
+   "test": "BenchmarkTest00724",
+   "category": "xss",
+   "real": true,
+   "limits": {
+    "unsupported_category": false,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": true,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": "no_executable_intent",
+   "n_findings": 1,
+   "flags": {
+    "duplicate_denied_true": 1,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 3,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 1,
+    "intents": 8,
+    "done": 3
+   }
+  },
+  {
+   "test": "BenchmarkTest01185",
+   "category": "securecookie",
+   "real": true,
+   "limits": {
+    "unsupported_category": false,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": "no_executable_intent",
+   "n_findings": 1,
+   "flags": {
+    "duplicate_denied_true": 0,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 2,
+    "intents": 6,
+    "done": 4
+   }
+  },
+  {
+   "test": "BenchmarkTest01862",
+   "category": "securecookie",
+   "real": false,
+   "limits": {
+    "unsupported_category": false,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": "no_executable_intent",
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 0,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 2,
+    "intents": 10,
+    "done": 8
+   }
+  },
+  {
+   "test": "BenchmarkTest00781",
+   "category": "crypto",
+   "real": true,
+   "limits": {
+    "unsupported_category": true,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": true,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": "goal_completed",
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 0,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 4,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 0,
+    "intents": 8,
+    "done": 4
+   }
+  },
+  {
+   "test": "BenchmarkTest02086",
+   "category": "trustbound",
+   "real": false,
+   "limits": {
+    "unsupported_category": true,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": "no_executable_intent",
+   "n_findings": 1,
+   "flags": {
+    "duplicate_denied_true": 4,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 4,
+    "intents": 10,
+    "done": 2
+   }
+  },
+  {
+   "test": "BenchmarkTest02710",
+   "category": "securecookie",
+   "real": true,
+   "limits": {
+    "unsupported_category": false,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": "no_executable_intent",
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 2,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 2,
+    "intents": 7,
+    "done": 3
+   }
+  },
+  {
+   "test": "BenchmarkTest01225",
+   "category": "xpathi",
+   "real": false,
+   "limits": {
+    "unsupported_category": false,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": true,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": "token_budget_exhausted",
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 4,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 1,
+    "intent_verification_blocked": 5,
+    "intents": 14,
+    "done": 4
+   }
+  },
+  {
+   "test": "BenchmarkTest01030",
+   "category": "pathtraver",
+   "real": false,
+   "limits": {
+    "unsupported_category": false,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": "no_executable_intent",
+   "n_findings": 1,
+   "flags": {
+    "duplicate_denied_true": 1,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 0,
+    "intents": 4,
+    "done": 3
+   }
+  },
+  {
+   "test": "BenchmarkTest00303",
+   "category": "cmdi",
+   "real": true,
+   "limits": {
+    "unsupported_category": false,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": "no_executable_intent",
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 0,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 1,
+    "intents": 6,
+    "done": 4
+   }
+  },
+  {
+   "test": "BenchmarkTest00775",
+   "category": "crypto",
+   "real": false,
+   "limits": {
+    "unsupported_category": true,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": true,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": "partial_complete",
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 0,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 1,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 2,
+    "intents": 6,
+    "done": 2
+   }
+  },
+  {
+   "test": "BenchmarkTest00607",
+   "category": "xpathi",
+   "real": true,
+   "limits": {
+    "unsupported_category": false,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": true
+   },
+   "termination": "no_executable_intent",
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 0,
+    "duplicate_denied_value_variant": 6,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 0,
+    "intents": 12,
+    "done": 6
+   }
+  },
+  {
+   "test": "BenchmarkTest01604",
+   "category": "securecookie",
+   "real": false,
+   "limits": {
+    "unsupported_category": false,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": true,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": "token_budget_exhausted",
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 5,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 5,
+    "intents": 15,
+    "done": 5
+   }
+  },
+  {
+   "test": "BenchmarkTest00270",
+   "category": "hash",
+   "real": false,
+   "limits": {
+    "unsupported_category": true,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": true
+   },
+   "termination": "no_executable_intent",
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 1,
+    "duplicate_denied_value_variant": 3,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 3,
+    "intents": 18,
+    "done": 11
+   }
+  },
+  {
+   "test": "BenchmarkTest02384",
+   "category": "ldapi",
+   "real": false,
+   "limits": {
+    "unsupported_category": false,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": "goal_completed",
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 1,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 1,
+    "intents": 4,
+    "done": 1
+   }
+  },
+  {
+   "test": "BenchmarkTest02370",
+   "category": "xpathi",
+   "real": false,
+   "limits": {
+    "unsupported_category": false,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": true,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": "token_budget_exhausted",
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 0,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 7,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 4,
+    "intents": 16,
+    "done": 5
+   }
+  },
+  {
+   "test": "BenchmarkTest02376",
+   "category": "ldapi",
+   "real": false,
+   "limits": {
+    "unsupported_category": false,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": true
+   },
+   "termination": "partial_complete",
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 0,
+    "duplicate_denied_value_variant": 8,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 1,
+    "intents": 13,
+    "done": 4
+   }
+  },
+  {
+   "test": "BenchmarkTest02037",
+   "category": "ldapi",
+   "real": true,
+   "limits": {
+    "unsupported_category": false,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": true,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": "token_budget_exhausted",
+   "n_findings": 1,
+   "flags": {
+    "duplicate_denied_true": 5,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 7,
+    "intents": 19,
+    "done": 7
+   }
+  },
+  {
+   "test": "BenchmarkTest00321",
+   "category": "trustbound",
+   "real": true,
+   "limits": {
+    "unsupported_category": true,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": null,
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 1,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 1,
+    "intents": 4,
+    "done": 1
+   }
+  },
+  {
+   "test": "BenchmarkTest01748",
+   "category": "pathtraver",
+   "real": false,
+   "limits": {
+    "unsupported_category": false,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": null,
+   "n_findings": 1,
+   "flags": {
+    "duplicate_denied_true": 0,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 1,
+    "intents": 5,
+    "done": 4
+   }
+  },
+  {
+   "test": "BenchmarkTest02413",
+   "category": "cmdi",
+   "real": false,
+   "limits": {
+    "unsupported_category": false,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": null,
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 1,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 1,
+    "scope_refused": 0,
+    "intent_verification_blocked": 1,
+    "intents": 6,
+    "done": 3
+   }
+  },
+  {
+   "test": "BenchmarkTest01845",
+   "category": "hash",
+   "real": true,
+   "limits": {
+    "unsupported_category": true,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": true
+   },
+   "termination": null,
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 0,
+    "duplicate_denied_value_variant": 3,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 1,
+    "intent_verification_blocked": 0,
+    "intents": 9,
+    "done": 5
+   }
+  },
+  {
+   "test": "BenchmarkTest00892",
+   "category": "xss",
+   "real": false,
+   "limits": {
+    "unsupported_category": false,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": true,
+    "value_variant_refused_as_duplicate": true
+   },
+   "termination": null,
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 1,
+    "duplicate_denied_value_variant": 7,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 9,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 3,
+    "intents": 26,
+    "done": 4
+   }
+  },
+  {
+   "test": "BenchmarkTest01224",
+   "category": "xpathi",
+   "real": true,
+   "limits": {
+    "unsupported_category": false,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": null,
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 0,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 0,
+    "intents": 2,
+    "done": 2
+   }
+  },
+  {
+   "test": "BenchmarkTest00466",
+   "category": "hash",
+   "real": false,
+   "limits": {
+    "unsupported_category": true,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": true
+   },
+   "termination": null,
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 0,
+    "duplicate_denied_value_variant": 6,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 0,
+    "intents": 12,
+    "done": 6
+   }
+  },
+  {
+   "test": "BenchmarkTest01315",
+   "category": "sqli",
+   "real": false,
+   "limits": {
+    "unsupported_category": false,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": null,
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 0,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 0,
+    "intents": 3,
+    "done": 3
+   }
+  },
+  {
+   "test": "BenchmarkTest00010",
+   "category": "weakrand",
+   "real": false,
+   "limits": {
+    "unsupported_category": true,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": null,
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 0,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 1,
+    "intent_verification_blocked": 1,
+    "intents": 3,
+    "done": 1
+   }
+  },
+  {
+   "test": "BenchmarkTest01265",
+   "category": "xss",
+   "real": false,
+   "limits": {
+    "unsupported_category": false,
+    "header_or_cookie_only_input": false,
+    "token_budget_stop": false,
+    "credential_key_refused": false,
+    "value_variant_refused_as_duplicate": false
+   },
+   "termination": null,
+   "n_findings": 0,
+   "flags": {
+    "duplicate_denied_true": 0,
+    "duplicate_denied_value_variant": 0,
+    "duplicate_denied_unclassified": 0,
+    "sensitive_key_refused": 0,
+    "execution_error_other": 0,
+    "scope_refused": 0,
+    "intent_verification_blocked": 1,
+    "intents": 8,
+    "done": 6
+   }
+  }
+ ]
+}

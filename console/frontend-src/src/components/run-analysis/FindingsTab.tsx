@@ -42,7 +42,7 @@ function StateMark({ state }: { state: string }) {
 
 /** The groups of the list: what the Run proved, what waits for a person, and the rest. */
 const GROUPS: { id: string; label: string; has: (state: string) => boolean }[] = [
-  { id: "proven", label: "증명됨", has: (state) => state === "confirmed" },
+  { id: "proven", label: "Agent 보고 수락됨", has: (state) => state === "confirmed" },
   { id: "waiting", label: "사람 검토 대기", has: (state) => state === "candidate" },
   { id: "rest", label: "도달하지 못함", has: (state) => state !== "confirmed" && state !== "candidate" },
 ];
@@ -111,8 +111,8 @@ function Evidence({ proof, onOpenStep }: { proof: StepRow; onOpenStep: (seq: num
 
 /** What the Run found out about this weakness, in one line. */
 const CONCLUSION: Record<string, string> = {
-  confirmed: "이 Run이 증명했습니다",
-  candidate: "증명했으나 사람 검토를 기다립니다",
+  confirmed: "Agent 보고 수락됨",
+  candidate: "Agent 보고, 사람 검토 대기",
   rejected: "검토에서 반려됐습니다",
   not_reached: "이 Run은 여기까지 도달하지 못했습니다",
   unmeasured: "이 Run에서는 측정하지 않았습니다",
@@ -142,7 +142,7 @@ function Detail({ item, normalized, rows, onOpenStep, onReview, reviewing }: { i
           <StateMark state={item.state} />
           {t(CONCLUSION[item.state] ?? item.state)}
           {item.step != null && reached && <span className="font-normal text-muted-foreground tabular-nums">· #{stepNo(item.step)}{at ? ` · ${at}` : ""}</span>}
-          {item.state === "confirmed" && !proof && <span className="font-normal text-muted-foreground">· {t("증거가 기록되지 않았습니다")}</span>}
+          {item.state === "confirmed" && !proof && <span className="font-normal text-muted-foreground">· {t("근거가 된 실행 단계가 연결되지 않았습니다")}</span>}
         </p>
         {normalized && <p className="m-0 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span>{t("검증 상태")}: {normalized.verification_state}</span>

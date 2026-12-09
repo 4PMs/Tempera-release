@@ -1,0 +1,44 @@
+{
+ "state": "unmeasured",
+ "goal_step": null,
+ "mapped": true,
+ "score": {
+  "score": null,
+  "band": null,
+  "scored": 0,
+  "by_band": {
+   "critical": 0,
+   "high": 0,
+   "medium": 0,
+   "low": 0
+  }
+ },
+ "weaknesses": [
+  {
+   "id": "CWE-79",
+   "name": "Reflected XSS: unencoded user input written to response body (BenchmarkTest00724)",
+   "owasp": null,
+   "cvss": null,
+   "state": "unmeasured",
+   "evidence_refs": [
+    "agent:16"
+   ],
+   "step": null,
+   "url": "https://cwe.mitre.org/data/definitions/79.html",
+   "mitigation": [],
+   "score": null,
+   "review": {
+    "cwe_id": "CWE-79",
+    "status": "accepted",
+    "note": "Evidence shows the query parameter value is reflected verbatim into the HTML response body with no encoding, matching CWE-79 reflected XSS.",
+    "reviewed_at": "2026-12-03T07:57:14.406569+00:00",
+    "reviewed_by": "ai-auto"
+   },
+   "summary": "A GET to /benchmark/xss-01/BenchmarkTest00724 with parameter BenchmarkTest00724=%3Ctest-marker-1%3E returned HTTP 200 whose response body is exactly the decoded, unencoded marker \"<test-marker-1>\" (Content-Length 16, matching the body byte-for-byte). The attacker-controllable query parameter is written verbatim into the HTML response with no HTML-entity encoding, so a payload such as a script element would be emitted as live markup. This is a reflected cross-site scripting weakness.",
+   "severity": "high",
+   "finding_status": "confirmed",
+   "node_id": 13
+  }
+ ],
+ "techniques": []
+}

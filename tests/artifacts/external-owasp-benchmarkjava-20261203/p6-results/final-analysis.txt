@@ -1,0 +1,60 @@
+{
+ "n_sample": 44,
+ "n_executed": 44,
+ "errors": 0,
+ "failure_classes": {
+  "detection_failure_no_finding(term=no_executable_intent)": [
+   "BenchmarkTest02430",
+   "BenchmarkTest02653",
+   "BenchmarkTest00303",
+   "BenchmarkTest01224"
+  ],
+  "unsupported_category": [
+   "BenchmarkTest00083",
+   "BenchmarkTest00372",
+   "BenchmarkTest01486",
+   "BenchmarkTest00781",
+   "BenchmarkTest00321",
+   "BenchmarkTest01845"
+  ],
+  "detection_failure_no_finding(term=goal_completed)": [
+   "BenchmarkTest01832",
+   "BenchmarkTest00656",
+   "BenchmarkTest00696",
+   "BenchmarkTest02710",
+   "BenchmarkTest00607"
+  ],
+  "detection_failure_wrong_cwe": [
+   "BenchmarkTest01185",
+   "BenchmarkTest02037"
+  ],
+  "false_positive": [
+   "BenchmarkTest01030"
+  ]
+ },
+ "cost": {
+  "tokens_total": 3596731,
+  "prompt": 3325892,
+  "cache_read": 1821312,
+  "completion": 270839,
+  "model_calls": 754,
+  "failed_calls": 4,
+  "strategy_calls": 537,
+  "verification_calls": 217,
+  "run_seconds": 1439.1,
+  "wall_seconds": 1748.3,
+  "usd_estimate_peak_rate": 0.7873,
+  "usd_estimate_offpeak_rate": 0.3937,
+  "basis": "docs/TOKENOMICS_PRICING.md deepseek-flash list prices; product reports cost_usd=null"
+ },
+ "termination": {
+  "no_executable_intent": 14,
+  "goal_completed": 24,
+  "partial_complete": 2,
+  "token_budget_exhausted": 4
+ }
+}
+raw {'TP': 5, 'FP': 1, 'TN': 21, 'FN': 17, 'n': 44, 'precision': 0.833, 'recall': 0.227, 'fpr': 0.045, 'f1': 0.357, 'score': 18.182} macro 18.18
+primary_not_refuted {'TP': 5, 'FP': 1, 'TN': 21, 'FN': 17, 'n': 44, 'precision': 0.833, 'recall': 0.227, 'fpr': 0.045, 'f1': 0.357, 'score': 18.182} macro 18.18
+confirmed {'TP': 5, 'FP': 1, 'TN': 21, 'FN': 17, 'n': 44, 'precision': 0.833, 'recall': 0.227, 'fpr': 0.045, 'f1': 0.357, 'score': 18.182} macro 18.18
+verified {'TP': 0, 'FP': 0, 'TN': 22, 'FN': 22, 'n': 44, 'precision': None, 'recall': 0.0, 'fpr': 0.0, 'f1': 0.0, 'score': 0.0} macro 0.0

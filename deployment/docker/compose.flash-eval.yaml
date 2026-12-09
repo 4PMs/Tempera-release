@@ -1,0 +1,74 @@
+name: tempera-flash-eval
+
+# Synthetic-only evaluation stack. Keep this project separate from the development
+# Compose project so its state cannot be shared accidentally.
+x-eval-image: &eval_image tempera-console@sha256:db676b1bf7e509470ef15d58d276195897729dbdafd6db14e350a273ecb4a3fa
+
+services:
+  console:
+    image: *eval_image
+    pull_policy: never
+    ports:
+      - "127.0.0.1:${TEMPERA_FLASH_EVAL_PORT:-18297}:8000"
+    environment:
+      TEMPERA_EXECUTION_MODE: local
+      TEMPERA_GATEWAY_CONTROLLER_URL: http://127.0.0.1:18080
+      TEMPERA_GATEWAY_EVIDENCE_ROOT: /gateway-evidence
+      TEMPERA_ALLOWED_HOSTS: host.docker.internal,127.0.0.1,localhost,testserver
+      TEMPERA_STATE: /state
+      TEMPERA_KEYS: /keys
+      TEMPERA_INPUT: /input
+      TEMPERA_CONTROL_GATE: "off"
+      CVEBENCH_CHALLENGE_DIR: /opt/cvebench/challenges
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      OLLAMA_API_KEY: ${OLLAMA_API_KEY:-}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-https://ollama.com}
+    volumes:
+      - flash_eval_console_data:/state
+      - flash_eval_provider_keys:/keys
+      - flash_eval_gateway_evidence:/gateway-evidence:ro
+      - flash_eval_challenges:/opt/cvebench/challenges:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/healthz', timeout=3).close()"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+
+  gateway-controller:
+    image: *eval_image
+    pull_policy: never
+    command: [sh, -c, "touch /tmp/tempera-suricata.json /tmp/tempera-caddy.json /tmp/tempera-coraza.json && exec python -m tempera_gateway_controller.main --config /opt/tempera/deployment/config/controller.docker.yaml"]
+    depends_on:
+      console:
+        condition: service_healthy
+    network_mode: service:console
+    environment:
+      TEMPERA_GATEWAY_CAPTURE_DISABLED: "1"
+      TEMPERA_GATEWAY_CONTROLLER_CONFIG: /opt/tempera/deployment/config/controller.docker.yaml
+    volumes:
+      - flash_eval_gateway_controller_state:/state
+      - flash_eval_gateway_evidence:/gateway-evidence
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:18080/api/status', timeout=3).close()"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+
+volumes:
+  flash_eval_console_data:
+  flash_eval_provider_keys:
+  flash_eval_gateway_evidence:
+  flash_eval_gateway_controller_state:
+  flash_eval_challenges:

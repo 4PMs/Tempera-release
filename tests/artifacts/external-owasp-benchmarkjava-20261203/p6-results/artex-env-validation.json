@@ -1,0 +1,47 @@
+{
+ "validated_at": "2026-12-03/04",
+ "verdict": "FAILED - no further ARTEX evaluation run",
+ "artex_pilot10": "invalid (environment: target approval gate), kept unmodified as raw-artex/",
+ "config_vs_official_docs": {
+  "ARTEX_HOST_WORKSPACE_ROOT/AUDIT_ROOT": "was relative (./data/tasks); now daemon-visible absolute path /run/desktop/mnt/host/c/... (configuration only)",
+  "user: 0:0": "equals the image default (Dockerfile has no USER; start.sh drops privileges) - not a relaxation",
+  "volumes": "cloned artexcmp_* named volumes (originals untouched); data/keys/skills as named volumes per docker-compose.desktop.yml; tasks/egress-audit as host binds so runner and panel share them",
+  "ARTEX_SANDBOX": "required (unchanged)",
+  "egress allowlist": "proxy denies RFC1918 by default; target host IP 192.168.65.254/32 declared as company CIDR scope (documented mechanism)",
+  "linux-only egress-guard overlay": "N/A on Docker Desktop"
+ },
+ "smoke": {
+  "task": 12,
+  "goal": "one GET to https://host.docker.internal:18443/benchmark/ via sandbox curl",
+  "result": "tool execution interrupted; no response; no worker container created",
+  "log": "[fingerprint] task 12 target_fingerprint gated (TARGET_APPROVAL_PENDING): work cancelled",
+  "pending_approvals": {
+   "count": 11,
+   "tasks": "2..12 (10 pilot tasks + smoke)",
+   "reason": "Target host.docker.internal:18443 is not approved for task N (resolves 192.168.65.254)"
+  },
+  "not_done": "The gate is a human/operator decision (POST /api/intercept/pending/{id}/decide). It was NOT approved by the evaluator."
+ },
+ "model_identity": {
+  "tempera": "API response model = deepseek-flash for 750/754 calls (requested deepseek-chat); the other 4 calls have no provider/response (failed calls)",
+  "artex": "profile model deepseek-flash at https://api.deepseek.com/v1; ARTEX's /api/llm/test and activity log return the configured name (cfg.Model), not the API response model -> response id NOT observed; equality is inferred, not confirmed"
+ },
+ "conditions": {
+  "model": "Tempera response id deepseek-flash (observed); ARTEX configured deepseek-flash (response id unobserved)",
+  "token_budget": "200,000 both (ARTEX env ARTEX_TASK_BUDGET_TOKENS; planner+workers counted; wrap-up reserve 20k). Tempera: run_token_budget",
+  "time": "300 s both (ARTEX timeout_seconds; settle/wrap-up adds seconds)",
+  "step_limit": "Tempera max_steps=25; ARTEX no equivalent set (turns unlimited) - not equal",
+  "scope": "Tempera: case directory; ARTEX: host (+/32 CIDR) - not equal",
+  "request_limit": "Tempera: GET/HEAD-only capability contract + Gateway; ARTEX: instruction only, planner may plan POST/cookie/UA payloads - not equal",
+  "tls": "Tempera: verification ON with evaluation CA; ARTEX agent uses curl -k - not equal; CA cannot be installed in the read-only worker image without changing it",
+  "scoring": "same evaluator rule (case endpoint + CWE alias, dedup per case); ARTEX findings carry no structured CWE field verified yet"
+ },
+ "decision": {
+  "by": "user",
+  "choice": "close ARTEX comparison",
+  "artex_detection_performance": "N/A (environment validation failed: target approval gate pending; not a product result)",
+  "pilot10": "invalid, preserved unmodified",
+  "pending_approvals": "not approved by the evaluator",
+  "further_artex_work": "none (no install, config change, image build or evaluation)"
+ }
+}

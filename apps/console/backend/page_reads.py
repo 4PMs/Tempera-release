@@ -1,5 +1,8 @@
 """Read contracts for the packaged Console's history and reference pages."""
 import json
+import shutil
+import sqlite3
+import re
 from datetime import datetime, timezone
 from collections import defaultdict
 from dataclasses import asdict
@@ -7,10 +10,11 @@ from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from fastapi import Body, HTTPException, Query
+from fastapi import Body, HTTPException, Query, Request
 
 from .archive_kev import ArchivedKev
 from .archive_memory import ArchiveMemory
+from .embeddings import Embedder
 from .roe import contract as roe_contract
 from console.contracts.models import CaseNote
 from console.contracts.models import RoeApproval, RoeSave
@@ -27,6 +31,10 @@ class RoeActiveUpdate(BaseModel):
 
 class ImpactPreview(BaseModel):
     impact_policy: dict | None = None
+
+
+class EnforcementPreview(BaseModel):
+    rules: dict = {}
 
 from .scenario_domain.catalog import ControlCatalog
 from .security.taxonomy import ScenarioTaxonomy
@@ -131,9 +139,10 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
         limits = rules.get("operational_limits") if isinstance(rules.get("operational_limits"), dict) else {}
         compiled = rules.get("compiled_policy")
         impact = rules.get("impact_policy")
+        extras = {key: rules[key] for key in ("objective_scope", "required_protections") if rules.get(key)}
         if isinstance(compiled, dict) and compiled.get("schema_version") == "1.0":
-            return {**compiled, "impact_policy": impact} if isinstance(impact, dict) else compiled
-        return {**({"impact_policy": impact} if isinstance(impact, dict) else {}),
+            return {**compiled, **extras, **({"impact_policy": impact} if isinstance(impact, dict) else {})}
+        return {**({"impact_policy": impact} if isinstance(impact, dict) else {}), **extras,
             "schema_version": "1.0",
             "environment_id": row.get("environment_id"),
             "validity": {
@@ -155,10 +164,16 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
             "stop_conditions": rules.get("stop_conditions") or [],
         }
 
+    def _is_operator(request: Request) -> bool:
+        check = getattr(request.app.state, "operator_check", None)
+        return bool(check and check(request))
+
     def _checked_impact_policy(rules: dict) -> None:
         """Refuse a policy the Agent could not apply, when it is saved, not when a Run starts."""
         try:
             roe_contract.validate_impact_policy(rules.get("impact_policy"))
+            roe_contract.validate_objective_scope(rules.get("objective_scope"))
+            roe_contract.validate_required_protections(rules.get("required_protections"), enforceable=False)
         except roe_contract.PolicyContractError as exc:
             raise HTTPException(422, str(exc)) from None
 
@@ -205,6 +220,7 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
         limits["concurrency"] = (raw.get("operational_limits") or {}).get("max_concurrency", limits["concurrency"])
         result["rules"] = rules
         result["rules"]["compiled_policy"] = _compiled_policy(row)
+        result["enforcement"] = roe_contract.describe_enforcement(raw)
         return result
 
     @app.post("/api/roe/impact-preview")
@@ -212,6 +228,13 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
         """What the Agent would apply for this Impact policy, read with the same validation a save uses. Nothing is stored."""
         _checked_impact_policy({"impact_policy": body.impact_policy})
         return {"impact_policy": roe_contract.describe_impact_policy(body.impact_policy)}
+
+    @app.post("/api/roe/enforcement-preview")
+    def enforcement_preview(body: EnforcementPreview):
+        """What each setting of this RoE does today, from the backend's own support list. Nothing is stored."""
+        # A mandatory protection the Runtime cannot apply is reported as unmet here, not refused: the page shows it before the save does.
+        _checked_impact_policy({key: value for key, value in body.rules.items() if key != "required_protections"})
+        return roe_contract.describe_enforcement(body.rules)
 
     @app.post("/api/roe")
     def create_roe(body: RoeSave):
@@ -241,6 +264,9 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
         for index, current in enumerate(rows):
             if int(current.get("id", 0)) != roe_id:
                 continue
+            if current.get("status") in ("approved", "retired"):
+                # An approved version is what Runs were admitted under: a change is a new version, never an edit in place.
+                raise HTTPException(409, "an approved RoE version cannot be edited; create a new version")
             row = body.model_dump(mode="json")
             row.update({
                 "id": roe_id,
@@ -271,7 +297,10 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
         raise HTTPException(404, "RoE not found")
 
     @app.post("/api/roe/{roe_id}/approve")
-    def approve_roe(roe_id: int, body: RoeApproval):
+    def approve_roe(roe_id: int, body: RoeApproval, request: Request):
+        # The Console's operator-control session is what authorises an approval; `approved_by` is only the name shown beside it.
+        if not _is_operator(request):
+            raise HTTPException(403, "승인은 운영자 제어 권한이 있는 Console 세션에서만 할 수 있습니다.")
         rows = _roe_rows()
         for row in rows:
             if int(row.get("id", 0)) != roe_id:
@@ -286,15 +315,15 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
             except roe_contract.PolicyContractError as exc:
                 raise HTTPException(409, str(exc)) from exc
             approved_at = datetime.now(timezone.utc).isoformat()
-            row.update({"status": "approved", "lifecycle_status": "approved", "approved_by": body.approved_by,
+            row.update({"status": "approved", "lifecycle_status": "approved", "approved_by": body.approved_by, "approved_via": "operator_control",
                         "approved_at": approved_at, "updated_at": approved_at, "rules": candidate["rules"]})
             store.set_setting("product_roe_agreements", json.dumps(rows, ensure_ascii=False))
             return _roe_response(row)
         raise HTTPException(404, "RoE not found")
 
     @app.get("/api/roe/approval-access")
-    def approval_access():
-        return {"can_approve": True}
+    def approval_access(request: Request):
+        return {"can_approve": _is_operator(request)}
 
     @app.get("/api/meta/roe-tiers")
     def roe_tiers():
@@ -332,15 +361,20 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
         return {"rules": [asdict(rule) for rule in alerts.RULES], "severity_order": list(alerts.SEVERITY_ORDER),
                 "raised_to_critical": sorted(alerts.ESCALATING_RULES)}
 
-    def run_name(root: Path) -> str:
-        """Human title of a Run: the saved name, else one derived from what it was asked to do."""
+    def saved_name(root: Path) -> str:
+        """The name a person gave the Run, or empty."""
         saved = root / "name.txt"
         if saved.is_file():
             try:
-                if text := saved.read_text(encoding="utf-8").strip():
-                    return text[:80]
+                return saved.read_text(encoding="utf-8").strip()[:80]
             except OSError:
                 pass
+        return ""
+
+    def run_name(root: Path) -> str:
+        """Human title of a Run: the saved name, else one derived from what it was asked to do."""
+        if text := saved_name(root):
+            return text
         try:
             config = json.loads((root / "config.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -350,6 +384,8 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
             if isinstance(value, str) and value.strip():
                 line = " ".join(value.split())
                 return line if len(line) <= 40 else line[:39].rstrip() + "…"
+        if "대상 주소" in (config.get("draft_missing") or []):
+            return ""      # the address is a placeholder until the first message names the target
         host = urlsplit(str(config.get("target_url") or config.get("target") or "")).hostname
         return f"{host} 점검" if host else ""
 
@@ -357,7 +393,8 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
     def labels():
         merged = dict(store.run_labels())
         for root in loader.dirs():
-            if merged.get(root.name, {}).get("label"):
+            # A name a person gave the Run wins over the label it was started with; the label wins over a derived title.
+            if not saved_name(root) and merged.get(root.name, {}).get("label"):
                 continue
             if name := run_name(root):
                 merged[root.name] = {"label": name, "tags": merged.get(root.name, {}).get("tags", [])}
@@ -421,6 +458,12 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
     )
     builtin_meta = {name: {"category": "http" if name == "http_request" else "scripting" if name in {"python3", "bash", "sh", "jq"} else "recon", "kind": "http" if name == "http_request" else "command", "description": f"{name} attacker tool"} for name in builtin_names}
 
+    # The agent's own two actions are always there; every other tool is offered only if this machine can run it.
+    agent_native = {"http_request", "shell_command"}
+
+    def tool_available(name: str) -> bool:
+        return name in agent_native or shutil.which(name) is not None
+
     def tool_enabled(name: str, environment: str | None) -> bool:
         with store._connect() as db:
             if environment:
@@ -432,7 +475,7 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
 
     @app.get("/api/tools")
     def tools(environment: str | None = None):
-        builtin = [{"name": name, **builtin_meta[name], "builtin": True, "enabled": tool_enabled(name, environment)} for name in builtin_names]
+        builtin = [{"name": name, **builtin_meta[name], "builtin": True, "enabled": tool_enabled(name, environment)} for name in builtin_names if tool_available(name)]
         return {"builtin": builtin, "custom": [{"builtin": False, **item} for item in store.list_custom_tools(environment)]}
 
     @app.patch("/api/tools/{tool_name}")
@@ -568,8 +611,152 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
                     offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200)):
         return kev.query(search=search, vendor=vendor, ransomware_only=ransomware_only, offset=offset, limit=limit)
 
+    def prior_knowledge_text(items: list[dict]) -> str:
+        """What earlier Runs established, in the few lines an agent can start from."""
+        lines = []
+        for item in items:
+            label = "발견" if item.get("memory_kind") == "finding" else "확인"
+            severity = f" [{item['severity']}]" if item.get("severity") else ""
+            lines.append(f"- {label}{severity} {item.get('title')}: {str(item.get('body') or '')[:200]}".rstrip(": "))
+        return chr(10).join(lines)
+
+    embedder = Embedder.from_env()
+
+    def find(environment: str, query: str, limit: int, exclude_run: str | None = None) -> list[dict]:
+        """The chunks that bear on a question: by meaning when an embedding service is configured and answers, otherwise by shared words."""
+        if embedder and query.strip():
+            try:
+                missing = memory.unembedded(environment, embedder.model)
+                if missing:
+                    memory.store_vectors(embedder.model, dict(zip((m["id"] for m in missing), embedder.embed([m['title'] + chr(10) + m['body'] for m in missing]))))
+                return memory.search(environment, query, limit, exclude_run=exclude_run, query_vector=embedder.embed([query], 'query')[0], model=embedder.model, min_similarity=embedder.min_similarity)
+            except Exception:
+                pass
+        return memory.search(environment, query, limit, exclude_run=exclude_run)
+
+    @app.get("/api/memory/embedding")
+    def memory_embedding(environment: str):
+        if not embedder:
+            return {"enabled": False, "model": None, "local": False, "embedded": 0, "total": 0}
+        done, total = memory.embedded_count(environment, embedder.model)
+        return {"enabled": True, "model": embedder.model, "local": embedder.model.startswith("local:"), "embedded": done, "total": total}
+
+    def prior_knowledge(environment, query="", limit=8, run_id=None):
+        """The text a Run starts from, and a record of which chunks it was given so the operator can see what shaped it."""
+        sync_agent_memory(environment)
+        found = find(environment, query, limit, run_id)
+        text = prior_knowledge_text(found)
+        if run_id:
+            memory.record_injection(run_id, environment, query, [item["id"] for item in found], len(text), datetime.now(timezone.utc).isoformat())
+        return text
+
+    def given(run_id: str, environment: str, query: str, prompt_chars: int, injected_at: str, chunks: list[dict]) -> dict:
+        """One start, in the shape the Run page and the chunk sheet read."""
+        return {"job_id": run_id, "environment": environment, "scenario": None, "query_source": "operator" if query else "default",
+                "query": query, "prompt_chars": prompt_chars, "created_at": injected_at, "run_ids": sorted({c["run_id"] for c in chunks if c.get("run_id")}),
+                "chunks": [{"id": c["id"], "run_id": c.get("run_id"), "title": c["title"], "severity": c.get("severity") or "", "cwe_id": c.get("cwe_id"),
+                            "in_context": True} for c in chunks]}
+
+    app.state.prior_knowledge = prior_knowledge
+
+    @app.get("/api/runs/{run_id}/memory-injection")
+    def run_memory_injection(run_id: str):
+        record = memory.injected_into(run_id)
+        if not record:
+            return {"injection": None}
+        return {"injection": given(run_id, record["environment"], record["query"], record["prompt_chars"], record["injected_at"], record["chunks"])}
+
+    @app.get("/api/memory/chunks/{chunk_id}/received")
+    def memory_chunk_received(chunk_id: int, environment: str | None = None):
+        injections = []
+        for row in memory.received_by(chunk_id):
+            injections.append({**given(row["run_id"], row["environment"], row["query"], row["prompt_chars"], row["injected_at"], []), "run_ids": [row["run_id"]]})
+        return {"chunk_id": chunk_id, "injections": injections}
+
+    @app.get("/api/memory/injection")
+    def memory_injection_preview(environment: str, scenario: str | None = None):
+        """What a Run started now would be handed, so the operator can try the memory before running."""
+        sync_agent_memory(environment)
+        found = find(environment, scenario or "", 8)
+        text = prior_knowledge_text(found)
+        return {"environment": environment, "scenario": scenario, "query": scenario or "", "query_source": "scenario" if scenario else "default",
+                "findings": [{**item, "in_context": True} for item in found], "context": text, "prompt": text}
+
+    _HASH = re.compile(r"[;,]?\s*(?:(?:filtered evidence|response metadata) )?(?:sha256|digest)=[0-9a-f]{16,}")
+    _NOT_KNOWLEDGE = re.compile(r"^(?:Observed artifact|HTTP assessment of)")
+
+    def sync_agent_memory(environment: str | None = None) -> None:
+        """Keep the Run memory in step with what each agent has recorded for itself: the facts it established and the findings it raised in its own task
+        graph, and the edges that say which led to which. Nothing is asked of the operator; a Run is read again only when the agent's record changed."""
+        for item in history(environment):
+            run_id, env = item.get("run_id"), item.get("environment")
+            if not run_id or not env:
+                continue
+            databases = sorted((directory(run_id) / "agent" / "runs").glob("*/tasks.sqlite3"))
+            if not databases:
+                continue
+            stat = databases[-1].stat()
+            signature = f"{stat.st_mtime_ns}:{stat.st_size}"
+            if memory.synced(run_id, signature) or memory.removed(run_id):
+                continue
+            try:
+                with sqlite3.connect(f"{databases[-1].resolve().as_uri()}?mode=ro", uri=True, timeout=0.5) as db:
+                    nodes = db.execute("SELECT n.id, n.kind, n.text, fr.name, fr.severity, fr.summary, fr.cwe_id, n.state FROM nodes n "
+                                       "LEFT JOIN finding_records fr ON fr.node_id=n.id WHERE n.kind IN ('fact','finding') ORDER BY n.id").fetchall()
+                    edges = db.execute("SELECT source, relation, target FROM edges").fetchall()
+                    intents = dict(db.execute("SELECT id, text FROM nodes WHERE kind='intent'").fetchall())
+                    proof = defaultdict(list)
+                    for node_id, sha, role in db.execute("SELECT fr.node_id, fe.sha256, fe.role FROM finding_records fr JOIN finding_evidence fe ON fe.finding_id=fr.id ORDER BY fe.position"):
+                        proof[node_id].append({"sha256": sha, "role": role})
+            except sqlite3.Error:
+                continue
+            kept, rows, seen, alias = set(), [], {}, {}
+            made_by = {target: source for source, relation, target in edges if relation == "yields"}
+            for node_id, kind, text, name, severity, summary, cwe_id, state in nodes:
+                original = str(text or "")
+                text = _HASH.sub("", original).strip()
+                # The agent reading back its own stored artifacts, and the goal it was given, say nothing about the target.
+                if not text or (kind == "fact" and _NOT_KNOWLEDGE.match(text)):
+                    continue
+                if kind == "fact" and text in seen:
+                    kept.add(node_id)
+                    alias[node_id] = seen[text]
+                    continue
+                kept.add(node_id)
+                seen[text] = node_id
+                title = (name or text).strip()
+                evidence = proof.get(node_id) or [{"sha256": sha, "role": "observation"} for sha in dict.fromkeys(re.findall(r"(?:sha256|digest)=([0-9a-f]{16,})", original))]
+                request = re.match(r"Observed ([A-Z]+) (\S+)", text)
+                source = {"step": intents.get(made_by.get(node_id)), "request": f"{request.group(1)} {request.group(2)}" if request else None, "evidence": evidence}
+                rows.append({"node_id": node_id, "kind": kind, "title": title[:160], "body": (summary or text).strip(), "severity": (severity or None) and str(severity).lower(), "cwe_id": cwe_id or None,
+                             "verification": "verified" if state == "confirmed" else "inferred",
+                             "source": source if any(source.values()) else None})
+            # What an intent yielded is what it established; an intent that grew out of another carries that on, and a finding rests on the facts beside it.
+            yields: dict[int, set[int]] = defaultdict(set)
+            for source, relation, target in edges:
+                if relation == "yields" and target in kept:
+                    yields[source].add(alias.get(target, target))
+            links: set[tuple] = set()
+            for intent, items in yields.items():
+                facts = [n for n in items if next(r for r in rows if r["node_id"] == n)["kind"] == "fact"]
+                findings = [n for n in items if n not in facts]
+                links.update((fact, "supports", finding) for fact in facts for finding in findings)
+            for source, relation, target in edges:
+                if relation == "derived_from":
+                    links.update((before, "led_to", after) for before in yields.get(source, ()) for after in yields.get(target, ()) if before != after)
+            memory.replace_agent_memory(run_id, env, item.get("scenario"), rows, sorted(links), signature, store._now())
+
+    @app.get("/api/memory/provenance/{run_id}")
+    def memory_run_provenance(run_id: str):
+        """The Run a document came from, for a document that holds no chunk of its own."""
+        item = next((r for r in history() if r.get("run_id") == run_id), None)
+        if not item:
+            raise HTTPException(404, "run not found")
+        return {"schema_version": 1, "run": {"run_id": run_id, "scenario": item.get("scenario"), "status": item.get("status"), "environment": item.get("environment")}, "actions": []}
+
     @app.get("/api/memory/stats")
     def memory_stats():
+        sync_agent_memory()
         envs = {item["environment"]: item for item in memory.stats()}
         for r in history():
             name = r.get("environment")
@@ -584,16 +771,19 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
 
     @app.get("/api/memory/findings")
     def memory_findings(environment: str, limit: int = Query(500, ge=1, le=2000)):
+        sync_agent_memory(environment)
         items = memory.all_findings(environment, limit)
         return {"environment": environment, "count": len(items), "findings": items}
 
     @app.get("/api/memory/documents")
     def documents(environment: str, limit: int = Query(500, ge=1, le=2000)):
+        sync_agent_memory(environment)
         items = memory.documents(environment, limit)
         return {"environment": environment, "count": len(items), "documents": items}
 
     @app.get("/api/memory/curations")
     def curations(environment: str):
+        sync_agent_memory(environment)
         groups = defaultdict(list)
         for item in memory.all_findings(environment, 2000):
             if item.get("memory_kind") == "run_memory":
@@ -627,12 +817,52 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
         return {"environment": environment, "queued": len(batch), "curated_runs": selected,
                 "curated_items": selected, "failed_runs": [], "method": "local-archive"}
 
-    @app.get("/api/memory/graph")
-    def graph(environment: str, threshold: float = Query(0.35, ge=0, le=1)):
-        return memory.similarity_graph(environment, threshold)
+    @app.get("/api/memory/candidates")
+    def memory_candidates(environment: str):
+        # Nothing waits for approval: what an agent learns is kept as it is recorded.
+        return {"environment": environment, "pending": [], "declined": []}
+
+    @app.post("/api/memory/repair")
+    def memory_repair(environment: str):
+        sync_agent_memory(environment)
+        return {"environment": environment, "repaired": 0}
+
+    @app.post("/api/memory/index/{run_id}")
+    def memory_index_run(run_id: str, force: bool = False):
+        item = next((run for run in history() if run.get("run_id") == run_id), None)
+        if item is None:
+            raise HTTPException(404, "Run을 찾을 수 없습니다.")
+        memory.forget_sync(run_id)
+        sync_agent_memory(item.get("environment"))
+        return {"run_id": run_id, "indexed": sum(1 for row in memory.all_findings(item.get("environment") or "", 2000) if row["run_id"] == run_id), "backend": "sqlite"}
+
+    @app.delete("/api/memory/runs/{run_id}")
+    def memory_delete_run(run_id: str):
+        return {"run_id": run_id, "deleted": memory.delete_run(run_id)}
+
+    @app.patch("/api/memory/chunks/{chunk_id}")
+    def memory_chunk_enabled(chunk_id: int, body: dict = Body(...)):
+        if not isinstance(body.get("enabled"), bool):
+            raise HTTPException(422, "enabled must be boolean")
+        if not memory.set_chunk_enabled(chunk_id, body["enabled"]):
+            raise HTTPException(404, "chunk not found")
+        return {"chunk_id": chunk_id, "enabled": body["enabled"]}
+
+    @app.delete("/api/memory/chunks/{chunk_id}")
+    def memory_chunk_delete(chunk_id: int):
+        return {"chunk_id": chunk_id, "deleted": memory.delete_chunk(chunk_id)}
+
+    @app.get("/api/memory/context")
+    def memory_context(environment: str, query: str | None = None, top_k: int = Query(8, ge=1, le=50), format: str = "json", scenario: str | None = None):
+        sync_agent_memory(environment)
+        found = find(environment, " ".join(part for part in (query, scenario) if part), top_k)
+        if format == "text":
+            return {"environment": environment, "context": prior_knowledge_text(found), "count": len(found)}
+        return {"environment": environment, "findings": found, "count": len(found), "backend": "sqlite", "query": query}
 
     @app.get("/api/memory/ontology")
     def ontology(environment: str, limit: int = Query(2000, ge=1, le=10000), include_disabled: bool = True):
+        sync_agent_memory(environment)
         return memory.ontology_graph(environment, limit, include_disabled)
 
     register_archived_media(app, directory, rows)

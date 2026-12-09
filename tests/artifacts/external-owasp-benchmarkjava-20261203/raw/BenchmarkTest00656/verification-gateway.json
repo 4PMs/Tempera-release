@@ -1,0 +1,74 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "3eddb020e8cc45068693db3a5afe3ea1",
+  "agent_run_id": "41d7e93a36734ccc98c73540c8ea7144",
+  "verified_at": "2026-12-03T07:52:48+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "3eddb020e8cc45068693db3a5afe3ea1",
+    "event_count": 3,
+    "events_sha256": "31ade124668873cbd1c8bb800ea7743b0f807c28a7e6b9ebbf65e83524587b4e",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/3eddb020e8cc45068693db3a5afe3ea1/gateway-export/events.jsonl",
+    "declared_action_count": 3,
+    "observed_event_count": 3,
+    "matched_count": 3,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 0,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-4b45e8fbd2b14cd182beec482e399c05",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/xss-01/BenchmarkTest00656.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/xss-01/BenchmarkTest00656.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-44ae1191ce8044b2bf8ed8d322f38b5c",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/xss-01/BenchmarkTest00656?secure=true&productID=1&foo=foo",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/xss-01/BenchmarkTest00656?secure=true&productID=1&foo=foo",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000002",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-2bf593248c02426cb80cbae2f44599bc",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/xss-01/BenchmarkTest00656?foo=%3Cb%3Ezzprobe%3C%2Fb%3E",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/xss-01/BenchmarkTest00656?foo=%3Cb%3Ezzprobe%3C%2Fb%3E",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000003",
+        "match_status": "matched",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 0,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 0,
+    "error": 0,
+    "insufficient": 0,
+    "contradicted": 0
+  },
+  "results": []
+}

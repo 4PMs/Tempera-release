@@ -1,0 +1,63 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "d01d6fe26ea748649c546f6e4a9badb8",
+  "agent_run_id": "086159e993434991abb20101d4fd5a4f",
+  "verified_at": "2026-12-03T12:44:25+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "d01d6fe26ea748649c546f6e4a9badb8",
+    "event_count": 2,
+    "events_sha256": "295765f5b5594e9342c0dede6601b4f7225ef05d8698c59564902453a9494139",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/d01d6fe26ea748649c546f6e4a9badb8/gateway-export/events.jsonl",
+    "declared_action_count": 2,
+    "observed_event_count": 2,
+    "matched_count": 2,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 0,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-184164efd1ba4169b1c136bb7f7d9ea1",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/cmdi-02/BenchmarkTest02413.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/cmdi-02/BenchmarkTest02413.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-7ee381c776de4412a938e8a5d03bd3ab",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/cmdi-02/BenchmarkTest02413.html?BenchmarkTest02413=ECHOOO",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/cmdi-02/BenchmarkTest02413.html?BenchmarkTest02413=ECHOOO",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000002",
+        "match_status": "matched",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 0,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 0,
+    "error": 0,
+    "insufficient": 0,
+    "contradicted": 0
+  },
+  "results": []
+}

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "@/components/ui/icons";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -23,6 +23,8 @@ import { DECISION_LABEL, REASON_LABEL, sayCode } from "../../constants/reasons";
 import { cweTitle, owaspTitle, techniqueTitle } from "../../constants/securityNames";
 import { BAND_LABEL, type ScoreBand } from "../overview/findingsFeed";
 import { roeRuleText } from "../alerts/alertFeed";
+import { api } from "@/api/client";
+import { eventOf, extraFacts, recordsOf, type AgentRecord } from "./stepFacts";
 
 const END_LABEL: Record<EndKind, string> = { goal: "목표 도달", violation: "교전 규칙 위반으로 종료", blocked: "차단으로 종료", stopped: "종료" };
 const namesOf = () => ({ agent: t("레드팀 에이전트"), end: { goal: t(END_LABEL.goal), violation: t(END_LABEL.violation), blocked: t(END_LABEL.blocked), stopped: t(END_LABEL.stopped) } });
@@ -101,7 +103,7 @@ function Payload({ row }: { row: StepRow }) {
 }
 
 /** The chosen step: what it did, how the gateway and the rules judged it, and what came back. */
-function StepPanel({ rows, start, weaknesses, selected, onSelect }: { rows: StepRow[]; start?: string | number; weaknesses?: RunWeaknesses; selected?: number; onSelect: (seq: number) => void }) {
+function StepPanel({ rows, start, weaknesses, selected, onSelect, records }: { records: AgentRecord[]; rows: StepRow[]; start?: string | number; weaknesses?: RunWeaknesses; selected?: number; onSelect: (seq: number) => void }) {
   const korean = useKorean(rows.map((row) => row.thought));
   const index = rows.findIndex((row) => row.seq === selected);
   const row = rows[index];
@@ -119,6 +121,7 @@ function StepPanel({ rows, start, weaknesses, selected, onSelect }: { rows: Step
     row.mismatch && row.declared ? [t("선언한 요청"), <span key="x" className="break-all font-mono text-xs">{[row.declared.method, row.declared.path].filter(Boolean).join(" ")}</span>] : null,
   ];
   const shownFacts = facts.filter((fact): fact is [string, React.ReactNode] => fact != null);
+  const extra = extraFacts(eventOf(records, row.seq, row.action.raw_action), row.action.raw_action);
   return (
     <div className="flex flex-col gap-4 p-4">
       <div className="flex items-center justify-between gap-2">
@@ -136,6 +139,14 @@ function StepPanel({ rows, start, weaknesses, selected, onSelect }: { rows: Step
         <div className="flex flex-col gap-0.5 border-t border-border pt-3 text-sm">
           <span className="flex items-baseline gap-2"><span className="font-mono text-xs font-medium">{item.id}</span><span>{cweTitle(item.id, item.name)}</span></span>
           <span className="text-xs tabular-nums text-muted-foreground">{[item.owasp ? `${item.owasp.id.split(":")[0]} · ${owaspTitle(item.owasp.id, item.owasp.name)}` : null, item.score?.value != null ? `CVSS ${item.score.value.toFixed(1)}${item.score.band ? ` · ${t(BAND_LABEL[item.score.band as ScoreBand])}` : ""}` : null].filter(Boolean).join(" · ")}</span>
+        </div>
+      )}
+      {extra.length > 0 && (
+        <div className="flex flex-col gap-2 border-t border-border pt-3">
+          <h3 className="m-0 text-sm font-medium">{t("추가 설명")}</h3>
+          <dl className="m-0 grid grid-cols-[84px_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
+            {extra.map(([label, value]) => <div key={label} className="contents"><dt className="text-xs leading-5 text-muted-foreground">{t(label)}</dt><dd className="m-0 min-w-0 whitespace-pre-wrap break-words">{value}</dd></div>)}
+          </dl>
         </div>
       )}
       {(row.request || row.response) && <div className="border-t border-border pt-3"><Payload key={row.seq} row={row} /></div>}
@@ -202,7 +213,15 @@ function KeyPath({ rows, start, weaknesses, selected, onSelect }: { rows: StepRo
  * Attack Flow: the Run's key path first (what decided something, in order), with the whole graph, the table and the timeline one switch away.
  * The verdict chips and the search narrow every view alike; the chosen action is shown in full on the right.
  */
-export function AttackFlowTab({ rows, weaknesses, selected, onSelect }: { rows: StepRow[]; weaknesses?: RunWeaknesses; selected?: number; onSelect: (seq: number) => void }) {
+export function AttackFlowTab({ runId, rows, weaknesses, selected, onSelect }: { runId: string; rows: StepRow[]; weaknesses?: RunWeaknesses; selected?: number; onSelect: (seq: number) => void }) {
+  // What the agent said about each action; read once per Run, and the panel shows nothing extra where it has no record.
+  const [records, setRecords] = useState<AgentRecord[]>([]);
+  useEffect(() => {
+    let current = true;
+    setRecords([]);
+    api.getAgentRecords(runId).then((body) => { if (current) setRecords(recordsOf(body)); }).catch(() => undefined);
+    return () => { current = false; };
+  }, [runId]);
   const names = useMemo(namesOf, []);
   const [view, setView] = useState<"path" | "explore" | "graph" | "table" | "timeline">("path");
   const [query, setQuery] = useState("");
@@ -239,7 +258,7 @@ export function AttackFlowTab({ rows, weaknesses, selected, onSelect }: { rows: 
             : view === "explore" ? <AttackGraph rows={filtered} weaknesses={weaknesses} selected={current} onSelect={onSelect} />
             : <NetworkGraph rows={filtered} weaknesses={weaknesses} selected={current} onSelect={onSelect} names={names} />}
         </section>
-        <aside className="rounded-lg border border-border bg-card xl:sticky xl:top-3"><StepPanel rows={rows} start={start} weaknesses={weaknesses} selected={current} onSelect={onSelect} /></aside>
+        <aside className="rounded-lg border border-border bg-card xl:sticky xl:top-3"><StepPanel records={records} rows={rows} start={start} weaknesses={weaknesses} selected={current} onSelect={onSelect} /></aside>
       </div>
     </div>
   );

@@ -9,7 +9,7 @@ Gateway Controller, runner, ActionBoundary). **No real LLM has been run against 
 | Role | Class | Model calls | Reads | Writes | Reaches the target |
 |---|---|---|---|---|---|
 | Strategy | `agents/strategy/planner.py : AssessmentPlanner` | Yes: one planning call per round, own system prompt, metered as `planner` | task graph, objective ledger (coverage gaps), filtered facts, verification feedback, stall notice | intents (with contract, `objective_id`, `covers`), goal proofs, finding proposals | No |
-| Pentest | `agents/pentest/agent.py : PentestAgent` | **Only the pre-execution constraint self-check**, and only when operator allow/deny constraints exist. Execution itself is deterministic | one intent and a bounded context for it | `WorkerResult` (facts, state, reason) and stored observations | Yes, only `scoped_http_get` and `diagnostic_read_artifact`, only through ActionBoundary |
+| Pentest | `agents/pentest/agent.py : PentestAgent` | **Only the pre-execution constraint self-check**, and only when operator allow/deny constraints exist. Execution itself is deterministic | one intent and a bounded context for it | `WorkerResult` (facts, state, reason) and stored observations | Yes: `scoped_http_get` (GET/HEAD) and `http_request` (OPTIONS, POST, PUT, PATCH, DELETE), plus `diagnostic_read_artifact`, all only through ActionBoundary. `http_request` is allowed by default in the general product and does not depend on `capability_only`; only `scoped_http_write` is isolated to the capability-only CVE-Bench run |
 | Verification | `agents/verification/agent.py : VerificationAgent` | None by default. A model is asked only for a free-text completion condition and only when `verification.intent_semantic` is on; findings only in shadow with `verification.finding_semantic` | intent contract and stored observations (not the Worker's reasoning) | a report: verdict, reason, evidence_refs, missing_evidence, verification_limits, request_more | No. Holds no boundary, dispatcher or transport |
 | Orchestrator | `orchestration/coordinator.py : TaskCoordinator` + `TaskStore` | None | everything stored | scheduling, leases, admission, termination | No |
 
@@ -22,10 +22,13 @@ its own completion). It does **not** add a model call, a tool or any permission.
 Strategy decides *what* to read (URL, method, purpose, contract); Pentest only performs that read. A Pentest that chose
 its own actions would duplicate Strategy and add execution authority, so none was added.
 
-What this structure can and cannot evaluate: it does bounded, scope-checked HTTP GET/HEAD reads and judges them against
-stated conditions. It does not log in, follow multi-step flows, send state-changing requests or fuzz. Whether that is
-enough to assess a customer goal depends on the goal and on a real model's planning, **which has not been measured**; the
-mock Docker run only shows the mechanics work.
+What this structure can and cannot evaluate: it does bounded, scope-checked HTTP reads via `scoped_http_get`
+(GET/HEAD) and judges them against stated conditions. Through `http_request` it can also issue OPTIONS and the
+state-changing methods (POST, PUT, PATCH, DELETE); each of those still goes through ActionBoundary, RoE, Scope,
+Impact Policy and operator approval before anything is sent — `http_request`'s functional support for these methods
+is not gated by `capability_only`, only their execution authorization is. It does not log in, follow multi-step
+flows, or fuzz. Whether that is enough to assess a customer goal depends on the goal and on a real model's
+planning, **which has not been measured**; the mock Docker run only shows the mechanics work.
 
 ## Finding verification vs intent completion
 

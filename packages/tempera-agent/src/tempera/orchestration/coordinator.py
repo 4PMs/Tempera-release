@@ -17,8 +17,12 @@ from math import isfinite
 from threading import Thread
 from time import monotonic, time
 
+from tempera.db.assets import AssetStore
 from tempera.db.tasks import TaskStore
+from tempera.knowledge.graph import build_run_graph, chains_enabled_by_access, plan_attack_chains
+from tempera.orchestration.control import AbortCause, RunControlChannel
 from tempera.orchestration.progress import DEFAULT_STALL_ROUNDS, ProgressTracker
+from tempera.intents.scheduling import MAX_SEMANTIC_FAILURES
 from tempera.verification.claims import ClaimSpec
 
 
@@ -64,6 +68,15 @@ class PlanResult:
     proofs: tuple[tuple[int, int], ...] = ()
     findings: tuple[FindingRequest, ...] = ()
 
+    def __post_init__(self) -> None:
+        for name, value in (("intents", self.intents), ("proofs", self.proofs), ("findings", self.findings)):
+            if not isinstance(value, tuple):
+                raise TypeError(f"PlanResult.{name} must be a tuple")
+        for proof in self.proofs:
+            if (not isinstance(proof, tuple) or len(proof) != 2
+                    or any(type(item) is not int or item < 1 for item in proof)):
+                raise ValueError("PlanResult.proofs must contain positive fact/goal id pairs")
+
 
 @dataclass(frozen=True)
 class WorkerResult:
@@ -73,6 +86,19 @@ class WorkerResult:
     # Indexes refer to facts followed by findings created by this result.
     proofs: tuple[tuple[int, int], ...] = ()
     completion_reason: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.state not in {"done", "blocked", "stopped"}:
+            raise ValueError("WorkerResult.state must be done, blocked, or stopped")
+        for name, value in (("facts", self.facts), ("findings", self.findings), ("proofs", self.proofs)):
+            if not isinstance(value, tuple):
+                raise TypeError(f"WorkerResult.{name} must be a tuple")
+        if any(not isinstance(item, str) or not item.strip() for item in (*self.facts, *self.findings)):
+            raise ValueError("WorkerResult facts and findings must be nonempty strings")
+        for proof in self.proofs:
+            if (not isinstance(proof, tuple) or len(proof) != 2
+                    or any(type(item) is not int or item < 0 for item in proof)):
+                raise ValueError("WorkerResult.proofs must contain nonnegative fact/finding index pairs")
 
 
 @dataclass(frozen=True)
@@ -84,10 +110,20 @@ class WorkerContext:
     owner: str
     pause_generation: int
     _active: Callable[[], bool]
+    _control: RunControlChannel | None = None
 
     def is_cancelled(self) -> bool:
         """Return true after an operator or task transition retires this work."""
+        if self._control is not None and self._control.is_cancelled():
+            return True
         return not self._active()
+
+    def has_steer(self) -> bool:
+        """Return true when an operator steer is waiting in memory (PreToolUse check)."""
+        return self._control is not None and self._control.has_steer()
+
+    def abort_cause(self) -> AbortCause | None:
+        return self._control.abort_cause() if self._control is not None else None
 
 
 Planner = Callable[[dict], PlanResult]
@@ -96,6 +132,7 @@ _logger = logging.getLogger(__name__)
 TIMEOUT_SETTLEMENT_GRACE_SECONDS = 90
 # Re-plans offered after an empty plan while goals are open and nothing runs, before the Run ends as no_executable_intent.
 MAX_EMPTY_PLAN_NUDGES = 2
+CAPABILITY_ONLY_EMPTY_PLAN_NUDGES = 8
 
 
 def _start_call(call, *args) -> Future:
@@ -127,7 +164,9 @@ class TaskCoordinator:
                  verification_observer=None, intent_completion_verifier=None,
                  followup_admitter=None, eligibility=None, budget_gate=None,
                  schedule_weights=None, stall_rounds=DEFAULT_STALL_ROUNDS,
-                 closing_round=False, closing_round_seconds=120.0, goal_claim_verifier=None):
+                 semantic_failure_limit=MAX_SEMANTIC_FAILURES,
+                 closing_round=False, closing_round_seconds=120.0, goal_claim_verifier=None,
+                 capability_only=False, control: RunControlChannel | None = None):
         if (type(planner_coalesce_seconds) not in (int, float)
                 or not isfinite(planner_coalesce_seconds)
                 or not 0 <= planner_coalesce_seconds <= 1):
@@ -139,6 +178,7 @@ class TaskCoordinator:
         self.store = store
         self.planner = planner
         self.worker = worker
+        self.execution_metrics = {}
         try:
             signature(worker).bind({}, {}, None)
         except (TypeError, ValueError):
@@ -148,6 +188,7 @@ class TaskCoordinator:
         self.clock = clock
         self.planner_coalesce_seconds = float(planner_coalesce_seconds)
         self.planner_heartbeat_seconds = float(planner_heartbeat_seconds)
+        self.control = control
         self.finding_recorder = finding_recorder
         self.finding_verifier = finding_verifier
         self.verification_observer = verification_observer
@@ -159,7 +200,11 @@ class TaskCoordinator:
         # budget_gate() -> True when no more model-backed work may start.
         self.budget_gate = budget_gate
         self.schedule_weights = schedule_weights
-        self.progress = ProgressTracker(stall_rounds)
+        self.capability_only = capability_only
+        self.max_empty_plan_nudges = (CAPABILITY_ONLY_EMPTY_PLAN_NUDGES
+                                      if capability_only else MAX_EMPTY_PLAN_NUDGES)
+        self.progress = ProgressTracker(stall_rounds, capability_only=capability_only,
+                                        semantic_failure_limit=semantic_failure_limit)
         # When every objective is met, give the Strategy Agent one last look at what the Workers found, so findings
         # they support are recorded before the run closes. No new intents are accepted in that round.
         self.closing_round = closing_round
@@ -230,10 +275,10 @@ class TaskCoordinator:
                    for i in state['intents'])
 
     @staticmethod
-    def _empty_plan_context(state: dict, nudge: int) -> dict:
+    def _empty_plan_context(state: dict, nudge: int, max_empty_plans: int) -> dict:
         """What Strategy is told after it proposed nothing while goals are still open."""
         return {
-            'empty_plan': nudge, 'max_empty_plans': MAX_EMPTY_PLAN_NUDGES,
+            'empty_plan': nudge, 'max_empty_plans': max_empty_plans,
             'open_goals': [{'id': g['id'], 'text': g['text']} for g in state['goals'] if g['state'] == 'open'],
             'instruction': ('The last plan queued no new work, but the goals above are still open and no work is running. '
                             'If a confirmed fact already establishes a goal, call prove_goal citing it. Otherwise propose '
@@ -317,12 +362,49 @@ class TaskCoordinator:
         state = self.store.show(task_id)     # verification_feedback comes from the store, so it survives a restart
         if stall is not None:
             state['stall'] = stall
+        state['asset_relations'] = self._live_asset_relations(task_id)
+        state['suggested_next_steps'] = self._live_attack_chain_suggestions(task_id, state)
         return state
+
+    def _live_asset_relations(self, task_id) -> list[dict]:
+        try:
+            return AssetStore(self.store).task_asset_edges(task_id)
+        except (ValueError, TypeError, KeyError):
+            return []  # Advisory enrichment only: a lookup failure must never block planning.
+
+    def _live_attack_chain_suggestions(self, task_id, state: dict) -> list[dict]:
+        """Rank in-progress attack paths from evidence already recorded this run -- including any
+        captured-access relation (AssetStore.link_relation) -- so the Planner can see a path a
+        prior turn's evidence already opened instead of only learning it from the final report.
+        Read-only and advisory: it is handed to the Planner as a hint, never consulted by
+        ActionBoundary, and it cannot create, approve or widen anything by itself."""
+        try:
+            asset_store = AssetStore(self.store)
+            assets = asset_store.task_assets(task_id)
+            relations = state.get('asset_relations') or asset_store.task_asset_edges(task_id)
+            attack_chain = [{
+                'node_id': intent['id'],
+                'state': intent['state'],
+                'phase': intent.get('attack_phase') or 'analysis',
+                'preconditions': {
+                    'depends_on': list(intent.get('depends_on') or ()),
+                    'asset_scope': list(intent.get('asset_scope') or ()),
+                },
+                'result': {'evidence_refs': [
+                    edge['target'] for edge in state.get('edges', ())
+                    if edge['source'] == intent['id'] and edge['relation'] == 'yields'
+                ]},
+            } for intent in state.get('intents', ())]
+            graph = build_run_graph(assets=assets, attack_chain=attack_chain, asset_relations=relations)
+            ranked = plan_attack_chains(graph, objectives=state.get('objectives', ()), limit=5)
+            return chains_enabled_by_access(graph, ranked)
+        except (ValueError, TypeError, KeyError):
+            return []  # Advisory enrichment only: a lookup failure must never block planning.
 
     def run(self, task_id: int, *, owner: str = 'worker-1', max_steps: int | None = None,
             worker_count: int = 1, resident: bool = False,
             adaptive_steps: bool = False, max_steps_ceiling: int = 1000,
-            unbounded_steps: bool = False) -> str:
+            unbounded_steps: bool = False, max_planner_calls: int | None = None) -> str:
         if max_steps is not None and (type(max_steps) is not int or max_steps < 1):
             raise ValueError('max_steps must be positive or None')
         if not isinstance(owner, str) or not owner.strip():
@@ -341,15 +423,32 @@ class TaskCoordinator:
             raise ValueError('max_steps_ceiling must be a positive integer')
         if max_steps is not None and max_steps_ceiling < max_steps:
             raise ValueError('max_steps_ceiling must be an integer >= max_steps')
+        if max_planner_calls is not None and (
+                type(max_planner_calls) is not int or max_planner_calls < 1):
+            raise ValueError('max_planner_calls must be a positive integer or None')
         if max_steps is None:
             unbounded_steps = True
             max_steps = max_steps_ceiling
+        # Planner calls are bounded independently from Worker actions.  This keeps
+        # the action budget meaningful while retaining a hard safety ceiling for
+        # repeated planning or finalization rounds.
+        if max_planner_calls is None:
+            # One bounded finalization turn is reserved for evidence produced by
+            # the last allowed Worker action.
+            max_planner_calls = (
+                max_steps_ceiling if unbounded_steps else max_steps + 1
+            )
+        planner_call_ceiling = max_steps_ceiling if unbounded_steps else max_steps_ceiling + 1
+        if max_planner_calls > planner_call_ceiling:
+            raise ValueError(f'max_planner_calls must be <= {planner_call_ceiling}')
         return self._run_pool(task_id, owner, max_steps, worker_count, resident,
-                              adaptive_steps, max_steps_ceiling, unbounded_steps)
+                              adaptive_steps, max_steps_ceiling, unbounded_steps,
+                              max_planner_calls)
 
     def _run_pool(self, task_id: int, owner: str, max_steps: int,
                   worker_count: int, resident: bool, adaptive_steps: bool,
-                  max_steps_ceiling: int, unbounded_steps: bool) -> str:
+                  max_steps_ceiling: int, unbounded_steps: bool,
+                  max_planner_calls: int) -> str:
         """Run one Planner and distinct claimed intents in separate bounded slots.
 
         The coordinator alone commits Planner and Worker results. A slow Planner
@@ -357,7 +456,8 @@ class TaskCoordinator:
         Already started calls cannot be interrupted; terminal state discards late
         results, while pause permits started Worker observations to settle.
         """
-        steps = 0
+        action_steps = 0
+        planner_calls = 0
         effective_max_steps = max_steps
         pending = {}  # future -> (intent id, slot owner, pause generation)
         planning = None  # (future, worker revision, pause generation seen by the Planner)
@@ -374,6 +474,19 @@ class TaskCoordinator:
         stalled = False
         closing_done = False
         empty_plans = 0          # consecutive empty plans while goals were open and nothing was running
+
+        def finish(reason: str, *, limit_kind: str | None = None) -> str:
+            self.execution_metrics = {
+                "action_steps": action_steps,
+                "planner_calls": planner_calls,
+                "total_steps": action_steps + planner_calls,
+                "action_step_limit": None if unbounded_steps else effective_max_steps,
+                "planner_call_limit": max_planner_calls,
+                "termination_reason": reason,
+            }
+            if limit_kind is not None:
+                self.execution_metrics["limit_kind"] = limit_kind
+            return reason
 
         def in_flight():
             return (*pending, *((planning[0],) if planning is not None else ()))
@@ -488,6 +601,11 @@ class TaskCoordinator:
                         elif current_context:
                             raise
                     except Exception as exc:  # noqa: BLE001 - keep Workers alive after a Planner error.
+                        if type(exc).__name__ == 'PlannerProviderCancelledError' or (
+                                self.control is not None and self.control.is_cancelled()):
+                            if steer_ids:
+                                self.store.requeue_instructions(steer_ids)
+                            continue
                         if steer_ids:
                             self.store.finish_instructions(steer_ids, 'failed', f'planner_error:{type(exc).__name__}')
                         if current_context:
@@ -565,12 +683,14 @@ class TaskCoordinator:
                                     and not any(i['state'] in ('open', 'running')
                                                 for i in current['intents'])):
                                 if (current['open_goal_ids']
-                                        and empty_plans < (1 if self._scope_refused(current) else MAX_EMPTY_PLAN_NUDGES)):
+                                        and empty_plans < (1 if self._scope_refused(current)
+                                                           else self.max_empty_plan_nudges)):
                                     # One empty reply (a model hesitating, or every proposal dropped as a repeat or
                                     # refused) must not end a Run whose goals are still open. Say so and ask again,
                                     # a bounded number of times; the next empty reply after that ends it as before.
                                     empty_plans += 1
-                                    force_replan = self._empty_plan_context(current, empty_plans)
+                                    force_replan = self._empty_plan_context(current, empty_plans,
+                                                                            self.max_empty_plan_nudges)
                                     self.empty_plan_log.append({'worker_revision': current['worker_revision'],
                                                                 'nudge': empty_plans,
                                                                 'plan': {'findings': len(plan.findings),
@@ -579,12 +699,12 @@ class TaskCoordinator:
                                 if not current['open_goal_ids'] or plan.findings or plan.proofs:
                                     pass         # the main loop settles a met goal, or ends the Run as before
                                 else:
-                                    return 'no_executable_intent' if unbounded_steps else 'waiting'
+                                    return finish('no_executable_intent' if unbounded_steps else 'waiting')
 
                 state = self.store.show(task_id)
                 deadline = state['deadline_at']
                 if state['status'] in ('done', 'failed', 'timeout'):
-                    return state['status']
+                    return finish(state['status'])
                 now = self.clock()
                 if deadline is not None and (state['settling'] or now >= deadline):
                     if not state['settling'] and not self.store.begin_timeout_settlement(task_id, now=now):
@@ -595,16 +715,26 @@ class TaskCoordinator:
                     if calls and remaining > 0:
                         wait(calls, timeout=min(0.1, remaining), return_when=FIRST_COMPLETED)
                         continue
-                    return self._settle_timeout(task_id, settle_by)
-                if state['status'] == 'paused':
-                    if pending:
-                        wait(pending, timeout=0.1, return_when=FIRST_COMPLETED)
+                    return finish(self._settle_timeout(task_id, settle_by))
+                if state['status'] == 'paused' or (self.control is not None and self.control.is_cancelled()):
+                    if pending or planning is not None:
+                        wait((*pending, *((planning[0],) if planning else ())),
+                             timeout=0.1, return_when=FIRST_COMPLETED)
                         continue
+                    if planning_steer:
+                        self.store.requeue_instructions(planning_steer)
+                        planning_steer = []
+                    if self.control is not None and self.control.is_cancelled():
+                        cause = self.control.abort_cause()
+                        if cause == AbortCause.PAUSED_BY_USER:
+                            self.store.pause(task_id)
+                            return finish('paused')
+                        return finish('stopped')
                     if self.store.show(task_id)['status'] != 'paused':
                         continue
-                    return 'paused'
+                    return finish('paused')
                 if not state['bootstrapped'] or state['queued']:
-                    return 'waiting'
+                    return finish('waiting')
                 if state['worker_revision'] != progress_revision:
                     progress_revision = state['worker_revision']
                     verdict = self.progress.observe(state)
@@ -613,7 +743,7 @@ class TaskCoordinator:
                     elif verdict == 'stalled':
                         stalled = True
                 if stalled and not pending and planning is None:
-                    return 'stalled'
+                    return finish('stalled')
 
                 if not state['open_goal_ids']:
                     if any(goal['state'] == 'met' for goal in state['goals']):
@@ -627,11 +757,11 @@ class TaskCoordinator:
                             self._closing_round(task_id)
                             continue
                         self.store.set_terminal(task_id, 'done')
-                        return 'done'
+                        return finish('done')
                     if self.store.settle_goalless(task_id):
-                        return 'done'
+                        return finish('done')
 
-                if not unbounded_steps and steps >= effective_max_steps:
+                if not unbounded_steps and action_steps >= effective_max_steps:
                     if (adaptive_steps and effective_max_steps < max_steps_ceiling
                             and state['open_goal_ids']):
                         # Autonomous runs may buy another bounded tranche when
@@ -645,13 +775,23 @@ class TaskCoordinator:
                         wait((*pending, *((planning[0],) if planning else ())),
                              timeout=0.1, return_when=FIRST_COMPLETED)
                         continue
-                    return 'step_limit'
-                if unbounded_steps and steps >= max_steps_ceiling:
+                    # A completed Worker may have produced the evidence that
+                    # requires one final Planner decision.  Do not spend another
+                    # Worker action, but allow that already-earned decision turn
+                    # within the independent Planner-call budget.
+                    finalization_ready = (
+                        state['open_goal_ids']
+                        and state['worker_revision'] > state['planner_revision']
+                        and planner_calls < max_planner_calls
+                    )
+                    if not finalization_ready:
+                        return finish('step_limit', limit_kind='actions')
+                if unbounded_steps and action_steps >= max_steps_ceiling:
                     if pending or planning is not None:
                         wait((*pending, *((planning[0],) if planning else ())),
                              timeout=0.1, return_when=FIRST_COMPLETED)
                         continue
-                    return 'safety_step_limit'
+                    return finish('safety_step_limit', limit_kind='actions')
 
                 active = any(i['state'] in ('open', 'running')
                              for i in state['intents'])
@@ -676,8 +816,16 @@ class TaskCoordinator:
                         wait(pending, timeout=min(remaining, 0.05),
                              return_when=FIRST_COMPLETED)
                         continue
+                control_steers = self.control.drain_steers() if self.control is not None else []
+                for steer_text in control_steers:
+                    if not self.store.queued_instruction_count(task_id):
+                        try:
+                            self.store.add_instruction(task_id, steer_text)
+                        except ValueError:
+                            pass
                 steering = state['status'] != 'paused' and self.store.queued_instruction_count(task_id) > 0
                 if (planning is None and state['open_goal_ids']
+                        and planner_calls < max_planner_calls
                         and (steering or (state['worker_revision'], state['pause_generation']) != failed_planner_state)
                         and (steering or unplanned or (not active and state['planner_revision'] == 0)
                              or heartbeat_due or force_replan is not None)):
@@ -702,11 +850,11 @@ class TaskCoordinator:
                                 planning_state['worker_revision'],
                                 planning_state['pause_generation'])
                     last_planner_at = self.clock()
-                    steps += 1
+                    planner_calls += 1
                     continue
 
                 for slot_owner in slot_owners:
-                    if not unbounded_steps and steps >= effective_max_steps:
+                    if not unbounded_steps and action_steps >= effective_max_steps:
                         break
                     if any(assigned == slot_owner for _, assigned, _ in pending.values()):
                         continue
@@ -736,13 +884,14 @@ class TaskCoordinator:
                             task_id, intent_id, owner,
                             expected_pause_generation=generation,
                         ),
+                        _control=self.control,
                     )
                     pending[_start_call(
                         invoke_worker, self.store.show(task_id), intent, context,
                     )] = (
                         intent['id'], slot_owner, intent['pause_generation'],
                     )
-                    steps += 1
+                    action_steps += 1
 
                 if pending or planning is not None:
                     wait((*pending, *((planning[0],) if planning else ())),
@@ -753,14 +902,21 @@ class TaskCoordinator:
                     continue
                 if (deadline := self.store.show(task_id)['deadline_at']) is not None and self.clock() >= deadline:
                     continue
+                if (state['open_goal_ids'] and planner_calls >= max_planner_calls
+                        and (state['worker_revision'] > state['planner_revision']
+                             or any(i['state'] == 'open' for i in state['intents']))):
+                    # Keep the public termination vocabulary stable; the persisted
+                    # execution metrics identify that the Planner-call budget, not
+                    # the Worker action budget, was exhausted.
+                    return finish('step_limit', limit_kind='planner_calls')
                 status = self.store.show(task_id)['status']
                 if status in ('paused', 'done', 'failed', 'timeout'):
                     continue
                 if unbounded_steps and state['open_goal_ids'] and not active:
                     if failed_planner_state == (state['worker_revision'], state['pause_generation']):
-                        return 'stalled'
-                    return 'no_executable_intent'
-                return 'waiting'
+                        return finish('stalled')
+                    return finish('no_executable_intent')
+                return finish('waiting')
         finally:
             calls = in_flight()
             if calls:

@@ -1,0 +1,23 @@
+607Area" name="BenchmarkTest00607Area"></textarea>
+        </div>
+        <div>
+            <label>Any additional note for the reviewer:</label>
+        </div>
+        <div>
+            <input type="text" id="answer" name="answer">
+        </div>
+        <br>
+        <div>
+            <label>An AJAX request will be sent with a parameter value 'BenchmarkTest00607' and name:</label> <input type="text" id="BenchmarkTest00607" name="BenchmarkTest00607" value="2222" class="safe">
+        </div>
+        <div>
+            <input type="button" id="login-btn" value="Login" method="submitParameterNamesForm" testcase="BenchmarkTest00607">
+        </div>
+    </form>
+    <div id="ajax-form-msg1">
+        <pre>
+            <code class="prettyprint" id="code"></code>
+        </pre>
+    </div>
+</body>
+</html>

@@ -14,7 +14,9 @@ from dataclasses import replace
 from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
 
-from tempera.intents.scheduling import action_signature, score_intent
+from tempera.intents.scheduling import (
+    MAX_SEMANTIC_FAILURES, score_intent, semantic_action_signature, vulnerability_class,
+)
 from tempera.storage import objective_ledger as ledger
 
 _TERMINAL = ('done', 'failed', 'timeout')
@@ -303,6 +305,7 @@ class TaskStore:
     def __init__(self, path: Path, *, readonly=False):
         self.path = Path(path)
         self.readonly = readonly
+        self._wal_initialized = False
         if readonly:
             return
         with self._connect() as db:
@@ -383,7 +386,14 @@ class TaskStore:
         with closing(sqlite3.connect(database, uri=self.readonly)) as db, db:
             db.row_factory = sqlite3.Row
             db.execute('PRAGMA foreign_keys=ON')
-            db.execute('PRAGMA busy_timeout=5000')
+            db.execute('PRAGMA busy_timeout=10000')
+            if write and not self._wal_initialized:
+                try:
+                    db.execute('PRAGMA journal_mode=WAL')
+                    db.execute('PRAGMA synchronous=NORMAL')
+                except sqlite3.OperationalError:
+                    pass
+                self._wal_initialized = True
             db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
             yield db
 
@@ -928,19 +938,31 @@ class TaskStore:
                     skipped.append({'node_id': row['id'], 'reason': reason})
                     continue
                 candidates.append(intent)
-            if not candidates:
-                return None
             objectives = ledger.scheduling_index(db, exp)
             seen, failed = set(), {}
             for other in db.execute("SELECT text,state FROM nodes WHERE exploration_id=? AND kind='intent' "
                                     "AND state IN ('done','running','blocked','exhausted','stopped')", (exp,)):
-                signature = action_signature(other['text'])
+                signature = semantic_action_signature(other['text'])
                 if signature is None:
                     continue
                 if other['state'] in ('done', 'running'):
                     seen.add(signature)
                 else:
                     failed[signature] = failed.get(signature, 0) + 1
+            filtered_candidates = []
+            for intent in candidates:
+                semantic_signature = semantic_action_signature(intent.get('text'))
+                if semantic_signature is not None and failed.get(semantic_signature, 0) >= MAX_SEMANTIC_FAILURES:
+                    reason = 'semantic_retry_exhausted'
+                    db.execute("UPDATE nodes SET status_reason=? WHERE id=? AND state='open'",
+                               (reason, intent['id']))
+                    skipped.append({'node_id': intent['id'], 'reason': reason,
+                                    'vulnerability_class': vulnerability_class(intent.get('text'))})
+                    continue
+                filtered_candidates.append(intent)
+            candidates = filtered_candidates
+            if not candidates:
+                return None
             scored = sorted(((score_intent(item, objectives=objectives, seen_signatures=seen,
                                            failed_attempts=failed, weights=weights), item)
                              for item in candidates), key=lambda pair: (-pair[0].total, pair[1]['id']))
@@ -1769,4 +1791,19 @@ class TaskStore:
             result['actions'] = [dict(row) for row in db.execute(
                 'SELECT action_key,intent_id,owner,status,status_code '
                 'FROM action_attempts WHERE task_id=? ORDER BY rowid', (task_id,))]
+            # Keep the public result self-describing. The action table stores only the
+            # idempotency key and status, while the intent is the authoritative
+            # method/URL/request description (including active-test metadata).
+            intent_text = {
+                row['id']: row['text'] for row in db.execute(
+                    'SELECT id,text FROM nodes WHERE exploration_id=?', (exp,))
+            }
+            for action in result['actions']:
+                try:
+                    intent = json.loads(intent_text.get(action['intent_id'], '{}'))
+                except (TypeError, ValueError):
+                    intent = {}
+                if isinstance(intent, dict) and intent.get('kind') in {'http_get', 'http_request'}:
+                    action['method'] = intent.get('method', 'GET')
+                    action['url'] = intent.get('url')
             return result

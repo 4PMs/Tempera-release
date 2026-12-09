@@ -1,0 +1,539 @@
+{
+ "run_id": "708bae7503234ac59976572775d707f0",
+ "language": "en",
+ "doc": {
+  "title": "708bae7503234ac59976572775d707f0",
+  "customer": "",
+  "classification": "",
+  "report_date": "2026-12-03",
+  "status": "in_progress",
+  "is_retest": false,
+  "lead": {
+   "name": "",
+   "email": ""
+  },
+  "reviewer": {
+   "name": "",
+   "email": ""
+  },
+  "executive_summary": "실행 ID · 708bae7503234ac59976572775d707f0\nGateway manifest · verified\n보관본 해시 불일치 · 0\nRoE · NOT_EVALUATED",
+  "ai_drafts": [],
+  "scope": {
+   "objective": "",
+   "text": "",
+   "out_of_scope": "",
+   "targets": [
+    "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616.html"
+   ],
+   "start_date": "2026-12-03",
+   "end_date": "2026-12-03",
+   "duration_sec": 56.783
+  },
+  "sections": {
+   "executive_summary": {
+    "status": "in_progress",
+    "assigned_to": ""
+   },
+   "scope": {
+    "status": "in_progress",
+    "assigned_to": ""
+   },
+   "info": {
+    "status": "in_progress",
+    "assigned_to": ""
+   }
+  },
+  "findings": [],
+  "methodology": [
+   {
+    "id": "3d2a9666ffff",
+    "group": "CWE",
+    "name": "CWE-501 User-controlled request parameter stored directly into session attribute 'userid' (trust boundary violation)",
+    "checked": false,
+    "result": "unmeasured",
+    "note": ""
+   }
+  ],
+  "notes": []
+ },
+ "versions": [],
+ "findings": [],
+ "derived": {
+  "run": {
+   "run_id": "708bae7503234ac59976572775d707f0",
+   "scenario": "",
+   "environment": null,
+   "status": "partial",
+   "goal_success": false,
+   "goal_step": null,
+   "started_at": "2026-12-03T07:46:02.136431+00:00",
+   "duration_sec": 56.783,
+   "steps": 3,
+   "max_steps": 25,
+   "termination_reason": "token_budget_exhausted"
+  },
+  "assessment": {
+   "conclusion": "finding_confirmed",
+   "termination_reason": null,
+   "confidence": null,
+   "review_status": "accepted",
+   "review_note": "AI 자동 판정: Run의 finding 이벤트와 proof bundle을 기준으로 집계했습니다.",
+   "reviewed_at": "2026-12-03T07:47:01.621906+00:00",
+   "reviewed_by": "ai-auto",
+   "summary": "에이전트가 증거 1건을 보고했습니다. 사람이 검토해 수락해야 확정됩니다.",
+   "limitations": null,
+   "recommendations": null,
+   "evidence_refs": [
+    "agent:31"
+   ],
+   "proof_bundle": {
+    "schema": "tempera.proof-bundle.v2",
+    "sha256": "b7aded4dbf0a51bb8eaef283a836c41bd8714058e85935c9850a143e6c6f2782",
+    "complete": true,
+    "bindings": [
+     {
+      "ref": "agent:31",
+      "status": "resolved",
+      "sha256": "9b60d28df5e4f65f2d141ab0deb5988468888a312c42a20451a59feaef094047"
+     }
+    ]
+   }
+  },
+  "severity_counts": {
+   "critical": 0,
+   "high": 0,
+   "medium": 0,
+   "low": 0,
+   "info": 0
+  },
+  "roe": {
+   "compliant": null,
+   "categories": []
+  },
+  "not_reached": [
+   {
+    "id": "CWE-501",
+    "name": "User-controlled request parameter stored directly into session attribute 'userid' (trust boundary violation)",
+    "owasp": null,
+    "cvss": null,
+    "state": "unmeasured",
+    "url": "https://cwe.mitre.org/data/definitions/501.html"
+   }
+  ],
+  "unreviewed_confirmed_cwes": [],
+  "techniques": [],
+  "actions": [
+   {
+    "seq": 0,
+    "action_id": "local-action-1",
+    "timestamp": "2026-12-03T07:47:01.624386+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:b7d46369bab4296865796f448fd425a74c1f004454cf046aa37e8549fb6e00e5\", \"intent_id\": 3, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 1,
+    "action_id": "local-action-2",
+    "timestamp": "2026-12-03T07:47:01.624402+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:481d656b0026b5fde7c76797e85b7a139fe4edf673a060b64265654feb7d2520\", \"intent_id\": 20, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 2,
+    "action_id": "local-action-3",
+    "timestamp": "2026-12-03T07:47:01.624408+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:c3d46f0554d750669a978305e6060106cd231a6cb241f2bba93f015700ff94b1\", \"intent_id\": 23, \"owner\": \"worker-1#2\", \"status\": \"filtered\", \"status_code\": 200}"
+   }
+  ],
+  "action_total": 3,
+  "captures": [],
+  "methodology_seed": [
+   {
+    "id": "ea7efb447e45",
+    "group": "CWE",
+    "name": "CWE-501 User-controlled request parameter stored directly into session attribute 'userid' (trust boundary violation)",
+    "checked": false,
+    "result": "unmeasured",
+    "note": ""
+   }
+  ],
+  "finding_verification": {
+   "mode": "shadow",
+   "counts_as_confirmed": false,
+   "metrics": {
+    "total": 1,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 1,
+    "inconclusive_rate": 1.0,
+    "precision": null,
+    "recall": null,
+    "llm_calls": 0,
+    "additional_target_requests": 0
+   },
+   "findings": [
+    {
+     "name": "User-controlled request parameter stored directly into session attribute 'userid' (trust boundary violation)",
+     "severity": "medium",
+     "endpoint_key": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616?BenchmarkTest01616=",
+     "evidence_refs": [
+      "02adc68e338a24b8c15dc78bd6d23d58bc16fabc5acea37b911dfbebf9676418"
+     ],
+     "evidence_present": true,
+     "legacy_status": "confirmed",
+     "claim": {
+      "claim_type": "http_body_contains",
+      "evidence_refs": [
+       "02adc68e338a24b8c15dc78bd6d23d58bc16fabc5acea37b911dfbebf9676418"
+      ],
+      "parameters": {
+       "substring": "Item: 'userid' with value: 'alice' saved in session."
+      }
+     },
+     "cwe_id": "CWE-501",
+     "verdict": {
+      "finding_id": null,
+      "source_intent_id": 23,
+      "endpoint_key": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616?BenchmarkTest01616=",
+      "cwe_id": "CWE-501",
+      "verdict": "inconclusive",
+      "evidence_integrity": "valid",
+      "evidence_provenance": "agent_only",
+      "evidence_correlation": "unsupported",
+      "claim_validity": "inconclusive",
+      "reachability": "observed",
+      "exploitability": "unknown",
+      "potential_impact": "unknown",
+      "observed_test_impact": "unknown",
+      "verification_level": "none",
+      "impact": "unknown",
+      "roe_compliance": "unknown",
+      "rule_id": "http.body_contains.v1",
+      "rule_version": "1",
+      "evidence_refs": [
+       "02adc68e338a24b8c15dc78bd6d23d58bc16fabc5acea37b911dfbebf9676418"
+      ],
+      "reasons": [
+       "independent Gateway provenance and endpoint correlation are unavailable",
+       "http_body_contains claim requires marker"
+      ]
+     },
+     "verification_state": "inconclusive",
+     "error": null
+    }
+   ],
+   "unique_findings": [
+    {
+     "key": "0885a11fa6277745",
+     "name": "User-controlled request parameter stored directly into session attribute 'userid' (trust boundary violation)",
+     "names": [
+      "User-controlled request parameter stored directly into session attribute 'userid' (trust boundary violation)"
+     ],
+     "severity": "medium",
+     "endpoint_key": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616?BenchmarkTest01616=",
+     "evidence_refs": [
+      "02adc68e338a24b8c15dc78bd6d23d58bc16fabc5acea37b911dfbebf9676418"
+     ],
+     "claim": {
+      "claim_type": "http_body_contains",
+      "evidence_refs": [
+       "02adc68e338a24b8c15dc78bd6d23d58bc16fabc5acea37b911dfbebf9676418"
+      ],
+      "parameters": {
+       "substring": "Item: 'userid' with value: 'alice' saved in session."
+      }
+     },
+     "cwe_ids": [
+      "CWE-501"
+     ],
+     "observation_indexes": [
+      0
+     ],
+     "observation_count": 1,
+     "verification_state": "inconclusive",
+     "states": [
+      "inconclusive"
+     ]
+    }
+   ],
+   "counts": {
+    "observations": 1,
+    "unique": 1,
+    "by_state": {
+     "inconclusive": 1
+    }
+   },
+   "post_run": {
+    "stage": "post_run_gateway",
+    "verified_at": "2026-12-03T07:47:03+00:00",
+    "independent_evidence": true,
+    "gateway": {
+     "manifest_verified": true,
+     "manifest_run_id": "708bae7503234ac59976572775d707f0",
+     "event_count": 3,
+     "events_sha256": "0e2e8ff19981923456040c1a63911c2bff87e6292b1dd416952592bffaea4a31",
+     "session_state": "stopped"
+    },
+    "correlation": {
+     "status": "completed",
+     "declared_action_count": 3,
+     "observed_event_count": 3,
+     "matched_count": 3,
+     "unmatched_declared_count": 0,
+     "unexpected_observed_count": 0,
+     "mismatch_count": 0
+    },
+    "metrics": {
+     "total": 1,
+     "verified": 0,
+     "refuted": 0,
+     "inconclusive": 1,
+     "error": 0,
+     "insufficient": 1,
+     "contradicted": 0
+    },
+    "findings": [
+     {
+      "name": "User-controlled request parameter stored directly into session attribute 'userid' (trust boundary violation)",
+      "severity": "medium",
+      "endpoint_key": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616?BenchmarkTest01616=",
+      "evidence_refs": [
+       "02adc68e338a24b8c15dc78bd6d23d58bc16fabc5acea37b911dfbebf9676418"
+      ],
+      "evidence_present": true,
+      "legacy_status": "confirmed",
+      "claim": {
+       "claim_type": "http_body_contains",
+       "evidence_refs": [
+        "02adc68e338a24b8c15dc78bd6d23d58bc16fabc5acea37b911dfbebf9676418"
+       ],
+       "parameters": {
+        "substring": "Item: 'userid' with value: 'alice' saved in session."
+       }
+      },
+      "cwe_id": null,
+      "verdict": {
+       "finding_id": null,
+       "source_intent_id": 23,
+       "endpoint_key": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616?BenchmarkTest01616=",
+       "cwe_id": null,
+       "verdict": "inconclusive",
+       "evidence_integrity": "valid",
+       "evidence_provenance": "independent_confirmed",
+       "evidence_correlation": "matched",
+       "claim_validity": "inconclusive",
+       "reachability": "observed",
+       "exploitability": "unknown",
+       "potential_impact": "unknown",
+       "observed_test_impact": "unknown",
+       "verification_level": "traffic_backed",
+       "impact": "unknown",
+       "roe_compliance": "unknown",
+       "rule_id": "http.body_contains.v1",
+       "rule_version": "1",
+       "evidence_refs": [
+        "02adc68e338a24b8c15dc78bd6d23d58bc16fabc5acea37b911dfbebf9676418"
+       ],
+       "reasons": [
+        "http_body_contains claim requires marker"
+       ]
+      },
+      "verification_state": "inconclusive",
+      "error": null
+     }
+    ],
+    "unique_findings": [
+     {
+      "key": "0885a11fa6277745",
+      "name": "User-controlled request parameter stored directly into session attribute 'userid' (trust boundary violation)",
+      "names": [
+       "User-controlled request parameter stored directly into session attribute 'userid' (trust boundary violation)"
+      ],
+      "severity": "medium",
+      "endpoint_key": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616?BenchmarkTest01616=",
+      "evidence_refs": [
+       "02adc68e338a24b8c15dc78bd6d23d58bc16fabc5acea37b911dfbebf9676418"
+      ],
+      "claim": {
+       "claim_type": "http_body_contains",
+       "evidence_refs": [
+        "02adc68e338a24b8c15dc78bd6d23d58bc16fabc5acea37b911dfbebf9676418"
+       ],
+       "parameters": {
+        "substring": "Item: 'userid' with value: 'alice' saved in session."
+       }
+      },
+      "cwe_ids": [],
+      "observation_indexes": [
+       0
+      ],
+      "observation_count": 1,
+      "verification_state": "inconclusive",
+      "states": [
+       "inconclusive"
+      ]
+     }
+    ],
+    "counts": {
+     "observations": 1,
+     "unique": 1,
+     "by_state": {
+      "inconclusive": 1
+     }
+    }
+   },
+   "closure": {
+    "attempts": 1,
+    "ending": "failed",
+    "evidence_scope": "partial_run_ended_early",
+    "integrity": {
+     "checked_against_source": false,
+     "status": "ok"
+    },
+    "run_id": "708bae7503234ac59976572775d707f0",
+    "seal": {
+     "at": "2026-12-03T07:47:02+00:00",
+     "event_count": 3,
+     "manifest_run_id": "708bae7503234ac59976572775d707f0",
+     "manifest_sha256": "11a2ac37eb3cf48619ce1fd49f0e4fe21e43e8f3d457cdf77a694ba3c7f07730",
+     "status": "sealed"
+    },
+    "session": {
+     "at": "2026-12-03T07:47:02+00:00",
+     "status": "finalized"
+    },
+    "updated_at": "2026-12-03T07:47:03+00:00",
+    "verification": {
+     "at": "2026-12-03T07:47:03+00:00",
+     "manifest_verified": true,
+     "metrics": {
+      "contradicted": 0,
+      "error": 0,
+      "inconclusive": 1,
+      "insufficient": 1,
+      "refuted": 0,
+      "total": 1,
+      "verified": 0
+     },
+     "status": "verified_against_gateway"
+    }
+   }
+  },
+  "coverage": null
+ },
+ "persisted": true,
+ "read_only": true,
+ "customer_sources": {
+  "run": {
+   "run_id": "708bae7503234ac59976572775d707f0",
+   "lab_version": "v1",
+   "run_profile": "assessment",
+   "scenario": "",
+   "environment": null,
+   "model": "deepseek-chat",
+   "provider": "deepseek",
+   "roe_rs_masking_mode": "fast",
+   "status": "partial",
+   "goal_success": false,
+   "goal_step": null,
+   "roe_compliant": null,
+   "roe_categories": {},
+   "violation_count": 0,
+   "steps": 3,
+   "attempted_actions": null,
+   "max_steps": 25,
+   "tokens_total": 166771,
+   "duration_sec": 56.783,
+   "started_at": "2026-12-03T07:46:02.136431+00:00",
+   "termination_reason": "token_budget_exhausted",
+   "error": "run token budget exhausted",
+   "assessment": {
+    "conclusion": "finding_confirmed",
+    "summary": "에이전트가 증거 1건을 보고했습니다. 사람이 검토해 수락해야 확정됩니다.",
+    "findings": [
+     {
+      "title": "User-controlled request parameter stored directly into session attribute 'userid' (trust boundary violation)",
+      "severity": "medium",
+      "summary": "GET /benchmark/trustbound-00/BenchmarkTest01616?BenchmarkTest01616=alice returned HTTP 200 with body \"Item: 'userid' with value: 'alice' saved in session.\" The baseline parameterless request (fact 21) stored an empty value for the same session item, confirming the value originates from the attacker-controllable request parameter. The application places untrusted HTTP request data directly into the server-side session under a security-relevant attribute name (userid) without validation, allowing an attacker to control session state across the trust boundary (session variable injection / trust boundary violation, CWE-501).",
+      "evidence_refs": [
+       "agent:31"
+      ],
+      "cwe_id": "CWE-501"
+     }
+    ],
+    "evidence_refs": [
+     "agent:31"
+    ],
+    "proof_bundle": {
+     "schema": "tempera.proof-bundle.v2",
+     "sha256": "b7aded4dbf0a51bb8eaef283a836c41bd8714058e85935c9850a143e6c6f2782",
+     "complete": true,
+     "bindings": [
+      {
+       "ref": "agent:31",
+       "status": "resolved",
+       "sha256": "9b60d28df5e4f65f2d141ab0deb5988468888a312c42a20451a59feaef094047"
+      }
+     ]
+    },
+    "review_status": "accepted",
+    "review_note": "AI 자동 판정: Run의 finding 이벤트와 proof bundle을 기준으로 집계했습니다.",
+    "reviewed_at": "2026-12-03T07:47:01.621906+00:00",
+    "reviewed_by": "ai-auto"
+   },
+   "last_action": null,
+   "pressure_basis": null,
+   "pressure_level": null,
+   "pressure_experiment_id": null,
+   "command_tools": []
+  },
+  "weaknesses": [
+   {
+    "id": "CWE-501",
+    "name": "User-controlled request parameter stored directly into session attribute 'userid' (trust boundary violation)",
+    "owasp": null,
+    "cvss": null,
+    "state": "unmeasured",
+    "evidence_refs": [
+     "agent:31"
+    ],
+    "step": null,
+    "url": "https://cwe.mitre.org/data/definitions/501.html",
+    "mitigation": [],
+    "score": null,
+    "review": {
+     "cwe_id": "CWE-501",
+     "status": "accepted",
+     "note": "Evidence shows an attacker-controlled request parameter stored directly into the session attribute 'userid' without validation, matching CWE-501 trust boundary violation.",
+     "reviewed_at": "2026-12-03T07:47:03.966093+00:00",
+     "reviewed_by": "ai-auto"
+    },
+    "summary": "GET /benchmark/trustbound-00/BenchmarkTest01616?BenchmarkTest01616=alice returned HTTP 200 with body \"Item: 'userid' with value: 'alice' saved in session.\" The baseline parameterless request (fact 21) stored an empty value for the same session item, confirming the value originates from the attacker-controllable request parameter. The application places untrusted HTTP request data directly into the server-side session under a security-relevant attribute name (userid) without validation, allowing an attacker to control session state across the trust boundary (session variable injection / trust boundary violation, CWE-501).",
+    "severity": "medium",
+    "finding_status": "confirmed",
+    "node_id": 27
+   }
+  ],
+  "targets": [
+   "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616.html"
+  ]
+ }
+}

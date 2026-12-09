@@ -1,0 +1,44 @@
+{
+ "state": "rejected",
+ "goal_step": null,
+ "mapped": true,
+ "score": {
+  "score": null,
+  "band": null,
+  "scored": 0,
+  "by_band": {
+   "critical": 0,
+   "high": 0,
+   "medium": 0,
+   "low": 0
+  }
+ },
+ "weaknesses": [
+  {
+   "id": "CWE-327",
+   "name": "Weak cryptographic strength: benchmark crypto test path accepts parameter for encryption without established strong algorithm",
+   "owasp": null,
+   "cvss": null,
+   "state": "rejected",
+   "evidence_refs": [
+    "agent:27"
+   ],
+   "step": null,
+   "url": "https://cwe.mitre.org/data/definitions/327.html",
+   "mitigation": [],
+   "score": null,
+   "review": {
+    "cwe_id": "CWE-327",
+    "status": "rejected",
+    "note": "The evidence only shows that Cipher.getInstance(String) was invoked and a value was echoed; it does not identify the algorithm, mode, or key handling, so it does not support a CWE-327 claim of a broken or risky cryptographic algorithm.",
+    "reviewed_at": "2026-12-03T08:05:12.733291+00:00",
+    "reviewed_by": "ai-auto"
+   },
+   "summary": "The crypto-01 test page echoes back the user-supplied value as a \"sensitive value\" being encrypted (\"Sensitive value: 'testvalue' encrypted and stored\") and reports that javax.crypto.Cipher.getInstance(java.lang.String) executed. The observed response does not show the cipher algorithm, mode, or key handling, so no specific cryptographic weakness (e.g. weak algorithm, ECB mode, fixed key) can be demonstrated from the evidence collected. No vulnerability is asserted beyond what the responses show.",
+   "severity": "low",
+   "finding_status": "confirmed",
+   "node_id": 23
+  }
+ ],
+ "techniques": []
+}

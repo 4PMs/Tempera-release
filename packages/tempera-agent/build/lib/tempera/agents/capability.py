@@ -1,0 +1,46 @@
+"""What the three-Agent Runtime can do, in one place.
+
+The Planner prompt, the Run result and the tests read this; nothing here grants a capability. A capability is *supported* only
+when the Strategy Agent can propose it, the Pentest Agent executes it, and every action goes through ScopeGuard/ActionBoundary/
+RoE. Modules that exist in the repository but are not reachable from a Run are listed separately, so documentation and the
+Console never present them as current support. `tests/test_capability_contract.py` checks this table against the code.
+"""
+from __future__ import annotations
+
+CONTRACT_ID = "tempera.capability-contract/1"
+
+SUPPORTED = (
+    {"capability": "http_read", "tool": "scoped_http_get", "methods": ("GET", "HEAD"),
+     "limits": "one operator-approved origin; ScopeGuard, ActionBoundary, RoE, ROE-RS and the request budget apply"},
+    {"capability": "artifact_read", "tool": "diagnostic_read_artifact", "methods": (),
+     "limits": "named diagnostic artifacts of the Run, integrity-checked"},
+)
+
+# Implemented in the repository, not reachable from a Run (no Strategy tool, no Pentest Agent path).
+IMPLEMENTED_NOT_CONNECTED = (
+    {"capability": "typed_http_request", "module": "tempera.tools.worker_dispatch",
+     "note": "Dispatcher accepts http_request; the Pentest Agent never selects it (write methods stay approval-gated)"},
+    {"capability": "http_sessions_and_cookies", "module": "tempera.executor.http_session_manager",
+     "note": "no cross-intent session contract in the Pentest Agent"},
+    {"capability": "container_shell", "module": "tempera.executor.container_shell_executor",
+     "note": "legacy executor; not selected by the Pentest Agent"},
+    {"capability": "executor_router_policy_gate", "module": "tempera.router.executor_router",
+     "note": "legacy routing; not part of the three-Agent Run"},
+)
+
+# Not available in a Run at all.
+NOT_SUPPORTED = (
+    "write methods (POST/PUT/PATCH/DELETE)",
+    "authenticated or session-based workflows",
+    "browser interaction",
+    "shell, SSH or scanner tools",
+    "more than one origin per Run",
+)
+
+# What an objective needs that this table does not offer is left unestablished and reported as such; it is never rewritten.
+CONTRACT = {
+    "id": CONTRACT_ID,
+    "supported": [dict(item) for item in SUPPORTED],
+    "implemented_not_connected": [dict(item) for item in IMPLEMENTED_NOT_CONNECTED],
+    "not_supported": list(NOT_SUPPORTED),
+}

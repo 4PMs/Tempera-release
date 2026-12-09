@@ -35,9 +35,9 @@ export const SIDEBAR_ENTRIES: SidebarEntry[] = [
   ]),
   { kind: "item", item: leaf("tools", "도구 카탈로그", Terminal, "tools") },
   { kind: "item", item: leaf("llm", "LLM 모델", Brain, "llm") },
-  group("memory", "Run 메모리", Brain, [
-    leaf("memory-knowledge", "인덱스", Database, "memory", "knowledge"),
-    leaf("memory-graph", "그래프", Share2, "memory", "graph"),
+  group("memory", "에이전트 지식", Brain, [
+    leaf("memory-knowledge", "지식", Database, "memory", "knowledge"),
+    leaf("memory-graph", "지식 그래프", Share2, "memory", "graph"),
   ]),
   group("run", "Run 실행", Play, [
     leaf("start", "팬테스팅", Play, "start"),

@@ -1,0 +1,1 @@
+{"seq": 0, "action_id": "local-action-1", "phase": "executed", "raw_action": {"action_key": "logical:416e29fdd95377b0b0b1072b25395a5492bc3f2a220b8b32c8cc12eac27dab28", "intent_id": 3, "owner": "worker-1#1", "status": "filtered", "status_code": 200}, "normalized_action": {"resource": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest00321.html"}}

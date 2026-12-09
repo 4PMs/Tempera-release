@@ -7,40 +7,90 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 from dataclasses import dataclass
 from typing import Any, Protocol
 
 import requests
 from dotenv import load_dotenv
+from tempera.runtime.config import (
+    DEFAULT_OLLAMA_CONNECT_TIMEOUT_SECONDS,
+    DEFAULT_PROVIDER_REQUEST_TIMEOUT_SECONDS,
+)
 
 DEEPSEEK_CHAT_COMPLETIONS_URL = "https://api.deepseek.com/chat/completions"
 DEEPSEEK_DEFAULT_MODEL = "deepseek-flash"
-DEEPSEEK_REQUEST_TIMEOUT_SECONDS = 180
+DEEPSEEK_REQUEST_TIMEOUT_SECONDS = DEFAULT_PROVIDER_REQUEST_TIMEOUT_SECONDS
 
 OPENAI_DEFAULT_BASE_URL = "https://api.openai.com"
 OPENAI_RESPONSES_PATH = "/v1/responses"
 OPENAI_DEFAULT_MODEL = "gpt-6.2-sol"
-OPENAI_REQUEST_TIMEOUT_SECONDS = 180
+OPENAI_REQUEST_TIMEOUT_SECONDS = DEFAULT_PROVIDER_REQUEST_TIMEOUT_SECONDS
 
 OLLAMA_DEFAULT_BASE_URL = "https://ollama.com"
 OLLAMA_CHAT_PATH = "/api/chat"
 OLLAMA_DEFAULT_MODEL = "glm-5.3"
-OLLAMA_CONNECT_TIMEOUT_SECONDS = 120
-OLLAMA_READ_TIMEOUT_SECONDS = 180
+OLLAMA_CONNECT_TIMEOUT_SECONDS = DEFAULT_OLLAMA_CONNECT_TIMEOUT_SECONDS
+OLLAMA_READ_TIMEOUT_SECONDS = DEFAULT_PROVIDER_REQUEST_TIMEOUT_SECONDS
 
 SUPPORTED_PROVIDERS = ("deepseek", "ollama", "openai")
+
+
+def provider_api_key(provider: str) -> str | None:
+    """Read only the selected provider's environment credential."""
+    load_dotenv()
+    return {"deepseek": os.environ.get("DEEPSEEK_API_KEY"),
+            "openai": os.environ.get("OPENAI_API_KEY"),
+            "ollama": os.environ.get("OLLAMA_API_KEY")}.get(provider)
 
 
 class PlannerProviderError(Exception):
     """Provider 호출 중 발생한 오류. credential/secret 문자열을 담지 않는다."""
 
-    def __init__(self, message: str, *, http_status: int | None = None):
+    def __init__(self, message: str, *, http_status: int | None = None, body: str | None = None):
         super().__init__(message)
         self.http_status = http_status
+        # Bounded (≤300 chars) failure-body excerpt, used only to tell a genuine quota/balance
+        # exhaustion apart from an ordinary transient rate limit (see planner.py's classification).
+        # Error response bodies do not echo request credentials; still kept short defensively.
+        self.body = body[:300] if isinstance(body, str) else None
 
 
 class PlannerProviderResponseError(PlannerProviderError):
     """A successful HTTP call returned an unreadable provider response."""
+
+
+class PlannerProviderCancelledError(PlannerProviderError):
+    """Raised immediately when an in-flight provider call is cancelled via RunControlChannel."""
+
+
+def _cancellable_post(url: str, *, control: Any = None, **kwargs: Any) -> requests.Response:
+    if control is None:
+        return requests.post(url, **kwargs)
+    if control.is_cancelled():
+        raise PlannerProviderCancelledError("planner request cancelled")
+    done = threading.Event()
+    result: dict[str, Any] = {}
+
+    def _run() -> None:
+        try:
+            result["response"] = requests.post(url, **kwargs)
+        except BaseException as exc:  # noqa: BLE001
+            result["error"] = exc
+        finally:
+            done.set()
+
+    control.register_abort_hook(done.set)
+    try:
+        threading.Thread(target=_run, daemon=True, name="tempera-llm-post").start()
+        done.wait()
+    finally:
+        control.unregister_abort_hook(done.set)
+    if control.is_cancelled():
+        raise PlannerProviderCancelledError("planner request cancelled")
+    if "error" in result:
+        raise result["error"]
+    return result["response"]
 
 
 @dataclass
@@ -151,12 +201,14 @@ class DeepSeekProvider:
         api_key: str,
         model: str | None = None,
         timeout_seconds: int = DEEPSEEK_REQUEST_TIMEOUT_SECONDS,
+        control: Any = None,
     ):
         if not api_key:
             raise ValueError("DeepSeekProvider에는 api_key가 필요합니다.")
         self.api_key = api_key
         self.model = model or DEEPSEEK_DEFAULT_MODEL
         self.timeout_seconds = timeout_seconds
+        self.control = control
 
     def generate(
         self,
@@ -202,8 +254,9 @@ class DeepSeekProvider:
             raise PlannerProviderError("planner request deadline elapsed")
         for attempt in range(2):
             try:
-                response = requests.post(
+                response = _cancellable_post(
                     DEEPSEEK_CHAT_COMPLETIONS_URL,
+                    control=self.control,
                     headers=headers,
                     json=payload,
                     timeout=timeout,
@@ -378,8 +431,9 @@ class OpenAIProvider:
         if timeout <= 0:
             raise PlannerProviderError("planner request deadline elapsed")
         try:
-            response = requests.post(
+            response = _cancellable_post(
                 _openai_responses_url(self.base_url),
+                control=getattr(self, "control", None),
                 headers={
                     "Authorization": f"Bearer {self.api_key}",
                     "Content-Type": "application/json",
@@ -401,7 +455,7 @@ class OpenAIProvider:
         if not (200 <= response.status_code < 300):
             raise PlannerProviderError(
                 f"OpenAI returned a failed status: status_code={response.status_code}",
-                http_status=response.status_code,
+                http_status=response.status_code, body=response.text,
             )
         try:
             data = response.json()
@@ -551,8 +605,9 @@ class OllamaProvider:
         if timeout <= 0:
             raise PlannerProviderError("planner request deadline elapsed")
         try:
-            response = requests.post(
+            response = _cancellable_post(
                 url,
+                control=getattr(self, "control", None),
                 headers=headers,
                 json=payload,
                 timeout=(
@@ -578,7 +633,7 @@ class OllamaProvider:
             raise PlannerProviderError(
                 "Ollama Cloud가 실패 status를 반환했습니다: "
                 f"status_code={response.status_code}",
-                http_status=response.status_code,
+                http_status=response.status_code, body=response.text,
             )
 
         try:
@@ -683,3 +738,21 @@ def build_planner_provider(
         f"알 수 없는 planner provider입니다: {provider_name!r} "
         f"(지원되는 provider: {SUPPORTED_PROVIDERS})"
     )
+
+
+def build_planner_provider_chain(primary: dict, fallbacks: list[dict] | tuple[dict, ...] = ()):
+    """Build an ordered provider chain from explicit, credential-backed profiles."""
+    from tempera.agent.fallback import FallbackPlannerProvider
+
+    profiles = (primary, *fallbacks)
+    providers = []
+    for profile in profiles:
+        if not isinstance(profile, dict):
+            raise ValueError("planner fallback profiles must be objects")
+        name = str(profile.get("provider") or "").strip().lower()
+        if name not in SUPPORTED_PROVIDERS:
+            raise ValueError(f"unsupported planner provider: {name!r}")
+        providers.append(build_planner_provider(
+            name, model=profile.get("model"), api_key=profile.get("api_key") or provider_api_key(name),
+            base_url=profile.get("base_url"), timeout_seconds=profile.get("timeout_seconds")))
+    return FallbackPlannerProvider(providers) if len(providers) > 1 else providers[0]

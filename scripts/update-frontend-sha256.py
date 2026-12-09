@@ -1,6 +1,6 @@
 """Bring apps/console/frontend.sha256 in line with apps/console/frontend/ after an extension or the index page changed.
 
-tests/test_product.py requires the list to name every file of the frontend, once, with its current SHA-256. This keeps the order of the
+tests/console/test_product.py requires the list to name every file of the frontend, once, with its current SHA-256. This keeps the order of the
 existing lines (so a change shows up as the lines that really changed), updates digests, drops files that are gone and appends new
 files at the end in path order.
 

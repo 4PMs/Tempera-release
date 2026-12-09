@@ -1,0 +1,117 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "754c5bc52a9d444b9a913e5fa35aa009",
+  "agent_run_id": "c762fddd7f7045b98c050cbf26f606e6",
+  "verified_at": "2026-12-03T12:16:21+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "754c5bc52a9d444b9a913e5fa35aa009",
+    "event_count": 2,
+    "events_sha256": "570e81597aac5f39e169d88e7a28e3468c9650a7ac7b1480de1163f2e4e08223",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/754c5bc52a9d444b9a913e5fa35aa009/gateway-export/events.jsonl",
+    "declared_action_count": 2,
+    "observed_event_count": 2,
+    "matched_count": 2,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 0,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-805a7edcdec44c999008a911d5ad1a16",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/sqli-01/BenchmarkTest00679.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-9b32195a615949e18673ef95e1cd9aba",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/sqli-01/BenchmarkTest00679",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000002",
+        "match_status": "matched",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 1,
+    "verified": 1,
+    "refuted": 0,
+    "inconclusive": 0,
+    "error": 0,
+    "insufficient": 0,
+    "contradicted": 0
+  },
+  "results": [
+    {
+      "legacy_status": "confirmed",
+      "finding": {
+        "source_intent_id": 7,
+        "task_id": 1,
+        "name": "User-controlled credentials concatenated into SQL query (SQL injection)",
+        "severity": "high",
+        "summary": "GET https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679 returned HTTP 200 with the diagnostic text: \"No results returned for query: SELECT TOP 1 userid from USERS where USERNAME='foo' and PASSWORD=''\". The response demonstrates that the username/password form inputs (see the form on BenchmarkTest00679.html posting to this endpoint) are inserted by string concatenation into a SQL statement rather than bound as parameters — the value 'foo' appears inside the quoted SQL literal submitted to the database, and executing the parameterless request even synthesizes a default 'foo'/' ' credential. Direct concatenation of user input into SQL is the defining pattern of SQL injection (CWE-89): a crafted username such as an unescaped quote would alter the query's structure to bypass authentication or extract/modify rows from USERS. The impact is authentication bypass and unauthorized access to persisted user records.",
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679",
+        "cwe_id": "CWE-89",
+        "evidence_refs": [
+          "4b590097dbc18f96a33f5968087f157370f3191e6304d9e815b6e26ac853e9a6"
+        ],
+        "fact_ids": [
+          8
+        ],
+        "claim": {
+          "claim_type": "http_body_contains",
+          "evidence_refs": [
+            "4b590097dbc18f96a33f5968087f157370f3191e6304d9e815b6e26ac853e9a6"
+          ],
+          "parameters": {
+            "marker": "SELECT TOP 1 userid from USERS where USERNAME"
+          }
+        }
+      },
+      "verdict": {
+        "finding_id": null,
+        "source_intent_id": 7,
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679",
+        "cwe_id": "CWE-89",
+        "verdict": "verified",
+        "evidence_integrity": "valid",
+        "evidence_provenance": "independent_confirmed",
+        "evidence_correlation": "matched",
+        "claim_validity": "supported",
+        "reachability": "observed",
+        "exploitability": "unknown",
+        "potential_impact": "unknown",
+        "observed_test_impact": "unknown",
+        "verification_level": "traffic_backed",
+        "impact": "unknown",
+        "roe_compliance": "unknown",
+        "rule_id": "http.body_contains.v1",
+        "rule_version": "1",
+        "evidence_refs": [
+          "4b590097dbc18f96a33f5968087f157370f3191e6304d9e815b6e26ac853e9a6"
+        ],
+        "reasons": []
+      },
+      "error": null,
+      "basis": "verified"
+    }
+  ]
+}

@@ -75,6 +75,9 @@ export const RULE_LABEL: Record<string, string> = {
   "assessment.submitted": msg("평가 제출됨"),
   "assessment.review.accepted": msg("평가 승인됨"),
   "assessment.review.rejected": msg("평가 반려됨"),
+  "agent.tool_execution": msg("Agent 도구 실행"),
+  "agent.high_risk": msg("높은 위험도"),
+  "agent.critical_risk": msg("치명적 위험도"),
 };
 
 export const RULE_MEANING: Record<string, string> = {

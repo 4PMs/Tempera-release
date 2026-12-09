@@ -1,0 +1,55 @@
+........................................................................ [  8%]
+......................s................................. [ 14%]
+......................................sssss........................... [ 22%]
+...................................................ss... [ 29%]
+........................................................................ [ 37%]
+....................... [ 40%]
+................................................................... [ 47%]
+.................................................................... [ 55%]
+....................................................F.F................. [ 63%]
+........................................................ [ 70%]
+......................sssssss.............................................................................................. [ 84%]
+...................................................................................................... [ 96%]
+.................................                                     [100%]
+================================== FAILURES ===================================
+_ UrlComparison.test_the_preserved_method_mismatches_are_all_get_declared_for_a_head_observation _
+
+self = <tests.test_pipeline_contracts.UrlComparison testMethod=test_the_preserved_method_mismatches_are_all_get_declared_for_a_head_observation>
+
+    def test_the_preserved_method_mismatches_are_all_get_declared_for_a_head_observation(self):
+        root = Path(__file__).parent / "artifacts" / "external-owasp-benchmarkjava-20261203" / "raw"
+        pairs = {(m["declared_method"], m["observed_method"]) for f in sorted(root.glob("*/verification-gateway.json"))
+                 for m in json.loads(f.read_text(encoding="utf-8"))["correlation"]["matches"] if m["match_status"] == "method_mismatch"}
+>       self.assertEqual(pairs, {("GET", "HEAD")})
+E       AssertionError: Items in the second set but not the first:
+E       ('GET', 'HEAD')
+
+tests\test_pipeline_contracts.py:155: AssertionError
+_ UrlComparison.test_three_of_the_four_preserved_url_mismatches_were_only_percent_encoding_and_one_is_a_real_difference _
+
+self = <tests.test_pipeline_contracts.UrlComparison testMethod=test_three_of_the_four_preserved_url_mismatches_were_only_percent_encoding_and_one_is_a_real_difference>
+
+    def test_three_of_the_four_preserved_url_mismatches_were_only_percent_encoding_and_one_is_a_real_difference(self):
+        """The 4 `url_mismatch` rows of the 34 stored post-run files. Decoded comparison matches the 3 encoding cases and leaves
+        the fourth - the Agent declared a duplicated parameter (Area=1 ... Area=3), the Gateway observed only Area=3 - a mismatch."""
+        root = Path(__file__).parent / "artifacts" / "external-owasp-benchmarkjava-20261203" / "raw"
+        rows = [m for f in sorted(root.glob("*/verification-gateway.json"))
+                for m in json.loads(f.read_text(encoding="utf-8"))["correlation"]["matches"] if m["match_status"] == "url_mismatch"]
+>       self.assertEqual(len(rows), 4)
+E       AssertionError: 0 != 4
+
+tests\test_pipeline_contracts.py:143: AssertionError
+============================== warnings summary ===============================
+tests/test_product.py::Product::test_archive_mode_rejects_batch_without_creating_a_run
+  C:\Users\info\AppData\Local\Packages\PythonSoftwareFoundation.Python.3.11_qbz5n2kfra8p0\LocalCache\local-packages\Python311\site-packages\pydantic\_internal\_generate_schema.py:2346: UnsupportedFieldAttributeWarning: The 'exclude' attribute with value True was provided to the `Field()` function, which has no effect in the context it was used. 'exclude' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+    warnings.warn(
+
+tests/test_product.py::Product::test_archive_mode_rejects_batch_without_creating_a_run
+  C:\Users\info\AppData\Local\Packages\PythonSoftwareFoundation.Python.3.11_qbz5n2kfra8p0\LocalCache\local-packages\Python311\site-packages\pydantic\_internal\_generate_schema.py:2346: UnsupportedFieldAttributeWarning: The 'repr' attribute with value False was provided to the `Field()` function, which has no effect in the context it was used. 'repr' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_pipeline_contracts.py::UrlComparison::test_the_preserved_method_mismatches_are_all_get_declared_for_a_head_observation
+FAILED tests/test_pipeline_contracts.py::UrlComparison::test_three_of_the_four_preserved_url_mismatches_were_only_percent_encoding_and_one_is_a_real_difference
+2 failed, 853 passed, 15 skipped, 2 warnings, 894 subtests passed in 341.96s (0:05:41)

@@ -13,11 +13,11 @@ from tempera.agent.action_boundary import (
     RequestsHttpTransport,
 )
 from tempera.agent.config import goal_constraints, http_scope_options
-from tempera.agent.runner import _MetadataOnlyFilter
+from tempera.agent.runner import _MetadataOnlyFilter, _PassThroughFilter
 from tempera.db.tasks import TaskStore
 from tempera.evidence.store import EvidenceStore
 from tempera.roe_rs.response_filter import build_response_filter
-from tempera.runtime.config import resolve_impact_policy
+from tempera.runtime.config import resolve_impact_policy, resolve_runtime_configuration
 
 
 def _steps(manifest: dict) -> list[dict]:
@@ -31,10 +31,16 @@ def _steps(manifest: dict) -> list[dict]:
                 or step["method"] not in ("GET", "HEAD", "OPTIONS")
                 or not isinstance(step["url"], str) or len(step["url"]) > 2048
                 or not isinstance(step["reason"], str) or not 1 <= len(step["reason"]) <= 300
-                or type(step["expected_status"]) is not int
-                or not 100 <= step["expected_status"] <= 599):
+                or (step["expected_status"] is not None
+                    and (type(step["expected_status"]) is not int
+                         or not 100 <= step["expected_status"] <= 599))):
             raise ValueError("scenario step is invalid or exceeds read-only limits")
     return steps
+
+
+def _runtime(config: dict) -> dict:
+    """Use the shared runtime defaults while retaining scenario-only settings."""
+    return {**config["runtime"], **resolve_runtime_configuration(config).as_dict()}
 
 
 def run_readonly_scenario(config_path: Path, config: dict, summary: dict, manifest: dict,
@@ -48,19 +54,21 @@ def run_readonly_scenario(config_path: Path, config: dict, summary: dict, manife
                         tuple(scope_fields["ports"]),
                         http_rules=rules, allow_read_query_value_variants=variants,
                         impact_policy=resolve_impact_policy(config))
-    if response_filter is None:
+    if response_filter is None and not config.get("http_metadata_only"):
         response_filter = build_response_filter(
             config.get("roe_rs"), base_dir=Path(config_path).resolve().parent,
-        ) or _MetadataOnlyFilter()
+        ) or (_PassThroughFilter() if config.get("response_filter") == "passthrough" else _MetadataOnlyFilter())
+    if response_filter is None:
+        response_filter = _MetadataOnlyFilter()
     if transport is None:
-        transport = RequestsHttpTransport(timeout_seconds=float(
-            config["runtime"].get("request_timeout_seconds", 10)))
+        runtime = _runtime(config)
+        transport = RequestsHttpTransport(timeout_seconds=float(runtime["request_timeout_seconds"]))
     root = Path(config["runtime"].get("artifact_dir") or ".run_results")
     run_dir = root / "runs" / uuid4().hex
     run_dir.mkdir(parents=True, exist_ok=False)
     store = TaskStore(run_dir / "tasks.sqlite3")
     task_id = store.create("Read-only scenario", summary["goal"],
-                           timeout_seconds=int(config["runtime"].get("max_run_seconds", 0)))
+                           timeout_seconds=int(runtime["max_run_seconds"]))
     store.admit(task_id, ready=True)
     store.bootstrap(task_id, goals=[], constraints=goal_constraints(config))
     store.stamp_first_run(task_id)
@@ -81,10 +89,16 @@ def run_readonly_scenario(config_path: Path, config: dict, summary: dict, manife
                 break
             outcome = boundary.execute(task_id, intent, "scenario-worker",
                                        HttpAction(step["method"], step["url"], step["reason"]))
-            observed = outcome.status == "filtered" and outcome.status_code == step["expected_status"]
+            expected_status = step["expected_status"]
+            observed = outcome.status == "filtered" and (
+                expected_status is None or outcome.status_code == expected_status
+            )
             row = {"step": index, "intent_id": intent, "status": outcome.status,
-                   "expected_status": step["expected_status"],
-                   "observed_status": outcome.status_code, "matched": observed}
+                   "expected_status": expected_status,
+                   "observed_status": outcome.status_code, "matched": observed,
+                   # ActionBoundary has already applied the header policy; this
+                   # contains only the safe method/status/header view.
+                   "response_meta": outcome.response_meta}
             if outcome.status == "filtered":
                 row["evidence_sha256"] = evidence.put_response(outcome)
                 store.add_observation(task_id, intent,
@@ -98,8 +112,19 @@ def run_readonly_scenario(config_path: Path, config: dict, summary: dict, manife
         store.set_terminal(task_id, "failed")
         raise
     store.set_terminal(task_id, status)
-    result = {"run_dir": str(run_dir), "task_id": task_id, "status": status,
-              "mode": "read_only_http", "observations": observations}
+    result = {"engine": "tempera", "run_dir": str(run_dir), "task_id": task_id,
+              "status": "done" if status == "done" else "failed",
+              "goal_met": status == "done", "mode": "read_only_http",
+              "observations": observations,
+              "actions": observations, "facts": [], "findings": [],
+              "open_goals": [] if status == "done" else [summary["goal"]]}
+    if status != "done":
+        failed = next((item for item in observations if item.get("status") != "filtered"), None)
+        result["termination_reason"] = (
+            "policy_limited" if failed and failed.get("status") == "filter_failed"
+            else "transport_failed" if failed and failed.get("status") == "transport_failed"
+            else "observation_mismatch"
+        )
     (run_dir / "scenario.json").write_text(json.dumps(result, ensure_ascii=False, indent=2),
                                              encoding="utf-8")
     return result
@@ -145,7 +170,7 @@ def run_http_scenario(config_path: Path, config: dict, summary: dict, manifest: 
     run_dir.mkdir(parents=True, exist_ok=False)
     store = TaskStore(run_dir / "tasks.sqlite3")
     task_id = store.create("HTTP scenario", summary["goal"],
-                           timeout_seconds=int(config["runtime"].get("max_run_seconds", 0)))
+                           timeout_seconds=int(_runtime(config)["max_run_seconds"]))
     store.admit(task_id, ready=True)
     store.bootstrap(task_id, goals=[], constraints=goal_constraints(config))
     store.stamp_first_run(task_id)
@@ -187,10 +212,10 @@ def resume_http_scenario(run_dir: Path, config_path: Path, config: dict, summary
     if response_filter is None:
         response_filter = build_response_filter(
             config.get("roe_rs"), base_dir=Path(config_path).resolve().parent,
-        ) or _MetadataOnlyFilter()
+        ) or (_PassThroughFilter() if config.get("response_filter") == "passthrough" else _MetadataOnlyFilter())
     if transport is None:
-        transport = RequestsHttpTransport(timeout_seconds=float(
-            config["runtime"].get("request_timeout_seconds", 10)))
+        runtime = _runtime(config)
+        transport = RequestsHttpTransport(timeout_seconds=float(runtime["request_timeout_seconds"]))
     boundary = ActionBoundary(store, scope, response_filter, transport)
     evidence = EvidenceStore(run_dir / "evidence", store)
     try:

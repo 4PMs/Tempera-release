@@ -75,9 +75,19 @@ def execute(exports, run_id, body):
         observer_root = Path(__file__).resolve().parents[1]
         source = Path(__file__).resolve().parents[4] / "packages/tempera-agent/src"
         paths = [observer_root] + ([source] if source.is_dir() else [])
-        env = {"PYTHONPATH": os.pathsep.join(map(str, paths)), "PYTHONUTF8": "1"}
-        if os.name == "nt":
-            env["SystemRoot"] = os.environ["SystemRoot"]
+        # Keep only interpreter/runtime path variables.  Passing a completely
+        # empty environment disables Python's user-site discovery on Windows,
+        # making installed gateway dependencies unavailable to the child.
+        env = {
+            key: os.environ[key]
+            for key in (
+                "APPDATA", "HOME", "LOCALAPPDATA", "PATH", "PYTHONHOME", "PYTHONUSERBASE",
+                "TEMP", "TMP", "USERPROFILE", "VIRTUAL_ENV",
+            )
+            if key in os.environ
+        }
+        env["PYTHONPATH"] = os.pathsep.join(map(str, paths))
+        env["PYTHONUTF8"] = "1"
         child = subprocess.run([sys.executable, "-B", "-m", "tempera_gateway.defense_worker"],
                                cwd=observer_root, env=env, input=json.dumps(inputs).encode(),
                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,

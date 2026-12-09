@@ -1,0 +1,85 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "f93de256fe6a4cc7b5331715a0fac56b",
+  "agent_run_id": "b89d77f18bbf46a98a7c244a539c625b",
+  "verified_at": "2026-12-03T08:09:50+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "f93de256fe6a4cc7b5331715a0fac56b",
+    "event_count": 4,
+    "events_sha256": "61c311220fe3d9e5a66acec440d0f7c882e7fa70f8dfe09eb3439b577450b85a",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/f93de256fe6a4cc7b5331715a0fac56b/gateway-export/events.jsonl",
+    "declared_action_count": 4,
+    "observed_event_count": 4,
+    "matched_count": 3,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 1,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-851e946e3b7042d688207e1c34035f8b",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/xpathi-00/BenchmarkTest02370.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/xpathi-00/BenchmarkTest02370.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-45af3a10d9074a37a3f8db8ee4246929",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/xpathi-00/BenchmarkTest02370.html",
+        "observed_method": "HEAD",
+        "observed_url": "https://127.0.0.1:8080/benchmark/xpathi-00/BenchmarkTest02370.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000002",
+        "match_status": "method_mismatch",
+        "notes": []
+      },
+      {
+        "action_id": "action-b1f92536ab79407296436c04b8e10ee0",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/xpathi-00/BenchmarkTest02370.html?view=full",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/xpathi-00/BenchmarkTest02370.html?view=full",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000003",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-6d51e6b3539748d0b2ba14b7c8558646",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/xpathi-00/BenchmarkTest02370",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/xpathi-00/BenchmarkTest02370",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000004",
+        "match_status": "matched",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 0,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 0,
+    "error": 0,
+    "insufficient": 0,
+    "contradicted": 0
+  },
+  "results": []
+}

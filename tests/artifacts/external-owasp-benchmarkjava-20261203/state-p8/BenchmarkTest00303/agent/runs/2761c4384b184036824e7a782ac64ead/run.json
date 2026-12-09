@@ -1,0 +1,131 @@
+{
+  "config_path": "/state/runs/bcd2c0bfcaa147a19f93f65c969b9068/agent-config.json",
+  "config_sha256": "9eaa5b41fa917cd54d0b048df0a6d04f9d7f8edf20489fa1f2ce1397133f647e",
+  "task_id": 1,
+  "verification_mode": "shadow",
+  "artifacts": [
+    {
+      "name": "diagnostic-3.json",
+      "sha256": "fdf86f7d86e51d1aea61c3e552a8b104bef01cf3160142dba6f3328bd046988a",
+      "size": 1497
+    },
+    {
+      "name": "worker-results.json",
+      "sha256": "098e416bfb94afe5420be78580f076a9ca3b050ba294cffdf2ceb0eaa4f86c4f",
+      "size": 29418
+    },
+    {
+      "name": "report.json",
+      "sha256": "7f15e1d13dc0fb2fbbb8cf763474a3bb12da1e6cfa100c975fed0e7b85631cf6",
+      "size": 30591
+    },
+    {
+      "name": "verification-shadow.json",
+      "sha256": "76523e1d8b0b18d22ef89c1c8c6909a39e289c87dce34ee94a2ec778168f4338",
+      "size": 265
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 16348,
+    "completion_tokens": 1786,
+    "total_tokens": 18134,
+    "cache_read_tokens": 12032,
+    "cache_creation_tokens": null,
+    "failed_calls": 0,
+    "unmeasured_calls": 0,
+    "retries": 0,
+    "cost_usd": null,
+    "cost_complete": false,
+    "cost_basis": null,
+    "cost_notes": [],
+    "avoided_calls": {},
+    "completeness": "complete",
+    "partial_reasons": [],
+    "sessions": 1,
+    "calls_total": 5,
+    "models": [
+      "deepseek-flash"
+    ],
+    "model": "deepseek-flash",
+    "provider": "deepseek",
+    "by_agent": {
+      "planner": {
+        "prompt_tokens": 15473,
+        "completion_tokens": 1676,
+        "total_tokens": 17149,
+        "cache_read_tokens": 11776,
+        "cache_creation_tokens": null,
+        "calls": 4,
+        "failed_calls": 0,
+        "unmeasured_calls": 0,
+        "retries": 0,
+        "cost_usd": null,
+        "cost_complete": false,
+        "cost_basis": null,
+        "cost_notes": []
+      },
+      "verification": {
+        "prompt_tokens": 875,
+        "completion_tokens": 110,
+        "total_tokens": 985,
+        "cache_read_tokens": 256,
+        "cache_creation_tokens": null,
+        "calls": 1,
+        "failed_calls": 0,
+        "unmeasured_calls": 0,
+        "retries": 0,
+        "cost_usd": null,
+        "cost_complete": false,
+        "cost_basis": null,
+        "cost_notes": []
+      }
+    },
+    "by_role": {
+      "strategy": {
+        "prompt_tokens": 15473,
+        "completion_tokens": 1676,
+        "total_tokens": 17149,
+        "cache_read_tokens": 11776,
+        "cache_creation_tokens": null,
+        "calls": 4,
+        "failed_calls": 0,
+        "unmeasured_calls": 0,
+        "retries": 0,
+        "cost_usd": null,
+        "cost_complete": false,
+        "cost_basis": null,
+        "cost_notes": []
+      },
+      "verification": {
+        "prompt_tokens": 875,
+        "completion_tokens": 110,
+        "total_tokens": 985,
+        "cache_read_tokens": 256,
+        "cache_creation_tokens": null,
+        "calls": 1,
+        "failed_calls": 0,
+        "unmeasured_calls": 0,
+        "retries": 0,
+        "cost_usd": null,
+        "cost_complete": false,
+        "cost_basis": null,
+        "cost_notes": []
+      }
+    },
+    "budget": 200000,
+    "budget_state": {
+      "configured": 200000,
+      "used": 18134,
+      "reserved": 0,
+      "estimated_used": 0,
+      "remaining": 181866,
+      "exhausted": false
+    },
+    "scope": "run"
+  },
+  "timing": {
+    "started_at": "2026-12-03T16:25:15+00:00",
+    "ended_at": "2026-12-03T16:25:27+00:00",
+    "duration_sec": 11.753
+  }
+}

@@ -1,0 +1,162 @@
+{
+ "prompt_tokens": 21237,
+ "completion_tokens": 1695,
+ "total_tokens": 22932,
+ "cache_read_tokens": 13696,
+ "cache_creation_tokens": null,
+ "cost_usd": null,
+ "cost_complete": false,
+ "cost_basis": null,
+ "by_agent": {
+  "planner": {
+   "prompt_tokens": 20346,
+   "completion_tokens": 1547,
+   "total_tokens": 21893,
+   "cache_read_tokens": 13440,
+   "cache_creation_tokens": null,
+   "calls": 5,
+   "failed_calls": 0,
+   "unmeasured_calls": 0,
+   "retries": 0,
+   "cost_usd": null,
+   "cost_complete": false,
+   "cost_basis": null,
+   "cost_notes": []
+  },
+  "verification": {
+   "prompt_tokens": 891,
+   "completion_tokens": 148,
+   "total_tokens": 1039,
+   "cache_read_tokens": 256,
+   "cache_creation_tokens": null,
+   "calls": 1,
+   "failed_calls": 0,
+   "unmeasured_calls": 0,
+   "retries": 0,
+   "cost_usd": null,
+   "cost_complete": false,
+   "cost_basis": null,
+   "cost_notes": []
+  }
+ },
+ "by_role": {
+  "strategy": {
+   "prompt_tokens": 20346,
+   "completion_tokens": 1547,
+   "total_tokens": 21893,
+   "cache_read_tokens": 13440,
+   "cache_creation_tokens": null,
+   "calls": 5,
+   "failed_calls": 0,
+   "unmeasured_calls": 0,
+   "retries": 0,
+   "cost_usd": null,
+   "cost_complete": false,
+   "cost_basis": null,
+   "cost_notes": []
+  },
+  "verification": {
+   "prompt_tokens": 891,
+   "completion_tokens": 148,
+   "total_tokens": 1039,
+   "cache_read_tokens": 256,
+   "cache_creation_tokens": null,
+   "calls": 1,
+   "failed_calls": 0,
+   "unmeasured_calls": 0,
+   "retries": 0,
+   "cost_usd": null,
+   "cost_complete": false,
+   "cost_basis": null,
+   "cost_notes": []
+  }
+ },
+ "calls_total": 6,
+ "failed_calls": 0,
+ "retries": 0,
+ "models": [
+  "deepseek-flash"
+ ],
+ "scope": "run",
+ "completeness": "complete",
+ "partial_reasons": [],
+ "unmeasured_calls": 0,
+ "sessions": 1,
+ "cost_notes": [],
+ "avoided_calls": {},
+ "budget": 200000,
+ "calls": [
+  {
+   "index": 0,
+   "prompt": 3546,
+   "completion": 220,
+   "cache_read": 2176,
+   "cache_creation": null,
+   "latency_ms": 1082,
+   "model": "deepseek-flash",
+   "requested_model": "deepseek-chat",
+   "provider": "deepseek",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "index": 1,
+   "prompt": 3639,
+   "completion": 203,
+   "cache_read": 3456,
+   "cache_creation": null,
+   "latency_ms": 1180,
+   "model": "deepseek-flash",
+   "requested_model": "deepseek-chat",
+   "provider": "deepseek",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "index": 2,
+   "prompt": 4254,
+   "completion": 259,
+   "cache_read": 2432,
+   "cache_creation": null,
+   "latency_ms": 1378,
+   "model": "deepseek-flash",
+   "requested_model": "deepseek-chat",
+   "provider": "deepseek",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "index": 3,
+   "prompt": 4361,
+   "completion": 567,
+   "cache_read": 2816,
+   "cache_creation": null,
+   "latency_ms": 2608,
+   "model": "deepseek-flash",
+   "requested_model": "deepseek-chat",
+   "provider": "deepseek",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "index": 4,
+   "prompt": 4546,
+   "completion": 298,
+   "cache_read": 2560,
+   "cache_creation": null,
+   "latency_ms": 1580,
+   "model": "deepseek-flash",
+   "requested_model": "deepseek-chat",
+   "provider": "deepseek",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "index": 5,
+   "prompt": 891,
+   "completion": 148,
+   "cache_read": 256,
+   "cache_creation": null,
+   "latency_ms": 1488,
+   "model": "deepseek-flash",
+   "requested_model": "deepseek-chat",
+   "provider": "deepseek",
+   "finish_reason": "stop"
+  }
+ ]
+}

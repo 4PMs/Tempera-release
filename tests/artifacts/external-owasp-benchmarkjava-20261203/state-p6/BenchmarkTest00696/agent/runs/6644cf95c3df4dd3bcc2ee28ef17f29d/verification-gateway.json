@@ -1,0 +1,85 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "907741eb4472493a90cbd088f95442bc",
+  "agent_run_id": "6644cf95c3df4dd3bcc2ee28ef17f29d",
+  "verified_at": "2026-12-03T12:27:23+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "907741eb4472493a90cbd088f95442bc",
+    "event_count": 4,
+    "events_sha256": "24f20e61dc4a054abd9cee6a31d1b2c7c45fa6812dd2a2a3741f5fc4314b33f8",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/907741eb4472493a90cbd088f95442bc/gateway-export/events.jsonl",
+    "declared_action_count": 4,
+    "observed_event_count": 4,
+    "matched_count": 4,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 0,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-5f7aaa8274f54a829ad45723ed8cfe3e",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00696.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/pathtraver-00/BenchmarkTest00696.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-b955e7ffc1c84ec6a7dbd159edbc8c84",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00696",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/pathtraver-00/BenchmarkTest00696",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000002",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-d8195496b6be4680995708847511a395",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00696?filename=../../../../etc/passwd",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/pathtraver-00/BenchmarkTest00696?filename=..%2F..%2F..%2F..%2Fetc%2Fpasswd",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000003",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-91b8f201eaf74d7eb66c2b33792c76bf",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00696?productID=../../../../etc/passwd",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/pathtraver-00/BenchmarkTest00696?productID=..%2F..%2F..%2F..%2Fetc%2Fpasswd",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000004",
+        "match_status": "matched",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 0,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 0,
+    "error": 0,
+    "insufficient": 0,
+    "contradicted": 0
+  },
+  "results": []
+}

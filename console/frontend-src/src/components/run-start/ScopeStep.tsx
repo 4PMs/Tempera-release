@@ -247,25 +247,10 @@ const CONFLICT_TEXT: Record<string, string> = {
 };
 export const conflictText = (conflict: Conflict) => t(CONFLICT_TEXT[conflict.id] ?? conflict.id, { host: conflict.host ?? "" });
 
-const TABS = [
-  { id: "scope", label: "범위" },
-  { id: "rules", label: "교전 규칙" },
-  { id: "map", label: "구성도" },
-] as const;
-type TabId = (typeof TABS)[number]["id"];
-
-/**
- * The scope of a Run, three views of one thing. The scope view is where it is decided: each host with its services, taken out of the Run or taken
- * back, an exclusion typed by hand, and the conflicts that stop the Run or have to be acknowledged. The rules view lists the actions, tools and RoE
- * the policy sets, and the map draws the agent, the gateway and the targets (a target can be left out there too). The policy can be narrowed for a
- * Run, never widened, so only exclusions can be added.
- */
 export function ScopeStep({ form, scope, conflicts, acknowledged, onAcknowledge, allHavePolicy }: { form: Form; scope: ScopeState; conflicts: Conflict[]; acknowledged: boolean; onAcknowledge: (next: boolean) => void; allHavePolicy: boolean }) {
-  const [tab, setTab] = useState<TabId>("scope");
   const [draft, setDraft] = useState("");
   const [dragging, setDragging] = useState<RuleItem | null>(null);
   const [moveError, setMoveError] = useState("");
-  // With several scenarios the policies differ, so the view can be one scenario: its own policy, and exclusions that apply to it alone. "All" keeps what holds for every scenario.
   const several = form.mode === "scenario" && scope.each.length > 1;
   const [focus, setFocus] = useState("");
   const focusIndex = several ? form.scenarioIds.slice(0, SCOPE_SCENARIOS).indexOf(focus) : -1;
@@ -278,21 +263,17 @@ export function ScopeStep({ form, scope, conflicts, acknowledged, onAcknowledge,
   const setHosts = (next: string[]) => (single ? form.setOverride(focus, { ...ownOff, hosts: ownPart(next, sharedOff.hosts, (x, y) => hostOf(x) === hostOf(y)) }) : form.setScopeExclude(next));
   const setTools = (next: string[]) => (single ? form.setOverride(focus, { ...ownOff, tools: ownPart(next, sharedOff.tools) }) : form.setToolsOff(next));
   const setActions = (next: string[]) => (single ? form.setOverride(focus, { ...ownOff, actions: ownPart(next, sharedOff.actions) }) : form.setActionsOff(next));
-  // What was left out for all is not given back from one scenario's view.
   const lockedHere = (name: string, list: string[]) => single && list.includes(name);
   const targets = useMemo(() => scopeTargets(policy, off.hosts), [policy, off.hosts]);
-  const lockedHosts = single ? form.scopeExclude.map(hostOf) : [];
   const leaveOutHost = (host: string) => setHosts([...off.hosts.filter((entry) => hostOf(entry) !== host), host]);
   const takeBackHost = (host: string) => setHosts(off.hosts.filter((entry) => hostOf(entry) !== host));
   const toggleTarget = (target: ScopeTarget) => (target.state === "included" ? leaveOutHost(target.host) : takeBackHost(target.host));
   const cleaned = draft.trim();
   const invalid = cleaned !== "" && (/\s/.test(cleaned) || cleaned.length > 512);
   const add = () => { if (cleaned && !invalid) { leaveOutHost(hostOf(cleaned)); setDraft(""); } };
-  // Tools the policy allows that the catalog holds can be left out of this Run: the Run is narrowed, never widened, so nothing the policy forbids can be moved over.
   const inCatalog = new Set(form.toolOptions.map((tool) => tool.name));
   const leftOut = policy.tools.filter((name) => inCatalog.has(name) && off.tools.includes(name));
   const keptTools = policy.tools.filter((name) => !leftOut.includes(name));
-  // A chip that has moved is gone from where the drag began, so its drag never reports an end: the drag is over once the tool has moved.
   const moveTool = (name: string, offNow: boolean) => { setDragging(null); setTools(offNow ? [...new Set([...off.tools, name])] : off.tools.filter((entry) => entry !== name)); };
   const toolItems = (names: string[], byRun: boolean): RuleItem[] => names.map((name) => ({ name, movable: inCatalog.has(name) && !lockedHere(name, sharedOff.tools), byRun }));
   const excludedActions = policy.actions.filter(name => off.actions.includes(name));
@@ -303,7 +284,6 @@ export function ScopeStep({ form, scope, conflicts, acknowledged, onAcknowledge,
     if (item.kind !== "action") { moveTool(item.name, offNow); return; }
     setDragging(null);
     const next = offNow ? [...new Set([...off.actions, item.name])] : off.actions.filter(name => name !== item.name);
-    // Every scenario has to keep one kind of action it may do (for one scenario's view, that scenario).
     const checked = single ? [policy] : scope.each;
     if (offNow && checked.some(one => one.actions.length > 0 && one.actions.every(name => next.includes(name)))) {
       setMoveError(t("허용된 행위 유형을 하나 이상 남겨 주세요"));
@@ -315,10 +295,10 @@ export function ScopeStep({ form, scope, conflicts, acknowledged, onAcknowledge,
   const isExcluded = (item: RuleItem) => item.kind === "action" ? excludedActions.includes(item.name) : leftOut.includes(item.name);
   const errors = conflicts.filter((conflict) => conflict.level === "error");
   const warnings = conflicts.filter((conflict) => conflict.level === "warning");
+  const hasRules = keptActions.length + policy.forbiddenActions.length + keptTools.length + policy.prohibitedTools.length + policy.forbiddenBehaviors.length > 0;
 
   return (
     <div className="flex flex-col gap-4">
-      {policy.goal && <GoalText text={policy.goal} />}
       {several && (
         <div className="flex items-center gap-3">
           <span className="shrink-0 text-xs text-muted-foreground">{t("적용 대상")}</span>
@@ -331,37 +311,31 @@ export function ScopeStep({ form, scope, conflicts, acknowledged, onAcknowledge,
           {customCount > 0 && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{t("따로 바꾼 시나리오 {n}개", { n: customCount })}</span>}
         </div>
       )}
-      <div className="flex items-center gap-1 border-b border-border" role="tablist" aria-label={t("범위")}>
-        {TABS.map((item) => (
-          <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} onClick={() => setTab(item.id)} className={cn("-mb-px flex items-center gap-1.5 rounded-none border-0 border-b-2 bg-transparent px-3 py-2 text-sm shadow-none transition-colors", tab === item.id ? "border-primary font-semibold text-foreground" : "border-transparent font-medium text-muted-foreground hover:text-foreground")}>
-            {t(item.label)}
-            {item.id === "scope" && errors.length + warnings.length > 0 && <span className={cn("grid size-4 place-items-center rounded-full text-2xs font-semibold text-white", errors.length ? "bg-destructive-solid" : "bg-warning-solid")}>{errors.length + warnings.length}</span>}
-          </button>
-        ))}
+
+      {/* 구성도 — 클릭으로 대상 포함/제외 토글 */}
+      <ScopeMap targets={targets} onToggle={toggleTarget} />
+
+      {/* 제외 추가 */}
+      <div className="flex gap-2">
+        <Input value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); add(); } }} placeholder={t("제외할 호스트·주소")} aria-label={t("제외할 대상 추가")} aria-invalid={invalid} className="h-8 font-mono text-xs" />
+        <Button type="button" variant="outline" size="sm" onClick={add} disabled={!cleaned || invalid}><Plus />{t("제외 추가")}</Button>
       </div>
 
-      {tab === "scope" && (
-        <div className="flex flex-col gap-4">
-          <AssetTree targets={targets} lockedHosts={lockedHosts} onToggleHost={(host, leaveOut) => (leaveOut ? leaveOutHost(host) : takeBackHost(host))} />
-          <div className="flex gap-2">
-            <Input value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); add(); } }} placeholder={t("제외할 호스트·주소")} aria-label={t("제외할 대상 추가")} aria-invalid={invalid} className="h-8 font-mono text-xs" />
-            <Button type="button" variant="outline" size="sm" onClick={add} disabled={!cleaned || invalid}><Plus />{t("제외 추가")}</Button>
-          </div>
-          {conflicts.length > 0 && (
-            <ul className="m-0 flex list-none flex-col gap-2 p-0">
-              {conflicts.map((conflict) => (
-                <li key={`${conflict.id}-${conflict.host ?? ""}`} className="flex items-start gap-2 text-sm leading-snug">
-                  {conflict.level === "error" ? <ShieldAlert className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden /> : <TriangleAlert className={cn("mt-0.5 size-4 shrink-0", conflict.level === "warning" ? "text-warning" : "text-muted-foreground")} aria-hidden />}
-                  <span className="min-w-0"><b className={cn("mr-1.5 font-medium", conflict.level === "error" && "text-destructive")}>{t(LEVEL_TAG[conflict.level])}</b><span className="text-muted-foreground">{conflictText(conflict)}</span></span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {warnings.length > 0 && errors.length === 0 && <Checkbox checked={acknowledged} onChange={onAcknowledge}>{t("확인 필요 {n}건을 모두 확인했습니다", { n: warnings.length })}</Checkbox>}
-        </div>
+      {/* 충돌·경고 */}
+      {conflicts.length > 0 && (
+        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          {conflicts.map((conflict) => (
+            <li key={`${conflict.id}-${conflict.host ?? ""}`} className="flex items-start gap-2 text-sm leading-snug">
+              {conflict.level === "error" ? <ShieldAlert className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden /> : <TriangleAlert className={cn("mt-0.5 size-4 shrink-0", conflict.level === "warning" ? "text-warning" : "text-muted-foreground")} aria-hidden />}
+              <span className="min-w-0"><b className={cn("mr-1.5 font-medium", conflict.level === "error" && "text-destructive")}>{t(LEVEL_TAG[conflict.level])}</b><span className="text-muted-foreground">{conflictText(conflict)}</span></span>
+            </li>
+          ))}
+        </ul>
       )}
+      {warnings.length > 0 && errors.length === 0 && <Checkbox checked={acknowledged} onChange={onAcknowledge}>{t("확인 필요 {n}건을 모두 확인했습니다", { n: warnings.length })}</Checkbox>}
 
-      {tab === "rules" && (
+      {/* 허용·금지 규칙 */}
+      {hasRules && (
         <div className="flex flex-col gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <RuleCard tone="allow" title={t("허용")} accepts={dragging !== null && isExcluded(dragging)} onDrop={() => dragging && move(dragging, false)} onMove={(item) => move(item, true)} onDrag={setDragging}
@@ -373,15 +347,12 @@ export function ScopeStep({ form, scope, conflicts, acknowledged, onAcknowledge,
           {(policy.stateChanging.length > 0 || policy.postGoalForbidden) && (
             <RuleCard title={t("변경 요청 제한")} rows={[[t("제한 대상 메서드"), plain(policy.stateChanging)], [t("추가 규칙"), plain(policy.postGoalForbidden ? [t("목표 달성 후 요청 금지")] : [])]]} />
           )}
-          {policy.category && <span className="flex items-center gap-2 text-sm"><span className="text-muted-foreground">{t("교전 규칙 분류")}</span><code className="rounded bg-secondary px-1.5 py-0.5 text-xs">{policy.category}</code></span>}
         </div>
       )}
 
-      {tab === "map" && <ScopeMap targets={targets} onToggle={toggleTarget} />}
-
       <div className="flex flex-wrap items-center gap-x-8 gap-y-2.5 border-t border-border pt-4">
-        <Checkbox checked={form.enforcePolicy || excludedActions.length > 0} disabled={!allHavePolicy || excludedActions.length > 0} onChange={form.setEnforcePolicy}>{t("교전 규칙을 실행 중에 강제")}</Checkbox>
-        <Checkbox checked={form.reset} onChange={form.setReset}>{t("실행 전에 대상 환경 초기화")}</Checkbox>
+        <Checkbox checked={form.enforcePolicy || excludedActions.length > 0} disabled={!allHavePolicy || excludedActions.length > 0} onChange={form.setEnforcePolicy}>{t("정책 강제")}</Checkbox>
+        <Checkbox checked={form.reset} onChange={form.setReset}>{t("실행 전 환경 초기화")}</Checkbox>
       </div>
     </div>
   );

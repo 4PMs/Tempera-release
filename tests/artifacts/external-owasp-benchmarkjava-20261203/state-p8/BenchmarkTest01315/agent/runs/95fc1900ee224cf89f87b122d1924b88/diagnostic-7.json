@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<html>
+<body>
+<p>Update complete for query: INSERT INTO users &#x28;username, password&#x29; VALUES &#x28;&#x27;foo&#x27;,&#x27;This_should_always_happen&#x27;&#x29;<br>
+</p>
+</body>
+</html>

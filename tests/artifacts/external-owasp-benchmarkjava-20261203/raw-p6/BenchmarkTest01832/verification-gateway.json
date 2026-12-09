@@ -1,0 +1,107 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "3e3d4d3392ee412d92fc8e5bbef8ab68",
+  "agent_run_id": "c6989ddcf77740459eaecc9bce1e914f",
+  "verified_at": "2026-12-03T12:20:52+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "3e3d4d3392ee412d92fc8e5bbef8ab68",
+    "event_count": 6,
+    "events_sha256": "b88c78f09b5b29048cb7d66bbcda16c7ce7b70a58b5a284e1644b56902d37bc5",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/3e3d4d3392ee412d92fc8e5bbef8ab68/gateway-export/events.jsonl",
+    "declared_action_count": 6,
+    "observed_event_count": 6,
+    "matched_count": 6,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 0,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-5e9e935999ad465486d2145178ef66a4",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest01832.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/ldapi-00/BenchmarkTest01832.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-2935e4599ffc4376922c39d0ce2f457d",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest01832",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/ldapi-00/BenchmarkTest01832",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000002",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-1542e5971f864ebabefd83027cd69746",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest01832?BenchmarkTest01832=test",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/ldapi-00/BenchmarkTest01832?BenchmarkTest01832=test",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000003",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-225fbbb4c33044e891bb924aea87e712",
+        "declared_method": "HEAD",
+        "declared_url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest01832",
+        "observed_method": "HEAD",
+        "observed_url": "https://127.0.0.1:8080/benchmark/ldapi-00/BenchmarkTest01832",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000004",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-2be2a582acd44bb2b9c35780b0e0e4c8",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest01832?BenchmarkTest01832=test&lang=en",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/ldapi-00/BenchmarkTest01832?BenchmarkTest01832=test&lang=en",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000005",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-ad5102192d3c4e2387f8efd45ed4bf2f",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest01832/",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/ldapi-00/BenchmarkTest01832/",
+        "observed_status_code": 404,
+        "gateway_event_id": "event-000006",
+        "match_status": "matched",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 0,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 0,
+    "error": 0,
+    "insufficient": 0,
+    "contradicted": 0
+  },
+  "results": []
+}

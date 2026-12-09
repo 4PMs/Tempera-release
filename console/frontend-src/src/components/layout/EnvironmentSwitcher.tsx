@@ -50,7 +50,7 @@ export function EnvironmentSwitcher({ onOpenAll }: { onOpenAll: () => void }) {
             </CommandGroup>
             <CommandSeparator className="my-1" />
             <CommandGroup className="p-0">
-              <CommandItem value={t("모든 환경 보기")} onSelect={() => { setOpen(false); onOpenAll(); }} className={row}>{t("모든 환경 보기")}</CommandItem>
+              <CommandItem value={t("전체 환경 보기")} onSelect={() => { setOpen(false); select(ALL_ENVIRONMENTS); onOpenAll(); }} className={row}>{t("전체 환경 보기")}</CommandItem>
             </CommandGroup>
           </CommandList>
         </Command>

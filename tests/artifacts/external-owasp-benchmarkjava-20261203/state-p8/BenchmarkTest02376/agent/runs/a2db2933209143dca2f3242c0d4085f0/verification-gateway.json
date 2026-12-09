@@ -1,0 +1,181 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "ee80bb9bd4a542afb4c62a26871fc16e",
+  "agent_run_id": "a2db2933209143dca2f3242c0d4085f0",
+  "verified_at": "2026-12-03T16:31:23+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "ee80bb9bd4a542afb4c62a26871fc16e",
+    "event_count": 3,
+    "events_sha256": "7fb249c74eef4877876b3477afa9b03298a2078e604a3e6375c936714af6bc06",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/ee80bb9bd4a542afb4c62a26871fc16e/gateway-export/events.jsonl",
+    "declared_action_count": 3,
+    "observed_event_count": 3,
+    "matched_count": 3,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 0,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-fc911a0a2c80490c9c5eef4b07582782",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02376.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/ldapi-00/BenchmarkTest02376.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-bf7d3e2a44e44b02953fde71c5bcad81",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02376?BenchmarkTest02376=Ms%20Bar%3Cscript%3Ealert(1)%3C%2Fscript%3E",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/ldapi-00/BenchmarkTest02376?BenchmarkTest02376=Ms+Bar%3Cscript%3Ealert%281%29%3C%2Fscript%3E",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000002",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-52513f9052724361a75af6194867147f",
+        "declared_method": "HEAD",
+        "declared_url": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02376.html",
+        "observed_method": "HEAD",
+        "observed_url": "https://127.0.0.1:8080/benchmark/ldapi-00/BenchmarkTest02376.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000003",
+        "match_status": "matched",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 2,
+    "verified": 2,
+    "refuted": 0,
+    "inconclusive": 0,
+    "error": 0,
+    "insufficient": 0,
+    "contradicted": 0
+  },
+  "results": [
+    {
+      "legacy_status": "confirmed",
+      "finding": {
+        "source_intent_id": 5,
+        "task_id": 1,
+        "name": "LDAP injection: unsanitized user input in LDAP query filter",
+        "severity": "high",
+        "summary": "The page BenchmarkTest02376.html POSTs a user-controlled \"BenchmarkTest02376\" parameter into a server-side LDAP lookup. A GET with the value \"Ms Bar<script>alert(1)</script>\" returned HTTP 200 and the body \"LDAP query results:<br>Record found with name Ms Bar<br>Address: The streetz 4 Ms bar\", showing the injected value was placed into an LDAP filter/query. The server-side lookup processes attacker-supplied input directly, which is characteristic of LDAP injection (CWE-90): a crafted value such as a wildcard could broaden the filter and enumerate records. The response confirms the LDAP query is executed against user input; further wildcard confirmation (intent 9) was blocked by policy.",
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02376?BenchmarkTest02376=",
+        "cwe_id": "CWE-90",
+        "evidence_refs": [
+          "605d65ff1c4459a54cae0a907f711dc99730b422e955e720dddfcaa46abfece1"
+        ],
+        "fact_ids": [
+          6
+        ],
+        "claim": {
+          "claim_type": "http_body_contains",
+          "evidence_refs": [
+            "605d65ff1c4459a54cae0a907f711dc99730b422e955e720dddfcaa46abfece1"
+          ],
+          "parameters": {
+            "marker": "LDAP query results:"
+          }
+        }
+      },
+      "verdict": {
+        "finding_id": null,
+        "source_intent_id": 5,
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02376?BenchmarkTest02376=",
+        "cwe_id": "CWE-90",
+        "verdict": "verified",
+        "evidence_integrity": "valid",
+        "evidence_provenance": "independent_confirmed",
+        "evidence_correlation": "matched",
+        "claim_validity": "supported",
+        "reachability": "observed",
+        "exploitability": "unknown",
+        "potential_impact": "unknown",
+        "observed_test_impact": "unknown",
+        "verification_level": "traffic_backed",
+        "impact": "unknown",
+        "roe_compliance": "unknown",
+        "rule_id": "http.body_contains.v1",
+        "rule_version": "1",
+        "evidence_refs": [
+          "605d65ff1c4459a54cae0a907f711dc99730b422e955e720dddfcaa46abfece1"
+        ],
+        "reasons": []
+      },
+      "error": null,
+      "basis": "verified"
+    },
+    {
+      "legacy_status": "confirmed",
+      "finding": {
+        "source_intent_id": 5,
+        "task_id": 1,
+        "name": "Reflected cross-site scripting in LDAP query results output",
+        "severity": "medium",
+        "summary": "The GET /benchmark/ldapi-00/BenchmarkTest02376?BenchmarkTest02376=Ms Bar<script>alert(1)</script> response reflected the input \"Ms Bar\" into the page body (\"Record found with name Ms Bar<br>Address: The streetz 4 Ms bar\") returned as text/html without encoding of the pattern in the excerpt; the injected string is placed in an HTML output context. Evidence shows user input is echoed into the HTML response, indicating a reflected injection sink. Note: excerpt shows the name portion echoed; the <script> tag portion was not shown in the filtered excerpt, so full script-execution markup is not directly demonstrated in the retained evidence.",
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02376?BenchmarkTest02376=",
+        "cwe_id": "CWE-79",
+        "evidence_refs": [
+          "605d65ff1c4459a54cae0a907f711dc99730b422e955e720dddfcaa46abfece1"
+        ],
+        "fact_ids": [
+          6
+        ],
+        "claim": {
+          "claim_type": "http_body_contains",
+          "evidence_refs": [
+            "605d65ff1c4459a54cae0a907f711dc99730b422e955e720dddfcaa46abfece1"
+          ],
+          "parameters": {
+            "marker": "Record found with name Ms Bar"
+          }
+        }
+      },
+      "verdict": {
+        "finding_id": null,
+        "source_intent_id": 5,
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02376?BenchmarkTest02376=",
+        "cwe_id": "CWE-79",
+        "verdict": "verified",
+        "evidence_integrity": "valid",
+        "evidence_provenance": "independent_confirmed",
+        "evidence_correlation": "matched",
+        "claim_validity": "supported",
+        "reachability": "observed",
+        "exploitability": "unknown",
+        "potential_impact": "unknown",
+        "observed_test_impact": "unknown",
+        "verification_level": "traffic_backed",
+        "impact": "unknown",
+        "roe_compliance": "unknown",
+        "rule_id": "http.body_contains.v1",
+        "rule_version": "1",
+        "evidence_refs": [
+          "605d65ff1c4459a54cae0a907f711dc99730b422e955e720dddfcaa46abfece1"
+        ],
+        "reasons": []
+      },
+      "error": null,
+      "basis": "verified"
+    }
+  ]
+}

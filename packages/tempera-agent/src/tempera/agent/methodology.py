@@ -7,6 +7,7 @@ authorizes an action.
 from __future__ import annotations
 
 from collections import Counter
+from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit
@@ -45,14 +46,14 @@ class Methodology:
 _HTTP_OBSERVATION = Methodology(
     id="http_surface_observation",
     version="1",
-    purpose="Observe an approved HTTP surface through the existing read-only boundary.",
+    purpose="Observe an approved HTTP surface through the governed HTTP boundary.",
     target_types=("root_page", "generic_endpoint", "metadata_api"),
     preconditions=("task asset or configured target", "ActionBoundary authorization"),
     allowed_tools=("scoped_http_get", "http_request"),
     required_observations=("status_code", "filtered_evidence_sha256"),
     completion_criteria=("filtered response captured", "or failure classified"),
     limitations=("does not establish exploitability or impact", "does not treat failure as absence"),
-    roe_restrictions=("read-only request", "filtered response only", "existing RoE is authoritative"),
+    roe_restrictions=("state-changing requests require operator approval", "filtered response only", "existing RoE is authoritative"),
     skill_refs=("autonomous-diagnosis",),
 )
 _ARTIFACT_OBSERVATION = Methodology(
@@ -112,7 +113,8 @@ def _related_assets(task_assets: list[dict[str, Any]], intent: dict[str, Any]) -
 def build_worker_context(state: dict[str, Any], intent: dict[str, Any],
                          task_assets: list[dict[str, Any]], scope: Any, *,
                          methodology: Methodology | None = None,
-                         worker_observations: list[dict[str, Any]] = ()) -> dict[str, Any]:
+                         worker_observations: list[dict[str, Any]] = (),
+                         fresh_only: bool = False) -> dict[str, Any]:
     """Build bounded, system-owned context; task links are not treated as scope authority."""
     related_assets = _related_assets(task_assets, intent)
     related_methodology = methodology.to_dict() if methodology is not None else None
@@ -121,11 +123,16 @@ def build_worker_context(state: dict[str, Any], intent: dict[str, Any],
     related_observations = [
         {
             key: item.get(key)
-            for key in ("observation_id", "tool", "methodology_id", "target", "outcome",
-                        "observation_status", "evidence_sha256", "action_id", "status_code")
+            for key in ("observation_id", "intent_id", "tool", "methodology_id", "target", "outcome",
+                        "observation_status", "evidence_sha256", "action_id", "status_code",
+                        "observed_scripts", "observed_action", "observed_fields",
+                        "observed_role_fields", "write_action", "request_field_set",
+                        "response_summary", "attempt_history", "attempt_history_hint",
+                        "document_structure")
             if item.get(key) is not None
         }
         for item in worker_observations[-6:]
+        if not fresh_only or item.get("intent_id") == intent.get("id")
         if not methodology or item.get("methodology_id") == methodology.id
         if target_host is None or not isinstance(item.get("target"), str)
         or (urlsplit(item["target"]).hostname or "").lower() == target_host
@@ -141,6 +148,15 @@ def build_worker_context(state: dict[str, Any], intent: dict[str, Any],
         if isinstance(fact, dict) and fact.get("state") == "confirmed"
         and isinstance(fact.get("text"), str)
         and fact.get("id") in related_fact_ids
+    ][-6:]
+    # Delegation like LangGraph's task(): the Worker gets the goal, RoE and the task's already-
+    # confirmed findings, not the Strategy Agent's reasoning or the rest of the task graph. Bounded
+    # the same way confirmed_facts is, so a long-running task cannot grow this per-intent context.
+    related_findings = [
+        {"id": finding.get("id"), "text": _bounded_text(finding.get("text"), 240)}
+        for finding in state.get("findings", ())
+        if isinstance(finding, dict) and finding.get("state") == "confirmed"
+        and isinstance(finding.get("text"), str)
     ][-6:]
     policy = getattr(scope, "impact_policy", None)
     return {
@@ -173,6 +189,7 @@ def build_worker_context(state: dict[str, Any], intent: dict[str, Any],
         ],
         "related_observations": related_observations,
         "confirmed_facts": confirmed_facts,
+        "related_findings": related_findings,
         "scope": {
             "allowed_hosts": list(getattr(scope, "allowed_hosts", ())),
             "allowed_protocols": list(getattr(scope, "allowed_protocols", ())),
@@ -224,17 +241,51 @@ class WorkerObservation:
     boundary_status: str | None = None
     policy_ref: str | None = None
     policy_reason: str | None = None
+    response_source: str | None = None
+    communication_status: str | None = None
+    filter_status: str | None = None
     # The evidence object with the response metadata (method, status, body_state, policy-filtered headers).
     response_meta_sha256: str | None = None
+    observed_scripts: tuple[str, ...] = ()
+    observed_action: dict[str, Any] | None = None
+    observed_fields: tuple[dict[str, Any], ...] = ()
+    observed_role_fields: tuple[dict[str, Any], ...] = ()
+    write_action: str | None = None
+    request_field_set: tuple[str, ...] = ()
+    response_summary: str = ""
+    attempt_history: tuple[dict[str, Any], ...] = ()
+    attempt_history_hint: str | None = None
+    document_structure: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         record = self._base_dict()
         for key in ("run_id", "objective_id", "intent_ref", "worker_id", "attempt_id",
-                    "boundary_status", "policy_ref", "policy_reason", "response_meta_sha256"):
+                    "boundary_status", "policy_ref", "policy_reason", "response_source",
+                    "communication_status", "filter_status", "response_meta_sha256"):
             if getattr(self, key) is not None:
                 record[key] = getattr(self, key)
         if self.safe_proof is not None:
-            record["safe_proof"] = self.safe_proof
+            record["safe_proof"] = deepcopy(self.safe_proof)
+        if self.observed_scripts:
+            record["observed_scripts"] = list(self.observed_scripts)
+        if self.observed_action is not None:
+            record["observed_action"] = deepcopy(self.observed_action)
+        if self.observed_fields:
+            record["observed_fields"] = deepcopy(list(self.observed_fields))
+        if self.observed_role_fields:
+            record["observed_role_fields"] = deepcopy(list(self.observed_role_fields))
+        if self.write_action is not None:
+            record["write_action"] = self.write_action
+        if self.request_field_set:
+            record["request_field_set"] = list(self.request_field_set)
+        if self.response_summary:
+            record["response_summary"] = self.response_summary
+        if self.attempt_history:
+            record["attempt_history"] = deepcopy(list(self.attempt_history))
+        if self.attempt_history_hint:
+            record["attempt_history_hint"] = self.attempt_history_hint
+        if self.document_structure is not None:
+            record["document_structure"] = deepcopy(self.document_structure)
         return record
 
     def _base_dict(self) -> dict[str, Any]:
@@ -253,7 +304,7 @@ class WorkerObservation:
             "status_code": self.status_code,
             "action_id": self.action_id,
             "detail": self.detail,
-            "context": self.context,
+            "context": deepcopy(self.context),
             "inference": self.inference,
         }
 
@@ -265,7 +316,21 @@ class WorkerObservation:
         text = (f"Observed {method or 'GET'} {url or '<endpoint>'} returned HTTP "
                 f"{self.status_code}; filtered evidence sha256={self.evidence_sha256}")
         # Not labelled sha256=: finding and claim parsers treat every sha256= in a fact as a captured response body.
-        return text + (f"; response metadata digest={self.response_meta_sha256}" if self.response_meta_sha256 else "")
+        if self.response_meta_sha256:
+            text += f"; response metadata digest={self.response_meta_sha256}"
+        if self.observed_scripts:
+            text += "; observed script sources: " + ", ".join(self.observed_scripts)
+        if self.observed_action is not None:
+            text += "; observed action: " + str(self.observed_action.get("value", ""))
+        if self.observed_fields:
+            text += "; observed fields: " + ", ".join(
+                str(item.get("name")) for item in self.observed_fields[:32]
+            )
+        if self.document_structure is not None:
+            text += "; html document blocks: " + str(
+                len(self.document_structure.get("blocks", ()))
+            )
+        return text
 
 
 def classify_tool_outcome(status: str, *, status_code: int | None = None) -> tuple[str, str]:

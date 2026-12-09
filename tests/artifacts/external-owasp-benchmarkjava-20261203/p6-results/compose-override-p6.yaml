@@ -1,0 +1,5 @@
+services:
+  console:
+    image: tempera-console:p6-4eb4d26
+  gateway-controller:
+    image: tempera-console:p6-4eb4d26

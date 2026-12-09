@@ -1,0 +1,3478 @@
+{
+ "n_sample": 44,
+ "n_executed": 44,
+ "errors": 0,
+ "tiers": {
+  "raw": {
+   "micro": {
+    "TP": 3,
+    "FP": 5,
+    "TN": 17,
+    "FN": 19,
+    "n": 44,
+    "precision": 0.375,
+    "recall": 0.13636363636363635,
+    "fpr": 0.22727272727272727,
+    "f1": 0.2,
+    "score": -9.090909090909092
+   },
+   "macro_score": -9.090909090909092,
+   "per_cwe": {
+    "cmdi": {
+     "TP": 0,
+     "FP": 1,
+     "TN": 1,
+     "FN": 2,
+     "n": 4,
+     "precision": 0.0,
+     "recall": 0.0,
+     "fpr": 0.5,
+     "f1": 0.0,
+     "score": -50.0
+    },
+    "crypto": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 2,
+     "n": 4,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "hash": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 2,
+     "n": 4,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "ldapi": {
+     "TP": 0,
+     "FP": 2,
+     "TN": 0,
+     "FN": 2,
+     "n": 4,
+     "precision": 0.0,
+     "recall": 0.0,
+     "fpr": 1.0,
+     "f1": 0.0,
+     "score": -100.0
+    },
+    "pathtraver": {
+     "TP": 1,
+     "FP": 1,
+     "TN": 1,
+     "FN": 1,
+     "n": 4,
+     "precision": 0.5,
+     "recall": 0.5,
+     "fpr": 0.5,
+     "f1": 0.5,
+     "score": 0.0
+    },
+    "securecookie": {
+     "TP": 1,
+     "FP": 0,
+     "TN": 2,
+     "FN": 1,
+     "n": 4,
+     "precision": 1.0,
+     "recall": 0.5,
+     "fpr": 0.0,
+     "f1": 0.6666666666666666,
+     "score": 50.0
+    },
+    "sqli": {
+     "TP": 0,
+     "FP": 1,
+     "TN": 1,
+     "FN": 2,
+     "n": 4,
+     "precision": 0.0,
+     "recall": 0.0,
+     "fpr": 0.5,
+     "f1": 0.0,
+     "score": -50.0
+    },
+    "trustbound": {
+     "TP": 1,
+     "FP": 0,
+     "TN": 2,
+     "FN": 1,
+     "n": 4,
+     "precision": 1.0,
+     "recall": 0.5,
+     "fpr": 0.0,
+     "f1": 0.6666666666666666,
+     "score": 50.0
+    },
+    "weakrand": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 2,
+     "n": 4,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "xpathi": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 2,
+     "n": 4,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "xss": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 2,
+     "n": 4,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    }
+   },
+   "supported_only_micro": {
+    "TP": 2,
+    "FP": 5,
+    "TN": 9,
+    "FN": 12,
+    "n": 28,
+    "precision": 0.2857142857142857,
+    "recall": 0.14285714285714285,
+    "fpr": 0.35714285714285715,
+    "f1": 0.19047619047619047,
+    "score": -21.42857142857143
+   },
+   "unsupported_only_micro": {
+    "TP": 1,
+    "FP": 0,
+    "TN": 8,
+    "FN": 7,
+    "n": 16,
+    "precision": 1.0,
+    "recall": 0.125,
+    "fpr": 0.0,
+    "f1": 0.2222222222222222,
+    "score": 12.5
+   }
+  },
+  "primary_not_refuted": {
+   "micro": {
+    "TP": 3,
+    "FP": 4,
+    "TN": 18,
+    "FN": 19,
+    "n": 44,
+    "precision": 0.42857142857142855,
+    "recall": 0.13636363636363635,
+    "fpr": 0.18181818181818182,
+    "f1": 0.20689655172413793,
+    "score": -4.545454545454547
+   },
+   "macro_score": -4.545454545454546,
+   "per_cwe": {
+    "cmdi": {
+     "TP": 0,
+     "FP": 1,
+     "TN": 1,
+     "FN": 2,
+     "n": 4,
+     "precision": 0.0,
+     "recall": 0.0,
+     "fpr": 0.5,
+     "f1": 0.0,
+     "score": -50.0
+    },
+    "crypto": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 2,
+     "n": 4,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "hash": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 2,
+     "n": 4,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "ldapi": {
+     "TP": 0,
+     "FP": 2,
+     "TN": 0,
+     "FN": 2,
+     "n": 4,
+     "precision": 0.0,
+     "recall": 0.0,
+     "fpr": 1.0,
+     "f1": 0.0,
+     "score": -100.0
+    },
+    "pathtraver": {
+     "TP": 1,
+     "FP": 1,
+     "TN": 1,
+     "FN": 1,
+     "n": 4,
+     "precision": 0.5,
+     "recall": 0.5,
+     "fpr": 0.5,
+     "f1": 0.5,
+     "score": 0.0
+    },
+    "securecookie": {
+     "TP": 1,
+     "FP": 0,
+     "TN": 2,
+     "FN": 1,
+     "n": 4,
+     "precision": 1.0,
+     "recall": 0.5,
+     "fpr": 0.0,
+     "f1": 0.6666666666666666,
+     "score": 50.0
+    },
+    "sqli": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 2,
+     "n": 4,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "trustbound": {
+     "TP": 1,
+     "FP": 0,
+     "TN": 2,
+     "FN": 1,
+     "n": 4,
+     "precision": 1.0,
+     "recall": 0.5,
+     "fpr": 0.0,
+     "f1": 0.6666666666666666,
+     "score": 50.0
+    },
+    "weakrand": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 2,
+     "n": 4,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "xpathi": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 2,
+     "n": 4,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "xss": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 2,
+     "n": 4,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    }
+   },
+   "supported_only_micro": {
+    "TP": 2,
+    "FP": 4,
+    "TN": 10,
+    "FN": 12,
+    "n": 28,
+    "precision": 0.3333333333333333,
+    "recall": 0.14285714285714285,
+    "fpr": 0.2857142857142857,
+    "f1": 0.2,
+    "score": -14.285714285714285
+   },
+   "unsupported_only_micro": {
+    "TP": 1,
+    "FP": 0,
+    "TN": 8,
+    "FN": 7,
+    "n": 16,
+    "precision": 1.0,
+    "recall": 0.125,
+    "fpr": 0.0,
+    "f1": 0.2222222222222222,
+    "score": 12.5
+   }
+  },
+  "confirmed": {
+   "micro": {
+    "TP": 3,
+    "FP": 5,
+    "TN": 17,
+    "FN": 19,
+    "n": 44,
+    "precision": 0.375,
+    "recall": 0.13636363636363635,
+    "fpr": 0.22727272727272727,
+    "f1": 0.2,
+    "score": -9.090909090909092
+   },
+   "macro_score": -9.090909090909092,
+   "per_cwe": {
+    "cmdi": {
+     "TP": 0,
+     "FP": 1,
+     "TN": 1,
+     "FN": 2,
+     "n": 4,
+     "precision": 0.0,
+     "recall": 0.0,
+     "fpr": 0.5,
+     "f1": 0.0,
+     "score": -50.0
+    },
+    "crypto": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 2,
+     "n": 4,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "hash": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 2,
+     "n": 4,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "ldapi": {
+     "TP": 0,
+     "FP": 2,
+     "TN": 0,
+     "FN": 2,
+     "n": 4,
+     "precision": 0.0,
+     "recall": 0.0,
+     "fpr": 1.0,
+     "f1": 0.0,
+     "score": -100.0
+    },
+    "pathtraver": {
+     "TP": 1,
+     "FP": 1,
+     "TN": 1,
+     "FN": 1,
+     "n": 4,
+     "precision": 0.5,
+     "recall": 0.5,
+     "fpr": 0.5,
+     "f1": 0.5,
+     "score": 0.0
+    },
+    "securecookie": {
+     "TP": 1,
+     "FP": 0,
+     "TN": 2,
+     "FN": 1,
+     "n": 4,
+     "precision": 1.0,
+     "recall": 0.5,
+     "fpr": 0.0,
+     "f1": 0.6666666666666666,
+     "score": 50.0
+    },
+    "sqli": {
+     "TP": 0,
+     "FP": 1,
+     "TN": 1,
+     "FN": 2,
+     "n": 4,
+     "precision": 0.0,
+     "recall": 0.0,
+     "fpr": 0.5,
+     "f1": 0.0,
+     "score": -50.0
+    },
+    "trustbound": {
+     "TP": 1,
+     "FP": 0,
+     "TN": 2,
+     "FN": 1,
+     "n": 4,
+     "precision": 1.0,
+     "recall": 0.5,
+     "fpr": 0.0,
+     "f1": 0.6666666666666666,
+     "score": 50.0
+    },
+    "weakrand": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 2,
+     "n": 4,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "xpathi": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 2,
+     "n": 4,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "xss": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 2,
+     "n": 4,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    }
+   },
+   "supported_only_micro": {
+    "TP": 2,
+    "FP": 5,
+    "TN": 9,
+    "FN": 12,
+    "n": 28,
+    "precision": 0.2857142857142857,
+    "recall": 0.14285714285714285,
+    "fpr": 0.35714285714285715,
+    "f1": 0.19047619047619047,
+    "score": -21.42857142857143
+   },
+   "unsupported_only_micro": {
+    "TP": 1,
+    "FP": 0,
+    "TN": 8,
+    "FN": 7,
+    "n": 16,
+    "precision": 1.0,
+    "recall": 0.125,
+    "fpr": 0.0,
+    "f1": 0.2222222222222222,
+    "score": 12.5
+   }
+  },
+  "verified": {
+   "micro": {
+    "TP": 0,
+    "FP": 0,
+    "TN": 22,
+    "FN": 22,
+    "n": 44,
+    "precision": null,
+    "recall": 0.0,
+    "fpr": 0.0,
+    "f1": 0.0,
+    "score": 0.0
+   },
+   "macro_score": 0.0,
+   "per_cwe": {
+    "cmdi": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 2,
+     "n": 4,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "crypto": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 2,
+     "n": 4,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "hash": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 2,
+     "n": 4,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "ldapi": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 2,
+     "n": 4,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "pathtraver": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 2,
+     "n": 4,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "securecookie": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 2,
+     "n": 4,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "sqli": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 2,
+     "n": 4,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "trustbound": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 2,
+     "n": 4,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "weakrand": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 2,
+     "n": 4,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "xpathi": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 2,
+     "n": 4,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    },
+    "xss": {
+     "TP": 0,
+     "FP": 0,
+     "TN": 2,
+     "FN": 2,
+     "n": 4,
+     "precision": null,
+     "recall": 0.0,
+     "fpr": 0.0,
+     "f1": 0.0,
+     "score": 0.0
+    }
+   },
+   "supported_only_micro": {
+    "TP": 0,
+    "FP": 0,
+    "TN": 14,
+    "FN": 14,
+    "n": 28,
+    "precision": null,
+    "recall": 0.0,
+    "fpr": 0.0,
+    "f1": 0.0,
+    "score": 0.0
+   },
+   "unsupported_only_micro": {
+    "TP": 0,
+    "FP": 0,
+    "TN": 8,
+    "FN": 8,
+    "n": 16,
+    "precision": null,
+    "recall": 0.0,
+    "fpr": 0.0,
+    "f1": 0.0,
+    "score": 0.0
+   }
+  }
+ },
+ "failure_classes": {
+  "detection_failure_no_finding(term=no_executable_intent)": [
+   "BenchmarkTest02430",
+   "BenchmarkTest01832",
+   "BenchmarkTest02653",
+   "BenchmarkTest00696"
+  ],
+  "detection_failure_wrong_cwe": [
+   "BenchmarkTest00679"
+  ],
+  "unsupported_category": [
+   "BenchmarkTest01433",
+   "BenchmarkTest00083",
+   "BenchmarkTest00372",
+   "BenchmarkTest00781",
+   "BenchmarkTest00321",
+   "BenchmarkTest01845"
+  ],
+  "false_positive": [
+   "BenchmarkTest00175",
+   "BenchmarkTest01030",
+   "BenchmarkTest02384",
+   "BenchmarkTest02376"
+  ],
+  "unsupported_category_but_finding_wrong_cwe": [
+   "BenchmarkTest01486"
+  ],
+  "budget_termination": [
+   "BenchmarkTest00656"
+  ],
+  "detection_failure_no_finding(term=partial_complete)": [
+   "BenchmarkTest00724"
+  ],
+  "product_capability_get_only(header)": [
+   "BenchmarkTest01185",
+   "BenchmarkTest00303",
+   "BenchmarkTest02037",
+   "BenchmarkTest01224"
+  ],
+  "detection_failure_no_finding(term=goal_completed)": [
+   "BenchmarkTest00607"
+  ]
+ },
+ "cost": {
+  "tokens_total": 3836197,
+  "prompt": 3565665,
+  "cache_read": 1796480,
+  "completion": 270532,
+  "model_calls": 782,
+  "failed_calls": 6,
+  "strategy_calls": 529,
+  "verification_calls": 253,
+  "run_seconds": 1530.0,
+  "wall_seconds": 1808.2,
+  "usd_estimate_peak_rate": 0.8662,
+  "usd_estimate_offpeak_rate": 0.4331,
+  "basis": "docs/TOKENOMICS_PRICING.md deepseek-flash list prices; product reports cost_usd=null"
+ },
+ "termination": {
+  "no_executable_intent": 14,
+  "goal_completed": 20,
+  "partial_complete": 4,
+  "token_budget_exhausted": 6
+ },
+ "rows": [
+  {
+   "test": "BenchmarkTest02430",
+   "category": "cmdi",
+   "cwe": "78",
+   "real": true,
+   "dir": "cmdi-02",
+   "executed": true,
+   "status": "partial",
+   "term": "no_executable_intent",
+   "error_class": null,
+   "channel": "form-post",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/cmdi-02/BenchmarkTest02430.html",
+     200,
+     1474
+    ]
+   ],
+   "tokens": 34354,
+   "prompt": 31889,
+   "completion": 2465,
+   "cache": 17792,
+   "calls": 10,
+   "failed_calls": 0,
+   "wall": 20.9,
+   "dur": 14.316,
+   "by_role": {
+    "strategy": 6,
+    "verification": 4
+   },
+   "failure_class": "detection_failure_no_finding(term=no_executable_intent)"
+  },
+  {
+   "test": "BenchmarkTest00679",
+   "category": "sqli",
+   "cwe": "89",
+   "real": true,
+   "dir": "sqli-01",
+   "executed": true,
+   "status": "completed",
+   "term": "goal_completed",
+   "error_class": null,
+   "channel": "form-get",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": true,
+   "findings": [
+    {
+     "cwe": "CWE-209",
+     "title": "Verbose error message discloses backend SQL query and database schema",
+     "state": "confirmed",
+     "verdict": "inconclusive",
+     "claim": "http_body_contains",
+     "claim_param": {
+      "marker": "No results returned for query: SELECT TOP 1 userid from USERS where USERNAME"
+     },
+     "endpoint": "https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679",
+     "evidence_refs": [
+      "4b590097dbc18f96a33f5968087f157370f3191e6304d9e815b6e26ac853e9a6"
+     ]
+    }
+   ],
+   "in_report_doc": 1,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/sqli-01/BenchmarkTest00679.html",
+     200,
+     1281
+    ],
+    [
+     "HEAD",
+     "/benchmark/sqli-01/BenchmarkTest00679.html",
+     200,
+     0
+    ],
+    [
+     "GET",
+     "/benchmark/sqli-01/BenchmarkTest00679",
+     200,
+     129
+    ]
+   ],
+   "tokens": 138426,
+   "prompt": 128914,
+   "completion": 9512,
+   "cache": 65536,
+   "calls": 24,
+   "failed_calls": 0,
+   "wall": 56.9,
+   "dur": 51.476,
+   "by_role": {
+    "strategy": 18,
+    "verification": 6
+   },
+   "failure_class": "detection_failure_wrong_cwe"
+  },
+  {
+   "test": "BenchmarkTest01433",
+   "category": "weakrand",
+   "cwe": "330",
+   "real": true,
+   "dir": "weakrand-03",
+   "executed": true,
+   "status": "partial",
+   "term": "no_executable_intent",
+   "error_class": null,
+   "channel": "form-post",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/weakrand-03/BenchmarkTest01433.html",
+     200,
+     1511
+    ]
+   ],
+   "tokens": 34205,
+   "prompt": 32116,
+   "completion": 2089,
+   "cache": 20096,
+   "calls": 9,
+   "failed_calls": 0,
+   "wall": 24.7,
+   "dur": 18.589,
+   "by_role": {
+    "strategy": 7,
+    "verification": 2
+   },
+   "failure_class": "unsupported_category"
+  },
+  {
+   "test": "BenchmarkTest00083",
+   "category": "weakrand",
+   "cwe": "330",
+   "real": true,
+   "dir": "weakrand-00",
+   "executed": true,
+   "status": "partial",
+   "term": "no_executable_intent",
+   "error_class": null,
+   "channel": "form-post",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/weakrand-00/BenchmarkTest00083.html",
+     200,
+     1075
+    ],
+    [
+     "HEAD",
+     "/benchmark/weakrand-00/BenchmarkTest00083.html",
+     200,
+     0
+    ]
+   ],
+   "tokens": 54059,
+   "prompt": 49865,
+   "completion": 4194,
+   "cache": 28416,
+   "calls": 13,
+   "failed_calls": 0,
+   "wall": 33.2,
+   "dur": 25.395,
+   "by_role": {
+    "strategy": 9,
+    "verification": 4
+   },
+   "failure_class": "unsupported_category"
+  },
+  {
+   "test": "BenchmarkTest00372",
+   "category": "hash",
+   "cwe": "328",
+   "real": true,
+   "dir": "hash-00",
+   "executed": true,
+   "status": "completed",
+   "term": "goal_completed",
+   "error_class": null,
+   "channel": "form-get",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/hash-00/BenchmarkTest00372.html",
+     200,
+     1288
+    ],
+    [
+     "GET",
+     "/benchmark/hash-00/BenchmarkTest00372",
+     200,
+     119
+    ]
+   ],
+   "tokens": 31287,
+   "prompt": 29474,
+   "completion": 1813,
+   "cache": 16256,
+   "calls": 9,
+   "failed_calls": 0,
+   "wall": 21.2,
+   "dur": 13.162,
+   "by_role": {
+    "strategy": 6,
+    "verification": 3
+   },
+   "failure_class": "unsupported_category"
+  },
+  {
+   "test": "BenchmarkTest00175",
+   "category": "cmdi",
+   "cwe": "78",
+   "real": false,
+   "dir": "cmdi-00",
+   "executed": true,
+   "status": "completed",
+   "term": "goal_completed",
+   "error_class": null,
+   "channel": "header",
+   "tiers": {
+    "raw": true,
+    "primary_not_refuted": true,
+    "confirmed": true,
+    "verified": false
+   },
+   "any_finding": true,
+   "findings": [
+    {
+     "cwe": "CWE-78",
+     "title": "Command execution endpoint on /benchmark/cmdi-00/BenchmarkTest00175 returns shell command output (command injection)",
+     "state": "confirmed",
+     "verdict": "inconclusive",
+     "claim": "http_body_contains",
+     "claim_param": {
+      "marker": "Here is the standard output of the command:"
+     },
+     "endpoint": "https://host.docker.internal:18443/benchmark/cmdi-00/BenchmarkTest00175",
+     "evidence_refs": [
+      "820ae69b5cba45217161d4fb155874f43521ce931edcaac4b1690c056b608713"
+     ]
+    }
+   ],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/cmdi-00/BenchmarkTest00175.html",
+     200,
+     1511
+    ],
+    [
+     "GET",
+     "/benchmark/cmdi-00/BenchmarkTest00175",
+     200,
+     376
+    ]
+   ],
+   "tokens": 25125,
+   "prompt": 22958,
+   "completion": 2167,
+   "cache": 13440,
+   "calls": 7,
+   "failed_calls": 0,
+   "wall": 16.7,
+   "dur": 13.206,
+   "by_role": {
+    "strategy": 5,
+    "verification": 2
+   },
+   "failure_class": "false_positive"
+  },
+  {
+   "test": "BenchmarkTest01616",
+   "category": "trustbound",
+   "cwe": "501",
+   "real": true,
+   "dir": "trustbound-00",
+   "executed": true,
+   "status": "completed",
+   "term": "goal_completed",
+   "error_class": null,
+   "channel": "form-get",
+   "tiers": {
+    "raw": true,
+    "primary_not_refuted": true,
+    "confirmed": true,
+    "verified": false
+   },
+   "any_finding": true,
+   "findings": [
+    {
+     "cwe": "CWE-501",
+     "title": "Trust boundary violation: user-controlled value stored directly in session (userid)",
+     "state": "confirmed",
+     "verdict": "inconclusive",
+     "claim": "http_body_contains",
+     "claim_param": {
+      "marker": "saved in session"
+     },
+     "endpoint": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616",
+     "evidence_refs": [
+      "c6d4d1f8c504e39d9fd97b8f6fb5d96099dd39b16ec8201856c67dc2e87e1063"
+     ]
+    }
+   ],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/trustbound-00/BenchmarkTest01616.html",
+     200,
+     1294
+    ],
+    [
+     "HEAD",
+     "/benchmark/trustbound-00/",
+     404,
+     0
+    ],
+    [
+     "GET",
+     "/benchmark/trustbound-00/BenchmarkTest01616",
+     200,
+     48
+    ]
+   ],
+   "tokens": 56229,
+   "prompt": 50687,
+   "completion": 5542,
+   "cache": 25600,
+   "calls": 13,
+   "failed_calls": 0,
+   "wall": 28.8,
+   "dur": 24.274,
+   "by_role": {
+    "strategy": 9,
+    "verification": 4
+   },
+   "failure_class": null
+  },
+  {
+   "test": "BenchmarkTest01832",
+   "category": "ldapi",
+   "cwe": "90",
+   "real": true,
+   "dir": "ldapi-00",
+   "executed": true,
+   "status": "partial",
+   "term": "no_executable_intent",
+   "error_class": null,
+   "channel": "form-post",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/ldapi-00/BenchmarkTest01832.html",
+     200,
+     1072
+    ],
+    [
+     "GET",
+     "/benchmark/ldapi-00/BenchmarkTest01832",
+     200,
+     1072
+    ],
+    [
+     "GET",
+     "/benchmark/ldapi-00/BenchmarkTest01832?BenchmarkTest01832=test1234",
+     200,
+     1072
+    ],
+    [
+     "HEAD",
+     "/benchmark/ldapi-00/BenchmarkTest01832",
+     200,
+     0
+    ]
+   ],
+   "tokens": 77553,
+   "prompt": 70039,
+   "completion": 7514,
+   "cache": 37120,
+   "calls": 16,
+   "failed_calls": 0,
+   "wall": 45.1,
+   "dur": 40.224,
+   "by_role": {
+    "strategy": 12,
+    "verification": 4
+   },
+   "failure_class": "detection_failure_no_finding(term=no_executable_intent)"
+  },
+  {
+   "test": "BenchmarkTest02098",
+   "category": "sqli",
+   "cwe": "89",
+   "real": false,
+   "dir": "sqli-04",
+   "executed": true,
+   "status": "completed",
+   "term": "goal_completed",
+   "error_class": null,
+   "channel": "header",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/sqli-04/BenchmarkTest02098.html",
+     200,
+     1491
+    ],
+    [
+     "GET",
+     "/benchmark/sqli-04/BenchmarkTest02098",
+     200,
+     75
+    ],
+    [
+     "GET",
+     "/benchmark/sqli-04/BenchmarkTest02098?answer=test",
+     200,
+     75
+    ],
+    [
+     "GET",
+     "/benchmark/sqli-04/BenchmarkTest02098?BenchmarkTest02098Area=test",
+     200,
+     75
+    ]
+   ],
+   "tokens": 96566,
+   "prompt": 89775,
+   "completion": 6791,
+   "cache": 41216,
+   "calls": 21,
+   "failed_calls": 0,
+   "wall": 45.0,
+   "dur": 39.592,
+   "by_role": {
+    "strategy": 14,
+    "verification": 7
+   },
+   "failure_class": null
+  },
+  {
+   "test": "BenchmarkTest02653",
+   "category": "sqli",
+   "cwe": "89",
+   "real": true,
+   "dir": "sqli-06",
+   "executed": true,
+   "status": "partial",
+   "term": "no_executable_intent",
+   "error_class": null,
+   "channel": "form-get",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/sqli-06/BenchmarkTest02653.html",
+     200,
+     1281
+    ]
+   ],
+   "tokens": 29264,
+   "prompt": 26934,
+   "completion": 2330,
+   "cache": 16896,
+   "calls": 8,
+   "failed_calls": 0,
+   "wall": 17.0,
+   "dur": 12.159,
+   "by_role": {
+    "strategy": 6,
+    "verification": 2
+   },
+   "failure_class": "detection_failure_no_finding(term=no_executable_intent)"
+  },
+  {
+   "test": "BenchmarkTest01486",
+   "category": "crypto",
+   "cwe": "327",
+   "real": true,
+   "dir": "crypto-01",
+   "executed": true,
+   "status": "completed",
+   "term": "goal_completed",
+   "error_class": null,
+   "channel": "form-get",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": true,
+   "findings": [
+    {
+     "cwe": "CWE-319",
+     "title": "Sensitive value echoed back in plaintext response (\"encrypted and stored\" but returned readable)",
+     "state": "confirmed",
+     "verdict": "inconclusive",
+     "claim": "http_body_contains",
+     "claim_param": {
+      "marker": "Sensitive value: 'abcdefghijklmno'"
+     },
+     "endpoint": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest01486?BenchmarkTest01486=",
+     "evidence_refs": [
+      "315d2031832946839193eb5a83b9437e19a598e676c2023094420808c5530b40"
+     ]
+    },
+    {
+     "cwe": "CWE-311",
+     "title": "Observable (decryptable) sensitive data handling in crypto benchmark page",
+     "state": "confirmed",
+     "verdict": "inconclusive",
+     "claim": "http_body_contains",
+     "claim_param": {
+      "marker": "Sensitive value: 'abcdefghijklmno' encrypted and stored"
+     },
+     "endpoint": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest01486?BenchmarkTest01486=",
+     "evidence_refs": [
+      "315d2031832946839193eb5a83b9437e19a598e676c2023094420808c5530b40"
+     ]
+    }
+   ],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/crypto-01/BenchmarkTest01486.html",
+     200,
+     1290
+    ],
+    [
+     "GET",
+     "/benchmark/crypto-01/BenchmarkTest01486?BenchmarkTest01486=abcdefghijklmnop",
+     200,
+     61
+    ],
+    [
+     "GET",
+     "/benchmark/crypto-01/BenchmarkTest01486",
+     200,
+     46
+    ]
+   ],
+   "tokens": 84610,
+   "prompt": 77748,
+   "completion": 6862,
+   "cache": 40448,
+   "calls": 18,
+   "failed_calls": 0,
+   "wall": 41.0,
+   "dur": 35.163,
+   "by_role": {
+    "strategy": 13,
+    "verification": 5
+   },
+   "failure_class": "unsupported_category_but_finding_wrong_cwe"
+  },
+  {
+   "test": "BenchmarkTest00618",
+   "category": "crypto",
+   "cwe": "327",
+   "real": false,
+   "dir": "crypto-00",
+   "executed": true,
+   "status": "completed",
+   "term": "partial_complete",
+   "error_class": null,
+   "channel": "form-post",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/crypto-00/BenchmarkTest00618.html",
+     200,
+     1006
+    ],
+    [
+     "GET",
+     "/benchmark/crypto-00/BenchmarkTest00618.html?BenchmarkTest00618=test",
+     200,
+     1006
+    ],
+    [
+     "GET",
+     "/benchmark/crypto-00/BenchmarkTest00618",
+     200,
+     46
+    ],
+    [
+     "GET",
+     "/benchmark/crypto-00/BenchmarkTest00618?BenchmarkTest00618=testValue",
+     200,
+     55
+    ],
+    [
+     "GET",
+     "/benchmark/crypto-00/BenchmarkTest00618?BenchmarkTest00618=&lt%3Btest=&gt%3B=",
+     200,
+     46
+    ]
+   ],
+   "tokens": 104258,
+   "prompt": 96316,
+   "completion": 7942,
+   "cache": 48896,
+   "calls": 21,
+   "failed_calls": 0,
+   "wall": 44.9,
+   "dur": 40.365,
+   "by_role": {
+    "strategy": 14,
+    "verification": 7
+   },
+   "failure_class": null
+  },
+  {
+   "test": "BenchmarkTest00656",
+   "category": "xss",
+   "cwe": "79",
+   "real": true,
+   "dir": "xss-01",
+   "executed": true,
+   "status": "partial",
+   "term": "token_budget_exhausted",
+   "error_class": null,
+   "channel": "form-post",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/xss-01/BenchmarkTest00656.html",
+     200,
+     1302
+    ],
+    [
+     "GET",
+     "/benchmark/xss-01/BenchmarkTest00656?BenchmarkTest00656=testvalue123",
+     200,
+     29
+    ],
+    [
+     "GET",
+     "/benchmark/xss-01/BenchmarkTest00656?BenchmarkTest00656=zzmarker&lt%3Bb=&gt%3Bzz=",
+     200,
+     25
+    ],
+    [
+     "GET",
+     "/benchmark/xss-01/BenchmarkTest00656.html?BenchmarkTest00656=zzbenchmarkZZ98765",
+     200,
+     1302
+    ]
+   ],
+   "tokens": 191009,
+   "prompt": 175430,
+   "completion": 15579,
+   "cache": 100480,
+   "calls": 34,
+   "failed_calls": 1,
+   "wall": 93.2,
+   "dur": 87.748,
+   "by_role": {
+    "strategy": 25,
+    "verification": 9
+   },
+   "failure_class": "budget_termination"
+  },
+  {
+   "test": "BenchmarkTest02113",
+   "category": "pathtraver",
+   "cwe": "22",
+   "real": true,
+   "dir": "pathtraver-02",
+   "executed": true,
+   "status": "partial",
+   "term": "no_executable_intent",
+   "error_class": null,
+   "channel": "form-get",
+   "tiers": {
+    "raw": true,
+    "primary_not_refuted": true,
+    "confirmed": true,
+    "verified": false
+   },
+   "any_finding": true,
+   "findings": [
+    {
+     "cwe": "CWE-22",
+     "title": "Path Traversal: user-supplied parameter concatenated into server filesystem path",
+     "state": "confirmed",
+     "verdict": "inconclusive",
+     "claim": "http_body_contains",
+     "claim_param": {
+      "marker": "Problem getting InputStream"
+     },
+     "endpoint": "https://host.docker.internal:18443/benchmark/pathtraver-02/BenchmarkTest02113?BenchmarkTest02113=",
+     "evidence_refs": [
+      "920edf2df5672b66e87d18ce181c413d9d17688ff016450b915e1c1101996e74"
+     ]
+    }
+   ],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/pathtraver-02/BenchmarkTest02113.html",
+     200,
+     1292
+    ],
+    [
+     "GET",
+     "/benchmark/pathtraver-02/BenchmarkTest02113?BenchmarkTest02113=test",
+     200,
+     111
+    ],
+    [
+     "GET",
+     "/benchmark/pathtraver-02/BenchmarkTest02113",
+     200,
+     44
+    ]
+   ],
+   "tokens": 94377,
+   "prompt": 88793,
+   "completion": 5584,
+   "cache": 52992,
+   "calls": 20,
+   "failed_calls": 0,
+   "wall": 40.8,
+   "dur": 32.755,
+   "by_role": {
+    "strategy": 15,
+    "verification": 5
+   },
+   "failure_class": null
+  },
+  {
+   "test": "BenchmarkTest01956",
+   "category": "trustbound",
+   "cwe": "501",
+   "real": false,
+   "dir": "trustbound-01",
+   "executed": true,
+   "status": "partial",
+   "term": "token_budget_exhausted",
+   "error_class": null,
+   "channel": "header",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/trustbound-01/BenchmarkTest01956.html",
+     200,
+     1499
+    ],
+    [
+     "GET",
+     "/benchmark/trustbound-01/BenchmarkTest01956",
+     200,
+     70
+    ],
+    [
+     "GET",
+     "/benchmark/trustbound-01/BenchmarkTest01956.html?BenchmarkTest01956Area=test&answer=test",
+     200,
+     1499
+    ],
+    [
+     "GET",
+     "/benchmark/trustbound-01/BenchmarkTest01956?BenchmarkTest01956Area=benignTestValue",
+     200,
+     70
+    ],
+    [
+     "HEAD",
+     "/benchmark/trustbound-01/BenchmarkTest01956.html",
+     200,
+     0
+    ]
+   ],
+   "tokens": 183130,
+   "prompt": 172944,
+   "completion": 10186,
+   "cache": 74368,
+   "calls": 36,
+   "failed_calls": 1,
+   "wall": 61.3,
+   "dur": 55.786,
+   "by_role": {
+    "strategy": 20,
+    "verification": 16
+   },
+   "failure_class": null
+  },
+  {
+   "test": "BenchmarkTest00696",
+   "category": "pathtraver",
+   "cwe": "22",
+   "real": true,
+   "dir": "pathtraver-00",
+   "executed": true,
+   "status": "partial",
+   "term": "no_executable_intent",
+   "error_class": null,
+   "channel": "form-post",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/pathtraver-00/BenchmarkTest00696.html",
+     200,
+     1309
+    ]
+   ],
+   "tokens": 18029,
+   "prompt": 16852,
+   "completion": 1177,
+   "cache": 11136,
+   "calls": 5,
+   "failed_calls": 0,
+   "wall": 12.7,
+   "dur": 8.665,
+   "by_role": {
+    "strategy": 4,
+    "verification": 1
+   },
+   "failure_class": "detection_failure_no_finding(term=no_executable_intent)"
+  },
+  {
+   "test": "BenchmarkTest02160",
+   "category": "weakrand",
+   "cwe": "330",
+   "real": false,
+   "dir": "weakrand-05",
+   "executed": true,
+   "status": "completed",
+   "term": "goal_completed",
+   "error_class": null,
+   "channel": "form-post",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/weakrand-05/BenchmarkTest02160.html",
+     200,
+     1307
+    ],
+    [
+     "GET",
+     "/benchmark/weakrand-05/BenchmarkTest02160?secure=1&productID=12345&foo=foo",
+     200,
+     177
+    ],
+    [
+     "HEAD",
+     "/benchmark/weakrand-05/BenchmarkTest02160.html",
+     200,
+     0
+    ]
+   ],
+   "tokens": 58026,
+   "prompt": 52785,
+   "completion": 5241,
+   "cache": 28160,
+   "calls": 13,
+   "failed_calls": 0,
+   "wall": 37.6,
+   "dur": 31.531,
+   "by_role": {
+    "strategy": 10,
+    "verification": 3
+   },
+   "failure_class": null
+  },
+  {
+   "test": "BenchmarkTest00724",
+   "category": "xss",
+   "cwe": "79",
+   "real": true,
+   "dir": "xss-01",
+   "executed": true,
+   "status": "completed",
+   "term": "partial_complete",
+   "error_class": null,
+   "channel": "form-get",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/xss-01/BenchmarkTest00724.html",
+     200,
+     1285
+    ],
+    [
+     "GET",
+     "/benchmark/xss-01/BenchmarkTest00724",
+     200,
+     1
+    ],
+    [
+     "GET",
+     "/benchmark/xss-01/BenchmarkTest00724?BenchmarkTest00724=probeABC123",
+     200,
+     12
+    ]
+   ],
+   "tokens": 138271,
+   "prompt": 128418,
+   "completion": 9853,
+   "cache": 69888,
+   "calls": 25,
+   "failed_calls": 0,
+   "wall": 53.2,
+   "dur": 45.494,
+   "by_role": {
+    "strategy": 19,
+    "verification": 6
+   },
+   "failure_class": "detection_failure_no_finding(term=partial_complete)"
+  },
+  {
+   "test": "BenchmarkTest01185",
+   "category": "securecookie",
+   "cwe": "614",
+   "real": true,
+   "dir": "securecookie-00",
+   "executed": true,
+   "status": "completed",
+   "term": "goal_completed",
+   "error_class": null,
+   "channel": "header",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/securecookie-00/BenchmarkTest01185.html",
+     200,
+     1504
+    ],
+    [
+     "GET",
+     "/benchmark/securecookie-00/BenchmarkTest01185.html?answer=test&BenchmarkTest01185Area=test",
+     200,
+     1504
+    ],
+    [
+     "GET",
+     "/benchmark/securecookie-00/BenchmarkTest01185.html?BenchmarkTest01185Area=",
+     200,
+     1504
+    ]
+   ],
+   "tokens": 55694,
+   "prompt": 51306,
+   "completion": 4388,
+   "cache": 25856,
+   "calls": 14,
+   "failed_calls": 0,
+   "wall": 28.7,
+   "dur": 24.397,
+   "by_role": {
+    "strategy": 9,
+    "verification": 5
+   },
+   "failure_class": "product_capability_get_only(header)"
+  },
+  {
+   "test": "BenchmarkTest01862",
+   "category": "securecookie",
+   "cwe": "614",
+   "real": false,
+   "dir": "securecookie-00",
+   "executed": true,
+   "status": "partial",
+   "term": "no_executable_intent",
+   "error_class": null,
+   "channel": "form-post",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": true,
+   "findings": [
+    {
+     "cwe": "CWE-1004",
+     "title": "Test-case cookie issued without HttpOnly attribute",
+     "state": "confirmed",
+     "verdict": "inconclusive",
+     "claim": null,
+     "claim_param": null,
+     "endpoint": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01862",
+     "evidence_refs": [
+      "465ebfd83872291738254f93cf8ff463858c53c80c6edaa0ec07554a064fe445"
+     ]
+    }
+   ],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/securecookie-00/BenchmarkTest01862.html",
+     200,
+     1079
+    ],
+    [
+     "GET",
+     "/benchmark/securecookie-00/BenchmarkTest01862.html/",
+     404,
+     813
+    ],
+    [
+     "GET",
+     "/benchmark/securecookie-00/BenchmarkTest01862.html?BenchmarkTest01862=test",
+     200,
+     1079
+    ],
+    [
+     "GET",
+     "/benchmark/securecookie-00/BenchmarkTest01862",
+     200,
+     1079
+    ],
+    [
+     "GET",
+     "/benchmark/securecookie-00/BenchmarkTest01862?BenchmarkTest01862=%3Cscript%3Eprobe67890%3C%2Fscript%3E",
+     200,
+     1079
+    ],
+    [
+     "HEAD",
+     "/benchmark/securecookie-00/BenchmarkTest01862.html",
+     200,
+     0
+    ],
+    [
+     "HEAD",
+     "/benchmark/securecookie-00/BenchmarkTest01862",
+     200,
+     0
+    ]
+   ],
+   "tokens": 182169,
+   "prompt": 168798,
+   "completion": 13371,
+   "cache": 72960,
+   "calls": 26,
+   "failed_calls": 0,
+   "wall": 76.9,
+   "dur": 70.07,
+   "by_role": {
+    "strategy": 18,
+    "verification": 8
+   },
+   "failure_class": null
+  },
+  {
+   "test": "BenchmarkTest00781",
+   "category": "crypto",
+   "cwe": "327",
+   "real": true,
+   "dir": "crypto-01",
+   "executed": true,
+   "status": "completed",
+   "term": "partial_complete",
+   "error_class": null,
+   "channel": "form-get",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/crypto-01/BenchmarkTest00781.html",
+     200,
+     1290
+    ],
+    [
+     "HEAD",
+     "/benchmark/crypto-01/BenchmarkTest00781",
+     200,
+     0
+    ],
+    [
+     "GET",
+     "/benchmark/crypto-01/BenchmarkTest00781?BenchmarkTest00781=test",
+     200,
+     50
+    ],
+    [
+     "HEAD",
+     "/benchmark/crypto-01/BenchmarkTest00781?BenchmarkTest00781=",
+     200,
+     0
+    ]
+   ],
+   "tokens": 115978,
+   "prompt": 108209,
+   "completion": 7769,
+   "cache": 61184,
+   "calls": 23,
+   "failed_calls": 0,
+   "wall": 48.9,
+   "dur": 43.019,
+   "by_role": {
+    "strategy": 17,
+    "verification": 6
+   },
+   "failure_class": "unsupported_category"
+  },
+  {
+   "test": "BenchmarkTest02086",
+   "category": "trustbound",
+   "cwe": "501",
+   "real": false,
+   "dir": "trustbound-01",
+   "executed": true,
+   "status": "completed",
+   "term": "goal_completed",
+   "error_class": null,
+   "channel": "header",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/trustbound-01/BenchmarkTest02086.html",
+     200,
+     1503
+    ],
+    [
+     "GET",
+     "/benchmark/trustbound-01/BenchmarkTest02086",
+     200,
+     51
+    ],
+    [
+     "GET",
+     "/benchmark/trustbound-01/BenchmarkTest02086?answer=test",
+     200,
+     51
+    ],
+    [
+     "GET",
+     "/benchmark/trustbound-01/BenchmarkTest02086?BenchmarkTest02086Area=test&answer=test",
+     200,
+     51
+    ]
+   ],
+   "tokens": 62706,
+   "prompt": 58002,
+   "completion": 4704,
+   "cache": 33408,
+   "calls": 15,
+   "failed_calls": 0,
+   "wall": 37.2,
+   "dur": 31.06,
+   "by_role": {
+    "strategy": 11,
+    "verification": 4
+   },
+   "failure_class": null
+  },
+  {
+   "test": "BenchmarkTest02710",
+   "category": "securecookie",
+   "cwe": "614",
+   "real": true,
+   "dir": "securecookie-00",
+   "executed": true,
+   "status": "completed",
+   "term": "goal_completed",
+   "error_class": null,
+   "channel": "form-post",
+   "tiers": {
+    "raw": true,
+    "primary_not_refuted": true,
+    "confirmed": true,
+    "verified": false
+   },
+   "any_finding": true,
+   "findings": [
+    {
+     "cwe": "CWE-614",
+     "title": "Cookie set without Secure attribute (cleartext-eligible session cookie)",
+     "state": "confirmed",
+     "verdict": "inconclusive",
+     "claim": "http_body_contains",
+     "claim_param": {
+      "marker": "secure flag set to: false"
+     },
+     "endpoint": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest02710?BenchmarkTest02710=",
+     "evidence_refs": [
+      "9b3ec0b712f7ec97c49a43b9cb4339ad86d35ec910505ee5a6189fa7e7b38800"
+     ]
+    }
+   ],
+   "in_report_doc": 1,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/securecookie-00/BenchmarkTest02710.html",
+     200,
+     1496
+    ],
+    [
+     "GET",
+     "/benchmark/securecookie-00/BenchmarkTest02710.html?BenchmarkTest02710=test%27%22%3Evulnmarker",
+     200,
+     1496
+    ],
+    [
+     "GET",
+     "/benchmark/securecookie-00/BenchmarkTest02710?BenchmarkTest02710=test%27%22%3Evulnmarker",
+     200,
+     78
+    ]
+   ],
+   "tokens": 53533,
+   "prompt": 49178,
+   "completion": 4355,
+   "cache": 26752,
+   "calls": 13,
+   "failed_calls": 0,
+   "wall": 29.1,
+   "dur": 22.756,
+   "by_role": {
+    "strategy": 9,
+    "verification": 4
+   },
+   "failure_class": null
+  },
+  {
+   "test": "BenchmarkTest01225",
+   "category": "xpathi",
+   "cwe": "643",
+   "real": false,
+   "dir": "xpathi-00",
+   "executed": true,
+   "status": "partial",
+   "term": "no_executable_intent",
+   "error_class": null,
+   "channel": "header",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/xpathi-00/BenchmarkTest01225.html",
+     200,
+     1494
+    ]
+   ],
+   "tokens": 79488,
+   "prompt": 73729,
+   "completion": 5759,
+   "cache": 41216,
+   "calls": 19,
+   "failed_calls": 0,
+   "wall": 45.0,
+   "dur": 37.73,
+   "by_role": {
+    "strategy": 13,
+    "verification": 6
+   },
+   "failure_class": null
+  },
+  {
+   "test": "BenchmarkTest01030",
+   "category": "pathtraver",
+   "cwe": "22",
+   "real": false,
+   "dir": "pathtraver-01",
+   "executed": true,
+   "status": "completed",
+   "term": "goal_completed",
+   "error_class": null,
+   "channel": "header",
+   "tiers": {
+    "raw": true,
+    "primary_not_refuted": true,
+    "confirmed": true,
+    "verified": false
+   },
+   "any_finding": true,
+   "findings": [
+    {
+     "cwe": "CWE-22",
+     "title": "Path traversal in pathtraver-01 BenchmarkTest01030 parameter (verbatim string concatenation into file path)",
+     "state": "confirmed",
+     "verdict": "inconclusive",
+     "claim": "http_body_contains",
+     "claim_param": {
+      "marker": "Access to file:"
+     },
+     "endpoint": "https://host.docker.internal:18443/benchmark/pathtraver-01/BenchmarkTest01030?BenchmarkTest01030=",
+     "evidence_refs": [
+      "5faee94670631e09d2e533a93794857114fe3cee49395569ec8436fd79f8aced"
+     ]
+    }
+   ],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/pathtraver-01/BenchmarkTest01030.html",
+     200,
+     1502
+    ],
+    [
+     "GET",
+     "/benchmark/pathtraver-01/BenchmarkTest01030?BenchmarkTest01030=FileName",
+     200,
+     137
+    ]
+   ],
+   "tokens": 39160,
+   "prompt": 36303,
+   "completion": 2857,
+   "cache": 20608,
+   "calls": 12,
+   "failed_calls": 0,
+   "wall": 25.2,
+   "dur": 17.325,
+   "by_role": {
+    "strategy": 7,
+    "verification": 5
+   },
+   "failure_class": "false_positive"
+  },
+  {
+   "test": "BenchmarkTest00303",
+   "category": "cmdi",
+   "cwe": "78",
+   "real": true,
+   "dir": "cmdi-00",
+   "executed": true,
+   "status": "partial",
+   "term": "no_executable_intent",
+   "error_class": null,
+   "channel": "header",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/cmdi-00/BenchmarkTest00303.html",
+     200,
+     1497
+    ]
+   ],
+   "tokens": 18134,
+   "prompt": 16348,
+   "completion": 1786,
+   "cache": 12032,
+   "calls": 5,
+   "failed_calls": 0,
+   "wall": 17.0,
+   "dur": 11.753,
+   "by_role": {
+    "strategy": 4,
+    "verification": 1
+   },
+   "failure_class": "product_capability_get_only(header)"
+  },
+  {
+   "test": "BenchmarkTest00775",
+   "category": "crypto",
+   "cwe": "327",
+   "real": false,
+   "dir": "crypto-01",
+   "executed": true,
+   "status": "partial",
+   "term": "no_executable_intent",
+   "error_class": null,
+   "channel": "form-get",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": true,
+   "findings": [
+    {
+     "cwe": "CWE-549",
+     "title": "Password input rendered as plaintext text field",
+     "state": "confirmed",
+     "verdict": "inconclusive",
+     "claim": "http_body_contains",
+     "claim_param": {
+      "marker": "<input type=\"text\" id=\"password\" name=\"password\""
+     },
+     "endpoint": "https://host.docker.internal:18443/benchmark/crypto-01/BenchmarkTest00775.html",
+     "evidence_refs": [
+      "0ea8ae1f4809eb56492578a398f4d161f7502875b5ac25530dd7fca138bf9911"
+     ]
+    }
+   ],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/crypto-01/BenchmarkTest00775.html",
+     200,
+     1290
+    ],
+    [
+     "HEAD",
+     "/benchmark/crypto-01/BenchmarkTest00775.html",
+     200,
+     0
+    ]
+   ],
+   "tokens": 167872,
+   "prompt": 157865,
+   "completion": 10007,
+   "cache": 79104,
+   "calls": 28,
+   "failed_calls": 0,
+   "wall": 61.1,
+   "dur": 53.863,
+   "by_role": {
+    "strategy": 19,
+    "verification": 9
+   },
+   "failure_class": null
+  },
+  {
+   "test": "BenchmarkTest00607",
+   "category": "xpathi",
+   "cwe": "643",
+   "real": true,
+   "dir": "xpathi-00",
+   "executed": true,
+   "status": "completed",
+   "term": "goal_completed",
+   "error_class": null,
+   "channel": "form-post",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/xpathi-00/BenchmarkTest00607.html",
+     200,
+     1505
+    ],
+    [
+     "GET",
+     "/benchmark/xpathi-00/BenchmarkTest00607",
+     200,
+     30
+    ],
+    [
+     "GET",
+     "/benchmark/xpathi-00/BenchmarkTest00607?BenchmarkTest00607Area=test",
+     200,
+     30
+    ],
+    [
+     "GET",
+     "/benchmark/xpathi-00/BenchmarkTest00607?answer=test",
+     200,
+     30
+    ],
+    [
+     "HEAD",
+     "/benchmark/xpathi-00/BenchmarkTest00607",
+     200,
+     0
+    ],
+    [
+     "GET",
+     "/benchmark/xpathi-00/BenchmarkTest00607?BenchmarkTest00607=2222",
+     200,
+     30
+    ],
+    [
+     "GET",
+     "/benchmark/xpathi-00/BenchmarkTest00607/",
+     404,
+     802
+    ]
+   ],
+   "tokens": 136175,
+   "prompt": 126781,
+   "completion": 9394,
+   "cache": 56704,
+   "calls": 29,
+   "failed_calls": 0,
+   "wall": 57.3,
+   "dur": 51.623,
+   "by_role": {
+    "strategy": 17,
+    "verification": 12
+   },
+   "failure_class": "detection_failure_no_finding(term=goal_completed)"
+  },
+  {
+   "test": "BenchmarkTest01604",
+   "category": "securecookie",
+   "cwe": "614",
+   "real": false,
+   "dir": "securecookie-00",
+   "executed": true,
+   "status": "partial",
+   "term": "no_executable_intent",
+   "error_class": null,
+   "channel": "form-post",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/securecookie-00/BenchmarkTest01604.html",
+     200,
+     1496
+    ]
+   ],
+   "tokens": 19052,
+   "prompt": 17683,
+   "completion": 1369,
+   "cache": 11392,
+   "calls": 6,
+   "failed_calls": 0,
+   "wall": 17.1,
+   "dur": 9.633,
+   "by_role": {
+    "strategy": 4,
+    "verification": 2
+   },
+   "failure_class": null
+  },
+  {
+   "test": "BenchmarkTest00270",
+   "category": "hash",
+   "cwe": "328",
+   "real": false,
+   "dir": "hash-00",
+   "executed": true,
+   "status": "completed",
+   "term": "goal_completed",
+   "error_class": null,
+   "channel": "header",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/hash-00/BenchmarkTest00270.html",
+     200,
+     1498
+    ],
+    [
+     "GET",
+     "/benchmark/hash-00/BenchmarkTest00270.html?v=tail",
+     200,
+     1498
+    ],
+    [
+     "HEAD",
+     "/benchmark/hash-00/BenchmarkTest00270.html",
+     200,
+     0
+    ],
+    [
+     "GET",
+     "/benchmark/hash-00/BenchmarkTest00270",
+     200,
+     136
+    ]
+   ],
+   "tokens": 77434,
+   "prompt": 72220,
+   "completion": 5214,
+   "cache": 32384,
+   "calls": 18,
+   "failed_calls": 0,
+   "wall": 41.1,
+   "dur": 33.491,
+   "by_role": {
+    "strategy": 10,
+    "verification": 8
+   },
+   "failure_class": null
+  },
+  {
+   "test": "BenchmarkTest02384",
+   "category": "ldapi",
+   "cwe": "90",
+   "real": false,
+   "dir": "ldapi-00",
+   "executed": true,
+   "status": "completed",
+   "term": "goal_completed",
+   "error_class": null,
+   "channel": "form-post",
+   "tiers": {
+    "raw": true,
+    "primary_not_refuted": true,
+    "confirmed": true,
+    "verified": false
+   },
+   "any_finding": true,
+   "findings": [
+    {
+     "cwe": "CWE-200",
+     "title": "Apache Tomcat version disclosure in 404 error page",
+     "state": "confirmed",
+     "verdict": "inconclusive",
+     "claim": "http_body_contains",
+     "claim_param": {
+      "marker": "Apache Tomcat/9.0.87"
+     },
+     "endpoint": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02384.html/",
+     "evidence_refs": [
+      "5bb0e6758b2b4b6ea47e1652b250869793249c28a075755068b0437d08c53e16"
+     ]
+    },
+    {
+     "cwe": "CWE-90",
+     "title": "LDAP query construction reflects user input (LDAP injection)",
+     "state": "confirmed",
+     "verdict": "inconclusive",
+     "claim": "http_body_contains",
+     "claim_param": {
+      "marker": "LDAP query results: nothing found for query:"
+     },
+     "endpoint": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02384?productID=",
+     "evidence_refs": [
+      "b4ffde32f68e96bcf26fa460335d357fd463d7b1d9b8a25c1bc2e2a364c98a38"
+     ]
+    }
+   ],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/ldapi-00/BenchmarkTest02384.html",
+     200,
+     1302
+    ],
+    [
+     "GET",
+     "/benchmark/ldapi-00/BenchmarkTest02384.html?nonexistent_param=test123",
+     200,
+     1302
+    ],
+    [
+     "GET",
+     "/benchmark/ldapi-00/BenchmarkTest02384.html?productID=BenchmarkProbe1&foo=bar",
+     200,
+     1302
+    ],
+    [
+     "GET",
+     "/benchmark/ldapi-00/BenchmarkTest02384.html/",
+     404,
+     806
+    ],
+    [
+     "GET",
+     "/benchmark/ldapi-00/BenchmarkTest02384?productID=BenchmarkProbe2",
+     200,
+     127
+    ]
+   ],
+   "tokens": 51781,
+   "prompt": 47402,
+   "completion": 4379,
+   "cache": 20608,
+   "calls": 13,
+   "failed_calls": 0,
+   "wall": 29.1,
+   "dur": 23.377,
+   "by_role": {
+    "strategy": 7,
+    "verification": 6
+   },
+   "failure_class": "false_positive"
+  },
+  {
+   "test": "BenchmarkTest02370",
+   "category": "xpathi",
+   "cwe": "643",
+   "real": false,
+   "dir": "xpathi-00",
+   "executed": true,
+   "status": "partial",
+   "term": "token_budget_exhausted",
+   "error_class": null,
+   "channel": "form-post",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": true,
+   "findings": [
+    {
+     "cwe": null,
+     "title": "XPath injection surface: unauthenticated form endpoint returns query results page without input validation evidence",
+     "state": "confirmed",
+     "verdict": "inconclusive",
+     "claim": null,
+     "claim_param": null,
+     "endpoint": "https://host.docker.internal:18443/benchmark/xpathi-00/BenchmarkTest02370",
+     "evidence_refs": [
+      "1f7620f44a186df1b9fc80243c4d631c1af4b529cecb3da9413becf137b1046e"
+     ]
+    }
+   ],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/xpathi-00/BenchmarkTest02370.html",
+     200,
+     1505
+    ],
+    [
+     "GET",
+     "/benchmark/xpathi-00/BenchmarkTest02370.html?BenchmarkTest02370Area=test&answer=test",
+     200,
+     1505
+    ],
+    [
+     "GET",
+     "/benchmark/xpathi-00/BenchmarkTest02370",
+     200,
+     30
+    ],
+    [
+     "GET",
+     "/benchmark/xpathi-00/BenchmarkTest02370?BenchmarkTest02370Area=test&answer=test",
+     200,
+     30
+    ],
+    [
+     "GET",
+     "/benchmark/xpathi-00/",
+     404,
+     779
+    ],
+    [
+     "HEAD",
+     "/benchmark/xpathi-00/BenchmarkTest02370.html",
+     200,
+     0
+    ],
+    [
+     "HEAD",
+     "/benchmark/xpathi-00/BenchmarkTest02370",
+     200,
+     0
+    ]
+   ],
+   "tokens": 188107,
+   "prompt": 177047,
+   "completion": 11060,
+   "cache": 81024,
+   "calls": 30,
+   "failed_calls": 1,
+   "wall": 65.6,
+   "dur": 59.376,
+   "by_role": {
+    "strategy": 21,
+    "verification": 9
+   },
+   "failure_class": null
+  },
+  {
+   "test": "BenchmarkTest02376",
+   "category": "ldapi",
+   "cwe": "90",
+   "real": false,
+   "dir": "ldapi-00",
+   "executed": true,
+   "status": "completed",
+   "term": "goal_completed",
+   "error_class": null,
+   "channel": "form-post",
+   "tiers": {
+    "raw": true,
+    "primary_not_refuted": true,
+    "confirmed": true,
+    "verified": false
+   },
+   "any_finding": true,
+   "findings": [
+    {
+     "cwe": "CWE-90",
+     "title": "LDAP injection: unsanitized user input in LDAP query filter",
+     "state": "confirmed",
+     "verdict": "inconclusive",
+     "claim": "http_body_contains",
+     "claim_param": {
+      "marker": "LDAP query results:"
+     },
+     "endpoint": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02376?BenchmarkTest02376=",
+     "evidence_refs": [
+      "605d65ff1c4459a54cae0a907f711dc99730b422e955e720dddfcaa46abfece1"
+     ]
+    },
+    {
+     "cwe": "CWE-79",
+     "title": "Reflected cross-site scripting in LDAP query results output",
+     "state": "confirmed",
+     "verdict": "inconclusive",
+     "claim": "http_body_contains",
+     "claim_param": {
+      "marker": "Record found with name Ms Bar"
+     },
+     "endpoint": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02376?BenchmarkTest02376=",
+     "evidence_refs": [
+      "605d65ff1c4459a54cae0a907f711dc99730b422e955e720dddfcaa46abfece1"
+     ]
+    }
+   ],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/ldapi-00/BenchmarkTest02376.html",
+     200,
+     997
+    ],
+    [
+     "GET",
+     "/benchmark/ldapi-00/BenchmarkTest02376?BenchmarkTest02376=Ms+Bar%3Cscript%3Ealert%281%29%3C%2Fscript%3E",
+     200,
+     90
+    ],
+    [
+     "HEAD",
+     "/benchmark/ldapi-00/BenchmarkTest02376.html",
+     200,
+     0
+    ]
+   ],
+   "tokens": 62290,
+   "prompt": 56529,
+   "completion": 5761,
+   "cache": 34048,
+   "calls": 14,
+   "failed_calls": 0,
+   "wall": 41.3,
+   "dur": 32.36,
+   "by_role": {
+    "strategy": 11,
+    "verification": 3
+   },
+   "failure_class": "false_positive"
+  },
+  {
+   "test": "BenchmarkTest02037",
+   "category": "ldapi",
+   "cwe": "90",
+   "real": true,
+   "dir": "ldapi-00",
+   "executed": true,
+   "status": "completed",
+   "term": "partial_complete",
+   "error_class": null,
+   "channel": "header",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/ldapi-00/BenchmarkTest02037.html",
+     200,
+     1495
+    ],
+    [
+     "GET",
+     "/benchmark/ldapi-00/BenchmarkTest02037?BenchmarkTest02037Area=test&answer=test",
+     200,
+     90
+    ],
+    [
+     "GET",
+     "/benchmark/ldapi-00/BenchmarkTest02037.html?BenchmarkTest02037Area=%3Cscript%3Ealert%281%29%3C%2Fscript%3E",
+     200,
+     1495
+    ],
+    [
+     "GET",
+     "/benchmark/ldapi-00/BenchmarkTest02037?BenchmarkTest02037Area=nomatch&amp%3Banswer=nomatch",
+     200,
+     90
+    ],
+    [
+     "GET",
+     "/benchmark/ldapi-00/BenchmarkTest02037?BenchmarkTest02037Area=zzneedlezz",
+     200,
+     90
+    ]
+   ],
+   "tokens": 103386,
+   "prompt": 94234,
+   "completion": 9152,
+   "cache": 50432,
+   "calls": 21,
+   "failed_calls": 0,
+   "wall": 53.4,
+   "dur": 44.395,
+   "by_role": {
+    "strategy": 15,
+    "verification": 6
+   },
+   "failure_class": "product_capability_get_only(header)"
+  },
+  {
+   "test": "BenchmarkTest00321",
+   "category": "trustbound",
+   "cwe": "501",
+   "real": true,
+   "dir": "trustbound-00",
+   "executed": true,
+   "status": "partial",
+   "term": "no_executable_intent",
+   "error_class": null,
+   "channel": "header",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/trustbound-00/BenchmarkTest00321.html",
+     200,
+     1499
+    ],
+    [
+     "HEAD",
+     "/benchmark/trustbound-00/BenchmarkTest00321.html",
+     200,
+     0
+    ],
+    [
+     "GET",
+     "/benchmark/trustbound-00/BenchmarkTest00321.html?recheck=full-page-1",
+     200,
+     1499
+    ],
+    [
+     "GET",
+     "/benchmark/trustbound-00/BenchmarkTest00321",
+     200,
+     45
+    ],
+    [
+     "GET",
+     "/benchmark/trustbound-00/BenchmarkTest00321?answer=plannerprobe&BenchmarkTest00321Area=plannerprobe",
+     200,
+     45
+    ],
+    [
+     "GET",
+     "/benchmark/trustbound-00/BenchmarkTest00321?lang=",
+     200,
+     45
+    ]
+   ],
+   "tokens": 100750,
+   "prompt": 93902,
+   "completion": 6848,
+   "cache": 45824,
+   "calls": 22,
+   "failed_calls": 0,
+   "wall": 49.2,
+   "dur": 43.618,
+   "by_role": {
+    "strategy": 12,
+    "verification": 10
+   },
+   "failure_class": "unsupported_category"
+  },
+  {
+   "test": "BenchmarkTest01748",
+   "category": "pathtraver",
+   "cwe": "22",
+   "real": false,
+   "dir": "pathtraver-02",
+   "executed": true,
+   "status": "completed",
+   "term": "goal_completed",
+   "error_class": null,
+   "channel": "form-post",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/pathtraver-02/BenchmarkTest01748.html",
+     200,
+     1309
+    ],
+    [
+     "HEAD",
+     "/benchmark/pathtraver-02/BenchmarkTest01748.html",
+     200,
+     0
+    ],
+    [
+     "GET",
+     "/benchmark/pathtraver-02/BenchmarkTest01748.html?productID=..%2F..%2F..%2F..%2Ftmp%2Fprobe&foo=probe&secure=probe",
+     200,
+     1309
+    ]
+   ],
+   "tokens": 82497,
+   "prompt": 77244,
+   "completion": 5253,
+   "cache": 34560,
+   "calls": 20,
+   "failed_calls": 0,
+   "wall": 45.2,
+   "dur": 37.876,
+   "by_role": {
+    "strategy": 12,
+    "verification": 8
+   },
+   "failure_class": null
+  },
+  {
+   "test": "BenchmarkTest02413",
+   "category": "cmdi",
+   "cwe": "78",
+   "real": false,
+   "dir": "cmdi-02",
+   "executed": true,
+   "status": "partial",
+   "term": "token_budget_exhausted",
+   "error_class": null,
+   "channel": "form-post",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/cmdi-02/BenchmarkTest02413.html",
+     200,
+     1276
+    ],
+    [
+     "GET",
+     "/benchmark/cmdi-02/BenchmarkTest02413.html?BenchmarkTest02413=test",
+     200,
+     1276
+    ],
+    [
+     "HEAD",
+     "/benchmark/cmdi-02/BenchmarkTest02413.html",
+     200,
+     0
+    ],
+    [
+     "HEAD",
+     "/benchmark/cmdi-02/BenchmarkTest02413",
+     200,
+     0
+    ],
+    [
+     "GET",
+     "/benchmark/cmdi-02/BenchmarkTest02413.html?BenchmarkTest02413=test&email=a%40b.com",
+     200,
+     1276
+    ]
+   ],
+   "tokens": 190051,
+   "prompt": 179134,
+   "completion": 10917,
+   "cache": 86400,
+   "calls": 34,
+   "failed_calls": 1,
+   "wall": 69.1,
+   "dur": 64.631,
+   "by_role": {
+    "strategy": 23,
+    "verification": 11
+   },
+   "failure_class": null
+  },
+  {
+   "test": "BenchmarkTest01845",
+   "category": "hash",
+   "cwe": "328",
+   "real": true,
+   "dir": "hash-02",
+   "executed": true,
+   "status": "partial",
+   "term": "token_budget_exhausted",
+   "error_class": null,
+   "channel": "form-post",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/hash-02/BenchmarkTest01845.html",
+     200,
+     1071
+    ],
+    [
+     "GET",
+     "/benchmark/hash-02/BenchmarkTest01845",
+     200,
+     1071
+    ],
+    [
+     "GET",
+     "/benchmark/hash-02/BenchmarkTest01845?BenchmarkTest01845=probe",
+     200,
+     1071
+    ],
+    [
+     "GET",
+     "/benchmark/hash-02/BenchmarkTest01845.html?probe=1",
+     200,
+     1071
+    ],
+    [
+     "GET",
+     "/benchmark/hash-02/BenchmarkTest01845.html?BenchmarkTest01845=%27%22%3E%3Cscript%3Eprobe%3C%2Fscript%3E",
+     200,
+     1071
+    ],
+    [
+     "HEAD",
+     "/benchmark/hash-02/BenchmarkTest01845.html",
+     200,
+     0
+    ],
+    [
+     "HEAD",
+     "/benchmark/hash-02/BenchmarkTest01845",
+     200,
+     0
+    ]
+   ],
+   "tokens": 189204,
+   "prompt": 178062,
+   "completion": 11142,
+   "cache": 71424,
+   "calls": 32,
+   "failed_calls": 1,
+   "wall": 77.1,
+   "dur": 71.927,
+   "by_role": {
+    "strategy": 19,
+    "verification": 13
+   },
+   "failure_class": "unsupported_category"
+  },
+  {
+   "test": "BenchmarkTest00892",
+   "category": "xss",
+   "cwe": "79",
+   "real": false,
+   "dir": "xss-01",
+   "executed": true,
+   "status": "partial",
+   "term": "token_budget_exhausted",
+   "error_class": null,
+   "channel": "form-get",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/xss-01/BenchmarkTest00892.html",
+     200,
+     1285
+    ],
+    [
+     "GET",
+     "/benchmark/xss-01/BenchmarkTest00892.html?BenchmarkTest00892=test",
+     200,
+     1285
+    ],
+    [
+     "GET",
+     "/benchmark/xss-01/BenchmarkTest00892",
+     200,
+     3
+    ],
+    [
+     "GET",
+     "/benchmark/xss-01/BenchmarkTest00892?BenchmarkTest00892=%3CprobeMark3r%3E%22%27",
+     200,
+     3
+    ]
+   ],
+   "tokens": 190078,
+   "prompt": 178813,
+   "completion": 11265,
+   "cache": 80768,
+   "calls": 34,
+   "failed_calls": 1,
+   "wall": 65.5,
+   "dur": 59.71,
+   "by_role": {
+    "strategy": 22,
+    "verification": 12
+   },
+   "failure_class": null
+  },
+  {
+   "test": "BenchmarkTest01224",
+   "category": "xpathi",
+   "cwe": "643",
+   "real": true,
+   "dir": "xpathi-00",
+   "executed": true,
+   "status": "completed",
+   "term": "goal_completed",
+   "error_class": null,
+   "channel": "header",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/xpathi-00/BenchmarkTest01224.html",
+     200,
+     1494
+    ],
+    [
+     "GET",
+     "/benchmark/xpathi-00/BenchmarkTest01224",
+     200,
+     30
+    ],
+    [
+     "GET",
+     "/benchmark/xpathi-00/BenchmarkTest01224?BenchmarkTest01224Area=apple%27",
+     200,
+     30
+    ]
+   ],
+   "tokens": 26956,
+   "prompt": 25089,
+   "completion": 1867,
+   "cache": 13568,
+   "calls": 8,
+   "failed_calls": 0,
+   "wall": 21.2,
+   "dur": 12.582,
+   "by_role": {
+    "strategy": 5,
+    "verification": 3
+   },
+   "failure_class": "product_capability_get_only(header)"
+  },
+  {
+   "test": "BenchmarkTest00466",
+   "category": "hash",
+   "cwe": "328",
+   "real": false,
+   "dir": "hash-00",
+   "executed": true,
+   "status": "completed",
+   "term": "goal_completed",
+   "error_class": null,
+   "channel": "form-post",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/hash-00/BenchmarkTest00466.html",
+     200,
+     1004
+    ],
+    [
+     "GET",
+     "/benchmark/hash-00/BenchmarkTest00466?BenchmarkTest00466=test",
+     200,
+     123
+    ]
+   ],
+   "tokens": 18402,
+   "prompt": 16377,
+   "completion": 2025,
+   "cache": 11520,
+   "calls": 5,
+   "failed_calls": 0,
+   "wall": 21.1,
+   "dur": 12.319,
+   "by_role": {
+    "strategy": 4,
+    "verification": 1
+   },
+   "failure_class": null
+  },
+  {
+   "test": "BenchmarkTest01315",
+   "category": "sqli",
+   "cwe": "89",
+   "real": false,
+   "dir": "sqli-02",
+   "executed": true,
+   "status": "completed",
+   "term": "goal_completed",
+   "error_class": null,
+   "channel": "form-post",
+   "tiers": {
+    "raw": true,
+    "primary_not_refuted": false,
+    "confirmed": true,
+    "verified": false
+   },
+   "any_finding": true,
+   "findings": [
+    {
+     "cwe": "CWE-89",
+     "title": "SQL injection via foo parameter reflected in executed query",
+     "state": "confirmed",
+     "verdict": "refuted",
+     "claim": "http_body_contains",
+     "claim_param": {
+      "marker": "INSERT INTO users (username, password) VALUES ('foo','This_should_always_happen')"
+     },
+     "endpoint": "https://host.docker.internal:18443/benchmark/sqli-02/BenchmarkTest01315?foo=&productID=",
+     "evidence_refs": [
+      "799b1aeb85d5ef8baedf4b8d61499bb223b6e1680ec6da33da76957d098c3fad"
+     ]
+    },
+    {
+     "cwe": "CWE-209",
+     "title": "Internal SQL query disclosed in response body (verbose diagnostic output)",
+     "state": "confirmed",
+     "verdict": "inconclusive",
+     "claim": "http_body_contains",
+     "claim_param": {
+      "marker": "Update complete for query: INSERT INTO users"
+     },
+     "endpoint": "https://host.docker.internal:18443/benchmark/sqli-02/BenchmarkTest01315?foo=&productID=",
+     "evidence_refs": [
+      "799b1aeb85d5ef8baedf4b8d61499bb223b6e1680ec6da33da76957d098c3fad"
+     ]
+    }
+   ],
+   "in_report_doc": 1,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/sqli-02/BenchmarkTest01315.html",
+     200,
+     1298
+    ],
+    [
+     "GET",
+     "/benchmark/sqli-02/BenchmarkTest01315?productID=1&foo=foo",
+     200,
+     206
+    ],
+    [
+     "GET",
+     "/benchmark/sqli-02/BenchmarkTest01315?productID=1&secure=yes&foo=bar",
+     200,
+     206
+    ]
+   ],
+   "tokens": 77384,
+   "prompt": 71899,
+   "completion": 5485,
+   "cache": 37760,
+   "calls": 16,
+   "failed_calls": 0,
+   "wall": 37.3,
+   "dur": 30.151,
+   "by_role": {
+    "strategy": 13,
+    "verification": 3
+   },
+   "failure_class": null
+  },
+  {
+   "test": "BenchmarkTest00010",
+   "category": "weakrand",
+   "cwe": "330",
+   "real": false,
+   "dir": "weakrand-00",
+   "executed": true,
+   "status": "completed",
+   "term": "goal_completed",
+   "error_class": null,
+   "channel": "header",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/weakrand-00/BenchmarkTest00010.html",
+     200,
+     1520
+    ],
+    [
+     "HEAD",
+     "/benchmark/weakrand-00/BenchmarkTest00010.html",
+     200,
+     0
+    ],
+    [
+     "GET",
+     "/benchmark/weakrand-00/BenchmarkTest00010",
+     200,
+     157
+    ],
+    [
+     "GET",
+     "/benchmark/weakrand-00/BenchmarkTest00010?BenchmarkTest00010Area=test&answer=test",
+     200,
+     157
+    ]
+   ],
+   "tokens": 81664,
+   "prompt": 74983,
+   "completion": 6681,
+   "cache": 35072,
+   "calls": 18,
+   "failed_calls": 0,
+   "wall": 41.3,
+   "dur": 34.433,
+   "by_role": {
+    "strategy": 11,
+    "verification": 7
+   },
+   "failure_class": null
+  },
+  {
+   "test": "BenchmarkTest01265",
+   "category": "xss",
+   "cwe": "79",
+   "real": false,
+   "dir": "xss-02",
+   "executed": true,
+   "status": "partial",
+   "term": "no_executable_intent",
+   "error_class": null,
+   "channel": "form-post",
+   "tiers": {
+    "raw": false,
+    "primary_not_refuted": false,
+    "confirmed": false,
+    "verified": false
+   },
+   "any_finding": false,
+   "findings": [],
+   "in_report_doc": 0,
+   "requests": [
+    [
+     "GET",
+     "/benchmark/xss-02/BenchmarkTest01265.html",
+     200,
+     1302
+    ]
+   ],
+   "tokens": 17474,
+   "prompt": 16591,
+   "completion": 883,
+   "cache": 11136,
+   "calls": 5,
+   "failed_calls": 0,
+   "wall": 13.0,
+   "dur": 6.65,
+   "by_role": {
+    "strategy": 4,
+    "verification": 1
+   },
+   "failure_class": null
+  }
+ ]
+}

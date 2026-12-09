@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { adjacencyOf, countByType, degreeOf, fromOntology, fromSimilarity, neighborIds, typesOf } from "./model.ts";
+import { adjacencyOf, countByRelation, countByType, filterModel, degreeOf, fromOntology, neighborIds, typesOf } from "./model.ts";
 import { layoutOf } from "./layout.ts";
 
 const node = (id, type, extra = {}) => ({ id, entity_name: id, entity_type: type, description: "", properties: {}, source_ids: ["run-1"], evidence_ids: [1], evidence_count: 1, enabled: true, degree: 0, ...extra });
@@ -37,10 +37,15 @@ for (const kind of ["atlas", "concentric", "circle"]) {
   const pts = [...first.values()];
   for (let i = 0; i < pts.length; i += 1) for (let j = i + 1; j < pts.length; j += 1) assert.ok(Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y) > 0.01, `${kind}: no two entities on top of each other`);
 }
-const similar = fromSimilarity({ nodes: [{ run_id: "r1", scenario: "JS-001", finding_count: 2, cwe_ids: ["CWE-89"], indexed_at: "2026-01-01" }, { run_id: "r2", scenario: null, finding_count: 1, cwe_ids: [], indexed_at: "2026-01-02" }], edges: [{ source: "r1", target: "r2", similarity: 0.6, shared_cwes: ["CWE-89"] }] });
-assert.equal(similar.nodes[1].label, "r2", "a run without a scenario is named by its id");
-assert.equal(similar.edges[0].weight, 0.6);
-assert.equal(similar.nodes[0].type, "Run");
 
 assert.deepEqual(fromOntology({ ...graph, nodes: [], edges: [] }), { nodes: [], edges: [] });
 console.log("ontology model ok");
+
+// filters: a switched-off relation disappears, and "verified only" takes the concluded facts and the relations that touched them with it
+const withState = fromOntology({ ...graph, nodes: [node("fact:1", "Fact", { properties: { verification: "verified" } }), node("fact:2", "Fact", { properties: { verification: "inferred" } }), node("finding:9", "Finding")], edges: [edge("fact:1", "finding:9", "supports"), edge("fact:2", "finding:9", "supports"), edge("fact:1", "fact:2", "led_to")] });
+assert.equal(filterModel(withState, { hiddenRelations: new Set(), verifiedOnly: false }), withState);
+const verified = filterModel(withState, { hiddenRelations: new Set(), verifiedOnly: true });
+assert.deepEqual(verified.nodes.map((n) => n.id), ["fact:1", "finding:9"]);
+assert.deepEqual(verified.edges.map((e) => e.id), ["fact:1|supports|finding:9"]);
+assert.equal(filterModel(withState, { hiddenRelations: new Set(["led_to"]), verifiedOnly: false }).edges.length, 2);
+assert.equal(countByRelation(withState).get("supports"), 2);

@@ -1,0 +1,24 @@
+225Area" name="BenchmarkTest01225Area"></textarea>
+        </div>
+        <div>
+            <label>Any additional note for the reviewer:</label>
+        </div>
+        <div>
+            <input type="text" id="answer" name="answer">
+        </div>
+        <br>
+        <div>
+            <label>An AJAX request will be sent with a header named BenchmarkTest01225 and value:</label> <input type="text" id="BenchmarkTest01225" name="BenchmarkTest01225" value="2222" class="safe">
+        </div>
+
+        <div>
+            <input type="button" id="login-btn" value="Login" method="submitHeaderForm" testcase="BenchmarkTest01225">
+        </div>
+    </form>
+    <div id="ajax-form-msg1">
+        <pre>
+            <code class="prettyprint" id="code"></code>
+        </pre>
+    </div>
+</body>
+</html>

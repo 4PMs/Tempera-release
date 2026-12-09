@@ -2,7 +2,7 @@
  * What the graph page draws, whichever endpoint it came from: the entity/relation ontology of an environment's memory, or the similarity
  * between its indexed Runs. Both become entities with a type and relations with a name, so one canvas, one search and one panel serve both.
  */
-import type { MemoryGraph, MemoryOntologyGraph } from "../../../api/client.ts";
+import type { MemoryOntologyGraph } from "../../../api/client.ts";
 
 export type OntoNode = {
   id: string;
@@ -54,61 +54,20 @@ export const fromOntology = (graph: MemoryOntologyGraph): OntoModel => ({
   })),
 });
 
-export const fromSimilarity = (graph: MemoryGraph): OntoModel => ({
-  nodes: graph.nodes.map((node) => ({
-    id: node.run_id,
-    label: node.scenario ?? node.run_id,
-    type: "Run",
-    description: "",
-    props: { run_id: node.run_id, findings: node.finding_count, cwe: node.cwe_ids.join(", ") || null, indexed_at: node.indexed_at },
-    enabled: true,
-    evidence: node.finding_count,
-    sources: [node.run_id],
-  })),
-  edges: graph.edges.map((edge) => ({
-    id: `${edge.source}|similar|${edge.target}`,
-    source: edge.source,
-    target: edge.target,
-    relation: "similar",
-    description: edge.shared_cwes.length ? `공통 CWE ${edge.shared_cwes.join(", ")}` : "",
-    weight: edge.similarity,
-    enabled: true,
-    evidence: edge.shared_cwes.length,
-  })),
-});
+export type GraphFilter = { hiddenRelations: Set<string>; verifiedOnly: boolean };
 
-/**
- * The same similarity graph with the Runs of one scenario folded into one entity. A scenario is run many times and those Runs are all alike,
- * so drawn one by one they pile into a single ball; folded, a node is a scenario, its size says how many Runs it holds, and a relation
- * between two scenarios carries the strongest similarity between any of their Runs.
- */
-export const fromSimilarityByScenario = (graph: MemoryGraph): OntoModel => {
-  const key = (node: MemoryGraph["nodes"][number]) => node.scenario ?? node.run_id;
-  const groupOf = new Map(graph.nodes.map((node) => [node.run_id, key(node)]));
-  const groups = new Map<string, MemoryGraph["nodes"]>();
-  for (const node of graph.nodes) groups.set(key(node), [...(groups.get(key(node)) ?? []), node]);
-  const nodes: OntoNode[] = [...groups.entries()].map(([scenario, runs]) => ({
-    id: `scenario:${scenario}`,
-    label: scenario,
-    type: "Scenario",
-    description: "",
-    props: { runs: runs.length, findings: runs.reduce((sum, run) => sum + run.finding_count, 0), cwe: [...new Set(runs.flatMap((run) => run.cwe_ids))].join(", ") || null },
-    enabled: true,
-    evidence: runs.length,
-    sources: runs.map((run) => run.run_id),
-  }));
-  const strongest = new Map<string, OntoEdge>();
-  for (const edge of graph.edges) {
-    const from = groupOf.get(edge.source);
-    const to = groupOf.get(edge.target);
-    if (from === undefined || to === undefined || from === to) continue;
-    const [source, target] = from < to ? [from, to] : [to, from];
-    const id = `scenario:${source}|similar|scenario:${target}`;
-    const kept = strongest.get(id);
-    if (kept) { kept.evidence += 1; if (edge.similarity > kept.weight) kept.weight = edge.similarity; continue; }
-    strongest.set(id, { id, source: `scenario:${source}`, target: `scenario:${target}`, relation: "similar", description: "", weight: edge.similarity, enabled: true, evidence: 1 });
-  }
-  return { nodes, edges: [...strongest.values()] };
+/** The graph as the filters leave it: only the relations still switched on, and, when asked, nothing the agent merely concluded. A relation never outlives either end. */
+export function filterModel(model: OntoModel, filter: GraphFilter): OntoModel {
+  if (filter.hiddenRelations.size === 0 && !filter.verifiedOnly) return model;
+  const nodes = filter.verifiedOnly ? model.nodes.filter((node) => node.props["verification"] !== "inferred") : model.nodes;
+  const ids = new Set(nodes.map((node) => node.id));
+  return { nodes, edges: model.edges.filter((edge) => !filter.hiddenRelations.has(edge.relation) && ids.has(edge.source) && ids.has(edge.target)) };
+}
+
+export const countByRelation = (model: OntoModel): Map<string, number> => {
+  const counts = new Map<string, number>();
+  for (const edge of model.edges) counts.set(edge.relation, (counts.get(edge.relation) ?? 0) + 1);
+  return counts;
 };
 
 export function adjacencyOf(model: OntoModel): Adjacency {

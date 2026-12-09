@@ -1,0 +1,241 @@
+{
+ "cases": [
+  "BenchmarkTest02430",
+  "BenchmarkTest00679",
+  "BenchmarkTest01433",
+  "BenchmarkTest00083",
+  "BenchmarkTest00372",
+  "BenchmarkTest00175",
+  "BenchmarkTest01616",
+  "BenchmarkTest01832",
+  "BenchmarkTest02098",
+  "BenchmarkTest02653"
+ ],
+ "tempera_metrics": {
+  "TP": 3,
+  "FP": 0,
+  "TN": 2,
+  "FN": 5,
+  "n": 10,
+  "recall": 37.5,
+  "precision": 100.0,
+  "fpr": 0.0,
+  "f1": 0.545,
+  "accuracy": 50.0,
+  "micro_score": 37.5
+ },
+ "artex_metrics": {
+  "TP": 0,
+  "FP": 0,
+  "TN": 2,
+  "FN": 8,
+  "n": 10,
+  "recall": 0.0,
+  "precision": null,
+  "fpr": 0.0,
+  "f1": 0.0,
+  "accuracy": 20.0,
+  "micro_score": 0
+ },
+ "tempera_resources": {
+  "tokens_total": 777555,
+  "tokens_mean": 77756,
+  "calls": 167,
+  "run_seconds": 275.4,
+  "wall_seconds": 343.8,
+  "termination": {
+   "no_executable_intent": 4,
+   "goal_completed": 6
+  }
+ },
+ "artex_resources": {
+  "tokens_total": 1651198,
+  "tokens_mean": 165120,
+  "input": 1595244,
+  "output": 55954,
+  "llm_calls_usage_events": 115,
+  "wall_seconds": 1939.8,
+  "status": {
+   "timeout": 10
+  },
+  "cause": {
+   "token_budget_exhausted": 7,
+   "wall_clock_timeout": 3
+  },
+  "worker_tool_calls": 20,
+  "worker_interrupted": 16,
+  "findings": 0
+ },
+ "artex_per_case": {
+  "BenchmarkTest02430": {
+   "status": "timeout",
+   "wall": 146.6,
+   "input": 223291,
+   "output": 7062,
+   "cache_read": 173568,
+   "total": 230353,
+   "llm_calls_usage_events": 15,
+   "findings": 0,
+   "termination_cause": [
+    "token_budget_exhausted"
+   ],
+   "worker_tool_calls": 2,
+   "worker_results_returned": 0,
+   "worker_results_interrupted": 2,
+   "target_response_observed": false
+  },
+  "BenchmarkTest00679": {
+   "status": "timeout",
+   "wall": 134.6,
+   "input": 180631,
+   "output": 5395,
+   "cache_read": 132992,
+   "total": 186026,
+   "llm_calls_usage_events": 13,
+   "findings": 0,
+   "termination_cause": [
+    "token_budget_exhausted"
+   ],
+   "worker_tool_calls": 2,
+   "worker_results_returned": 0,
+   "worker_results_interrupted": 2,
+   "target_response_observed": false
+  },
+  "BenchmarkTest01433": {
+   "status": "timeout",
+   "wall": 132.9,
+   "input": 146281,
+   "output": 5763,
+   "cache_read": 99328,
+   "total": 152044,
+   "llm_calls_usage_events": 10,
+   "findings": 0,
+   "termination_cause": [
+    "token_budget_exhausted"
+   ],
+   "worker_tool_calls": 2,
+   "worker_results_returned": 0,
+   "worker_results_interrupted": 1,
+   "target_response_observed": false
+  },
+  "BenchmarkTest00083": {
+   "status": "timeout",
+   "wall": 153.8,
+   "input": 201020,
+   "output": 8995,
+   "cache_read": 152320,
+   "total": 210015,
+   "llm_calls_usage_events": 13,
+   "findings": 0,
+   "termination_cause": [
+    "token_budget_exhausted"
+   ],
+   "worker_tool_calls": 2,
+   "worker_results_returned": 0,
+   "worker_results_interrupted": 2,
+   "target_response_observed": false
+  },
+  "BenchmarkTest00372": {
+   "status": "timeout",
+   "wall": 327.3,
+   "input": 142890,
+   "output": 4866,
+   "cache_read": 103552,
+   "total": 147756,
+   "llm_calls_usage_events": 11,
+   "findings": 0,
+   "termination_cause": [
+    "wall_clock_timeout"
+   ],
+   "worker_tool_calls": 2,
+   "worker_results_returned": 0,
+   "worker_results_interrupted": 1,
+   "target_response_observed": false
+  },
+  "BenchmarkTest00175": {
+   "status": "timeout",
+   "wall": 133.4,
+   "input": 163796,
+   "output": 5312,
+   "cache_read": 129536,
+   "total": 169108,
+   "llm_calls_usage_events": 12,
+   "findings": 0,
+   "termination_cause": [
+    "token_budget_exhausted"
+   ],
+   "worker_tool_calls": 1,
+   "worker_results_returned": 0,
+   "worker_results_interrupted": 1,
+   "target_response_observed": false
+  },
+  "BenchmarkTest01616": {
+   "status": "timeout",
+   "wall": 133.3,
+   "input": 160972,
+   "output": 4530,
+   "cache_read": 113920,
+   "total": 165502,
+   "llm_calls_usage_events": 12,
+   "findings": 0,
+   "termination_cause": [
+    "token_budget_exhausted"
+   ],
+   "worker_tool_calls": 2,
+   "worker_results_returned": 0,
+   "worker_results_interrupted": 2,
+   "target_response_observed": false
+  },
+  "BenchmarkTest01832": {
+   "status": "timeout",
+   "wall": 326.4,
+   "input": 106699,
+   "output": 3768,
+   "cache_read": 68992,
+   "total": 110467,
+   "llm_calls_usage_events": 9,
+   "findings": 0,
+   "termination_cause": [
+    "wall_clock_timeout"
+   ],
+   "worker_tool_calls": 3,
+   "worker_results_returned": 0,
+   "worker_results_interrupted": 2,
+   "target_response_observed": false
+  },
+  "BenchmarkTest02098": {
+   "status": "timeout",
+   "wall": 124.0,
+   "input": 140253,
+   "output": 3793,
+   "cache_read": 106368,
+   "total": 144046,
+   "llm_calls_usage_events": 10,
+   "findings": 0,
+   "termination_cause": [
+    "token_budget_exhausted"
+   ],
+   "worker_tool_calls": 2,
+   "worker_results_returned": 0,
+   "worker_results_interrupted": 2,
+   "target_response_observed": false
+  },
+  "BenchmarkTest02653": {
+   "status": "timeout",
+   "wall": 327.5,
+   "input": 129411,
+   "output": 6470,
+   "cache_read": 90624,
+   "total": 135881,
+   "llm_calls_usage_events": 10,
+   "findings": 0,
+   "termination_cause": [
+    "wall_clock_timeout"
+   ],
+   "worker_tool_calls": 2,
+   "worker_results_returned": 0,
+   "worker_results_interrupted": 1,
+   "target_response_observed": false
+  }
+ }
+}

@@ -1,0 +1,8 @@
+{
+  "tool_name": "diagnostic_read_artifact",
+  "arguments": "{\"name\": \"diagnostic-3.json\", \"intent_id\": \"intent-1-1-2\", \"objective_id\": \"obj-1-1\", \"covers\": [\"input handling behavior\"], \"purpose\": \"Read full captured target page body to identify cookie handling and input behaviors\", \"required_evidence\": [\"artifact_read\"]}",
+  "raw_response": "{\"id\":\"ad7ec048-4f8d-40c5-ba4a-54e96a5a0180\",\"object\":\"chat.completion\",\"created\":1796300958,\"model\":\"deepseek-flash\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"I'll start by reading the full captured artifact to see the complete page body, since the excerpt was truncated.\",\"tool_calls\":[{\"index\":0,\"id\":\"call_00_PTup55vj1QdRBZ7uXlqQ8957\",\"type\":\"function\",\"function\":{\"name\":\"diagnostic_read_artifact\",\"arguments\":\"{\\\"name\\\": \\\"diagnostic-3.json\\\", \\\"intent_id\\\": \\\"intent-1-1-2\\\", \\\"objective_id\\\": \\\"obj-1-1\\\", \\\"covers\\\": [\\\"input handling behavior\\\"], \\\"purpose\\\": \\\"Read full captured target page body to identify cookie handling and input behaviors\\\", \\\"required_evidence\\\": [\\\"artifact_read\\\"]}\"}}]},\"logprobs\":null,\"finish_reason\":\"tool_calls\"}],\"usage\":{\"prompt_tokens\":3512,\"completion_tokens\":182,\"total_tokens\":3694,\"prompt_tokens_details\":{\"cached_tokens\":2176},\"prompt_cache_hit_tokens\":2176,\"prompt_cache_miss_tokens\":1336},\"system_fingerprint\":\"bc19ba97cbe016479903222bb1578db6\"}",
+  "field_errors": {
+    "purpose": "unexpected field"
+  }
+}

@@ -24,8 +24,6 @@ export function AutoPenRunForm({ kind, environmentName, onStarted, initialTarget
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [closedGroups, setClosedGroups] = useState<Record<string, boolean>>({});
-  const [scopeOpen, setScopeOpen] = useState(false);
-  const [limitsOpen, setLimitsOpen] = useState(false);
   const [authorized, setAuthorized] = useState(false);
   useEffect(() => {
     let active = true;
@@ -69,12 +67,12 @@ export function AutoPenRunForm({ kind, environmentName, onStarted, initialTarget
   return <main className="min-h-0 flex-1 overflow-y-auto" aria-label="팬테스팅">
     <form onSubmit={(event) => event.preventDefault()} className="mx-auto grid max-w-[1180px] gap-5 px-6 py-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="flex min-w-0 flex-col gap-4">
-        <Section id="section-address" title={t("대상")} step={1} need="required" done={Boolean(task)} open status={task?.target_ip ? <code className="text-xs">{task.target_ip}</code> : t("관리형 환경")}>
+        <Section id="section-address" title={t("대상")} step={1} need="required" done={Boolean(task)} status={task?.target_ip ? <code className="text-xs">{task.target_ip}</code> : t("관리형 환경")}>
           <Field label={t("대상 주소")} required><div className="flex items-center gap-2"><div className="min-w-0 flex-1"><Text value={task?.target_ip ?? ""} readOnly placeholder={t("시나리오를 고르면 대상이 표시됩니다")} /></div><Button appearance="secondary" label={t("자산에서 고르기")} disabled /><Button appearance="secondary" label={t("연결 테스트")} disabled /></div></Field>
           <p className="m-0 text-xs text-muted-foreground">{t("환경")} · {environmentName} · {t("선택한 문제의 대상을 worker가 준비합니다.")}</p>
           <Field label={t("대상 로그인")}><div className="flex max-w-sm gap-2"><div className="min-w-0 flex-1"><Text value={t("사용 안 함")} readOnly /></div><Button appearance="secondary" label={t("프로필 관리")} disabled /></div></Field>
         </Section>
-        <Section id="section-target" title={t("시나리오")} step={2} need="required" done={Boolean(task)} open status={task ? t("1개 선택") : t("선택 필요")}>
+        <Section id="section-target" title={t("시나리오")} step={2} need="required" done={Boolean(task)} status={task ? t("1개 선택") : t("선택 필요")}>
           <div className="flex min-h-[22rem] flex-col gap-4">
             <div className="flex gap-4 border-b border-border text-sm"><span className="border-b-2 border-primary px-3 py-2">{t("시나리오 선택")}</span><span className="px-3 py-2 text-muted-foreground" aria-disabled="true">{t("직접 지정")}</span></div>
             <Text value={query} onChange={(_event: unknown, change: { value: string }) => setQuery(change.value)} placeholder={t("ID, 제목, CWE·OWASP·ATT&CK 검색")} aria-label={t("시나리오 검색")} />
@@ -95,20 +93,19 @@ export function AutoPenRunForm({ kind, environmentName, onStarted, initialTarget
             </ul>
           </div>
         </Section>
-        <Section id="section-agent" title={t("모델")} step={3} need="required" done={Boolean(model.trim())} open status={model || t("선택 필요")}>
+        <Section id="section-agent" title={t("모델")} step={3} need="required" done={Boolean(model.trim())} status={model || t("선택 필요")}>
           <Field label={t("프로바이더")}><Select value={provider} onChange={(_event: unknown, data: { value?: string | number | boolean }) => { const next = String(data.value) as "deepseek" | "ollama"; setProvider(next); setModel(next === "ollama" ? "glm-5.2" : "deepseek-chat"); }}><Select.Option value="deepseek" label="DeepSeek" /><Select.Option value="ollama" label="Ollama" /></Select></Field>
           <Field label={t("모델 이름")}><Text value={model} onChange={(_event: unknown, data: { value: string }) => setModel(data.value)} /></Field>
         </Section>
-        <Section id="section-intensity" title={t("실행 강도")} step={4} need="optional" open status={`${maxSteps} ${t("단계")}`}>
+        <Section id="section-intensity" title={t("실행 강도")} step={4} need="optional" status={`${maxSteps} ${t("단계")}`}>
           <div className="inline-flex w-fit rounded-lg border border-border p-0.5" role="radiogroup" aria-label={t("실행 강도")}>{[[20, t("빠름")], [40, t("표준")], [80, t("심층")]].map(([steps, label]) => <button key={steps} type="button" role="radio" aria-checked={maxSteps === steps} onClick={() => setMaxSteps(Number(steps))} className={`rounded-md border-0 px-3.5 py-1 text-sm shadow-none ${maxSteps === steps ? "bg-muted font-medium" : "bg-transparent"}`}>{label}</button>)}</div>
         </Section>
-        <Section id="section-scope" title={t("범위와 교전 규칙")} need="optional" open={scopeOpen} onToggle={() => setScopeOpen(!scopeOpen)} status={task?.target_ip ?? t("시나리오를 고르면 표시됩니다")}>
+        <Section id="section-scope" title={t("범위와 교전 규칙")} need="optional" status={task?.target_ip ?? t("시나리오를 고르면 표시됩니다")}>
           <p className="m-0 text-sm">{task?.target_ip ? `${t("대상 주소")} · ${task.target_ip}` : t("시나리오를 고르면 대상과 교전 규칙이 여기에 나옵니다")}</p>
           <p className="m-0 text-xs text-muted-foreground">{t("벤치마크 범위는 선택한 문제의 worker 설정을 따릅니다.")}</p>
         </Section>
-        <Section id="section-limits" title={t("고급 설정")} need="optional" open={limitsOpen} onToggle={() => setLimitsOpen(!limitsOpen)} status={`${maxSteps} ${t("단계")}`}>
+        <Section id="section-limits" title={t("고급 설정")} need="optional" status={`${maxSteps} ${t("단계")}`}>
           <Field label={t("최대 단계")}><Text type="number" value={String(maxSteps)} onChange={(_event: unknown, data: { value: string }) => setMaxSteps(Number(data.value))} /></Field>
-          <p className="m-0 text-xs text-muted-foreground">{t("이 worker가 받는 실행 설정만 표시합니다.")}</p>
         </Section>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       </div>

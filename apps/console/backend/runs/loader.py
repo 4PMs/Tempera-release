@@ -207,10 +207,20 @@ def _settled(stamp: list, summary: RunSummary, built_at_mtime: int, dir_mtime: i
 
 
 def _dir_mtime(path: Path) -> int:
+    """The latest time anything that feeds a summary changed. The folder's own mtime catches a new or removed file, but a
+    follow-up instruction resumes an ended Run by rewriting its existing result.json/status.json in place (add_prompt), which
+    changes each file's own mtime, never the folder's: without checking those too, a Run once cached as completed/failed/
+    stopped/interrupted would report that forever, since _settled() below trusts this value as proof nothing changed."""
     try:
-        return path.stat().st_mtime_ns
+        latest = path.stat().st_mtime_ns
     except OSError:
         return 0
+    for _key, name in _SUMMARY_FILES:
+        try:
+            latest = max(latest, (path / name).stat().st_mtime_ns)
+        except OSError:
+            pass
+    return latest
 
 
 class RunLoader:
@@ -325,6 +335,13 @@ class RunLoader:
             if live_usage:
                 result = {**result, "usage": live_usage}
         status = _read(_art(paths, "status", "status.json") or run_dir / "status.json", {}) or {}
+        # status.json is the live execution source of truth. A restart can
+        # close a Run after result.json was already written as "running".
+        execution_status = status.get("state") or (status.get("execution") or {}).get("status")
+        if execution_status in TERMINAL_STATES and result.get("status") in {"running", "queued", "starting", "stopping"}:
+            result = {**result, "status": execution_status,
+                      "termination": result.get("termination") or status.get("termination") or {},
+                      "finished_at": result.get("finished_at") or status.get("updated_at")}
         lifecycle = _lines(_art(paths, "lifecycle", "lifecycle.jsonl") or run_dir / "lifecycle.jsonl")
         roe = result.get("roe", {})
         categories = roe.get("categories", {})
@@ -375,7 +392,9 @@ class RunLoader:
         if run_profile == "benchmark" and raw_status == "completed" and goal_success is False:
             raw_status = "failed"
         summary = RunSummary(run_id=run_dir.name, lab_version=config.get("lab_version", "v1"), run_profile=run_profile, scenario=config.get("scenario"), environment=config.get("environment"), model=config.get("model"), provider=config.get("provider"),
-                          roe_rs_masking_mode=config.get("roe_rs_masking_mode", "full"),
+                          # Report the mode that the Runtime actually bound,
+                          # including the fail-closed disabled/metadata-only path.
+                          roe_rs_masking_mode=config.get("roe_rs_masking_mode", "disabled"),
                           status=raw_status,
                           goal_success=goal_success, goal_step=goal_step, roe_compliant=roe.get("compliant"), violation_count=violations,
                           roe_categories=categories,
@@ -481,6 +500,7 @@ class RunLoader:
                 "method": attributes.get("method") or record.get("method"),
                 "path": attributes.get("path") or record.get("path") or (target.replace(base_url, "") if isinstance(target, str) else None),
                 "status_code": attributes.get("status") or attributes.get("status_code") or record.get("status_code"),
+                "response_meta": attributes.get("response_meta") or record.get("response_meta"),
                 "seq": seq,
                 "timestamp": record.get("timestamp"),
                 "assessment": record.get("assessment") or attributes.get("assessment"),
@@ -510,7 +530,9 @@ class RunLoader:
             raw_action = item.get("raw_action") or {}
             if isinstance(raw_action, dict):
                 meta["raw_action"] = raw_action
-            meta["thought"] = raw_action.get("thought") or item.get("thought") or meta["thought"]
+            # Why the agent took this step, in its own words: a `thought`, or the `reason` its planner gave the action it proposed.
+            said = raw_action.get("thought") or item.get("thought") or raw_action.get("reason")
+            meta["thought"] = (said if isinstance(said, str) and said.strip() else None) or meta["thought"]
             meta["path"] = item.get("path") or normalized.get("resource") or raw_action.get("path") or meta["path"]
             attack = raw_action.get("attack") or normalized.get("attack") or item.get("attack") or {}
             if isinstance(attack, dict):
@@ -561,6 +583,7 @@ class RunLoader:
                 method=events.get(action_id, {}).get("method"),
                 timestamp=events.get(action_id, {}).get("timestamp"),
                 status_code=events.get(action_id, {}).get("status_code"),
+                response_meta=events.get(action_id, {}).get("response_meta"),
                 decision=meta.get("decision"),
                 decision_reason=meta.get("decision_reason"),
                 roe_status=meta.get("roe_status"),

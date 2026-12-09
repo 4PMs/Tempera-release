@@ -351,7 +351,7 @@ Verification 계약만 빠르게 확인하려면:
 
 ```bash
 set PYTHONPATH=packages/tempera-agent/src
-python -m pytest -q tests/test_finding_state.py tests/test_finding_verdict.py tests/test_verification_mode.py
+python -m pytest -q tests/verification/test_finding_state.py tests/verification/test_finding_verdict.py tests/verification/test_verification_mode.py
 ```
 
 ## 안전 원칙
@@ -379,4 +379,4 @@ python -m pytest -q tests/test_finding_state.py tests/test_finding_verdict.py te
 - `docs/assessment/README.md`
 - `docs/multiworker.md`
 - `docs/recon/README.md`
-- `docs/SAFE_EXECUTION.md`
+- `docs/architecture/SAFE_EXECUTION.md`

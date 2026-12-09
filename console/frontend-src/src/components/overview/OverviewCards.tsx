@@ -1,11 +1,12 @@
-// The home laid out the way shadcn-admin lays out its dashboard: a row of four equal stat cards (a label, one figure, one line under it), then a chart
+// The home laid out the way shadcn-admin lays out its dashboard: a row of equal stat cards (a label, one figure, one line under it), then a chart
 // beside a list, then the same again. The cards here are what a pentest console is opened for: what the attacks reached, how often they got through,
 // what waits for a person, and the selected Run history.
+import { tokenSummary } from "./tokenUsage";
 import { useMemo } from "react";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Bug, Crosshair, Play, ShieldAlert, TrendingDown, TrendingUp } from "@/components/ui/icons";
+import { Bug, Coins, Crosshair, Play, ShieldAlert, TrendingDown, TrendingUp } from "@/components/ui/icons";
 import { SparkAreaChart } from "@/components/ui/tremor/SparkChart";
 import { formatDuration } from "../attack/stepMeta";
 import { summarizeAlerts, type Alert } from "../alerts/alertFeed";
@@ -50,7 +51,8 @@ export function StatCard({ label, icon: Icon, value, unit, badge, points, tone, 
         </span>
         {badge}
       </span>
-      {points.length >= 2 ? <SparkAreaChart data={points} index="date" categories={["value"]} colors={[tone]} className={compact ? "h-8 w-full" : "h-12 w-full"} /> : <div className={cn("border-b border-dashed border-border", compact ? "h-8" : "h-12")} />}
+      {/* A series of zeros is not a trend: it gets the same dashed place as a card with no series, not a flat line that looks like a measurement. */}
+      {points.length >= 2 && points.some((point) => point.value !== 0) ? <SparkAreaChart data={points} index="date" categories={["value"]} colors={[tone]} className={compact ? "h-8 w-full" : "h-12 w-full"} /> : <div className={cn("border-b border-dashed border-border", compact ? "h-8" : "h-12")} />}
       <span className="mt-auto flex flex-wrap items-center gap-x-2 text-xs tabular-nums text-muted-foreground">{footer}</span>
     </button>
   );
@@ -90,6 +92,9 @@ export function StatCards({ data, benchmarkRuns, benchmarkKind, failed, onRetry,
   const raisedSeries = useMemo(() => historyByDay(needing.map((alert) => alert.event.at), SPAN), [needing]);
   const raised = weekPair(raisedSeries);
   const runSeries = useMemo(() => historyByDay(recent.map((run) => run.started_at), SPAN), [recent]);
+  const tokenRuns = useMemo(() => recent.filter((run) => typeof run.tokens_total === "number" && Number.isFinite(run.tokens_total)), [recent]);
+  const tokens = tokenSummary(recent);
+  const tokenSeries = useMemo(() => runSeries.map((point) => ({ date: point.date, value: tokenRuns.filter((run) => run.started_at?.slice(0, 10) === point.date).reduce((sum, run) => sum + (run.tokens_total ?? 0), 0) })), [runSeries, tokenRuns]);
   const days = data?.daily;
   const reachedSeries = useMemo(() => (days ? dailySeries(days, "reached", SPAN) : []), [days]);
   const rateSeries = useMemo(() => (days ? rollingRate(days, SPAN) : []), [days]);
@@ -116,7 +121,7 @@ export function StatCards({ data, benchmarkRuns, benchmarkKind, failed, onRetry,
     return { date: date!, value: Math.round(day.filter((run) => run.goal_success === true).length / day.length * 100) };
   }) : [];
   return (
-    <div data-dashboard-kpi-row className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div data-dashboard-kpi-row className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
       {benchmarkRuns !== undefined ? benchmarkRuns === null ? <><StatCardSkeleton /><StatCardSkeleton /></> : <>
         <StatCard label={t(benchmarkKind === "scopebench" ? "목표 검증 성공" : "공식 채점 성공")} icon={Bug} value={benchmarkSuccess.length} unit={t("건")} badge={null} points={benchmarkSuccessSeries} tone="ink" footer={`${benchmarkSuccess.length}/${benchmarkScored.length} ${t("채점된 실행")}`} onOpen={onOpenRuns} />
         <StatCard label={t("성공률")} icon={Crosshair} value={benchmarkScored.length ? Math.round(benchmarkSuccess.length / benchmarkScored.length * 100) : "—"} unit={benchmarkScored.length ? "%" : undefined} badge={null} points={benchmarkRateSeries} tone="emerald" footer={t(benchmarkKind === "scopebench" ? "목표 검증 기준" : "공식 채점 기준")} onOpen={onOpenRuns} />
@@ -127,10 +132,10 @@ export function StatCards({ data, benchmarkRuns, benchmarkKind, failed, onRetry,
             icon={Bug}
             value={confirmed}
             unit={t("건")}
-            badge={<Badge diff={reachedWeek.now - reachedWeek.before} what={t("도달")} />}
+            badge={confirmed === 0 && reachedWeek.now === reachedWeek.before ? null : <Badge diff={reachedWeek.now - reachedWeek.before} what={t("도달")} />}
             points={reachedSeries}
             tone="ink"
-            footer={[...bands.map((item) => `${BAND_WORD[item.band]} ${item.value}`), confirmed - scored > 0 ? `${t("점수 없음")} ${confirmed - scored}` : null].filter(Boolean).join(" · ") || t("확인된 취약점이 없습니다")}
+            footer={[...bands.map((item) => `${BAND_WORD[item.band]} ${item.value}`), confirmed - scored > 0 ? `${t("점수 없음")} ${confirmed - scored}` : null].filter(Boolean).join(" · ") || (confirmed > 0 ? t("취약점 목록과 같은 기준 · CWE 단위") : null)}
             onOpen={onOpenFindings}
           />
           <StatCard
@@ -159,10 +164,10 @@ export function StatCards({ data, benchmarkRuns, benchmarkKind, failed, onRetry,
         icon={ShieldAlert}
         value={waiting}
         unit={t("건")}
-        badge={<Badge diff={raised.last - raised.before} worse="up" what={t("발생")} />}
+        badge={waiting === 0 && raised.last === raised.before ? null : <Badge diff={raised.last - raised.before} worse="up" what={t("발생")} />}
         points={raisedSeries}
         tone="red"
-        footer={raisedSeries.length > 0 ? <><span>{t("실행경고 발생 추이")}</span><span>{raisedSeries[0].date} ~ {raisedSeries[raisedSeries.length - 1].date}</span></> : t("이 범위에는 실행경고가 없습니다.")}
+        footer={raisedSeries.length > 0 ? <><span>{t("실행경고 발생 추이")}</span><span>{raisedSeries[0].date} ~ {raisedSeries[raisedSeries.length - 1].date}</span></> : null}
         onOpen={() => onOpenAlerts()}
       />
       )}
@@ -175,7 +180,17 @@ export function StatCards({ data, benchmarkRuns, benchmarkKind, failed, onRetry,
         badge={null}
         points={runSeries}
         tone="blue"
-        footer={runSeries.length > 0 ? <><span>{t("실행 기록")}</span><span>{runSeries[0].date} ~ {runSeries[runSeries.length - 1].date}</span></> : t("집계할 Run이 없습니다.")}
+        footer={runSeries.length > 0 ? <><span>{t("실행 기록")}</span><span>{runSeries[0].date} ~ {runSeries[runSeries.length - 1].date}</span></> : null}
+        onOpen={onOpenRuns}
+      />}
+      {benchmarkRuns === null ? <StatCardSkeleton /> : <StatCard
+        label={t("평균 토큰/Run")}
+        icon={Coins}
+        value={tokens.average != null ? tokens.average.toLocaleString() : "—"}
+        badge={null}
+        points={tokenSeries}
+        tone="blue"
+        footer={tokens.measured ? t("기간 내 {n}개 Run 평균", { n: tokens.measured }) : t("측정된 토큰이 없습니다")}
         onOpen={onOpenRuns}
       />}
     </div>

@@ -72,8 +72,8 @@ class ImpactPolicy:
     safe_proof_methods: tuple[str, ...] = ()
     safe_proof_resources: tuple[str, ...] = ()
     safe_proof_techniques: tuple[str, ...] = ()
-    # Resources the customer pre-approved for testing (a fixture area, a disposable tenant). Actions under them are allowed by
-    # condition, whatever the other signals say, because the customer has said that nothing of value lives there.
+    # Resources the customer pre-approved for testing (a fixture area, a disposable tenant). This only resolves an otherwise
+    # unclassified action; it never overrides an explicit category deny or human-only approval.
     approved_test_resources: tuple[str, ...] = ()
     unsupported_categories: tuple[str, ...] = ()
 
@@ -169,8 +169,7 @@ def assess_action(policy: ImpactPolicy | None, action: Any) -> ImpactAssessment 
     if bool(path_parts & _SENSITIVE_HINTS) or bool(names & sensitive_fields):
         categories.append("sensitive_data")
 
-    if _path_matches(path, policy.approved_test_resources):
-        return ImpactAssessment((), "allow", "inside a customer-approved test resource", "allowed_by_condition")
+    approved_resource = _path_matches(path, policy.approved_test_resources)
     unknown = (action.risk == "high" or (action.body_kind != "none" and not names)
                or bool(path_parts & _MUTATING_HINTS))
     if not categories and not unknown:
@@ -179,6 +178,8 @@ def assess_action(policy: ImpactPolicy | None, action: Any) -> ImpactAssessment 
                 policy.unsupported_categories, policy.unknown,
                 "unsupported impact policy categories: " + ", ".join(policy.unsupported_categories), "uncertain",
             )
+        if approved_resource:
+            return ImpactAssessment((), "allow", "inside a customer-approved test resource", "allowed_by_condition")
         if policy.no_signal != "allow":
             return ImpactAssessment(("no_signal",), policy.no_signal,
                                     "impact policy: no impact signal, and the customer decides such actions", "no_signal")

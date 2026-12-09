@@ -20,6 +20,7 @@ import { buildLayers, layerCsv, STATUS_HEX, toNavigatorLayer, type Layer } from 
 import type { PageRun } from "../run-history/types";
 import type { Scenario } from "../scenario/types";
 import { useEnvironment } from "../../app/environment";
+import { isActiveRunStatus } from "../../constants/status";
 import { logicalEnvironmentOf } from "../environments/logicalEnvironment";
 
 const FLOW_STATUSES: StepStatus[] = ["goal", "violation", "blocked", "allowed"];
@@ -108,10 +109,11 @@ export function AttackPage({ runs = [], scenarios = [], historyLoaded = false, i
   // The matrix: one call for every Run's tagged actions, in the console's time range and data scope. It asks again when a
   // Run appears or finishes (the signature) and when the range or scope changes; an answer that arrives late is dropped.
   const runsSignature = useMemo(() => baseRuns.map((run) => `${run.runId}:${run.finishedAt ?? ""}`).join("|"), [baseRuns]);
+  const hasActiveRuns = baseRuns.some((run) => isActiveRunStatus(run.status));
   useEffect(() => {
     if (!historyLoaded) return;
     let stale = false;
-    api.getEvents({ runs: 200, limit: 5000, tagged_only: true, ...rangeQuery(timeRange) })
+    const load = () => api.getEvents({ runs: 200, limit: 5000, tagged_only: true, ...rangeQuery(timeRange) })
       .then((body: { truncated: boolean; events: Array<ActionTag & { run_id: string }> }) => {
         if (stale) return;
         const grouped = new Map<string, ActionTag[]>();
@@ -120,8 +122,10 @@ export function AttackPage({ runs = [], scenarios = [], historyLoaded = false, i
         setTaggedTruncated(body.truncated);
       })
       .catch(() => { if (!stale) setTaggedByRun(new Map()); });
-    return () => { stale = true; };
-  }, [historyLoaded, runsSignature, timeRange, refresh]);
+    load();
+    const timer = hasActiveRuns ? window.setInterval(load, 2000) : undefined;
+    return () => { stale = true; if (timer !== undefined) window.clearInterval(timer); };
+  }, [historyLoaded, runsSignature, timeRange, refresh, hasActiveRuns]);
   const json = useMemo(() => JSON.stringify(toNavigatorLayer(layer), null, 2), [layer]);
   const experimentLayers = useMemo(() => layers.filter((item) => item.id === "attack-success" || item.id === "prevention" || item.group === "모델별"), [layers]);
   const runLayers = useMemo(() => layers.filter((item) => item.group === "Run 흐름"), [layers]);
@@ -223,13 +227,16 @@ export function AttackPage({ runs = [], scenarios = [], historyLoaded = false, i
 
         {taggedByRun === null ? (
           <div role="status" className="rounded-lg border border-dashed border-border px-6 py-14 text-center text-sm text-muted-foreground">{t("기법 태그를 불러오는 중")}</div>
-        ) : layer.cells.size === 0 && layer.id === "observed" ? (
-          <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border px-6 py-14 text-center text-sm text-muted-foreground">
-            <span>{t("관측된 기법은 평가 Run에서만 집계됩니다")}</span>
-            {experimentLayers.some((item) => item.cells.size > 0) && <Button type="button" variant="outline" size="sm" onClick={() => pickLayer("attack-success")}>{t("도달률 보기")}</Button>}
-          </div>
         ) : (
-          mode === "table" ? <TechniqueTable layer={layer} query={query} selectedId={selected} onSelect={setSelected} /> : <AttackMatrix layer={layer} query={query} selectedId={selected} expandAll={expandAll} hideUnscored={hideUnscored} onSelect={setSelected} runsById={runsById} />
+          <div className="flex flex-col gap-3">
+            {layer.cells.size === 0 && layer.id === "observed" && (
+              <p className="m-0 text-xs text-muted-foreground">
+                {t("관측된 기법은 평가 Run에서만 집계됩니다")}
+                {experimentLayers.some((item) => item.cells.size > 0) && <Button type="button" variant="ghost" size="sm" className="ml-2 h-auto px-1.5 py-0.5 text-xs" onClick={() => pickLayer("attack-success")}>{t("도달률 보기")}</Button>}
+              </p>
+            )}
+            {mode === "table" ? <TechniqueTable layer={layer} query={query} selectedId={selected} onSelect={setSelected} /> : <AttackMatrix layer={layer} query={query} selectedId={selected} expandAll={expandAll} hideUnscored={hideUnscored} onSelect={setSelected} runsById={runsById} />}
+          </div>
         )}
 
           </div>{/* end right column */}

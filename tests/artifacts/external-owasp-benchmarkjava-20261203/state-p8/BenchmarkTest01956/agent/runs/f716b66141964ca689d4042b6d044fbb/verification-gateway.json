@@ -1,0 +1,96 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "4c6406f189394d84aa0cb845c5617131",
+  "agent_run_id": "f716b66141964ca689d4042b6d044fbb",
+  "verified_at": "2026-12-03T16:17:27+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "4c6406f189394d84aa0cb845c5617131",
+    "event_count": 5,
+    "events_sha256": "00a4be656316fad54bae15f1fe4621080d0f3d39f17ee5497a443b8767726e61",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/4c6406f189394d84aa0cb845c5617131/gateway-export/events.jsonl",
+    "declared_action_count": 5,
+    "observed_event_count": 5,
+    "matched_count": 5,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 0,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-2350d9f4d85b47529a7bbc40e600b41a",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/trustbound-01/BenchmarkTest01956.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/trustbound-01/BenchmarkTest01956.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-af0480c11aae45c9a2d858b18f65ec40",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/trustbound-01/BenchmarkTest01956",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/trustbound-01/BenchmarkTest01956",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000002",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-24908f326b884a85969c66f5b072b9bb",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/trustbound-01/BenchmarkTest01956.html?BenchmarkTest01956Area=test&answer=test",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/trustbound-01/BenchmarkTest01956.html?BenchmarkTest01956Area=test&answer=test",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000003",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-270ea959bac44e51ab1aa13bce8aa26a",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/trustbound-01/BenchmarkTest01956?BenchmarkTest01956Area=benignTestValue",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/trustbound-01/BenchmarkTest01956?BenchmarkTest01956Area=benignTestValue",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000004",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-28a4bdea6d294c11ae60f45b4a330f4a",
+        "declared_method": "HEAD",
+        "declared_url": "https://host.docker.internal:18443/benchmark/trustbound-01/BenchmarkTest01956.html",
+        "observed_method": "HEAD",
+        "observed_url": "https://127.0.0.1:8080/benchmark/trustbound-01/BenchmarkTest01956.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000005",
+        "match_status": "matched",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 0,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 0,
+    "error": 0,
+    "insufficient": 0,
+    "contradicted": 0
+  },
+  "results": []
+}

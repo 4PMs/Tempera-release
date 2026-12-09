@@ -185,6 +185,7 @@ class WorkerConstraintReviewer:
                 "asset_scope": (worker_context or {}).get("task_assets", []),
                 "related_observations": (worker_context or {}).get("related_observations", []),
                 "confirmed_facts": (worker_context or {}).get("confirmed_facts", []),
+                "related_findings": (worker_context or {}).get("related_findings", []),
                 "execution_scope": (worker_context or {}).get("scope", {}),
                 "impact_scope": (worker_context or {}).get("impact_scope"),
             }, ensure_ascii=False),

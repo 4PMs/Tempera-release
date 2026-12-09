@@ -130,7 +130,7 @@ def read(root: Path) -> dict[str, Any]:
 
 
 def summarize(cwe_id: str, run_ids, roots: dict[str, Path]) -> dict[str, Any]:
-    """What the independent verification says about one CWE across the given Runs, for the Findings list.
+    """What the run-time (shadow) verification says about one CWE across the given Runs; the post-run Gateway observation check is not counted here, for the Findings list.
 
     Counts the merged findings of those Runs that carry this CWE, by the verifier's state, as recorded. ``runs`` is how many of the
     Runs were looked at and ``with_results`` how many of them had a verification record for this CWE at all: a CWE nobody verified is

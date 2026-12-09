@@ -44,6 +44,7 @@ export function useRunAnalysis(runId: string, enabled = true, details = true) {
   const [overlay, setOverlay] = useState<RunDetailOverlay>();
   const [artifacts, setArtifacts] = useState<RunDetailArtifact[]>([]);
   const [usage, setUsage] = useState<RunUsageDetail>();
+  const [contract, setContract] = useState<Record<string, unknown>>();
   const [weaknesses, setWeaknesses] = useState<RunWeaknesses>();
   const [normalizedFindings, setNormalizedFindings] = useState<RunFindingsResponse>();
   const [loading, setLoading] = useState(true);
@@ -52,7 +53,7 @@ export function useRunAnalysis(runId: string, enabled = true, details = true) {
     if (!enabled) return;
     let stale = false;
     setLoading(true);
-    setActions([]); setOverlay(undefined); setArtifacts([]); setUsage(undefined); setWeaknesses(undefined); setNormalizedFindings(undefined);
+    setActions([]); setOverlay(undefined); setArtifacts([]); setUsage(undefined); setContract(undefined); setWeaknesses(undefined); setNormalizedFindings(undefined);
     const actionsReady = api.getActions(runId)
       .then((next: RunDetailAction[]) => { if (!stale) setActions(next); })
       .catch(() => undefined);
@@ -72,6 +73,9 @@ export function useRunAnalysis(runId: string, enabled = true, details = true) {
     api.getUsage(runId)
       .then((next: RunUsageDetail) => { if (!stale) setUsage(next); })
       .catch(() => undefined);
+    api.getRunContract(runId)
+      .then((next: Record<string, unknown>) => { if (!stale) setContract(next); })
+      .catch(() => undefined);
     api.getRunWeaknesses(runId)
       .then((next: RunWeaknesses) => { if (!stale) setWeaknesses(next); })
       .catch(() => undefined);
@@ -90,5 +94,5 @@ export function useRunAnalysis(runId: string, enabled = true, details = true) {
     try { return content ? (JSON.parse(content) as RunConfig) : undefined; } catch { return undefined; }
   }, [artifacts]);
 
-  return { actions, overlay, artifacts, usage, weaknesses, normalizedFindings, config, rows, stages, stats, moments, loading };
+  return { actions, overlay, artifacts, usage, contract, weaknesses, normalizedFindings, config, rows, stages, stats, moments, loading };
 }

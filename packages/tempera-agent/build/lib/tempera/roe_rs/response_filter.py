@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ipaddress
 import math
+import time
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -17,7 +18,8 @@ from tempera.roe_rs.json.json_filter import filter_json_body, filter_parsed_json
 from tempera.roe_rs.json.json_mask import MaskError, UncertainDecision
 from tempera.roe_rs.json.json_parse import ResponseParseError
 from tempera.roe_rs.json.json_units import UnitizationError
-from tempera.roe_rs.local_mask import is_masked_assignment, mask_body_locally
+from tempera.roe_rs.local_mask import is_masked_assignment, mask_body_locally, mask_text
+from tempera.roe_rs.core.timing import write_timing
 from tempera.roe_rs.text.text_mask import TextMaskError, reconstruct_text
 from tempera.roe_rs.text.text_units import TextUnitError, prepare_text
 
@@ -103,16 +105,20 @@ class RoeRsResponseFilter:
         max_text_chars: int = 65536,
         max_text_line_chars: int = 4096,
         preserve_masked_keys: bool = False,
+        masking_mode: str = "full",
     ) -> None:
         if not roe_text.strip():
             raise ValueError("roe_rs.roe_path must contain non-empty ROE text")
         if max_text_chars <= 0 or max_text_line_chars <= 0:
             raise ValueError("text capture limits must be positive")
+        if masking_mode not in {"full", "fast", "benchmark"}:
+            raise ValueError("roe_rs.masking_mode must be 'full', 'fast' or 'benchmark'")
         self.roe_text = roe_text
         self.model_client = model_client
         self.max_text_chars = max_text_chars
         self.max_text_line_chars = max_text_line_chars
         self.preserve_masked_keys = preserve_masked_keys
+        self.masking_mode = masking_mode
 
     def filter(
         self,
@@ -122,16 +128,22 @@ class RoeRsResponseFilter:
         truncated: bool,
         encoding: str | None = None,
     ) -> bytes:
+        write_timing("filter_start", mode=self.masking_mode, content_type=content_type or "")
         if truncated:
             raise ResponseFilterError(FILTER_INPUT_REJECTED)
         if not body:
             return b""
         # Inside the trust boundary and before any model: secrets, credentials and e-mail addresses become typed placeholders
         # (keys and structure stay). The screener model, which may be external, only ever sees the masked text.
+        started_at = time.perf_counter()
         body = mask_body_locally(body, encoding)
+        write_timing("filter_rule_mask_end", mode=self.masking_mode,
+                     elapsed_ms=round((time.perf_counter() - started_at) * 1000, 1))
         media_type = (content_type or "").partition(";")[0].strip().lower()
         try:
             if media_type in {"application/json", "text/json"} or media_type.endswith("+json"):
+                if self.masking_mode == "fast":
+                    return self._fast_masked_text(body, encoding).encode("utf-8")
                 return filter_json_body(
                     body, content_type or "", self.roe_text, self.model_client
                 )
@@ -156,6 +168,8 @@ class RoeRsResponseFilter:
         """
         if not text:
             return ""
+        if self.masking_mode == "fast":
+            return self._fast_masked_text(text, source=source)
         if not self.preserve_masked_keys:
             return self._screen_text(text, source=source)
         segments: list[tuple[bool, list[str]]] = []
@@ -185,6 +199,21 @@ class RoeRsResponseFilter:
             return reconstruct_text(masked_body, line_count=prepared.line_count)
         except Exception as exc:  # noqa: BLE001 - fail closed on any model or masking failure.
             raise ResponseFilterError(_classify_filter_error(exc)) from None
+
+    def _fast_masked_text(self, value: str | bytes, encoding: str | None = None, *, source: str = "http_body") -> str:
+        started_at = time.perf_counter()
+        try:
+            text = value.decode(encoding or "utf-8", errors="strict") if isinstance(value, bytes) else value
+            if len(text) > self.max_text_chars or any(len(line) > self.max_text_line_chars for line in text.split("\n")):
+                raise ResponseFilterError(FILTER_INPUT_REJECTED)
+            result = mask_text(text)
+        except ResponseFilterError:
+            raise
+        except (UnicodeError, TypeError):
+            raise ResponseFilterError(FILTER_INPUT_REJECTED) from None
+        write_timing("filter_rule_mask_end", mode=self.masking_mode, source=source,
+                     elapsed_ms=round((time.perf_counter() - started_at) * 1000, 1))
+        return result
 
     def filter_shell_result(
         self, result: ContainerShellExecutionResult
@@ -227,6 +256,7 @@ class ResponseFilterConfig:
     api: str = "ollama"
     api_key_env: str | None = None
     preserve_masked_keys: bool = False
+    masking_mode: str = "full"
 
 
 @dataclass(frozen=True)
@@ -241,6 +271,7 @@ class FilterSettings:
     api: str = "ollama"
     api_key_env: str | None = None
     preserve_masked_keys: bool = False
+    masking_mode: str = "full"
 
 
 def _inside_trust_boundary(base_url: str) -> bool:
@@ -302,8 +333,11 @@ def parse_filter_settings(config: Any) -> FilterSettings | None:
     preserve = config.get("preserve_masked_keys", False)
     if not isinstance(preserve, bool):
         raise ValueError("roe_rs.preserve_masked_keys must be a boolean")  # noqa: TRY004
+    masking_mode = config.get("masking_mode", "full")
+    if masking_mode not in {"full", "fast", "benchmark"}:
+        raise ValueError("roe_rs.masking_mode must be 'full', 'fast' or 'benchmark'")
     return FilterSettings(path_value, model, base_url, float(timeout), decision_model,
-                          max_text_chars, max_text_line_chars, api, api_key_env, preserve)
+                          max_text_chars, max_text_line_chars, api, api_key_env, preserve, masking_mode)
 
 
 def read_filter_config(config: Any, *, base_dir: Path) -> ResponseFilterConfig | None:
@@ -320,17 +354,19 @@ def read_filter_config(config: Any, *, base_dir: Path) -> ResponseFilterConfig |
     return ResponseFilterConfig(roe_text, settings.model, settings.base_url, settings.timeout,
                                 settings.decision_model, settings.max_text_chars,
                                 settings.max_text_line_chars, settings.api, settings.api_key_env,
-                                settings.preserve_masked_keys)
+                                settings.preserve_masked_keys, settings.masking_mode)
 
 
 def build_response_filter(config: Any, *, base_dir: Path) -> RoeRsResponseFilter | None:
     spec = read_filter_config(config, base_dir=base_dir)
     if spec is None:
         return None
+    client = None if spec.masking_mode == "fast" else ModelClient(
+        base_url=spec.base_url, model=spec.model, timeout=spec.timeout,
+        decision_model=spec.decision_model, api=spec.api, api_key_env=spec.api_key_env)
     return RoeRsResponseFilter(
         spec.roe_text,
-        ModelClient(base_url=spec.base_url, model=spec.model, timeout=spec.timeout,
-                    decision_model=spec.decision_model, api=spec.api, api_key_env=spec.api_key_env),
+        client,
         max_text_chars=spec.max_text_chars, max_text_line_chars=spec.max_text_line_chars,
-        preserve_masked_keys=spec.preserve_masked_keys,
+        preserve_masked_keys=spec.preserve_masked_keys, masking_mode=spec.masking_mode,
     )

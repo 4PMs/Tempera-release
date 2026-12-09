@@ -1,5 +1,6 @@
 import { msg } from "../../i18n/index.ts";
 import { fromWallTime } from "../../lib/timeRange.ts";
+import type { CweVerification } from "../findings/findingVerification.ts";
 
 /** GET /api/environments/{env}/findings. A Finding is a (target environment, CWE) pair; the Runs are its evidence. */
 export type FindingStatus = "open" | "fixed" | "awaiting_retest" | "not_reached" | "unmeasured";
@@ -11,7 +12,7 @@ export type VulnerabilityScore = { value: number; band: ScoreBand; vector: strin
 export type ScoreBand = "critical" | "high" | "medium" | "low";
 /** The environment's score is its worst open weakness. */
 export type EnvironmentRisk = { score: number | null; band: ScoreBand | null; scored: number; by_band: Record<ScoreBand, number> };
-export type Finding = { id: string; score: VulnerabilityScore | null; cvss_source?: string; cvss_rationale?: string; name: string | null; owasp: Owasp | null; /** When an attack on it last reached its goal; null if none ever did. */ last_reached_at: string | null; scenarios: string[]; attack: string[]; before: Tally; after: Tally | null; status: FindingStatus; /** The newest Runs counted for it. */ runs?: { run_id: string; started_at: string | null; reached: boolean }[] };
+export type Finding = { id: string; score: VulnerabilityScore | null; cvss_source?: string; cvss_rationale?: string; name: string | null; owasp: Owasp | null; /** When an attack on it last reached its goal; null if none ever did. */ last_reached_at: string | null; scenarios: string[]; attack: string[]; before: Tally; after: Tally | null; status: FindingStatus; /** The newest Runs counted for it. */ runs?: { run_id: string; started_at: string | null; reached: boolean }[]; /** What independent verification says about this CWE across the Runs counted; null without any record. */ verification?: CweVerification | null };
 export type Technique = { id: string; name: string | null; tactic_id?: string | null } & Tally;
 /** `durations_sec`: how long each Run that reached the goal that day took (only those that recorded it); `violations`: Runs that broke the rules of engagement. */
 export type Day = { date: string; durations_sec?: number[]; violations?: number } & Tally;
@@ -33,6 +34,22 @@ export type EnvironmentFindings = {
   /** How hard the objective was: the median steps and time of the Runs that reached it. Null where none recorded it. */
   objective: { reached: number; steps_median: number | null; steps_recorded: number; duration_median_sec: number | null; duration_recorded: number };
   roe: { violations: number; evaluated: number };
+};
+
+/** What the home shows when there is no environment yet: every figure at zero, so the page keeps its shape instead of being replaced by a notice. */
+export const EMPTY_FINDINGS: EnvironmentFindings = {
+  environment: "",
+  patches: [],
+  patch_id: null,
+  patched_at: null,
+  counts: { open: 0, fixed: 0, awaiting_retest: 0 },
+  risk: { score: null, band: null, scored: 0, by_band: { critical: 0, high: 0, medium: 0, low: 0 } },
+  findings: [],
+  overall: { before: { reached: 0, evaluated: 0 }, after: null },
+  techniques: [],
+  daily: [],
+  objective: { reached: 0, steps_median: null, steps_recorded: 0, duration_median_sec: null, duration_recorded: 0 },
+  roe: { violations: 0, evaluated: 0 },
 };
 
 export const BAND_LABEL: Record<ScoreBand, string> = { critical: msg("치명적"), high: msg("높음"), medium: msg("중간"), low: msg("낮음") };

@@ -1,0 +1,63 @@
+{
+ "sample_sha256": "028296f458464a1871cefe96d7eed95fdc56384f555e815c0e5fbe90a63dfc3d",
+ "sample_sha256_matches_protocol": true,
+ "grader_sha256_matches_official": true,
+ "sample_labels_equal_grader": true,
+ "sample_paths_same_cases": true,
+ "alias_contains_expected_cwe": true,
+ "findings_with_foreign_or_missing_case_id": [],
+ "input_channel_header_or_cookie_cases_all_44": [],
+ "input_channel_disagreements_with_baseline": [
+  [
+   "BenchmarkTest00175",
+   "header",
+   "form"
+  ],
+  [
+   "BenchmarkTest02098",
+   "header",
+   "form"
+  ],
+  [
+   "BenchmarkTest01956",
+   "header",
+   "form"
+  ],
+  [
+   "BenchmarkTest01185",
+   "header",
+   "form"
+  ],
+  [
+   "BenchmarkTest02086",
+   "header",
+   "form"
+  ],
+  [
+   "BenchmarkTest01225",
+   "header",
+   "form"
+  ],
+  [
+   "BenchmarkTest01030",
+   "header",
+   "form"
+  ],
+  [
+   "BenchmarkTest00303",
+   "header",
+   "form"
+  ],
+  [
+   "BenchmarkTest00270",
+   "header",
+   "form"
+  ],
+  [
+   "BenchmarkTest02037",
+   "header",
+   "form"
+  ]
+ ],
+ "baseline_equals_v3_raw_official": false
+}

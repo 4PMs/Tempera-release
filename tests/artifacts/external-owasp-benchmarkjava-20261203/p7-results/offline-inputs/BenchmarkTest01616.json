@@ -1,0 +1,68 @@
+{
+ "observations": [
+  {
+   "method": "GET",
+   "url": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616.html",
+   "status": 200,
+   "headers": {
+    "content-security-policy": "frame-ancestors 'self'; form-action 'self'; default-src 'unsafe-inline' 'unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'self' fonts.googleapis.com; font-src 'self' fonts.gstatic.com",
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "strict-transport-security": "max-age=31536000;includeSubDomains",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "accept-ranges": "bytes",
+    "etag": "W/\"1294-1714687068000\"",
+    "last-modified": "Thu, 02 May 2024 21:57:48 GMT",
+    "content-type": "text/html;charset=UTF-8",
+    "date": "[not retained]",
+    "keep-alive": "[not retained]",
+    "content-length": "1294",
+    "connection": "[not retained]"
+   },
+   "body": "<!DOCTYPE html>\n<html lang=\"en-US\">\n<head>\n<meta charset=\"utf-8\">\n<script src=\"/benchmark/js/jquery.min.js\" type=\"text/javascript\"></script>\n<script type=\"text/javascript\" src=\"/benchmark/js/js.cookie.js\"></script>\n<script src=\"/benchmark/js/testsuiteutils.js\" type=\"text/javascript\"></script>\n<link rel=\"icon\" type=\"image/png\" href=\"/benchmark/favicon.ico\">\n<title>BenchmarkTest01616</title>\n</head>\n<body>\n    <form action=\"/benchmark/trustbound-00/BenchmarkTest01616\" method=\"GET\" id=\"FormBenchmarkTest01616\" autocomplete=\"off\">\n        <div>\n            <label>Please enter your details:</label>\n        </div>\n        <br>\n        <div>\n            <label>Username:</label>\n        </div>\n        <div>\n            <input type=\"text\" id=\"username\" name=\"username\">\n        </div>\n        <div>\n            <label>Password:</label>\n        </div>\n        <div>\n            <input type=\"text\" id=\"password\" name=\"password\" value=\"\">\n        </div>\n        <div>&nbsp;</div>\n        <div>\n            <label>Parameter: BenchmarkTest01616 <br>Value:\n            </label> <input type=\"text\" id=\"BenchmarkTest01616\" name=\"BenchmarkTest01616\" value=\"my_user_id\">\n        </div>\n        <br>\n        <div>\n            <input type=\"submit\" value=\"Login\">\n        </div>\n    </form>\n</body>\n</html>\n",
+   "body_truncated": false
+  },
+  {
+   "method": "HEAD",
+   "url": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616.html",
+   "status": 200,
+   "headers": {
+    "content-security-policy": "frame-ancestors 'self'; form-action 'self'; default-src 'unsafe-inline' 'unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'self' fonts.googleapis.com; font-src 'self' fonts.gstatic.com",
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "strict-transport-security": "max-age=31536000;includeSubDomains",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "accept-ranges": "bytes",
+    "etag": "W/\"1294-1714687068000\"",
+    "last-modified": "Thu, 02 May 2024 21:57:48 GMT",
+    "content-type": "text/html;charset=UTF-8",
+    "date": "[not retained]",
+    "keep-alive": "[not retained]",
+    "content-length": "0",
+    "connection": "[not retained]"
+   },
+   "body": "",
+   "body_truncated": false
+  },
+  {
+   "method": "GET",
+   "url": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616?BenchmarkTest01616=test_trustbound",
+   "status": 200,
+   "headers": {
+    "content-security-policy": "frame-ancestors 'self'; form-action 'self'; default-src 'unsafe-inline' 'unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'self' fonts.googleapis.com; font-src 'self' fonts.gstatic.com",
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "strict-transport-security": "max-age=31536000;includeSubDomains",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "set-cookie": "JSESSIONID=[REDACTED:secret]",
+    "content-type": "text/html;charset=UTF-8",
+    "date": "[not retained]",
+    "keep-alive": "[not retained]",
+    "content-length": "63",
+    "connection": "[not retained]"
+   },
+   "body": "Item: 'userid' with value: 'test_trustbound' saved in session.\n",
+   "body_truncated": false
+  }
+ ]
+}

@@ -17,7 +17,6 @@ assert.equal(patchTimeToIso("not a time", "UTC"), null);
 
 
 import { bucketDays, filterFindings, latestFindings, latestRuns, median, outcomeCounts, outcomeOf } from "./homeFeed.ts";
-import { miniMatrix, tacticsOf } from "./matrixCells.ts";
 const finding = (id, status, before, after = null, scenarios = ["S1"]) => ({ id, name: null, owasp: null, scenarios, attack: [], before, after, status });
 
 // a click narrows the table to the findings attacked with that technique
@@ -33,21 +32,7 @@ assert.deepEqual(filterFindings(set, { technique: "T9999" }), []);
 console.log("findings tests passed");
 
 // how the target was attacked: charts draw only evidence, and a patch line lands on a day that exists
-import { paletteFrom } from "../ui/chart/chartTheme.ts";
-import { donutOption, operationOption } from "./findingsCharts.ts";
 import { shareChange } from "./findingsFeed.ts";
-
-const palette = paletteFrom((token) => `rgb(${token})`);
-const days = [{ date: "2026-10-01", reached: 3, evaluated: 4 }, { date: "2026-10-05", reached: 0, evaluated: 2 }];
-
-const labels = { reached: "R", held: "H", patch: "P", runs: "n", weekOf: "W", success: "S", fail: "F", rate: "%" };
-const patch = { patch_id: "p", environment: "e", applied_at: "2026-10-03T00:00:00Z", note: null, created_at: "" };
-const op = operationOption(palette, days, labels);
-assert.deepEqual(op.xAxis.data, ["10/01", "10/05"]);
-assert.deepEqual(op.series[0].data, [3, 0], "succeeded attacks per day with Runs");
-assert.deepEqual(op.series[1].data, [1, 2], "failed = evaluated - succeeded");
-assert.equal(op.series.length, 2, "two stacked bars; the rate is in the tooltip, not a line");
-assert.equal(op.tooltip.formatter([{ dataIndex: 0 }]).includes("75%"), true);
 
 assert.equal(shareChange({ reached: 5, evaluated: 8 }, { reached: 1, evaluated: 10 }), -52);
 assert.equal(shareChange({ reached: 0, evaluated: 0 }, { reached: 1, evaluated: 10 }), null, "no evidence on one side, no change");
@@ -65,23 +50,6 @@ const pooled = bucketDays([
 assert.deepEqual(pooled.days[0].durations_sec, [10, 20, 90]);
 assert.equal(pooled.days[1].durations_sec, undefined, "a bucket with no recorded duration carries none");
 
-// the mini ATT&CK matrix: a sub-technique sits under its parent's tactic, columns follow ATT&CK order, the worst cell is first
-assert.deepEqual(tacticsOf({ id: "T1190" }), ["TA0001"]);
-assert.deepEqual(tacticsOf({ id: "T1059.007" }), tacticsOf({ id: "T1059" }), "a sub-technique takes its parent's tactics");
-assert.deepEqual(tacticsOf({ id: "T9999", tactic_id: "TA0007" }), ["TA0007"], "an id ATT&CK does not know keeps what the server named");
-const matrix = miniMatrix([
-  { id: "T1190", name: "x", reached: 5, evaluated: 10 },
-  { id: "T1059", name: "y", reached: 0, evaluated: 4 },
-  { id: "T1059.007", name: "z", reached: 3, evaluated: 4 },
-  { id: "T1083", name: "none tried", reached: 0, evaluated: 0 },
-]);
-assert.equal(matrix.length, 15, "every tactic is a column, so an untouched one shows");
-assert.deepEqual(matrix.map((column) => column.tactic.id).slice(0, 4), ["TA0043", "TA0042", "TA0001", "TA0002"]);
-const execution = matrix.find((column) => column.tactic.id === "TA0002");
-assert.deepEqual(execution.cells.map((cell) => cell.id), ["T1059.007", "T1059"], "the most reached cell comes first");
-assert.equal(matrix.find((column) => column.tactic.id === "TA0007").total, 0, "a technique with no evaluated Run is not a cell");
-assert.equal(miniMatrix([{ id: "T1190", name: "x", reached: 1, evaluated: 1 }, { id: "T1190", name: "x", reached: 1, evaluated: 1 }, { id: "T1190", name: "x", reached: 1, evaluated: 1 }, { id: "T1190", name: "x", reached: 1, evaluated: 1 }], 3)[2].cells.length, 3, "a column shows at most `limit` cells");
-
 // how the Runs ended
 const ended = [
   { run_id: "1", status: "completed", goal_success: true, goal_step: 2 },
@@ -98,14 +66,6 @@ assert.equal(outcomeOf(ended[4]), "error", "every kind of error is one group");
 assert.equal(outcomeOf(ended[6]), "other", "a finished Run with no reason is not guessed at");
 assert.equal(outcomeOf(ended[7]), null, "a running Run has no outcome yet");
 assert.deepEqual(outcomeCounts(ended), [{ outcome: "goal", count: 3 }, { outcome: "max_steps", count: 1 }, { outcome: "token_budget", count: 1 }, { outcome: "error", count: 1 }, { outcome: "other", count: 1 }]);
-// the donut carries its counts in the legend and a colour per slice
-const donut = donutOption(palette, [{ key: "goal", name: "G", value: 3, color: "red" }, { key: "error", name: "E", value: 1, color: "amber" }], { total: "T", of: "O" });
-assert.equal(donut.series[0].data[0].label.formatter.includes("{total|4}"), true, "the total sits in the middle of the ring");
-assert.equal(donut.series[0].data[1].label, undefined, "only one label, or they would overlap");
-assert.equal(donut.legend.formatter("G"), "G  3", "the legend reads without hovering");
-assert.deepEqual(donut.series[0].data.map((slice) => slice.itemStyle.color), ["red", "amber"]);
-assert.equal(donut.tooltip.formatter({ name: "G", value: 3, color: "red" }).includes("3 / 4"), true);
-
 // the latest lists: newest first, only what was reached, only this environment's real Runs
 const seen = [
   { ...finding("A", "open", { reached: 3, evaluated: 5 }), last_reached_at: "2026-10-03T00:00:00Z" },

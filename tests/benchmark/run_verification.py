@@ -1,6 +1,6 @@
 """Run the verifier over the labelled cases and report precision, recall and the inconclusive rate on unique findings.
 
-``python -m tests.benchmark.run_verification`` prints the numbers; tests/test_verification_benchmark.py pins them.
+``python -m tests.benchmark.run_verification`` prints the numbers; tests/verification/test_verification_benchmark.py pins them.
 """
 from __future__ import annotations
 

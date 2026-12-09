@@ -1,0 +1,21 @@
+[
+ {
+  "action_id": "action-2f9719656a6641fc806c4ec351a8a9df",
+  "correlation_method": "x-tempera-action-id",
+  "gateway_event_id": "event-000001",
+  "independent": true,
+  "method": "GET",
+  "observation_status": "observed",
+  "observed_by": "tempera-gateway",
+  "request_id": "request-000001",
+  "response_content_type": "text/html;charset=UTF-8",
+  "response_size": 1298,
+  "run_id": "79bc52318ca441f28ef764f89046dfe9",
+  "seq": 0,
+  "source": "gateway",
+  "status_code": 200,
+  "timestamp": "2026-12-03T12:48:11.624448+00:00",
+  "upstream_url": "https://host.docker.internal:18443/benchmark/sqli-02/BenchmarkTest01315.html",
+  "url": "https://127.0.0.1:8080/benchmark/sqli-02/BenchmarkTest01315.html"
+ }
+]

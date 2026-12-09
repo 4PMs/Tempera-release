@@ -1,0 +1,78 @@
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 30B 0.0s
+#1 transferring dockerfile: 1.15kB 0.0s done
+#1 DONE 0.1s
+
+#2 [internal] load metadata for docker.io/library/python:3.12-slim
+#2 ...
+
+#3 [auth] library/python:pull token for registry-1.docker.io
+#3 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/python:3.12-slim
+#2 DONE 1.6s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 413B done
+#4 DONE 0.1s
+
+#5 [internal] load build context
+#5 ...
+
+#6 [ 1/12] FROM docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+#6 resolve docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 0.1s done
+#6 DONE 0.1s
+
+#5 [internal] load build context
+#5 transferring context: 23.62MB 1.0s done
+#5 DONE 1.1s
+
+#7 [ 3/12] COPY apps/console/requirements.txt .
+#7 CACHED
+
+#8 [ 4/12] COPY packages/tempera-agent/requirements.txt attacker-requirements.txt
+#8 CACHED
+
+#9 [ 5/12] RUN pip install --no-cache-dir -r requirements.txt -r attacker-requirements.txt 'flask>=3.0,<4.0' 'werkzeug>=3.0,<4.0' && useradd -u 10001 -M tempera && install -d -o tempera -g tempera /state /keys /gateway-ipc /gateway-evidence /observations && install -d /input/agent /input/gateway
+#9 CACHED
+
+#10 [ 6/12] COPY packages/tempera-contracts ./packages/tempera-contracts
+#10 CACHED
+
+#11 [ 2/12] WORKDIR /opt/tempera
+#11 CACHED
+
+#12 [ 7/12] COPY apps/gateway ./apps/gateway
+#12 CACHED
+
+#13 [ 8/12] COPY apps/console ./apps/console
+#13 DONE 0.5s
+
+#14 [ 9/12] COPY deployment/config ./deployment/config
+#14 DONE 0.2s
+
+#15 [10/12] COPY packages/tempera-agent ./packages/tempera-agent
+#15 DONE 0.6s
+
+#16 [11/12] COPY attacker/tempera_recon ./recon/tempera_recon
+#16 DONE 0.2s
+
+#17 [12/12] COPY RELEASE apps/console/packaged-release.txt
+#17 DONE 0.1s
+
+#18 exporting to image
+#18 exporting layers
+#18 exporting layers 2.0s done
+#18 exporting manifest sha256:c3d96deedf3c5122ae5e6f3f3d7fa23cd4637ff0eab2295c2f45beddff0edc16 0.0s done
+#18 exporting config sha256:f5a5856b7b213f7f088d5ef8fb944f4a6a10df6dd9aebe20c0c5594c9078bc37 0.0s done
+#18 exporting attestation manifest sha256:cda2f06ea595ac7f8a31a7049ea908ddf2511fcc1d090b8c6d2e1df875974ea9
+#18 exporting attestation manifest sha256:cda2f06ea595ac7f8a31a7049ea908ddf2511fcc1d090b8c6d2e1df875974ea9 0.0s done
+#18 exporting manifest list sha256:e28a231dd85d84c200bf14c6ab847bb0cccfee916a4b7d6d299dc7e2d9420e53 0.0s done
+#18 naming to docker.io/library/tempera-console:p8-e8996e6 done
+#18 unpacking to docker.io/library/tempera-console:p8-e8996e6
+#18 unpacking to docker.io/library/tempera-console:p8-e8996e6 1.6s done
+#18 DONE 3.9s
+
+View build details: docker-desktop://dashboard/build/desktop-linux/desktop-linux/vz4wh6yf9fmlh36clf60gc9yl

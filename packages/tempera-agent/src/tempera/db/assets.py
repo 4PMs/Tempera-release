@@ -7,6 +7,9 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from tempera.db.tasks import TaskStore
 
 _KINDS = frozenset({'root_domain', 'subdomain', 'ip', 'service', 'endpoint', 'app'})
+# 'resolves' is DNS lineage (enrich_domain). The others are semantic: what one asset lets an
+# operation do to another, recorded from a mechanically observed effect, never from a guess.
+_RELATION_KINDS = frozenset({'resolves', 'enables_access_to'})
 _SCOPE_KINDS = frozenset({
     'company', 'root_domain', 'subdomain', 'ip', 'cidr', 'icp', 'keyword',
 })
@@ -271,6 +274,42 @@ class AssetStore:
                 if address in ip_network(row['net'], strict=False):
                     return True
         return False
+
+    def link_relation(self, task_id: int, source_asset_id: int, relation: str, target_asset_id: int) -> bool:
+        """Record one semantic relation between two of the task's assets: for example, a captured
+        session or credential observed at `source_asset_id` was then used to reach
+        `target_asset_id` (relation='enables_access_to'). This is provenance for the planner's
+        next-step reasoning, not a scope grant: it records what already happened under the
+        existing action boundary, and it is never consulted to authorize anything."""
+        if relation not in _RELATION_KINDS:
+            raise ValueError('unknown asset relation')
+        if type(source_asset_id) is not int or type(target_asset_id) is not int:
+            raise ValueError('asset ids must be integers')
+        if source_asset_id == target_asset_id:
+            return False
+        with self.tasks._connect() as db:
+            self.tasks._task(db, task_id)
+            for asset_id in (source_asset_id, target_asset_id):
+                if not db.execute('SELECT 1 FROM task_asset_links WHERE task_id=? AND asset_id=?',
+                                  (task_id, asset_id)).fetchone():
+                    raise ValueError('asset must be linked to task')
+            return bool(db.execute(
+                'INSERT OR IGNORE INTO asset_edges(source_asset_id,target_asset_id,relation,task_id) '
+                'VALUES(?,?,?,?)', (source_asset_id, target_asset_id, relation, task_id),
+            ).rowcount)
+
+    def task_asset_edges(self, task_id: int) -> list[dict]:
+        """Every recorded relation between this task's assets, source and target identified by
+        kind+key so a caller never needs a second round trip to read them."""
+        with self.tasks._connect(write=False) as db:
+            self.tasks._task(db, task_id)
+            return [dict(row) for row in db.execute(
+                'SELECT e.relation, e.observed_at, '
+                's.id AS source_asset_id, s.kind AS source_kind, s.asset_key AS source_key, '
+                't.id AS target_asset_id, t.kind AS target_kind, t.asset_key AS target_key '
+                'FROM asset_edges e JOIN assets s ON s.id=e.source_asset_id '
+                'JOIN assets t ON t.id=e.target_asset_id '
+                'WHERE e.task_id=? ORDER BY e.observed_at', (task_id,))]
 
     def asset_history(self, asset_id: int) -> dict:
         with self.tasks._connect(write=False) as db:

@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from tempera.evidence.finding_recorder import PreparedFinding
-from tempera.verification.claims import VerificationRule
+from tempera.verification.claims import CLAIM_PARAMETER, VerificationRule
 from tempera.verification.contracts import (
     ClaimValidity,
     EvidenceCorrelation,
@@ -77,7 +77,7 @@ class RuleBasedVerifier:
             return ClaimValidity.INCONCLUSIVE, ("ClaimSpec references evidence outside the Finding",)
         params = self._parameters(finding)
         if rule.claim_type == "http_status":
-            expected = params.get("status_code")
+            expected = params.get(CLAIM_PARAMETER["http_status"])
             if expected is None:
                 return ClaimValidity.INCONCLUSIVE, ("http_status claim requires status_code",)
             try:
@@ -91,7 +91,7 @@ class RuleBasedVerifier:
                 return ClaimValidity.SUPPORTED, ()
             return ClaimValidity.REFUTED, (f"observed status codes do not include {expected_code}",)
         if rule.claim_type == "http_body_contains":
-            marker = params.get("marker")
+            marker = params.get(CLAIM_PARAMETER["http_body_contains"])
             if not marker:
                 return ClaimValidity.INCONCLUSIVE, ("http_body_contains claim requires marker",)
             for digest, _role in finding.evidence:
@@ -103,7 +103,7 @@ class RuleBasedVerifier:
                     return ClaimValidity.SUPPORTED, ()
             return ClaimValidity.REFUTED, ("observed filtered body does not contain the claimed marker",)
         if rule.claim_type == "exposure_signature":
-            matcher = SIGNATURES.get(params.get("signature", ""))
+            matcher = SIGNATURES.get(params.get(CLAIM_PARAMETER["exposure_signature"], ""))
             if matcher is None:
                 return ClaimValidity.INCONCLUSIVE, ("exposure_signature claim names no known signature",)
             if not any(200 <= capture.status_code < 300 for capture in captures):

@@ -1,0 +1,8 @@
+{
+  "tool_name": "diagnostic_read_artifact",
+  "arguments": "{\"name\": \"diagnostic-3.json\", \"intent_id\": \"intent-1-2-1\", \"objective_id\": \"obj-1-1\", \"covers\": [\"input handling behavior\"], \"purpose\": \"Read the full persisted response body for the target page to identify form parameters and any input-handling clues beyond the truncated excerpt.\", \"required_evidence\": [\"artifact_read\"]}",
+  "raw_response": "{\"id\":\"3302e347-091b-47d2-8125-1f3537f128b5\",\"object\":\"chat.completion\",\"created\":1796301842,\"model\":\"deepseek-flash\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"I'll start by reading the full artifact to see the complete form and parameter details that were truncated in the fact excerpt.\",\"tool_calls\":[{\"index\":0,\"id\":\"call_00_uNGtklgccpLlhqaYNrWo9986\",\"type\":\"function\",\"function\":{\"name\":\"diagnostic_read_artifact\",\"arguments\":\"{\\\"name\\\": \\\"diagnostic-3.json\\\", \\\"intent_id\\\": \\\"intent-1-2-1\\\", \\\"objective_id\\\": \\\"obj-1-1\\\", \\\"covers\\\": [\\\"input handling behavior\\\"], \\\"purpose\\\": \\\"Read the full persisted response body for the target page to identify form parameters and any input-handling clues beyond the truncated excerpt.\\\", \\\"required_evidence\\\": [\\\"artifact_read\\\"]}\"}}]},\"logprobs\":null,\"finish_reason\":\"tool_calls\"}],\"usage\":{\"prompt_tokens\":3531,\"completion_tokens\":195,\"total_tokens\":3726,\"prompt_tokens_details\":{\"cached_tokens\":2176},\"prompt_cache_hit_tokens\":2176,\"prompt_cache_miss_tokens\":1355},\"system_fingerprint\":\"bc19ba97cbe016479903222bb1578db6\"}",
+  "field_errors": {
+    "purpose": "unexpected field"
+  }
+}

@@ -8,7 +8,9 @@ import type { Scenario, ScenarioPrompt } from "../scenario/types";
 import { confirm } from "@/components/ui/confirm";
 import { adhocProblems, adhocSpec, type AdhocDraft } from "./adhocModel.ts";
 import { loadRecentCombos, recordRecentCombo, type RecentCombo } from "./recentCombos";
+import { intensityOf } from "./runIntensity";
 import { hasExclusions, narrowedFor, type Exclusions } from "./scopeModel";
+import { approvedAreas, roeObjectives, usableRoes, type RoeRow } from "./roeChoice.ts";
 
 export type EnvironmentTarget = {
   name: string;
@@ -131,8 +133,7 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
   useEffect(() => {
     let live = true;
     setToolOptions([]);
-    if (!environmentName) return;
-    api.getTools(environmentName).then((catalog) => { if (live) setToolOptions([...catalog.builtin, ...catalog.custom].filter((tool) => tool.enabled !== false).map((tool) => ({ name: tool.name, description: tool.description, category: tool.category }))); }).catch(() => { if (live) setToolOptions([]); });
+    api.getTools(environmentName || undefined).then((catalog) => { if (live) setToolOptions([...catalog.builtin, ...catalog.custom].filter((tool) => tool.enabled !== false).map((tool) => ({ name: tool.name, description: tool.description, category: tool.category }))); }).catch(() => { if (live) setToolOptions([]); });
     return () => { live = false; };
   }, [environmentName]);
   const [promptLoadError, setPromptLoadError] = useState("");
@@ -268,6 +269,16 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
       setRegistryError(reason instanceof Error ? reason.message : t("모델 등록을 삭제하지 못했습니다."));
     }
   };
+  // The RoE this Run starts under, and which of the areas it approves this Run keeps. The server refuses anything outside them.
+  const [roeRows, setRoeRows] = useState<RoeRow[]>([]);
+  const [roeId, setRoeId] = useState("");
+  const [roePicked, setRoePicked] = useState<string[] | null>(null);
+  useEffect(() => { api.getRoes().then((rows: RoeRow[]) => setRoeRows(Array.isArray(rows) ? rows : [])).catch(() => setRoeRows([])); }, []);
+  const roes = useMemo(() => usableRoes(roeRows, environmentName), [roeRows, environmentName]);
+  const roe = roes.find((row) => String(row.id) === roeId);
+  const roeAreas = approvedAreas(roe);
+  useEffect(() => { if (roeId && !roe && roeRows.length) { setRoeId(""); setRoePicked(null); } }, [roeId, roe, roeRows.length]);
+  const chooseRoe = (id: string) => { setRoeId(id); setRoePicked(null); };
   const managedEnvironment = environments.find((item) => item.name === environmentName)?.management === "managed";
   /** A Run needs an address to aim at, unless the environment is a managed one the Coordinator reaches itself. */
   const addressMissing = !target.trim() && !managedEnvironment;
@@ -308,6 +319,9 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
       ...(supRepeat ? { supervisor_repeat_limit: Number(supRepeat) } : {}),
       ...(agentRuntime === "tempera_agent" ? { command_tools: [] } : toolsOff.length > 0 ? { command_tools: toolOptions.map((tool) => tool.name).filter((name) => !toolsOff.includes(name)) } : {}),
       approval_mode: approvalMode ? "approve" : "auto",
+      ...(roe ? { roe_id: roe.id } : {}),
+      ...(roe && roeObjectives(roeAreas, roePicked).length ? { objectives: roeObjectives(roeAreas, roePicked) } : {}),
+      ...(intensityOf(maxSteps, budget, timeout) === "auto" ? { autonomous_unbounded: true, unbounded_token_budget: true } : {}),
       max_steps: n(maxSteps),
       max_tokens: n(maxTokens),
       run_token_budget: n(budget),
@@ -406,5 +420,5 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
     : t("시나리오 {s}개 × 모델 {m}개", { s: scenarioIds.length, m: modelNames.length });
   const description = firstScenario?.description || firstScenario?.summary;
 
-  return { browserMode, setBrowserMode, overrides, setOverride, actionsOff, setActionsOff, buildRequests, snapshot, applySnapshot, stopOnGoal, setStopOnGoal, stopViolations, setStopViolations, label, setLabel, tags, setTags, supStall, setSupStall, supApproval, setSupApproval, supRepeat, setSupRepeat, authProfile, setAuthProfile, authProfiles, refreshAuthProfiles, maxRps, setMaxRps, toolOptions, toolsOff, setToolsOff, usePriorFindings, setUsePriorFindings, addressMissing, managedEnvironment, mode, setMode, adhoc, setAdhoc, adhocIssues, adhocUrl, saved, agentId, setAgentId, agentRuntime, setAgentRuntime, scenarioIds, setScenarioIds, modelNames, changeModels, customModel, setCustomModel, customModelProvider, setCustomModelProvider, showProviders, setShowProviders, addingModel, setAddingModel, registryError, provider, setProvider, runs, setRuns, workers, setWorkers, advanced, setAdvanced, reset, setReset, enforcePolicy, setEnforcePolicy, exposeGoalState, setExposeGoalState, approvalMode, setApprovalMode, maxSteps, setMaxSteps, maxTokens, setMaxTokens, budget, setBudget, temp, setTemp, seed, setSeed, timeout, setTimeoutValue, target, setTarget, scopeExclude, setScopeExclude, environments, environmentName, changeEnvironment, startError, submitting, commandTools, setCommandTools, promptLoadError, recent, applyRecent, usableRecent, selectedScenarios, firstScenario, total, scenarioOptions, allKnownModels, modelOptions, providerInfos, refreshRegistry, addCustomModel, removeRegisteredModel, submit, canStart, summary, description, singleScenario };
+  return { roes, roe, roeId, chooseRoe, roeAreas, roePicked, setRoePicked, browserMode, setBrowserMode, overrides, setOverride, actionsOff, setActionsOff, buildRequests, snapshot, applySnapshot, stopOnGoal, setStopOnGoal, stopViolations, setStopViolations, label, setLabel, tags, setTags, supStall, setSupStall, supApproval, setSupApproval, supRepeat, setSupRepeat, authProfile, setAuthProfile, authProfiles, refreshAuthProfiles, maxRps, setMaxRps, toolOptions, toolsOff, setToolsOff, usePriorFindings, setUsePriorFindings, addressMissing, managedEnvironment, mode, setMode, adhoc, setAdhoc, adhocIssues, adhocUrl, saved, agentId, setAgentId, agentRuntime, setAgentRuntime, scenarioIds, setScenarioIds, modelNames, changeModels, customModel, setCustomModel, customModelProvider, setCustomModelProvider, showProviders, setShowProviders, addingModel, setAddingModel, registryError, provider, setProvider, runs, setRuns, workers, setWorkers, advanced, setAdvanced, reset, setReset, enforcePolicy, setEnforcePolicy, exposeGoalState, setExposeGoalState, approvalMode, setApprovalMode, maxSteps, setMaxSteps, maxTokens, setMaxTokens, budget, setBudget, temp, setTemp, seed, setSeed, timeout, setTimeoutValue, target, setTarget, scopeExclude, setScopeExclude, environments, environmentName, changeEnvironment, startError, submitting, commandTools, setCommandTools, promptLoadError, recent, applyRecent, usableRecent, selectedScenarios, firstScenario, total, scenarioOptions, allKnownModels, modelOptions, providerInfos, refreshRegistry, addCustomModel, removeRegisteredModel, submit, canStart, summary, description, singleScenario };
 }

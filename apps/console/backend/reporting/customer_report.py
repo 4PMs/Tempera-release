@@ -231,6 +231,11 @@ def _matches(doc: dict, agent: dict, *, seeded: bool, match_sources: bool = Fals
     same_title = bool(_normal(doc.get("title"))) and _normal(doc.get("title")) == _normal(agent.get("title"))
     if not right_refs or left_refs != right_refs:
         return False
+    if same_title and not left_assets and not right_assets:
+        # A Run's own agent finding carries no asset list, and neither does the report row seeded from it. Same CWE, same title and the
+        # same evidence refs is the same finding; without this a saved report listed it twice, both rows "under review". The caller
+        # still pairs only a unique match within this Run.
+        return True
     if left_assets and left_assets == right_assets:
         return same_title or any(_SPECIFIC_REF.fullmatch(ref) for ref in left_refs)
     # The automatic draft carries the exact same finding title and refs. The
@@ -344,15 +349,25 @@ def _finding(id_: str, doc: dict, agent: dict, ambiguous: bool, evidence: tuple[
     reviewed = (review.get("status") == "accepted" and weakness.get("state") == "confirmed"
                 and (legacy or (bool(agent) and assessment.get("review_status") == "accepted"
                                 and assessment.get("conclusion") == "finding_confirmed")))
+    automatic = "ai-auto" in {review.get("reviewed_by"), assessment.get("reviewed_by")}
     if ambiguous:
         status, note = PENDING, "동일 발견 여부를 확인해야 합니다."
+    elif review.get("status") == "rejected":
+        # An AI review that rejected the CWE is neither "no evidence" nor "pending": say what happened and keep it open for a person.
+        status, note = PENDING, "AI 자동 검토가 이 취약점 분류를 기각했습니다. 사람의 확인이 필요합니다." + (
+            f" 사유: {safe_text(review.get('note'))[:200]}" if safe_text(review.get("note")) else "")
     elif not evidence:
         status, note = NO_EVIDENCE, "고객용으로 표시할 수 있는 개별 증빙을 확인하지 못했습니다."
+    elif review.get("status") == "accepted" and weakness.get("state") != "confirmed":
+        # Accepted by review, but the Run did not complete or was not accepted (partial/unmeasured/candidate): not a confirmation.
+        status, note = PENDING, "AI 자동 검토는 수락했으나 Run이 완료·수락 조건을 충족하지 않아 확인 처리하지 않았습니다."
     elif not reviewed:
         status, note = PENDING, "취약점 확인 검토 기록을 확인하지 못했습니다."
     else:
         stamp = _date(review.get("reviewed_at"))
-        status, note = CONFIRMED, f"개별 증빙 및 취약점 검토 승인 확인{f' ({stamp})' if stamp else ''}"
+        # An automatic acceptance is stated as such: it is not a person's approval and not independent verification.
+        label = ("AI 자동 검토 수락 (사람의 승인 및 독립 검증 아님)" if automatic else "개별 증빙 및 취약점 검토 승인 확인")
+        status, note = CONFIRMED, f"{label}{f' ({stamp})' if stamp else ''}"
 
     risk, score = _risk(doc, agent)
     refs = [item for item in [cwe, *(doc.get("wstg_controls") or []), *(agent.get("cve_ids") or [])]

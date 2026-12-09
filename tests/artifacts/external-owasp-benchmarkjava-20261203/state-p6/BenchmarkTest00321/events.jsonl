@@ -1,0 +1,1 @@
+{"seq": 0, "action_id": "local-action-1", "timestamp": "2026-12-03T12:43:18.602170+00:00", "target": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest00321.html", "attributes": {"method": "GET", "path": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest00321.html", "status": 200}}

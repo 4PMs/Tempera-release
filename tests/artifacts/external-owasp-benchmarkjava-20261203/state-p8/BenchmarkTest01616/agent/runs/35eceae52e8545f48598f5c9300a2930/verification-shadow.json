@@ -1,0 +1,71 @@
+{
+  "mode": "shadow",
+  "metrics": {
+    "total": 1,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 1,
+    "inconclusive_rate": 1.0,
+    "precision": null,
+    "recall": null,
+    "llm_calls": 0,
+    "additional_target_requests": 0
+  },
+  "results": [
+    {
+      "legacy_status": "confirmed",
+      "finding": {
+        "source_intent_id": 14,
+        "task_id": 1,
+        "name": "Trust boundary violation: user-controlled value stored directly in session (userid)",
+        "severity": "medium",
+        "summary": "A GET to /benchmark/trustbound-00/BenchmarkTest01616 returned HTTP 200 with body \"Item: 'userid' with value: '' saved in session.\" and set a JSESSIONID cookie. The response demonstrates that the 'userid' session attribute is populated from the request's user-controlled parameter (here the empty value from the parameterless request) without validation, storing untrusted client input across the trust boundary into server-side session state. This is the trust-boundary sink characteristic of the OWASP Benchmark trustbound test: an attacker-supplied value is written directly into the session, enabling manipulation of server-side session state.",
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616",
+        "cwe_id": "CWE-501",
+        "evidence_refs": [
+          "c6d4d1f8c504e39d9fd97b8f6fb5d96099dd39b16ec8201856c67dc2e87e1063"
+        ],
+        "fact_ids": [
+          15
+        ],
+        "claim": {
+          "claim_type": "http_body_contains",
+          "evidence_refs": [
+            "c6d4d1f8c504e39d9fd97b8f6fb5d96099dd39b16ec8201856c67dc2e87e1063"
+          ],
+          "parameters": {
+            "marker": "saved in session"
+          }
+        }
+      },
+      "verdict": {
+        "finding_id": null,
+        "source_intent_id": 14,
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/trustbound-00/BenchmarkTest01616",
+        "cwe_id": "CWE-501",
+        "verdict": "inconclusive",
+        "evidence_integrity": "valid",
+        "evidence_provenance": "agent_only",
+        "evidence_correlation": "unsupported",
+        "claim_validity": "supported",
+        "reachability": "observed",
+        "exploitability": "unknown",
+        "potential_impact": "unknown",
+        "observed_test_impact": "unknown",
+        "verification_level": "none",
+        "impact": "unknown",
+        "roe_compliance": "unknown",
+        "rule_id": "http.body_contains.v1",
+        "rule_version": "1",
+        "evidence_refs": [
+          "c6d4d1f8c504e39d9fd97b8f6fb5d96099dd39b16ec8201856c67dc2e87e1063"
+        ],
+        "reasons": [
+          "independent Gateway provenance and endpoint correlation are unavailable",
+          "claim is supported but trusted independent correlation is incomplete"
+        ]
+      },
+      "error": null
+    }
+  ]
+}

@@ -25,7 +25,8 @@ from tempera.intents.completion import CompletionJudgement, _intent_target, judg
 _OBSERVATION_FORMAT = (
     "Each observation is the request (method and URL), its HTTP status, a response object and, when a body was stored, a "
     "filtered excerpt of it. response.body says what the body is: present, empty (the target sent none), not_requested "
-    "(a HEAD request has no body) or removed_by_filter. response.headers are the response headers released under the "
+    "(a HEAD request has no body), removed_by_filter, or truncated_by_limit (the response exceeded the transport's "
+    "size limit and was discarded -- never read this as the target sending nothing). response.headers are the response headers released under the "
     "ROE-RS header policy: a header listed with the value [not retained] or [REDACTED] is present but its value is "
     "withheld; a header not listed while headers_captured is true was not sent; headers_captured false means the headers "
     "are unknown, not absent. "

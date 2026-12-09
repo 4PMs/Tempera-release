@@ -1,0 +1,26 @@
+{
+ "observations": [
+  {
+   "method": "GET",
+   "url": "https://host.docker.internal:18443/benchmark/sqli-02/BenchmarkTest01315.html",
+   "status": 200,
+   "headers": {
+    "content-security-policy": "frame-ancestors 'self'; form-action 'self'; default-src 'unsafe-inline' 'unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'self' fonts.googleapis.com; font-src 'self' fonts.gstatic.com",
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "strict-transport-security": "max-age=31536000;includeSubDomains",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "accept-ranges": "bytes",
+    "etag": "W/\"1298-1714687068000\"",
+    "last-modified": "Thu, 02 May 2024 21:57:48 GMT",
+    "content-type": "text/html;charset=UTF-8",
+    "date": "[not retained]",
+    "keep-alive": "[not retained]",
+    "content-length": "1298",
+    "connection": "[not retained]"
+   },
+   "body": "<!DOCTYPE html>\n<html lang=\"en-US\">\n<head>\n<meta charset=\"utf-8\">\n<script src=\"/benchmark/js/jquery.min.js\" type=\"text/javascript\"></script>\n<script type=\"text/javascript\" src=\"/benchmark/js/js.cookie.js\"></script>\n<script src=\"/benchmark/js/testsuiteutils.js\" type=\"text/javascript\"></script>\n<link rel=\"icon\" type=\"image/png\" href=\"/benchmark/favicon.ico\">\n<title>BenchmarkTest01315</title>\n</head>\n<body>\n    <form action=\"/benchmark/sqli-02/BenchmarkTest01315\" method=\"POST\" id=\"FormBenchmarkTest01315\" autocomplete=\"off\">\n        <div>\n            <label>Please enter your details:</label>\n        </div>\n        <div>\n            <label>Is your information secure?:</label> <input type=\"text\" id=\"secure\" name=\"secure\">\n        </div>\n        <div>\n            <label>Provide your product ID:</label> <input type=\"text\" id=\"productID\" name=\"productID\">\n        </div>\n        <div>\n            <label>Do you even foo?</label> <input type=\"text\" id=\"foo\" name=\"foo\" value=\"foo\">\n        </div>\n        <div>\n            <label>Parameter: BenchmarkTest01315 <br>Value:\n            </label> <input type=\"text\" id=\"BenchmarkTest01315\" name=\"BenchmarkTest01315\" value=\"bar\">\n        </div>\n        <div>\n            <input type=\"submit\" value=\"Post it\">\n        </div>\n    </form>\n</body>\n</html>\n",
+   "body_truncated": false
+  }
+ ]
+}

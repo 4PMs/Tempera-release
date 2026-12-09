@@ -21,6 +21,7 @@ DEFAULT_WEIGHTS: dict[str, float] = {
     "impact": -15.0,              # impact class the contract's ROE snapshot allows (read-only is 0)
     "duplicate": -60.0,           # same action already done or in flight
     "retry": -12.0,               # per earlier failed attempt of the same action
+    "operator_steer": 40.0,       # planned for an operator's instruction: what the operator asked for goes first
 }
 
 _COST_UNITS = {"HEAD": 0.5, "GET": 1.0, "artifact": 0.25}
@@ -98,6 +99,7 @@ def score_intent(intent: dict, *, objectives: dict[str, dict], seen_signatures: 
         "impact": float(impact),
         "duplicate": 1.0 if signature is not None and signature in seen_signatures else 0.0,
         "retry": float(failed_attempts.get(signature, 0)) if signature is not None else 0.0,
+        "operator_steer": 1.0 if str(intent.get("plan_version") or "").startswith("steer-") else 0.0,
     }
     components = tuple(ScoreComponent(name, raws[name], weights[name]) for name in DEFAULT_WEIGHTS)
     total = sum(item.value for item in components)

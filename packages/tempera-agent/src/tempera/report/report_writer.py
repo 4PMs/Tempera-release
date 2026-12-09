@@ -1085,9 +1085,9 @@ def _append_llm_selected_execution(
 
     lines.append("")
     lines.append("  Safety:")
-    lines.append("    - Only opt-in low-risk GET/http_request proposals can be executed.")
+    lines.append("    - HTTP requests execute only through ActionBoundary; state-changing methods require operator approval.")
     lines.append(
-        "    - POST/Kali/browser/high-risk proposals are never executed by this path."
+        "    - Out-of-scope, denied, filtered-failed, and unapproved requests are never executed."
     )
 
 
@@ -1138,10 +1138,10 @@ def _append_llm_readonly_loop(
     lines.append("")
     lines.append("  Safety:")
     lines.append(
-        "    - Only low-risk GET/http_request proposals were eligible for execution."
+        "    - HTTP requests were eligible only after ScopeGuard, RoE, Response Filter, and approval checks."
     )
     lines.append(
-        "    - POST/Kali/browser/high-risk proposals are never executed by this loop."
+        "    - Denied or unapproved state-changing requests were not executed."
     )
 
 

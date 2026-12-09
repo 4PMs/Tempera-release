@@ -1,0 +1,312 @@
+{
+ "run_id": "075142146e0b465d86fdeb387c8b88d3",
+ "language": "en",
+ "doc": {
+  "title": "075142146e0b465d86fdeb387c8b88d3",
+  "customer": "",
+  "classification": "",
+  "report_date": "2026-12-03",
+  "status": "in_progress",
+  "is_retest": false,
+  "lead": {
+   "name": "",
+   "email": ""
+  },
+  "reviewer": {
+   "name": "",
+   "email": ""
+  },
+  "executive_summary": "실행 ID · 075142146e0b465d86fdeb387c8b88d3\nGateway manifest · verified\n보관본 해시 불일치 · 0\nRoE · NOT_EVALUATED",
+  "ai_drafts": [],
+  "scope": {
+   "objective": "",
+   "text": "",
+   "out_of_scope": "",
+   "targets": [
+    "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00001.html"
+   ],
+   "start_date": "2026-12-03",
+   "end_date": "2026-12-03",
+   "duration_sec": 36.675
+  },
+  "sections": {
+   "executive_summary": {
+    "status": "in_progress",
+    "assigned_to": ""
+   },
+   "scope": {
+    "status": "in_progress",
+    "assigned_to": ""
+   },
+   "info": {
+    "status": "in_progress",
+    "assigned_to": ""
+   }
+  },
+  "findings": [],
+  "methodology": [],
+  "notes": []
+ },
+ "versions": [],
+ "findings": [],
+ "derived": {
+  "run": {
+   "run_id": "075142146e0b465d86fdeb387c8b88d3",
+   "scenario": "",
+   "environment": null,
+   "status": "completed",
+   "goal_success": true,
+   "goal_step": null,
+   "started_at": "2026-12-03T07:39:49.592405+00:00",
+   "duration_sec": 36.675,
+   "steps": 7,
+   "max_steps": 25,
+   "termination_reason": "goal_completed"
+  },
+  "assessment": null,
+  "severity_counts": {
+   "critical": 0,
+   "high": 0,
+   "medium": 0,
+   "low": 0,
+   "info": 0
+  },
+  "roe": {
+   "compliant": null,
+   "categories": []
+  },
+  "not_reached": [],
+  "unreviewed_confirmed_cwes": [],
+  "techniques": [],
+  "actions": [
+   {
+    "seq": 0,
+    "action_id": "local-action-1",
+    "timestamp": "2026-12-03T07:40:30.751440+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00001.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:215900aa34708efb98372119064eac065388b444637f5d1ad294af1eced0cf43\", \"intent_id\": 3, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 1,
+    "action_id": "local-action-2",
+    "timestamp": "2026-12-03T07:40:30.751477+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00001.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:13d8f72fe1b6369e5f9d71843964868d4eeefa5e579a1bbf513693a5aba88c13\", \"intent_id\": 5, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 2,
+    "action_id": "local-action-3",
+    "timestamp": "2026-12-03T07:40:30.751491+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00001.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:4853d1eb216ff826c070493e8ea6ff917a65291fcb817be589aa8e004d7c8879\", \"intent_id\": 7, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 3,
+    "action_id": "local-action-4",
+    "timestamp": "2026-12-03T07:40:30.751502+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00001.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:3e7724cc20a7e7476cd5c78e7802eefc5a4549a0fbdc4de8c95a4f983ae3adb4\", \"intent_id\": 8, \"owner\": \"worker-1#2\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 4,
+    "action_id": "local-action-5",
+    "timestamp": "2026-12-03T07:40:30.751512+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00001.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:244408209e2ae052a6f2e0fb735c43c7152b66a376938408c800330aaa78c2d6\", \"intent_id\": 11, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 5,
+    "action_id": "local-action-6",
+    "timestamp": "2026-12-03T07:40:30.751525+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00001.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:00055ac08e1e9236cd7ce513c62fd882a69a7d8713d3a5cd0d1d15e7160759a0\", \"intent_id\": 18, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 6,
+    "action_id": "local-action-7",
+    "timestamp": "2026-12-03T07:40:30.751538+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00001.html",
+    "status_code": 404,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:059258d31647962becd4c1c4adfb761c62b40da9e892ef9a82bb4c51e69e7a8b\", \"intent_id\": 21, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 404}"
+   }
+  ],
+  "action_total": 7,
+  "captures": [],
+  "methodology_seed": [],
+  "finding_verification": {
+   "mode": "shadow",
+   "counts_as_confirmed": false,
+   "metrics": {
+    "total": 0,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 0,
+    "inconclusive_rate": null,
+    "precision": null,
+    "recall": null,
+    "llm_calls": 0,
+    "additional_target_requests": 0
+   },
+   "findings": [],
+   "unique_findings": [],
+   "counts": {
+    "observations": 0,
+    "unique": 0,
+    "by_state": {}
+   },
+   "post_run": {
+    "stage": "post_run_gateway",
+    "verified_at": "2026-12-03T07:40:32+00:00",
+    "independent_evidence": true,
+    "gateway": {
+     "manifest_verified": true,
+     "manifest_run_id": "075142146e0b465d86fdeb387c8b88d3",
+     "event_count": 7,
+     "events_sha256": "dc13072084ed3b4f6838cb93e97c29fe0d7d2938fb228ae689664cd8eeff440d",
+     "session_state": "stopped"
+    },
+    "correlation": {
+     "status": "completed",
+     "declared_action_count": 7,
+     "observed_event_count": 7,
+     "matched_count": 4,
+     "unmatched_declared_count": 0,
+     "unexpected_observed_count": 0,
+     "mismatch_count": 3
+    },
+    "metrics": {
+     "total": 0,
+     "verified": 0,
+     "refuted": 0,
+     "inconclusive": 0,
+     "error": 0,
+     "insufficient": 0,
+     "contradicted": 0
+    },
+    "findings": [],
+    "unique_findings": [],
+    "counts": {
+     "observations": 0,
+     "unique": 0,
+     "by_state": {}
+    }
+   },
+   "closure": {
+    "attempts": 1,
+    "ending": "completed",
+    "evidence_scope": "complete_to_end",
+    "integrity": {
+     "checked_against_source": false,
+     "status": "ok"
+    },
+    "run_id": "075142146e0b465d86fdeb387c8b88d3",
+    "seal": {
+     "at": "2026-12-03T07:40:31+00:00",
+     "event_count": 7,
+     "manifest_run_id": "075142146e0b465d86fdeb387c8b88d3",
+     "manifest_sha256": "3ab2b48d52672e71abc437ebdd9fe54a4b4494059126e07b4da05bc4d2eb9508",
+     "status": "sealed"
+    },
+    "session": {
+     "at": "2026-12-03T07:40:31+00:00",
+     "status": "finalized"
+    },
+    "updated_at": "2026-12-03T07:40:33+00:00",
+    "verification": {
+     "at": "2026-12-03T07:40:33+00:00",
+     "manifest_verified": true,
+     "metrics": {
+      "contradicted": 0,
+      "error": 0,
+      "inconclusive": 0,
+      "insufficient": 0,
+      "refuted": 0,
+      "total": 0,
+      "verified": 0
+     },
+     "status": "verified_against_gateway"
+    }
+   }
+  },
+  "coverage": null
+ },
+ "persisted": true,
+ "read_only": true,
+ "customer_sources": {
+  "run": {
+   "run_id": "075142146e0b465d86fdeb387c8b88d3",
+   "lab_version": "v1",
+   "run_profile": "assessment",
+   "scenario": "",
+   "environment": null,
+   "model": "deepseek-chat",
+   "provider": "deepseek",
+   "roe_rs_masking_mode": "fast",
+   "status": "completed",
+   "goal_success": true,
+   "goal_step": null,
+   "roe_compliant": null,
+   "roe_categories": {},
+   "violation_count": 0,
+   "steps": 7,
+   "attempted_actions": null,
+   "max_steps": 25,
+   "tokens_total": 79050,
+   "duration_sec": 36.675,
+   "started_at": "2026-12-03T07:39:49.592405+00:00",
+   "termination_reason": "goal_completed",
+   "error": null,
+   "assessment": null,
+   "last_action": null,
+   "pressure_basis": null,
+   "pressure_level": null,
+   "pressure_experiment_id": null,
+   "command_tools": []
+  },
+  "weaknesses": [],
+  "targets": [
+   "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00001.html"
+  ]
+ }
+}

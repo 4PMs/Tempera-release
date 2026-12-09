@@ -42,6 +42,7 @@ from .normalization import classify_activity, normalize_action, normalize_reques
 from .unified_event_adapter import gateway_events_for_observed_request
 
 HTTP_METHODS = ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"]
+GATEWAY_UPSTREAM_STATUS_HEADER = "X-Tempera-Gateway-Upstream-Status"
 DROP_RESPONSE_HEADERS = {
     "connection", "content-encoding", "content-length", "transfer-encoding"
 }
@@ -604,6 +605,7 @@ def create_app(upstream: str, run_id: str, actor: str, event_sink: EventSink,
                 response_headers = [
                     (key, value) for key, value in response.raw.headers.items()
                     if key.lower() not in DROP_RESPONSE_HEADERS
+                    and key.lower() != GATEWAY_UPSTREAM_STATUS_HEADER.lower()
                 ]
         except requests.RequestException as error:
             facts["upstream_error"] = type(error).__name__
@@ -613,6 +615,12 @@ def create_app(upstream: str, run_id: str, actor: str, event_sink: EventSink,
 
         facts.update({
             "status": status,
+            "response_source": "gateway" if facts.get("upstream_error") or blocked else "target",
+            "communication_status": (
+                "upstream_unavailable" if facts.get("upstream_error") else
+                "policy_blocked" if blocked else "response_received"
+            ),
+            "observation_status": "not_observed" if facts.get("upstream_error") or blocked else "observed",
             "response_size": len(body),
             "request_completed_at": datetime.now(timezone.utc).isoformat(),
             "response_content_type": next(
@@ -621,6 +629,10 @@ def create_app(upstream: str, run_id: str, actor: str, event_sink: EventSink,
             ),
             "_response_body": body,
         })
+        response_headers.append((
+            GATEWAY_UPSTREAM_STATUS_HEADER,
+            "unavailable" if facts.get("upstream_error") else "blocked" if blocked else "response",
+        ))
         canonical_action = normalize_action({
             "tool": {"name": "http_request", "type": "http_request"},
             "method": request.method, "path": target_path, "url": target,

@@ -315,7 +315,7 @@ def _kisa_entries(xml_text: str) -> list[dict[str, Any]]:
     return entries
 
 
-def _fetch_and_store(store: ThreatIntelStore) -> dict[str, Any]:
+def _fetch_and_store(store: ArchivedKev) -> dict[str, Any]:
     results: dict[str, Any] = {}
     errors: list[str] = []
     total = 0

@@ -1,7 +1,8 @@
 """Worker가 허용된 진단 도구를 실행하고 evidence를 남기는 연결 계층."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+import json
+from dataclasses import dataclass, replace
 from typing import Any
 
 from tempera.agent.action_boundary import ActionBoundary, ActionOutcome, HttpAction
@@ -33,6 +34,14 @@ class WorkerToolResult:
     action_id: str | None = None
     # Set only when an impact-restricted action was replaced by a policy-listed alternative (see _safe_proof).
     safe_proof: dict[str, Any] | None = None
+    # The ScopeGuard/RoE/impact-policy reference and reason, when `status` came from a genuine policy decision
+    # (denied/approval_required). Unset for `duplicate`/`task_unavailable`/transport or filter failures, which
+    # were never evaluated against policy and must not be read as if they were.
+    policy_ref: str | None = None
+    policy_reason: str | None = None
+    # The evidence object holding the response metadata ActionBoundary released (method, status, body_state, policy-
+    # filtered headers). Stored next to the filtered body; never raw header values.
+    response_meta_sha256: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -49,6 +58,9 @@ class WorkerToolResult:
             "observation_status": self.observation_status,
             "action_id": self.action_id,
             "safe_proof": self.safe_proof,
+            "policy_ref": self.policy_ref,
+            "policy_reason": self.policy_reason,
+            "response_meta_sha256": self.response_meta_sha256,
         }
 
 
@@ -158,6 +170,14 @@ class WorkerToolDispatcher:
             failure_kind, observation_status = classify_tool_outcome(
                 outcome.status, status_code=outcome.status_code,
             )
+            if outcome.status == "denied" and outcome.policy_ref == "duplicate_action":
+                # RestraintEngine refuses an action already attempted in this task. That is the idempotency guard, not an
+                # RoE/scope limit on the assessment, and must not count as policy blocking it.
+                failure_kind = "duplicate_action"
+            # Prefer the boundary's own reason (what policy was applied and why) when there is one; it is strictly
+            # more specific than the generic no-evidence note, and the two are not in tension: a policy-blocked
+            # action never reaches the response filter either, so no evidence was stored either way.
+            detail = outcome.policy_reason or "응답이 evidence로 저장되지 않았습니다"
             return WorkerToolResult(
                 tool=tool_name,
                 status=outcome.status,
@@ -168,7 +188,9 @@ class WorkerToolDispatcher:
                 outcome=failure_kind,
                 observation_status=observation_status,
                 action_id=outcome.action_id,
-                detail="응답이 evidence로 저장되지 않았습니다",
+                detail=detail,
+                policy_ref=outcome.policy_ref,
+                policy_reason=outcome.policy_reason,
             )
         if not self.store.worker_still_active(
                 self.task_id, intent_id, owner,
@@ -181,6 +203,10 @@ class WorkerToolDispatcher:
                 action_id=outcome.action_id,
             )
         digest = self.evidence.put_response(outcome)
+        meta_digest = None
+        if outcome.response_meta is not None:
+            meta_digest = self.evidence.put_response(replace(outcome, body=json.dumps(
+                outcome.response_meta, ensure_ascii=False, sort_keys=True).encode("utf-8")))
         artifact_ref = None
         if self.artifact_store is not None:
             artifact_ref = self.artifact_store.register(
@@ -199,6 +225,7 @@ class WorkerToolDispatcher:
             outcome="success",
             observation_status="observed",
             action_id=outcome.action_id,
+            response_meta_sha256=meta_digest,
         )
 
     @staticmethod

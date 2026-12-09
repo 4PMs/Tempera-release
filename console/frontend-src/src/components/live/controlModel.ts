@@ -1,8 +1,8 @@
 /** Shape of GET /api/runs/{id}/control (console/backend/main.py `_control_view`). */
 export type PendingAction = { step: number; action?: { method?: string; path?: string } | null; thought?: string | null; requested_at?: string | null };
-export type RunControl = { supported: boolean; status: string | null; paused: boolean; paused_at: string | null; mode: string; pending: PendingAction | null; hold_reason: string | null; events: { at?: string; type?: string }[] };
+export type RunControl = { supported: boolean; status: string | null; paused: boolean; pausing?: boolean; paused_at: string | null; mode: string; pending: PendingAction | null; hold_reason: string | null; events: { at?: string; type?: string }[] };
 
-export type PauseButton = "pause" | "resume" | "none";
+export type PauseButton = "pause" | "pausing" | "resume" | "none";
 
 /**
  * Which button the header shows. Only a Run that is going can be paused, and a paused one can be resumed even if the list has
@@ -11,6 +11,7 @@ export type PauseButton = "pause" | "resume" | "none";
 export function pauseButton(control: RunControl | undefined, live: boolean): PauseButton {
   if (!control?.supported) return "none";
   if (control.paused) return "resume";
+  if (control.pausing) return "pausing";
   return live ? "pause" : "none";
 }
 

@@ -6,7 +6,7 @@ import { RELATION_IN_LABEL, relationLabel, typeLabel } from "./style.ts";
 import { SeverityBadge } from "../knowledge/shared";
 
 const HEADER = /^(title|cwe|severity|technique|environment|scenario)\s*:/i;
-const PROP_LABEL: Record<string, string> = { severity: "심각도", cwe_id: "CWE", technique_id: "ATT&CK 기법", run_id: "Run", runs: "Run 수", findings: "취약점 항목 수", cwe: "CWE", indexed_at: "인덱싱" };
+const PROP_LABEL: Record<string, string> = { verification: "확인 상태", severity: "심각도", cwe_id: "CWE", technique_id: "ATT&CK 기법", run_id: "Run", runs: "Run 수", findings: "취약점 항목 수", cwe: "CWE", indexed_at: "인덱싱" };
 const HIDDEN_PROPS = new Set(["enabled"]);
 
 /** A finding's description starts with the fields the indexer prepended; the panel shows those as properties, so only the prose is kept. */
@@ -48,8 +48,8 @@ export function PropertiesPanel({ model, adjacency, types, node, onPick, onClose
       group.items.push({ node: other, note });
       out.set(key, group);
     };
-    for (const edge of adjacency.out.get(node.id) ?? []) add(`out:${edge.relation}`, relationLabel(edge.relation), byId.get(edge.target), edge.relation === "similar" ? `${Math.round(edge.weight * 100)}%` : edge.enabled ? "" : "검색에서 제외");
-    for (const edge of adjacency.into.get(node.id) ?? []) add(`in:${edge.relation}`, RELATION_IN_LABEL[edge.relation] ?? relationLabel(edge.relation), byId.get(edge.source), edge.relation === "similar" ? `${Math.round(edge.weight * 100)}%` : edge.enabled ? "" : "검색에서 제외");
+    for (const edge of adjacency.out.get(node.id) ?? []) add(`out:${edge.relation}`, relationLabel(edge.relation), byId.get(edge.target), edge.enabled ? "" : "검색에서 제외");
+    for (const edge of adjacency.into.get(node.id) ?? []) add(`in:${edge.relation}`, RELATION_IN_LABEL[edge.relation] ?? relationLabel(edge.relation), byId.get(edge.source), edge.enabled ? "" : "검색에서 제외");
     return [...out.entries()];
   }, [adjacency, byId, node.id]);
   const props = Object.entries(node.props).filter(([name, value]) => !HIDDEN_PROPS.has(name) && value !== null && value !== "" && value !== undefined);
@@ -69,7 +69,7 @@ export function PropertiesPanel({ model, adjacency, types, node, onPick, onClose
         <dl className="m-0 grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 px-4 py-3 text-sm">
           <dt className="opacity-65">검색</dt><dd className="m-0">{node.enabled ? "사용 중" : "제외됨"}</dd>
           <dt className="opacity-65">근거 청크</dt><dd className="m-0 tabular-nums">{node.evidence}</dd>
-          {props.map(([name, value]) => (<div key={name} className="contents"><dt className="opacity-65">{PROP_LABEL[name] ?? name}</dt><dd className="m-0 break-words">{name === "severity" ? <SeverityBadge severity={String(value)} /> : String(value)}</dd></div>))}
+          {props.map(([name, value]) => (<div key={name} className="contents"><dt className="opacity-65">{PROP_LABEL[name] ?? name}</dt><dd className="m-0 break-words">{name === "severity" ? <SeverityBadge severity={String(value)} /> : name === "verification" ? (value === "verified" ? "확인됨" : "추정") : String(value)}</dd></div>))}
           {node.sources.length > 0 && (<><dt className="opacity-65">출처 Run</dt><dd className="m-0 whitespace-pre-line break-all font-mono text-xs">{node.sources.slice(0, 4).join("\n")}{node.sources.length > 4 ? `\n외 ${node.sources.length - 4}` : ""}</dd></>)}
         </dl>
         {prose && <p className="m-0 whitespace-pre-line break-words border-t border-border px-4 py-3 text-sm leading-snug opacity-80">{prose}</p>}

@@ -38,8 +38,13 @@ def valid_cwe(value: Any) -> str | None:
     return key if _CWE_ID.fullmatch(key) and (not known or key in known) else None
 
 
-def build_assessment(findings: list[Any], events: list[dict], *, gateway_evidence: dict | None = None) -> tuple[dict | None, list[dict]]:
-    """Return (assessment or None, agent_events with seq). No findings means no claim either way, so None."""
+def build_assessment(findings: list[Any], events: list[dict]) -> tuple[dict | None, list[dict]]:
+    """Return the Agent's claimed assessment and action stream only.
+
+    Gateway evidence is deliberately excluded here.  It is independently sealed
+    and consumed by verification/final reporting, never presented as if it were
+    an Agent observation or a basis for the Agent's own judgement.
+    """
     agent_events = [{**event, "seq": index} for index, event in enumerate(events)]
     finding_rows = [event for event in agent_events if event.get("event") == "finding" and isinstance(event.get("finding"), dict)]
     reported = [item for item in findings if isinstance(item, dict)]
@@ -59,11 +64,17 @@ def build_assessment(findings: list[Any], events: list[dict], *, gateway_evidenc
         }
         if cwe := valid_cwe(item.get("cwe_id")):
             entry["cwe_id"] = cwe
+            entry["classification_state"] = "cwe_classified"
+        else:
+            # Keep the report, but do not turn an unknown or missing CWE into a weakness.
+            # Novelty is deliberately not inferred from this state; the Console marks it unknown
+            # and leaves the item for expert review.
+            entry["classification_state"] = "unclassified"
         entries.append(entry)
         if row:
             bindings.append({"ref": ref, "status": "resolved", "sha256": canonical_sha256(row)})
 
-    sources = {"gateway": gateway_evidence or {}, "browser": [], "agent": agent_events}
+    sources = {"browser": [], "agent": agent_events}
     assessment = {
         "conclusion": "finding_confirmed",
         "summary": f"에이전트가 증거 {len(entries)}건을 보고했습니다. 사람이 검토해 수락해야 확정됩니다.",

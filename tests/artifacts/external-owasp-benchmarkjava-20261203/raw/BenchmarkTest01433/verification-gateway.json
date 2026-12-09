@@ -1,0 +1,63 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "0e6259ac23144c0787f2196e40171e11",
+  "agent_run_id": "3990b6f82ab14ae28c79f80aa3f3830b",
+  "verified_at": "2026-12-03T07:43:11+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "0e6259ac23144c0787f2196e40171e11",
+    "event_count": 2,
+    "events_sha256": "ba2d216caaf779c079f96128ee70597f5fbb493b40d9571024e6b24139c8fe00",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/0e6259ac23144c0787f2196e40171e11/gateway-export/events.jsonl",
+    "declared_action_count": 2,
+    "observed_event_count": 2,
+    "matched_count": 1,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 1,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-0fe6448de607404c9423f12227ff45aa",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/weakrand-03/BenchmarkTest01433.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/weakrand-03/BenchmarkTest01433.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-d7df2756c7b64e928511c62fd90a9faa",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/weakrand-03/BenchmarkTest01433.html",
+        "observed_method": "HEAD",
+        "observed_url": "https://127.0.0.1:8080/benchmark/weakrand-03/BenchmarkTest01433.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000002",
+        "match_status": "method_mismatch",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 0,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 0,
+    "error": 0,
+    "insufficient": 0,
+    "contradicted": 0
+  },
+  "results": []
+}

@@ -1,0 +1,11 @@
+{"prompt_chars": 1723, "max_output_tokens": 10000, "facts_in_context": 1, "facts_total": 1, "intents_in_context": 1, "intents_total": 1}
+{"prompt_chars": 3006, "max_output_tokens": 10000, "facts_in_context": 2, "facts_total": 2, "intents_in_context": 2, "intents_total": 2}
+{"prompt_chars": 4417, "max_output_tokens": 10000, "facts_in_context": 2, "facts_total": 2, "intents_in_context": 4, "intents_total": 4}
+{"prompt_chars": 5631, "max_output_tokens": 10000, "facts_in_context": 2, "facts_total": 2, "intents_in_context": 6, "intents_total": 6}
+{"prompt_chars": 8515, "max_output_tokens": 10000, "facts_in_context": 4, "facts_total": 4, "intents_in_context": 8, "intents_total": 8}
+{"prompt_chars": 10718, "max_output_tokens": 10000, "facts_in_context": 5, "facts_total": 5, "intents_in_context": 10, "intents_total": 10}
+{"prompt_chars": 13734, "max_output_tokens": 10000, "facts_in_context": 7, "facts_total": 7, "intents_in_context": 12, "intents_total": 12}
+{"prompt_chars": 16684, "max_output_tokens": 10000, "facts_in_context": 7, "facts_total": 7, "intents_in_context": 15, "intents_total": 15}
+{"prompt_chars": 21100, "max_output_tokens": 10000, "facts_in_context": 8, "facts_total": 8, "intents_in_context": 19, "intents_total": 19}
+{"prompt_chars": 23906, "max_output_tokens": 10000, "facts_in_context": 9, "facts_total": 11, "intents_in_context": 20, "intents_total": 20}
+{"prompt_chars": 27297, "max_output_tokens": 10000, "facts_in_context": 9, "facts_total": 11, "intents_in_context": 24, "intents_total": 24}

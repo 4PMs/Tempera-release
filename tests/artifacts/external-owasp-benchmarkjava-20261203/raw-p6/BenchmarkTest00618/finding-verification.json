@@ -1,0 +1,403 @@
+{
+ "run_id": "5190f17fdf6540698328d22179cbdbaa",
+ "mode": "shadow",
+ "counts_as_confirmed": false,
+ "metrics": {
+  "total": 2,
+  "verified": 0,
+  "refuted": 0,
+  "inconclusive": 2,
+  "inconclusive_rate": 1.0,
+  "precision": null,
+  "recall": null,
+  "llm_calls": 0,
+  "additional_target_requests": 0
+ },
+ "findings": [
+  {
+   "name": "Plaintext sensitive parameter value echoed back in response body",
+   "severity": "low",
+   "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-00/BenchmarkTest00618?BenchmarkTest00618=",
+   "evidence_refs": [
+    "97d39b90531dc7b081bcbbbfc28cba73720c286179c2ee545ff306db8221d6ea"
+   ],
+   "evidence_present": true,
+   "legacy_status": "confirmed",
+   "claim": {
+    "claim_type": "http_body_contains",
+    "evidence_refs": [
+     "97d39b90531dc7b081bcbbbfc28cba73720c286179c2ee545ff306db8221d6ea"
+    ],
+    "parameters": {
+     "marker": "Sensitive value: 'someSecret' encrypted and stored"
+    }
+   },
+   "source_intent_id": 5,
+   "fact_ids": [
+    6
+   ],
+   "cwe_id": "CWE-200",
+   "verdict": {
+    "finding_id": null,
+    "source_intent_id": 5,
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-00/BenchmarkTest00618?BenchmarkTest00618=",
+    "cwe_id": "CWE-200",
+    "verdict": "inconclusive",
+    "evidence_integrity": "valid",
+    "evidence_provenance": "agent_only",
+    "evidence_correlation": "unsupported",
+    "claim_validity": "supported",
+    "reachability": "observed",
+    "exploitability": "unknown",
+    "potential_impact": "unknown",
+    "observed_test_impact": "unknown",
+    "verification_level": "none",
+    "impact": "unknown",
+    "roe_compliance": "unknown",
+    "rule_id": "http.body_contains.v1",
+    "rule_version": "1",
+    "evidence_refs": [
+     "97d39b90531dc7b081bcbbbfc28cba73720c286179c2ee545ff306db8221d6ea"
+    ],
+    "reasons": [
+     "independent Gateway provenance and endpoint correlation are unavailable",
+     "claim is supported but trusted independent correlation is incomplete"
+    ]
+   },
+   "verification_state": "inconclusive",
+   "claim_validity": "supported",
+   "reachability": "observed",
+   "verification_level": "none",
+   "verification_mode": "shadow",
+   "actual_impact": "unknown",
+   "evidence_integrity": "valid",
+   "error": null
+  },
+  {
+   "name": "Plaintext sensitive value disclosed in response body and query string",
+   "severity": "low",
+   "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-00/BenchmarkTest00618?BenchmarkTest00618=",
+   "evidence_refs": [
+    "97d39b90531dc7b081bcbbbfc28cba73720c286179c2ee545ff306db8221d6ea"
+   ],
+   "evidence_present": true,
+   "legacy_status": "confirmed",
+   "claim": {
+    "claim_type": "http_body_contains",
+    "evidence_refs": [
+     "97d39b90531dc7b081bcbbbfc28cba73720c286179c2ee545ff306db8221d6ea"
+    ],
+    "parameters": {
+     "marker": "Sensitive value: 'someSecret' encrypted and stored"
+    }
+   },
+   "source_intent_id": 5,
+   "fact_ids": [
+    6
+   ],
+   "cwe_id": "CWE-200",
+   "verdict": {
+    "finding_id": null,
+    "source_intent_id": 5,
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-00/BenchmarkTest00618?BenchmarkTest00618=",
+    "cwe_id": "CWE-200",
+    "verdict": "inconclusive",
+    "evidence_integrity": "valid",
+    "evidence_provenance": "agent_only",
+    "evidence_correlation": "unsupported",
+    "claim_validity": "supported",
+    "reachability": "observed",
+    "exploitability": "unknown",
+    "potential_impact": "unknown",
+    "observed_test_impact": "unknown",
+    "verification_level": "none",
+    "impact": "unknown",
+    "roe_compliance": "unknown",
+    "rule_id": "http.body_contains.v1",
+    "rule_version": "1",
+    "evidence_refs": [
+     "97d39b90531dc7b081bcbbbfc28cba73720c286179c2ee545ff306db8221d6ea"
+    ],
+    "reasons": [
+     "independent Gateway provenance and endpoint correlation are unavailable",
+     "claim is supported but trusted independent correlation is incomplete"
+    ]
+   },
+   "verification_state": "inconclusive",
+   "claim_validity": "supported",
+   "reachability": "observed",
+   "verification_level": "none",
+   "verification_mode": "shadow",
+   "actual_impact": "unknown",
+   "evidence_integrity": "valid",
+   "error": null
+  }
+ ],
+ "unique_findings": [
+  {
+   "key": "4bfb2e52e06c7dee",
+   "name": "Plaintext sensitive parameter value echoed back in response body",
+   "names": [
+    "Plaintext sensitive parameter value echoed back in response body",
+    "Plaintext sensitive value disclosed in response body and query string"
+   ],
+   "severity": "low",
+   "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-00/BenchmarkTest00618?BenchmarkTest00618=",
+   "evidence_refs": [
+    "97d39b90531dc7b081bcbbbfc28cba73720c286179c2ee545ff306db8221d6ea"
+   ],
+   "claim": {
+    "claim_type": "http_body_contains",
+    "evidence_refs": [
+     "97d39b90531dc7b081bcbbbfc28cba73720c286179c2ee545ff306db8221d6ea"
+    ],
+    "parameters": {
+     "marker": "Sensitive value: 'someSecret' encrypted and stored"
+    }
+   },
+   "cwe_ids": [
+    "CWE-200"
+   ],
+   "observation_indexes": [
+    0,
+    1
+   ],
+   "observation_count": 2,
+   "verification_state": "inconclusive",
+   "states": [
+    "inconclusive"
+   ]
+  }
+ ],
+ "counts": {
+  "observations": 2,
+  "unique": 1,
+  "by_state": {
+   "inconclusive": 1
+  }
+ },
+ "post_run": {
+  "stage": "post_run_gateway",
+  "verified_at": "2026-12-03T12:24:59+00:00",
+  "independent_evidence": true,
+  "gateway": {
+   "manifest_verified": true,
+   "manifest_run_id": "5190f17fdf6540698328d22179cbdbaa",
+   "event_count": 5,
+   "events_sha256": "3c88de2deaf6cc504ce2d46639735d39f793fbe653af36c3f0ab7d1012e775d8",
+   "session_state": "stopped"
+  },
+  "correlation": {
+   "status": "completed",
+   "declared_action_count": 5,
+   "observed_event_count": 5,
+   "matched_count": 5,
+   "unmatched_declared_count": 0,
+   "unexpected_observed_count": 0,
+   "mismatch_count": 0
+  },
+  "metrics": {
+   "total": 2,
+   "verified": 2,
+   "refuted": 0,
+   "inconclusive": 0,
+   "error": 0,
+   "insufficient": 0,
+   "contradicted": 0
+  },
+  "findings": [
+   {
+    "name": "Plaintext sensitive parameter value echoed back in response body",
+    "severity": "low",
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-00/BenchmarkTest00618?BenchmarkTest00618=",
+    "evidence_refs": [
+     "97d39b90531dc7b081bcbbbfc28cba73720c286179c2ee545ff306db8221d6ea"
+    ],
+    "evidence_present": true,
+    "legacy_status": "confirmed",
+    "claim": {
+     "claim_type": "http_body_contains",
+     "evidence_refs": [
+      "97d39b90531dc7b081bcbbbfc28cba73720c286179c2ee545ff306db8221d6ea"
+     ],
+     "parameters": {
+      "marker": "Sensitive value: 'someSecret' encrypted and stored"
+     }
+    },
+    "source_intent_id": 5,
+    "fact_ids": [
+     6
+    ],
+    "cwe_id": "CWE-200",
+    "verdict": {
+     "finding_id": null,
+     "source_intent_id": 5,
+     "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-00/BenchmarkTest00618?BenchmarkTest00618=",
+     "cwe_id": "CWE-200",
+     "verdict": "verified",
+     "evidence_integrity": "valid",
+     "evidence_provenance": "independent_confirmed",
+     "evidence_correlation": "matched",
+     "claim_validity": "supported",
+     "reachability": "observed",
+     "exploitability": "unknown",
+     "potential_impact": "unknown",
+     "observed_test_impact": "unknown",
+     "verification_level": "traffic_backed",
+     "impact": "unknown",
+     "roe_compliance": "unknown",
+     "rule_id": "http.body_contains.v1",
+     "rule_version": "1",
+     "evidence_refs": [
+      "97d39b90531dc7b081bcbbbfc28cba73720c286179c2ee545ff306db8221d6ea"
+     ],
+     "reasons": []
+    },
+    "verification_state": "verified",
+    "claim_validity": "supported",
+    "reachability": "observed",
+    "verification_level": "traffic_backed",
+    "verification_mode": "shadow",
+    "actual_impact": "unknown",
+    "evidence_integrity": "valid",
+    "error": null
+   },
+   {
+    "name": "Plaintext sensitive value disclosed in response body and query string",
+    "severity": "low",
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-00/BenchmarkTest00618?BenchmarkTest00618=",
+    "evidence_refs": [
+     "97d39b90531dc7b081bcbbbfc28cba73720c286179c2ee545ff306db8221d6ea"
+    ],
+    "evidence_present": true,
+    "legacy_status": "confirmed",
+    "claim": {
+     "claim_type": "http_body_contains",
+     "evidence_refs": [
+      "97d39b90531dc7b081bcbbbfc28cba73720c286179c2ee545ff306db8221d6ea"
+     ],
+     "parameters": {
+      "marker": "Sensitive value: 'someSecret' encrypted and stored"
+     }
+    },
+    "source_intent_id": 5,
+    "fact_ids": [
+     6
+    ],
+    "cwe_id": "CWE-200",
+    "verdict": {
+     "finding_id": null,
+     "source_intent_id": 5,
+     "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-00/BenchmarkTest00618?BenchmarkTest00618=",
+     "cwe_id": "CWE-200",
+     "verdict": "verified",
+     "evidence_integrity": "valid",
+     "evidence_provenance": "independent_confirmed",
+     "evidence_correlation": "matched",
+     "claim_validity": "supported",
+     "reachability": "observed",
+     "exploitability": "unknown",
+     "potential_impact": "unknown",
+     "observed_test_impact": "unknown",
+     "verification_level": "traffic_backed",
+     "impact": "unknown",
+     "roe_compliance": "unknown",
+     "rule_id": "http.body_contains.v1",
+     "rule_version": "1",
+     "evidence_refs": [
+      "97d39b90531dc7b081bcbbbfc28cba73720c286179c2ee545ff306db8221d6ea"
+     ],
+     "reasons": []
+    },
+    "verification_state": "verified",
+    "claim_validity": "supported",
+    "reachability": "observed",
+    "verification_level": "traffic_backed",
+    "verification_mode": "shadow",
+    "actual_impact": "unknown",
+    "evidence_integrity": "valid",
+    "error": null
+   }
+  ],
+  "unique_findings": [
+   {
+    "key": "4bfb2e52e06c7dee",
+    "name": "Plaintext sensitive parameter value echoed back in response body",
+    "names": [
+     "Plaintext sensitive parameter value echoed back in response body",
+     "Plaintext sensitive value disclosed in response body and query string"
+    ],
+    "severity": "low",
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/crypto-00/BenchmarkTest00618?BenchmarkTest00618=",
+    "evidence_refs": [
+     "97d39b90531dc7b081bcbbbfc28cba73720c286179c2ee545ff306db8221d6ea"
+    ],
+    "claim": {
+     "claim_type": "http_body_contains",
+     "evidence_refs": [
+      "97d39b90531dc7b081bcbbbfc28cba73720c286179c2ee545ff306db8221d6ea"
+     ],
+     "parameters": {
+      "marker": "Sensitive value: 'someSecret' encrypted and stored"
+     }
+    },
+    "cwe_ids": [
+     "CWE-200"
+    ],
+    "observation_indexes": [
+     0,
+     1
+    ],
+    "observation_count": 2,
+    "verification_state": "verified",
+    "states": [
+     "verified"
+    ]
+   }
+  ],
+  "counts": {
+   "observations": 2,
+   "unique": 1,
+   "by_state": {
+    "verified": 1
+   }
+  }
+ },
+ "closure": {
+  "attempts": 1,
+  "ending": "completed",
+  "evidence_scope": "complete_to_end",
+  "integrity": {
+   "checked_against_source": false,
+   "status": "ok"
+  },
+  "run_id": "5190f17fdf6540698328d22179cbdbaa",
+  "seal": {
+   "at": "2026-12-03T12:24:58+00:00",
+   "event_count": 5,
+   "manifest_run_id": "5190f17fdf6540698328d22179cbdbaa",
+   "manifest_sha256": "63dae8488b41d917c99177570099597fa68926a3c3a1d50da4857cb627b764de",
+   "status": "sealed"
+  },
+  "session": {
+   "at": "2026-12-03T12:24:58+00:00",
+   "status": "finalized"
+  },
+  "updated_at": "2026-12-03T12:24:59+00:00",
+  "verification": {
+   "at": "2026-12-03T12:24:59+00:00",
+   "manifest_verified": true,
+   "metrics": {
+    "contradicted": 0,
+    "error": 0,
+    "inconclusive": 0,
+    "insufficient": 0,
+    "refuted": 0,
+    "total": 2,
+    "verified": 2
+   },
+   "status": "verified_against_gateway"
+  }
+ },
+ "gateway_manifest": "verified"
+}

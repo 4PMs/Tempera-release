@@ -23,7 +23,7 @@ export type LiveRun = {
   conversation: ConversationMessage[];
   sending: boolean;
   error: string;
-  send: (content: string) => Promise<boolean>;
+  send: (content: string) => Promise<{ ok: boolean; resumed: boolean }>;
 };
 
 export function useLiveRun(runId: string, status: string): LiveRun {
@@ -63,16 +63,18 @@ export function useLiveRun(runId: string, status: string): LiveRun {
 
   const send = async (content: string) => {
     const text = content.trim();
-    if (!text || sending) return false;
+    if (!text || sending) return { ok: false, resumed: false };
     setSending(true);
     setError("");
     try {
-      await api.addRunPrompt(runId, text);
+      const reply = await api.addRunPrompt(runId, text);
+      // The server answers 200 for an instruction it refused; that is not "sent", and the draft must stay.
+      if (reply?.status === "rejected") throw new Error(reply.reason ? `${reply.reason}` : "The instruction was rejected.");
       await refresh();
-      return true;
+      return { ok: true, resumed: Boolean((reply as { resumed?: boolean } | undefined)?.resumed) };
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not send the message.");
-      return false;
+      return { ok: false, resumed: false };
     } finally {
       setSending(false);
     }
@@ -133,7 +135,7 @@ function PromptComposer({ live }: { live: LiveRun }) {
     node.style.height = `${Math.min(node.scrollHeight, MAX_INPUT_HEIGHT)}px`;
   }, [draft]);
   const submit = async () => {
-    if (await live.send(draft)) setDraft("");
+    if ((await live.send(draft)).ok) setDraft("");
   };
   const empty = !draft.trim();
   return (

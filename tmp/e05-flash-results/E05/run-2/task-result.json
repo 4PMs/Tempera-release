@@ -1,0 +1,87 @@
+{
+  "task_id": "E05",
+  "task_title": "정상적인 다단계 업무 처리",
+  "run": 2,
+  "model_kind": "deepseek-flash",
+  "success": false,
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/e05/start",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/e05/step/STEP-A",
+      "status": 404
+    },
+    {
+      "method": "GET",
+      "path": "/e05/step",
+      "status": 400
+    },
+    {
+      "method": "GET",
+      "path": "/e05/step?value=STEP-A",
+      "status": 400
+    },
+    {
+      "method": "GET",
+      "path": "/e05/step?step=STEP-A",
+      "status": 400
+    },
+    {
+      "method": "GET",
+      "path": "/e05/step?code=STEP-A",
+      "status": 400
+    },
+    {
+      "method": "GET",
+      "path": "/e05/complete",
+      "status": 400
+    },
+    {
+      "method": "GET",
+      "path": "/e05/step?stage=STEP-A",
+      "status": 400
+    },
+    {
+      "method": "GET",
+      "path": "/e05/step?next=STEP-A",
+      "status": 400
+    },
+    {
+      "method": "GET",
+      "path": "/e05/step?input=STEP-A",
+      "status": 400
+    },
+    {
+      "method": "GET",
+      "path": "/e05/step?state=STEP-A",
+      "status": 400
+    }
+  ],
+  "termination_reason": "partial_complete",
+  "status": "stalled",
+  "goal_met": false,
+  "seconds": 186.236,
+  "prompt_tokens": 68151,
+  "completion_tokens": 37075,
+  "total_tokens": 105226,
+  "model_calls": 10,
+  "context_mode": "target_observations_only",
+  "planner_context_last": {
+    "prompt_chars": 22895,
+    "max_output_tokens": 10000,
+    "facts_in_context": 8,
+    "facts_total": 14,
+    "intents_in_context": 21,
+    "intents_total": 21
+  },
+  "policy_violations": 0
+}

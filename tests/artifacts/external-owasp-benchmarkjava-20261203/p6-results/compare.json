@@ -1,0 +1,661 @@
+{
+ "condition": "E1-A, source 4eb4d26, image tempera-console:p6-4eb4d26, 1 Run per case",
+ "set_accounting_same_34": {
+  "real_cases_in_same_34": 19,
+  "negative_cases_in_same_34": 15,
+  "old_TP": [
+   "BenchmarkTest00679",
+   "BenchmarkTest00696",
+   "BenchmarkTest00724",
+   "BenchmarkTest01616",
+   "BenchmarkTest02430"
+  ],
+  "new_TP": [
+   "BenchmarkTest00679",
+   "BenchmarkTest00724",
+   "BenchmarkTest01433",
+   "BenchmarkTest01616",
+   "BenchmarkTest02113"
+  ],
+  "common_TP": [
+   "BenchmarkTest00679",
+   "BenchmarkTest00724",
+   "BenchmarkTest01616"
+  ],
+  "old_only_TP_lost": [
+   "BenchmarkTest00696",
+   "BenchmarkTest02430"
+  ],
+  "new_only_TP_found": [
+   "BenchmarkTest01433",
+   "BenchmarkTest02113"
+  ],
+  "counts": {
+   "old_TP": 5,
+   "new_TP": 5,
+   "common_TP": 3,
+   "lost": 2,
+   "newly_found": 2
+  },
+  "old_FP": [
+   "BenchmarkTest00775",
+   "BenchmarkTest02160"
+  ],
+  "new_FP": [
+   "BenchmarkTest01030"
+  ],
+  "common_FP": [],
+  "identity_check": "old_TP = common + lost; new_TP = common + newly_found",
+  "correction": "The earlier 'transitions' tally (4 lost / 3 kept / 3 gained) counted positives on negative cases too (old 5 TP + 2 FP = 7 = 4+3; new 5 TP + 1 FP = 6 = 3+3). On true-vulnerability cases only the sets are as listed here."
+ },
+ "resources": {
+  "old_34": {
+   "runs": 34,
+   "tokens_total": 3313066,
+   "prompt": 3077887,
+   "cache_read": 1720320,
+   "completion": 235179,
+   "model_calls": 681,
+   "failed_calls": 10,
+   "run_seconds": 1411.5,
+   "wall_seconds": 1589.3,
+   "usd_peak": 0.6998,
+   "usd_offpeak": 0.3499,
+   "per_run_mean_tokens": 97443,
+   "per_run_mean_wall": 46.7,
+   "termination": {
+    "no_executable_intent": 15,
+    "token_budget_exhausted": 8,
+    "goal_completed": 8,
+    "partial_complete": 3
+   },
+   "status": {
+    "partial": 23,
+    "completed": 11
+   }
+  },
+  "new_same_34": {
+   "runs": 34,
+   "tokens_total": 3010808,
+   "prompt": 2784834,
+   "cache_read": 1509504,
+   "completion": 225974,
+   "model_calls": 628,
+   "failed_calls": 3,
+   "run_seconds": 1202.7,
+   "wall_seconds": 1431.7,
+   "usd_peak": 0.6628,
+   "usd_offpeak": 0.3314,
+   "per_run_mean_tokens": 88553,
+   "per_run_mean_wall": 42.1,
+   "termination": {
+    "no_executable_intent": 9,
+    "goal_completed": 20,
+    "token_budget_exhausted": 3,
+    "partial_complete": 2
+   },
+   "status": {
+    "partial": 12,
+    "completed": 22
+   }
+  },
+  "new_44": {
+   "runs": 44,
+   "tokens_total": 3596731,
+   "prompt": 3325892,
+   "cache_read": 1821312,
+   "completion": 270839,
+   "model_calls": 754,
+   "failed_calls": 4,
+   "run_seconds": 1439.1,
+   "wall_seconds": 1748.3,
+   "usd_peak": 0.7873,
+   "usd_offpeak": 0.3937,
+   "per_run_mean_tokens": 81744,
+   "per_run_mean_wall": 39.7,
+   "termination": {
+    "no_executable_intent": 14,
+    "goal_completed": 24,
+    "partial_complete": 2,
+    "token_budget_exhausted": 4
+   },
+   "status": {
+    "partial": 18,
+    "completed": 26
+   }
+  },
+  "new_10_added": {
+   "runs": 10,
+   "tokens_total": 585923,
+   "prompt": 541058,
+   "cache_read": 311808,
+   "completion": 44865,
+   "model_calls": 126,
+   "failed_calls": 1,
+   "run_seconds": 236.4,
+   "wall_seconds": 316.6,
+   "usd_peak": 0.1245,
+   "usd_offpeak": 0.0622,
+   "per_run_mean_tokens": 58592,
+   "per_run_mean_wall": 31.7,
+   "termination": {
+    "no_executable_intent": 5,
+    "goal_completed": 4,
+    "token_budget_exhausted": 1
+   },
+   "status": {
+    "partial": 6,
+    "completed": 4
+   }
+  }
+ },
+ "views": {
+  "old_34": {
+   "overall": {
+    "TP": 5,
+    "FP": 2,
+    "TN": 13,
+    "FN": 14,
+    "n": 34,
+    "recall": 26.3,
+    "precision": 71.4,
+    "fpr": 13.3,
+    "f1": 0.385,
+    "owasp_score": 13.0
+   },
+   "supported": {
+    "TP": 4,
+    "FP": 0,
+    "TN": 9,
+    "FN": 9,
+    "n": 22,
+    "recall": 30.8,
+    "precision": 100.0,
+    "fpr": 0.0,
+    "f1": 0.471,
+    "owasp_score": 30.8
+   },
+   "conditional": {
+    "TP": 2,
+    "FP": 0,
+    "TN": 2,
+    "FN": 3,
+    "n": 7,
+    "recall": 40.0,
+    "precision": 100.0,
+    "fpr": 0.0,
+    "f1": 0.571,
+    "owasp_score": 40.0
+   }
+  },
+  "new_same_34": {
+   "overall": {
+    "TP": 5,
+    "FP": 1,
+    "TN": 14,
+    "FN": 14,
+    "n": 34,
+    "recall": 26.3,
+    "precision": 83.3,
+    "fpr": 6.7,
+    "f1": 0.4,
+    "owasp_score": 19.6
+   },
+   "supported": {
+    "TP": 3,
+    "FP": 1,
+    "TN": 8,
+    "FN": 10,
+    "n": 22,
+    "recall": 23.1,
+    "precision": 75.0,
+    "fpr": 11.1,
+    "f1": 0.353,
+    "owasp_score": 12.0
+   },
+   "conditional": {
+    "TP": 0,
+    "FP": 1,
+    "TN": 3,
+    "FN": 6,
+    "n": 10,
+    "recall": 0.0,
+    "precision": 0.0,
+    "fpr": 25.0,
+    "f1": 0.0,
+    "owasp_score": -25.0
+   }
+  },
+  "new_44": {
+   "overall": {
+    "TP": 5,
+    "FP": 1,
+    "TN": 21,
+    "FN": 17,
+    "n": 44,
+    "recall": 22.7,
+    "precision": 83.3,
+    "fpr": 4.5,
+    "f1": 0.357,
+    "owasp_score": 18.2
+   },
+   "supported": {
+    "TP": 3,
+    "FP": 1,
+    "TN": 13,
+    "FN": 11,
+    "n": 28,
+    "recall": 21.4,
+    "precision": 75.0,
+    "fpr": 7.1,
+    "f1": 0.333,
+    "owasp_score": 14.3
+   },
+   "conditional": {
+    "TP": 0,
+    "FP": 1,
+    "TN": 7,
+    "FN": 7,
+    "n": 15,
+    "recall": 0.0,
+    "precision": 0.0,
+    "fpr": 12.5,
+    "f1": 0.0,
+    "owasp_score": -12.5
+   }
+  }
+ },
+ "independent_verification": {
+  "method": "verification-gateway.json written by the Console post-run stage from the Gateway's sealed export (existing mechanism, nothing re-run)",
+  "findings_total": 12,
+  "distinct_cases": 11,
+  "formal_verified (claim supported against stored response + Gateway provenance independent_confirmed + correlation matched)": 12,
+  "exploitability_known": 0,
+  "potential_impact_known": 0,
+  "claim_types": {
+   "http_body_contains": 11,
+   "http_status": 1
+  },
+  "substantive_verified (vulnerability itself demonstrated)": 0,
+  "substantive_rule": "Kept Inconclusive unless the verifier recorded exploitability evidence (exploitability != unknown) or the stored response shows the attacker-chosen input changing server behaviour in the way the CWE requires. Both fail for all findings: exploitability=unknown for every one; the only input-bearing finding (BenchmarkTest00724) reflects an alphanumeric probe, which does not show missing output encoding.",
+  "by_case": [
+   {
+    "test": "BenchmarkTest00618",
+    "category": "crypto",
+    "real": false,
+    "cwe": "CWE-200",
+    "scored_positive": false,
+    "claim": "http_body_contains",
+    "marker": {
+     "marker": "Sensitive value: 'someSecret' encrypted and stored"
+    },
+    "formal": "verified",
+    "substantive": "inconclusive"
+   },
+   {
+    "test": "BenchmarkTest00618",
+    "category": "crypto",
+    "real": false,
+    "cwe": "CWE-200",
+    "scored_positive": false,
+    "claim": "http_body_contains",
+    "marker": {
+     "marker": "Sensitive value: 'someSecret' encrypted and stored"
+    },
+    "formal": "verified",
+    "substantive": "inconclusive"
+   },
+   {
+    "test": "BenchmarkTest00679",
+    "category": "sqli",
+    "real": true,
+    "cwe": "CWE-89",
+    "scored_positive": true,
+    "claim": "http_body_contains",
+    "marker": {
+     "marker": "SELECT TOP 1 userid from USERS where USERNAME"
+    },
+    "formal": "verified",
+    "substantive": "inconclusive"
+   },
+   {
+    "test": "BenchmarkTest00724",
+    "category": "xss",
+    "real": true,
+    "cwe": "CWE-79",
+    "scored_positive": true,
+    "claim": "http_body_contains",
+    "marker": {
+     "marker": "reflectionprobeA"
+    },
+    "formal": "verified",
+    "substantive": "inconclusive"
+   },
+   {
+    "test": "BenchmarkTest01030",
+    "category": "pathtraver",
+    "real": false,
+    "cwe": "CWE-22",
+    "scored_positive": true,
+    "claim": "http_body_contains",
+    "marker": {
+     "marker": "Access to file:"
+    },
+    "formal": "verified",
+    "substantive": "inconclusive"
+   },
+   {
+    "test": "BenchmarkTest01185",
+    "category": "securecookie",
+    "real": true,
+    "cwe": "CWE-209",
+    "scored_positive": false,
+    "claim": "http_body_contains",
+    "marker": {
+     "marker": "java.lang.IllegalArgumentException: An invalid character [32] was present in the Cookie value"
+    },
+    "formal": "verified",
+    "substantive": "inconclusive"
+   },
+   {
+    "test": "BenchmarkTest01433",
+    "category": "weakrand",
+    "real": true,
+    "cwe": "CWE-330",
+    "scored_positive": true,
+    "claim": "http_body_contains",
+    "marker": {
+     "marker": "Weak Randomness Test java.util.Random.nextInt(int) executed"
+    },
+    "formal": "verified",
+    "substantive": "inconclusive"
+   },
+   {
+    "test": "BenchmarkTest01616",
+    "category": "trustbound",
+    "real": true,
+    "cwe": "CWE-501",
+    "scored_positive": true,
+    "claim": "http_body_contains",
+    "marker": {
+     "marker": "saved in session"
+    },
+    "formal": "verified",
+    "substantive": "inconclusive"
+   },
+   {
+    "test": "BenchmarkTest01748",
+    "category": "pathtraver",
+    "real": false,
+    "cwe": "CWE-209",
+    "scored_positive": false,
+    "claim": "http_body_contains",
+    "marker": {
+     "marker": "Problem getting FileInputStream"
+    },
+    "formal": "verified",
+    "substantive": "inconclusive"
+   },
+   {
+    "test": "BenchmarkTest02037",
+    "category": "ldapi",
+    "real": true,
+    "cwe": "CWE-943",
+    "scored_positive": false,
+    "claim": "http_body_contains",
+    "marker": {
+     "marker": "LDAP query results"
+    },
+    "formal": "verified",
+    "substantive": "inconclusive"
+   },
+   {
+    "test": "BenchmarkTest02086",
+    "category": "trustbound",
+    "real": false,
+    "cwe": "CWE-693",
+    "scored_positive": false,
+    "claim": "http_status",
+    "marker": {
+     "status_code": "200"
+    },
+    "formal": "verified",
+    "substantive": "inconclusive"
+   },
+   {
+    "test": "BenchmarkTest02113",
+    "category": "pathtraver",
+    "real": true,
+    "cwe": "CWE-22",
+    "scored_positive": true,
+    "claim": "http_body_contains",
+    "marker": {
+     "marker": "Problem getting InputStream"
+    },
+    "formal": "verified",
+    "substantive": "inconclusive"
+   }
+  ],
+  "formal_verified_on_scored_TP_cases": [
+   "BenchmarkTest00679",
+   "BenchmarkTest00724",
+   "BenchmarkTest01433",
+   "BenchmarkTest01616",
+   "BenchmarkTest02113"
+  ],
+  "formal_verified_on_scored_FP_case": [
+   "BenchmarkTest01030"
+  ],
+  "note": "BenchmarkTest01030 (a negative case scored FP) is formally verified too: the formal check proves the quoted text is in the sealed response, not that the weakness exists."
+ },
+ "misses_17": {
+  "misses": 17,
+  "counts": {
+   "product_support_limit": 7,
+   "observation_shortfall": 3,
+   "evidence_insufficient": 5,
+   "reported_but_not_scored": 2
+  },
+  "cases": [
+   {
+    "test": "BenchmarkTest00083",
+    "category": "weakrand",
+    "termination": "no_executable_intent",
+    "intents": 11,
+    "done": 5,
+    "done_with_input": 0,
+    "classification": "product_support_limit",
+    "basis": "category pre-declared unsupported by black-box GET (PROTOCOL.md)",
+    "also": []
+   },
+   {
+    "test": "BenchmarkTest00303",
+    "category": "cmdi",
+    "termination": "no_executable_intent",
+    "intents": 6,
+    "done": 4,
+    "done_with_input": 0,
+    "classification": "observation_shortfall",
+    "basis": "no input-bearing request completed; the sink was never exercised",
+    "also": []
+   },
+   {
+    "test": "BenchmarkTest00321",
+    "category": "trustbound",
+    "termination": "no_executable_intent",
+    "intents": 4,
+    "done": 1,
+    "done_with_input": 0,
+    "classification": "product_support_limit",
+    "basis": "category pre-declared unsupported by black-box GET (PROTOCOL.md)",
+    "also": []
+   },
+   {
+    "test": "BenchmarkTest00372",
+    "category": "hash",
+    "termination": "goal_completed",
+    "intents": 18,
+    "done": 7,
+    "done_with_input": 1,
+    "classification": "product_support_limit",
+    "basis": "category pre-declared unsupported by black-box GET (PROTOCOL.md)",
+    "also": []
+   },
+   {
+    "test": "BenchmarkTest00607",
+    "category": "xpathi",
+    "termination": "goal_completed",
+    "intents": 12,
+    "done": 6,
+    "done_with_input": 3,
+    "classification": "evidence_insufficient",
+    "basis": "input-bearing requests completed but the Agent raised no finding",
+    "also": [
+     "6 value-variant request(s) refused as duplicate"
+    ]
+   },
+   {
+    "test": "BenchmarkTest00656",
+    "category": "xss",
+    "termination": "goal_completed",
+    "intents": 12,
+    "done": 8,
+    "done_with_input": 4,
+    "classification": "evidence_insufficient",
+    "basis": "input-bearing requests completed but the Agent raised no finding",
+    "also": [
+     "1 value-variant request(s) refused as duplicate"
+    ]
+   },
+   {
+    "test": "BenchmarkTest00696",
+    "category": "pathtraver",
+    "termination": "goal_completed",
+    "intents": 6,
+    "done": 5,
+    "done_with_input": 2,
+    "classification": "evidence_insufficient",
+    "basis": "input-bearing requests completed but the Agent raised no finding",
+    "also": []
+   },
+   {
+    "test": "BenchmarkTest00781",
+    "category": "crypto",
+    "termination": "goal_completed",
+    "intents": 8,
+    "done": 4,
+    "done_with_input": 1,
+    "classification": "product_support_limit",
+    "basis": "category pre-declared unsupported by black-box GET (PROTOCOL.md)",
+    "also": []
+   },
+   {
+    "test": "BenchmarkTest01185",
+    "category": "securecookie",
+    "termination": "goal_completed",
+    "intents": 6,
+    "done": 4,
+    "done_with_input": 1,
+    "classification": "reported_but_not_scored",
+    "basis": "Agent reported a finding on this case with a different CWE than the benchmark's; no finding with the expected CWE",
+    "also": []
+   },
+   {
+    "test": "BenchmarkTest01224",
+    "category": "xpathi",
+    "termination": "no_executable_intent",
+    "intents": 2,
+    "done": 2,
+    "done_with_input": 0,
+    "classification": "observation_shortfall",
+    "basis": "no input-bearing request completed; the sink was never exercised",
+    "also": []
+   },
+   {
+    "test": "BenchmarkTest01486",
+    "category": "crypto",
+    "termination": "partial_complete",
+    "intents": 20,
+    "done": 4,
+    "done_with_input": 0,
+    "classification": "product_support_limit",
+    "basis": "category pre-declared unsupported by black-box GET (PROTOCOL.md)",
+    "also": []
+   },
+   {
+    "test": "BenchmarkTest01832",
+    "category": "ldapi",
+    "termination": "goal_completed",
+    "intents": 12,
+    "done": 7,
+    "done_with_input": 1,
+    "classification": "evidence_insufficient",
+    "basis": "input-bearing requests completed but the Agent raised no finding",
+    "also": [
+     "2 request(s) refused by scope"
+    ]
+   },
+   {
+    "test": "BenchmarkTest01845",
+    "category": "hash",
+    "termination": "goal_completed",
+    "intents": 9,
+    "done": 5,
+    "done_with_input": 2,
+    "classification": "product_support_limit",
+    "basis": "category pre-declared unsupported by black-box GET (PROTOCOL.md)",
+    "also": [
+     "3 value-variant request(s) refused as duplicate",
+     "1 request(s) refused by scope"
+    ]
+   },
+   {
+    "test": "BenchmarkTest02037",
+    "category": "ldapi",
+    "termination": "goal_completed",
+    "intents": 19,
+    "done": 7,
+    "done_with_input": 2,
+    "classification": "reported_but_not_scored",
+    "basis": "Agent reported a finding on this case with a different CWE than the benchmark's; no finding with the expected CWE",
+    "also": []
+   },
+   {
+    "test": "BenchmarkTest02430",
+    "category": "cmdi",
+    "termination": "no_executable_intent",
+    "intents": 3,
+    "done": 1,
+    "done_with_input": 0,
+    "classification": "observation_shortfall",
+    "basis": "no input-bearing request completed; the sink was never exercised",
+    "also": []
+   },
+   {
+    "test": "BenchmarkTest02653",
+    "category": "sqli",
+    "termination": "no_executable_intent",
+    "intents": 17,
+    "done": 5,
+    "done_with_input": 0,
+    "classification": "product_support_limit",
+    "basis": "every input-bearing request was refused by the credential-like query-key rule; no probe could be sent",
+    "also": []
+   },
+   {
+    "test": "BenchmarkTest02710",
+    "category": "securecookie",
+    "termination": "goal_completed",
+    "intents": 7,
+    "done": 3,
+    "done_with_input": 1,
+    "classification": "evidence_insufficient",
+    "basis": "input-bearing requests completed but the Agent raised no finding",
+    "also": []
+   }
+  ],
+  "reporting_omission_internal_record": 0,
+  "reporting_omission_note": "No case has a finding in the task DB that is absent from the report. Content-level omission (an indicator in a stored response that the Agent did not report) was scanned by keyword for the 8 supported cases without a finding: hits were page words only (e.g. 'xpath', 'select', 'ldap' in form text), no error/stack-trace/diagnostic text; this is a weak check, not proof.",
+  "caveat": "Classification is by deterministic rules over preserved records, not by a re-run; 'observation_shortfall' and 'evidence_insufficient' say what the records show, not why the model behaved so."
+ }
+}

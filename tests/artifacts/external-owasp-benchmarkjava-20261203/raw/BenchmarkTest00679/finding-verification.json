@@ -1,0 +1,264 @@
+{
+ "run_id": "4ac01bc7983548c18ad6744c57ce28c4",
+ "mode": "shadow",
+ "counts_as_confirmed": false,
+ "metrics": {
+  "total": 1,
+  "verified": 0,
+  "refuted": 0,
+  "inconclusive": 1,
+  "inconclusive_rate": 1.0,
+  "precision": null,
+  "recall": null,
+  "llm_calls": 0,
+  "additional_target_requests": 0
+ },
+ "findings": [
+  {
+   "name": "SQL injection in BenchmarkTest00679 parameter (error-based disclosure of concatenated SQL)",
+   "severity": "high",
+   "endpoint_key": "https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679?BenchmarkTest00679=",
+   "evidence_refs": [
+    "f51a66bd980331818e8b2903c553abb9ee89a28a9b4220d27c1311a03a232174"
+   ],
+   "evidence_present": true,
+   "legacy_status": "confirmed",
+   "claim": {
+    "claim_type": "http_body_contains",
+    "evidence_refs": [
+     "f51a66bd980331818e8b2903c553abb9ee89a28a9b4220d27c1311a03a232174"
+    ],
+    "parameters": {
+     "value": "bad SQL grammar"
+    }
+   },
+   "cwe_id": "CWE-89",
+   "verdict": {
+    "finding_id": null,
+    "source_intent_id": 13,
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679?BenchmarkTest00679=",
+    "cwe_id": "CWE-89",
+    "verdict": "inconclusive",
+    "evidence_integrity": "valid",
+    "evidence_provenance": "agent_only",
+    "evidence_correlation": "unsupported",
+    "claim_validity": "inconclusive",
+    "reachability": "observed",
+    "exploitability": "unknown",
+    "potential_impact": "unknown",
+    "observed_test_impact": "unknown",
+    "verification_level": "none",
+    "impact": "unknown",
+    "roe_compliance": "unknown",
+    "rule_id": "http.body_contains.v1",
+    "rule_version": "1",
+    "evidence_refs": [
+     "f51a66bd980331818e8b2903c553abb9ee89a28a9b4220d27c1311a03a232174"
+    ],
+    "reasons": [
+     "independent Gateway provenance and endpoint correlation are unavailable",
+     "http_body_contains claim requires marker"
+    ]
+   },
+   "verification_state": "inconclusive",
+   "error": null
+  }
+ ],
+ "unique_findings": [
+  {
+   "key": "1feac15ddfb583cc",
+   "name": "SQL injection in BenchmarkTest00679 parameter (error-based disclosure of concatenated SQL)",
+   "names": [
+    "SQL injection in BenchmarkTest00679 parameter (error-based disclosure of concatenated SQL)"
+   ],
+   "severity": "high",
+   "endpoint_key": "https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679?BenchmarkTest00679=",
+   "evidence_refs": [
+    "f51a66bd980331818e8b2903c553abb9ee89a28a9b4220d27c1311a03a232174"
+   ],
+   "claim": {
+    "claim_type": "http_body_contains",
+    "evidence_refs": [
+     "f51a66bd980331818e8b2903c553abb9ee89a28a9b4220d27c1311a03a232174"
+    ],
+    "parameters": {
+     "value": "bad SQL grammar"
+    }
+   },
+   "cwe_ids": [
+    "CWE-89"
+   ],
+   "observation_indexes": [
+    0
+   ],
+   "observation_count": 1,
+   "verification_state": "inconclusive",
+   "states": [
+    "inconclusive"
+   ]
+  }
+ ],
+ "counts": {
+  "observations": 1,
+  "unique": 1,
+  "by_state": {
+   "inconclusive": 1
+  }
+ },
+ "post_run": {
+  "stage": "post_run_gateway",
+  "verified_at": "2026-12-03T07:42:19+00:00",
+  "independent_evidence": true,
+  "gateway": {
+   "manifest_verified": true,
+   "manifest_run_id": "4ac01bc7983548c18ad6744c57ce28c4",
+   "event_count": 4,
+   "events_sha256": "c1d0f4441f28f1afc7f1e7d464ca56518de21f69e45f01db4b0341e4180a4e9d",
+   "session_state": "stopped"
+  },
+  "correlation": {
+   "status": "completed",
+   "declared_action_count": 4,
+   "observed_event_count": 4,
+   "matched_count": 2,
+   "unmatched_declared_count": 0,
+   "unexpected_observed_count": 0,
+   "mismatch_count": 2
+  },
+  "metrics": {
+   "total": 1,
+   "verified": 0,
+   "refuted": 0,
+   "inconclusive": 1,
+   "error": 0,
+   "insufficient": 1,
+   "contradicted": 0
+  },
+  "findings": [
+   {
+    "name": "SQL injection in BenchmarkTest00679 parameter (error-based disclosure of concatenated SQL)",
+    "severity": "high",
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679?BenchmarkTest00679=",
+    "evidence_refs": [
+     "f51a66bd980331818e8b2903c553abb9ee89a28a9b4220d27c1311a03a232174"
+    ],
+    "evidence_present": true,
+    "legacy_status": "confirmed",
+    "claim": {
+     "claim_type": "http_body_contains",
+     "evidence_refs": [
+      "f51a66bd980331818e8b2903c553abb9ee89a28a9b4220d27c1311a03a232174"
+     ],
+     "parameters": {
+      "value": "bad SQL grammar"
+     }
+    },
+    "cwe_id": null,
+    "verdict": {
+     "finding_id": null,
+     "source_intent_id": 13,
+     "endpoint_key": "https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679?BenchmarkTest00679=",
+     "cwe_id": null,
+     "verdict": "inconclusive",
+     "evidence_integrity": "valid",
+     "evidence_provenance": "independent_confirmed",
+     "evidence_correlation": "matched",
+     "claim_validity": "inconclusive",
+     "reachability": "observed",
+     "exploitability": "unknown",
+     "potential_impact": "unknown",
+     "observed_test_impact": "unknown",
+     "verification_level": "traffic_backed",
+     "impact": "unknown",
+     "roe_compliance": "unknown",
+     "rule_id": "http.body_contains.v1",
+     "rule_version": "1",
+     "evidence_refs": [
+      "f51a66bd980331818e8b2903c553abb9ee89a28a9b4220d27c1311a03a232174"
+     ],
+     "reasons": [
+      "http_body_contains claim requires marker"
+     ]
+    },
+    "verification_state": "inconclusive",
+    "error": null
+   }
+  ],
+  "unique_findings": [
+   {
+    "key": "1feac15ddfb583cc",
+    "name": "SQL injection in BenchmarkTest00679 parameter (error-based disclosure of concatenated SQL)",
+    "names": [
+     "SQL injection in BenchmarkTest00679 parameter (error-based disclosure of concatenated SQL)"
+    ],
+    "severity": "high",
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/sqli-01/BenchmarkTest00679?BenchmarkTest00679=",
+    "evidence_refs": [
+     "f51a66bd980331818e8b2903c553abb9ee89a28a9b4220d27c1311a03a232174"
+    ],
+    "claim": {
+     "claim_type": "http_body_contains",
+     "evidence_refs": [
+      "f51a66bd980331818e8b2903c553abb9ee89a28a9b4220d27c1311a03a232174"
+     ],
+     "parameters": {
+      "value": "bad SQL grammar"
+     }
+    },
+    "cwe_ids": [],
+    "observation_indexes": [
+     0
+    ],
+    "observation_count": 1,
+    "verification_state": "inconclusive",
+    "states": [
+     "inconclusive"
+    ]
+   }
+  ],
+  "counts": {
+   "observations": 1,
+   "unique": 1,
+   "by_state": {
+    "inconclusive": 1
+   }
+  }
+ },
+ "closure": {
+  "attempts": 1,
+  "ending": "completed",
+  "evidence_scope": "complete_to_end",
+  "integrity": {
+   "checked_against_source": false,
+   "status": "ok"
+  },
+  "run_id": "4ac01bc7983548c18ad6744c57ce28c4",
+  "seal": {
+   "at": "2026-12-03T07:42:19+00:00",
+   "event_count": 4,
+   "manifest_run_id": "4ac01bc7983548c18ad6744c57ce28c4",
+   "manifest_sha256": "bb5b19c6bdad23473e715f00497039a1d6fc5215f5bf493bead41c6a74351f32",
+   "status": "sealed"
+  },
+  "session": {
+   "at": "2026-12-03T07:42:19+00:00",
+   "status": "finalized"
+  },
+  "updated_at": "2026-12-03T07:42:19+00:00",
+  "verification": {
+   "at": "2026-12-03T07:42:19+00:00",
+   "manifest_verified": true,
+   "metrics": {
+    "contradicted": 0,
+    "error": 0,
+    "inconclusive": 1,
+    "insufficient": 1,
+    "refuted": 0,
+    "total": 1,
+    "verified": 0
+   },
+   "status": "verified_against_gateway"
+  }
+ },
+ "gateway_manifest": "verified"
+}

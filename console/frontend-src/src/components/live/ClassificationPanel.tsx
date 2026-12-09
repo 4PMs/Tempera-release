@@ -1,3 +1,4 @@
+import { PanelEmpty } from "./PanelEmpty";
 import { useEffect, useState } from "react";
 import { ChevronRight, ExternalLink } from "@/components/ui/icons";
 import { api } from "@/api/client";
@@ -68,14 +69,14 @@ function TechniqueRow({ item }: { item: RunTechnique }) {
  * whether the goal was reached. The ATT&CK techniques are told apart by what happened: the ones the agent was seen to use (with the steps, which take
  * the feed to them), the planned ones not yet seen, and the ones outside the plan, folded away since they are the longest and least asked for.
  */
-export function ClassificationPanel({ runId, live }: { runId: string; live: boolean }) {
+export function ClassificationPanel({ runId, live, waiting = live }: { runId: string; live: boolean; waiting?: boolean }) {
   useLang();
   const data = useRunWeaknesses(runId, live);
   const [outsideOpen, setOutsideOpen] = useState(false);
-  if (!data) return <p className="m-0 px-4 py-8 text-center text-sm text-muted-foreground">{t("불러오는 중…")}</p>;
+  if (!data) return <PanelEmpty>{t("불러오는 중…")}</PanelEmpty>;
   const weaknesses = data.weaknesses ?? [];
   const techniques = data.techniques ?? [];
-  if (weaknesses.length === 0 && techniques.length === 0) return <p className="m-0 px-4 py-8 text-center text-sm text-muted-foreground">{t("이 시나리오에는 기록된 분류가 없습니다")}</p>;
+  if (weaknesses.length === 0 && techniques.length === 0) return <PanelEmpty>{waiting ? t("아직 기록된 분류가 없습니다") : t("기록된 분류가 없습니다")}</PanelEmpty>;
   const planned = techniques.filter((item) => item.state === "planned");
   const seen = techniques.filter((item) => item.steps.length > 0 && item.state !== "extra").sort((a, b) => a.steps[0] - b.steps[0]);
   const notSeen = planned.filter((item) => item.steps.length === 0);

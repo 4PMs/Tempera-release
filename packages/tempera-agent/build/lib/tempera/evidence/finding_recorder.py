@@ -54,7 +54,9 @@ class FindingRecorder:
                 "SELECT state,text FROM nodes WHERE id=? AND exploration_id=? AND kind='intent'",
                 (request.source_intent_id, task["exploration_id"]),
             ).fetchone()
-            if intent is None or intent["state"] != "done":
+            # `blocked` is accepted only for what it still holds: an intent whose completion the Verification Agent
+            # refused keeps the facts it observed. The facts-and-traffic checks below are the actual grounding.
+            if intent is None or intent["state"] not in ("done", "blocked"):
                 raise ValueError("finding source must be a completed task intent")
             try:
                 encoded_intent = json.loads(intent["text"])

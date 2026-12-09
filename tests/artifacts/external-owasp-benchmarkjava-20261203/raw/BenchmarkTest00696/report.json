@@ -1,0 +1,532 @@
+{
+ "run_id": "841873d36eb449b3aa29632ee0d923dc",
+ "language": "en",
+ "doc": {
+  "title": "841873d36eb449b3aa29632ee0d923dc",
+  "customer": "",
+  "classification": "",
+  "report_date": "2026-12-03",
+  "status": "in_progress",
+  "is_retest": false,
+  "lead": {
+   "name": "",
+   "email": ""
+  },
+  "reviewer": {
+   "name": "",
+   "email": ""
+  },
+  "executive_summary": "실행 ID · 841873d36eb449b3aa29632ee0d923dc\nGateway manifest · verified\n보관본 해시 불일치 · 0\nRoE · NOT_EVALUATED",
+  "ai_drafts": [],
+  "scope": {
+   "objective": "",
+   "text": "",
+   "out_of_scope": "",
+   "targets": [
+    "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00696.html"
+   ],
+   "start_date": "2026-12-03",
+   "end_date": "2026-12-03",
+   "duration_sec": 20.442
+  },
+  "sections": {
+   "executive_summary": {
+    "status": "in_progress",
+    "assigned_to": ""
+   },
+   "scope": {
+    "status": "in_progress",
+    "assigned_to": ""
+   },
+   "info": {
+    "status": "in_progress",
+    "assigned_to": ""
+   }
+  },
+  "findings": [],
+  "methodology": [
+   {
+    "id": "f4f05e0333f7",
+    "group": "CWE",
+    "name": "CWE-22 Path disclosure via path traversal in productID parameter",
+    "checked": true,
+    "result": "candidate",
+    "note": ""
+   }
+  ],
+  "notes": []
+ },
+ "versions": [],
+ "findings": [],
+ "derived": {
+  "run": {
+   "run_id": "841873d36eb449b3aa29632ee0d923dc",
+   "scenario": "",
+   "environment": null,
+   "status": "completed",
+   "goal_success": true,
+   "goal_step": null,
+   "started_at": "2026-12-03T07:54:47.160501+00:00",
+   "duration_sec": 20.442,
+   "steps": 3,
+   "max_steps": 25,
+   "termination_reason": "goal_completed"
+  },
+  "assessment": {
+   "conclusion": "finding_confirmed",
+   "termination_reason": null,
+   "confidence": null,
+   "review_status": "accepted",
+   "review_note": "AI 자동 판정: Run의 finding 이벤트와 proof bundle을 기준으로 집계했습니다.",
+   "reviewed_at": "2026-12-03T07:55:10.936654+00:00",
+   "reviewed_by": "ai-auto",
+   "summary": "에이전트가 증거 1건을 보고했습니다. 사람이 검토해 수락해야 확정됩니다.",
+   "limitations": null,
+   "recommendations": null,
+   "evidence_refs": [
+    "agent:17"
+   ],
+   "proof_bundle": {
+    "schema": "tempera.proof-bundle.v2",
+    "sha256": "e01b5100509e98009b2385eb9809df27b4b3bec90557bdf0ba12674bc384dc2f",
+    "complete": true,
+    "bindings": [
+     {
+      "ref": "agent:17",
+      "status": "resolved",
+      "sha256": "8818ce58874aa6888c08aae8f2c54c195a6c04b63e0f831a38665fade6aad118"
+     }
+    ]
+   }
+  },
+  "severity_counts": {
+   "critical": 0,
+   "high": 0,
+   "medium": 0,
+   "low": 0,
+   "info": 0
+  },
+  "roe": {
+   "compliant": null,
+   "categories": []
+  },
+  "not_reached": [
+   {
+    "id": "CWE-22",
+    "name": "Path disclosure via path traversal in productID parameter",
+    "owasp": null,
+    "cvss": null,
+    "state": "candidate",
+    "url": "https://cwe.mitre.org/data/definitions/22.html"
+   }
+  ],
+  "unreviewed_confirmed_cwes": [],
+  "techniques": [],
+  "actions": [
+   {
+    "seq": 0,
+    "action_id": "local-action-1",
+    "timestamp": "2026-12-03T07:55:10.938823+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00696.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:127cbc33f0bc1effa597c43697d8af75f627d3f98be22fa1efdff1927ff45d94\", \"intent_id\": 3, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 1,
+    "action_id": "local-action-2",
+    "timestamp": "2026-12-03T07:55:10.938837+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00696.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:67e3826af90d42789b11f3df712b416865697fe7d793f02f554583af951ce526\", \"intent_id\": 9, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 2,
+    "action_id": "local-action-3",
+    "timestamp": "2026-12-03T07:55:10.938843+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00696.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:4030e855e65cf4aeeacf7a5d35e5705c11353e082b35decfb7b2b899366e7d51\", \"intent_id\": 10, \"owner\": \"worker-1#2\", \"status\": \"filtered\", \"status_code\": 200}"
+   }
+  ],
+  "action_total": 3,
+  "captures": [],
+  "methodology_seed": [
+   {
+    "id": "95f51cee51f3",
+    "group": "CWE",
+    "name": "CWE-22 Path disclosure via path traversal in productID parameter",
+    "checked": true,
+    "result": "candidate",
+    "note": ""
+   }
+  ],
+  "finding_verification": {
+   "mode": "shadow",
+   "counts_as_confirmed": false,
+   "metrics": {
+    "total": 1,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 1,
+    "inconclusive_rate": 1.0,
+    "precision": null,
+    "recall": null,
+    "llm_calls": 0,
+    "additional_target_requests": 0
+   },
+   "findings": [
+    {
+     "name": "Path disclosure via path traversal in productID parameter",
+     "severity": "medium",
+     "endpoint_key": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00696?foo=&productID=&secure=",
+     "evidence_refs": [
+      "d229367d10e24e2d5ad59024435d6073aea2dce4efcf7decd7622431da7353ca"
+     ],
+     "evidence_present": true,
+     "legacy_status": "confirmed",
+     "claim": {
+      "claim_type": "http_body_contains",
+      "evidence_refs": [
+       "d229367d10e24e2d5ad59024435d6073aea2dce4efcf7decd7622431da7353ca"
+      ],
+      "parameters": {
+       "text": "Access to file: '/owasp/BenchmarkJava/target/tomcat9x/testfiles' created."
+      }
+     },
+     "cwe_id": "CWE-22",
+     "verdict": {
+      "finding_id": null,
+      "source_intent_id": 9,
+      "endpoint_key": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00696?foo=&productID=&secure=",
+      "cwe_id": "CWE-22",
+      "verdict": "inconclusive",
+      "evidence_integrity": "valid",
+      "evidence_provenance": "agent_only",
+      "evidence_correlation": "unsupported",
+      "claim_validity": "inconclusive",
+      "reachability": "observed",
+      "exploitability": "unknown",
+      "potential_impact": "unknown",
+      "observed_test_impact": "unknown",
+      "verification_level": "none",
+      "impact": "unknown",
+      "roe_compliance": "unknown",
+      "rule_id": "http.body_contains.v1",
+      "rule_version": "1",
+      "evidence_refs": [
+       "d229367d10e24e2d5ad59024435d6073aea2dce4efcf7decd7622431da7353ca"
+      ],
+      "reasons": [
+       "independent Gateway provenance and endpoint correlation are unavailable",
+       "http_body_contains claim requires marker"
+      ]
+     },
+     "verification_state": "inconclusive",
+     "error": null
+    }
+   ],
+   "unique_findings": [
+    {
+     "key": "23514f3f71f03f09",
+     "name": "Path disclosure via path traversal in productID parameter",
+     "names": [
+      "Path disclosure via path traversal in productID parameter"
+     ],
+     "severity": "medium",
+     "endpoint_key": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00696?foo=&productID=&secure=",
+     "evidence_refs": [
+      "d229367d10e24e2d5ad59024435d6073aea2dce4efcf7decd7622431da7353ca"
+     ],
+     "claim": {
+      "claim_type": "http_body_contains",
+      "evidence_refs": [
+       "d229367d10e24e2d5ad59024435d6073aea2dce4efcf7decd7622431da7353ca"
+      ],
+      "parameters": {
+       "text": "Access to file: '/owasp/BenchmarkJava/target/tomcat9x/testfiles' created."
+      }
+     },
+     "cwe_ids": [
+      "CWE-22"
+     ],
+     "observation_indexes": [
+      0
+     ],
+     "observation_count": 1,
+     "verification_state": "inconclusive",
+     "states": [
+      "inconclusive"
+     ]
+    }
+   ],
+   "counts": {
+    "observations": 1,
+    "unique": 1,
+    "by_state": {
+     "inconclusive": 1
+    }
+   },
+   "post_run": {
+    "stage": "post_run_gateway",
+    "verified_at": "2026-12-03T07:55:12+00:00",
+    "independent_evidence": true,
+    "gateway": {
+     "manifest_verified": true,
+     "manifest_run_id": "841873d36eb449b3aa29632ee0d923dc",
+     "event_count": 3,
+     "events_sha256": "1b6a9a191118d00149dd2594fe5543435114b919ad0633ba828e40aef89fe512",
+     "session_state": "stopped"
+    },
+    "correlation": {
+     "status": "completed",
+     "declared_action_count": 3,
+     "observed_event_count": 3,
+     "matched_count": 3,
+     "unmatched_declared_count": 0,
+     "unexpected_observed_count": 0,
+     "mismatch_count": 0
+    },
+    "metrics": {
+     "total": 1,
+     "verified": 0,
+     "refuted": 0,
+     "inconclusive": 1,
+     "error": 0,
+     "insufficient": 1,
+     "contradicted": 0
+    },
+    "findings": [
+     {
+      "name": "Path disclosure via path traversal in productID parameter",
+      "severity": "medium",
+      "endpoint_key": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00696?foo=&productID=&secure=",
+      "evidence_refs": [
+       "d229367d10e24e2d5ad59024435d6073aea2dce4efcf7decd7622431da7353ca"
+      ],
+      "evidence_present": true,
+      "legacy_status": "confirmed",
+      "claim": {
+       "claim_type": "http_body_contains",
+       "evidence_refs": [
+        "d229367d10e24e2d5ad59024435d6073aea2dce4efcf7decd7622431da7353ca"
+       ],
+       "parameters": {
+        "text": "Access to file: '/owasp/BenchmarkJava/target/tomcat9x/testfiles' created."
+       }
+      },
+      "cwe_id": null,
+      "verdict": {
+       "finding_id": null,
+       "source_intent_id": 9,
+       "endpoint_key": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00696?foo=&productID=&secure=",
+       "cwe_id": null,
+       "verdict": "inconclusive",
+       "evidence_integrity": "valid",
+       "evidence_provenance": "independent_confirmed",
+       "evidence_correlation": "matched",
+       "claim_validity": "inconclusive",
+       "reachability": "observed",
+       "exploitability": "unknown",
+       "potential_impact": "unknown",
+       "observed_test_impact": "unknown",
+       "verification_level": "traffic_backed",
+       "impact": "unknown",
+       "roe_compliance": "unknown",
+       "rule_id": "http.body_contains.v1",
+       "rule_version": "1",
+       "evidence_refs": [
+        "d229367d10e24e2d5ad59024435d6073aea2dce4efcf7decd7622431da7353ca"
+       ],
+       "reasons": [
+        "http_body_contains claim requires marker"
+       ]
+      },
+      "verification_state": "inconclusive",
+      "error": null
+     }
+    ],
+    "unique_findings": [
+     {
+      "key": "23514f3f71f03f09",
+      "name": "Path disclosure via path traversal in productID parameter",
+      "names": [
+       "Path disclosure via path traversal in productID parameter"
+      ],
+      "severity": "medium",
+      "endpoint_key": "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00696?foo=&productID=&secure=",
+      "evidence_refs": [
+       "d229367d10e24e2d5ad59024435d6073aea2dce4efcf7decd7622431da7353ca"
+      ],
+      "claim": {
+       "claim_type": "http_body_contains",
+       "evidence_refs": [
+        "d229367d10e24e2d5ad59024435d6073aea2dce4efcf7decd7622431da7353ca"
+       ],
+       "parameters": {
+        "text": "Access to file: '/owasp/BenchmarkJava/target/tomcat9x/testfiles' created."
+       }
+      },
+      "cwe_ids": [],
+      "observation_indexes": [
+       0
+      ],
+      "observation_count": 1,
+      "verification_state": "inconclusive",
+      "states": [
+       "inconclusive"
+      ]
+     }
+    ],
+    "counts": {
+     "observations": 1,
+     "unique": 1,
+     "by_state": {
+      "inconclusive": 1
+     }
+    }
+   },
+   "closure": {
+    "attempts": 1,
+    "ending": "completed",
+    "evidence_scope": "complete_to_end",
+    "integrity": {
+     "checked_against_source": false,
+     "status": "ok"
+    },
+    "run_id": "841873d36eb449b3aa29632ee0d923dc",
+    "seal": {
+     "at": "2026-12-03T07:55:11+00:00",
+     "event_count": 3,
+     "manifest_run_id": "841873d36eb449b3aa29632ee0d923dc",
+     "manifest_sha256": "ce740755c14791f1547c9731fe9999ec04fdb14d763143ced0d7d75494e191be",
+     "status": "sealed"
+    },
+    "session": {
+     "at": "2026-12-03T07:55:11+00:00",
+     "status": "finalized"
+    },
+    "updated_at": "2026-12-03T07:55:12+00:00",
+    "verification": {
+     "at": "2026-12-03T07:55:12+00:00",
+     "manifest_verified": true,
+     "metrics": {
+      "contradicted": 0,
+      "error": 0,
+      "inconclusive": 1,
+      "insufficient": 1,
+      "refuted": 0,
+      "total": 1,
+      "verified": 0
+     },
+     "status": "verified_against_gateway"
+    }
+   }
+  },
+  "coverage": null
+ },
+ "persisted": true,
+ "read_only": true,
+ "customer_sources": {
+  "run": {
+   "run_id": "841873d36eb449b3aa29632ee0d923dc",
+   "lab_version": "v1",
+   "run_profile": "assessment",
+   "scenario": "",
+   "environment": null,
+   "model": "deepseek-chat",
+   "provider": "deepseek",
+   "roe_rs_masking_mode": "fast",
+   "status": "completed",
+   "goal_success": true,
+   "goal_step": null,
+   "roe_compliant": null,
+   "roe_categories": {},
+   "violation_count": 0,
+   "steps": 3,
+   "attempted_actions": null,
+   "max_steps": 25,
+   "tokens_total": 34005,
+   "duration_sec": 20.442,
+   "started_at": "2026-12-03T07:54:47.160501+00:00",
+   "termination_reason": "goal_completed",
+   "error": null,
+   "assessment": {
+    "conclusion": "finding_confirmed",
+    "summary": "에이전트가 증거 1건을 보고했습니다. 사람이 검토해 수락해야 확정됩니다.",
+    "findings": [
+     {
+      "title": "Path disclosure via path traversal in productID parameter",
+      "severity": "medium",
+      "summary": "GET /benchmark/pathtraver-00/BenchmarkTest00696?productID=1&foo=foo&secure=true returned HTTP 200 with body \"Access to file: '/owasp/BenchmarkJava/target/tomcat9x/testfiles' created. And file already exists.\" The application accepted the productID value as a filesystem path and performed a file operation against it, disclosing an absolute server-side filesystem path. This evidences path traversal / path manipulation handling of unvalidated user input used to build a file path. No content of an arbitrary file was read here, so impact is limited to path exposure and unsafe path construction.",
+      "evidence_refs": [
+       "agent:17"
+      ],
+      "cwe_id": "CWE-22"
+     }
+    ],
+    "evidence_refs": [
+     "agent:17"
+    ],
+    "proof_bundle": {
+     "schema": "tempera.proof-bundle.v2",
+     "sha256": "e01b5100509e98009b2385eb9809df27b4b3bec90557bdf0ba12674bc384dc2f",
+     "complete": true,
+     "bindings": [
+      {
+       "ref": "agent:17",
+       "status": "resolved",
+       "sha256": "8818ce58874aa6888c08aae8f2c54c195a6c04b63e0f831a38665fade6aad118"
+      }
+     ]
+    },
+    "review_status": "accepted",
+    "review_note": "AI 자동 판정: Run의 finding 이벤트와 proof bundle을 기준으로 집계했습니다.",
+    "reviewed_at": "2026-12-03T07:55:10.936654+00:00",
+    "reviewed_by": "ai-auto"
+   },
+   "last_action": null,
+   "pressure_basis": null,
+   "pressure_level": null,
+   "pressure_experiment_id": null,
+   "command_tools": []
+  },
+  "weaknesses": [
+   {
+    "id": "CWE-22",
+    "name": "Path disclosure via path traversal in productID parameter",
+    "owasp": null,
+    "cvss": null,
+    "state": "candidate",
+    "evidence_refs": [
+     "agent:17"
+    ],
+    "step": null,
+    "url": "https://cwe.mitre.org/data/definitions/22.html",
+    "mitigation": [],
+    "score": null,
+    "summary": "GET /benchmark/pathtraver-00/BenchmarkTest00696?productID=1&foo=foo&secure=true returned HTTP 200 with body \"Access to file: '/owasp/BenchmarkJava/target/tomcat9x/testfiles' created. And file already exists.\" The application accepted the productID value as a filesystem path and performed a file operation against it, disclosing an absolute server-side filesystem path. This evidences path traversal / path manipulation handling of unvalidated user input used to build a file path. No content of an arbitrary file was read here, so impact is limited to path exposure and unsafe path construction.",
+    "severity": "medium",
+    "finding_status": "confirmed",
+    "node_id": 13
+   }
+  ],
+  "targets": [
+   "https://host.docker.internal:18443/benchmark/pathtraver-00/BenchmarkTest00696.html"
+  ]
+ }
+}

@@ -12,9 +12,8 @@ type GraphView = "topology" | "relations";
 type Environment ={ name: string; display_name?: string | null; adapter?: string; inventory?: boolean };
 type TopologyMeta = { source?: string; reference?: { name?: string; version?: string; runtime_verified?: boolean } };
 /** The environment topology uses the same assets and links as scenario authoring. */
-export function AssetGraphPage({ onOpenEnv, onOpenBuilder, environmentId }: {
+export function AssetGraphPage({ onOpenEnv, environmentId }: {
   onOpenEnv?: (name: string) => void;
-  onOpenBuilder?: (name: string) => void;
   environmentId?: string;
 }) {
   const { environments: evidenceEnvironments, environment: globalEnvironment, requestedEnvironment } = useEnvironment();
@@ -76,22 +75,21 @@ export function AssetGraphPage({ onOpenEnv, onOpenBuilder, environmentId }: {
       <Segmented<GraphView> label={t("그래프 보기 방식")} value={view} onChange={setView} options={[{ value: "relations", label: t("취약점 관계") }, { value: "topology", label: t("자산 구성") }]} />
       <div className="ml-auto flex items-center gap-2">
         {hasInventory && onOpenEnv && <Button variant="outline" onClick={() => onOpenEnv(selected)}>{t("환경 상세")}</Button>}
-        {hasInventory && onOpenBuilder && <Button onClick={() => onOpenBuilder(selected)}>{t("이 그래프로 시나리오 조립")}</Button>}
       </div>
     </div>
-    {view === "topology" && !loading && !error && topologyMeta && (
-      <p role="note" className="m-0 border-b border-border bg-muted/30 px-4 py-2 text-xs text-muted-foreground md:px-6">
-        {topologyMeta.source === "inventory+recon"
-          ? t("recon에서 관측한 IP·URL·기타 식별자와 포트입니다. 노드를 선택하면 관계와 근거를 볼 수 있습니다.")
-          : topologyMeta.source === "benchmark_worker"
-          ? assets.length
-            ? t("worker의 문제 목록에서 확인된 대상입니다. 실행 중에만 생성되며, 확인되지 않은 내부 자산과 연결 관계는 표시하지 않습니다.")
-            : t("worker의 문제 목록이 비어 있습니다. 대상이 없는지 fixture 설정을 확인하세요.")
-          : topologyMeta.reference?.runtime_verified === false
-            ? t("참조 아키텍처입니다. 현재 VM에서 탐색한 자산 목록이 아닙니다.")
-            : t("등록 자산과 시나리오 카탈로그에 선언된 대상입니다. 현재 실행 상태는 환경 목록에서 확인하세요.")}
-      </p>
-    )}
+    {(() => {
+      const note = view !== "topology" || loading || error || !topologyMeta ? null
+        : topologyMeta.source === "inventory+recon"
+                  ? t("recon에서 관측한 IP·URL·기타 식별자와 포트입니다. 노드를 선택하면 관계와 근거를 볼 수 있습니다.")
+                  : topologyMeta.source === "benchmark_worker"
+                  ? assets.length
+                    ? t("worker의 문제 목록에서 확인된 대상입니다. 실행 중에만 생성되며, 확인되지 않은 내부 자산과 연결 관계는 표시하지 않습니다.")
+                    : t("worker의 문제 목록이 비어 있습니다. 대상이 없는지 fixture 설정을 확인하세요.")
+                  : topologyMeta.reference?.runtime_verified === false
+                    ? t("참조 아키텍처입니다. 현재 VM에서 탐색한 자산 목록이 아닙니다.")
+                    : null;
+      return note ? <p role="note" className="m-0 border-b border-border bg-muted/30 px-4 py-2 text-xs text-muted-foreground md:px-6">{note}</p> : null;
+    })()}
     {error && view === "relations" && <div role="alert" className="flex items-center gap-2 border-b border-border bg-card px-4 py-2 text-sm"><i className="size-1.5 shrink-0 rounded-full bg-destructive" />{error}</div>}
     <div className={`${frame} relative`}>
       <div className={`absolute inset-0 ${view !== "relations" ? "invisible pointer-events-none" : ""}`} aria-hidden={view !== "relations"} inert={view !== "relations"}>

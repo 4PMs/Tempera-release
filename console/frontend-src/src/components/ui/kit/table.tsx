@@ -23,7 +23,7 @@ function Table({ stripeRows: _stripeRows, headType: _headType, rowExpansion, row
   return (
     <TableCtx.Provider value={ctx}>
       <HeadCtx.Provider value={head}>
-        <div className="w-full overflow-x-auto rounded-lg border border-border">
+        <div className="table-scroll-cue w-full overflow-x-auto rounded-lg border border-border">
           <table className={cn("w-full border-collapse text-sm", className)} {...props}>{children}</table>
         </div>
       </HeadCtx.Provider>

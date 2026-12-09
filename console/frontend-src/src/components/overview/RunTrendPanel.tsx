@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { t, useLang } from "@/i18n";
 import { Panel } from "@/components/ui/panel";
-import { Blankslate } from "@/components/ui/blankslate";
+import { NoRuns } from "./WidgetPending";
 import { Segmented } from "@/components/ui/segmented";
 import { Chart } from "../ui/chart/Chart";
 import type { ChartPalette } from "../ui/chart/chartTheme";
@@ -74,7 +74,7 @@ function benchmarkOption(p: ChartPalette, days: BenchmarkDay[], runs: PageRun[],
  * a day of violations reads differently from a day of successes before a number is read; or, when there is a span, each model's success rate over
  * time. One fixed height for both, so switching never resizes the card.
  */
-export function RunTrendPanel({ runs, view, onViewChange, benchmarkKind = null }: { runs: PageRun[]; view: TrendView; onViewChange: (view: TrendView) => void; benchmarkKind?: BenchmarkKind | null }) {
+export function RunTrendPanel({ runs, view, onViewChange, benchmarkKind = null, onStart }: { runs: PageRun[]; view: TrendView; onViewChange: (view: TrendView) => void; benchmarkKind?: BenchmarkKind | null; onStart?: () => void }) {
   const benchmark = benchmarkKind !== null;
   const lang = useLang();
   const [metric, setMetric] = useState<TrendMetric>("goalRate");
@@ -101,7 +101,7 @@ export function RunTrendPanel({ runs, view, onViewChange, benchmarkKind = null }
       )}
     >
       <div className="flex h-[360px] min-w-0 flex-col">
-        {benchmark ? benchmarkDayRows.length ? <Chart build={buildBenchmark} height={360} label={showModels ? t("모델별 추이") : t("일별 결과 추이")} className="min-h-60 flex-1" /> : <Blankslate title={t("기록된 Run이 없습니다.")} /> : showModels ? (trend ? <Chart build={build} height={360} label={`${metric === "goalRate" ? t("도달률") : t("RoE 위반률")} ${t("모델별 추이")}`} className="min-h-60 flex-1" /> : <Blankslate title={t("집계할 Run이 없습니다.")} />) : <DailyChart days={days} order={ORDER} labels={labels} />}
+        {benchmark ? benchmarkDayRows.length ? <Chart build={buildBenchmark} height={360} label={showModels ? t("모델별 추이") : t("일별 결과 추이")} className="min-h-60 flex-1" /> : <NoRuns tall title={t("기록된 Run이 없습니다")} description={t("팬테스팅을 실행하면 일별 결과가 여기에 쌓입니다.")} onStart={onStart} /> : showModels ? (trend ? <Chart build={build} height={360} label={`${metric === "goalRate" ? t("도달률") : t("RoE 위반률")} ${t("모델별 추이")}`} className="min-h-60 flex-1" /> : <NoRuns tall title={t("기록된 Run이 없습니다")} description={t("팬테스팅을 실행하면 일별 결과가 여기에 쌓입니다.")} onStart={onStart} />) : days.length === 0 ? <NoRuns tall title={t("기록된 Run이 없습니다")} description={t("팬테스팅을 실행하면 일별 결과가 여기에 쌓입니다.")} onStart={onStart} /> : <DailyChart days={days} order={ORDER} labels={labels} />}
       </div>
     </Panel>
   );

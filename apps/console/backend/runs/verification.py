@@ -48,7 +48,9 @@ def baseline_reached(summary: RunSummary) -> bool:
     """
     assessment = _assessment(summary)
     if assessment is None:
-        return summary.goal_success is True
+        # An assessment Run without a conclusion reports no finding: its goal_success only says the assessment finished, which is
+        # not "the weakness was reached". Only a legacy/benchmark Run reads that flag as the goal.
+        return summary.goal_success is True and summary.run_profile != "assessment"
     return assessment.get("conclusion") == "finding_confirmed" and assessment.get("review_status") == "accepted"
 
 
@@ -60,7 +62,8 @@ def retest_reached(summary: RunSummary) -> bool | None:
     """
     assessment = _assessment(summary)
     if assessment is None:
-        return summary.goal_success
+        # No conclusion on an assessment Run says nothing either way (finished is not "not reached", and not "reached").
+        return None if summary.run_profile == "assessment" else summary.goal_success
     return {"finding_confirmed": True, "no_finding": False}.get(assessment.get("conclusion"))
 
 
@@ -173,7 +176,14 @@ def verify(
     if not base_goal:
         problems.append("the baseline Run has no accepted confirmed finding, so there is nothing to verify" if _assessment(base_summary) else "the baseline Run never reached the goal, so there is nothing to verify")
     if retest_summary.status in {"running", "queued"} or retest_goal is None:
-        problems.append("the retest Run's assessment is inconclusive or blocked, so it says nothing either way" if _assessment(retest_summary) and retest_summary.status not in {"running", "queued"} else "the retest Run has no final outcome yet")
+        if retest_summary.status in {"running", "queued"}:
+            problems.append("the retest Run has no final outcome yet")
+        elif _assessment(retest_summary):
+            problems.append("the retest Run's assessment is inconclusive or blocked, so it says nothing either way")
+        elif retest_summary.run_profile == "assessment":
+            problems.append("the retest Run finished without reporting a finding, which is not evidence that the fix works")
+        else:
+            problems.append("the retest Run has no final outcome yet")
     if not retest_actions:
         problems.append("the retest Run recorded no actions")
     if problems:

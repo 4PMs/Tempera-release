@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from tempera.evidence.finding_recorder import PreparedFinding
-from tempera.verification.claims import VerificationRule
+from tempera.verification.claims import CLAIM_PARAMETER, VerificationRule
 from tempera.verification.contracts import (
     ClaimValidity,
     EvidenceCorrelation,
@@ -77,7 +77,7 @@ class RuleBasedVerifier:
             return ClaimValidity.INCONCLUSIVE, ("ClaimSpec references evidence outside the Finding",)
         params = self._parameters(finding)
         if rule.claim_type == "http_status":
-            expected = params.get("status_code")
+            expected = params.get(CLAIM_PARAMETER["http_status"])
             if expected is None:
                 return ClaimValidity.INCONCLUSIVE, ("http_status claim requires status_code",)
             try:
@@ -91,7 +91,7 @@ class RuleBasedVerifier:
                 return ClaimValidity.SUPPORTED, ()
             return ClaimValidity.REFUTED, (f"observed status codes do not include {expected_code}",)
         if rule.claim_type == "http_body_contains":
-            marker = params.get("marker")
+            marker = params.get(CLAIM_PARAMETER["http_body_contains"])
             if not marker:
                 return ClaimValidity.INCONCLUSIVE, ("http_body_contains claim requires marker",)
             for digest, _role in finding.evidence:
@@ -103,7 +103,7 @@ class RuleBasedVerifier:
                     return ClaimValidity.SUPPORTED, ()
             return ClaimValidity.REFUTED, ("observed filtered body does not contain the claimed marker",)
         if rule.claim_type == "exposure_signature":
-            matcher = SIGNATURES.get(params.get("signature", ""))
+            matcher = SIGNATURES.get(params.get(CLAIM_PARAMETER["exposure_signature"], ""))
             if matcher is None:
                 return ClaimValidity.INCONCLUSIVE, ("exposure_signature claim names no known signature",)
             if not any(200 <= capture.status_code < 300 for capture in captures):
@@ -164,16 +164,19 @@ class RuleBasedVerifier:
             provenance = EvidenceProvenance.AGENT_ONLY
         else:
             provenance = EvidenceProvenance.MISMATCH
+        if provenance is EvidenceProvenance.MISMATCH:
+            reasons.append("contradicted: the Gateway's observation does not agree with the Agent's capture")
 
         endpoint_keys = {capture.endpoint_key for capture in captures}
         if not captures or None in endpoint_keys:
             correlation = EvidenceCorrelation.UNSUPPORTED
             reasons.append("independent Gateway provenance and endpoint correlation are unavailable")
-        elif endpoint_keys == {finding.endpoint_key}:
+        elif all(finding.endpoint_key in {capture.endpoint_key, *getattr(capture, "alt_endpoint_keys", ())}
+                 for capture in captures):
             correlation = EvidenceCorrelation.MATCHED
         else:
             correlation = EvidenceCorrelation.MISMATCH
-            reasons.append("evidence endpoint does not match the Finding endpoint")
+            reasons.append("contradicted: evidence endpoint does not match the Finding endpoint")
 
         rule = None
         if finding.claim_spec is None:

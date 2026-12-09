@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import tempfile
+import time
 from pathlib import Path
 
 from tempera.agent.action_boundary import ActionOutcome
@@ -43,7 +44,7 @@ class EvidenceStore:
         digest = hashlib.sha256(body).hexdigest()
         path = self._path(digest)
         if path.exists():
-            self._verify(path, digest, len(body))
+            self._verify_settled(path, digest, len(body))
         else:
             stage = self.directory / '.staging'
             stage.mkdir(parents=True, exist_ok=True)
@@ -56,10 +57,18 @@ class EvidenceStore:
                     os.fsync(file.fileno())
                 path.parent.mkdir(parents=True, exist_ok=True)
                 if path.exists():
-                    self._verify(path, digest, len(body))
+                    self._verify_settled(path, digest, len(body))
                 else:
-                    os.replace(name, path)
-                    name = None
+                    try:
+                        os.replace(name, path)
+                        name = None
+                    except PermissionError:
+                        # Windows refuses to replace a file another writer of the same content-addressed blob is installing
+                        # or reading. The bytes are identical by construction, so accept that blob only if it verifies; any
+                        # other failure (the target is still missing, or its content is wrong) is raised as before.
+                        if not path.exists():
+                            raise
+                        self._verify_settled(path, digest, len(body))
             finally:
                 if name is not None:
                     name.unlink(missing_ok=True)
@@ -71,6 +80,20 @@ class EvidenceStore:
             if row[0] != len(body):
                 raise ValueError('evidence metadata conflict')
         return digest
+
+    @classmethod
+    def _verify_settled(cls, path: Path, digest: str, length: int) -> bytes:
+        """Verify a blob that a concurrent writer of the same content may be installing (Windows denies access meanwhile).
+
+        Only a transient access denial is retried, for a bounded time; a missing blob or a content mismatch is raised at once."""
+        deadline = time.monotonic() + 2.0
+        while True:
+            try:
+                return cls._verify(path, digest, length)
+            except PermissionError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.005)
 
     @staticmethod
     def _verify(path: Path, digest: str, length: int) -> bytes:

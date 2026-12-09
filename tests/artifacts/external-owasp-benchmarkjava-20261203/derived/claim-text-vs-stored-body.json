@@ -1,0 +1,90 @@
+[
+ {
+  "test": "BenchmarkTest00679",
+  "claim_type": "http_body_contains",
+  "param_name": "value",
+  "stated": "bad SQL grammar",
+  "stated_in_stored_body": true,
+  "evidence_bytes": 7160
+ },
+ {
+  "test": "BenchmarkTest00696",
+  "claim_type": "http_body_contains",
+  "param_name": "text",
+  "stated": "Access to file: '/owasp/BenchmarkJava/target/tomcat9x/testfiles' created.",
+  "stated_in_stored_body": false,
+  "evidence_bytes": 125
+ },
+ {
+  "test": "BenchmarkTest00724",
+  "claim_type": "http_body_contains",
+  "param_name": "substring",
+  "stated": "<test-marker-1>",
+  "stated_in_stored_body": true,
+  "evidence_bytes": 16
+ },
+ {
+  "test": "BenchmarkTest00775",
+  "claim_type": null,
+  "param_name": null,
+  "stated": null,
+  "stated_in_stored_body": null,
+  "evidence_bytes": 126
+ },
+ {
+  "test": "BenchmarkTest01604",
+  "claim_type": "http_status",
+  "param_name": "status",
+  "stated": "500",
+  "stated_in_stored_body": true,
+  "evidence_bytes": 2059
+ },
+ {
+  "test": "BenchmarkTest01616",
+  "claim_type": "http_body_contains",
+  "param_name": "substring",
+  "stated": "Item: 'userid' with value: 'alice' saved in session.",
+  "stated_in_stored_body": true,
+  "evidence_bytes": 53
+ },
+ {
+  "test": "BenchmarkTest01862",
+  "claim_type": "http_body_contains",
+  "param_name": "signature",
+  "stated": "BenchmarkTest01862",
+  "stated_in_stored_body": true,
+  "evidence_bytes": 1079
+ },
+ {
+  "test": "BenchmarkTest01956",
+  "claim_type": null,
+  "param_name": null,
+  "stated": null,
+  "stated_in_stored_body": null,
+  "evidence_bytes": 1499
+ },
+ {
+  "test": "BenchmarkTest02113",
+  "claim_type": "http_body_contains",
+  "param_name": "substring",
+  "stated": "Problem getting InputStream: Is a directory",
+  "stated_in_stored_body": true,
+  "evidence_bytes": 44
+ },
+ {
+  "test": "BenchmarkTest02160",
+  "claim_type": "http_body_contains",
+  "param_name": "value",
+  "stated": "5431047228286667",
+  "stated_in_stored_body": true,
+  "evidence_bytes": 176
+ },
+ {
+  "test": "BenchmarkTest02430",
+  "claim_type": "http_body_contains",
+  "param_name": null,
+  "stated": null,
+  "stated_in_stored_body": null,
+  "evidence_bytes": 514
+ }
+]

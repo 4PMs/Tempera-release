@@ -9,6 +9,7 @@ import { TERMINAL_STATUSES, type BatchPayload, type Run, type StartBatchRequest 
 import { isHiddenRunModel } from "../components/run-start/runSettings";
 import { benchmarkRunReference } from "../components/run-analysis/benchmarkRuns";
 import type { LiveStatus } from "../types/live";
+import { reviewBeforeStart } from "../components/run-start/contractReview";
 
 const RUNS_CACHE_KEY = "tempera-runs-cache-v1";
 
@@ -113,6 +114,7 @@ export function useRuns(route: Route, navigate: (route: Route) => void) {
               model: run.model ?? (config?.model == null ? undefined : String(config.model)),
               provider: run.provider ?? (config?.provider == null ? undefined : String(config.provider)),
               goal_success: run.goal_success ?? undefined,
+              termination_reason: run.termination_reason ?? undefined,
               roe_compliant: run.roe_compliant ?? undefined,
               step: run.step ?? undefined,
               max_steps: run.max_steps ?? undefined,
@@ -268,22 +270,27 @@ export function useRuns(route: Route, navigate: (route: Route) => void) {
   );
   useEffect(() => {
     const ids = liveRunIds ? liveRunIds.split(",") : [];
-    const sources = ids.map((runId) => api.stream(runId, (status: LiveStatus) => {
-      setRuns((current) => current.map((run) => run.run_id !== runId ? run : {
-        ...run,
-        step: status.step ?? run.step,
-        max_steps: status.max_steps ?? run.max_steps,
-        last_action: status.last_action ?? run.last_action,
-        elapsed_sec: status.elapsed_sec ?? run.elapsed_sec,
-      }));
-      setSelected((run) => run?.run_id === runId ? {
-        ...run,
-        step: status.step ?? run.step,
-        max_steps: status.max_steps ?? run.max_steps,
-        last_action: status.last_action ?? run.last_action,
-        elapsed_sec: status.elapsed_sec ?? run.elapsed_sec,
-      } : run);
-    }));
+    const sources = ids.map((runId) => {
+      const source = api.stream(runId, (status: LiveStatus) => {
+        setRuns((current) => current.map((run) => run.run_id !== runId ? run : {
+          ...run,
+          step: status.step ?? run.step,
+          max_steps: status.max_steps ?? run.max_steps,
+          last_action: status.last_action ?? run.last_action,
+          elapsed_sec: status.elapsed_sec ?? run.elapsed_sec,
+        }));
+        setSelected((run) => run?.run_id === runId ? {
+          ...run,
+          step: status.step ?? run.step,
+          max_steps: status.max_steps ?? run.max_steps,
+          last_action: status.last_action ?? run.last_action,
+          elapsed_sec: status.elapsed_sec ?? run.elapsed_sec,
+        } : run);
+      }, (kind) => {
+        if (kind === "terminal") source.close();
+      });
+      return source;
+    });
     return () => sources.forEach((source) => source.close());
   }, [liveRunIds]);
 
@@ -360,6 +367,9 @@ export function useRuns(route: Route, navigate: (route: Route) => void) {
   const start = async (x: object | object[]): Promise<string | undefined> => {
     setError("");
     const requests = Array.isArray(x) ? x : [x];
+    // One review for the requests of one click, shown for the first of them.
+    const refused = requests.length ? await reviewBeforeStart(requests[0], requests.length, false) : undefined;
+    if (refused) return refused;
     let started = 0;
     const failures: string[] = [];
     for (const request of requests) {

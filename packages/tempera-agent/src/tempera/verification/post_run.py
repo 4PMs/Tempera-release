@@ -22,6 +22,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode, urlsplit, urlunsplit
 
 from tempera.db.tasks import TaskStore
 from tempera.evidence.finding_recorder import PreparedFinding
@@ -52,6 +53,15 @@ def _claim(raw: Any) -> ClaimSpec | None:
         return None
 
 
+def _cwe(item: dict[str, Any]) -> str | None:
+    """The CWE the Agent reported. Runs recorded before the shadow finding carried `cwe_id` keep it only on the in-run verdict."""
+    for holder in (item.get("finding"), item.get("verdict")):
+        value = holder.get("cwe_id") if isinstance(holder, dict) else None
+        if isinstance(value, str) and value:
+            return value
+    return None
+
+
 def _prepared(item: dict[str, Any]) -> PreparedFinding:
     finding = item.get("finding")
     if not isinstance(finding, dict):
@@ -65,7 +75,7 @@ def _prepared(item: dict[str, Any]) -> PreparedFinding:
         summary=str(finding.get("summary") or ""),
         evidence=tuple((ref, "proof") for ref in refs),
         endpoint_key=str(finding.get("endpoint_key") or ""),
-        cwe_id=(finding.get("cwe_id") if isinstance(finding.get("cwe_id"), str) else None),
+        cwe_id=_cwe(item),
         task_id=(int(finding["task_id"]) if finding.get("task_id") is not None else None),
         claim_spec=_claim(finding.get("claim")),
     )
@@ -73,6 +83,18 @@ def _prepared(item: dict[str, Any]) -> PreparedFinding:
 
 def _declared_actions(store: TaskStore) -> list[dict[str, Any]]:
     """Actions the Agent recorded with an id: those that left a stored capture (a request that was filtered away has none)."""
+    def request_url(intent: dict[str, Any]) -> str | None:
+        url = intent.get("url")
+        if not isinstance(url, str) or not url:
+            return None
+        query = intent.get("query")
+        if not isinstance(query, dict) or not query:
+            return url
+        encoded = urlencode(list(query.items()), doseq=True)
+        parts = urlsplit(url)
+        merged_query = f"{parts.query}&{encoded}" if parts.query else encoded
+        return urlunsplit((parts.scheme, parts.netloc, parts.path, merged_query, parts.fragment))
+
     declared = []
     with store._connect(write=False) as db:
         has = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='traffic_captures'").fetchone()
@@ -84,8 +106,11 @@ def _declared_actions(store: TaskStore) -> list[dict[str, Any]]:
                 intent = json.loads(row["text"])
             except (TypeError, ValueError):
                 intent = {}
-            declared.append({"action_id": row["action_id"], "method": "GET",
-                             "url": intent.get("url") if isinstance(intent, dict) else None})
+            # An intent without a method is a GET; preserve an explicit method so Gateway correlation
+            # does not misreport standard non-GET requests as GET.
+            method = str(intent.get("method") or "GET").upper() if isinstance(intent, dict) else "GET"
+            declared.append({"action_id": row["action_id"], "method": method,
+                             "url": request_url(intent) if isinstance(intent, dict) else None})
     return declared
 
 

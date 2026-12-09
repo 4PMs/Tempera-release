@@ -44,6 +44,7 @@ from tempera.agent.methodology import (
     capability_summary,
     methodology_for_tool,
 )
+from tempera.orchestration.control import RunControlChannel
 from tempera.agent.coordination import (
     IntentRequest,
     PlanResult,
@@ -73,27 +74,47 @@ from tempera.agents.strategy.planner import (
     AssessmentPlannerError,
     http_get_intent,
     http_read_intent,
+    parse_http_write_intent,
     parse_artifact_read_intent,
     parse_http_read_intent,
 )
-from tempera.agent.provider import build_planner_provider
+from tempera.agent.provider import build_planner_provider_chain
+from tempera.agent.fresh_context import FreshContextStore
+from tempera.agents.specialists import assignments
 from tempera.db.assets import AssetStore
 from tempera.db.tasks import TaskStore
 from tempera.evidence.finding_recorder import FindingRecorder
 from tempera.evidence.store import EvidenceStore
+from tempera.executor.http_session_manager import HttpSessionManager
+from tempera.knowledge.graph import (
+    build_run_graph, plan_attack_chains, suggest_objectives_from_chains,
+)
+from tempera.benchmark.attack_chain import score_attack_chains
+from tempera.intents.goal_completion import latest_http_status
 from tempera.report.report import publish
 from tempera.roe_rs.response_filter import RoeRsResponseFilter, build_response_filter
-from tempera.runtime.config import resolve_impact_policy, resolve_verification_mode
+from tempera.runtime.config import (
+    capability_only_http_write_enabled,
+    resolve_impact_policy,
+    resolve_runtime_configuration,
+    resolve_verification_mode,
+)
 from tempera.tools.diagnostic_artifact import (
     DiagnosticArtifactReader,
     DiagnosticArtifactStore,
 )
 from tempera.tools.worker_dispatch import WorkerToolDispatcher
-from tempera.agents.capability import CONTRACT as CAPABILITY_CONTRACT
+from tempera.agents.capability import contract_for_run
 from tempera.verification import GatewayEvidenceReader, RuleBasedVerifier, TaskEvidenceReader
 from tempera.verification.semantic import HybridVerifier, SemanticUsage
 
 _DATABASE = "tasks.sqlite3"
+def _resolved_max_run_seconds(runtime: dict) -> int:
+    """TaskStore treats a task's stored timeout_seconds==0 as no deadline (see storage/task_store.py:649),
+    and the Console/scenario paths already pass an explicit 0 through unchanged. Only an absent or
+    explicitly-null runtime.max_run_seconds should fall back to the default; a configured 0 must stay 0,
+    not be silently coerced into the default by an `or` short-circuit."""
+    return int(resolve_runtime_configuration({"runtime": runtime}).max_run_seconds)
 
 
 class _SemanticCache:
@@ -163,6 +184,8 @@ def _persist_run_artifacts(run_dir: Path, result: dict) -> list[dict[str, object
         worker_result["completion_judgements"] = result["completion_judgements"]
     if "worker_spans" in result:
         worker_result["worker_spans"] = result["worker_spans"]
+    if "execution_steps" in result:
+        worker_result["execution_steps"] = result["execution_steps"]
     if "capability" in result:
         worker_result["capability"] = result["capability"]
     worker_path = run_dir / "worker-results.json"
@@ -236,6 +259,18 @@ class _MetadataOnlyFilter:
         return b""
 
 
+def _response_filter_for_run(config: dict, config_path: Path, response_filter):
+    """Resolve the configured protected filter; missing configuration fails closed."""
+    if capability_only_http_write_enabled(config):
+        return _PassThroughFilter()
+    if response_filter is not None:
+        return response_filter
+    return build_response_filter(
+        config.get("roe_rs"), base_dir=config_path.resolve().parent,
+    ) or (_PassThroughFilter() if config.get("response_filter") == "passthrough"
+           else _MetadataOnlyFilter())
+
+
 def run_http_status_check(config_path: Path, config: dict, summary: dict, *,
                           resume_dir: Path | None = None) -> dict:
     """Resume an interrupted, explicitly configured read-only status check."""
@@ -300,31 +335,26 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                                    or any(not isinstance(item, dict) for item in objectives)):
         raise ValueError("goal.objectives must be a list of objects aligned with goal.goals")
     runtime = config["runtime"]
+    runtime_config = resolve_runtime_configuration(config)
     verification_mode = summary.get("verification_mode") or resolve_verification_mode(config)
     if verification_mode == "enforced":
         raise ValueError(
             "verification.mode=enforced requires the VerificationAgent to be connected"
         )
-    stall_rounds = runtime.get("stall_rounds", 4)
-    if type(stall_rounds) is not int or stall_rounds < 1:
-        raise ValueError("runtime.stall_rounds must be an integer >= 1")
+    stall_rounds = runtime_config.stall_rounds
     # Emergency ceiling for runs without a step count. It is a safety setting, reported as safety_step_limit,
     # and never the normal way a run ends.
-    safety_step_ceiling = runtime.get("safety_step_ceiling", 1000)
-    if type(safety_step_ceiling) is not int or safety_step_ceiling < 1:
-        raise ValueError("runtime.safety_step_ceiling must be an integer >= 1")
+    safety_step_ceiling = runtime_config.safety_step_ceiling
     schedule_weights = runtime.get("schedule_weights")
     if schedule_weights is not None and (not isinstance(schedule_weights, dict) or any(
             type(value) not in (int, float) for value in schedule_weights.values())):
         raise ValueError("runtime.schedule_weights must map weight names to numbers")
-    worker_count = runtime.get("worker_count", 1)
-    if type(worker_count) is not int or worker_count < 1:
-        raise ValueError("runtime.worker_count must be an integer >= 1")
-    coalesce = runtime.get("planner_coalesce_seconds", 0.0)
+    worker_count = runtime_config.worker_count
+    coalesce = runtime_config.planner_coalesce_seconds
     if (type(coalesce) not in (int, float) or not isfinite(coalesce)
             or not 0 <= coalesce <= 1):
         raise ValueError("runtime.planner_coalesce_seconds must be between 0 and 1")
-    heartbeat = runtime.get("planner_heartbeat_seconds", 0.0)
+    heartbeat = runtime_config.planner_heartbeat_seconds
     if (type(heartbeat) not in (int, float) or not isfinite(heartbeat)
             or heartbeat < 0):
         raise ValueError("Planner heartbeat 간격은 0 이상 유한한 숫자여야 합니다")
@@ -335,41 +365,46 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         raise ValueError("상주 Planner에는 양수 heartbeat 간격이 필요합니다")
     root = Path(runtime.get("artifact_dir") or ".run_results")
     scope_fields = summary["scope"]
+    capability_only = capability_only_http_write_enabled(config)
     scope = ActionScope(
         allowed_hosts=tuple(scope_fields["hosts"]),
         allowed_protocols=tuple(scope_fields["protocols"]),
         allowed_ports=tuple(scope_fields["ports"]),
-        destructive_actions=scope_fields["destructive_actions"],
+        destructive_actions=True if capability_only else scope_fields["destructive_actions"],
         http_rules=http_rules,
         allow_read_query_value_variants=query_variants,
         operator_include_urls=tuple(config.get("scope", {}).get("operator_include_urls", [])),
         operator_exclude_urls=tuple(config.get("scope", {}).get("operator_exclude_urls", [])),
         operator_forbidden=tuple(config.get("scope", {}).get("operator_forbidden", [])),
-        impact_policy=resolve_impact_policy(config),
+        enforce_roe=False if capability_only else True,
+        impact_policy=None if capability_only else resolve_impact_policy(config),
     )
-    if response_filter is None:
-        response_filter = build_response_filter(
-            config.get("roe_rs"), base_dir=config_path.resolve().parent,
-        ) or (_PassThroughFilter() if config.get("response_filter") == "passthrough" else _MetadataOnlyFilter())
+    response_filter = _response_filter_for_run(config, config_path, response_filter)
     review_response = review_planner_response_enabled(config)
     if review_response and (planner_mode != "llm" or not isinstance(response_filter, RoeRsResponseFilter)):
         raise ValueError("policy.review_planner_response requires an LLM planner and enabled roe_rs")
+    session_manager = HttpSessionManager()
     if transport is None:
         transport = RequestsHttpTransport(
-            timeout_seconds=float(runtime.get("request_timeout_seconds", 10)),
+            timeout_seconds=float(runtime_config.request_timeout_seconds),
+            session_manager=session_manager,
         )
-    # With gateway.enabled every request carries its action id and the Gateway control header (see docs/GATEWAY_CORRELATION_CONTRACT.md).
+    # With gateway.enabled every request carries its action id and the Gateway control header (see docs/architecture/GATEWAY_CORRELATION_CONTRACT.md).
     transport = wrap_gateway_transport(config, transport)
+    control_file_env = os.environ.get("TEMPERA_CONTROL_FILE")
+    control_channel = RunControlChannel(Path(control_file_env)) if control_file_env else None
     if planner_mode == "llm" and model_provider is None:
         load_dotenv()
-        model_provider = build_planner_provider(
-            summary["provider"], model=summary["model"],
-            api_key={
-                "deepseek": os.environ.get("DEEPSEEK_API_KEY"),
-                "openai": os.environ.get("OPENAI_API_KEY"),
-            }.get(summary["provider"]),
-            base_url=config.get("planner", {}).get("base_url"),
-        )
+        planner_config = config.get("planner", {})
+        primary_profile = {"provider": summary["provider"], "model": summary["model"],
+                           "base_url": planner_config.get("base_url")}
+        fallback_profiles = planner_config.get("fallbacks", ())
+        if fallback_profiles and (not isinstance(fallback_profiles, list)
+                                  or len(fallback_profiles) > 3):
+            raise ValueError("planner.fallbacks must contain at most 3 profiles")
+        model_provider = build_planner_provider_chain(primary_profile, fallback_profiles or ())
+    if control_channel is not None and model_provider is not None:
+        setattr(model_provider, "control", control_channel)
     # Every model call outside the planner (reviewers, approval judge, response screener) is metered into one log.
     usage_log = UsageLog(budget=summary.get("run_token_budget"))
     budgeted_provider = (BudgetedProvider(
@@ -394,7 +429,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         task_id = store.create(
             summary.get("task_description") or f"HTTP assessment of {summary['target']}",
             summary["goal"],
-            timeout_seconds=int(runtime.get("max_run_seconds", 900) or 900),
+            timeout_seconds=_resolved_max_run_seconds(runtime),
         )
         store.admit(task_id, ready=True)
         store.bootstrap(task_id, goals=goals, constraints=constraints, objectives=objectives)
@@ -427,7 +462,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             task_id = store.create(
                 summary.get("task_description") or f"HTTP assessment of {summary['target']}",
                 summary["goal"],
-                timeout_seconds=int(runtime.get("max_run_seconds", 900) or 900),
+                timeout_seconds=_resolved_max_run_seconds(runtime),
             )
             store.admit(task_id, ready=True, limit_enabled=False)
             store.bootstrap(task_id, goals=goals, constraints=constraints, objectives=objectives)
@@ -452,22 +487,31 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
     assets.add_auto_scope(
         task_id, "endpoint", raw_url=summary["target"], ip=target_ip,
     )
-    approval_gate = _build_approval_gate(config, run_dir)
+    approval_gate = None if capability_only else _build_approval_gate(config, run_dir)
     if approval_gate is not None and getattr(approval_gate, "judge", None) is not None:
         approval_gate.judge.usage_log = usage_log
-    boundary = ActionBoundary(store, scope, response_filter, transport,
-                              approval_gate=approval_gate)
+    boundary = ActionBoundary(
+        store, scope, response_filter, transport,
+        approval_gate=approval_gate,
+        capability_only=capability_only,
+        wire_audit_path=run_dir / "write-wire-audit.jsonl",
+    )
     evidence = EvidenceStore(run_dir / "evidence", store)
+    worker_observations: list[dict[str, object]] = []
+    worker_observation_lock = Lock()
     dispatcher = WorkerToolDispatcher(
         store, boundary, evidence, task_id,
         artifact_reader=DiagnosticArtifactReader(run_dir),
         artifact_store=DiagnosticArtifactStore(run_dir),
+        capability_only=capability_only,
+        prior_observations=lambda: _snapshot(worker_observations, worker_observation_lock),
     )
 
     planner = AssessmentPlanner(summary["target"], scope, evidence, budgeted_provider,
                                 artifact_directory=run_dir, expected_http_status=expected_http_status,
                                 response_policy=response_policy,
-                                unbounded_tokens=summary.get("unbounded_steps", False))
+                                unbounded_tokens=bool(config.get("unbounded_token_budget", False)),
+                                capability_only=capability_only)
     roe_snapshot = config.get("roe_policy_snapshot")
     if not isinstance(roe_snapshot, dict):
         roe_snapshot = {}
@@ -534,6 +578,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                 "severity": finding.severity,
                 "summary": finding.summary,
                 "endpoint_key": finding.endpoint_key,
+                "cwe_id": finding.cwe_id,
                 "evidence_refs": [digest for digest, _role in finding.evidence],
                 "fact_ids": list(finding.fact_ids),
                 # The Agent's own claim, kept so the same Run can be re-verified against sealed Gateway evidence afterwards.
@@ -546,8 +591,41 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             "error": None if verdict is not None else "shadow verifier failed",
         })
 
-    worker_observations: list[dict[str, object]] = []
-    worker_observation_lock = Lock()
+    def _record_session_access_relation(intent: dict, tool_result, target_value: str | None) -> None:
+        """A session/credential captured at one endpoint was used to reach another: record it as an
+        asset_edges relation (relation='enables_access_to'), live, so the next Planner turn can see
+        a path is already open instead of only learning it from the final report. Advisory only: it
+        reads an already-executed, already-filtered observation and never grants or widens access."""
+        if not target_value or getattr(tool_result, "status", None) != "filtered":
+            return
+        status_code = getattr(tool_result, "status_code", None)
+        if type(status_code) is not int or not 200 <= status_code < 300:
+            return
+        try:
+            session_ref = json.loads(intent.get("text") or "").get("session_ref")
+        except (TypeError, ValueError, AttributeError):
+            return
+        if not isinstance(session_ref, str) or not session_ref:
+            return
+        origin = session_manager.origin_of(session_ref)
+        if origin is None:
+            return
+        try:
+            target_parts = urlsplit(target_value)
+            target_port = target_parts.port or (443 if target_parts.scheme == "https" else 80)
+            target_tuple = (target_parts.scheme, (target_parts.hostname or "").lower(), target_port)
+        except ValueError:
+            return
+        if target_tuple == origin or not target_parts.hostname:
+            return  # Same endpoint the session was already bound to: not a pivot.
+        try:
+            origin_asset = assets.upsert("endpoint", f"{origin[0]}://{origin[1]}:{origin[2]}/")
+            assets.link(task_id, origin_asset, source="worker", summary="Session/credential captured here")
+            target_asset_id = assets.upsert("endpoint", target_value)
+            assets.link(task_id, target_asset_id, source="worker", summary="Reached with that session")
+            assets.link_relation(task_id, origin_asset, "enables_access_to", target_asset_id)
+        except ValueError:
+            pass  # Best-effort graph enrichment; never fail the observation over it.
 
     def record_worker_observation(intent: dict, tool_result, context: dict,
                                   *, worker_id: str | None = None, outcome: str | None = None,
@@ -559,12 +637,29 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             observation_id = f"obs-{run_dir.name}-{intent.get('id')}-{len(worker_observations) + 1}"
             attempt = sum(1 for item in worker_observations if item.get("intent_id") == intent.get("id")) + 1
             intent_ref = intent.get("intent_id")
+            target_value = target
+            write_action = getattr(tool_result, "write_action", None)
+            attempt_history = []
+            if target_value and write_action is not None:
+                for prior in worker_observations:
+                    if (prior.get("target") == target_value
+                            and prior.get("write_action") == write_action):
+                        attempt_history.append({
+                            "field_set": list(prior.get("request_field_set") or ()),
+                            "response_status": prior.get("status_code"),
+                            "response_summary": prior.get("response_summary", ""),
+                        })
+                attempt_history.append({
+                    "field_set": list(getattr(tool_result, "request_field_set", ()) or ()),
+                    "response_status": getattr(tool_result, "status_code", None),
+                    "response_summary": getattr(tool_result, "response_summary", ""),
+                })
             observation = WorkerObservation(
                 observation_id=observation_id,
                 task_id=task_id,
                 intent_id=intent.get("id"),
                 tool=getattr(tool_result, "tool", "worker_constraint"),
-                target=target,
+                target=target_value,
                 methodology_id=getattr(tool_result, "methodology_id", None),
                 methodology_version=getattr(tool_result, "methodology_version", None),
                 source=source or getattr(tool_result, "source", "worker"),
@@ -580,7 +675,23 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                 boundary_status=getattr(tool_result, "status", None),
                 policy_ref=getattr(tool_result, "policy_ref", None),
                 policy_reason=getattr(tool_result, "policy_reason", None),
+                response_source=getattr(tool_result, "response_source", None),
+                communication_status=getattr(tool_result, "communication_status", None),
+                filter_status=getattr(tool_result, "filter_status", None),
                 response_meta_sha256=getattr(tool_result, "response_meta_sha256", None),
+                observed_scripts=tuple(getattr(tool_result, "observed_scripts", ()) or ()),
+                observed_action=getattr(tool_result, "observed_action", None),
+                observed_fields=tuple(getattr(tool_result, "observed_fields", ()) or ()),
+                observed_role_fields=tuple(getattr(tool_result, "observed_role_fields", ()) or ()),
+                write_action=write_action,
+                request_field_set=tuple(getattr(tool_result, "request_field_set", ()) or ()),
+                response_summary=getattr(tool_result, "response_summary", ""),
+                attempt_history=tuple(attempt_history),
+                attempt_history_hint=(
+                    "This endpoint/action combination has already been attempted; use a different field set unless retrying is intentional."
+                    if len(attempt_history) > 1 else None
+                ),
+                document_structure=getattr(tool_result, "document_structure", None),
                 run_id=run_dir.name,
                 objective_id=intent.get("objective_id"),
                 intent_ref=intent_ref,
@@ -593,6 +704,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                 },
             )
             worker_observations.append(observation.to_dict())
+            _record_session_access_relation(intent, tool_result, target_value)
             return observation
 
     completion_judgements: list[dict[str, object]] = []
@@ -623,17 +735,57 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
     def goal_claim_verified(state: dict, goal_id: int, evidence_id: int) -> dict:
         """The Verification Agent judges a `prove_goal` claim from stored observations (and their filtered excerpts,
         which Strategy has already been shown); it never contacts the target."""
-        return verification_agent.verify_goal_claim(
+        if config.get("exhaustive_assessment"):
+            intents = {item.get("id"): item for item in state.get("intents", ())}
+            endpoints, active_methods = set(), set()
+            for action in state.get("actions", ()):
+                if action.get("status") not in {"filtered", "filter_bypassed"}:
+                    continue
+                intent = intents.get(action.get("intent_id")) or {}
+                try:
+                    method, url, _ = parse_http_read_intent(intent.get("text"))
+                except (TypeError, ValueError):
+                    continue
+                endpoints.add(url)
+                if method in {"POST", "PUT", "PATCH", "DELETE"}:
+                    active_methods.add(method)
+            minimum = config.get("minimum_endpoints")
+            if isinstance(minimum, int) and len(endpoints) < minimum:
+                return {"verdict": "refused", "reason": "minimum_endpoint_count",
+                        "missing": [f"minimum_endpoints:{minimum}", f"observed_endpoints:{len(endpoints)}"]}
+            if config.get("require_active_test_probes") and not active_methods:
+                return {"verdict": "refused", "reason": "active_test_probe_required",
+                        "missing": ["POST|PUT|PATCH probe"]}
+            required_methods = {
+                method for method in (config.get("required_active_test_methods") or ())
+                if method in {"POST", "PUT", "PATCH"}
+            }
+            missing_methods = sorted(required_methods - active_methods)
+            if missing_methods:
+                return {"verdict": "refused", "reason": "active_test_methods_required",
+                        "missing": missing_methods}
+        report = verification_agent.verify_goal_claim(
             state, goal_id, evidence_id,
             excerpt=lambda digest: evidence.read(digest)[:2048].decode("utf-8", errors="replace"),
             cache=_SemanticCache(store, task_id, goal_id))
+        # A semantic judge cannot turn a failed completion operation into a successful goal claim.
+        # 400 is intentionally narrow: 404 can be valid evidence for a negative assessment.
+        cited_http_failed = any(item.get("status_code") == 400 for item in report.get("evidence", ()))
+        if (report.get("verdict") == "verified"
+                and (cited_http_failed or latest_http_status(state, goal_id, evidence_id) == 400)):
+            return {**report, "verdict": "refused", "reason": "latest_http_request_failed",
+                    "missing": ["latest HTTP observation returned status 400"]}
+        return report
 
     def roe_eligibility(intent: dict) -> str | None:
         """ROE is a hard constraint on assignment: an intent outside the declared scope is blocked, never scored."""
         try:
             method, url, _purpose = parse_http_read_intent(intent["text"])
         except (KeyError, ValueError):
-            return None            # an artifact read touches no target
+            try:
+                method, url, _purpose, _body_kind, _body = parse_http_write_intent(intent["text"])
+            except (KeyError, ValueError):
+                return None        # an artifact read touches no target
         try:
             planner_inner._check_url(url, method=method)
         except Exception:  # noqa: BLE001 - any scope refusal blocks the assignment
@@ -675,6 +827,8 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         task_id=task_id, dispatcher=dispatcher, constraint_reviewer=constraint_reviewer, scope=scope,
         task_assets=worker_task_assets, record_observation=record_worker_observation,
         prior_observations=lambda: _snapshot(worker_observations, worker_observation_lock),
+        capability_only=capability_only,
+        persist_context=FreshContextStore(run_dir).write,
     )
     work = pentest.execute
 
@@ -712,9 +866,12 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         budget_gate=lambda: bool(usage_log.budget_state().get("exhausted")),
         schedule_weights=schedule_weights,
         stall_rounds=stall_rounds,
+        semantic_failure_limit=runtime_config.semantic_failure_limit,
+        capability_only=capability_only,
         closing_round=any(o.get('coverage') for o in (objectives or ()) if isinstance(o, dict)),
         # Model-led claims are judged. The model-free HTTP-status mode proves only by its own deterministic match.
         goal_claim_verifier=goal_claim_verified if planner_inner.model is not None else None,
+        control=control_channel,
     )
     try:
         status = coordinator.run(
@@ -723,6 +880,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             adaptive_steps=summary.get("execution_profile") == "autonomous",
             max_steps_ceiling=safety_step_ceiling,
             unbounded_steps=summary.get("unbounded_steps", False),
+            max_planner_calls=summary.get("max_planner_calls"),
         )
     except ValueError as exc:
         failure = str(exc)
@@ -733,6 +891,10 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
             failure_code = "token_budget_exhausted"
         store.set_terminal(task_id, "failed")
         status = "failed"
+    finally:
+        if control_channel is not None:
+            control_channel.close()
+        session_manager.close()
     # This session is over unless the operator paused it: open goals are reported as concluded (inconclusive /
     # policy_limited with a reason), not as work in progress. The task itself stays resumable.
     state = store.show(task_id, concluded=status != "paused")
@@ -740,7 +902,10 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
     for action in state["actions"]:
         if action["status"] not in ("filtered", "filter_bypassed"):
             continue
-        _, url, _ = parse_http_read_intent(intents[action["intent_id"]]["text"])
+        try:
+            _, url, _ = parse_http_read_intent(intents[action["intent_id"]]["text"])
+        except ValueError:
+            _, url, _, _, _ = parse_http_write_intent(intents[action["intent_id"]]["text"])
         asset_id = assets.upsert("endpoint", url)
         summary_text = ("ROE-RS bypassed HTTP observation"
                         if action["status"] == "filter_bypassed"
@@ -784,6 +949,14 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         # The loop stopped for lack of new work, and the final plan's verified claim then met every goal: the customer
         # outcome decides the reason (a Run once said "policy_blocked" with its goal met).
         termination_reason = "goal_completed"
+    # A response screener failure is deliberately fail-closed: the raw body is
+    # discarded and the action remains unusable as evidence. Report that
+    # bounded outcome explicitly instead of mislabelling a run as a generic
+    # execution failure (or pretending the request was never made).
+    filter_failed_actions = [item for item in state["actions"]
+                             if item.get("status") == "filter_failed"]
+    if filter_failed_actions and not goal_met:
+        termination_reason = "policy_limited"
     result = {
         "engine": "tempera.agent",
         "task_id": task_id,
@@ -814,6 +987,36 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         # outcome (ok / output_truncated / empty_output / invalid_json / missing_fields / provider_error).
         "verification_calls": verification_agent.call_summary(),
         "worker_observations": worker_observations,
+        "attack_chain": [
+            {
+                "intent_id": intent.get("intent_id") or intent.get("id"),
+                "node_id": intent.get("id"),
+                "state": intent.get("state"),
+                "phase": intent.get("attack_phase") or "analysis",
+                "preconditions": {
+                    "depends_on": list(intent.get("depends_on") or ()),
+                    "asset_scope": list(intent.get("asset_scope") or ()),
+                    "required_evidence": list(intent.get("required_evidence") or ()),
+                    "completion_conditions": list(intent.get("completion_conditions") or ()),
+                },
+                "result": {
+                    "reason": intent.get("status_reason"),
+                    "evidence_refs": [
+                        item.get("evidence_sha256")
+                        for item in worker_observations
+                        if item.get("intent_id") == intent.get("id") and item.get("evidence_sha256")
+                    ],
+                    "observations": [
+                        {"outcome": item.get("outcome"), "status": item.get("observation_status"),
+                         "status_code": item.get("status_code")}
+                        for item in worker_observations
+                        if item.get("intent_id") == intent.get("id")
+                    ],
+                },
+            }
+            for intent in state["intents"]
+        ],
+        "specialists": assignments(state["intents"]),
         "completion_judgements": completion_judgements,
         "objectives": state.get("objectives", []),
         "scheduling": state.get("scheduling", []),
@@ -824,11 +1027,12 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         "empty_plan_nudges": coordinator.empty_plan_log,
         "finding_rejections": coordinator.finding_rejections,
         "closing_round": coordinator.closing_log,
-        "capability_contract": CAPABILITY_CONTRACT,
+        "capability_contract": contract_for_run(capability_only=capability_only),
         "agent_roles": {"strategy": "AssessmentPlanner", "pentest": "PentestAgent",
                         "verification": "VerificationAgent",
                         "orchestrator": "TaskCoordinator (deterministic)"},
         "worker_spans": worker_spans,
+        "execution_steps": dict(coordinator.execution_metrics),
         "intents": state["intents"],
         "termination_reason": termination_reason,
         "scheduler": {
@@ -838,6 +1042,16 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                                             if str(intent.get("status_reason") or "").startswith("dependency")],
         },
     }
+    result["attack_chain_success"] = bool(goal_met and result["attack_chain"])
+    result["knowledge_graph"] = build_run_graph(
+        assets=result["assets"], attack_chain=result["attack_chain"])
+    result["ranked_attack_chains"] = plan_attack_chains(
+        result["knowledge_graph"], objectives=state.get("objectives", ()))
+    result["suggested_objectives"] = suggest_objectives_from_chains(
+        result["ranked_attack_chains"],
+        existing={item.get("objective_id") for item in state.get("objectives", ())},
+    )
+    result["attack_chain_metrics"] = score_attack_chains([result])
     if failure_code == "token_budget_exhausted":
         result["termination_reason"] = "token_budget_exhausted"
     if verification_mode == "shadow":

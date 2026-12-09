@@ -1,0 +1,10 @@
+{
+ "test": "BenchmarkTest02430",
+ "dir": "cmdi-02",
+ "started": "2026-12-03T23:21:07",
+ "url": "https://host.docker.internal:18443/benchmark/cmdi-02/BenchmarkTest02430.html",
+ "timeout_seconds": 300,
+ "task_id": "2",
+ "status": "timeout",
+ "wall_seconds": 146.6
+}

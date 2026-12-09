@@ -9,11 +9,10 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/shadcn/toggle-grou
 import { api } from "../../api/client";
 import { ConnectionTest } from "./ConnectionTest";
 import { addressProblem } from "./RegisterEnvironmentDialog";
-import { APPROVAL_LABEL, ASSET_LABEL, DAY_LABEL, STAGES, STAGE_LABEL, type ApprovalStatus, type Contact, type EnvironmentDetail, type Stage } from "./envModel";
+import { APPROVAL_LABEL, ASSET_LABEL, ASSET_TYPES, DAY_LABEL, STAGES, STAGE_LABEL, type ApprovalStatus, type Contact, type EnvironmentDetail, type Stage } from "./envModel";
 
 const lines = (text: string) => [...new Set(text.split(/[\n,]/).map((item) => item.trim()).filter(Boolean))];
 const ZONES = ["Asia/Seoul", "UTC", "Asia/Tokyo", "Europe/London", "America/New_York", "America/Los_Angeles"];
-const ASSET_TYPES = ["vm", "docker", "web-app", "api", "network", "service", "other"];
 
 /** One group of fields, titled, the way Greenbone's target dialog groups hosts, exclusions, ports and credentials. */
 function Group({ title, children }: { title: string; children: ReactNode }) {
@@ -59,7 +58,7 @@ export function EnvironmentEditDialog({ detail, open, onOpenChange, onSaved }: {
   useEffect(() => {
     if (!open) return;
     const window = detail.scope.window;
-    setAddress(detail.base_url); setTenant(detail.tenant); setAssetType(detail.asset_type); setStage(detail.stage); setDescription(detail.description); setTags(detail.tags.join(", "));
+    setAddress(detail.base_url); setTenant(detail.tenant); setAssetType(detail.asset_type === "docker" ? "container" : detail.asset_type); setStage(detail.stage); setDescription(detail.description); setTags(detail.tags.join(", "));
     setAllowed(detail.scope.allowed.join("\n")); setExcluded(detail.excluded_hosts.join("\n")); setPorts(detail.scope.ports); setNotes(detail.scope.notes);
     setLimited(Boolean(window?.days.length)); setDays((window?.days ?? [0, 1, 2, 3, 4]).map(String)); setStart(window?.start ?? "09:00"); setEnd(window?.end ?? "18:00"); setZone(window?.timezone ?? "Asia/Seoul");
     setStatus(detail.approval.status ?? "draft"); setApprovedBy(detail.approval.approved_by ?? ""); setApprovedAt(detail.approval.approved_at?.slice(0, 10) ?? ""); setValidFrom(detail.approval.valid_from?.slice(0, 10) ?? "");
@@ -105,7 +104,7 @@ export function EnvironmentEditDialog({ detail, open, onOpenChange, onSaved }: {
             <div className="grid gap-3 sm:grid-cols-[1fr_0.6fr_1fr]">
               <Field label={t("고객 / 테넌트")}><Input value={tenant} maxLength={120} onChange={(event) => setTenant(event.target.value)} /></Field>
               <Field label={t("자산 유형")}>
-                <Select value={assetType} aria-label={t("자산 유형")} onChange={(event) => setAssetType(event.target.value)}>{ASSET_TYPES.map((item) => <option key={item} value={item}>{t(ASSET_LABEL[item] ?? item)}</option>)}</Select>
+                <Select value={assetType} aria-label={t("자산 유형")} onChange={(event) => setAssetType(event.target.value)}>{ASSET_TYPES.map((item) => <option key={item.value} value={item.value}>{t(ASSET_LABEL[item.value] ?? item.value)}</option>)}</Select>
               </Field>
               <Field label={t("태그")}><Input value={tags} maxLength={500} placeholder="production, critical" onChange={(event) => setTags(event.target.value)} /></Field>
             </div>

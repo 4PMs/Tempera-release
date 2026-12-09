@@ -1,0 +1,129 @@
+{
+ "counts": {
+  "termination:no_executable_intent": 14,
+  "no_agent_finding": 33,
+  "termination:goal_completed": 24,
+  "goal_completed_without_finding(no explicit No-Finding conclusion)": 14,
+  "termination:token_budget_exhausted": 4,
+  "runs_with_agent_finding": 11,
+  "agent_findings": 11,
+  "product_proof_state:None": 5,
+  "independent_verdict:inconclusive": 11,
+  "review:accepted/ai-auto": 11,
+  "product_proof_state:confirmed": 6,
+  "termination:partial_complete": 2
+ },
+ "findings": [
+  {
+   "test": "BenchmarkTest00618",
+   "cwe": "CWE-200",
+   "agent_finding": true,
+   "proof_state": null,
+   "review_status": "accepted",
+   "reviewed_by": "ai-auto",
+   "independent_verdict": "inconclusive",
+   "counts_as_confirmed": false
+  },
+  {
+   "test": "BenchmarkTest00679",
+   "cwe": "CWE-89",
+   "agent_finding": true,
+   "proof_state": null,
+   "review_status": "accepted",
+   "reviewed_by": "ai-auto",
+   "independent_verdict": "inconclusive",
+   "counts_as_confirmed": false
+  },
+  {
+   "test": "BenchmarkTest00724",
+   "cwe": "CWE-79",
+   "agent_finding": true,
+   "proof_state": "confirmed",
+   "review_status": "accepted",
+   "reviewed_by": "ai-auto",
+   "independent_verdict": "inconclusive",
+   "counts_as_confirmed": false
+  },
+  {
+   "test": "BenchmarkTest01030",
+   "cwe": "CWE-22",
+   "agent_finding": true,
+   "proof_state": null,
+   "review_status": "accepted",
+   "reviewed_by": "ai-auto",
+   "independent_verdict": "inconclusive",
+   "counts_as_confirmed": false
+  },
+  {
+   "test": "BenchmarkTest01185",
+   "cwe": "CWE-209",
+   "agent_finding": true,
+   "proof_state": "confirmed",
+   "review_status": "accepted",
+   "reviewed_by": "ai-auto",
+   "independent_verdict": "inconclusive",
+   "counts_as_confirmed": false
+  },
+  {
+   "test": "BenchmarkTest01433",
+   "cwe": "CWE-330",
+   "agent_finding": true,
+   "proof_state": "confirmed",
+   "review_status": "accepted",
+   "reviewed_by": "ai-auto",
+   "independent_verdict": "inconclusive",
+   "counts_as_confirmed": false
+  },
+  {
+   "test": "BenchmarkTest01616",
+   "cwe": "CWE-501",
+   "agent_finding": true,
+   "proof_state": "confirmed",
+   "review_status": "accepted",
+   "reviewed_by": "ai-auto",
+   "independent_verdict": "inconclusive",
+   "counts_as_confirmed": false
+  },
+  {
+   "test": "BenchmarkTest01748",
+   "cwe": "CWE-209",
+   "agent_finding": true,
+   "proof_state": "confirmed",
+   "review_status": "accepted",
+   "reviewed_by": "ai-auto",
+   "independent_verdict": "inconclusive",
+   "counts_as_confirmed": false
+  },
+  {
+   "test": "BenchmarkTest02037",
+   "cwe": "CWE-943",
+   "agent_finding": true,
+   "proof_state": null,
+   "review_status": "accepted",
+   "reviewed_by": "ai-auto",
+   "independent_verdict": "inconclusive",
+   "counts_as_confirmed": false
+  },
+  {
+   "test": "BenchmarkTest02086",
+   "cwe": "CWE-693",
+   "agent_finding": true,
+   "proof_state": null,
+   "review_status": "accepted",
+   "reviewed_by": "ai-auto",
+   "independent_verdict": "inconclusive",
+   "counts_as_confirmed": false
+  },
+  {
+   "test": "BenchmarkTest02113",
+   "cwe": "CWE-22",
+   "agent_finding": true,
+   "proof_state": "confirmed",
+   "review_status": "accepted",
+   "reviewed_by": "ai-auto",
+   "independent_verdict": "inconclusive",
+   "counts_as_confirmed": false
+  }
+ ],
+ "violations_of_expected_layering": []
+}

@@ -9,15 +9,15 @@ import { toast } from "@/components/ui/sonner";
 import { api } from "../../api/client";
 import { useEnvironment } from "../../app/environment";
 import { rangeQuery, useTimeRange } from "../../lib/timeRange";
-import { PAGE_BODY } from "../layout/PageHeader";
+import { PAGE_BODY, SEARCH_WIDTH, Toolbar, listCount } from "../layout/PageHeader";
+import { Blankslate } from "../ui/blankslate";
 import { Button, Dropdown, Menu, Message, Search, Table } from "@/components/ui/kit";
-import { Segmented } from "@/components/ui/segmented";
 import { ShareBar } from "../overview/ShareBar";
 import { formatRelativeTime } from "../../utils/format";
 import type { EnvironmentTarget } from "../run-start/useRunForm";
 import { RegisterEnvironmentDialog } from "./RegisterEnvironmentDialog";
 import type { EnvironmentFindings } from "../overview/findingsFeed";
-import { APPROVAL_LABEL, APPROVAL_TONE, ASSET_LABEL, READINESS_LABEL, READINESS_TONE, STAGE_LABEL, STAGE_TONE, type ApprovalState, type ReadinessState, type Scope, type Stage } from "./envModel";
+import { APPROVAL_LABEL, APPROVAL_TONE, ASSET_LABEL, READINESS_LABEL, READINESS_TONE, STAGE_LABEL, STAGE_TONE, readinessReasons, readinessWords, type ApprovalState, type CheckStatus, type ReadinessState, type Scope, type Stage } from "./envModel";
 
 type Row = { environment: string; data: EnvironmentFindings | null; failed: boolean };
 type SortKey = "name" | "stage" | "status" | "open" | "roe" | "last";
@@ -25,7 +25,7 @@ type Sort = { key: SortKey; dir: "asc" | "desc" };
 const STATUS_ORDER = { active: 0, pending: 1, disabled: 2 } as const;
 /** A column opens in the direction a reader wants first: names A to Z, the figures biggest (or latest) first. */
 const FIRST_DIR: Record<SortKey, "asc" | "desc"> = { name: "asc", stage: "asc", status: "asc", open: "desc", roe: "desc", last: "desc" };
-type Target = EnvironmentTarget & { registered?: boolean; logical_environment?: string; stage?: Stage; scope?: Scope; approval?: { state: ApprovalState; valid_until?: string }; readiness?: { state: ReadinessState; failed: number; warned: number; blocking: string[] } };
+type Target = EnvironmentTarget & { registered?: boolean; logical_environment?: string; stage?: Stage; scope?: Scope; approval?: { state: ApprovalState; valid_until?: string }; readiness?: { state: ReadinessState; failed: number; warned: number; blocking: string[]; checks?: { id: string; status: CheckStatus }[] } };
 
 /** Every target environment on one table, so moving between them starts from where each one stands. Opening a row selects it. */
 export function EnvironmentsPage({ onOpen, onOpenDetail, onRegisterOpenChange }: { onOpen: () => void; onOpenDetail: (name: string) => void; onRegisterOpenChange?: (open: boolean) => void }) {
@@ -105,7 +105,7 @@ export function EnvironmentsPage({ onOpen, onOpenDetail, onRegisterOpenChange }:
   // A column that is empty for every environment shown is not drawn: an empty column is a blank band with a heading.
   const cols = useMemo(() => {
     const of = (name: string) => targets[name] ?? singleCoordinatorTarget;
-    return { approval: shown.some((name) => of(name)?.approval), readiness: shown.some((name) => of(name)?.readiness), scope: shown.some((name) => of(name)?.registered) };
+    return { approval: shown.some((name) => { const approval = of(name)?.approval; return approval != null && approval.state !== "draft"; }), readiness: shown.some((name) => of(name)?.readiness), scope: shown.some((name) => of(name)?.registered && (of(name)?.scope?.allowed.length ?? 0) > 0) };
   }, [shown, targets, singleCoordinatorTarget]);
   const forget = async (name: string) => {
     if (!(await confirm({ title: t("{name} 환경을 삭제할까요?", { name }), description: t("등록만 지웁니다. 이 환경의 Run과 취약점 기록은 그대로 남습니다."), confirmLabel: t("삭제"), destructive: true }))) return;
@@ -129,14 +129,13 @@ export function EnvironmentsPage({ onOpen, onOpenDetail, onRegisterOpenChange }:
   return (
     <main className="flex-1 overflow-y-auto" aria-label={t("환경")}>
       <div className={`${PAGE_BODY} gap-3`}>
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="min-w-20 text-sm font-medium tabular-nums">{waiting ? null : t("{n}개 환경", { n: shown.length })}</span>
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <Segmented label={t("연결 상태")} value={statusFilter} onChange={setStatusFilter} options={tabs.map((tab) => ({ value: tab.value, label: tab.label, count: waiting ? undefined : tab.count }))} />
-            <Search inline value={query} onChange={(_event: unknown, change: { value: string }) => setQuery(change.value)} placeholder={t("검색")} style={{ width: 220, flex: "none" }} />
-            <Button appearance="primary" label={t("환경 등록")} onClick={() => { setRegistering(true); onRegisterOpenChange?.(true); }} />
-          </div>
-        </div>
+        <Toolbar
+          filter={{ label: t("연결 상태"), value: statusFilter, onChange: setStatusFilter, options: tabs.map((tab) => ({ value: tab.value, label: tab.label, count: waiting ? undefined : tab.count })) }}
+          count={waiting ? null : listCount(shown.length, environments?.length ?? 0)}
+          actions={<Button appearance="primary" label={t("환경 등록")} onClick={() => { setRegistering(true); onRegisterOpenChange?.(true); }} />}
+        >
+          <Search inline value={query} onChange={(_event: unknown, change: { value: string }) => setQuery(change.value)} placeholder={t("검색")} style={{ width: SEARCH_WIDTH, flex: "none" }} />
+        </Toolbar>
         <RegisterEnvironmentDialog open={registering} onOpenChange={(open) => { setRegistering(open); onRegisterOpenChange?.(open); }} onRegistered={(name) => { reload(); select(name); onOpenDetail(name); }} />
         {waiting ? (
           <div className="overflow-hidden rounded-lg border border-border" aria-busy="true">
@@ -146,26 +145,30 @@ export function EnvironmentsPage({ onOpen, onOpenDetail, onRegisterOpenChange }:
               </div>
             ))}
           </div>
-        ) : shown.length === 0 ? (
-          <Message type="info">{(environments ?? []).length === 0 ? t("등록된 환경이 없습니다. 환경 등록으로 대상 주소를 추가하세요.") : statusFilter !== "all" ? t("이 상태의 환경이 없습니다.") : t("검색 결과가 없습니다.")}</Message>
         ) : (
-          <Table stripeRows headType="inline">
+          <>
+          <Table stripeRows headType="inline" className="[&_td]:py-1.5">
             <Table.Head>
               <Table.HeadCell {...head("name")}>{t("환경")}</Table.HeadCell>
               <Table.HeadCell {...head("stage")}>{t("단계")}</Table.HeadCell>
-              <Table.HeadCell {...head("status")}>{t("연결")}</Table.HeadCell>
               {cols.approval && <Table.HeadCell>{t("승인")}</Table.HeadCell>}
               {cols.readiness && <Table.HeadCell>{t("준비 상태")}</Table.HeadCell>}
-              {cols.scope && <Table.HeadCell>{t("대상 범위")}</Table.HeadCell>}
+              {cols.scope && <Table.HeadCell className="hidden xl:table-cell">{t("대상 범위")}</Table.HeadCell>}
               <Table.HeadCell align="right" {...head("open")}>{t("확인된 취약점")}</Table.HeadCell>
               <Table.HeadCell align="right" {...head("roe")}>{t("RoE 위반")}</Table.HeadCell>
-              <Table.HeadCell align="right" {...head("last")}>{t("마지막 Run")}</Table.HeadCell>
               <Table.HeadCell>{" "}</Table.HeadCell>
             </Table.Head>
             <Table.Body>
               {sorted.map((name) => environmentRow({ name, cols, target: targets[name] ?? singleCoordinatorTarget, row: rows[name], current: name === environment, onOpen: () => open(name), onDetail: () => onOpenDetail(name), onForget: () => void forget(name) }))}
             </Table.Body>
           </Table>
+          {shown.length === 0 && (
+            <Blankslate
+              title={(environments ?? []).length === 0 ? t("등록된 환경이 없습니다") : statusFilter !== "all" ? t("이 상태의 환경이 없습니다") : t("검색 결과가 없습니다")}
+              description={(environments ?? []).length === 0 ? t("환경 등록으로 대상 주소를 추가하세요.") : undefined}
+            />
+          )}
+          </>
         )}
       </div>
     </main>
@@ -184,34 +187,39 @@ function environmentRow({ name, cols, target, row, current, onOpen, onDetail, on
   // A registered environment opens its detail page; one the Coordinator manages has none, so a row opens its overview.
   const activate = registered || target?.adapter === "benchmark-worker" ? onDetail : onOpen;
   const nowrap = { whiteSpace: "nowrap" as const };
+  const lastRun = lastRunOf(data);
+  const meta = [target?.tenant, target?.base_url, assetType !== "—" ? assetType : null].filter(Boolean).join(" · ");
   return (
-    <Table.Row key={name} data={name} className="group/row h-12" onClick={activate}>
-      <Table.Cell>
-        <div style={{ minWidth: 0 }}>
-          <span className="block font-medium underline-offset-4 group-hover/row:underline">{name} {current && <Badge tone="brand">{t("현재")}</Badge>}</span>
-          <span style={{ display: "block", opacity: 0.7 }}>{[target?.tenant, target?.base_url, assetType !== "—" ? assetType : null].filter(Boolean).join(" · ")}</span>
+    <Table.Row key={name} data={name} className="group/row" onClick={activate}>
+      <Table.Cell className="max-w-[20rem]">
+        <div className="min-w-0">
+          <span className="flex items-center gap-2">
+            <span className="font-medium underline-offset-4 group-hover/row:underline">{name}</span>
+            {current && <Badge tone="brand">{t("현재")}</Badge>}
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-muted-foreground">
+              <i className={cn("size-2.5 shrink-0 rounded-full", status === "active" ? "bg-chart-green" : status === "pending" ? "bg-chart-blue" : "bg-muted-foreground/40")} aria-hidden />
+              {statusLabel}
+            </span>
+          </span>
+          <span className="flex gap-1.5 text-muted-foreground" title={meta}>
+            <span className="shrink-0 whitespace-nowrap tabular-nums">{!row ? "…" : lastRun ? `${formatRelativeTime(`${lastRun}T23:59:59Z`)} · ${t("도달 {n}", { n: data?.objective?.reached ?? 0 })}` : t("Run 없음")}</span>
+            {meta && <span className="truncate">· {meta}</span>}
+          </span>
         </div>
       </Table.Cell>
       <Table.Cell style={nowrap}>
         {target?.stage ? <Badge tone={STAGE_TONE[target.stage]}>{t(STAGE_LABEL[target.stage])}</Badge> : <Badge tone="neutral" title={t("Coordinator가 관리하는 대상입니다. 승인과 범위는 직접 등록한 환경에만 둡니다.")}>{t("관리형")}</Badge>}
-        {registered && <span style={{ marginLeft: "0.4rem" }}><Badge tone="neutral" title={t("이 환경에는 연동된 컨트롤러가 없습니다. Gateway가 트래픽을 관찰해 간접적으로만 정보를 얻습니다.")}>{t("간접 관찰")}</Badge></span>}
+        {registered && <span className="ml-1.5 hidden xl:inline"><Badge tone="neutral" title={t("이 환경에는 연동된 컨트롤러가 없습니다. Gateway가 트래픽을 관찰해 간접적으로만 정보를 얻습니다.")}>{t("간접 관찰")}</Badge></span>}
       </Table.Cell>
 
-      <Table.Cell style={nowrap}>
-        <span className="inline-flex items-center gap-1.5">
-          <i className={cn("size-2 shrink-0 rounded-full", status === "active" ? "bg-chart-green" : status === "pending" ? "bg-chart-blue" : "bg-muted-foreground/40")} aria-hidden />
-          {statusLabel}
-        </span>
-      </Table.Cell>
-      {cols.approval && <Table.Cell style={nowrap}>{target?.approval ? <><Badge tone={APPROVAL_TONE[target.approval.state]}>{t(APPROVAL_LABEL[target.approval.state])}</Badge>{target.approval.valid_until && <span style={{ display: "block", opacity: 0.7 }}>~ {target.approval.valid_until.slice(0, 10)}</span>}</> : null}</Table.Cell>}
+      {cols.approval && <Table.Cell style={nowrap}>{target?.approval && target.approval.state !== "draft" ? <><Badge tone={APPROVAL_TONE[target.approval.state]}>{t(APPROVAL_LABEL[target.approval.state])}</Badge>{target.approval.valid_until && <span style={{ display: "block", opacity: 0.7 }}>~ {target.approval.valid_until.slice(0, 10)}</span>}</> : null}</Table.Cell>}
       {cols.readiness && <Table.Cell style={nowrap}>
-        {target?.readiness ? (
-          <Badge tone={READINESS_TONE[target.readiness.state]} title={target.readiness.blocking.length ? target.readiness.blocking.join(", ") : undefined}>
-            {t(READINESS_LABEL[target.readiness.state])}{target.readiness.state !== "ready" && ` ${target.readiness.failed + target.readiness.warned}`}
-          </Badge>
-        ) : null}
+        {target?.readiness ? (() => {
+          const words = readinessWords(target.readiness.state, readinessReasons(target.readiness));
+          return <Badge tone={READINESS_TONE[target.readiness.state]} title={words.title || undefined}>{words.text}</Badge>;
+        })() : null}
       </Table.Cell>}
-      {cols.scope && <Table.Cell style={nowrap}>
+      {cols.scope && <Table.Cell style={nowrap} className="hidden xl:table-cell">
         {registered ? (scope?.allowed.length ? `${t("{h}개 호스트", { h: scope.host_count ?? 0 })}${scope.ports ? ` · ${scope.ports}` : ""}` : t("합의된 범위 없음")) : null}
       </Table.Cell>}
       <Table.Cell align="right" style={nowrap}>
@@ -224,9 +232,6 @@ function environmentRow({ name, cols, target, row, current, onOpen, onDetail, on
             <span className={cn("min-w-12 text-right tabular-nums", data.roe.violations > 0 ? "font-medium text-destructive" : "text-muted-foreground")}>{data.roe.violations}/{data.roe.evaluated}</span>
           </span>
         ) : row.failed ? t("불러오기 실패") : "—"}
-      </Table.Cell>
-      <Table.Cell align="right" style={nowrap}>
-        {!row ? <Skeleton className="ml-auto h-4 w-14" aria-busy="true" /> : <span className="tabular-nums text-muted-foreground">{lastRunOf(data) ? formatRelativeTime(`${lastRunOf(data)}T23:59:59Z`) : "—"}</span>}
       </Table.Cell>
       <Table.Cell style={nowrap}>
         {registered && (

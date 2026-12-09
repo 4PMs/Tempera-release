@@ -1,0 +1,37 @@
+{
+ "state": "candidate",
+ "goal_step": null,
+ "mapped": true,
+ "score": {
+  "score": null,
+  "band": null,
+  "scored": 0,
+  "by_band": {
+   "critical": 0,
+   "high": 0,
+   "medium": 0,
+   "low": 0
+  }
+ },
+ "weaknesses": [
+  {
+   "id": "CWE-22",
+   "name": "Path disclosure via path traversal in productID parameter",
+   "owasp": null,
+   "cvss": null,
+   "state": "candidate",
+   "evidence_refs": [
+    "agent:17"
+   ],
+   "step": null,
+   "url": "https://cwe.mitre.org/data/definitions/22.html",
+   "mitigation": [],
+   "score": null,
+   "summary": "GET /benchmark/pathtraver-00/BenchmarkTest00696?productID=1&foo=foo&secure=true returned HTTP 200 with body \"Access to file: '/owasp/BenchmarkJava/target/tomcat9x/testfiles' created. And file already exists.\" The application accepted the productID value as a filesystem path and performed a file operation against it, disclosing an absolute server-side filesystem path. This evidences path traversal / path manipulation handling of unvalidated user input used to build a file path. No content of an arbitrary file was read here, so impact is limited to path exposure and unsafe path construction.",
+   "severity": "medium",
+   "finding_status": "confirmed",
+   "node_id": 13
+  }
+ ],
+ "techniques": []
+}

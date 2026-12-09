@@ -1,0 +1,1 @@
+{"seq": 0, "action_id": "local-action-1", "timestamp": "2026-12-03T16:28:00.280830+00:00", "target": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01604.html", "attributes": {"method": "GET", "path": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01604.html", "status": 200}}

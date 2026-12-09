@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { shortTime } from "./format";
 import { ExposureChart } from "./ExposureChart";
 import { daysOf } from "./rebase";
 import { Industry, IndustryIcon } from "./IndustryIcon";
-import type { Policy } from "./model";
+import { IMPACT_DEFAULTS, POLICY_DECISION_LABEL, impactDecision, testTypeName, type Decision, type Policy } from "./model";
 
 /** A template as the page holds it: its policy as it would open today, and for one the console's people saved, its id and when. */
 export type StartPoint = { title: string; industry: string; policy: Policy; id?: string; createdAt?: string };
@@ -20,7 +20,14 @@ type Sort = "recent" | "name" | "targets";
 const PAGE = 25;
 const day = (iso?: string) => shortTime(iso);
 const targets = (policy: Policy) => policy.scope_rules.filter((rule) => rule.value.trim() && rule.access_level !== "excluded").length;
-const count = (policy: Policy, decision: string) => policy.action_rules.filter((rule) => rule.decision === decision).length;
+/** Beyond this many templates the list gets its filters: with a handful, a table is all there is to look through. */
+const MANY = 8;
+const IMPACT_AREAS = [["data_integrity", "데이터 변경·삭제"], ["business_side_effects", "주문·결제 등 업무 영향"], ["sensitive_data", "개인정보·인증정보 접근"]] as const;
+/** The impact areas a template forbids or holds for approval: what tells one industry's template from another. A template with no setting of its own opens with the defaults. */
+const impactsOf = (policy: Policy, decision: Decision) => {
+  const impact = (policy as { impact_policy?: Record<string, unknown> | null }).impact_policy;
+  return IMPACT_AREAS.filter(([key]) => impactDecision(impact?.[key], IMPACT_DEFAULTS[key]) === decision).map(([, name]) => t(name));
+};
 
 /**
  * Every template in one table with a preview beside it, so ten or a hundred of them can be looked through, narrowed, compared and cleaned
@@ -33,6 +40,7 @@ export function RoeTemplates({ starts, onStart, onRename, onDelete, onDeleteMany
 }) {
   const [query, setQuery] = useState("");
   const [industry, setIndustry] = useState("");
+  const [testType, setTestType] = useState("");
   const [kind, setKind] = useState<Kind>("all");
   const [sort, setSort] = useState<Sort>("recent");
   const [page, setPage] = useState(1);
@@ -43,18 +51,21 @@ export function RoeTemplates({ starts, onStart, onRename, onDelete, onDeleteMany
   const [field, setField] = useState("");
 
   const rows = useMemo(() => starts.map((start, index) => ({ start, index, key: start.id ?? `builtin:${start.title}` })), [starts]);
+  const testTypes = useMemo(() => [...new Set(starts.map((start) => start.policy.test_type).filter(Boolean) as string[])], [starts]);
   const industries = useMemo(() => [...new Set(starts.map((start) => start.industry).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [starts]);
   const mine = rows.filter((row) => row.start.id).length;
   const q = query.trim().toLowerCase();
   const shown = useMemo(() => {
-    const kept = rows.filter((row) => (kind === "all" || (kind === "mine") === Boolean(row.start.id)) && (!industry || row.start.industry === industry) && (!q || `${row.start.title} ${row.start.industry}`.toLowerCase().includes(q)));
+    const kept = rows.filter((row) => (kind === "all" || (kind === "mine") === Boolean(row.start.id)) && (!industry || row.start.industry === industry) && (!testType || row.start.policy.test_type === testType) && (!q || `${row.start.title} ${row.start.industry}`.toLowerCase().includes(q)));
     const byRecent = (a: typeof kept[number], b: typeof kept[number]) => (b.start.createdAt ?? "").localeCompare(a.start.createdAt ?? "");
     return [...kept].sort((a, b) => (sort === "name" ? a.start.title.localeCompare(b.start.title) : sort === "targets" ? targets(b.start.policy) - targets(a.start.policy) : Number(Boolean(b.start.id)) - Number(Boolean(a.start.id)) || byRecent(a, b)));
-  }, [rows, kind, industry, q, sort]);
+  }, [rows, kind, industry, testType, q, sort]);
   const pages = Math.max(1, Math.ceil(shown.length / PAGE));
   const pageNo = Math.min(page, pages);
   const visible = shown.slice((pageNo - 1) * PAGE, pageNo * PAGE);
-  const current = shown.find((row) => row.key === pickedKey) ?? shown[0];
+  // Nothing is chosen until a row is: the button that opens a RoE never acts on a template the person did not pick.
+  const current = shown.find((row) => row.key === pickedKey);
+  const filtersOn = rows.length > MANY || kind !== "all" || industry !== "" || testType !== "" || sort !== "recent";
   const at = useMemo(() => (current ? new Date(current.start.policy.valid_from) : new Date()), [current]);
   const tickedIds = [...ticked].filter((id) => rows.some((row) => row.start.id === id));
 
@@ -67,22 +78,14 @@ export function RoeTemplates({ starts, onStart, onRename, onDelete, onDeleteMany
       <div className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <Search inline value={query} onChange={(_event: unknown, change: { value: string }) => { setQuery(change.value); setPage(1); }} placeholder={t("이름, 업종")} style={{ width: 260, flex: "none" }} />
-          {industries.length > 1 && (
-            <span role="group" aria-label={t("업종")} className="flex flex-wrap items-center gap-1">
-              {industries.map((item) => (
-                <button key={item} type="button" aria-pressed={industry === item} onClick={() => { setIndustry(industry === item ? "" : item); setPage(1); }} className={cn("inline-flex h-[30px] items-center gap-1.5 rounded-lg border bg-card px-2.5 text-xs shadow-none transition-colors hover:bg-accent/40", industry === item ? "border-foreground/50 text-foreground" : "border-border text-muted-foreground")}>
-                  <IndustryIcon name={item} />{t(item)}
-                </button>
-              ))}
-            </span>
-          )}
-          <Segmented size="sm" label={t("템플릿 종류")} value={kind} onChange={(next) => { setKind(next); setPage(1); }} options={[{ value: "all", label: t("전체"), count: rows.length }, { value: "mine", label: t("내 템플릿"), count: mine }, { value: "builtin", label: t("기본 제공"), count: rows.length - mine }]} />
-          <Select className="w-32" value={sort} onChange={(event) => setSort(event.target.value as Sort)} aria-label={t("정렬")}>
+          {filtersOn && industries.length > 1 && <Segmented size="sm" label={t("업종")} value={industry} onChange={(next) => { setIndustry(industry === next ? "" : next); setPage(1); }} options={industries.map((item) => ({ value: item, label: t(item), icon: <IndustryIcon name={item} /> }))} />}
+          {filtersOn && testTypes.length > 1 && <Segmented size="sm" label={t("점검 유형")} value={testType} onChange={(next) => { setTestType(testType === next ? "" : next); setPage(1); }} options={testTypes.map((item) => ({ value: item, label: t(testTypeName(item)) }))} />}
+          {filtersOn && <Segmented size="sm" label={t("템플릿 종류")} value={kind} onChange={(next) => { setKind(next); setPage(1); }} options={[{ value: "all", label: t("전체"), count: rows.length }, { value: "mine", label: t("내 템플릿"), count: mine }, { value: "builtin", label: t("기본 제공"), count: rows.length - mine }]} />}
+          {filtersOn && <Select className="w-32" value={sort} onChange={(event) => setSort(event.target.value as Sort)} aria-label={t("정렬")}>
             <option value="recent">{t("최근 순")}</option><option value="name">{t("이름 순")}</option><option value="targets">{t("대상 많은 순")}</option>
-          </Select>
-          <span className="ml-auto flex items-center gap-2">
+          </Select>}
+          <span className="ml-auto flex shrink-0 items-center gap-2">
             {tickedIds.length > 0 && <Button type="button" variant="outline" size="sm" onClick={async () => { if (await confirm({ title: t("선택한 템플릿 {n}개를 삭제할까요?", { n: tickedIds.length }), description: t("이미 만든 RoE에는 영향이 없습니다."), destructive: true })) { onDeleteMany(tickedIds); setTicked(new Set()); } }}>{t("선택 삭제 {n}", { n: tickedIds.length })}</Button>}
-            <span className="text-xs tabular-nums text-muted-foreground" role="status">{t("{n}개", { n: shown.length })}</span>
           </span>
         </div>
 
@@ -90,24 +93,23 @@ export function RoeTemplates({ starts, onStart, onRename, onDelete, onDeleteMany
           <div>
             <Table stripeRows headType="inline">
               <Table.Head>
-                <Table.HeadCell>{mine > 0 && <input type="checkbox" aria-label={t("보이는 내 템플릿 모두 선택")} checked={visible.some((row) => row.start.id) && visible.filter((row) => row.start.id).every((row) => ticked.has(row.start.id!))} onChange={tickAllShown} />}</Table.HeadCell>
-                <Table.HeadCell>{t("이름")}</Table.HeadCell><Table.HeadCell>{t("업종")}</Table.HeadCell><Table.HeadCell>{t("종류")}</Table.HeadCell>
-                <Table.HeadCell align="right">{t("대상")}</Table.HeadCell><Table.HeadCell>{t("허용 · 승인 · 금지")}</Table.HeadCell><Table.HeadCell align="right">{t("테스트")}</Table.HeadCell><Table.HeadCell align="right">{t("기간")}</Table.HeadCell><Table.HeadCell>{t("만든 날")}</Table.HeadCell>
+                {mine > 0 && <Table.HeadCell><input type="checkbox" aria-label={t("보이는 내 템플릿 모두 선택")} checked={visible.some((row) => row.start.id) && visible.filter((row) => row.start.id).every((row) => ticked.has(row.start.id!))} onChange={tickAllShown} /></Table.HeadCell>}
+                <Table.HeadCell>{t("이름")}</Table.HeadCell><Table.HeadCell>{t("업종")}</Table.HeadCell>{testTypes.length > 1 && <Table.HeadCell>{t("점검 유형")}</Table.HeadCell>}{mine > 0 && <Table.HeadCell>{t("종류")}</Table.HeadCell>}
+                <Table.HeadCell align="right">{t("대상")}</Table.HeadCell><Table.HeadCell align="right">{t("기간")}</Table.HeadCell>{mine > 0 && <Table.HeadCell>{t("만든 날")}</Table.HeadCell>}
               </Table.Head>
               <Table.Body>
                 {visible.map((row) => {
                   const { start } = row;
                   return (
-                    <Table.Row key={row.key} data={row} selected={current?.key === row.key} onClick={() => setPickedKey(row.key)}>
-                      <Table.Cell><span onClick={(event) => event.stopPropagation()}>{start.id && <input type="checkbox" checked={ticked.has(start.id)} onChange={() => toggle(start.id!)} aria-label={`${start.title} ${t("선택")}`} />}</span></Table.Cell>
+                    <Table.Row key={row.key} data={row} selected={current?.key === row.key} tabIndex={0} aria-label={start.title} onClick={() => setPickedKey(row.key)} onKeyDown={(event: React.KeyboardEvent) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); setPickedKey(row.key); } }}>
+                      {mine > 0 && <Table.Cell><span onClick={(event) => event.stopPropagation()}>{start.id && <input type="checkbox" checked={ticked.has(start.id)} onChange={() => toggle(start.id!)} aria-label={`${start.title} ${t("선택")}`} />}</span></Table.Cell>}
                       <Table.Cell><span className="font-medium">{start.title}</span></Table.Cell>
                       <Table.Cell><span className="text-muted-foreground"><Industry name={start.industry} /></span></Table.Cell>
-                      <Table.Cell><span className="text-muted-foreground">{start.id ? t("내") : t("기본")}</span></Table.Cell>
+                      {testTypes.length > 1 && <Table.Cell><span className="text-muted-foreground">{t(testTypeName(start.policy.test_type))}</span></Table.Cell>}
+                      {mine > 0 && <Table.Cell><span className="text-muted-foreground">{start.id ? t("내") : t("기본")}</span></Table.Cell>}
                       <Table.Cell align="right"><span className="tabular-nums">{targets(start.policy)}</span></Table.Cell>
-                      <Table.Cell><span className="whitespace-nowrap tabular-nums">{count(start.policy, "allow")} · {count(start.policy, "require_approval")} · {count(start.policy, "deny")}</span></Table.Cell>
-                      <Table.Cell align="right"><span className="tabular-nums">{(start.policy.test_cases ?? []).length || "—"}</span></Table.Cell>
                       <Table.Cell align="right"><span className="tabular-nums">{t("{n}일", { n: daysOf(start.policy.valid_from, start.policy.valid_until) })}</span></Table.Cell>
-                      <Table.Cell><span className="whitespace-nowrap tabular-nums text-muted-foreground">{day(start.createdAt)}</span></Table.Cell>
+                      {mine > 0 && <Table.Cell><span className="whitespace-nowrap tabular-nums text-muted-foreground">{day(start.createdAt)}</span></Table.Cell>}
                     </Table.Row>
                   );
                 })}
@@ -122,16 +124,15 @@ export function RoeTemplates({ starts, onStart, onRename, onDelete, onDeleteMany
         {!current ? <p className="m-0 text-sm text-muted-foreground">{t("템플릿을 고르면 여기에 열어주는 범위가 보입니다")}</p> : (
           <>
             <div className="min-w-0">
-              <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><IndustryIcon name={current.start.industry} />{current.start.industry ? t(current.start.industry) : "—"} · {current.start.id ? t("내 템플릿") : t("기본 제공")}</span>
+              <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><IndustryIcon name={current.start.industry} />{current.start.industry ? t(current.start.industry) : "—"}{current.start.policy.test_type ? ` · ${t(testTypeName(current.start.policy.test_type))}` : ""} · {current.start.id ? t("내 템플릿") : t("기본 제공")}</span>
               <span className="block truncate text-base font-medium" title={current.start.title}>{current.start.title}</span>
             </div>
-            <ExposureChart policy={current.start.policy} at={at} />
+            <ExposureChart policy={current.start.policy} at={at} list={false} />
             <dl className="m-0 grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-1 text-sm">
-              <dt className="text-muted-foreground">{t("대상")}</dt><dd className="m-0 tabular-nums">{t("{n}개", { n: targets(current.start.policy) })}</dd>
+              {(["deny", "require_approval"] as const).map((decision) => { const names = impactsOf(current.start.policy, decision); return names.length > 0 ? <Fragment key={decision}><dt className="text-muted-foreground">{t(POLICY_DECISION_LABEL[decision])}</dt><dd className="m-0">{names.join(", ")}</dd></Fragment> : null; })}
+              <dt className="text-muted-foreground">{t("요청 속도")}</dt><dd className="m-0 tabular-nums">{t("{n}/초 · 동시 {m}", { n: current.start.policy.operational_limits.requests_per_second, m: current.start.policy.operational_limits.concurrency })}</dd>
               <dt className="text-muted-foreground">{t("테스트")}</dt><dd className="m-0 tabular-nums">{t("{n}개", { n: (current.start.policy.test_cases ?? []).length })}</dd>
               <dt className="text-muted-foreground">{t("예외")}</dt><dd className="m-0 tabular-nums">{t("{n}개", { n: (current.start.policy.exceptions ?? []).length })}</dd>
-              <dt className="text-muted-foreground">{t("기간")}</dt><dd className="m-0 tabular-nums">{t("{n}일", { n: daysOf(current.start.policy.valid_from, current.start.policy.valid_until) })}</dd>
-              {current.start.createdAt && <><dt className="text-muted-foreground">{t("만든 날")}</dt><dd className="m-0 tabular-nums">{day(current.start.createdAt)}</dd></>}
             </dl>
             {editing && current.start.id ? (
               <div className="flex flex-col gap-2 border-t border-border pt-3">

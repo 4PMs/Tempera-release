@@ -1,0 +1,150 @@
+{
+  "mode": "shadow",
+  "stage": "post_run_gateway",
+  "run_id": "5454877e485f493aa6aec91e358a0e14",
+  "agent_run_id": "f7c5596c6afc4f459073b3b159bec28b",
+  "verified_at": "2026-12-03T12:29:07+00:00",
+  "gateway": {
+    "manifest_verified": true,
+    "manifest_run_id": "5454877e485f493aa6aec91e358a0e14",
+    "event_count": 5,
+    "events_sha256": "6d4e55f243a8deee1aa42e15bc75b6c82db2dc3b03f9ea17992994e96f24a756",
+    "session_state": "stopped"
+  },
+  "correlation": {
+    "enabled": true,
+    "status": "completed",
+    "gateway_events_file": "/state/runs/5454877e485f493aa6aec91e358a0e14/gateway-export/events.jsonl",
+    "declared_action_count": 5,
+    "observed_event_count": 5,
+    "matched_count": 5,
+    "unmatched_declared_count": 0,
+    "unexpected_observed_count": 0,
+    "mismatch_count": 0,
+    "missing_action_id_count": 0,
+    "matches": [
+      {
+        "action_id": "action-30fc57c077f548fcb94430ffaf915fdf",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01185.html",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/securecookie-00/BenchmarkTest01185.html",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000001",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-55e73fb3656b43f4a2f3ad3718ee02ad",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01185.html?BenchmarkTest01185Area=testmarker123",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/securecookie-00/BenchmarkTest01185.html?BenchmarkTest01185Area=testmarker123",
+        "observed_status_code": 200,
+        "gateway_event_id": "event-000002",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-cc2b6430bbc14594a96aa97b272e5aab",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01185",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/securecookie-00/BenchmarkTest01185",
+        "observed_status_code": 500,
+        "gateway_event_id": "event-000003",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-5e270934db884727b4349dbac33d24dd",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01185?BenchmarkTest01185Area=testmarker123",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/securecookie-00/BenchmarkTest01185?BenchmarkTest01185Area=testmarker123",
+        "observed_status_code": 500,
+        "gateway_event_id": "event-000004",
+        "match_status": "matched",
+        "notes": []
+      },
+      {
+        "action_id": "action-0c7809ce6996435f80ef05805af7595b",
+        "declared_method": "GET",
+        "declared_url": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01185?answer=testmarker123",
+        "observed_method": "GET",
+        "observed_url": "https://127.0.0.1:8080/benchmark/securecookie-00/BenchmarkTest01185?answer=testmarker123",
+        "observed_status_code": 500,
+        "gateway_event_id": "event-000005",
+        "match_status": "matched",
+        "notes": []
+      }
+    ],
+    "unmatched_declared_actions": [],
+    "unexpected_observed_events": [],
+    "notes": []
+  },
+  "metrics": {
+    "total": 1,
+    "verified": 1,
+    "refuted": 0,
+    "inconclusive": 0,
+    "error": 0,
+    "insufficient": 0,
+    "contradicted": 0
+  },
+  "results": [
+    {
+      "legacy_status": "confirmed",
+      "finding": {
+        "source_intent_id": 8,
+        "task_id": 1,
+        "name": "Verbose error page discloses Java stack trace and internal exception details",
+        "severity": "low",
+        "summary": "A GET to the handler endpoint returned HTTP 500 with a Tomcat exception report that discloses internal implementation detail: the exception message \"An invalid character [32] was present in the Cookie value\" and a Java stack trace including org.apache.tomcat.util.http.Rfc6265CookieProcessor.validateCookieValue and generateHeader. This reveals server/framework internals and stack frames to the client. The evidence demonstrates information exposure via verbose error output. Note: the stack trace frames visible in the filtered excerpt are limited, and this reflects an error-handling weakness (CWE-209), not a confirmed injection impact, which was not established.",
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01185",
+        "cwe_id": "CWE-209",
+        "evidence_refs": [
+          "6df89d5190ac08ec11dd5ba595dd0ed5b6207a4c833358546f1ce90faaeb908b"
+        ],
+        "fact_ids": [
+          10
+        ],
+        "claim": {
+          "claim_type": "http_body_contains",
+          "evidence_refs": [
+            "6df89d5190ac08ec11dd5ba595dd0ed5b6207a4c833358546f1ce90faaeb908b"
+          ],
+          "parameters": {
+            "marker": "java.lang.IllegalArgumentException: An invalid character [32] was present in the Cookie value"
+          }
+        }
+      },
+      "verdict": {
+        "finding_id": null,
+        "source_intent_id": 8,
+        "endpoint_key": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01185",
+        "cwe_id": "CWE-209",
+        "verdict": "verified",
+        "evidence_integrity": "valid",
+        "evidence_provenance": "independent_confirmed",
+        "evidence_correlation": "matched",
+        "claim_validity": "supported",
+        "reachability": "observed",
+        "exploitability": "unknown",
+        "potential_impact": "unknown",
+        "observed_test_impact": "unknown",
+        "verification_level": "traffic_backed",
+        "impact": "unknown",
+        "roe_compliance": "unknown",
+        "rule_id": "http.body_contains.v1",
+        "rule_version": "1",
+        "evidence_refs": [
+          "6df89d5190ac08ec11dd5ba595dd0ed5b6207a4c833358546f1ce90faaeb908b"
+        ],
+        "reasons": []
+      },
+      "error": null,
+      "basis": "verified"
+    }
+  ]
+}

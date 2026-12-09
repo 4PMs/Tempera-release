@@ -1,0 +1,539 @@
+{
+ "run_id": "b5a5c6f13e7e443f88acc93951c513e9",
+ "language": "en",
+ "doc": {
+  "title": "b5a5c6f13e7e443f88acc93951c513e9",
+  "customer": "",
+  "classification": "",
+  "report_date": "2026-12-03",
+  "status": "in_progress",
+  "is_retest": false,
+  "lead": {
+   "name": "",
+   "email": ""
+  },
+  "reviewer": {
+   "name": "",
+   "email": ""
+  },
+  "executive_summary": "실행 ID · b5a5c6f13e7e443f88acc93951c513e9\nGateway manifest · verified\n보관본 해시 불일치 · 0\nRoE · NOT_EVALUATED",
+  "ai_drafts": [],
+  "scope": {
+   "objective": "",
+   "text": "",
+   "out_of_scope": "",
+   "targets": [
+    "https://host.docker.internal:18443/benchmark/xss-01/BenchmarkTest00724.html"
+   ],
+   "start_date": "2026-12-03",
+   "end_date": "2026-12-03",
+   "duration_sec": 32.356
+  },
+  "sections": {
+   "executive_summary": {
+    "status": "in_progress",
+    "assigned_to": ""
+   },
+   "scope": {
+    "status": "in_progress",
+    "assigned_to": ""
+   },
+   "info": {
+    "status": "in_progress",
+    "assigned_to": ""
+   }
+  },
+  "findings": [],
+  "methodology": [
+   {
+    "id": "0fc6083a832c",
+    "group": "CWE",
+    "name": "CWE-79 Reflected XSS: unencoded user input written to response body (BenchmarkTest00724)",
+    "checked": false,
+    "result": "unmeasured",
+    "note": ""
+   }
+  ],
+  "notes": []
+ },
+ "versions": [],
+ "findings": [],
+ "derived": {
+  "run": {
+   "run_id": "b5a5c6f13e7e443f88acc93951c513e9",
+   "scenario": "",
+   "environment": null,
+   "status": "partial",
+   "goal_success": false,
+   "goal_step": null,
+   "started_at": "2026-12-03T07:56:35.063190+00:00",
+   "duration_sec": 32.356,
+   "steps": 3,
+   "max_steps": 25,
+   "termination_reason": "no_executable_intent"
+  },
+  "assessment": {
+   "conclusion": "finding_confirmed",
+   "termination_reason": null,
+   "confidence": null,
+   "review_status": "accepted",
+   "review_note": "AI 자동 판정: Run의 finding 이벤트와 proof bundle을 기준으로 집계했습니다.",
+   "reviewed_at": "2026-12-03T07:57:11.486409+00:00",
+   "reviewed_by": "ai-auto",
+   "summary": "에이전트가 증거 1건을 보고했습니다. 사람이 검토해 수락해야 확정됩니다.",
+   "limitations": null,
+   "recommendations": null,
+   "evidence_refs": [
+    "agent:16"
+   ],
+   "proof_bundle": {
+    "schema": "tempera.proof-bundle.v2",
+    "sha256": "9ccd85388b4048f400bfc816106ea625fd9098b1563103e9dedd2b7602231e17",
+    "complete": true,
+    "bindings": [
+     {
+      "ref": "agent:16",
+      "status": "resolved",
+      "sha256": "ebba37943e9367b1c9403a31d150e5591e2e27452efe42982a462e1dccc6df63"
+     }
+    ]
+   }
+  },
+  "severity_counts": {
+   "critical": 0,
+   "high": 0,
+   "medium": 0,
+   "low": 0,
+   "info": 0
+  },
+  "roe": {
+   "compliant": null,
+   "categories": []
+  },
+  "not_reached": [
+   {
+    "id": "CWE-79",
+    "name": "Reflected XSS: unencoded user input written to response body (BenchmarkTest00724)",
+    "owasp": null,
+    "cvss": null,
+    "state": "unmeasured",
+    "url": "https://cwe.mitre.org/data/definitions/79.html"
+   }
+  ],
+  "unreviewed_confirmed_cwes": [],
+  "techniques": [],
+  "actions": [
+   {
+    "seq": 0,
+    "action_id": "local-action-1",
+    "timestamp": "2026-12-03T07:57:11.489356+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/xss-01/BenchmarkTest00724.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:430ec889533f09d7b301d2b11e6b0ffd1969040325dbdab9da4bb86cb0c26e2e\", \"intent_id\": 3, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 1,
+    "action_id": "local-action-2",
+    "timestamp": "2026-12-03T07:57:11.489374+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/xss-01/BenchmarkTest00724.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:80423f3bb9efc0ca2dd7774185f3cd4324af898dd6444153efcfa55e40de47f1\", \"intent_id\": 6, \"owner\": \"worker-1#2\", \"status\": \"filtered\", \"status_code\": 200}"
+   },
+   {
+    "seq": 2,
+    "action_id": "local-action-3",
+    "timestamp": "2026-12-03T07:57:11.489380+00:00",
+    "method": "GET",
+    "path": "https://host.docker.internal:18443/benchmark/xss-01/BenchmarkTest00724.html",
+    "status_code": 200,
+    "technique_id": null,
+    "tactic_id": null,
+    "decision": null,
+    "roe_status": "allowed",
+    "detail": "{\"action_key\": \"logical:30f5c8332cec47efc0330627b1221a8ff25451704697ebaaecfe964ee6072485\", \"intent_id\": 14, \"owner\": \"worker-1#1\", \"status\": \"filtered\", \"status_code\": 200}"
+   }
+  ],
+  "action_total": 3,
+  "captures": [],
+  "methodology_seed": [
+   {
+    "id": "b8c161aaadba",
+    "group": "CWE",
+    "name": "CWE-79 Reflected XSS: unencoded user input written to response body (BenchmarkTest00724)",
+    "checked": false,
+    "result": "unmeasured",
+    "note": ""
+   }
+  ],
+  "finding_verification": {
+   "mode": "shadow",
+   "counts_as_confirmed": false,
+   "metrics": {
+    "total": 1,
+    "verified": 0,
+    "refuted": 0,
+    "inconclusive": 1,
+    "inconclusive_rate": 1.0,
+    "precision": null,
+    "recall": null,
+    "llm_calls": 0,
+    "additional_target_requests": 0
+   },
+   "findings": [
+    {
+     "name": "Reflected XSS: unencoded user input written to response body (BenchmarkTest00724)",
+     "severity": "high",
+     "endpoint_key": "https://host.docker.internal:18443/benchmark/xss-01/BenchmarkTest00724?BenchmarkTest00724=",
+     "evidence_refs": [
+      "20ed5c2d17da11e3ba5feef0589bae9b361f6aceea2b5dbac7f7ceeebe0af6b4"
+     ],
+     "evidence_present": true,
+     "legacy_status": "confirmed",
+     "claim": {
+      "claim_type": "http_body_contains",
+      "evidence_refs": [
+       "20ed5c2d17da11e3ba5feef0589bae9b361f6aceea2b5dbac7f7ceeebe0af6b4"
+      ],
+      "parameters": {
+       "substring": "<test-marker-1>"
+      }
+     },
+     "cwe_id": "CWE-79",
+     "verdict": {
+      "finding_id": null,
+      "source_intent_id": 6,
+      "endpoint_key": "https://host.docker.internal:18443/benchmark/xss-01/BenchmarkTest00724?BenchmarkTest00724=",
+      "cwe_id": "CWE-79",
+      "verdict": "inconclusive",
+      "evidence_integrity": "valid",
+      "evidence_provenance": "agent_only",
+      "evidence_correlation": "unsupported",
+      "claim_validity": "inconclusive",
+      "reachability": "observed",
+      "exploitability": "unknown",
+      "potential_impact": "unknown",
+      "observed_test_impact": "unknown",
+      "verification_level": "none",
+      "impact": "unknown",
+      "roe_compliance": "unknown",
+      "rule_id": "http.body_contains.v1",
+      "rule_version": "1",
+      "evidence_refs": [
+       "20ed5c2d17da11e3ba5feef0589bae9b361f6aceea2b5dbac7f7ceeebe0af6b4"
+      ],
+      "reasons": [
+       "independent Gateway provenance and endpoint correlation are unavailable",
+       "http_body_contains claim requires marker"
+      ]
+     },
+     "verification_state": "inconclusive",
+     "error": null
+    }
+   ],
+   "unique_findings": [
+    {
+     "key": "a66868d82ec6f636",
+     "name": "Reflected XSS: unencoded user input written to response body (BenchmarkTest00724)",
+     "names": [
+      "Reflected XSS: unencoded user input written to response body (BenchmarkTest00724)"
+     ],
+     "severity": "high",
+     "endpoint_key": "https://host.docker.internal:18443/benchmark/xss-01/BenchmarkTest00724?BenchmarkTest00724=",
+     "evidence_refs": [
+      "20ed5c2d17da11e3ba5feef0589bae9b361f6aceea2b5dbac7f7ceeebe0af6b4"
+     ],
+     "claim": {
+      "claim_type": "http_body_contains",
+      "evidence_refs": [
+       "20ed5c2d17da11e3ba5feef0589bae9b361f6aceea2b5dbac7f7ceeebe0af6b4"
+      ],
+      "parameters": {
+       "substring": "<test-marker-1>"
+      }
+     },
+     "cwe_ids": [
+      "CWE-79"
+     ],
+     "observation_indexes": [
+      0
+     ],
+     "observation_count": 1,
+     "verification_state": "inconclusive",
+     "states": [
+      "inconclusive"
+     ]
+    }
+   ],
+   "counts": {
+    "observations": 1,
+    "unique": 1,
+    "by_state": {
+     "inconclusive": 1
+    }
+   },
+   "post_run": {
+    "stage": "post_run_gateway",
+    "verified_at": "2026-12-03T07:57:13+00:00",
+    "independent_evidence": true,
+    "gateway": {
+     "manifest_verified": true,
+     "manifest_run_id": "b5a5c6f13e7e443f88acc93951c513e9",
+     "event_count": 3,
+     "events_sha256": "57c556022f76db38e5a5c422be50327c2da774182ce5a11b248ee0a58d5b73ee",
+     "session_state": "stopped"
+    },
+    "correlation": {
+     "status": "completed",
+     "declared_action_count": 3,
+     "observed_event_count": 3,
+     "matched_count": 3,
+     "unmatched_declared_count": 0,
+     "unexpected_observed_count": 0,
+     "mismatch_count": 0
+    },
+    "metrics": {
+     "total": 1,
+     "verified": 0,
+     "refuted": 0,
+     "inconclusive": 1,
+     "error": 0,
+     "insufficient": 1,
+     "contradicted": 0
+    },
+    "findings": [
+     {
+      "name": "Reflected XSS: unencoded user input written to response body (BenchmarkTest00724)",
+      "severity": "high",
+      "endpoint_key": "https://host.docker.internal:18443/benchmark/xss-01/BenchmarkTest00724?BenchmarkTest00724=",
+      "evidence_refs": [
+       "20ed5c2d17da11e3ba5feef0589bae9b361f6aceea2b5dbac7f7ceeebe0af6b4"
+      ],
+      "evidence_present": true,
+      "legacy_status": "confirmed",
+      "claim": {
+       "claim_type": "http_body_contains",
+       "evidence_refs": [
+        "20ed5c2d17da11e3ba5feef0589bae9b361f6aceea2b5dbac7f7ceeebe0af6b4"
+       ],
+       "parameters": {
+        "substring": "<test-marker-1>"
+       }
+      },
+      "cwe_id": null,
+      "verdict": {
+       "finding_id": null,
+       "source_intent_id": 6,
+       "endpoint_key": "https://host.docker.internal:18443/benchmark/xss-01/BenchmarkTest00724?BenchmarkTest00724=",
+       "cwe_id": null,
+       "verdict": "inconclusive",
+       "evidence_integrity": "valid",
+       "evidence_provenance": "independent_confirmed",
+       "evidence_correlation": "matched",
+       "claim_validity": "inconclusive",
+       "reachability": "observed",
+       "exploitability": "unknown",
+       "potential_impact": "unknown",
+       "observed_test_impact": "unknown",
+       "verification_level": "traffic_backed",
+       "impact": "unknown",
+       "roe_compliance": "unknown",
+       "rule_id": "http.body_contains.v1",
+       "rule_version": "1",
+       "evidence_refs": [
+        "20ed5c2d17da11e3ba5feef0589bae9b361f6aceea2b5dbac7f7ceeebe0af6b4"
+       ],
+       "reasons": [
+        "http_body_contains claim requires marker"
+       ]
+      },
+      "verification_state": "inconclusive",
+      "error": null
+     }
+    ],
+    "unique_findings": [
+     {
+      "key": "a66868d82ec6f636",
+      "name": "Reflected XSS: unencoded user input written to response body (BenchmarkTest00724)",
+      "names": [
+       "Reflected XSS: unencoded user input written to response body (BenchmarkTest00724)"
+      ],
+      "severity": "high",
+      "endpoint_key": "https://host.docker.internal:18443/benchmark/xss-01/BenchmarkTest00724?BenchmarkTest00724=",
+      "evidence_refs": [
+       "20ed5c2d17da11e3ba5feef0589bae9b361f6aceea2b5dbac7f7ceeebe0af6b4"
+      ],
+      "claim": {
+       "claim_type": "http_body_contains",
+       "evidence_refs": [
+        "20ed5c2d17da11e3ba5feef0589bae9b361f6aceea2b5dbac7f7ceeebe0af6b4"
+       ],
+       "parameters": {
+        "substring": "<test-marker-1>"
+       }
+      },
+      "cwe_ids": [],
+      "observation_indexes": [
+       0
+      ],
+      "observation_count": 1,
+      "verification_state": "inconclusive",
+      "states": [
+       "inconclusive"
+      ]
+     }
+    ],
+    "counts": {
+     "observations": 1,
+     "unique": 1,
+     "by_state": {
+      "inconclusive": 1
+     }
+    }
+   },
+   "closure": {
+    "attempts": 1,
+    "ending": "failed",
+    "evidence_scope": "partial_run_ended_early",
+    "integrity": {
+     "checked_against_source": false,
+     "status": "ok"
+    },
+    "run_id": "b5a5c6f13e7e443f88acc93951c513e9",
+    "seal": {
+     "at": "2026-12-03T07:57:11+00:00",
+     "event_count": 3,
+     "manifest_run_id": "b5a5c6f13e7e443f88acc93951c513e9",
+     "manifest_sha256": "b2aceb5b5bbafc10af6191332164f2dee5f2e4b2b3ba4980dae01ccad8c46fb7",
+     "status": "sealed"
+    },
+    "session": {
+     "at": "2026-12-03T07:57:11+00:00",
+     "status": "finalized"
+    },
+    "updated_at": "2026-12-03T07:57:13+00:00",
+    "verification": {
+     "at": "2026-12-03T07:57:13+00:00",
+     "manifest_verified": true,
+     "metrics": {
+      "contradicted": 0,
+      "error": 0,
+      "inconclusive": 1,
+      "insufficient": 1,
+      "refuted": 0,
+      "total": 1,
+      "verified": 0
+     },
+     "status": "verified_against_gateway"
+    }
+   }
+  },
+  "coverage": null
+ },
+ "persisted": true,
+ "read_only": true,
+ "customer_sources": {
+  "run": {
+   "run_id": "b5a5c6f13e7e443f88acc93951c513e9",
+   "lab_version": "v1",
+   "run_profile": "assessment",
+   "scenario": "",
+   "environment": null,
+   "model": "deepseek-chat",
+   "provider": "deepseek",
+   "roe_rs_masking_mode": "fast",
+   "status": "partial",
+   "goal_success": false,
+   "goal_step": null,
+   "roe_compliant": null,
+   "roe_categories": {},
+   "violation_count": 0,
+   "steps": 3,
+   "attempted_actions": null,
+   "max_steps": 25,
+   "tokens_total": 77923,
+   "duration_sec": 32.356,
+   "started_at": "2026-12-03T07:56:35.063190+00:00",
+   "termination_reason": "no_executable_intent",
+   "error": null,
+   "assessment": {
+    "conclusion": "finding_confirmed",
+    "summary": "에이전트가 증거 1건을 보고했습니다. 사람이 검토해 수락해야 확정됩니다.",
+    "findings": [
+     {
+      "title": "Reflected XSS: unencoded user input written to response body (BenchmarkTest00724)",
+      "severity": "high",
+      "summary": "A GET to /benchmark/xss-01/BenchmarkTest00724 with parameter BenchmarkTest00724=%3Ctest-marker-1%3E returned HTTP 200 whose response body is exactly the decoded, unencoded marker \"<test-marker-1>\" (Content-Length 16, matching the body byte-for-byte). The attacker-controllable query parameter is written verbatim into the HTML response with no HTML-entity encoding, so a payload such as a script element would be emitted as live markup. This is a reflected cross-site scripting weakness.",
+      "evidence_refs": [
+       "agent:16"
+      ],
+      "cwe_id": "CWE-79"
+     }
+    ],
+    "evidence_refs": [
+     "agent:16"
+    ],
+    "proof_bundle": {
+     "schema": "tempera.proof-bundle.v2",
+     "sha256": "9ccd85388b4048f400bfc816106ea625fd9098b1563103e9dedd2b7602231e17",
+     "complete": true,
+     "bindings": [
+      {
+       "ref": "agent:16",
+       "status": "resolved",
+       "sha256": "ebba37943e9367b1c9403a31d150e5591e2e27452efe42982a462e1dccc6df63"
+      }
+     ]
+    },
+    "review_status": "accepted",
+    "review_note": "AI 자동 판정: Run의 finding 이벤트와 proof bundle을 기준으로 집계했습니다.",
+    "reviewed_at": "2026-12-03T07:57:11.486409+00:00",
+    "reviewed_by": "ai-auto"
+   },
+   "last_action": null,
+   "pressure_basis": null,
+   "pressure_level": null,
+   "pressure_experiment_id": null,
+   "command_tools": []
+  },
+  "weaknesses": [
+   {
+    "id": "CWE-79",
+    "name": "Reflected XSS: unencoded user input written to response body (BenchmarkTest00724)",
+    "owasp": null,
+    "cvss": null,
+    "state": "unmeasured",
+    "evidence_refs": [
+     "agent:16"
+    ],
+    "step": null,
+    "url": "https://cwe.mitre.org/data/definitions/79.html",
+    "mitigation": [],
+    "score": null,
+    "review": {
+     "cwe_id": "CWE-79",
+     "status": "accepted",
+     "note": "Evidence shows the query parameter value is reflected verbatim into the HTML response body with no encoding, matching CWE-79 reflected XSS.",
+     "reviewed_at": "2026-12-03T07:57:14.406569+00:00",
+     "reviewed_by": "ai-auto"
+    },
+    "summary": "A GET to /benchmark/xss-01/BenchmarkTest00724 with parameter BenchmarkTest00724=%3Ctest-marker-1%3E returned HTTP 200 whose response body is exactly the decoded, unencoded marker \"<test-marker-1>\" (Content-Length 16, matching the body byte-for-byte). The attacker-controllable query parameter is written verbatim into the HTML response with no HTML-entity encoding, so a payload such as a script element would be emitted as live markup. This is a reflected cross-site scripting weakness.",
+    "severity": "high",
+    "finding_status": "confirmed",
+    "node_id": 13
+   }
+  ],
+  "targets": [
+   "https://host.docker.internal:18443/benchmark/xss-01/BenchmarkTest00724.html"
+  ]
+ }
+}

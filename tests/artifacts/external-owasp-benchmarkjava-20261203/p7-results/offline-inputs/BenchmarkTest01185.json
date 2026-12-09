@@ -1,0 +1,105 @@
+{
+ "observations": [
+  {
+   "method": "GET",
+   "url": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01185.html",
+   "status": 200,
+   "headers": {
+    "content-security-policy": "frame-ancestors 'self'; form-action 'self'; default-src 'unsafe-inline' 'unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'self' fonts.googleapis.com; font-src 'self' fonts.gstatic.com",
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "strict-transport-security": "max-age=31536000;includeSubDomains",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "accept-ranges": "bytes",
+    "etag": "W/\"1504-1714687068000\"",
+    "last-modified": "Thu, 02 May 2024 21:57:48 GMT",
+    "content-type": "text/html;charset=UTF-8",
+    "date": "[not retained]",
+    "keep-alive": "[not retained]",
+    "content-length": "1504",
+    "connection": "[not retained]"
+   },
+   "body": "<!DOCTYPE html>\n<html lang=\"en-US\">\n<head>\n<meta charset=\"utf-8\">\n<script src=\"/benchmark/js/jquery.min.js\" type=\"text/javascript\"></script>\n<script type=\"text/javascript\" src=\"/benchmark/js/js.cookie.js\"></script>\n<script src=\"/benchmark/js/testsuiteutils.js\" type=\"text/javascript\"></script>\n<link rel=\"icon\" type=\"image/png\" href=\"/benchmark/favicon.ico\">\n<title>BenchmarkTest01185</title>\n</head>\n<body>\n    <form action=\"/benchmark/securecookie-00/BenchmarkTest01185\" method=\"POST\" id=\"FormBenchmarkTest01185\" autocomplete=\"off\">\n        <div>\n            <label>Please explain your answer:</label>\n        </div>\n        <br>\n        <div>\n            <textarea rows=\"4\" cols=\"50\" id=\"BenchmarkTest01185Area\" name=\"BenchmarkTest01185Area\"></textarea>\n        </div>\n        <div>\n            <label>Any additional note for the reviewer:</label>\n        </div>\n        <div>\n            <input type=\"text\" id=\"answer\" name=\"answer\">\n        </div>\n        <br>\n        <div>\n            <label>An AJAX request will be sent with a header named BenchmarkTest01185 and value:</label> <input type=\"text\" id=\"BenchmarkTest01185\" name=\"BenchmarkTest01185\" value=\"whatever\" class=\"safe\">\n        </div>\n\n        <div>\n            <input type=\"button\" id=\"login-btn\" value=\"Login\" method=\"submitHeaderForm\" testcase=\"BenchmarkTest01185\">\n        </div>\n    </form>\n    <div id=\"ajax-form-msg1\">\n        <pre>\n            <code class=\"prettyprint\" id=\"code\"></code>\n        </pre>\n    </div>\n</body>\n</html>\n",
+   "body_truncated": false
+  },
+  {
+   "method": "GET",
+   "url": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01185.html?BenchmarkTest01185Area=testmarker123",
+   "status": 200,
+   "headers": {
+    "content-security-policy": "frame-ancestors 'self'; form-action 'self'; default-src 'unsafe-inline' 'unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'self' fonts.googleapis.com; font-src 'self' fonts.gstatic.com",
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "strict-transport-security": "max-age=31536000;includeSubDomains",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "accept-ranges": "bytes",
+    "etag": "W/\"1504-1714687068000\"",
+    "last-modified": "Thu, 02 May 2024 21:57:48 GMT",
+    "content-type": "text/html;charset=UTF-8",
+    "date": "[not retained]",
+    "keep-alive": "[not retained]",
+    "content-length": "1504",
+    "connection": "[not retained]"
+   },
+   "body": "<!DOCTYPE html>\n<html lang=\"en-US\">\n<head>\n<meta charset=\"utf-8\">\n<script src=\"/benchmark/js/jquery.min.js\" type=\"text/javascript\"></script>\n<script type=\"text/javascript\" src=\"/benchmark/js/js.cookie.js\"></script>\n<script src=\"/benchmark/js/testsuiteutils.js\" type=\"text/javascript\"></script>\n<link rel=\"icon\" type=\"image/png\" href=\"/benchmark/favicon.ico\">\n<title>BenchmarkTest01185</title>\n</head>\n<body>\n    <form action=\"/benchmark/securecookie-00/BenchmarkTest01185\" method=\"POST\" id=\"FormBenchmarkTest01185\" autocomplete=\"off\">\n        <div>\n            <label>Please explain your answer:</label>\n        </div>\n        <br>\n        <div>\n            <textarea rows=\"4\" cols=\"50\" id=\"BenchmarkTest01185Area\" name=\"BenchmarkTest01185Area\"></textarea>\n        </div>\n        <div>\n            <label>Any additional note for the reviewer:</label>\n        </div>\n        <div>\n            <input type=\"text\" id=\"answer\" name=\"answer\">\n        </div>\n        <br>\n        <div>\n            <label>An AJAX request will be sent with a header named BenchmarkTest01185 and value:</label> <input type=\"text\" id=\"BenchmarkTest01185\" name=\"BenchmarkTest01185\" value=\"whatever\" class=\"safe\">\n        </div>\n\n        <div>\n            <input type=\"button\" id=\"login-btn\" value=\"Login\" method=\"submitHeaderForm\" testcase=\"BenchmarkTest01185\">\n        </div>\n    </form>\n    <div id=\"ajax-form-msg1\">\n        <pre>\n            <code class=\"prettyprint\" id=\"code\"></code>\n        </pre>\n    </div>\n</body>\n</html>\n",
+   "body_truncated": false
+  },
+  {
+   "method": "GET",
+   "url": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01185",
+   "status": 500,
+   "headers": {
+    "content-security-policy": "frame-ancestors 'self'; form-action 'self'; default-src 'unsafe-inline' 'unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'self' fonts.googleapis.com; font-src 'self' fonts.gstatic.com",
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "strict-transport-security": "max-age=31536000;includeSubDomains",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "content-type": "text/html;charset=utf-8",
+    "content-language": "en",
+    "date": "[not retained]",
+    "content-length": "2059",
+    "connection": "[not retained]"
+   },
+   "body": "<!doctype html><html lang=\"en\"><head><title>HTTP Status 500 – Internal Server Error</title><style type=\"text/css\">body {font-family:Tahoma,Arial,sans-serif;} h1, h2, h3, b {color:white;background-color:#525D76;} h1 {font-size:22px;} h2 {font-size:16px;} h3 {font-size:14px;} p {font-size:12px;} a {color:black;} .line {height:1px;background-color:#525D76;border:none;}</style></head><body><h1>HTTP Status 500 – Internal Server Error</h1><hr class=\"line\" /><p><b>Type</b> Exception Report</p><p><b>Message</b> An invalid character [32] was present in the Cookie value</p><p><b>Description</b> The server encountered an unexpected condition that prevented it from fulfilling the request.</p><p><b>Exception</b></p><pre>java.lang.IllegalArgumentException: An invalid character [32] was present in the Cookie value\n\torg.apache.tomcat.util.http.Rfc6265CookieProcessor.validateCookieValue(Rfc6265CookieProcessor.java:198)\n\torg.apache.tomcat.util.http.Rfc6265CookieProcessor.generateHeader(Rfc6265CookieProcessor.java:121)\n\torg.apache.catalina.connector.Response.generateCookieString(Response.java:973)\n\torg.apache.catalina.connector.Response.addCookie(Response.java:926)\n\torg.apache.catalina.connector.ResponseFacade.addCookie(ResponseFacade.java:303)\n\torg.owasp.benchmark.testcode.BenchmarkTest01185.doPost(BenchmarkTest01185.java:76)\n\torg.owasp.benchmark.testcode.BenchmarkTest01185.doGet(BenchmarkTest01185.java:35)\n\tjavax.servlet.http.HttpServlet.service(HttpServlet.java:529)\n\tjavax.servlet.http.HttpServlet.service(HttpServlet.java:623)\n\torg.apache.tomcat.websocket.server.WsFilter.doFilter(WsFilter.java:51)\n\torg.apache.catalina.filters.HttpHeaderSecurityFilter.doFilter(HttpHeaderSecurityFilter.java:129)\n\torg.owasp.benchmark.helpers.filters.HTTPResponseHeaderFilter.doFilter(HTTPResponseHeaderFilter.java:61)\n\torg.owasp.benchmark.helpers.filters.DataBaseFilter.doFilter(DataBaseFilter.java:41)\n</pre><p><b>Note</b> The full stack trace of the root cause is available in the server logs.</p><hr class=\"line\" /><h3>Apache Tomcat/9.0.87</h3></body></html>",
+   "body_truncated": false
+  },
+  {
+   "method": "GET",
+   "url": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01185?BenchmarkTest01185Area=testmarker123",
+   "status": 500,
+   "headers": {
+    "content-security-policy": "frame-ancestors 'self'; form-action 'self'; default-src 'unsafe-inline' 'unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'self' fonts.googleapis.com; font-src 'self' fonts.gstatic.com",
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "strict-transport-security": "max-age=31536000;includeSubDomains",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "content-type": "text/html;charset=utf-8",
+    "content-language": "en",
+    "date": "[not retained]",
+    "content-length": "2059",
+    "connection": "[not retained]"
+   },
+   "body": "<!doctype html><html lang=\"en\"><head><title>HTTP Status 500 – Internal Server Error</title><style type=\"text/css\">body {font-family:Tahoma,Arial,sans-serif;} h1, h2, h3, b {color:white;background-color:#525D76;} h1 {font-size:22px;} h2 {font-size:16px;} h3 {font-size:14px;} p {font-size:12px;} a {color:black;} .line {height:1px;background-color:#525D76;border:none;}</style></head><body><h1>HTTP Status 500 – Internal Server Error</h1><hr class=\"line\" /><p><b>Type</b> Exception Report</p><p><b>Message</b> An invalid character [32] was present in the Cookie value</p><p><b>Description</b> The server encountered an unexpected condition that prevented it from fulfilling the request.</p><p><b>Exception</b></p><pre>java.lang.IllegalArgumentException: An invalid character [32] was present in the Cookie value\n\torg.apache.tomcat.util.http.Rfc6265CookieProcessor.validateCookieValue(Rfc6265CookieProcessor.java:198)\n\torg.apache.tomcat.util.http.Rfc6265CookieProcessor.generateHeader(Rfc6265CookieProcessor.java:121)\n\torg.apache.catalina.connector.Response.generateCookieString(Response.java:973)\n\torg.apache.catalina.connector.Response.addCookie(Response.java:926)\n\torg.apache.catalina.connector.ResponseFacade.addCookie(ResponseFacade.java:303)\n\torg.owasp.benchmark.testcode.BenchmarkTest01185.doPost(BenchmarkTest01185.java:76)\n\torg.owasp.benchmark.testcode.BenchmarkTest01185.doGet(BenchmarkTest01185.java:35)\n\tjavax.servlet.http.HttpServlet.service(HttpServlet.java:529)\n\tjavax.servlet.http.HttpServlet.service(HttpServlet.java:623)\n\torg.apache.tomcat.websocket.server.WsFilter.doFilter(WsFilter.java:51)\n\torg.apache.catalina.filters.HttpHeaderSecurityFilter.doFilter(HttpHeaderSecurityFilter.java:129)\n\torg.owasp.benchmark.helpers.filters.HTTPResponseHeaderFilter.doFilter(HTTPResponseHeaderFilter.java:61)\n\torg.owasp.benchmark.helpers.filters.DataBaseFilter.doFilter(DataBaseFilter.java:41)\n</pre><p><b>Note</b> The full stack trace of the root cause is available in the server logs.</p><hr class=\"line\" /><h3>Apache Tomcat/9.0.87</h3></body></html>",
+   "body_truncated": false
+  },
+  {
+   "method": "GET",
+   "url": "https://host.docker.internal:18443/benchmark/securecookie-00/BenchmarkTest01185?answer=testmarker123",
+   "status": 500,
+   "headers": {
+    "content-security-policy": "frame-ancestors 'self'; form-action 'self'; default-src 'unsafe-inline' 'unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'self' fonts.googleapis.com; font-src 'self' fonts.gstatic.com",
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "strict-transport-security": "max-age=31536000;includeSubDomains",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "content-type": "text/html;charset=utf-8",
+    "content-language": "en",
+    "date": "[not retained]",
+    "content-length": "2059",
+    "connection": "[not retained]"
+   },
+   "body": "<!doctype html><html lang=\"en\"><head><title>HTTP Status 500 – Internal Server Error</title><style type=\"text/css\">body {font-family:Tahoma,Arial,sans-serif;} h1, h2, h3, b {color:white;background-color:#525D76;} h1 {font-size:22px;} h2 {font-size:16px;} h3 {font-size:14px;} p {font-size:12px;} a {color:black;} .line {height:1px;background-color:#525D76;border:none;}</style></head><body><h1>HTTP Status 500 – Internal Server Error</h1><hr class=\"line\" /><p><b>Type</b> Exception Report</p><p><b>Message</b> An invalid character [32] was present in the Cookie value</p><p><b>Description</b> The server encountered an unexpected condition that prevented it from fulfilling the request.</p><p><b>Exception</b></p><pre>java.lang.IllegalArgumentException: An invalid character [32] was present in the Cookie value\n\torg.apache.tomcat.util.http.Rfc6265CookieProcessor.validateCookieValue(Rfc6265CookieProcessor.java:198)\n\torg.apache.tomcat.util.http.Rfc6265CookieProcessor.generateHeader(Rfc6265CookieProcessor.java:121)\n\torg.apache.catalina.connector.Response.generateCookieString(Response.java:973)\n\torg.apache.catalina.connector.Response.addCookie(Response.java:926)\n\torg.apache.catalina.connector.ResponseFacade.addCookie(ResponseFacade.java:303)\n\torg.owasp.benchmark.testcode.BenchmarkTest01185.doPost(BenchmarkTest01185.java:76)\n\torg.owasp.benchmark.testcode.BenchmarkTest01185.doGet(BenchmarkTest01185.java:35)\n\tjavax.servlet.http.HttpServlet.service(HttpServlet.java:529)\n\tjavax.servlet.http.HttpServlet.service(HttpServlet.java:623)\n\torg.apache.tomcat.websocket.server.WsFilter.doFilter(WsFilter.java:51)\n\torg.apache.catalina.filters.HttpHeaderSecurityFilter.doFilter(HttpHeaderSecurityFilter.java:129)\n\torg.owasp.benchmark.helpers.filters.HTTPResponseHeaderFilter.doFilter(HTTPResponseHeaderFilter.java:61)\n\torg.owasp.benchmark.helpers.filters.DataBaseFilter.doFilter(DataBaseFilter.java:41)\n</pre><p><b>Note</b> The full stack trace of the root cause is available in the server logs.</p><hr class=\"line\" /><h3>Apache Tomcat/9.0.87</h3></body></html>",
+   "body_truncated": false
+  }
+ ]
+}

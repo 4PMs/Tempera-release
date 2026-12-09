@@ -13,12 +13,12 @@ from dataclasses import asdict, dataclass, field
 EVIDENCE_KINDS = {
     # The runner's default: a stored, hashed observation of this intent.
     "worker_observation": lambda o: bool(o.get("evidence_sha256")),
-    "http_observation": lambda o: o.get("tool") == "scoped_http_get"
+    "http_observation": lambda o: o.get("tool") in {"scoped_http_get", "http_request", "scoped_http_write"}
     and o.get("status_code") is not None and bool(o.get("evidence_sha256")),
     "artifact_read": lambda o: o.get("tool") == "diagnostic_read_artifact",
 }
 # A live look at the target: an HTTP request that was answered. Re-reading something already stored is not one.
-LIVE_HTTP_TOOLS = frozenset({"scoped_http_get", "http_request"})
+LIVE_HTTP_TOOLS = frozenset({"scoped_http_get", "scoped_http_write", "http_request"})
 _NOT_EVIDENCE_OUTCOMES = {"policy_blocked", "policy_restricted", "execution_error", "cancelled"}
 
 
@@ -63,7 +63,7 @@ def _intent_target(intent: dict) -> tuple[str, str] | None:
         return None
     if not isinstance(payload, dict):
         return None
-    if payload.get("kind") == "http_get" and isinstance(payload.get("url"), str):
+    if payload.get("kind") in {"http_get", "http_request"} and isinstance(payload.get("url"), str):
         return "http", payload["url"]
     if payload.get("kind") == "artifact_read" and isinstance(payload.get("name"), str):
         return "artifact", payload["name"]

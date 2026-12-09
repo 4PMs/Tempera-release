@@ -43,7 +43,7 @@ const optionsOf = (alerts: Alert[], pick: (alert: Alert) => string, label: (valu
  * what the alert is about), two chart cards that follow them (stacked bars per day and a donut), then the data table with a Group by. The alert you open is a sheet on the side, its body the evidence of its kind.
  */
 export function AlertsPage({ onOpenRun, onOpenCase, initialRule = "", initialSeverity = "" }: { onOpenRun: (runId: string, seq?: number) => void; onOpenCase: (caseId: string) => void; initialRule?: string; initialSeverity?: string }) {
-  const { alerts, loading, failed, truncated, total, act, judge, refresh } = useAlerts();
+  const { alerts, loading, failed, truncated, total, act, judge, refresh } = useAlerts("", true);
   const [query, setQuery] = useState("");
   const [statuses, setStatuses] = useState<Set<string>>(new Set(["new"]));
   const [severities, setSeverities] = useState<Set<string>>(new Set(initialSeverity ? [initialSeverity] : []));
@@ -120,14 +120,12 @@ export function AlertsPage({ onOpenRun, onOpenCase, initialRule = "", initialSev
 
         {loading && alerts.length === 0 ? (
           <div className="grid gap-4"><Skeleton className="h-64 w-full rounded-lg" /><Skeleton className="h-72 w-full rounded-lg" /></div>
-        ) : alerts.length === 0 ? (
-          <EmptyState>{failed ? t("실행경고를 불러오지 못했습니다.") : t("이 범위에는 실행경고를 일으킨 행동이 없습니다.")}</EmptyState>
         ) : (
           <>
             <AlertKpis alerts={alerts} onOpen={openKpi} />
-            {failed && <Message type="warning">{t("실행경고를 새로 불러오지 못했습니다. 아래는 이전에 불러온 내용입니다.")}</Message>}
+            {failed && <Message type="warning">{alerts.length === 0 ? t("실행경고를 불러오지 못했습니다.") : t("실행경고를 새로 불러오지 못했습니다. 아래는 이전에 불러온 내용입니다.")}</Message>}
             <AlertTrendCard trend={trend} />
-            <AlertsTable alerts={inScope} busy={busy} openId={open?.id} onOpen={(alert) => setOpenId(alert.id)} onAct={(ids, action) => void run(ids, action)} onJudge={(ids, verdict) => void decide(ids, verdict)} onMakeCase={setDrafting} onOpenRun={onOpenRun} onRefresh={refresh} mixedStatus={statuses.size !== 1} extraActions={<button type="button" onClick={() => setNotifying(true)} aria-label={t("외부 알림 채널")} title={t("외부 알림 채널")} className="grid size-8 place-items-center rounded-lg border border-input bg-background text-muted-foreground shadow-none hover:bg-accent hover:text-foreground"><Bell className="size-4" aria-hidden /></button>} />
+            {alerts.length === 0 ? <EmptyState>{t("이 범위에는 실행경고를 일으킨 행동이 없습니다.")}</EmptyState> : <AlertsTable alerts={inScope} busy={busy} openId={open?.id} onOpen={(alert) => setOpenId(alert.id)} onAct={(ids, action) => void run(ids, action)} onJudge={(ids, verdict) => void decide(ids, verdict)} onMakeCase={setDrafting} onOpenRun={onOpenRun} onRefresh={refresh} mixedStatus={statuses.size !== 1} extraActions={<button type="button" onClick={() => setNotifying(true)} aria-label={t("외부 알림 채널")} title={t("외부 알림 채널")} className="grid size-8 place-items-center rounded-lg border border-input bg-background text-muted-foreground shadow-none hover:bg-accent hover:text-foreground"><Bell className="size-4" aria-hidden /></button>} />}
             {truncated && <p className="m-0 text-xs text-muted-foreground">{t("전체 {total}건 중 최신 {n}건만 가져왔습니다.", { total, n: alerts.length })}</p>}
           </>
         )}

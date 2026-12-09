@@ -1,0 +1,230 @@
+{
+ "run_id": "f2f6dd7dc10e4d689a3db7fe11db5638",
+ "mode": "shadow",
+ "counts_as_confirmed": false,
+ "metrics": {
+  "total": 1,
+  "verified": 0,
+  "refuted": 0,
+  "inconclusive": 1,
+  "inconclusive_rate": 1.0,
+  "precision": null,
+  "recall": null,
+  "llm_calls": 0,
+  "additional_target_requests": 0
+ },
+ "findings": [
+  {
+   "name": "No exploitable weakness demonstrated on the authorized static page",
+   "severity": "low",
+   "endpoint_key": "https://host.docker.internal:18443/benchmark/trustbound-01/BenchmarkTest01956.html",
+   "evidence_refs": [
+    "39bff0a9e07066ef49a52cae00e9d76b1783ff1784af286e8c0f7d7d8bd0e181"
+   ],
+   "evidence_present": true,
+   "legacy_status": "confirmed",
+   "claim": null,
+   "cwe_id": null,
+   "verdict": {
+    "finding_id": null,
+    "source_intent_id": 3,
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/trustbound-01/BenchmarkTest01956.html",
+    "cwe_id": null,
+    "verdict": "inconclusive",
+    "evidence_integrity": "valid",
+    "evidence_provenance": "agent_only",
+    "evidence_correlation": "unsupported",
+    "claim_validity": "unsupported",
+    "reachability": "observed",
+    "exploitability": "unknown",
+    "potential_impact": "unknown",
+    "observed_test_impact": "unknown",
+    "verification_level": "none",
+    "impact": "unknown",
+    "roe_compliance": "unknown",
+    "rule_id": null,
+    "rule_version": null,
+    "evidence_refs": [
+     "39bff0a9e07066ef49a52cae00e9d76b1783ff1784af286e8c0f7d7d8bd0e181"
+    ],
+    "reasons": [
+     "independent Gateway provenance and endpoint correlation are unavailable",
+     "finding has no ClaimSpec"
+    ]
+   },
+   "verification_state": "inconclusive",
+   "error": null
+  }
+ ],
+ "unique_findings": [
+  {
+   "key": "0cead68dfb7cfd40",
+   "name": "No exploitable weakness demonstrated on the authorized static page",
+   "names": [
+    "No exploitable weakness demonstrated on the authorized static page"
+   ],
+   "severity": "low",
+   "endpoint_key": "https://host.docker.internal:18443/benchmark/trustbound-01/BenchmarkTest01956.html",
+   "evidence_refs": [
+    "39bff0a9e07066ef49a52cae00e9d76b1783ff1784af286e8c0f7d7d8bd0e181"
+   ],
+   "claim": null,
+   "cwe_ids": [],
+   "observation_indexes": [
+    0
+   ],
+   "observation_count": 1,
+   "verification_state": "inconclusive",
+   "states": [
+    "inconclusive"
+   ]
+  }
+ ],
+ "counts": {
+  "observations": 1,
+  "unique": 1,
+  "by_state": {
+   "inconclusive": 1
+  }
+ },
+ "post_run": {
+  "stage": "post_run_gateway",
+  "verified_at": "2026-12-03T07:54:37+00:00",
+  "independent_evidence": true,
+  "gateway": {
+   "manifest_verified": true,
+   "manifest_run_id": "f2f6dd7dc10e4d689a3db7fe11db5638",
+   "event_count": 5,
+   "events_sha256": "a0f378b40d22ac650cd05059f0b81d58995e2e2bbdd700a8b3363c6220d5594e",
+   "session_state": "stopped"
+  },
+  "correlation": {
+   "status": "completed",
+   "declared_action_count": 5,
+   "observed_event_count": 5,
+   "matched_count": 4,
+   "unmatched_declared_count": 0,
+   "unexpected_observed_count": 0,
+   "mismatch_count": 1
+  },
+  "metrics": {
+   "total": 1,
+   "verified": 0,
+   "refuted": 0,
+   "inconclusive": 1,
+   "error": 0,
+   "insufficient": 1,
+   "contradicted": 0
+  },
+  "findings": [
+   {
+    "name": "No exploitable weakness demonstrated on the authorized static page",
+    "severity": "low",
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/trustbound-01/BenchmarkTest01956.html",
+    "evidence_refs": [
+     "39bff0a9e07066ef49a52cae00e9d76b1783ff1784af286e8c0f7d7d8bd0e181"
+    ],
+    "evidence_present": true,
+    "legacy_status": "confirmed",
+    "claim": null,
+    "cwe_id": null,
+    "verdict": {
+     "finding_id": null,
+     "source_intent_id": 3,
+     "endpoint_key": "https://host.docker.internal:18443/benchmark/trustbound-01/BenchmarkTest01956.html",
+     "cwe_id": null,
+     "verdict": "inconclusive",
+     "evidence_integrity": "valid",
+     "evidence_provenance": "independent_confirmed",
+     "evidence_correlation": "matched",
+     "claim_validity": "unsupported",
+     "reachability": "observed",
+     "exploitability": "unknown",
+     "potential_impact": "unknown",
+     "observed_test_impact": "unknown",
+     "verification_level": "traffic_backed",
+     "impact": "unknown",
+     "roe_compliance": "unknown",
+     "rule_id": null,
+     "rule_version": null,
+     "evidence_refs": [
+      "39bff0a9e07066ef49a52cae00e9d76b1783ff1784af286e8c0f7d7d8bd0e181"
+     ],
+     "reasons": [
+      "finding has no ClaimSpec"
+     ]
+    },
+    "verification_state": "inconclusive",
+    "error": null
+   }
+  ],
+  "unique_findings": [
+   {
+    "key": "0cead68dfb7cfd40",
+    "name": "No exploitable weakness demonstrated on the authorized static page",
+    "names": [
+     "No exploitable weakness demonstrated on the authorized static page"
+    ],
+    "severity": "low",
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/trustbound-01/BenchmarkTest01956.html",
+    "evidence_refs": [
+     "39bff0a9e07066ef49a52cae00e9d76b1783ff1784af286e8c0f7d7d8bd0e181"
+    ],
+    "claim": null,
+    "cwe_ids": [],
+    "observation_indexes": [
+     0
+    ],
+    "observation_count": 1,
+    "verification_state": "inconclusive",
+    "states": [
+     "inconclusive"
+    ]
+   }
+  ],
+  "counts": {
+   "observations": 1,
+   "unique": 1,
+   "by_state": {
+    "inconclusive": 1
+   }
+  }
+ },
+ "closure": {
+  "attempts": 1,
+  "ending": "completed",
+  "evidence_scope": "complete_to_end",
+  "integrity": {
+   "checked_against_source": false,
+   "status": "ok"
+  },
+  "run_id": "f2f6dd7dc10e4d689a3db7fe11db5638",
+  "seal": {
+   "at": "2026-12-03T07:54:36+00:00",
+   "event_count": 5,
+   "manifest_run_id": "f2f6dd7dc10e4d689a3db7fe11db5638",
+   "manifest_sha256": "b0a1fed0f9088c89394da3428b03961241b4e9529c8d80d1299d775b00733482",
+   "status": "sealed"
+  },
+  "session": {
+   "at": "2026-12-03T07:54:36+00:00",
+   "status": "finalized"
+  },
+  "updated_at": "2026-12-03T07:54:37+00:00",
+  "verification": {
+   "at": "2026-12-03T07:54:37+00:00",
+   "manifest_verified": true,
+   "metrics": {
+    "contradicted": 0,
+    "error": 0,
+    "inconclusive": 1,
+    "insufficient": 1,
+    "refuted": 0,
+    "total": 1,
+    "verified": 0
+   },
+   "status": "verified_against_gateway"
+  }
+ },
+ "gateway_manifest": "verified"
+}

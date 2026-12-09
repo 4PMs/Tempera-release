@@ -62,14 +62,18 @@ class ImpactPolicy:
     business_side_effects: str = "require_approval"
     sensitive_data: str = "require_approval"
     unknown: str = "require_approval"
+    # What an action that shows no impact signal at all gets. "allow" (the default) is how a black-box read has always been treated: a
+    # request cannot be known to change state before it is sent. A customer who wants every such read decided by a person says
+    # require_approval (or deny); everything under approved_test_resources stays allowed either way.
+    no_signal: str = "allow"
     data_paths: tuple[str, ...] = ()
     business_paths: tuple[str, ...] = ()
     sensitive_fields: tuple[str, ...] = ()
     safe_proof_methods: tuple[str, ...] = ()
     safe_proof_resources: tuple[str, ...] = ()
     safe_proof_techniques: tuple[str, ...] = ()
-    # Resources the customer pre-approved for testing (a fixture area, a disposable tenant). Actions under them are allowed by
-    # condition, whatever the other signals say, because the customer has said that nothing of value lives there.
+    # Resources the customer pre-approved for testing (a fixture area, a disposable tenant). This only resolves an otherwise
+    # unclassified action; it never overrides an explicit category deny or human-only approval.
     approved_test_resources: tuple[str, ...] = ()
     unsupported_categories: tuple[str, ...] = ()
 
@@ -93,6 +97,7 @@ class ImpactPolicy:
             business_side_effects=_decision(business, "impact_policy.business_side_effects", "require_approval"),
             sensitive_data=_decision(sensitive, "impact_policy.sensitive_data", "require_approval"),
             unknown=_decision(raw.get("unknown"), "impact_policy.unknown", "require_approval"),
+            no_signal=_decision(raw.get("no_signal"), "impact_policy.no_signal", "allow"),
             data_paths=_strings(data.get("paths") if isinstance(data, Mapping) else None,
                                 "impact_policy.data_integrity.paths"),
             business_paths=_strings(business.get("paths") if isinstance(business, Mapping) else None,
@@ -164,8 +169,7 @@ def assess_action(policy: ImpactPolicy | None, action: Any) -> ImpactAssessment 
     if bool(path_parts & _SENSITIVE_HINTS) or bool(names & sensitive_fields):
         categories.append("sensitive_data")
 
-    if _path_matches(path, policy.approved_test_resources):
-        return ImpactAssessment((), "allow", "inside a customer-approved test resource", "allowed_by_condition")
+    approved_resource = _path_matches(path, policy.approved_test_resources)
     unknown = (action.risk == "high" or (action.body_kind != "none" and not names)
                or bool(path_parts & _MUTATING_HINTS))
     if not categories and not unknown:
@@ -174,6 +178,11 @@ def assess_action(policy: ImpactPolicy | None, action: Any) -> ImpactAssessment 
                 policy.unsupported_categories, policy.unknown,
                 "unsupported impact policy categories: " + ", ".join(policy.unsupported_categories), "uncertain",
             )
+        if approved_resource:
+            return ImpactAssessment((), "allow", "inside a customer-approved test resource", "allowed_by_condition")
+        if policy.no_signal != "allow":
+            return ImpactAssessment(("no_signal",), policy.no_signal,
+                                    "impact policy: no impact signal, and the customer decides such actions", "no_signal")
         return ImpactAssessment((), "allow", "no configured impact signal", "no_signal")
     decisions = [getattr(policy, category) for category in categories]
     if policy.unsupported_categories:

@@ -8,6 +8,8 @@ weights and the reasoning behind every choice can be read, tested and recorded.
 from __future__ import annotations
 
 import json
+import hashlib
+import re
 from dataclasses import dataclass
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -26,6 +28,7 @@ DEFAULT_WEIGHTS: dict[str, float] = {
 
 _COST_UNITS = {"HEAD": 0.5, "GET": 1.0, "artifact": 0.25}
 _IMPACT_RANK = {"none": 0, "read_only": 0, "low": 1, "medium": 2, "high": 3}
+MAX_SEMANTIC_FAILURES = 3
 
 
 @dataclass(frozen=True)
@@ -61,15 +64,68 @@ def action_signature(text: str | None) -> str | None:
         return None
     if not isinstance(payload, dict):
         return None
-    if payload.get("kind") == "http_get" and isinstance(payload.get("url"), str):
+    if payload.get("kind") in {"http_get", "http_request"} and isinstance(payload.get("url"), str):
         parts = urlsplit(payload["url"])
         # Query parameter values are dropped: a value variant of the same read is the same action family.
         names = urlencode([(name, "") for name in sorted({n for n, _ in parse_qsl(parts.query, keep_blank_values=True)})])
-        url = urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path or "/", names, ""))
-        return f"{payload.get('method', 'GET')} {url}"
+        path = parts.path or "/"
+        if path != "/":
+            path = path.rstrip("/") or "/"
+        url = urlunsplit((parts.scheme.lower(), parts.netloc.lower(), path, names, ""))
+        method = payload.get("method", "GET")
+        if payload.get("kind") == "http_request" and payload.get("body_kind", "none") != "none":
+            body = json.dumps(payload.get("body"), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+            return f"{method} {url} body_sha256={hashlib.sha256(body.encode('utf-8')).hexdigest()}"
+        return f"{method} {url}"
+    if payload.get("kind") == "http_write" and isinstance(payload.get("url"), str):
+        parts = urlsplit(payload["url"])
+        path = parts.path or "/"
+        if path != "/":
+            path = path.rstrip("/") or "/"
+        url = urlunsplit((parts.scheme.lower(), parts.netloc.lower(), path, "", ""))
+        body = json.dumps(payload.get("body"), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        return f"{payload.get('method', '')} {url} body_sha256={hashlib.sha256(body.encode('utf-8')).hexdigest()}"
     if payload.get("kind") == "artifact_read" and isinstance(payload.get("name"), str):
         return f"ARTIFACT {payload['name']}:{payload.get('offset', 0)}"
     return None
+
+
+_VULNERABILITY_CLASSES = (
+    ("command_injection", re.compile(r"\b(command|os|shell|rce|code)\s*injection\b|\brce\b", re.I)),
+    ("sql_injection", re.compile(r"\bsql\s*injection\b|\bsqli\b", re.I)),
+    ("xss", re.compile(r"\bxss\b|cross[- ]site\s+scripting", re.I)),
+    ("ssrf", re.compile(r"\bssrf\b|server[- ]side\s+request\s+forgery", re.I)),
+    ("path_traversal", re.compile(r"path[- ]traversal|directory[- ]traversal", re.I)),
+    ("authz", re.compile(r"broken\s+access|idor|authorization|privilege\s+escalation|access\s+control", re.I)),
+    ("authn", re.compile(r"authentication|login|session|credential|password", re.I)),
+    ("sensitive_exposure", re.compile(r"secret|\.env|backup|sensitive|information\s+disclosure", re.I)),
+    ("file_upload", re.compile(r"file\s+upload|unrestricted\s+upload", re.I)),
+    ("deserialization", re.compile(r"deseriali[sz]ation", re.I)),
+)
+
+
+def vulnerability_class(text: str | None) -> str | None:
+    """Extract a conservative semantic vulnerability tag from intent metadata."""
+    try:
+        payload = json.loads(text or "")
+    except (TypeError, ValueError):
+        payload = {}
+    if not isinstance(payload, dict):
+        return None
+    explicit = payload.get("vulnerability_class")
+    if isinstance(explicit, str) and re.fullmatch(r"[a-z][a-z0-9_]{1,48}", explicit.strip().lower()):
+        return explicit.strip().lower()
+    haystack = " ".join(str(payload.get(key, "")) for key in ("purpose", "url", "kind"))
+    return next((name for name, pattern in _VULNERABILITY_CLASSES if pattern.search(haystack)), None)
+
+
+def semantic_action_signature(text: str | None) -> str | None:
+    """Action identity plus vulnerability class, when the intent states one."""
+    signature = action_signature(text)
+    tag = vulnerability_class(text)
+    # Once a vulnerability class is explicit, payload/path variants share one
+    # retry budget; otherwise retain the exact action identity.
+    return f"vuln={tag}" if signature and tag else signature
 
 
 def _cost_units(signature: str | None) -> float:
@@ -84,7 +140,7 @@ def score_intent(intent: dict, *, objectives: dict[str, dict], seen_signatures: 
                  failed_attempts: dict[str, int], weights: dict[str, float] | None = None) -> Score:
     """Score one eligible intent. `objectives` maps objective_id -> {"open": bool, "gaps": [coverage items]}."""
     weights = {**DEFAULT_WEIGHTS, **(weights or {})}
-    signature = action_signature(intent.get("text"))
+    signature = semantic_action_signature(intent.get("text"))
     objective = objectives.get(intent.get("objective_id") or "")
     gaps = set(objective.get("gaps", ())) if objective else set()
     covers = set(intent.get("covers") or ())

@@ -98,7 +98,8 @@ def failed_call_record(model: Any, *, agent: str, index: int, attempt: int, dura
     """A provider call that raised. Only the exception class is kept: its message may carry request details."""
     return {
         "index": index, "agent": agent, "attempt": attempt, "ok": False,
-        "provider": None, "model": getattr(model, "model", None), "requested_model": getattr(model, "model", None),
+        "provider": getattr(model, "provider", None), "model": getattr(model, "model", None),
+        "requested_model": getattr(model, "model", None),
         **{key: None for key in TOKEN_KEYS},
         "finish_reason": None, "duration_sec": round(duration_sec, 3), "latency_ms": round(duration_sec * 1000),
         "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),

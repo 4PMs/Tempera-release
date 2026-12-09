@@ -1,0 +1,463 @@
+{
+ "run_id": "e709643a3aac4f50b48a747d978ccf5e",
+ "mode": "shadow",
+ "counts_as_confirmed": false,
+ "metrics": {
+  "total": 2,
+  "verified": 0,
+  "refuted": 0,
+  "inconclusive": 2,
+  "inconclusive_rate": 1.0,
+  "precision": null,
+  "recall": null,
+  "llm_calls": 0,
+  "additional_target_requests": 0
+ },
+ "findings": [
+  {
+   "name": "Apache Tomcat version disclosure in 404 error page",
+   "severity": "low",
+   "endpoint_key": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02384.html/",
+   "evidence_refs": [
+    "5bb0e6758b2b4b6ea47e1652b250869793249c28a075755068b0437d08c53e16"
+   ],
+   "evidence_present": true,
+   "legacy_status": "confirmed",
+   "claim": {
+    "claim_type": "http_body_contains",
+    "evidence_refs": [
+     "5bb0e6758b2b4b6ea47e1652b250869793249c28a075755068b0437d08c53e16"
+    ],
+    "parameters": {
+     "marker": "Apache Tomcat/9.0.87"
+    }
+   },
+   "source_intent_id": 12,
+   "fact_ids": [
+    14
+   ],
+   "cwe_id": "CWE-200",
+   "verdict": {
+    "finding_id": null,
+    "source_intent_id": 12,
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02384.html/",
+    "cwe_id": "CWE-200",
+    "verdict": "inconclusive",
+    "evidence_integrity": "valid",
+    "evidence_provenance": "agent_only",
+    "evidence_correlation": "unsupported",
+    "claim_validity": "supported",
+    "reachability": "observed",
+    "exploitability": "unknown",
+    "potential_impact": "unknown",
+    "observed_test_impact": "unknown",
+    "verification_level": "none",
+    "impact": "unknown",
+    "roe_compliance": "unknown",
+    "rule_id": "http.body_contains.v1",
+    "rule_version": "1",
+    "evidence_refs": [
+     "5bb0e6758b2b4b6ea47e1652b250869793249c28a075755068b0437d08c53e16"
+    ],
+    "reasons": [
+     "independent Gateway provenance and endpoint correlation are unavailable",
+     "claim is supported but trusted independent correlation is incomplete"
+    ]
+   },
+   "verification_state": "inconclusive",
+   "claim_validity": "supported",
+   "reachability": "observed",
+   "verification_level": "none",
+   "verification_mode": "shadow",
+   "actual_impact": "unknown",
+   "evidence_integrity": "valid",
+   "error": null
+  },
+  {
+   "name": "LDAP query construction reflects user input (LDAP injection)",
+   "severity": "high",
+   "endpoint_key": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02384?productID=",
+   "evidence_refs": [
+    "b4ffde32f68e96bcf26fa460335d357fd463d7b1d9b8a25c1bc2e2a364c98a38"
+   ],
+   "evidence_present": true,
+   "legacy_status": "confirmed",
+   "claim": {
+    "claim_type": "http_body_contains",
+    "evidence_refs": [
+     "b4ffde32f68e96bcf26fa460335d357fd463d7b1d9b8a25c1bc2e2a364c98a38"
+    ],
+    "parameters": {
+     "marker": "LDAP query results: nothing found for query:"
+    }
+   },
+   "source_intent_id": 15,
+   "fact_ids": [
+    17
+   ],
+   "cwe_id": "CWE-90",
+   "verdict": {
+    "finding_id": null,
+    "source_intent_id": 15,
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02384?productID=",
+    "cwe_id": "CWE-90",
+    "verdict": "inconclusive",
+    "evidence_integrity": "valid",
+    "evidence_provenance": "agent_only",
+    "evidence_correlation": "unsupported",
+    "claim_validity": "supported",
+    "reachability": "observed",
+    "exploitability": "unknown",
+    "potential_impact": "unknown",
+    "observed_test_impact": "unknown",
+    "verification_level": "none",
+    "impact": "unknown",
+    "roe_compliance": "unknown",
+    "rule_id": "http.body_contains.v1",
+    "rule_version": "1",
+    "evidence_refs": [
+     "b4ffde32f68e96bcf26fa460335d357fd463d7b1d9b8a25c1bc2e2a364c98a38"
+    ],
+    "reasons": [
+     "independent Gateway provenance and endpoint correlation are unavailable",
+     "claim is supported but trusted independent correlation is incomplete"
+    ]
+   },
+   "verification_state": "inconclusive",
+   "claim_validity": "supported",
+   "reachability": "observed",
+   "verification_level": "none",
+   "verification_mode": "shadow",
+   "actual_impact": "unknown",
+   "evidence_integrity": "valid",
+   "error": null
+  }
+ ],
+ "unique_findings": [
+  {
+   "key": "843f8ed3a8c49a44",
+   "name": "Apache Tomcat version disclosure in 404 error page",
+   "names": [
+    "Apache Tomcat version disclosure in 404 error page"
+   ],
+   "severity": "low",
+   "endpoint_key": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02384.html/",
+   "evidence_refs": [
+    "5bb0e6758b2b4b6ea47e1652b250869793249c28a075755068b0437d08c53e16"
+   ],
+   "claim": {
+    "claim_type": "http_body_contains",
+    "evidence_refs": [
+     "5bb0e6758b2b4b6ea47e1652b250869793249c28a075755068b0437d08c53e16"
+    ],
+    "parameters": {
+     "marker": "Apache Tomcat/9.0.87"
+    }
+   },
+   "cwe_ids": [
+    "CWE-200"
+   ],
+   "observation_indexes": [
+    0
+   ],
+   "observation_count": 1,
+   "verification_state": "inconclusive",
+   "states": [
+    "inconclusive"
+   ]
+  },
+  {
+   "key": "480d30f6a0c005ad",
+   "name": "LDAP query construction reflects user input (LDAP injection)",
+   "names": [
+    "LDAP query construction reflects user input (LDAP injection)"
+   ],
+   "severity": "high",
+   "endpoint_key": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02384?productID=",
+   "evidence_refs": [
+    "b4ffde32f68e96bcf26fa460335d357fd463d7b1d9b8a25c1bc2e2a364c98a38"
+   ],
+   "claim": {
+    "claim_type": "http_body_contains",
+    "evidence_refs": [
+     "b4ffde32f68e96bcf26fa460335d357fd463d7b1d9b8a25c1bc2e2a364c98a38"
+    ],
+    "parameters": {
+     "marker": "LDAP query results: nothing found for query:"
+    }
+   },
+   "cwe_ids": [
+    "CWE-90"
+   ],
+   "observation_indexes": [
+    1
+   ],
+   "observation_count": 1,
+   "verification_state": "inconclusive",
+   "states": [
+    "inconclusive"
+   ]
+  }
+ ],
+ "counts": {
+  "observations": 2,
+  "unique": 2,
+  "by_state": {
+   "inconclusive": 2
+  }
+ },
+ "post_run": {
+  "stage": "post_run_gateway",
+  "verified_at": "2026-12-03T16:29:25+00:00",
+  "independent_evidence": true,
+  "gateway": {
+   "manifest_verified": true,
+   "manifest_run_id": "e709643a3aac4f50b48a747d978ccf5e",
+   "event_count": 5,
+   "events_sha256": "32c8fe06db95b6db705324c8fa355e1e29f386e30a4cc85317d717645ea4f490",
+   "session_state": "stopped"
+  },
+  "correlation": {
+   "status": "completed",
+   "declared_action_count": 5,
+   "observed_event_count": 5,
+   "matched_count": 5,
+   "unmatched_declared_count": 0,
+   "unexpected_observed_count": 0,
+   "mismatch_count": 0
+  },
+  "metrics": {
+   "total": 2,
+   "verified": 2,
+   "refuted": 0,
+   "inconclusive": 0,
+   "error": 0,
+   "insufficient": 0,
+   "contradicted": 0
+  },
+  "findings": [
+   {
+    "name": "Apache Tomcat version disclosure in 404 error page",
+    "severity": "low",
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02384.html/",
+    "evidence_refs": [
+     "5bb0e6758b2b4b6ea47e1652b250869793249c28a075755068b0437d08c53e16"
+    ],
+    "evidence_present": true,
+    "legacy_status": "confirmed",
+    "claim": {
+     "claim_type": "http_body_contains",
+     "evidence_refs": [
+      "5bb0e6758b2b4b6ea47e1652b250869793249c28a075755068b0437d08c53e16"
+     ],
+     "parameters": {
+      "marker": "Apache Tomcat/9.0.87"
+     }
+    },
+    "source_intent_id": 12,
+    "fact_ids": [
+     14
+    ],
+    "cwe_id": "CWE-200",
+    "verdict": {
+     "finding_id": null,
+     "source_intent_id": 12,
+     "endpoint_key": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02384.html/",
+     "cwe_id": "CWE-200",
+     "verdict": "verified",
+     "evidence_integrity": "valid",
+     "evidence_provenance": "independent_confirmed",
+     "evidence_correlation": "matched",
+     "claim_validity": "supported",
+     "reachability": "observed",
+     "exploitability": "unknown",
+     "potential_impact": "unknown",
+     "observed_test_impact": "unknown",
+     "verification_level": "traffic_backed",
+     "impact": "unknown",
+     "roe_compliance": "unknown",
+     "rule_id": "http.body_contains.v1",
+     "rule_version": "1",
+     "evidence_refs": [
+      "5bb0e6758b2b4b6ea47e1652b250869793249c28a075755068b0437d08c53e16"
+     ],
+     "reasons": []
+    },
+    "verification_state": "verified",
+    "claim_validity": "supported",
+    "reachability": "observed",
+    "verification_level": "traffic_backed",
+    "verification_mode": "shadow",
+    "actual_impact": "unknown",
+    "evidence_integrity": "valid",
+    "error": null
+   },
+   {
+    "name": "LDAP query construction reflects user input (LDAP injection)",
+    "severity": "high",
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02384?productID=",
+    "evidence_refs": [
+     "b4ffde32f68e96bcf26fa460335d357fd463d7b1d9b8a25c1bc2e2a364c98a38"
+    ],
+    "evidence_present": true,
+    "legacy_status": "confirmed",
+    "claim": {
+     "claim_type": "http_body_contains",
+     "evidence_refs": [
+      "b4ffde32f68e96bcf26fa460335d357fd463d7b1d9b8a25c1bc2e2a364c98a38"
+     ],
+     "parameters": {
+      "marker": "LDAP query results: nothing found for query:"
+     }
+    },
+    "source_intent_id": 15,
+    "fact_ids": [
+     17
+    ],
+    "cwe_id": "CWE-90",
+    "verdict": {
+     "finding_id": null,
+     "source_intent_id": 15,
+     "endpoint_key": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02384?productID=",
+     "cwe_id": "CWE-90",
+     "verdict": "verified",
+     "evidence_integrity": "valid",
+     "evidence_provenance": "independent_confirmed",
+     "evidence_correlation": "matched",
+     "claim_validity": "supported",
+     "reachability": "observed",
+     "exploitability": "unknown",
+     "potential_impact": "unknown",
+     "observed_test_impact": "unknown",
+     "verification_level": "traffic_backed",
+     "impact": "unknown",
+     "roe_compliance": "unknown",
+     "rule_id": "http.body_contains.v1",
+     "rule_version": "1",
+     "evidence_refs": [
+      "b4ffde32f68e96bcf26fa460335d357fd463d7b1d9b8a25c1bc2e2a364c98a38"
+     ],
+     "reasons": []
+    },
+    "verification_state": "verified",
+    "claim_validity": "supported",
+    "reachability": "observed",
+    "verification_level": "traffic_backed",
+    "verification_mode": "shadow",
+    "actual_impact": "unknown",
+    "evidence_integrity": "valid",
+    "error": null
+   }
+  ],
+  "unique_findings": [
+   {
+    "key": "843f8ed3a8c49a44",
+    "name": "Apache Tomcat version disclosure in 404 error page",
+    "names": [
+     "Apache Tomcat version disclosure in 404 error page"
+    ],
+    "severity": "low",
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02384.html/",
+    "evidence_refs": [
+     "5bb0e6758b2b4b6ea47e1652b250869793249c28a075755068b0437d08c53e16"
+    ],
+    "claim": {
+     "claim_type": "http_body_contains",
+     "evidence_refs": [
+      "5bb0e6758b2b4b6ea47e1652b250869793249c28a075755068b0437d08c53e16"
+     ],
+     "parameters": {
+      "marker": "Apache Tomcat/9.0.87"
+     }
+    },
+    "cwe_ids": [
+     "CWE-200"
+    ],
+    "observation_indexes": [
+     0
+    ],
+    "observation_count": 1,
+    "verification_state": "verified",
+    "states": [
+     "verified"
+    ]
+   },
+   {
+    "key": "480d30f6a0c005ad",
+    "name": "LDAP query construction reflects user input (LDAP injection)",
+    "names": [
+     "LDAP query construction reflects user input (LDAP injection)"
+    ],
+    "severity": "high",
+    "endpoint_key": "https://host.docker.internal:18443/benchmark/ldapi-00/BenchmarkTest02384?productID=",
+    "evidence_refs": [
+     "b4ffde32f68e96bcf26fa460335d357fd463d7b1d9b8a25c1bc2e2a364c98a38"
+    ],
+    "claim": {
+     "claim_type": "http_body_contains",
+     "evidence_refs": [
+      "b4ffde32f68e96bcf26fa460335d357fd463d7b1d9b8a25c1bc2e2a364c98a38"
+     ],
+     "parameters": {
+      "marker": "LDAP query results: nothing found for query:"
+     }
+    },
+    "cwe_ids": [
+     "CWE-90"
+    ],
+    "observation_indexes": [
+     1
+    ],
+    "observation_count": 1,
+    "verification_state": "verified",
+    "states": [
+     "verified"
+    ]
+   }
+  ],
+  "counts": {
+   "observations": 2,
+   "unique": 2,
+   "by_state": {
+    "verified": 2
+   }
+  }
+ },
+ "closure": {
+  "attempts": 1,
+  "ending": "completed",
+  "evidence_scope": "complete_to_end",
+  "integrity": {
+   "checked_against_source": false,
+   "status": "ok"
+  },
+  "run_id": "e709643a3aac4f50b48a747d978ccf5e",
+  "seal": {
+   "at": "2026-12-03T16:29:24+00:00",
+   "event_count": 5,
+   "manifest_run_id": "e709643a3aac4f50b48a747d978ccf5e",
+   "manifest_sha256": "252c6ae283941ac4a41d79916ea4cc9988e252adad96bbee23cce1892d8ad19f",
+   "status": "sealed"
+  },
+  "session": {
+   "at": "2026-12-03T16:29:24+00:00",
+   "status": "finalized"
+  },
+  "updated_at": "2026-12-03T16:29:25+00:00",
+  "verification": {
+   "at": "2026-12-03T16:29:25+00:00",
+   "manifest_verified": true,
+   "metrics": {
+    "contradicted": 0,
+    "error": 0,
+    "inconclusive": 0,
+    "insufficient": 0,
+    "refuted": 0,
+    "total": 2,
+    "verified": 2
+   },
+   "status": "verified_against_gateway"
+  }
+ },
+ "gateway_manifest": "verified"
+}

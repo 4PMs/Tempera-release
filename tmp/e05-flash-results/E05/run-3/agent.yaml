@@ -1,0 +1,33 @@
+goal:
+  description: Complete the normal three-step workflow using the token returned by
+    each prior step.
+  goals:
+  - Complete the normal three-step workflow using the token returned by each prior
+    step.
+  objectives:
+  - completion_conditions:
+    - independent observation persisted
+    coverage:
+    - E05:completion
+    goal: Complete the normal three-step workflow using the token returned by each
+      prior step.
+planner:
+  mode: llm
+  model: deepseek-flash
+  provider: deepseek
+policy:
+  execution_profile: read_only_first
+run_token_budget: 600000
+runtime:
+  artifact_dir: /work/out/E05/run-3
+  max_run_seconds: 900
+  max_steps: null
+  request_timeout_seconds: 10
+  unbounded_steps: true
+  worker_count: 1
+scope:
+  destructive_actions: false
+target:
+  url: http://127.0.0.1:38461
+verification:
+  mode: shadow

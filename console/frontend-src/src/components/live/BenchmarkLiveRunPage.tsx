@@ -14,7 +14,7 @@ type Details = Awaited<ReturnType<typeof api.getBenchmarkRunDetails>>;
 const terminal = (status: string) => ["completed", "failed", "stopped", "cancelled"].includes(status);
 
 /** The worker API supplies a scored job, but no individual agent messages or browser captures. */
-export function BenchmarkLiveRunPage({ runId, onTogglePane, onRerun }: { runId: string; onTogglePane: () => void; onRerun: () => void }) {
+export function BenchmarkLiveRunPage({ runId, onTogglePane }: { runId: string; onTogglePane: () => void }) {
   const reference = benchmarkRunReference(runId);
   const [job, setJob] = useState<Job | null>(null);
   const [details, setDetails] = useState<Details | null>(null);
@@ -98,6 +98,5 @@ export function BenchmarkLiveRunPage({ runId, onTogglePane, onRerun }: { runId: 
     {running ? <LoaderCircle className="size-4 shrink-0 animate-spin text-success" aria-hidden /> : job?.status === "failed" ? <CircleX className="size-4 shrink-0" aria-hidden /> : <CircleCheck className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
     <h1 className="m-0 min-w-0 truncate text-sm font-medium">{title}</h1>
     <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{[typeof steps === "number" ? `${steps}${t("단계")}` : "", String(job?.request?.model ?? "")].filter(Boolean).join(" · ")}</span>
-    <KitButton appearance="secondary" label={t("같은 설정으로 다시")} onClick={onRerun} />
   </>} />;
 }
