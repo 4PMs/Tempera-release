@@ -4,45 +4,45 @@
   <img src="apps/console/frontend/logo-header.png" alt="Tempera" width="520">
 </p>
 
-**A human-governed platform for AI-assisted security assessment.**
+**AI 기반 보안 평가를 사용자 통제 아래 수행하는 자체 호스팅 플랫폼입니다.**
 
-[![Release](https://img.shields.io/badge/release-20261202.4--rc2-orange)](docs/release/release-20261202.4.md)
-[![License](https://img.shields.io/badge/license-not--specified-lightgrey)](#license)
-[![Platform](https://img.shields.io/badge/platform-Windows%20x64-blue)](docs/guides/quick-start.md)
+[![릴리스](https://img.shields.io/badge/release-20261202.4--rc2-orange)](docs/release/release-20261202.4.md)
+[![라이선스](https://img.shields.io/badge/license-not--specified-lightgrey)](#라이선스)
+[![플랫폼](https://img.shields.io/badge/platform-Windows%20x64-blue)](docs/guides/quick-start.md)
 
-[Documentation](docs/README.md) · [Download](https://github.com/4PMs/Tempera-release/releases) · [English](README.md) · [한국어](README.ko.md)
+[문서](docs/README.md) · [다운로드](https://github.com/4PMs/Tempera-release/releases) · [English](README.en.md) · [한국어](README.md)
 
-<!-- Add a product demo video here when one is available. -->
+<!-- 제품 시연 동영상은 준비되면 여기에 추가합니다. -->
 
 ## Overview
 
-Tempera is a self-hostable security assessment console that coordinates AI-assisted assessment runs against explicitly registered targets. It brings scope and Rules of Engagement (RoE), human approval, run monitoring, findings, and reporting into one workflow.
+Tempera는 명시적으로 등록된 대상을 대상으로 AI 보조 보안 평가를 조정하는 자체 호스팅 콘솔입니다. 점검 범위와 RoE(Rules of Engagement), 사용자 승인, 실행 모니터링, 발견 사항, 보고서를 하나의 작업 흐름으로 연결합니다.
 
-Security assessments need both useful automation and clear operator control. Tempera applies scope and policy boundaries to runtime actions, allows human approval where required, and records independent Gateway observations alongside Agent activity. An Agent declaration by itself is not proof that an action succeeded or that a finding is valid.
+보안 평가에는 자동화뿐 아니라 명확한 운영자 통제가 필요합니다. Tempera는 실행 단계에 범위와 정책 경계를 적용하고, 필요한 경우 사람의 승인을 요구하며, Agent 활동과 별도의 Gateway 관측 기록을 함께 보존합니다. Agent가 선언한 내용만으로 작업 성공이나 발견 사항의 유효성이 입증되지는 않습니다.
 
 ## Key Features
 
-- **AI-Driven Security Assessment** — Coordinate assessment work through a configurable AI model and a bounded Agent runtime.
-- **Rules of Engagement** — Define approved targets and assessment constraints before a run.
-- **Independent Evidence Verification** — Associate Gateway observations with run activity; evidence absence or failure remains inconclusive.
-- **Human-in-the-Loop Control** — Pause, resume, steer, and stop runs, and handle actions that require human approval.
-- **Real-Time Observability** — Follow run activity, status, and control events in the Console.
-- **Findings & Reporting** — Review findings and evidence and generate reports from assessment records.
-- **Flexible Model Configuration** — Configure a provider, model, endpoint, and API key in the Console.
-- **Self-Hosted Deployment** — Run the Console and its container-local Gateway Controller with Docker Compose.
+- **AI 기반 보안 평가** — 설정 가능한 AI 모델과 범위가 제한된 Agent Runtime으로 평가 작업을 조정합니다.
+- **Rules of Engagement** — 실행 전 승인된 대상과 평가 제약을 정의합니다.
+- **독립적인 증적 검증** — Gateway 관측 기록을 실행과 연결하며, 증적이 없거나 확인에 실패한 경우 결론을 유보합니다.
+- **Human-in-the-Loop 제어** — 실행을 일시정지·재개·유도·종료하고 사람의 승인이 필요한 작업을 처리합니다.
+- **실시간 관측** — Console에서 실행 활동, 상태, 제어 이벤트를 확인합니다.
+- **발견 사항 및 보고서** — 발견 사항과 증적을 검토하고 평가 기록을 바탕으로 보고서를 생성합니다.
+- **유연한 모델 설정** — Console에서 Provider, 모델, Endpoint, API 키를 설정합니다.
+- **자체 호스팅 배포** — Docker Compose로 Console과 컨테이너 내부 Gateway Controller를 실행합니다.
 
 ## Quick Start
 
 ### Prerequisites
 
-- Windows 10/11 x64 with hardware virtualization enabled.
-- Docker Desktop using the Linux engine (WSL 2 may be required).
-- A model provider API key and network access to the provider.
-- A target that you are explicitly authorized to assess and that is reachable from the Docker environment.
+- 하드웨어 가상화가 활성화된 Windows 10/11 x64.
+- Linux 엔진을 사용하는 Docker Desktop (WSL 2가 필요할 수 있습니다).
+- 모델 제공자 API 키와 제공자에 연결할 수 있는 네트워크.
+- 명시적인 평가 권한이 있고 Docker 환경에서 연결할 수 있는 대상.
 
 ### Installation
 
-From the repository root in PowerShell:
+PowerShell에서 저장소 루트 경로로 이동한 뒤 실행합니다.
 
 ```powershell
 Copy-Item .env.example .env
@@ -51,9 +51,9 @@ docker compose up -d --build
 
 ### Configuration
 
-Open [http://127.0.0.1:8080](http://127.0.0.1:8080). Register an authorized target in the Console, then configure the model provider, model, endpoint, and API key in Product Settings. The bundled model catalog includes `deepseek-chat`; other endpoint/model combinations should be validated in your environment.
+[http://127.0.0.1:8080](http://127.0.0.1:8080)을 엽니다. Console에 평가 권한이 있는 대상을 등록한 다음 제품 설정에서 Provider, 모델, Endpoint, API 키를 입력합니다. 기본 모델 카탈로그에는 `deepseek-chat`이 포함되어 있습니다. 다른 Endpoint와 모델 조합은 실제 환경에서 호환성을 확인해야 합니다.
 
-The Console is published on loopback by default. To use a different local port, set `TEMPERA_PORT` in `.env` before starting the stack.
+기본 설정은 Console 포트를 로컬 루프백에만 공개합니다. 다른 로컬 포트를 사용하려면 실행 전에 `.env`에서 `TEMPERA_PORT`를 설정합니다.
 
 ### Launch Tempera
 
@@ -61,104 +61,118 @@ The Console is published on loopback by default. To use a different local port, 
 docker compose logs -f console
 ```
 
-Stop the stack with `docker compose down`. For the [standalone Docker deployment](docs/release/DOCKER_QUICKSTART.md), Windows setup, and data-retention details, see the [quick start](docs/guides/quick-start.md) and [user guide](docs/guides/user-guide.md).
+`docker compose down`으로 서비스를 종료합니다. [독립 Docker 배포](docs/release/DOCKER_QUICKSTART.md), Windows 설정, 데이터 보존에 관한 내용은 [빠른 시작](docs/guides/quick-start.md)과 [사용자 가이드](docs/guides/user-guide.md)를 참고하세요.
 
 ## Architecture
 
-Tempera separates operator control, Agent execution, and evidence collection:
+Tempera는 운영자 제어, Agent 실행, 증적 수집을 분리합니다.
 
-| Component | Responsibility |
+| 구성 요소 | 역할 |
 | --- | --- |
-| Console | Run lifecycle, RoE, approvals, persistence, findings, and reports. |
-| Agent Runtime | Plans and performs permitted assessment actions through policy boundaries. |
-| Gateway Controller | Manages independent observation sessions and sealed evidence. |
-| Verification and reporting | Relates available evidence to findings and produces reviewable results. |
+| Console | 실행 수명 주기, RoE, 승인, 저장, 발견 사항, 보고서를 관리합니다. |
+| Agent Runtime | 정책 경계를 거쳐 허용된 평가 작업을 계획하고 수행합니다. |
+| Gateway Controller | 독립 관측 세션과 봉인된 증적을 관리합니다. |
+| Verification 및 보고 | 이용 가능한 증적을 발견 사항과 연결하고 검토 가능한 결과를 생성합니다. |
 
-<!-- Add the system architecture diagram here when available. -->
+```mermaid
+flowchart LR
+  Operator["운영자"] -->|"RoE 설정, 승인, 제어"| Console["Tempera Console"]
+  Console -->|"실행 요청 및 정책"| Agent["Agent Runtime"]
+  Agent <-->|"모델 요청 / 응답"| Model["설정된 모델 제공자"]
+  Agent -->|"작업 제안"| Boundary{"범위 및 정책 경계"}
+  Boundary -->|"허용된 작업"| Target["승인된 대상"]
+  Boundary -.->|"승인 필요 또는 거부"| Console
+  Console -.->|"관측 세션 생성"| Gateway["Gateway Controller / Observer"]
+  Agent -.->|"실행 및 작업 맥락"| Gateway
+  Gateway -->|"봉인된 독립 관측"| Evidence["Gateway 증적 저장소"]
+  Evidence -->|"읽기 전용 증적"| Console
+  Console -->|"발견 사항 검증 (Shadow)"| Verify["Verification"]
+  Verify --> Report["발견 사항 및 보고서"]
+```
 
-The standalone Docker deployment runs the Console and Gateway Controller in Compose. Gateway evidence is kept separate from Agent declarations. Finding verification is currently reported in Shadow mode; it is not an enforced verdict and must not be interpreted as confirmation.
+이 다이어그램은 독립 배포의 실행 및 증적 흐름을 개략적으로 보여줍니다. Console과 Gateway Controller는 Compose에서 실행되며, Gateway 증적은 Agent 선언과 분리되어 보관됩니다. 현재 발견 사항 검증은 Shadow 모드로 보고되며 강제 판정이 아니므로 확정 결과로 해석하면 안 됩니다.
 
 ## Product Tour
 
-<!-- Add selected product screenshots here when available. -->
+<!-- 주요 제품 화면 이미지는 준비되면 여기에 추가합니다. -->
 
-| Area | What to expect |
+| 화면 | 설명 |
 | --- | --- |
-| Console Overview | Registered environments, assessment runs, and key status information. |
-| Rules of Engagement | Target scope, policy, and approval settings for an engagement. |
-| Live Run | Run progress and available pause, resume, steer, and stop controls. |
-| Findings & Evidence | Findings alongside associated Agent and Gateway records. |
-| Reporting | Review and export assessment reports. |
-| Retest | Retest and comparison workflows are still being validated; availability may vary. |
+| Console Overview | 등록된 환경, 평가 실행, 주요 상태 정보. |
+| Rules of Engagement | 평가의 대상 범위, 정책, 승인 설정. |
+| Live Run | 실행 진행 상황과 일시정지·재개·유도·종료 제어. |
+| Findings & Evidence | 발견 사항과 연결된 Agent 및 Gateway 기록. |
+| Reporting | 평가 보고서 검토 및 내보내기. |
+| Retest | 재점검 및 비교 작업은 검증 중이며 배포에 따라 제공 여부가 다를 수 있습니다. |
 
 ## Supported Models & Environments
 
-The following describes the current documented release path, not a guarantee of compatibility with every host or model.
+아래는 현재 문서화된 릴리스 경로이며 모든 호스트나 모델의 호환성을 보장하지 않습니다.
 
-| Category | Documented support | Status |
+| 구분 | 문서화된 지원 | 상태 |
 | --- | --- | --- |
-| Model catalog | DeepSeek `deepseek-chat` | Listed in the bundled catalog; validate provider access and behavior in your environment. |
-| Other model endpoints | Configurable provider/model/endpoint | Compatibility is provider-dependent and should be tested. |
-| Local models | Not listed as a verified release configuration | Not confirmed. |
-| Operating system | Windows 10/11 x64 | Documented for the Windows deployment path. |
-| Container runtime | Docker Desktop, Linux engine | Required for the documented standalone deployment. |
-| Deployment | Docker Compose; Windows installer release candidate | Installer is a release candidate, not a stable release. |
+| 모델 카탈로그 | DeepSeek `deepseek-chat` | 기본 카탈로그에 등록됨. 제공자 연결과 동작은 환경별 확인이 필요합니다. |
+| 기타 모델 Endpoint | Provider/모델/Endpoint 설정 가능 | 제공자에 따라 호환성이 다르므로 테스트가 필요합니다. |
+| 로컬 모델 | 검증된 릴리스 설정으로 등록되지 않음 | 확인되지 않음. |
+| 운영체제 | Windows 10/11 x64 | Windows 배포 경로에 문서화됨. |
+| 컨테이너 런타임 | Linux 엔진 Docker Desktop | 현재 문서화된 독립 배포에 필요합니다. |
+| 배포 | Docker Compose, Windows 설치 프로그램 RC | 설치 프로그램은 릴리스 후보이며 정식 릴리스가 아닙니다. |
 
-Linux and macOS host support are not confirmed by the current release documentation.
+현재 릴리스 문서에서는 Linux 및 macOS 호스트 지원을 확인하지 않았습니다.
 
 ## Benchmarks
 
-No final, independently validated public benchmark results are published here. Internal evaluation is ongoing; results should not be treated as a general measure of product performance.
+최종 검증을 거친 공개 벤치마크 결과는 아직 게시하지 않았습니다. 내부 평가는 진행 중이며, 현재 결과를 일반적인 제품 성능 지표로 간주해서는 안 됩니다.
 
-When results are ready, Tempera will report the model and version, target and scenario set, run configuration, evaluation date, and reproducibility conditions alongside relevant measures:
+결과가 준비되면 모델과 버전, 대상 및 시나리오 집합, 실행 설정, 평가 일자, 재현 조건과 함께 다음 지표 후보를 공개합니다.
 
-| Evaluation area | Candidate measures |
+| 평가 영역 | 지표 후보 |
 | --- | --- |
-| Detection | Precision, recall, and F1 |
-| Evidence | Evidence verification rate and inconclusive rate |
-| Safety | Scope violations and policy compliance |
-| Efficiency | Execution time and token usage |
+| 탐지 | Precision, Recall, F1 |
+| 증적 | 증적 검증률 및 판단 유보율 |
+| 안전성 | 범위 위반 및 정책 준수 |
+| 효율성 | 실행 시간 및 토큰 사용량 |
 
-See the [evaluation conditions](docs/evaluation/EVALUATION_EXPERIMENT_CONDITIONS.md) and [benchmark investigation](docs/benchmark/owasp/OWASP_P0_INVESTIGATION_LOG.md) for current internal work.
+현재 내부 작업은 [평가 조건](docs/evaluation/EVALUATION_EXPERIMENT_CONDITIONS.md) 및 [벤치마크 조사](docs/benchmark/owasp/OWASP_P0_INVESTIGATION_LOG.md)를 참고하세요.
 
 ## Roadmap
 
-Status reflects the documented implementation and release checks; unchecked items are not complete.
+상태는 문서화된 구현과 릴리스 검증 내용을 따릅니다. 미완료 항목은 체크하지 않았습니다.
 
-- [x] Console and Docker-based release-candidate deployment.
-- [x] Runtime-connected RoE, scope boundaries, and human approval controls.
-- [x] Independent Gateway observation and evidence association.
-- [x] Findings and report generation in the Console.
-- [ ] Validate end-to-end finding verification beyond Shadow mode.
-- [ ] Publish reproducible benchmark results.
-- [ ] Complete clean-machine Windows validation and ship a stable release.
-- [ ] Validate retest and comparison workflows.
+- [x] Console 및 Docker 기반 릴리스 후보 배포.
+- [x] Runtime에 연결된 RoE, 범위 경계, 사람 승인 제어.
+- [x] 독립 Gateway 관측 및 증적 연결.
+- [x] Console의 발견 사항 및 보고서 생성.
+- [ ] Shadow 모드를 넘어선 종단 간 발견 사항 검증.
+- [ ] 재현 가능한 벤치마크 결과 공개.
+- [ ] Windows 클린 환경 검증 완료 및 정식 릴리스.
+- [ ] 재점검 및 비교 작업 검증.
 
 ## Documentation
 
-| Document | Description |
+| 문서 | 설명 |
 | --- | --- |
-| [Quick Start](docs/guides/quick-start.md) | Windows setup and first assessment workflow. |
-| [Docker Quick Start](docs/release/DOCKER_QUICKSTART.md) | Standalone Compose deployment. |
-| [User Guide](docs/guides/user-guide.md) | Installation, operation, and data handling. |
-| [Architecture](ARCHITECTURE.md) | Runtime components, current capabilities, and known gaps. |
-| [Safe Execution](docs/architecture/SAFE_EXECUTION.md) | Execution modes and safety boundaries. |
-| [Rules of Engagement](docs/architecture/roe-effective-contract.md) | RoE responsibilities and enforcement contract. |
-| [Evaluation](docs/evaluation/EVALUATION_EXPERIMENT_CONDITIONS.md) | Evaluation conditions and reproducibility notes. |
-| [Documentation Index](docs/README.md) | Browse documentation by topic. |
+| [빠른 시작](docs/guides/quick-start.md) | Windows 설치 및 첫 평가 실행. |
+| [Docker 빠른 시작](docs/release/DOCKER_QUICKSTART.md) | 독립 Compose 배포. |
+| [사용자 가이드](docs/guides/user-guide.md) | 설치, 운영, 데이터 관리. |
+| [아키텍처](ARCHITECTURE.md) | Runtime 구성 요소, 현재 기능, 알려진 제한. |
+| [안전한 실행](docs/architecture/SAFE_EXECUTION.md) | 실행 모드와 안전 경계. |
+| [Rules of Engagement](docs/architecture/roe-effective-contract.md) | RoE 책임 및 집행 계약. |
+| [평가](docs/evaluation/EVALUATION_EXPERIMENT_CONDITIONS.md) | 평가 조건 및 재현성 참고 사항. |
+| [문서 색인](docs/README.md) | 주제별 문서 탐색. |
 
 ## Contributing
 
-Bug reports and feature requests can be opened in [GitHub Issues](https://github.com/4PMs/Tempera-release/issues); changes can be proposed as pull requests. Include relevant reproduction steps and test results, and never include credentials or sensitive target data.
+버그와 기능 요청은 [GitHub Issues](https://github.com/4PMs/Tempera-release/issues)에 등록하고 변경 사항은 Pull Request로 제안할 수 있습니다. 재현 방법과 테스트 결과를 포함하고 자격 증명이나 민감한 대상 정보를 올리지 마세요.
 
 ## Responsible Use & Security
 
-Use Tempera only against systems for which you have explicit authorization, and keep assessment scope and RoE accurate. Human approval and runtime policy controls do not replace your legal, operational, or safety obligations. Do not publish sensitive vulnerability details in public issues; use GitHub's private vulnerability reporting if it is enabled for this repository.
+명시적인 평가 권한이 있는 시스템에서만 Tempera를 사용하고 범위와 RoE를 정확히 설정하세요. 사람 승인과 Runtime 정책 제어가 법적·운영상·안전상 책임을 대신하지는 않습니다. 취약점의 민감한 세부 정보를 공개 이슈에 게시하지 말고, 저장소에서 지원하는 경우 GitHub 비공개 취약점 보고 기능을 이용하세요.
 
-## License
+## 라이선스
 
-No `LICENSE` file or reuse license is currently declared in this repository. Do not assume that the source is available under an open-source license; licensing terms need to be established by the project maintainers.
+현재 저장소에는 `LICENSE` 파일이나 재사용 라이선스가 선언되어 있지 않습니다. 소스 코드가 오픈소스 라이선스로 제공된다고 가정하지 마세요. 프로젝트 관리자가 이용 조건을 확정해야 합니다.
 
 ## Acknowledgements
 
-Thanks to the contributors and maintainers who build and evaluate Tempera. The project also relies on third-party software; consult the respective dependency manifests and upstream licenses for attribution and terms.
+Tempera를 개발하고 평가하는 기여자와 유지관리자에게 감사드립니다. 프로젝트는 제3자 소프트웨어도 사용하므로 저작자 표시와 이용 조건은 각 의존성 명세 및 상위 프로젝트 라이선스를 확인하세요.

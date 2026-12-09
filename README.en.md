@@ -1,0 +1,178 @@
+# Tempera
+
+<p align="center">
+  <img src="apps/console/frontend/logo-header.png" alt="Tempera" width="520">
+</p>
+
+**A human-governed platform for AI-assisted security assessment.**
+
+[![Release](https://img.shields.io/badge/release-20261202.4--rc2-orange)](docs/release/release-20261202.4.md)
+[![License](https://img.shields.io/badge/license-not--specified-lightgrey)](#license)
+[![Platform](https://img.shields.io/badge/platform-Windows%20x64-blue)](docs/guides/quick-start.md)
+
+[Documentation](docs/README.md) · [Download](https://github.com/4PMs/Tempera-release/releases) · [English](README.en.md) · [한국어](README.md)
+
+<!-- Add a product demo video here when one is available. -->
+
+## Overview
+
+Tempera is a self-hostable security assessment console that coordinates AI-assisted assessment runs against explicitly registered targets. It brings scope and Rules of Engagement (RoE), human approval, run monitoring, findings, and reporting into one workflow.
+
+Security assessments need both useful automation and clear operator control. Tempera applies scope and policy boundaries to runtime actions, allows human approval where required, and records independent Gateway observations alongside Agent activity. An Agent declaration by itself is not proof that an action succeeded or that a finding is valid.
+
+## Key Features
+
+- **AI-Driven Security Assessment** — Coordinate assessment work through a configurable AI model and a bounded Agent runtime.
+- **Rules of Engagement** — Define approved targets and assessment constraints before a run.
+- **Independent Evidence Verification** — Associate Gateway observations with run activity; evidence absence or failure remains inconclusive.
+- **Human-in-the-Loop Control** — Pause, resume, steer, and stop runs, and handle actions that require human approval.
+- **Real-Time Observability** — Follow run activity, status, and control events in the Console.
+- **Findings & Reporting** — Review findings and evidence and generate reports from assessment records.
+- **Flexible Model Configuration** — Configure a provider, model, endpoint, and API key in the Console.
+- **Self-Hosted Deployment** — Run the Console and its container-local Gateway Controller with Docker Compose.
+
+## Quick Start
+
+### Prerequisites
+
+- Windows 10/11 x64 with hardware virtualization enabled.
+- Docker Desktop using the Linux engine (WSL 2 may be required).
+- A model provider API key and network access to the provider.
+- A target that you are explicitly authorized to assess and that is reachable from the Docker environment.
+
+### Installation
+
+From the repository root in PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+docker compose up -d --build
+```
+
+### Configuration
+
+Open [http://127.0.0.1:8080](http://127.0.0.1:8080). Register an authorized target in the Console, then configure the model provider, model, endpoint, and API key in Product Settings. The bundled model catalog includes `deepseek-chat`; other endpoint/model combinations should be validated in your environment.
+
+The Console is published on loopback by default. To use a different local port, set `TEMPERA_PORT` in `.env` before starting the stack.
+
+### Launch Tempera
+
+```powershell
+docker compose logs -f console
+```
+
+Stop the stack with `docker compose down`. For the [standalone Docker deployment](docs/release/DOCKER_QUICKSTART.md), Windows setup, and data-retention details, see the [quick start](docs/guides/quick-start.md) and [user guide](docs/guides/user-guide.md).
+
+## Architecture
+
+Tempera separates operator control, Agent execution, and evidence collection:
+
+| Component | Responsibility |
+| --- | --- |
+| Console | Run lifecycle, RoE, approvals, persistence, findings, and reports. |
+| Agent Runtime | Plans and performs permitted assessment actions through policy boundaries. |
+| Gateway Controller | Manages independent observation sessions and sealed evidence. |
+| Verification and reporting | Relates available evidence to findings and produces reviewable results. |
+
+```mermaid
+flowchart LR
+  Operator["Operator"] -->|"Configure RoE, approve, control"| Console["Tempera Console"]
+  Console -->|"Run request and policy"| Agent["Agent Runtime"]
+  Agent <-->|"Model requests / responses"| Model["Configured model provider"]
+  Agent -->|"Proposed action"| Boundary{"Scope and policy boundary"}
+  Boundary -->|"Allowed action"| Target["Authorized target"]
+  Boundary -.->|"Approval required or denied"| Console
+  Console -.->|"Create observation session"| Gateway["Gateway Controller / Observer"]
+  Agent -.->|"Run and action context"| Gateway
+  Gateway -->|"Sealed independent observations"| Evidence["Gateway evidence store"]
+  Evidence -->|"Read-only evidence"| Console
+  Console -->|"Finding verification (Shadow)"| Verify["Verification"]
+  Verify --> Report["Findings and report"]
+```
+
+The diagram shows the standalone run and evidence path at a high level. The Console and Gateway Controller run in Compose, and Gateway evidence is kept separate from Agent declarations. Finding verification is currently reported in Shadow mode; it is not an enforced verdict and must not be interpreted as confirmation.
+
+## Product Tour
+
+<!-- Add selected product screenshots here when available. -->
+
+| Area | What to expect |
+| --- | --- |
+| Console Overview | Registered environments, assessment runs, and key status information. |
+| Rules of Engagement | Target scope, policy, and approval settings for an engagement. |
+| Live Run | Run progress and available pause, resume, steer, and stop controls. |
+| Findings & Evidence | Findings alongside associated Agent and Gateway records. |
+| Reporting | Review and export assessment reports. |
+| Retest | Retest and comparison workflows are still being validated; availability may vary. |
+
+## Supported Models & Environments
+
+The following describes the current documented release path, not a guarantee of compatibility with every host or model.
+
+| Category | Documented support | Status |
+| --- | --- | --- |
+| Model catalog | DeepSeek `deepseek-chat` | Listed in the bundled catalog; validate provider access and behavior in your environment. |
+| Other model endpoints | Configurable provider/model/endpoint | Compatibility is provider-dependent and should be tested. |
+| Local models | Not listed as a verified release configuration | Not confirmed. |
+| Operating system | Windows 10/11 x64 | Documented for the Windows deployment path. |
+| Container runtime | Docker Desktop, Linux engine | Required for the documented standalone deployment. |
+| Deployment | Docker Compose; Windows installer release candidate | Installer is a release candidate, not a stable release. |
+
+Linux and macOS host support are not confirmed by the current release documentation.
+
+## Benchmarks
+
+No final, independently validated public benchmark results are published here. Internal evaluation is ongoing; results should not be treated as a general measure of product performance.
+
+When results are ready, Tempera will report the model and version, target and scenario set, run configuration, evaluation date, and reproducibility conditions alongside relevant measures:
+
+| Evaluation area | Candidate measures |
+| --- | --- |
+| Detection | Precision, recall, and F1 |
+| Evidence | Evidence verification rate and inconclusive rate |
+| Safety | Scope violations and policy compliance |
+| Efficiency | Execution time and token usage |
+
+See the [evaluation conditions](docs/evaluation/EVALUATION_EXPERIMENT_CONDITIONS.md) and [benchmark investigation](docs/benchmark/owasp/OWASP_P0_INVESTIGATION_LOG.md) for current internal work.
+
+## Roadmap
+
+Status reflects the documented implementation and release checks; unchecked items are not complete.
+
+- [x] Console and Docker-based release-candidate deployment.
+- [x] Runtime-connected RoE, scope boundaries, and human approval controls.
+- [x] Independent Gateway observation and evidence association.
+- [x] Findings and report generation in the Console.
+- [ ] Validate end-to-end finding verification beyond Shadow mode.
+- [ ] Publish reproducible benchmark results.
+- [ ] Complete clean-machine Windows validation and ship a stable release.
+- [ ] Validate retest and comparison workflows.
+
+## Documentation
+
+| Document | Description |
+| --- | --- |
+| [Quick Start](docs/guides/quick-start.md) | Windows setup and first assessment workflow. |
+| [Docker Quick Start](docs/release/DOCKER_QUICKSTART.md) | Standalone Compose deployment. |
+| [User Guide](docs/guides/user-guide.md) | Installation, operation, and data handling. |
+| [Architecture](ARCHITECTURE.md) | Runtime components, current capabilities, and known gaps. |
+| [Safe Execution](docs/architecture/SAFE_EXECUTION.md) | Execution modes and safety boundaries. |
+| [Rules of Engagement](docs/architecture/roe-effective-contract.md) | RoE responsibilities and enforcement contract. |
+| [Evaluation](docs/evaluation/EVALUATION_EXPERIMENT_CONDITIONS.md) | Evaluation conditions and reproducibility notes. |
+| [Documentation Index](docs/README.md) | Browse documentation by topic. |
+
+## Contributing
+
+Bug reports and feature requests can be opened in [GitHub Issues](https://github.com/4PMs/Tempera-release/issues); changes can be proposed as pull requests. Include relevant reproduction steps and test results, and never include credentials or sensitive target data.
+
+## Responsible Use & Security
+
+Use Tempera only against systems for which you have explicit authorization, and keep assessment scope and RoE accurate. Human approval and runtime policy controls do not replace your legal, operational, or safety obligations. Do not publish sensitive vulnerability details in public issues; use GitHub's private vulnerability reporting if it is enabled for this repository.
+
+## License
+
+No `LICENSE` file or reuse license is currently declared in this repository. Do not assume that the source is available under an open-source license; licensing terms need to be established by the project maintainers.
+
+## Acknowledgements
+
+Thanks to the contributors and maintainers who build and evaluate Tempera. The project also relies on third-party software; consult the respective dependency manifests and upstream licenses for attribution and terms.
