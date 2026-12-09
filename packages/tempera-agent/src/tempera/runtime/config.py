@@ -41,6 +41,10 @@ DEFAULT_PLANNER_COALESCE_SECONDS = 0.0
 DEFAULT_STALL_ROUNDS = 4
 DEFAULT_SEMANTIC_FAILURE_LIMIT = 3
 DEFAULT_SAFETY_STEP_CEILING = 1000
+# Planner context 압축 트리거 임계(문자 수). 이 값 이상으로 context가 커지면
+# 아카이브된 과거 기록을 압축한다. llm_planner / PlannerContextCompactor와 동일한
+# 기본값으로 맞춰, kali_tool 같은 큰 도구 출력이 섞여도 과도하게 조기 압축되지 않게 한다.
+DEFAULT_CONTEXT_COMPACTION_TRIGGER_CHARS = 40_000
 
 
 @dataclass(frozen=True)
@@ -57,6 +61,7 @@ class RuntimeConfiguration:
     stall_rounds: int
     semantic_failure_limit: int
     safety_step_ceiling: int
+    context_compaction_trigger_chars: int
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -110,6 +115,11 @@ def resolve_runtime_configuration(config: dict[str, Any]) -> RuntimeConfiguratio
     safety_step_ceiling = runtime.get("safety_step_ceiling", DEFAULT_SAFETY_STEP_CEILING)
     if type(safety_step_ceiling) is not int or safety_step_ceiling < 1:
         raise ValueError("runtime.safety_step_ceiling must be an integer >= 1")
+    context_compaction_trigger_chars = runtime.get(
+        "context_compaction_trigger_chars", DEFAULT_CONTEXT_COMPACTION_TRIGGER_CHARS
+    )
+    if type(context_compaction_trigger_chars) is not int or context_compaction_trigger_chars < 1:
+        raise ValueError("runtime.context_compaction_trigger_chars must be an integer >= 1")
     return RuntimeConfiguration(
         max_steps=max_steps,
         unbounded_steps=unbounded,
@@ -123,6 +133,7 @@ def resolve_runtime_configuration(config: dict[str, Any]) -> RuntimeConfiguratio
         stall_rounds=stall_rounds,
         semantic_failure_limit=semantic_failure_limit,
         safety_step_ceiling=safety_step_ceiling,
+        context_compaction_trigger_chars=context_compaction_trigger_chars,
     )
 
 
@@ -278,6 +289,14 @@ def build_initial_state(config: dict[str, Any], *, local_inventory: bool = False
             raise ValueError(
                 f"runtime.surface_expansion.{name} must be a positive integer"
             )
+    _VALID_EXECUTION_MODES = ("web", "container")
+    execution_mode_value = runtime_config.get("execution_mode", "web")
+    if execution_mode_value not in _VALID_EXECUTION_MODES:
+        raise ValueError(
+            f"runtime.execution_mode must be one of {_VALID_EXECUTION_MODES!r}; "
+            f"got {execution_mode_value!r}. "
+            "Use 'container' to enable kali_tool and shell_command actions via Docker."
+        )
     allowed_container_ids = scope_config.get("allowed_container_ids", [])
     if not isinstance(allowed_container_ids, list) or any(
         not isinstance(container_id, str) or not container_id
@@ -286,6 +305,11 @@ def build_initial_state(config: dict[str, Any], *, local_inventory: bool = False
         raise ValueError("scope.allowed_container_ids must be a string list")
     if len(allowed_container_ids) != len(set(allowed_container_ids)):
         raise ValueError("scope.allowed_container_ids must not contain duplicates")
+    if execution_mode_value == "container" and not allowed_container_ids:
+        raise ValueError(
+            "runtime.execution_mode is 'container' but scope.allowed_container_ids is empty. "
+            "Provide at least one Docker container ID or name."
+        )
     allow_read_query_value_variants = scope_config.get(
         "allow_read_query_value_variants", False
     )

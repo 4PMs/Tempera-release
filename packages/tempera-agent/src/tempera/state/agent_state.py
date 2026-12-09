@@ -522,6 +522,11 @@ class AgentState:
     available_session_refs: list[str] = field(default_factory=list)
     findings: list[str] = field(default_factory=list)
     attempted_action_keys: set[str] = field(default_factory=set)
+    # 성공적으로 완료된 kali_tool 실행의 action_key만 담는다(error 없고 exit_code==0).
+    # Phase gate는 이 집합으로만 "coverage"를 판단한다 — 실패한 도구 호출은
+    # coverage가 아니다(Decepticon 원칙). attempted_action_keys는 성공/실패 무관하게
+    # 중복 차단용으로 그대로 유지한다.
+    kali_successful_action_keys: set[str] = field(default_factory=set, repr=False)
     attempted_read_request_fingerprints: set[str] = field(
         default_factory=set, repr=False
     )
@@ -967,6 +972,10 @@ class AgentState:
         hint = f"{label} -> exit_code={exit_code}"
         if hint not in self.discovered_hints:
             self.discovered_hints.append(hint)
+        # 실제로 완료된(exit_code==0) 실행만 Phase gate의 coverage로 인정한다.
+        # 실패(비정상 종료)는 시도는 되었으나 coverage로 치지 않는다.
+        if exit_code == 0:
+            self.kali_successful_action_keys.add(self.action_key(action))
 
     def update_from_shell_execution_result(
         self, action: ActionProposal, result: Any

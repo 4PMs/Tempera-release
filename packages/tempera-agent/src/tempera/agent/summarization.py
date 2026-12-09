@@ -11,7 +11,7 @@ from tempfile import NamedTemporaryFile
 class SummarizationMiddleware:
     """Compress old context while retaining every source identifier and digest."""
 
-    def __init__(self, model, artifact_directory: Path | None = None, *, trigger_chars: int = 12000):
+    def __init__(self, model, artifact_directory: Path | None = None, *, trigger_chars: int = 40000):
         self.model = model
         self.root = Path(artifact_directory) / "context-summaries" if artifact_directory else None
         self.trigger_chars = trigger_chars

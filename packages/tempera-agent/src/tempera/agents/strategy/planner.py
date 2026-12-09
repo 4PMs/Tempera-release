@@ -38,6 +38,7 @@ from tempera.agent.coordination import (
 )
 from tempera.agent.run_usage import call_record, failed_call_record
 from tempera.agent.summarization import SummarizationMiddleware
+from tempera.runtime.config import DEFAULT_CONTEXT_COMPACTION_TRIGGER_CHARS
 from tempera.agent.provider import (
     DeepSeekProvider,
     OllamaProvider,
@@ -685,7 +686,8 @@ class AssessmentPlanner:
                  expected_http_status: int | None = None,
                  response_policy: PlannerResponseReviewer | None = None,
                   unbounded_tokens: bool = False,
-                  capability_only: bool = False):
+                  capability_only: bool = False,
+                  context_compaction_trigger_chars: int = DEFAULT_CONTEXT_COMPACTION_TRIGGER_CHARS):
         self.target = target
         self.scope = scope
         self.evidence = evidence
@@ -696,7 +698,10 @@ class AssessmentPlanner:
         self.unbounded_tokens = unbounded_tokens
         self.capability_only = capability_only
         self.usage_calls: list[dict] = []
-        self.summarizer = SummarizationMiddleware(model, self.artifact_directory)
+        self.summarizer = SummarizationMiddleware(
+            model, self.artifact_directory,
+            trigger_chars=context_compaction_trigger_chars,
+        )
 
     def _persist_usage(self) -> None:
         if self.artifact_directory is None:

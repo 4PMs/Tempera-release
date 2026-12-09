@@ -511,7 +511,8 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                                 artifact_directory=run_dir, expected_http_status=expected_http_status,
                                 response_policy=response_policy,
                                 unbounded_tokens=bool(config.get("unbounded_token_budget", False)),
-                                capability_only=capability_only)
+                                capability_only=capability_only,
+                                context_compaction_trigger_chars=runtime_config.context_compaction_trigger_chars)
     roe_snapshot = config.get("roe_policy_snapshot")
     if not isinstance(roe_snapshot, dict):
         roe_snapshot = {}

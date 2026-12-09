@@ -2,6 +2,7 @@ target:
   url: http://127.0.0.1:8000
 scope:
   destructive_actions: false
+  # allowed_container_ids: ["kali-linux"]   # container 모드 활성화 시 필요
 goal:
   description: check it!
 policy:
@@ -11,9 +12,25 @@ runtime:
   max_run_seconds: 900
   request_timeout_seconds: 10
   artifact_dir: .run_results
+  # execution_mode: container               # Docker 기반 kali_tool/shell_command 활성화
+  #                                         # 기본값은 "web" (HTTP 전용 모드)
 planner:
   mode: llm
   provider: deepseek
   model: deepseek-flash
 verification:
   mode: legacy
+
+# --- Container 모드 예시 ---
+# target:
+#   url: http://10.0.0.1
+# scope:
+#   destructive_actions: false
+#   allowed_container_ids:
+#     - kali-linux          # docker ps --format '{{.Names}}' 로 확인
+# runtime:
+#   execution_mode: container
+#   max_steps: 20
+#   max_run_seconds: 1800
+# goal:
+#   description: "Kali 컨테이너로 nmap/ffuf/nikto를 사용해 10.0.0.1 취약점을 점검한다."

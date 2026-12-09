@@ -189,24 +189,6 @@ _TOOL_CAPABILITIES: list[ToolCapability] = [
         ],
     ),
     ToolCapability(
-        name="gobuster",
-        action_type="kali_tool",
-        description="디렉터리/파일 경로 discovery에 사용하는 도구.",
-        supported_surface_types=[
-            "discovery_hint",
-            "exposed_file_index",
-            "generic_endpoint",
-        ],
-        risk="medium",
-        read_only=True,
-        requires_human_approval=True,
-        allowed_by_default=False,
-        notes=[
-            "대량 요청이 될 수 있으므로 HITL 승인이 필요하다.",
-            "KaliToolExecutor를 통해 container 모드에서 실행된다.",
-        ],
-    ),
-    ToolCapability(
         name="nmap",
         action_type="kali_tool",
         description="호스트/포트/서비스 노출 상태를 확인하는 네트워크 스캐닝 도구.",
@@ -234,6 +216,69 @@ _TOOL_CAPABILITIES: list[ToolCapability] = [
             "공격성이 높은 자동화 도구이므로 기본 실행 금지다.",
             "명시적 허가와 Restraint Engine(프로젝트 지정 용어) 판단이 필요하다.",
             "KaliToolExecutor를 통해 container 모드에서 실행된다.",
+        ],
+    ),
+    # ── Phase 2 — 열거·핑거프린팅 ────────────────────────────────────
+    ToolCapability(
+        name="nuclei",
+        action_type="kali_tool",
+        description="YAML 템플릿 기반으로 CVE·설정오류·기술 스택을 대규모 스캔한다. nikto/wpscan/whatweb 역할을 통합.",
+        supported_surface_types=["generic_endpoint", "discovery_hint", "query_input_api"],
+        risk="medium",
+        read_only=True,
+        requires_human_approval=True,
+        allowed_by_default=False,
+        notes=[
+            "템플릿 선택으로 CVE, 기술 핑거프린팅, WordPress 점검 등 다양한 역할 수행.",
+            "대량 요청이 될 수 있으므로 HITL 승인이 필요하다.",
+            "KaliToolExecutor + tmux를 통해 실행된다.",
+        ],
+    ),
+    # ── Phase 4 — 고급 익스플로잇 ────────────────────────────────────
+    ToolCapability(
+        name="msfconsole",
+        action_type="kali_tool",
+        description="Metasploit Framework — 보안 테스트용 익스플로잇·페이로드·보조 모듈을 실행한다.",
+        supported_surface_types=["generic_endpoint", "discovery_hint"],
+        risk="high",
+        read_only=False,
+        requires_human_approval=True,
+        allowed_by_default=False,
+        notes=[
+            "승인된 대상 환경에서만 사용해야 한다.",
+            "장시간 실행 도구 — tmux persistent session으로 실행된다.",
+            "리소스 스크립트(-r) 방식으로 non-interactive하게 실행을 권장한다.",
+        ],
+    ),
+    # ── 인증 / 크래킹 ───────────────────────────────────────────────
+    ToolCapability(
+        name="hydra",
+        action_type="kali_tool",
+        description="네트워크 서비스(SSH, FTP, HTTP 등)에 대한 credential 브루트포스 도구.",
+        supported_surface_types=["generic_endpoint"],
+        risk="high",
+        read_only=False,
+        requires_human_approval=True,
+        allowed_by_default=False,
+        notes=[
+            "계정 잠금 정책이 있는 대상에 사용하면 계정이 잠길 수 있다.",
+            "승인된 대상과 wordlist 범위를 반드시 명시해야 한다.",
+            "KaliToolExecutor + tmux를 통해 실행된다.",
+        ],
+    ),
+    # ── Phase 4 — 스크립팅 ──────────────────────────────────────────
+    ToolCapability(
+        name="python3",
+        action_type="kali_tool",
+        description="컨테이너 안에서 Python 스크립트를 직접 실행한다.",
+        supported_surface_types=["generic_endpoint", "query_input_api"],
+        risk="medium",
+        read_only=False,
+        requires_human_approval=True,
+        allowed_by_default=False,
+        notes=[
+            "args에 -c '...' 또는 스크립트 경로를 넘긴다.",
+            "shell 메타문자 없이 shlex.split으로 파싱되므로 복잡한 파이프는 불가하다.",
         ],
     ),
 ]

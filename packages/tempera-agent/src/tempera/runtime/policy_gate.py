@@ -86,6 +86,7 @@ from tempera.state.operation import OperationPlan
 from tempera.state.surface_expansion import endpoint_discovery_identity
 from tempera.state.web_url import web_url_without_query_values
 from tempera.validator.finding_validator import build_findings_from_evidence
+from tempera.validator.kali_finding_extractor import build_findings_from_kali_output
 from tempera.validator.shell_execution_observer import observe_shell_execution
 from tempera.validator.simple_validator import SimpleValidator
 
@@ -1144,6 +1145,10 @@ class PolicyGate:
                 f"{self._console_text(kali_finding.summary)}"
             )
 
+        self._maybe_record_kali_evidence_findings(
+            action, execution_result, save_result.event_id
+        )
+
         if return_execution_result:
             return execution_result, save_result
         return save_result
@@ -1185,6 +1190,52 @@ class PolicyGate:
             print(
                 f"Evidence Finding: {self._console_text(finding.title)} -> "
                 f"{self._console_url(finding.url)}"
+            )
+
+    def _maybe_record_kali_evidence_findings(
+        self, action: ActionProposal, execution_result: Any, evidence_event_id: str
+    ) -> None:
+        """kali_tool stdout에서 스캐너 보고 취약점 후보를 evidence_findings로 등록한다.
+
+        HTTP 경로의 `_maybe_record_evidence_finding`과 대칭을 이룬다. nuclei/sqlmap
+        출력에서 구조화된 취약점 신호만 보수적으로 추출해 EvidenceFinding으로 만들고,
+        HTTP finding과 동일하게 state.evidence_findings + graph에 기록한다. 이로써
+        kali로 찾은 취약점도 report/phase gate/검증 라이프사이클을 그대로 탄다.
+
+        stdout은 UNTRUSTED(공격자 제어 가능)이며, 추출기가 길이/개수를 제한한다.
+        생성된 finding은 모두 "스캐너 보고 후보"로 검증이 필요하다.
+        """
+        tool = getattr(action, "tool_name", "") or getattr(action, "tool", "")
+        args = getattr(action, "tool_args", "") or getattr(action, "args", "")
+        if isinstance(execution_result, dict):
+            if execution_result.get("error"):
+                return
+            response = execution_result.get("response") or {}
+        else:
+            if getattr(execution_result, "error", None):
+                return
+            response = getattr(execution_result, "response", None) or {}
+        stdout = response.get("stdout") or ""
+        if not isinstance(stdout, str) or not stdout:
+            return
+
+        findings = build_findings_from_kali_output(
+            tool=tool,
+            args=args,
+            stdout=stdout,
+            evidence_event_id=evidence_event_id,
+            action_id=action.action_id,
+        )
+        for finding in findings:
+            self.state.add_evidence_finding(finding)
+            self.graph_recorder.record_fact(
+                finding,
+                source_kind="evidence_finding",
+                evidence_event_id=evidence_event_id,
+            )
+            print(
+                f"Kali Evidence Finding: {self._console_text(finding.title)} "
+                f"[{finding.severity}]"
             )
 
     def _surface_type_for_action(self, action: ActionProposal) -> str | None:

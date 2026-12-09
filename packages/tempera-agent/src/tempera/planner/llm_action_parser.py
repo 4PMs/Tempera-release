@@ -54,10 +54,10 @@ STATE_CHANGING_METHODS = ("POST",)
 
 ALLOWED_RISKS = ("low", "medium", "high")
 
-# 자동 실행 후보로 허용되는 action_type은 http_request뿐이다.
-ALLOWED_ACTION_TYPES = ("http_request",)
-# kali_tool/browser_action은 이번 단계에서 안전하게 전부 거부한다.
-REJECTED_ACTION_TYPES = ("kali_tool", "browser_action")
+# 자동 실행 후보로 허용되는 action_type.
+ALLOWED_ACTION_TYPES = ("http_request", "kali_tool")
+# browser_action은 아직 미구현이므로 거부한다.
+REJECTED_ACTION_TYPES = ("browser_action",)
 
 # proposal 안에 이 키가 있으면(대소문자 무관) 그 proposal 전체를
 # 거부한다. success/score류 "판정" 필드와 credential/secret류
@@ -216,6 +216,90 @@ def _sanitize_planner_note_value(value: Any) -> Any:
     return "[REDACTED]"
 
 
+_KALI_TOOL_ALLOWED_FIELDS = frozenset({
+    "action_type", "tool_name", "tool_args", "container_id",
+    "reason", "risk", "may_modify_state", "requires_human_approval",
+    "expected_information_gain", "duplicate",
+})
+
+_SAFE_KALI_TOOL_NAME_RE = __import__("re").compile(r"^[a-zA-Z0-9_-]{1,64}$")
+_SAFE_KALI_ARGS_RE = __import__("re").compile(r"^[^\x00;&|`$<>()\n\r]{0,512}$")
+
+
+def _validate_kali_tool_proposal(
+    candidate: dict[str, Any],
+) -> tuple[ActionProposal | None, dict[str, Any] | None]:
+    """kali_tool proposal 전용 검증.
+
+    http_request와 달리 URL/method 대신 tool_name/tool_args/container_id를
+    검증한다. shell 메타문자, 금지 필드, 위험도 정책을 모두 확인한다.
+    """
+    forbidden = _find_forbidden_fields(candidate)
+    if forbidden:
+        return None, _reject(candidate, f"금지된 필드가 포함되어 있습니다: {forbidden}")
+
+    extra = set(candidate) - _KALI_TOOL_ALLOWED_FIELDS
+    if extra:
+        return None, _reject(candidate, f"kali_tool proposal에 지원하지 않는 필드가 있습니다: {sorted(extra)}")
+
+    tool_name = candidate.get("tool_name")
+    if not isinstance(tool_name, str) or not tool_name:
+        return None, _reject(candidate, "kali_tool proposal에 tool_name이 필요합니다.")
+    if not _SAFE_KALI_TOOL_NAME_RE.match(tool_name):
+        return None, _reject(candidate, f"tool_name에 허용되지 않는 문자가 있습니다: {tool_name!r}")
+
+    tool_args = candidate.get("tool_args", "")
+    if not isinstance(tool_args, str):
+        return None, _reject(candidate, "tool_args는 문자열이어야 합니다.")
+    if not _SAFE_KALI_ARGS_RE.match(tool_args):
+        return None, _reject(candidate, "tool_args에 shell 메타문자가 포함되어 있습니다.")
+
+    container_id = candidate.get("container_id", "")
+    if not isinstance(container_id, str):
+        return None, _reject(candidate, "container_id는 문자열이어야 합니다.")
+
+    raw_reason = candidate.get("reason")
+    if not isinstance(raw_reason, str) or not raw_reason:
+        return None, _reject(candidate, "reason은 비어 있지 않은 문자열이어야 합니다.")
+    reason = _truncate_reason(raw_reason)
+
+    raw_risk = candidate.get("risk")
+    if not isinstance(raw_risk, str) or raw_risk.lower() not in ALLOWED_RISKS:
+        return None, _reject(candidate, f"허용되지 않은 risk 값입니다: {raw_risk!r}")
+    risk = raw_risk.lower()
+
+    may_modify_state = candidate.get("may_modify_state")
+    if not isinstance(may_modify_state, bool):
+        return None, _reject(candidate, "may_modify_state는 bool이어야 합니다.")
+
+    requires_human_approval = candidate.get("requires_human_approval", False)
+    if not isinstance(requires_human_approval, bool):
+        return None, _reject(candidate, "requires_human_approval은 bool이어야 합니다.")
+
+    # 위험도가 high이거나 상태 변경이면 반드시 HITL을 요구한다.
+    if (risk == "high" or may_modify_state) and not requires_human_approval:
+        return None, _reject(
+            candidate,
+            "kali_tool의 risk=high 또는 may_modify_state=true는 requires_human_approval=true여야 합니다.",
+        )
+
+    try:
+        proposal = ActionProposal(
+            action_type="kali_tool",
+            tool_name=tool_name,
+            tool_args=tool_args,
+            container_id=container_id,
+            reason=reason,
+            risk=risk,
+            may_modify_state=may_modify_state,
+        )
+        proposal.validate()
+    except (ValueError, TypeError) as exc:
+        return None, _reject(candidate, f"ActionProposal 검증 실패: {exc}")
+
+    return proposal, None
+
+
 def _validate_single_proposal(
     candidate: Any,
     *,
@@ -236,6 +320,11 @@ def _validate_single_proposal(
             candidate,
             f"금지된 필드가 포함되어 있습니다: {forbidden}",
         )
+    # kali_tool은 별도 분기에서 처리한다.
+    raw_action_type_peek = candidate.get("action_type", "http_request")
+    if raw_action_type_peek == "kali_tool":
+        return _validate_kali_tool_proposal(candidate)
+
     allowed_fields = {
         "method", "url", "reason", "risk", "may_modify_state", "action_type",
         "expected_information_gain", "duplicate", "requires_human_approval",
@@ -263,8 +352,7 @@ def _validate_single_proposal(
     if raw_action_type in REJECTED_ACTION_TYPES:
         return None, _reject(
             candidate,
-            f"action_type={raw_action_type!r}은(는) 이번 단계에서 자동 후보로 허용되지 않습니다"
-            " (kali_tool/browser_action은 아직 HITL 전용/후속 작업입니다).",
+            f"action_type={raw_action_type!r}은(는) 허용되지 않습니다 (browser_action은 미구현).",
         )
     if raw_action_type not in ALLOWED_ACTION_TYPES:
         return None, _reject(
