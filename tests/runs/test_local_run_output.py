@@ -15,6 +15,20 @@ from console.backend.runs.loader import RunLoader
 from console.backend.runs.local_orchestrator import LocalOrchestrator
 
 
+class ActionTimes(unittest.TestCase):
+    def test_each_action_keeps_the_time_its_tool_call_ran_not_one_stamped_at_finalize(self):
+        """The analysis page measures each action as the gap to the next one, so the steps must not share a timestamp."""
+        events = [
+            {"event": "tool_call", "timestamp": "2026-12-09T05:20:21+00:00", "action": {"action_key": "a-1"}},
+            {"event": "tool_call", "timestamp": "2026-12-09T05:21:40+00:00", "action": {"action_key": "a-2"}},
+            {"event": "finding", "timestamp": "2026-12-09T05:27:53+00:00"},
+            {"event": "tool_call", "action": {"action_key": "no-time"}},
+        ]
+        times = local_orchestrator.action_times_from_events(events)
+        self.assertEqual(times, {"a-1": "2026-12-09T05:20:21+00:00", "a-2": "2026-12-09T05:21:40+00:00"})
+        self.assertNotEqual(times["a-1"], times["a-2"])
+
+
 class GatewayUpstream(unittest.TestCase):
     def test_a_target_with_a_path_gives_the_gateway_its_origin_only(self):
         client = mock.MagicMock()

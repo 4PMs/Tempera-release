@@ -30,4 +30,13 @@ assert.equal(previousRun(envRuns, { run_id: "e2", scenario: "renamed-scenario", 
 assert.equal(previousRun(envRuns, { run_id: "x", scenario: "unseen-scenario", environment: "prod", started_at: "2026-10-03T00:00:00Z" })?.run_id, "e3", "an environment match is only a fallback, and still only matches Runs in that same environment");
 assert.equal(previousRun(envRuns, { run_id: "x", scenario: "unseen-scenario", started_at: "2026-10-03T00:00:00Z" }), undefined, "with neither scenario nor environment to match, there is nothing to compare against");
 
+// A quick/ad-hoc Run records neither a scenario nor an environment. Its history must still compare against the latest
+// finished Run that started before it, rather than showing the empty placeholder for every Run.
+const quickRuns = [
+  { run_id: "q1", scenario: "", environment: "", started_at: "2026-10-01T00:00:00Z", status: "completed" },
+  { run_id: "q2", scenario: "", environment: "", started_at: "2026-10-02T00:00:00Z", status: "completed" },
+];
+assert.equal(previousRun(quickRuns, { run_id: "x", scenario: "", environment: "", started_at: "2026-10-02T00:00:00Z" })?.run_id, "q1", "a quick Run with no scenario or environment compares against the latest earlier finished Run");
+assert.equal(previousRun(quickRuns, { run_id: "x", scenario: "", environment: "", started_at: "2026-10-01T00:00:00Z" }), undefined, "the first quick Run still has no earlier one");
+
 console.log("run compare model tests passed");

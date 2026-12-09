@@ -70,7 +70,7 @@ export function SidePanels({ runId, live, idle = false, log, shell, trace }: { r
         <TabsContent value="log"><RunLog lines={log} live={live} waiting={waiting} /></TabsContent>
         <TabsContent value="taxonomy"><ClassificationPanel runId={runId} live={live} waiting={waiting} /></TabsContent>
         <TabsContent value="report"><ReportPanel runId={runId} live={live} idle={idle} /></TabsContent>
-        <TabsContent value="screen"><LiveMirror runId={runId} live={live} waiting={waiting} model={model} loaded={loaded} /></TabsContent>
+        <TabsContent value="screen" className="h-full"><LiveMirror runId={runId} live={live} waiting={waiting} model={model} loaded={loaded} /></TabsContent>
         <TabsContent value="artifacts"><Artifacts runId={runId} idle={idle} waiting={waiting} /></TabsContent>
       </div>
     </Tabs>

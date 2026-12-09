@@ -89,8 +89,10 @@ export function LiveMirror({ runId, live, waiting = live, model, loaded }: { run
   const at = current?.timestamp ? Date.parse(current.timestamp) : NaN;
   const recent = picked != null || !following || (!Number.isNaN(at) && Date.now() - at < HIGHLIGHT_MS);
   const box = recent && viewport && current?.box ? current.box : undefined;
+  // The picture never grows taller than about half the window: on a wide or short screen it narrows (centred) instead of pushing the action list out of view.
+  const ratio = viewport && viewport.width > 0 && viewport.height > 0 ? viewport.width / viewport.height : 16 / 9;
   if (loaded && actions.length === 0 && !held) return <PanelEmpty>{waiting ? t("아직 브라우저 화면이 없습니다") : t("브라우저 화면이 없습니다")}</PanelEmpty>;
-  return <div className="flex flex-col gap-3 p-3">
+  return <div className="flex min-h-full flex-col gap-3 p-3">
     <div className="@container overflow-hidden rounded-lg border border-border bg-background">
       {/* Below ~360px of pane width (sidebar expanded, split at its minimum) the decorative dots and the control labels
           would otherwise fight the URL for space; each drops its label and keeps only its control so the URL always has room. */}
@@ -102,7 +104,7 @@ export function LiveMirror({ runId, live, waiting = live, model, loaded }: { run
         {picked != null && <Button type="button" variant="outline" size="sm" className="h-6 px-2 text-xs" title="라이브" onClick={() => setPicked(null)}><span className="hidden @[20rem]:inline">라이브</span><span className="@[20rem]:hidden">●</span></Button>}
       </div>
       {held ? (
-        <div className="relative w-full overflow-hidden bg-black" style={{ aspectRatio: viewport ? `${viewport.width} / ${viewport.height}` : "16 / 9" }}>
+        <div className="relative mx-auto overflow-hidden bg-black" style={{ aspectRatio: `${ratio}`, width: `min(100%, calc(52dvh * ${ratio}))` }}>
           <img src={held} alt="에이전트 브라우저" className="absolute inset-0 block size-full object-contain" />
           {showMarks && following && marks && marks.items.map((mark) => (
             <div key={mark.index} aria-hidden className="pointer-events-none absolute border" style={{ left: `${(mark.x / marks.width) * 100}%`, top: `${(mark.y / marks.height) * 100}%`, width: `${(mark.width / marks.width) * 100}%`, height: `${(mark.height / marks.height) * 100}%`, borderColor: markColor(mark.index), background: `color-mix(in srgb, ${markColor(mark.index)} 10%, transparent)` }}>
@@ -118,6 +120,6 @@ export function LiveMirror({ runId, live, waiting = live, model, loaded }: { run
       ) : <span className="grid aspect-video place-items-center bg-black px-4 text-center text-sm text-muted-foreground">{frameError ? t("브라우저 프레임을 불러오지 못했습니다") : t("브라우저 화면 대기 중…")}</span>}
       {(shown ?? last) && <div className="flex items-baseline gap-2 border-t border-border px-3 py-1.5 text-xs"><span className="font-medium">{opLabel((shown ?? last)!.op)}</span><span className="min-w-0 flex-1 truncate font-mono text-muted-foreground">{subtitleOf((shown ?? last)!)}</span></div>}
     </div>
-    <div className="flex max-h-[360px] min-h-[160px] flex-col overflow-hidden rounded-lg border border-border"><ActionList actions={actions} selected={picked ?? actions.length - 1} window={null} onSelect={setPicked} onShowAll={() => undefined} /></div>
+    <div className="flex min-h-[160px] flex-1 flex-col overflow-hidden rounded-lg border border-border"><ActionList actions={actions} selected={picked ?? actions.length - 1} window={null} onSelect={setPicked} onShowAll={() => undefined} /></div>
   </div>;
 }

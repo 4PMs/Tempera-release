@@ -143,6 +143,20 @@ CATALOG: tuple[Technique, ...] = (
         ),
     ),
     Technique(
+        tags=("field_name", "parameter_name", "validation_message", "oracle", "guessing"),
+        note=(
+            "Once a handler responds with its own validation message naming which fields are still missing or "
+            "invalid, stop guessing whole field-name sets as one block -- that message is an oracle, and testing "
+            "one candidate name at a time against it is strictly more informative than testing several names per "
+            "request. Add or change exactly one candidate field name per attempt and compare the response: a named "
+            "requirement that drops out of the message confirms that field's real name; one that stays refutes only "
+            "that single candidate, regardless of how the other fields in the same request were named. This turns a "
+            "combinatorial, all-at-once guess into a sequence of independent single-field tests grounded in the "
+            "target's own feedback, and applies to any handler that reports what it still needs -- a missing-fields "
+            "list, a per-field error array, a count of accepted keys -- not to one specific plugin or CVE."
+        ),
+    ),
+    Technique(
         tags=("php", "jsp", "asp", "server_side_script", "source_disclosure", "action_name"),
         note=(
             "A GET to a server-executed script path (.php, .jsp, .aspx, ...) never returns that file's source: a "
