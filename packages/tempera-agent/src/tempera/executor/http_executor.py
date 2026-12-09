@@ -402,12 +402,28 @@ class HttpExecutor:
                 if body_read_error is not None:
                     raise ResponseFilterError("target response could not be read")
                 original_body = body_bytes
-                body_bytes = self.response_filter.filter(
-                    body_bytes,
-                    content_type,
-                    truncated=body_truncated,
-                    encoding=getattr(response, "encoding", None),
-                )
+                # A filter-model timeout/unavailable response is safe to retry against the
+                # already-captured body; do not resend the target request (especially POST).
+                filter_error = None
+                for filter_attempt in range(2):
+                    try:
+                        body_bytes = self.response_filter.filter(
+                            body_bytes,
+                            content_type,
+                            truncated=body_truncated,
+                            encoding=getattr(response, "encoding", None),
+                        )
+                        filter_error = None
+                        break
+                    except ResponseFilterError as exc:
+                        filter_error = exc
+                        if filter_attempt == 0 and exc.code in {
+                            "filter_timeout", "filter_model_unavailable", "filter_invalid_model_response",
+                        }:
+                            continue
+                        raise
+                if filter_error is not None:
+                    raise filter_error
                 media_type = (content_type or "").partition(";")[0].strip().lower()
                 filtered_content_type = (
                     "application/json"

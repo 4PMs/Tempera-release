@@ -65,7 +65,8 @@ CREATE TABLE IF NOT EXISTS intent_contracts (
     resource_constraints TEXT NOT NULL DEFAULT '[]',
     plan_version TEXT NOT NULL DEFAULT '1',
     objective_id TEXT,
-    covers TEXT NOT NULL DEFAULT '[]'
+    covers TEXT NOT NULL DEFAULT '[]',
+    attack_phase TEXT NOT NULL DEFAULT 'analysis'
 );
 -- An objective is a customer goal. Its open/met state lives on the goal node; these rows add the
 -- approved scope, required coverage and completion conditions, so no second state store exists.
@@ -363,6 +364,8 @@ class TaskStore:
                 db.execute('ALTER TABLE intent_contracts ADD COLUMN objective_id TEXT')
             if 'covers' not in contract_columns:
                 db.execute("ALTER TABLE intent_contracts ADD COLUMN covers TEXT NOT NULL DEFAULT '[]'")
+            if 'attack_phase' not in contract_columns:
+                db.execute("ALTER TABLE intent_contracts ADD COLUMN attack_phase TEXT NOT NULL DEFAULT 'analysis'")
             for row in db.execute(
                     'SELECT node_id, methodology FROM intent_contracts '
                     'WHERE methodology_id IS NULL OR methodology_version IS NULL'):
@@ -460,9 +463,11 @@ class TaskStore:
         plan_version = cls._contract_text(getattr(request, 'plan_version', '1'), field='plan_version')
         objective_id = cls._contract_text(getattr(request, 'objective_id', None), field='objective_id', allow_empty=True)
         covers = cls._contract_list(getattr(request, 'covers', ()), field='covers')
+        attack_phase = cls._contract_text(getattr(request, 'attack_phase', 'analysis'), field='attack_phase')
         return {
             'objective_id': objective_id,
             'covers': covers,
+            'attack_phase': attack_phase,
             'intent_id': intent_id,
             'depends_on': depends_on,
             'asset_scope': asset_scope,
@@ -481,8 +486,8 @@ class TaskStore:
             'INSERT INTO intent_contracts '
             '(node_id,intent_id,asset_scope,methodology,methodology_id,methodology_version,'
             'completion_conditions,required_evidence,roe_snapshot,resource_constraints,plan_version,'
-            'objective_id,covers) '
-            'VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',
+            'objective_id,covers,attack_phase) '
+            'VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
             (node_id, payload['intent_id'], json.dumps(payload['asset_scope'], ensure_ascii=False),
              json.dumps(payload['methodology'], ensure_ascii=False),
              payload['methodology'].get('id'), payload['methodology'].get('version'),
@@ -491,7 +496,7 @@ class TaskStore:
              json.dumps(payload['roe_snapshot'], ensure_ascii=False),
              json.dumps(payload['resource_constraints'], ensure_ascii=False),
              payload['plan_version'], payload.get('objective_id'),
-             json.dumps(payload.get('covers', ()), ensure_ascii=False)),
+             json.dumps(payload.get('covers', ()), ensure_ascii=False), payload.get('attack_phase', 'analysis')),
         )
 
     @staticmethod
@@ -522,6 +527,7 @@ class TaskStore:
             'plan_version': row['plan_version'],
             'objective_id': row['objective_id'] if 'objective_id' in row.keys() else None,
             'covers': decode('covers', []),
+            'attack_phase': row['attack_phase'] if 'attack_phase' in row.keys() else 'analysis',
         }
 
     def add_template(self, name, description, goal):

@@ -93,6 +93,7 @@ class RunContractPreview(unittest.TestCase):
         self.assertEqual(shown["mobile"], {
             "device_ref": "android-0123456789abcdef",
             "package_name": "owasp.mstg.uncrackable1",
+            "live_preview": False,
         })
 
     def test_the_approved_roes_impact_policy_is_the_one_shown(self):

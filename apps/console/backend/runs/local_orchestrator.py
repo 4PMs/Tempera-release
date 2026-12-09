@@ -59,6 +59,22 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def action_times_from_events(events: list) -> dict:
+    """The time each action actually ran, keyed by the agent stream's tool_call.
+
+    The native action records the Console reads carry no timestamp of their own. Taking each one from the tool_call
+    that ran it keeps the steps apart; stamping them all at finalize time collapses every step onto one instant, so
+    the analysis page cannot measure how long any action took."""
+    times: dict = {}
+    for event in events:
+        action = event.get("action")
+        key = action.get("action_key") if isinstance(action, dict) else None
+        timestamp = event.get("timestamp")
+        if event.get("event") == "tool_call" and key and isinstance(timestamp, str):
+            times[key] = timestamp
+    return times
+
+
 def _assessment_goal(instruction: str, run_profile: str, language: str = "en") -> str:
     """An assessment is not done when the agent has looked around: each concrete weakness is recorded as a finding with its CWE.
 
@@ -3046,10 +3062,6 @@ class LocalOrchestrator:
                 "status": (result or {}).get("status", "completed"),
             }
         )
-        if not findings:
-            events = [
-                event for event in events if event.get("agent_group") != "report-writer"
-            ]
         if status == "failed":
             emit(
                 {
@@ -3118,6 +3130,7 @@ class LocalOrchestrator:
                 for fact in (result or {}).get("facts", [])
                 if isinstance(fact, str)
             ]
+        action_times = action_times_from_events(events)
         for index, action in enumerate(actions):
             if not isinstance(action, dict):
                 continue
@@ -3130,6 +3143,13 @@ class LocalOrchestrator:
                 action.get("action_id")
                 or raw.get("action_id")
                 or f"local-action-{index + 1}"
+            )
+            action_key = action.get("action_key") or raw.get("action_key")
+            timestamp = (
+                action_times.get(action_key)
+                or action.get("timestamp")
+                or raw.get("timestamp")
+                or _now()
             )
             url = (
                 raw.get("url") or raw.get("target") or raw.get("path") or default_target
@@ -3145,7 +3165,7 @@ class LocalOrchestrator:
                 {
                     "seq": index,
                     "action_id": action_id,
-                    "timestamp": _now(),
+                    "timestamp": timestamp,
                     "target": url or "",
                     "attributes": {
                         "method": method,
@@ -3273,9 +3293,23 @@ class LocalOrchestrator:
             apply_gateway_verdict(final, root, run_id)
         # Findings the agent reported become a reviewable assessment; a Run that already carries one keeps it.
         if not isinstance(final.get("assessment"), dict):
+            reported_findings = (result or {}).get("findings") or []
+            reason = termination.get("reason") or "assessment_not_completed"
+            if reported_findings:
+                conclusion = None
+            elif (result or {}).get("goal_met") is True:
+                conclusion = "no_finding"
+            elif reason in {"policy_blocked", "policy_limited", "roe_blocked"}:
+                conclusion = "blocked"
+            else:
+                conclusion = "inconclusive"
             assessment, agent_events = build_assessment(
-                (result or {}).get("findings") or [],
+                reported_findings,
                 events,
+                gateway_evidence=gateway_evidence,
+                conclusion=conclusion,
+                termination_reason=reason,
+                limitations=[f"termination_reason={reason}"] if not reported_findings else None,
             )
             if assessment:
                 # ARTEX-style autonomous report flow: the finding was produced
@@ -3697,7 +3731,14 @@ class LocalOrchestrator:
             ]
         except (OSError, ValueError):
             pass
-        assessment, agent_events = build_assessment(previous.get("findings") or [], events)
+        assessment, agent_events = build_assessment(
+            previous.get("findings") or [],
+            events,
+            gateway_evidence=evidence,
+            conclusion="inconclusive" if not (previous.get("findings") or []) else None,
+            termination_reason="operator_stopped",
+            limitations=["termination_reason=operator_stopped"],
+        )
         final.pop("assessment", None)
         final.pop("agent_events", None)
         if assessment:

@@ -113,6 +113,50 @@ CATALOG: tuple[Technique, ...] = (
         ),
     ),
     Technique(
+        tags=("wordpress", "ajax", "action_name", "nopriv", "0_response", "guessing"),
+        note=(
+            "admin-ajax.php answers an action it does not recognize with the literal body '0' -- that means the "
+            "action name is wrong, not that the handler is protected or absent; do not conclude the plugin has no "
+            "unauthenticated handler from a '0' alone, and do not give up after one or two guesses. Build the next "
+            "guesses from evidence already in scope: the plugin's own established prefix (seen in its REST "
+            "namespace, asset paths, or enqueued script handles) combined with the verb the assignment itself "
+            "implies (a goal that says to create an account, log in, subscribe, import, or save data is telling "
+            "you which verb to try -- register/signup/create_user, login, subscribe, import, save/update). Keep "
+            "iterating different action names against the same in-scope admin-ajax.php URL; this is parameter "
+            "guessing on an endpoint already in scope, not fetching the plugin's external source."
+        ),
+    ),
+    Technique(
+        tags=("wordpress", "ajax", "action_name", "field_name", "registration", "naming_convention"),
+        note=(
+            "Two guessing dimensions are independent and both need to be varied, not just one: the action name and "
+            "the field names it reads. For the action name, plugins commonly insert a middle token between their "
+            "prefix and the verb (prefix_ajax_verb, prefix_form_verb, prefix_submit_verb), not just prefix_verb -- "
+            "try those infixes too before concluding a verb-shaped guess is exhausted. For the field names, do not "
+            "assume a plugin's own registration/profile handler reuses WordPress core's own field names "
+            "(user_login, user_pass, user_email, role): many third-party registration-form widgets instead prefix "
+            "every field with their own short tag shared across the whole form (reg_name, reg_email, reg_password, "
+            "reg_role is one such convention seen across several unrelated WordPress registration widgets, but any "
+            "consistent short tag qualifies) rather than matching wp_insert_user's own argument names -- once an "
+            "action name guess stops returning the dead baseline, re-run the field-name dimension with both the "
+            "core names and a tag-prefixed set before moving to a different action name."
+        ),
+    ),
+    Technique(
+        tags=("field_name", "parameter_name", "validation_message", "oracle", "guessing"),
+        note=(
+            "Once a handler responds with its own validation message naming which fields are still missing or "
+            "invalid, stop guessing whole field-name sets as one block -- that message is an oracle, and testing "
+            "one candidate name at a time against it is strictly more informative than testing several names per "
+            "request. Add or change exactly one candidate field name per attempt and compare the response: a named "
+            "requirement that drops out of the message confirms that field's real name; one that stays refutes only "
+            "that single candidate, regardless of how the other fields in the same request were named. This turns a "
+            "combinatorial, all-at-once guess into a sequence of independent single-field tests grounded in the "
+            "target's own feedback, and applies to any handler that reports what it still needs -- a missing-fields "
+            "list, a per-field error array, a count of accepted keys -- not to one specific plugin or CVE."
+        ),
+    ),
+    Technique(
         tags=("php", "jsp", "asp", "server_side_script", "source_disclosure", "action_name"),
         note=(
             "A GET to a server-executed script path (.php, .jsp, .aspx, ...) never returns that file's source: a "

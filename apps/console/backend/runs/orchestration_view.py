@@ -165,6 +165,22 @@ def _stored_ledger(database: Path) -> dict[str, Any]:
 _ROLES = ("strategy", "pentest", "verification")
 
 
+def _pipeline(result: dict[str, Any], intents: list[dict[str, Any]], observations: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Expose the run lifecycle without pretending a missing stage was completed."""
+    phases = {item.get("attack_phase") for item in intents}
+    judged = bool(result.get("completion_judgements") or result.get("verification_followups"))
+    finished = bool(result)
+    return [
+        {"id": "recon", "status": "completed" if "recon" in phases else "not_started"},
+        {"id": "validation", "status": "completed" if "exploitation" in phases else "not_started"},
+        {"id": "impact", "status": "completed" if judged else "not_started"},
+        {"id": "evidence", "status": "completed" if observations else "not_started"},
+        {"id": "cleanup", "status": "completed" if finished else "pending"},
+        {"id": "report", "status": "completed" if finished else "pending"},
+        {"id": "revalidation", "status": "completed" if result.get("retest_run_id") else "not_started"},
+    ]
+
+
 def build(root: Path) -> dict[str, Any]:
     run_dirs = _run_dirs(root)
     if not run_dirs:
@@ -244,6 +260,7 @@ def build(root: Path) -> dict[str, Any]:
         "worker_count": result.get("worker_count"),
         "workers": list(workers.values()),
         "intents": intents,
+        "pipeline": _pipeline(result, intents, observations),
         "observations": [{key: item.get(key) for key in (
             "observation_id", "intent_id", "tool", "target", "outcome", "observation_status", "status_code",
             "evidence_sha256", "source", "safe_proof",

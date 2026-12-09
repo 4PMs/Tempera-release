@@ -38,18 +38,43 @@ def valid_cwe(value: Any) -> str | None:
     return key if _CWE_ID.fullmatch(key) and (not known or key in known) else None
 
 
-def build_assessment(findings: list[Any], events: list[dict]) -> tuple[dict | None, list[dict]]:
-    """Return the Agent's claimed assessment and action stream only.
-
-    Gateway evidence is deliberately excluded here.  It is independently sealed
-    and consumed by verification/final reporting, never presented as if it were
-    an Agent observation or a basis for the Agent's own judgement.
-    """
+def build_assessment(
+    findings: list[Any],
+    events: list[dict],
+    *,
+    gateway_evidence: dict | None = None,
+    conclusion: str | None = None,
+    termination_reason: str | None = None,
+    limitations: list[str] | None = None,
+) -> tuple[dict | None, list[dict]]:
+    """Build a reviewable assessment; an empty result is kept absent unless a conclusion is supplied."""
     agent_events = [{**event, "seq": index} for index, event in enumerate(events)]
     finding_rows = [event for event in agent_events if event.get("event") == "finding" and isinstance(event.get("finding"), dict)]
     reported = [item for item in findings if isinstance(item, dict)]
-    if not reported:
+    if not reported and conclusion not in {"no_finding", "inconclusive", "blocked"}:
         return None, agent_events
+
+    if not reported:
+        reason = termination_reason or "assessment_not_completed"
+        summary = (
+            "평가 범위에서 보고할 취약점 증거가 확인되지 않았습니다."
+            if conclusion == "no_finding"
+            else "평가 목표를 충족할 증거가 충분히 수집되지 않아 결론을 보류합니다."
+        )
+        assessment = {
+            "conclusion": conclusion,
+            "summary": f"{summary} 종료 사유: {reason}.",
+            "findings": [],
+            "evidence_refs": [],
+            "limitations": list(limitations or ()) or [f"termination_reason={reason}"],
+            "proof_bundle": {
+                "schema": "tempera.proof-bundle.v2",
+                "sha256": canonical_sha256({"gateway": gateway_evidence or {}, "agent": agent_events}),
+                "complete": False,
+                "bindings": [],
+            },
+        }
+        return assessment, agent_events
 
     entries, bindings = [], []
     for index, item in enumerate(reported):
@@ -74,7 +99,7 @@ def build_assessment(findings: list[Any], events: list[dict]) -> tuple[dict | No
         if row:
             bindings.append({"ref": ref, "status": "resolved", "sha256": canonical_sha256(row)})
 
-    sources = {"browser": [], "agent": agent_events}
+    sources = {"gateway": gateway_evidence or {}, "browser": [], "agent": agent_events}
     assessment = {
         "conclusion": "finding_confirmed",
         "summary": f"에이전트가 증거 {len(entries)}건을 보고했습니다. 사람이 검토해 수락해야 확정됩니다.",

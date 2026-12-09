@@ -28,8 +28,11 @@ export function RunMonitorFrame({ header, summary, feed, side }: { header: React
       <ResizableHandle />
       <ResizablePanel defaultSize="50%" minSize="30%"><div className="flex h-full min-h-0 flex-col">{side}</div></ResizablePanel>
     </ResizablePanelGroup> : <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <div className="h-[34rem] shrink-0">{feed}</div>
-      <div className="flex h-[34rem] shrink-0 flex-col border-t border-border">{side}</div>
+      {/* Stacked (narrow) layout: the feed holds the composer, the one thing that always needs input, so it gets first
+          claim on the available height instead of a flat rem value that ignores how tall the viewport actually is.
+          The side panel keeps a fixed, smaller height below it and is reached with one scroll. */}
+      <div className="flex min-h-[26rem] flex-1 flex-col">{feed}</div>
+      <div className="flex h-[26rem] shrink-0 flex-col border-t border-border">{side}</div>
     </div>}
   </main>;
 }

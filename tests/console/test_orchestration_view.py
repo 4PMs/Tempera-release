@@ -75,6 +75,12 @@ class OrchestrationView(unittest.TestCase):
         self.assertEqual(self.view["termination"]["reason"], self.result["termination_reason"])
         self.assertIsNone(self.view["model_usage"]["per_worker"])               # workers make no model call; not invented
 
+    def test_pipeline_does_not_claim_unobserved_revalidation(self):
+        pipeline = {item["id"]: item["status"] for item in self.view["pipeline"]}
+        self.assertEqual(pipeline["evidence"], "completed")
+        self.assertEqual(pipeline["report"], "completed")
+        self.assertEqual(pipeline["revalidation"], "not_started")
+
     def test_a_run_without_task_data_says_so(self):
         with tempfile.TemporaryDirectory() as empty:
             self.assertEqual(orchestration_view.build(Path(empty)), {"available": False, "reason": "no_task_data"})

@@ -5,6 +5,14 @@ from console.backend.reporting.report import ReportDoc, derive
 
 
 class NovelFindingContract(unittest.TestCase):
+    def test_incomplete_run_gets_an_inconclusive_assessment_without_a_false_finding(self):
+        assessment, _ = build_assessment(
+            [], [], conclusion="inconclusive", termination_reason="safety_step_limit"
+        )
+        self.assertEqual(assessment["conclusion"], "inconclusive")
+        self.assertEqual(assessment["findings"], [])
+        self.assertIn("termination_reason=safety_step_limit", assessment["limitations"])
+
     def test_unknown_cwe_stays_in_assessment_as_unclassified(self):
         assessment, _ = build_assessment(
             [{"name": "Unclassified behavior", "cwe_id": "CWE-9999", "summary": "evidence"}],

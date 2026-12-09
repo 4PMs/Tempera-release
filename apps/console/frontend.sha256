@@ -1445,7 +1445,7 @@ d818f7be2533e7cde418872e3dba342b1cff3fe0565bd2e5c18d2c6ccc62b0b8  ./extensions/e
 7eebc3eba3c7aca11d337792052ad746239d1bb78d0dd8590d450cb88af4ecde  ./extensions/finding-terms.js
 03c281d553845db145c3102e97bc26c0fe32fc23e4dce6f114c3084755b93ea8  ./extensions/findings-list-verification.js
 bd5aabb4a47c0db79d2019835f31a2a54153c4e77fbcc5800005788d3ac2dfc9  ./extensions/kpi-trends.js
-38629f180aef6007aa8075381d440c40bed43c88a932e5d3cf3c2ad291fc8a25  ./extensions/live-run-sessions.js
+2f1043901ab1d9c71e64478a6dc07d0f72c8b5c02b901fb6ee332ada0ed467ba  ./extensions/live-run-sessions.js
 d4083e4d6639535527a7a71dffbe9ead7d14ab2df6207506c17788b3f38c2591  ./extensions/llm-page.js
 65883955e9313f7721cb9d3ad1f011888ff821522c984ac3d8ffae71408b8fea  ./extensions/overview-findings-count.js
 7a3b1cb34f0894fe7188d6f21bc150691f4b844d86267a655ef9f78e2e507753  ./extensions/persistent-models.js
@@ -1471,9 +1471,12 @@ ab242bfcb9bdf1dda483f11cf12190bad17400db70a25c11e9f6c58b659ba793  ./extensions/r
 60673d0ca909a1220f5c9d05ac3c82cb8b7d120c8d4aa87daa78adfce253aa10  ./extensions/run-pause-labels.js
 7164dbf3fb92b98ae0ccdd0c6f4b8ec4666eb2176756d48a8898c07bc348f080  ./extensions/run-roe-choice.js
 051da0263999416e09a84a7709bbf1d574b1faf7264e771322bab8aaab3033a9  ./extensions/token-usage-trend.js
+84f30cd0a178b6afb988003a8df7ead2bfbd8c8dbf7fcd3bcd1039381a2adcc9  ./extensions/mobile-review-candidates.js
+287578e6d7a4f72142a8fefb584ec74704a2546ed72db2220293122684828919  ./extensions/mobile-run-visualization.js
+41421c85cf6e2ce2e7ecc8bd1d20348b201e933330e32547fe551243b07d5f50  ./extensions/mobile-run.js
 4aa57d969d1d3e7d894c9604b4a9646872c331d3e89f8c132c97a3edb0edd9f8  ./favicon.png
 e836088347c261e292c96e2f1982d8e5ac970a3fddc0242486cd1452bb0c16fd  ./fossflow-renderer.js
-db6b93e84af7d972cfe50470a4aa8312c62a823086800dfd89709c83bc8cb5ab  ./index.html
+60058f7b86ecbb0eddf7394958c8048946b925faf5e310a75d46a6ed9c271fd4  ./index.html
 11838709f91717ff7e8200f96874fa6705f501a95ed47ba8597f4f532cfd735c  ./logo-for-dark.png
 64fc9a401af090c44dd5d692f3d51c0b2375dee89504d2c2dd8799a9e6693418  ./logo-header-dark.png
 8aff6f0a23600e40a7781c65e2a97838920453ed760ebc5f01b6c6bcbd5d2347  ./logo-header.png

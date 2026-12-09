@@ -108,6 +108,13 @@ export function previousRun<T extends { run_id: string; scenario?: string; envir
   const candidates = runs
     .filter((item) => item.run_id !== run.run_id && item.started_at && item.started_at < run.started_at! && ["completed", "partial", "failed", "invalid", "stopped", "interrupted"].includes(item.status))
     .sort((a, b) => (b.started_at as string).localeCompare(a.started_at as string));
-  return candidates.find((item) => run.scenario && item.scenario === run.scenario)
-    ?? candidates.find((item) => run.environment && item.environment === run.environment);
+  const scenario = run.scenario?.trim();
+  const environment = run.environment?.trim();
+  const sameScenario = scenario ? candidates.find((item) => item.scenario?.trim() === scenario) : undefined;
+  if (sameScenario) return sameScenario;
+  const sameEnvironment = environment ? candidates.find((item) => item.environment?.trim() === environment) : undefined;
+  if (sameEnvironment) return sameEnvironment;
+  // A quick/ad-hoc Run records neither a scenario nor an environment, so there is no key to match on. Use the latest
+  // finished Run before it instead of leaving the comparison empty across the whole history.
+  return !scenario && !environment ? candidates[0] : undefined;
 }
