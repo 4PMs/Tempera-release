@@ -847,12 +847,12 @@ class LocalOrchestrator:
         # startable without an otherwise unnecessary external LLM credential.
         if metadata_only and not provider:
             provider = "ollama"
-        if provider not in {"deepseek", "openai", "ollama"}:
+        if provider not in {"deepseek", "gemini", "openai", "ollama"}:
             raise ValueError(
-                f"Tempera Agent does not support provider '{provider or 'unspecified'}'; choose DeepSeek, OpenAI, or Ollama"
+                f"Tempera Agent does not support provider '{provider or 'unspecified'}'; choose DeepSeek, Gemini, OpenAI, or Ollama"
             )
         if (
-            provider in {"deepseek", "openai"}
+            provider in {"deepseek", "gemini", "openai"}
             and not provider_key
             and not metadata_only
             and not placeholder_key
@@ -898,7 +898,7 @@ class LocalOrchestrator:
             "provider": provider,
             "model": request.get("model") or "deepseek-chat",
         }
-        if base_url and provider in {"openai", "ollama"}:
+        if base_url and provider in {"gemini", "openai", "ollama"}:
             planner["base_url"] = _container_target(base_url)
         # None means omitted. Any number, including the historical UI value 120,
         # is an explicit operator choice and must survive the Console boundary.
@@ -1116,19 +1116,22 @@ class LocalOrchestrator:
             "control_dir": str(root),
             "wait_seconds": 900,
         }
-        if provider_key and planner_provider in {"deepseek", "openai"}:
+        if provider_key and planner_provider in {"deepseek", "gemini", "openai"}:
             approval["judge"] = {
                 "base_url": (
                     request.get("provider_base_url")
                     or (
                         "https://api.deepseek.com/v1"
                         if planner_provider == "deepseek"
+                        else "https://generativelanguage.googleapis.com/v1beta/openai"
+                        if planner_provider == "gemini"
                         else "https://api.openai.com/v1"
                     )
                 ).rstrip("/"),
                 "model": planner["model"],
                 "api_key_env": {
                     "deepseek": "DEEPSEEK_API_KEY",
+                    "gemini": "GEMINI_API_KEY",
                     "openai": "OPENAI_API_KEY",
                 }[planner_provider],
                 "roe_path": str(root / "roe-filter.md") if roe_text else None,
