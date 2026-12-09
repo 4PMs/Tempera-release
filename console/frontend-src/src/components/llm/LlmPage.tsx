@@ -12,10 +12,15 @@ import { confirm } from "@/components/ui/confirm";
 import { PAGE_BODY, SEARCH_WIDTH, Toolbar, listCount } from "../layout/PageHeader";
 
 const PROVIDERS: Array<[string, string]> = [
-  ["deepseek", "DeepSeek"], ["openai", "OpenAI"], ["openai-responses", "OpenAI Responses"], ["openai-compatible", "OpenAI-compatible"],
+  ["deepseek", "DeepSeek"], ["gemini", "Google Gemini"], ["openai", "OpenAI"], ["openai-responses", "OpenAI Responses"], ["openai-compatible", "OpenAI-compatible"],
   ["anthropic", "Anthropic"], ["ollama", "Ollama"], ["bedrock-gateway", "Bedrock gateway"],
 ];
-const BASE_HINTS: Record<string, string> = { deepseek: "https://api.deepseek.com/v1", openai: "https://api.openai.com/v1", ollama: "http://127.0.0.1:11434/v1" };
+const BASE_HINTS: Record<string, string> = {
+  deepseek: "https://api.deepseek.com/v1",
+  gemini: "https://generativelanguage.googleapis.com/v1beta/openai",
+  openai: "https://api.openai.com/v1",
+  ollama: "http://127.0.0.1:11434/v1",
+};
 const providerName = (id: string) => PROVIDERS.find(([value]) => value === id)?.[1] ?? id;
 
 // The same logo set the rest of the console uses (/model-logos). The model and endpoint decide first: a DeepSeek model behind an OpenAI-compatible provider is still DeepSeek.

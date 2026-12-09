@@ -33,7 +33,12 @@ OLLAMA_DEFAULT_MODEL = "glm-5.3"
 OLLAMA_CONNECT_TIMEOUT_SECONDS = DEFAULT_OLLAMA_CONNECT_TIMEOUT_SECONDS
 OLLAMA_READ_TIMEOUT_SECONDS = DEFAULT_PROVIDER_REQUEST_TIMEOUT_SECONDS
 
-SUPPORTED_PROVIDERS = ("deepseek", "ollama", "openai")
+GEMINI_DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
+GEMINI_CHAT_PATH = "/chat/completions"
+GEMINI_DEFAULT_MODEL = "gemini-2.0-flash"
+GEMINI_REQUEST_TIMEOUT_SECONDS = DEFAULT_PROVIDER_REQUEST_TIMEOUT_SECONDS
+
+SUPPORTED_PROVIDERS = ("deepseek", "gemini", "ollama", "openai")
 
 
 def provider_api_key(provider: str) -> str | None:
@@ -527,6 +532,132 @@ class OpenAIProvider:
         )
 
 
+class GeminiProvider:
+    """Google Gemini OpenAI-compatible Chat Completions API transport."""
+
+    def __init__(
+        self,
+        *,
+        api_key: str,
+        model: str | None = None,
+        base_url: str | None = None,
+        timeout_seconds: int = GEMINI_REQUEST_TIMEOUT_SECONDS,
+        control: Any = None,
+    ):
+        if not api_key:
+            raise ValueError("GeminiProvider에는 api_key가 필요합니다.")
+        self.api_key = api_key
+        self.model = model or GEMINI_DEFAULT_MODEL
+        self.base_url = (base_url or GEMINI_DEFAULT_BASE_URL).rstrip("/")
+        self.timeout_seconds = timeout_seconds
+        self.control = control
+
+    def generate(
+        self,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+        max_tokens: int | None = None,
+        temperature: float | None = None,
+        seed: int | None = None,
+        thinking: bool | None = None,
+        tools: list[dict[str, Any]] | None = None,
+        messages: list[dict[str, Any]] | None = None,
+        timeout_seconds: float | None = None,
+    ) -> PlannerModelResponse:
+        url = f"{self.base_url}{GEMINI_CHAT_PATH}"
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+        }
+        payload: dict[str, Any] = {
+            "model": self.model,
+            "messages": messages if messages is not None else [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+        }
+        if max_tokens is not None:
+            payload["max_tokens"] = max_tokens
+        if temperature is not None:
+            payload["temperature"] = temperature
+        if tools is None:
+            payload["response_format"] = {"type": "json_object"}
+        else:
+            payload["tools"] = tools
+
+        timeout = (min(self.timeout_seconds, timeout_seconds)
+                   if timeout_seconds is not None else self.timeout_seconds)
+        if timeout <= 0:
+            raise PlannerProviderError("planner request deadline elapsed")
+        try:
+            response = _cancellable_post(
+                url,
+                control=self.control,
+                headers=headers,
+                json=payload,
+                timeout=timeout,
+            )
+        except requests.exceptions.Timeout as exc:
+            raise PlannerProviderError("Gemini 호출이 timeout되었습니다.") from exc
+        except requests.exceptions.ConnectionError as exc:
+            raise PlannerProviderError(f"Gemini 연결에 실패했습니다: {type(exc).__name__}") from exc
+        except requests.RequestException as exc:
+            raise PlannerProviderError(f"Gemini 호출 중 오류: {type(exc).__name__}") from exc
+
+        if not (200 <= response.status_code < 300):
+            raise PlannerProviderError(
+                f"Gemini가 실패 status를 반환했습니다: status_code={response.status_code}",
+                http_status=response.status_code, body=response.text,
+            )
+        try:
+            data = response.json()
+            choice = data["choices"][0]
+            message = choice["message"]
+        except (ValueError, TypeError, KeyError, IndexError):
+            raise PlannerProviderResponseError("Invalid Gemini response envelope") from None
+        if not isinstance(message, dict):
+            raise PlannerProviderResponseError("Invalid Gemini response message")
+        return PlannerModelResponse(
+            content=message.get("content") or "",
+            provider="gemini",
+            model=data.get("model", self.model),
+            tool_calls=_extract_tool_calls(message),
+            usage=data.get("usage"),
+            finish_reason=choice.get("finish_reason"),
+            raw_response=response.text,
+        )
+
+    def generate_messages(
+        self, *, messages: list[dict[str, Any]], max_tokens: int | None = None,
+        temperature: float | None = None, seed: int | None = None,
+        thinking: bool | None = None, tools: list[dict[str, Any]] | None = None,
+    ) -> PlannerModelResponse:
+        wire_messages = []
+        for message in messages:
+            item = dict(message)
+            item.pop("tool_name", None)
+            if item.get("role") == "assistant" and "tool_calls" in item:
+                item["tool_calls"] = [
+                    {
+                        **call,
+                        "function": {
+                            **call["function"],
+                            "arguments": json.dumps(call["function"]["arguments"], ensure_ascii=False)
+                            if not isinstance(call["function"]["arguments"], str)
+                            else call["function"]["arguments"],
+                        },
+                    }
+                    for call in item["tool_calls"]
+                ]
+            wire_messages.append(item)
+        return self.generate(
+            system_prompt="", user_prompt="", messages=wire_messages,
+            max_tokens=max_tokens, temperature=temperature, seed=seed,
+            thinking=thinking, tools=tools,
+        )
+
+
 def _load_ollama_api_key() -> str:
     """.env를 로드하고 OLLAMA_API_KEY를 읽는다. 없으면 ValueError를 낸다."""
     load_dotenv()
@@ -727,6 +858,14 @@ def build_planner_provider(
         if timeout_seconds is not None:
             kwargs["timeout_seconds"] = timeout_seconds
         return OpenAIProvider(**kwargs)
+
+    if normalized == "gemini":
+        if not api_key:
+            raise ValueError("gemini provider에는 api_key가 필요합니다.")
+        kwargs = {"api_key": api_key, "model": model, "base_url": base_url}
+        if timeout_seconds is not None:
+            kwargs["timeout_seconds"] = timeout_seconds
+        return GeminiProvider(**kwargs)
 
     if normalized == "ollama":
         kwargs = {"model": model, "base_url": base_url}
