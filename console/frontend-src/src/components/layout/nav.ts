@@ -1,5 +1,5 @@
 import { msg } from "@/i18n";
-import { Brain, ClipboardList, Database, Share2, ShieldCheck, Wrench, Fingerprint, Grid3x3, LayoutDashboard, Network, Play, Route, Server, Siren, ShieldAlert, Terminal, type LucideIcon } from "@/components/ui/icons";
+import { Bot, Brain, ClipboardList, Database, Share2, ShieldCheck, Wrench, Fingerprint, Grid3x3, LayoutDashboard, Network, Play, Route, Server, Siren, ShieldAlert, Terminal, type LucideIcon } from "@/components/ui/icons";
 
 export type NavPage = "home" | "environments" | "roe" | "roe_results" | "scenario_builder" | "start" | "scenarios" | "analysis" | "attack" | "alerts" | "threat" | "tools" | "llm" | "memory" | "findings";
 export type NavItem = {
@@ -34,7 +34,7 @@ export const SIDEBAR_ENTRIES: SidebarEntry[] = [
     leaf("scenarios", "시나리오 목록", Route, "scenarios"),
   ]),
   { kind: "item", item: leaf("tools", "도구 카탈로그", Terminal, "tools") },
-  { kind: "item", item: leaf("llm", "LLM 모델", Brain, "llm") },
+  { kind: "item", item: leaf("llm", "LLM 모델", Bot, "llm") },
   group("memory", "에이전트 지식", Brain, [
     leaf("memory-knowledge", "지식", Database, "memory", "knowledge"),
     leaf("memory-graph", "지식 그래프", Share2, "memory", "graph"),
