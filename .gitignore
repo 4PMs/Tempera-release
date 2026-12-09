@@ -1,3 +1,7 @@
+/impeccable/
+/.impeccable/
+/tmp/
+/artifacts/
 /deployment/windows/installers/
 /tests/artifacts/
 /.gateway-local/
