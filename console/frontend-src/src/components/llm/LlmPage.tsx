@@ -24,7 +24,7 @@ const BASE_HINTS: Record<string, string> = {
 const providerName = (id: string) => PROVIDERS.find(([value]) => value === id)?.[1] ?? id;
 
 // The same logo set the rest of the console uses (/model-logos). The model and endpoint decide first: a DeepSeek model behind an OpenAI-compatible provider is still DeepSeek.
-const LOGOS: Array<[RegExp, string]> = [[/deepseek/i, "deepseek"], [/claude|anthropic/i, "claude"], [/gemini|google/i, "gemini"], [/glm|zhipu/i, "zhipu"], [/^(gpt|chatgpt|codex|o[134](-|$))|openai/i, "openai"]];
+const LOGOS: Array<[RegExp, string]> = [[/deepseek/i, "deepseek"], [/claude|anthropic/i, "claude"], [/gemini|google/i, "gemini"], [/ollama/i, "ollama"], [/glm|zhipu/i, "zhipu"], [/^(gpt|chatgpt|codex|o[134](-|$))|openai/i, "openai"]];
 const logoFor = (profile: LlmProfile) => {
   for (const text of [`${profile.model} ${profile.base_url ?? ""}`, profile.provider ?? ""]) {
     const hit = LOGOS.find(([pattern]) => pattern.test(text));
