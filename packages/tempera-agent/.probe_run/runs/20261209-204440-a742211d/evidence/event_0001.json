@@ -1,0 +1,52 @@
+{
+  "event_id": "event_0001",
+  "record_kind": "wire_effect",
+  "wire_attempted": true,
+  "domain": "kali_tool",
+  "action": {
+    "action_type": "kali_tool",
+    "method": "",
+    "url": "",
+    "reason": "scan for CVEs",
+    "risk": "low",
+    "may_modify_state": false,
+    "action_id": "kali-1",
+    "command": "",
+    "path": "",
+    "content": "[REDACTED]",
+    "container_id": "kali-linux",
+    "query": {},
+    "headers": {},
+    "body_kind": "none",
+    "body": null,
+    "session_ref": null
+  },
+  "action_id": "kali-1",
+  "action_digest": "154a07617186018f93c3b383a5e9dd9b908db8a08f94d8a44f4ec0b21ddc6d72",
+  "request": {
+    "action_id": "kali-1",
+    "action_type": "kali_tool",
+    "tool": "nuclei",
+    "args": "-u http://127.0.0.1:8000/ -t cves/",
+    "execution_target": "kali-linux"
+  },
+  "response": {
+    "exit_code": 0,
+    "stdout": "<UNTRUSTED_TOOL_OUTPUT>\n[CVE-2021-44228] [http] [critical] http://127.0.0.1:8000/api [log4j]\n[tech-detect:nginx] [http] [info] http://127.0.0.1:8000/\n[exposed-panel] [http] [high] http://127.0.0.1:8000/admin\n\n</UNTRUSTED_TOOL_OUTPUT>",
+    "stderr": "",
+    "success": true
+  },
+  "response_summary": null,
+  "elapsed_ms": 12.0,
+  "error": null,
+  "attempt_count": null,
+  "evidence_envelope": {
+    "version": 1,
+    "record_id": "event_0001",
+    "record_kind": "wire_effect",
+    "run_id": "20261209-204440-a742211d",
+    "action_id": "kali-1",
+    "action_digest": "154a07617186018f93c3b383a5e9dd9b908db8a08f94d8a44f4ec0b21ddc6d72",
+    "domain": "kali_tool"
+  }
+}

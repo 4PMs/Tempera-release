@@ -1,0 +1,31 @@
+{
+  "record_kind": "action_audit",
+  "evidence_envelope": {
+    "version": 1,
+    "record_id": "audit_0003",
+    "record_kind": "action_audit",
+    "run_id": "20261209-204402-add5bdfb",
+    "action_id": "kali-1",
+    "action_digest": "154a07617186018f93c3b383a5e9dd9b908db8a08f94d8a44f4ec0b21ddc6d72",
+    "domain": "kali_tool"
+  },
+  "evidence_event_ids": [
+    "event_0001"
+  ],
+  "schema_version": 1,
+  "run_id": "20261209-204402-add5bdfb",
+  "occurred_at": "2026-12-09T11:44:02.481027+00:00",
+  "audit_id": "audit_0003",
+  "stage": "effect_recorded",
+  "outcome": "completed",
+  "action_type": "kali_tool",
+  "action_id": "kali-1",
+  "action_digest": "154a07617186018f93c3b383a5e9dd9b908db8a08f94d8a44f4ec0b21ddc6d72",
+  "decision_id": null,
+  "reason": null,
+  "normalized_target": {},
+  "approval_request_id": null,
+  "approval_status": null,
+  "principal_ref": null,
+  "session_ref": null
+}

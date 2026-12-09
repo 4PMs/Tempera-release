@@ -1,0 +1,25 @@
+{
+  "node_id": "node_1bcd9861b6b885ae8ec50d3c",
+  "run_id": "20261209-204402-add5bdfb",
+  "node_type": "decision",
+  "ref_id": "decision_10035bcfede94cc98fa98ce673772efc",
+  "payload": {
+    "decision_id": "decision_10035bcfede94cc98fa98ce673772efc",
+    "action_id": "kali-1",
+    "stage": "restraint",
+    "actor": "restraint_engine",
+    "outcome": "allow",
+    "reason": "대상 scope 내부의 autonomous 실행이며 별도 ROE가 없습니다.",
+    "policy_ref": "roe_disabled",
+    "request_id": null,
+    "matched_rule": null,
+    "normalized_target": null,
+    "execute_after_approval": false,
+    "execution_allowed_after_approval": false,
+    "request_fingerprint": null,
+    "expires_at": null,
+    "created_at": "2026-12-09T11:44:02.468975+00:00",
+    "decision": "EXECUTE"
+  },
+  "created_at": "2026-12-09T11:44:02.468975+00:00"
+}

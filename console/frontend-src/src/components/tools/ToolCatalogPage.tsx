@@ -15,6 +15,7 @@ const CATEGORY_LABEL: Record<string, string> = {
   http: msg("HTTP"),
   shell: msg("셸"),
   recon: msg("정찰"),
+  kali: msg("보안 도구"),
 };
 const KIND_LABEL: Record<ToolKind, string> = {
   command: msg("명령"),

@@ -192,11 +192,18 @@ class ExecutorRouter:
                 )
                 for binding in executor_bindings
             }
+            # kali_tool은 RouterAuthorizedExecutor(확장 executor)이다. mobile executor와
+            # 동일하게 router 소유 adapter를 통해서만 실행되어야 하며, 절대 직접
+            # _bind_transport_authority로 bind하지 않는다(확장 executor의
+            # _bind_transport_authority는 계약상 항상 거부한다).
+            if self.kali_executor is not None and "kali_tool" in bindings:
+                custom_executor_adapters["kali_tool"] = _RouterExecutorAdapter(
+                    self.kali_executor,
+                    self.__transport_token,
+                )
             self.http_executor._bind_transport_authority(self.__transport_token)
             if self.shell_executor is not None:
                 self.shell_executor._bind_transport_authority(self.__transport_token)
-            if self.kali_executor is not None:
-                self.kali_executor._bind_transport_authority(self.__transport_token)
         self._executor_bindings = MappingProxyType(bindings)
         self.__custom_executor_adapters = MappingProxyType(custom_executor_adapters)
 
@@ -231,14 +238,12 @@ class ExecutorRouter:
         action: ActionProposal,
         approval_request_id: str | None,
         transport_token: object | None,
-    ) -> ShellExecutionAuthorization:
-        del approval_request_id
-        if transport_token is None:
-            raise RuntimeError("kali transport authorization requires a token")
-        return ShellExecutionAuthorization(
-            action_fingerprint=action.typed_payload_digest(),
-            transport_token=transport_token,
-        )
+    ) -> object:
+        # kali_tool은 router 소유 adapter를 통해 실행되고, adapter가 transport
+        # token을 직접 공급한다. 따라서 이 factory는 action이 실행 적격임을 알리는
+        # non-None 마커만 돌려주면 된다(mobile executor_bindings와 동일한 계약).
+        del action, approval_request_id, transport_token
+        return object()
 
     def execute(
         self,

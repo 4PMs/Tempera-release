@@ -448,15 +448,41 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
         return catalog[scenario_id].get("prompts", [])
 
     builtin_names = (
-        "http_request", "shell_command", "python3", "curl", "bash", "sh", "nmap",
-        "subfinder", "amass", "gobuster", "ffuf", "wfuzz", "dirb", "dirsearch",
-        "feroxbuster", "arjun", "dnsrecon", "dnsenum", "masscan", "wafw00f",
-        "sslscan", "sslyze", "enum4linux", "smbclient", "smbmap", "snmpwalk",
-        "nikto", "whatweb", "nuclei", "wpscan", "sqlmap", "commix", "hydra",
-        "medusa", "john", "hashcat", "searchsploit", "nc", "httpx", "dig", "whois",
-        "ldapsearch", "jq",
+        "http_request", "shell_command", "bash", "sh", "jq",
+        # kali core 8 — KaliToolExecutor 직접 지원 (Phase 1→4)
+        "nmap", "curl",           # Phase 1: 정찰
+        "ffuf", "nuclei",         # Phase 2: 열거·CVE 스캔
+        "sqlmap", "hydra",        # Phase 3: 공격 검증
+        "msfconsole", "python3",  # Phase 4: 고급 익스플로잇
     )
-    builtin_meta = {name: {"category": "http" if name == "http_request" else "scripting" if name in {"python3", "bash", "sh", "jq"} else "recon", "kind": "http" if name == "http_request" else "command", "description": f"{name} attacker tool"} for name in builtin_names}
+    # KaliToolExecutor가 직접 지원하는 도구 — container 모드에서 kali_tool action_type으로 실행된다.
+    _KALI_TOOL_META: dict[str, dict] = {
+        # Phase 1 — 정찰
+        "nmap":       {"description": "호스트/포트/서비스 노출 상태를 확인하는 네트워크 스캐닝 도구."},
+        "curl":       {"description": "Kali 환경에서 단일 HTTP 요청을 수동에 가깝게 재현하는 도구."},
+        # Phase 2 — 열거·핑거프린팅
+        "ffuf":       {"description": "경로 또는 파라미터 후보를 wordlist 기반으로 빠르게 확인하는 도구."},
+        "nuclei":     {"description": "YAML 템플릿 기반으로 CVE·기술 스택·CMS 취약점을 대규모 스캔하는 도구."},
+        # Phase 3 — 공격 검증
+        "sqlmap":     {"description": "입력 파라미터의 SQL injection 가능성을 자동화해 확인하는 도구."},
+        "hydra":      {"description": "SSH, FTP, HTTP 등 네트워크 서비스에 대한 credential 브루트포스 도구."},
+        # Phase 4 — 고급 익스플로잇
+        "msfconsole": {"description": "Metasploit Framework — 보안 테스트용 익스플로잇·페이로드·보조 모듈."},
+        "python3":    {"description": "컨테이너 안에서 Python 스크립트를 직접 실행하는 도구."},
+    }
+
+    def _builtin_meta_for(name: str) -> dict:
+        if name == "http_request":
+            return {"category": "http", "kind": "http", "description": "허가된 Scope 안에서 단일 HTTP 요청을 실행한다."}
+        if name == "shell_command":
+            return {"category": "shell", "kind": "command", "description": "컨테이너 안에서 허가된 셸 명령을 실행한다."}
+        if name in {"python3", "bash", "sh", "jq"}:
+            return {"category": "scripting", "kind": "command", "description": f"{name} attacker tool"}
+        if name in _KALI_TOOL_META:
+            return {"category": "kali", "kind": "command", **_KALI_TOOL_META[name]}
+        return {"category": "recon", "kind": "command", "description": f"{name} attacker tool"}
+
+    builtin_meta = {name: _builtin_meta_for(name) for name in builtin_names}
 
     # The agent's own two actions are always there; every other tool is offered only if this machine can run it.
     agent_native = {"http_request", "shell_command"}

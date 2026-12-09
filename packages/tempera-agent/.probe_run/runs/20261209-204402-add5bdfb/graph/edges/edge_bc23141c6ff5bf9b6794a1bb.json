@@ -1,0 +1,8 @@
+{
+  "edge_id": "edge_bc23141c6ff5bf9b6794a1bb",
+  "run_id": "20261209-204402-add5bdfb",
+  "relation": "evaluated_by",
+  "source_node_id": "node_35b34c895581e1fa3067f2ff",
+  "target_node_id": "node_1bcd9861b6b885ae8ec50d3c",
+  "created_at": "2026-12-09T11:44:02.470161+00:00"
+}
