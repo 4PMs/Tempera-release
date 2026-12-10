@@ -58,6 +58,10 @@ class ActionScope:
     operator_exclude_urls: tuple[str, ...] = ()
     operator_forbidden: tuple[str, ...] = ()
     impact_policy: ImpactPolicy | None = None
+    # Pre-provisioned Docker container ids/names a kali_tool call may exec into (never created
+    # or started by this process). Empty means kali_tool is not offered to the Planner at all;
+    # WorkerToolDispatcher re-checks a call's container_id against this exact list before it runs.
+    allowed_container_ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

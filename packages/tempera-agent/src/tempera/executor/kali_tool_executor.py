@@ -23,7 +23,7 @@ from tempera.executor.container_shell_executor import (
     _normalize_exec_run_output,
     resolve_container,
 )
-from tempera.executor.persistent_tmux import PersistentTmuxSession
+from tempera.executor.persistent_tmux import EXIT_MARKER_RE, PersistentTmuxSession
 from tempera.executor.protocol import RouterAuthorizedExecutor
 
 
@@ -197,16 +197,18 @@ class KaliToolExecutor(RouterAuthorizedExecutor):
             )
 
         try:
-            session.send(command_str)
+            session.send_tracked(command_str)
         except Exception as exc:
             session.close()
             return _err(f"tmux send 실패: {type(exc).__name__}: {exc}")
 
-        # 출력이 안정화될 때까지 폴링한다.
+        # 출력이 안정화될 때까지 폴링한다. 안정화는 "도구가 끝났다"만 말해줄 뿐, 성공/실패는
+        # send_tracked()가 뒤이어 찍은 EXIT_MARKER에서 읽는다 (exit_code를 임의로 0으로 가정하지 않는다).
         deadline = time.monotonic() + self._tmux_timeout_s
         prev_output = ""
         stable_count = 0
         final_output = ""
+        timed_out = True
         while time.monotonic() < deadline:
             time.sleep(_TMUX_POLL_INTERVAL_S)
             try:
@@ -220,6 +222,7 @@ class KaliToolExecutor(RouterAuthorizedExecutor):
                 stable_count += 1
                 if stable_count >= _TMUX_STABLE_COUNT:
                     final_output = current_output
+                    timed_out = False
                     break
             else:
                 stable_count = 0
@@ -227,8 +230,24 @@ class KaliToolExecutor(RouterAuthorizedExecutor):
 
         session.close()
 
-        if not final_output:
-            final_output = prev_output
+        if timed_out:
+            # 도구가 제한 시간 안에 끝나지 않았다(또는 끝났는지 확인할 수 없다): 출력은 참고용으로
+            # 돌려주되, 성공으로 보고하지 않는다 — exit_code=0 가정은 멈춘 스캔도 성공으로 둔갑시킨다.
+            return KaliToolExecutionResult.build(
+                action_id=action_id,
+                tool=tool,
+                args=args,
+                container_id=container_id,
+                elapsed_ms=round((time.monotonic() - start) * 1000, 2),
+                stdout=prev_output,
+                error=f"{self._tmux_timeout_s}초 안에 끝나지 않았습니다 (pane 안정화 실패)",
+                wire_attempted=True,
+            )
+
+        marker_match = EXIT_MARKER_RE.search(final_output)
+        exit_code = int(marker_match.group(1)) if marker_match else None
+        visible_output = final_output[:marker_match.start()].rstrip("\n") if marker_match else final_output
+        error = None if marker_match else "exit 상태를 확인하지 못했습니다 (EXIT_MARKER 없음)"
 
         return KaliToolExecutionResult.build(
             action_id=action_id,
@@ -236,9 +255,10 @@ class KaliToolExecutor(RouterAuthorizedExecutor):
             args=args,
             container_id=container_id,
             elapsed_ms=round((time.monotonic() - start) * 1000, 2),
-            exit_code=0,
-            stdout=final_output,
+            exit_code=exit_code,
+            stdout=visible_output,
             stderr="",
+            error=error,
             wire_attempted=True,
         )
 

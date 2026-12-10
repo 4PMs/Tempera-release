@@ -15,6 +15,7 @@ from tempera.agent.action_boundary import ActionBoundary, ActionOutcome, HttpAct
 from tempera.agent.methodology import classify_tool_outcome, methodology_for_tool
 from tempera.db.tasks import TaskStore
 from tempera.evidence.store import EvidenceStore
+from tempera.executor.kali_tool_executor import ALLOWED_KALI_TOOLS, KaliToolExecutor
 from tempera.state.html_document import extract_html_document
 from tempera.tools.diagnostic_artifact import (
     DiagnosticArtifactReader,
@@ -388,6 +389,10 @@ class WorkerToolDispatcher:
         self.artifact_store = artifact_store
         self.capability_only = capability_only
         self.prior_observations = prior_observations or (lambda: [])
+        # Built only on first real kali_tool call: an HTTP-only Run (allowed_container_ids empty,
+        # so the Planner is never offered kali_tool at all — see planner_tools()) never needs a
+        # Docker/Tool-Runner client and must not fail to start because one is not configured.
+        self._kali_executor: KaliToolExecutor | None = None
 
     def _observed_form_fields(self, url: str) -> frozenset[str]:
         target = _path_key(url)
@@ -574,7 +579,17 @@ class WorkerToolDispatcher:
                  offset: int = 0, query: dict[str, str] | None = None,
                  headers: dict[str, str] | None = None, body_kind: str = "none",
                  body: Any = None, risk: str = "low", may_modify_state: bool = False,
-                 safe_proof: dict[str, Any] | None = None) -> WorkerToolResult:
+                 safe_proof: dict[str, Any] | None = None,
+                 kali_tool_name: str | None = None, kali_tool_args: str | None = None,
+                 container_id: str | None = None) -> WorkerToolResult:
+        if tool_name == "kali_tool":
+            # Self-contained on purpose: kali_tool is not in the registry's capability gate below
+            # (that gate is built for the registry's read-only HTTP/artifact tools), and it has no
+            # URL/asset-scope concept to reuse from the rest of this method.
+            return self._dispatch_kali_tool(
+                intent, tool_name=kali_tool_name, tool_args=kali_tool_args,
+                container_id=container_id, reason=purpose,
+            )
         capability = get_tool_capability(tool_name)
         if capability is None:
             raise WorkerToolDispatchError("등록되지 않은 Worker 도구입니다")
@@ -775,6 +790,54 @@ class WorkerToolDispatcher:
             request_field_set=tuple(sorted(body)) if isinstance(body, dict) else (),
             response_summary=_response_summary(outcome.body or b"", outcome.filter_error),
             document_structure=document_structure,
+        )
+
+    def _dispatch_kali_tool(self, intent: dict[str, Any], *, tool_name: str | None,
+                            tool_args: str | None, container_id: str | None,
+                            reason: str) -> WorkerToolResult:
+        """Execute one kali_tool call. The Planner already checked container_id against
+        scope.allowed_container_ids (agents/strategy/planner.py); this is the second,
+        independent check closer to the actual exec — the one place that matters if
+        anything upstream of it is ever wrong."""
+        if not isinstance(intent, dict):
+            raise WorkerToolDispatchError("Worker intent 정보가 올바르지 않습니다")
+        try:
+            intent_id = intent["id"]
+            owner = intent["owner"]
+            pause_generation = intent["pause_generation"]
+        except KeyError as exc:
+            raise WorkerToolDispatchError("Worker intent 정보가 올바르지 않습니다") from exc
+        if not self.store.worker_still_active(
+                self.task_id, intent_id, owner, expected_pause_generation=pause_generation):
+            outcome, observation_status = classify_tool_outcome("stopped")
+            return WorkerToolResult(tool="kali_tool", status="stopped", source="kali_tool",
+                                    outcome=outcome, observation_status=observation_status)
+        if not isinstance(tool_name, str) or tool_name not in ALLOWED_KALI_TOOLS:
+            raise WorkerToolDispatchError(f"허가되지 않은 kali_tool 도구입니다: {tool_name!r}")
+        if not isinstance(container_id, str) or container_id not in self.boundary.scope.allowed_container_ids:
+            raise WorkerToolDispatchError(f"허가되지 않은 container_id입니다: {container_id!r}")
+        if self._kali_executor is None:
+            self._kali_executor = KaliToolExecutor()
+        from types import SimpleNamespace
+        action = SimpleNamespace(action_id=f"kali-{intent_id}", tool_name=tool_name,
+                                 tool_args=tool_args or "", container_id=container_id)
+        result = self._kali_executor._execute_authorized(action)
+        if result.error:
+            return WorkerToolResult(tool="kali_tool", status="transport_failed", source="kali_tool",
+                                    outcome="execution_error", observation_status="unknown",
+                                    detail=result.error[:500])
+        stdout = result.response.get("stdout") or ""
+        digest = self.evidence.put_response(
+            ActionOutcome("filtered", "allow", body=stdout.encode("utf-8", errors="replace")),
+        )
+        return WorkerToolResult(
+            tool="kali_tool", status="observed", evidence_sha256=digest,
+            artifact={
+                "tool_name": tool_name, "container_id": container_id,
+                "exit_code": result.response.get("exit_code"),
+                "reason": reason[:300] if isinstance(reason, str) else None,
+            },
+            source="kali_tool", outcome="success", observation_status="observed",
         )
 
     @staticmethod

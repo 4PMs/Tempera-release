@@ -33,6 +33,14 @@ services:
       TEMPERA_AAPT_EXECUTABLE: /usr/bin/aapt
       TEMPERA_ADB_SERVER_HOST: ${TEMPERA_ADB_SERVER_HOST:-host.docker.internal}
       TEMPERA_ADB_SERVER_PORT: ${TEMPERA_ADB_SERVER_PORT:-5037}
+      # kali_tool/shell_command (execution_mode: container) need a way to exec into an
+      # operator-provisioned Kali/lab container. The Agent process never holds the host
+      # Docker socket itself (see apps/tool-runner/main.py); it calls the separate Tool
+      # Runner service instead. Both unset by default: kali_tool stays off unless the
+      # `container-tools` profile is started (`docker compose --profile container-tools up -d`)
+      # and TEMPERA_TOOL_RUNNER_TOKEN is set in .env.
+      TEMPERA_TOOL_RUNNER_URL: ${TEMPERA_TOOL_RUNNER_URL:-http://tool-runner:8789}
+      TEMPERA_TOOL_RUNNER_TOKEN: ${TEMPERA_TOOL_RUNNER_TOKEN:-}
     volumes:
       - console-data:/state
       - provider-keys:/keys
@@ -73,6 +81,26 @@ services:
       - gateway-evidence:/gateway-evidence
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:18080/api/status',timeout=3).close()"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+  # The only container in this stack that holds the host Docker socket. See
+  # apps/tool-runner/main.py's module docstring for why it is split out of
+  # console/gateway-controller instead of giving them docker.sock directly.
+  # Opt-in: `docker compose --profile container-tools up -d` and set
+  # TEMPERA_TOOL_RUNNER_TOKEN in .env. Without that, kali_tool/shell_command
+  # Runs refuse to start (no Docker access, by design).
+  tool-runner:
+    image: &tool_runner_image tempera-tool-runner:20261210.1
+    profiles: ["container-tools"]
+    restart: unless-stopped
+    environment:
+      TEMPERA_TOOL_RUNNER_TOKEN: ${TEMPERA_TOOL_RUNNER_TOKEN:?set TEMPERA_TOOL_RUNNER_TOKEN in .env to use the container-tools profile}
+      TEMPERA_TOOL_RUNNER_DENYLIST: ${TEMPERA_TOOL_RUNNER_DENYLIST:-tempera-console,tempera-gateway-controller,tempera-tool-runner}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request;urllib.request.urlopen('http://127.0.0.1:8789/healthz',timeout=3).close()"]
       interval: 5s
       timeout: 4s
       retries: 10

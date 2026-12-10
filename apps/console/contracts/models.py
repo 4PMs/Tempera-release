@@ -138,6 +138,23 @@ class RunConfig(BaseModel):
     auth_profile: str | None = Field(default=None, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
     scope_include: list[str] = Field(default_factory=list, max_length=64)
     scope_exclude: list[str] = Field(default_factory=list, max_length=64)
+    # Pre-provisioned Docker container ids/names (an operator-run lab/attacker container,
+    # such as a benchmark's Kali image) this Run's kali_tool/shell_command actions may exec
+    # into. The Console/Agent never create, start or stop these containers; exec_run is
+    # relayed through the separate Tool Runner service (apps/tool-runner), and ScopeGuard
+    # still enforces this exact list action-by-action during the Run. Empty (the default)
+    # keeps the Run in plain HTTP mode: kali_tool is not offered to the planner at all.
+    allowed_container_ids: list[str] = Field(default_factory=list, max_length=8)
+
+    @field_validator("allowed_container_ids")
+    @classmethod
+    def clean_allowed_container_ids(cls, value: list[str]) -> list[str]:
+        cleaned = [item.strip() for item in value]
+        if any(not item or len(item) > 256 for item in cleaned):
+            raise ValueError("allowed_container_ids must be non-empty names of at most 256 characters")
+        if len(cleaned) != len(set(cleaned)):
+            raise ValueError("allowed_container_ids must not contain duplicates")
+        return cleaned
     roe_rs_model: str | None = Field(default=None, min_length=1, max_length=120)
     roe_rs_base_url: str | None = Field(default=None, max_length=300)
     # The requested response-protection mode is persisted and must match the
