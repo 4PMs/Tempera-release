@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+import faulthandler
 import json
 import os
 import sys
@@ -254,10 +255,12 @@ class ScriptedPlanner:
             return PlanResult()
         live = [i for i in state.get("intents", ()) if i.get("state") in ("open", "running")]
         facts = [f for f in state.get("facts", ()) if f.get("state") == "confirmed"]
-        if not live and facts and self.prove:
-            self.proofs += 1
-            return PlanResult(proofs=((open_goals[0]["id"], facts[-1]["id"]),))
         if live or self.planned >= self.target:
+            # Only claim the goal once the configured work was actually issued, so a cycle
+            # exercises its whole intent budget instead of ending after the first fact.
+            if not live and facts and self.prove and self.planned >= self.target:
+                self.proofs += 1
+                return PlanResult(proofs=((open_goals[0]["id"], facts[-1]["id"]),))
             return PlanResult()
         count = min(self.batch, self.target - self.planned)
         first = self.planned
@@ -322,12 +325,27 @@ def cycle_heartbeat(db_path: Path, cfg: SoakConfig, index: int) -> dict:
             "detail": {"heartbeat_planner_calls": planner.calls}}
 
 
+def _wait_for_running(store: TaskStore, task_id: int, count: int, *, seconds: float = 5.0) -> int:
+    """Poll until `count` intents are running/done, so an operator action lands mid-Run."""
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        try:
+            state = store.show(task_id)
+        except Exception:  # noqa: BLE001 - the Run may already have ended
+            return 0
+        observed = sum(1 for i in state["intents"] if i["state"] in ("running", "done"))
+        if observed >= count:
+            return observed
+        time.sleep(0.001)
+    return 0
+
+
 def cycle_stop_churn(db_path: Path, cfg: SoakConfig, index: int) -> dict:
     store = TaskStore(db_path)
     task_id = _new_task(store, index)
     claims: list[str] = []
     planner = ScriptedPlanner(target=cfg.intents, batch=cfg.batch, prefix=f"s{index}")
-    worker = ScriptedWorker(claims, cfg.work_seconds)
+    worker = ScriptedWorker(claims, max(cfg.work_seconds, 0.01))
     stopped: list[int] = []
 
     def stop_one():
@@ -338,7 +356,8 @@ def cycle_stop_churn(db_path: Path, cfg: SoakConfig, index: int) -> dict:
         except Exception:  # noqa: BLE001 - the Run may already have ended
             pass
 
-    timer = threading.Timer(max(0.01, cfg.work_seconds * cfg.batch / max(1, cfg.workers) / 2), stop_one)
+    timer = threading.Timer(0.0, lambda: (_wait_for_running(store, task_id, 2), stop_one()))
+    timer.daemon = True
     timer.start()
     try:
         coordinator = TaskCoordinator(store, planner, worker,
@@ -355,17 +374,19 @@ def cycle_pause_resume(db_path: Path, cfg: SoakConfig, index: int) -> dict:
     task_id = _new_task(store, index)
     claims: list[str] = []
     planner = ScriptedPlanner(target=cfg.intents, batch=cfg.batch, prefix=f"p{index}")
-    worker = ScriptedWorker(claims, cfg.work_seconds)
+    worker = ScriptedWorker(claims, max(cfg.work_seconds, 0.01))
     coordinator = TaskCoordinator(store, planner, worker,
                                   planner_heartbeat_seconds=cfg.heartbeat, stall_rounds=STALL_DISABLED)
 
     def pause():
         try:
+            _wait_for_running(store, task_id, max(2, cfg.workers))
             store.pause(task_id)
         except Exception:  # noqa: BLE001 - the Run may already have ended
             pass
 
-    timer = threading.Timer(max(0.01, cfg.work_seconds * cfg.batch / max(1, cfg.workers) * 0.6), pause)
+    timer = threading.Timer(0.0, pause)
+    timer.daemon = True
     timer.start()
     try:
         first = coordinator.run(task_id, max_steps=cfg.intents + 20, worker_count=cfg.workers, resident=True)
@@ -450,27 +471,27 @@ CYCLE_FUNCTIONS = {
 # --------------------------------------------------------------------------------------------
 # cycle execution and measurement
 # --------------------------------------------------------------------------------------------
-class CycleHang(RuntimeError):
-    pass
+class _Watchdog:
+    """Fires once if a cycle overruns. The cycle runs in the main thread on purpose: running it in a
+    second thread together with tracemalloc can block inside sqlite on Windows (seen while building
+    this harness), which would look like a product hang."""
 
+    def __init__(self, seconds: float, on_expire):
+        self.seconds = seconds
+        self.on_expire = on_expire
+        self._timer = threading.Timer(seconds, self._fire)
+        self._timer.daemon = True
 
-def _run_with_deadline(function, seconds: float):
-    box: dict = {}
+    def _fire(self) -> None:
+        self.on_expire()
 
-    def target():
-        try:
-            box["value"] = function()
-        except BaseException as exc:  # noqa: BLE001 - reported, never hidden
-            box["error"] = exc
+    def __enter__(self):
+        self._timer.start()
+        return self
 
-    thread = threading.Thread(target=target, name="soak-cycle", daemon=True)
-    thread.start()
-    thread.join(timeout=seconds)
-    if thread.is_alive():
-        raise CycleHang(f"cycle exceeded {seconds:.0f}s")
-    if "error" in box:
-        raise box["error"]
-    return box.get("value")
+    def __exit__(self, *exc):
+        self._timer.cancel()
+        return False
 
 
 def _duplicates(claims: list[str]) -> list[str]:
@@ -490,14 +511,14 @@ def _unsettled(store: TaskStore, task_id: int) -> list[str]:
             if i["state"] in ("open", "running")]
 
 
-def run_cycle(scenario: str, db_path: Path, cfg: SoakConfig, index: int) -> dict:
+def run_cycle(scenario: str, db_path: Path, cfg: SoakConfig, index: int, *, on_hang=None) -> dict:
     started = time.monotonic()
     traced_peak = 0
     if cfg.trace_memory:
         tracemalloc.reset_peak()
-    with _Sampler(cfg.sample_seconds) as sampler:
-        outcome = _run_with_deadline(
-            lambda: CYCLE_FUNCTIONS[scenario](db_path, cfg, index), cfg.cycle_timeout)
+    expire = on_hang or (lambda: (_ for _ in ()).throw(RuntimeError("cycle watchdog expired")))
+    with _Sampler(cfg.sample_seconds) as sampler, _Watchdog(cfg.cycle_timeout, expire):
+        outcome = CYCLE_FUNCTIONS[scenario](db_path, cfg, index)
     duration = time.monotonic() - started
     if cfg.trace_memory:
         traced_peak = tracemalloc.get_traced_memory()[1]
@@ -651,80 +672,29 @@ def database_integrity(db_path: Path) -> dict:
 # --------------------------------------------------------------------------------------------
 # main soak loop
 # --------------------------------------------------------------------------------------------
-def run_soak(cfg: SoakConfig, *, log=print) -> dict:
-    if not cfg.scenarios:
-        raise ValueError("at least one scenario is required")
-    unknown = [name for name in cfg.scenarios if name not in CYCLE_FUNCTIONS]
-    if unknown:
-        raise ValueError(f"unknown scenario(s): {', '.join(unknown)}")
+def _synthetic_record(index: int, scenario: str, status: str, problem: str, db_path: Path) -> dict:
+    return {"cycle": index, "scenario": scenario, "status": status, "expected": [],
+            "ok": False, "problems": [problem], "error": status,
+            "duration_sec": 0.0, "intents_claimed": 0, "unique_intents": 0,
+            "duplicate_claims": [], "unsettled_intents": [],
+            "threads_max": threading.active_count(), "rss_max_mb": 0.0,
+            "traced_current_kib": 0.0, "traced_peak_kib": 0.0,
+            "rss_mb": round((_rss_bytes() or 0) / MIB, 2), "handles": _open_handles(),
+            "db_mb": round(_db_bytes(db_path) / MIB, 3), "task_id": None,
+            "planner_calls": 0, "detail": {}}
 
-    workdir = Path(tempfile.mkdtemp(prefix="tempera-soak-"))
-    db_path = workdir / "soak.sqlite3"
-    if cfg.trace_memory:
-        tracemalloc.start(1)
 
-    started_at = datetime.now(timezone.utc)
-    started = time.monotonic()
-    records: list[dict] = []
-    index = 0
-    hang = False
-    log(f"Tempera soak: {cfg.workers} workers, {cfg.intents} intents/cycle, "
-        f"{'%.1f min' % cfg.minutes if cfg.minutes else '%d cycles' % cfg.cycles}, "
-        f"scenarios={','.join(cfg.scenarios)}")
-
-    try:
-        while True:
-            elapsed = time.monotonic() - started
-            if cfg.minutes:
-                if elapsed >= cfg.minutes * 60 and index >= cfg.min_cycles:
-                    break
-            elif index >= cfg.cycles:
-                break
-            scenario = cfg.scenarios[index % len(cfg.scenarios)]
-            record = None
-            try:
-                record = run_cycle(scenario, db_path, cfg, index)
-            except CycleHang as exc:
-                hang = True
-                record = {"cycle": index, "scenario": scenario, "status": "hang", "expected": [],
-                          "ok": False, "problems": [str(exc)], "error": "cycle_timeout",
-                          "duration_sec": cfg.cycle_timeout, "intents_claimed": 0,
-                          "unique_intents": 0, "duplicate_claims": [], "unsettled_intents": [],
-                          "threads_max": threading.active_count(), "rss_max_mb": 0.0,
-                          "traced_current_kib": 0.0, "traced_peak_kib": 0.0, "rss_mb": 0.0,
-                          "handles": _open_handles(), "db_mb": round(_db_bytes(db_path) / MIB, 3),
-                          "task_id": None, "planner_calls": 0, "detail": {}}
-            except Exception as exc:  # noqa: BLE001 - a failed cycle is data, not a crash
-                record = {"cycle": index, "scenario": scenario, "status": "error", "expected": [],
-                          "ok": False, "problems": [f"{type(exc).__name__}: {exc}"],
-                          "error": type(exc).__name__, "duration_sec": 0.0,
-                          "intents_claimed": 0, "unique_intents": 0, "duplicate_claims": [],
-                          "unsettled_intents": [], "threads_max": threading.active_count(),
-                          "rss_max_mb": 0.0, "traced_current_kib": 0.0, "traced_peak_kib": 0.0,
-                          "rss_mb": (_rss_bytes() or 0) / MIB, "handles": _open_handles(),
-                          "db_mb": round(_db_bytes(db_path) / MIB, 3), "task_id": None,
-                          "planner_calls": 0, "detail": {}}
-            records.append(record)
-            log(f"[{index + 1:>4}] {scenario:<12} {record['status']:<20} "
-                f"{record['duration_sec']:>7.3f}s  intents={record['intents_claimed']:<4} "
-                f"threads={record['threads_max']:<3} rss={record['rss_mb']:>6.1f}MiB "
-                f"traced={record['traced_current_kib']:>8.1f}KiB db={record['db_mb']:>7.2f}MiB"
-                + ("" if record["ok"] else "  <- " + "; ".join(record["problems"])))
-            index += 1
-            if hang:
-                log("stopping after a hung cycle: later cycles would reuse the same hung state")
-                break
-    finally:
-        if cfg.trace_memory:
-            tracemalloc.stop()
-
+def _build_report(cfg: SoakConfig, records: list[dict], started_at: datetime,
+                  db_path: Path, *, elapsed: float | None = None,
+                  hang: dict | None = None) -> tuple[dict, Path]:
     gates = evaluate_gates(records, cfg)
     gates.append(database_integrity(db_path))
     ok = all(gate["passed"] for gate in gates)
-    elapsed = time.monotonic() - started
+    elapsed = sum(r["duration_sec"] for r in records) if elapsed is None else elapsed
     measured = records[cfg.warmup:]
     summary = {
-        "ok": ok,
+        "ok": ok and hang is None,
+        "hang": hang,
         "cycles": len(records),
         "measured_cycles": len(measured),
         "elapsed_sec": round(elapsed, 2),
@@ -750,20 +720,88 @@ def run_soak(cfg: SoakConfig, *, log=print) -> dict:
         "gates": gates,
         "cycles": records,
     }
-
-    report_dir = Path(cfg.report_dir) / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    report_dir = Path(cfg.report_dir) / started_at.strftime("%Y%m%dT%H%M%SZ")
     report_dir.mkdir(parents=True, exist_ok=True)
     report_path = report_dir / "report.json"
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     report["report_path"] = str(report_path)
+    return report, report_path
 
+
+def _log_gates(report: dict, log) -> None:
     log("")
-    for gate in gates:
+    for gate in report["gates"]:
         log(f"  {'PASS' if gate['passed'] else 'FAIL'}  {gate['name']:<26} {gate['detail']}")
+    summary = report["summary"]
     log("")
-    log(f"{'PASS' if ok else 'FAIL'}  {summary['gates_passed']}/{summary['gates_total']} gates, "
+    log(f"{'PASS' if summary['ok'] else 'FAIL'}  {summary['gates_passed']}/{summary['gates_total']} gates, "
         f"{summary['cycles']} cycles, {summary['intents_executed']} intents, "
-        f"{summary['elapsed_sec']:.1f}s, report: {report_path}")
+        f"{summary['elapsed_sec']:.1f}s, report: {report['report_path']}")
+
+
+def run_soak(cfg: SoakConfig, *, log=print) -> dict:
+    if not cfg.scenarios:
+        raise ValueError("at least one scenario is required")
+    unknown = [name for name in cfg.scenarios if name not in CYCLE_FUNCTIONS]
+    if unknown:
+        raise ValueError(f"unknown scenario(s): {', '.join(unknown)}")
+
+    workdir = Path(tempfile.mkdtemp(prefix="tempera-soak-"))
+    db_path = workdir / "soak.sqlite3"
+    if cfg.trace_memory:
+        tracemalloc.start(1)
+
+    started_at = datetime.now(timezone.utc)
+    started = time.monotonic()
+    records: list[dict] = []
+    index = 0
+    log(f"Tempera soak: {cfg.workers} workers, {cfg.intents} intents/cycle, "
+        f"{'%.1f min' % cfg.minutes if cfg.minutes else '%d cycles' % cfg.cycles}, "
+        f"scenarios={','.join(cfg.scenarios)}")
+
+    def hang_handler(hang_index: int, hang_scenario: str):
+        def handle() -> None:
+            faulthandler.dump_traceback()
+            records.append(_synthetic_record(hang_index, hang_scenario, "hang",
+                                             f"cycle exceeded {cfg.cycle_timeout:.0f}s (hang)", db_path))
+            report, _ = _build_report(cfg, records, started_at, db_path,
+                                      elapsed=time.monotonic() - started,
+                                      hang={"cycle": hang_index, "scenario": hang_scenario,
+                                            "timeout_sec": cfg.cycle_timeout})
+            log(f"FAIL cycle {hang_index} ({hang_scenario}) hung; report: {report['report_path']}")
+            _log_gates(report, log)
+            sys.stdout.flush()
+            sys.stderr.flush()
+            os._exit(3)          # a hung runtime cannot be reasoned about further
+        return handle
+
+    try:
+        while True:
+            elapsed = time.monotonic() - started
+            if cfg.minutes:
+                if elapsed >= cfg.minutes * 60 and index >= cfg.min_cycles:
+                    break
+            elif index >= cfg.cycles:
+                break
+            scenario = cfg.scenarios[index % len(cfg.scenarios)]
+            try:
+                record = run_cycle(scenario, db_path, cfg, index,
+                                   on_hang=hang_handler(index, scenario))
+            except Exception as exc:  # noqa: BLE001 - a failed cycle is data, not a crash
+                record = _synthetic_record(index, scenario, "error", f"{type(exc).__name__}: {exc}", db_path)
+            records.append(record)
+            log(f"[{index + 1:>4}] {scenario:<12} {record['status']:<20} "
+                f"{record['duration_sec']:>7.3f}s  intents={record['intents_claimed']:<4} "
+                f"threads={record['threads_max']:<3} rss={record['rss_mb']:>6.1f}MiB "
+                f"traced={record['traced_current_kib']:>8.1f}KiB db={record['db_mb']:>7.2f}MiB"
+                + ("" if record["ok"] else "  <- " + "; ".join(record["problems"])))
+            index += 1
+    finally:
+        if cfg.trace_memory:
+            tracemalloc.stop()
+
+    report, _ = _build_report(cfg, records, started_at, db_path, elapsed=time.monotonic() - started)
+    _log_gates(report, log)
     return report
 
 

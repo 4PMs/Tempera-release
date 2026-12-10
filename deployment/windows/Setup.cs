@@ -21,6 +21,7 @@ internal static class Setup {
     static ProgressBar Progress;
     static System.Windows.Forms.Timer StatusTimer;
     static DateTime InstallStarted;
+    static System.Drawing.Image BrandLogo;
     static string Quote(string s) { return "\"" + s + "\""; }
 
     static string GetOrCreateProject() {
@@ -74,12 +75,26 @@ internal static class Setup {
 
     static void ShowStatus(string message) {
         InstallStarted = DateTime.UtcNow;
-        StatusForm = new Form { Text = "Tempera", Width = 560, Height = 205,
+        try {
+            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("release.zip"))
+            using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
+            using (var logoStream = zip.GetEntry("logo-header.png").Open())
+            using (var memory = new MemoryStream()) {
+                logoStream.CopyTo(memory);
+                memory.Position = 0;
+                using (var source = System.Drawing.Image.FromStream(memory)) BrandLogo = new System.Drawing.Bitmap(source);
+            }
+        } catch { BrandLogo = null; }
+        StatusForm = new Form { Text = "Tempera 설치", Width = 560, Height = 205,
             FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false,
-            MinimizeBox = false, StartPosition = FormStartPosition.CenterScreen, ControlBox = false };
-        StatusLabel = new Label { Left = 24, Top = 28, Width = 512, Height = 34, TextAlign = System.Drawing.ContentAlignment.MiddleCenter, Text = message };
+            MinimizeBox = false, StartPosition = FormStartPosition.CenterScreen, ControlBox = false,
+            BackColor = System.Drawing.Color.White };
+        if (BrandLogo != null) StatusForm.Controls.Add(new PictureBox { Left = 24, Top = 22, Width = 112, Height = 52, SizeMode = PictureBoxSizeMode.Zoom, Image = BrandLogo });
+        StatusLabel = new Label { Left = 150, Top = 30, Width = 380, Height = 38, TextAlign = System.Drawing.ContentAlignment.MiddleLeft, Text = message,
+            Font = new System.Drawing.Font("Segoe UI", 11F), ForeColor = System.Drawing.Color.FromArgb(20, 31, 55) };
         Progress = new ProgressBar { Left = 24, Top = 82, Width = 512, Height = 22, Style = ProgressBarStyle.Marquee, MarqueeAnimationSpeed = 28 };
-        ElapsedLabel = new Label { Left = 24, Top = 120, Width = 512, Height = 28, TextAlign = System.Drawing.ContentAlignment.MiddleCenter, Text = "경과 시간: 00:00   ·   예상: 준비 중" };
+        ElapsedLabel = new Label { Left = 24, Top = 120, Width = 512, Height = 28, TextAlign = System.Drawing.ContentAlignment.MiddleCenter, Text = "경과 시간: 00:00   ·   예상: 준비 중",
+            Font = new System.Drawing.Font("Segoe UI", 9F), ForeColor = System.Drawing.Color.FromArgb(100, 116, 139) };
         StatusForm.Controls.Add(StatusLabel);
         StatusForm.Controls.Add(Progress);
         StatusForm.Controls.Add(ElapsedLabel);
@@ -100,6 +115,7 @@ internal static class Setup {
     static void CloseStatus() {
         if (StatusTimer != null) { StatusTimer.Stop(); StatusTimer.Dispose(); StatusTimer = null; }
         if (StatusForm != null) { StatusForm.Close(); StatusForm.Dispose(); StatusForm = null; StatusLabel = null; ElapsedLabel = null; Progress = null; }
+        if (BrandLogo != null) { BrandLogo.Dispose(); BrandLogo = null; }
     }
 
     static int Run(string exe, string args, bool elevate = false, bool docker = false) {
@@ -221,7 +237,7 @@ internal static class Setup {
     static void Extract(string stage) {
         using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("release.zip"))
         using (var zip = new ZipArchive(stream, ZipArchiveMode.Read)) {
-            foreach (string name in new [] {"compose.yaml", "tempera-images.tar", "start.bat", "start-mobile-lab.bat", "stop.bat", "diagnose.bat", "start.ps1", "initialize-mobile-lab.ps1", "stop.ps1", "diagnose.ps1", "README.md"}) {
+            foreach (string name in new [] {"compose.yaml", "tempera-images.tar", "logo-header.png", "start.bat", "start-mobile-lab.bat", "stop.bat", "diagnose.bat", "start.ps1", "initialize-mobile-lab.ps1", "stop.ps1", "diagnose.ps1", "README.md"}) {
                 var entry = zip.GetEntry(name);
                 if (entry == null) throw new InvalidDataException(name);
                 entry.ExtractToFile(Path.Combine(stage, name));

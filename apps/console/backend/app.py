@@ -1857,6 +1857,22 @@ def _prepare_run_payload(config: RunConfig, *, draft: bool = False) -> dict:
     if not draft and config.mobile is None and not config.model.strip():
         raise HTTPException(422, "모델을 선택하세요")
     payload = config.model_dump(mode="json", exclude_none=True)
+    # RunConfig's own validator fills a URL-less request's ad-hoc assets with the literal placeholder "target"
+    # (see _scenario_or_adhoc), on the assumption that the caller already resolved an environment name to its
+    # address — true for the Console UI (quickRunModel.draftRequest always sends target_url), but not for a
+    # caller that only names `environment`. Left alone, that placeholder reaches the Gateway as a literal,
+    # unroutable hostname and every request in the Run fails closed with no evidence at all. Resolve it here,
+    # once, for every caller instead of each one separately.
+    if (
+        payload.get("environment")
+        and not any(payload.get(key) for key in ("target_url", "target", "upstream", "target_id"))
+        and (payload.get("adhoc") or {}).get("assets") == ["target"]
+    ):
+        env_row = store.get_environment(str(payload["environment"]))
+        if not env_row or not env_row.get("base_url"):
+            raise HTTPException(422, f"환경 '{payload['environment']}'의 주소를 확인할 수 없습니다.")
+        payload["target_url"] = env_row["base_url"]
+        payload.pop("adhoc", None)
     if config.provider_api_key is not None:
         payload["provider_api_key"] = config.provider_api_key.get_secret_value()
     else:

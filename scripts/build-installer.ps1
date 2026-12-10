@@ -8,6 +8,7 @@ try {
     foreach ($name in @('start.bat','start-mobile-lab.bat','stop.bat','diagnose.bat','start.ps1','initialize-mobile-lab.ps1','stop.ps1','diagnose.ps1','README.md')) {
         Copy-Item -LiteralPath (Join-Path $product "deployment/windows/$name") -Destination $stage.FullName
     }
+    Copy-Item -LiteralPath (Join-Path $product 'apps/console/frontend/logo-header.png') -Destination $stage.FullName
     $release = (Get-Content -Raw (Join-Path $product 'RELEASE')).Trim()
     $composeText = Get-Content -Raw (Join-Path $stage.FullName 'compose.yaml')
     if ($composeText -notmatch [regex]::Escape("tempera-console:$release")) {
@@ -27,13 +28,13 @@ try {
     $package = Join-Path $stage.FullName 'release.zip'
     $zip = [IO.Compression.ZipFile]::Open($package, 'Create')
     try {
-        foreach ($name in @('compose.yaml','tempera-images.tar','start.bat','start-mobile-lab.bat','stop.bat','diagnose.bat','start.ps1','initialize-mobile-lab.ps1','stop.ps1','diagnose.ps1','README.md')) {
+        foreach ($name in @('compose.yaml','tempera-images.tar','logo-header.png','start.bat','start-mobile-lab.bat','stop.bat','diagnose.bat','start.ps1','initialize-mobile-lab.ps1','stop.ps1','diagnose.ps1','README.md')) {
             [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $stage.FullName $name), $name) | Out-Null
         }
     } finally { $zip.Dispose() }
     $exe = Join-Path $out "TemperaSetup-$release.exe"
     $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
-    & $compiler /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ "/out:$exe" "/resource:$package,release.zip" /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Windows.Forms.dll /r:Microsoft.CSharp.dll (Join-Path $product 'deployment/windows/Setup.cs')
+    & $compiler /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ "/out:$exe" "/resource:$package,release.zip" /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:Microsoft.CSharp.dll (Join-Path $product 'deployment/windows/Setup.cs')
     if ($LASTEXITCODE -ne 0) { throw 'Setup compilation failed' }
     Get-FileHash -LiteralPath $exe
 } finally {

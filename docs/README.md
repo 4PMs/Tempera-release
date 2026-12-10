@@ -5,7 +5,8 @@ two levels deep.
 
 - [`guides/`](guides/) — user/operator/integration docs: `quick-start`,
   `user-guide`, `user-manual`, `operator-control`, `steer-20261202`,
-  `INTEGRATION_HANDOFF`, `frontend-integration-spec`, `frontend-change-matrix`.
+  `INTEGRATION_HANDOFF`, `frontend-integration-spec`, `frontend-change-matrix`,
+  `long-run-stability` (soak 검증).
 - [`architecture/`](architecture/) — system design and runtime contracts:
   `agents`, `capability-audit`, `capability-matrix`, `component-map`,
   `execution-flow`, `implementation-matrix`, `roe-effective-contract`,

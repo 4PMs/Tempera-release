@@ -692,6 +692,26 @@ class Product(unittest.TestCase):
         self.assertIn("event: terminal", self.client.get(base + "/stream").text)
         self.assertEqual(self.client.get("/api/runs/missing/stream").status_code, 404)
 
+    def test_a_batch_request_naming_only_an_environment_resolves_its_real_address(self):
+        # RunConfig's own validator fills a URL-less request with the literal placeholder asset "target" (see
+        # _scenario_or_adhoc), on the assumption the caller already resolved the environment to an address, as the
+        # Console UI always does. A caller that only names `environment` must not reach the Gateway with that
+        # literal, unroutable hostname: every request in the Run would fail closed with no evidence at all.
+        name = "env-only-" + hashlib.sha1(os.urandom(8)).hexdigest()[:8]
+        created = self.client.post("/api/environments", json={"name": name, "base_url": "http://resolved-target.example:3000"})
+        self.assertEqual(created.status_code, 201)
+        config = self.app.RunConfig(environment=name, model="deepseek-chat", provider="deepseek")
+        self.assertEqual(config.adhoc.assets, ["target"])          # the placeholder the validator fills in
+        payload = self.app._prepare_run_payload(config)
+        self.assertEqual(payload.get("target_url"), "http://resolved-target.example:3000")
+        self.assertNotIn("adhoc", payload)
+
+    def test_a_batch_request_naming_an_unregistered_environment_is_refused_not_silently_misrouted(self):
+        config = self.app.RunConfig(environment="no-such-environment", model="deepseek-chat", provider="deepseek")
+        with self.assertRaises(self.app.HTTPException) as caught:
+            self.app._prepare_run_payload(config)
+        self.assertEqual(caught.exception.status_code, 422)
+
 
 if __name__ == "__main__":
     unittest.main()
