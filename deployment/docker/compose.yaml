@@ -79,7 +79,7 @@ services:
       retries: 10
   kali-lab:
     image: tempera-kali:20261210.1
-    container_name: tempera-kali
+    container_name: ${TEMPERA_KALI_CONTAINER:-tempera-kali}
     restart: unless-stopped
     command: ["sleep", "infinity"]
     volumes:

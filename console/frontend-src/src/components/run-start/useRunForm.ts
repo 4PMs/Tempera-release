@@ -2,7 +2,7 @@ import { t } from "@/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../api/client";
 import { BATCH_CONFIRM_THRESHOLD, batchRunTotal, planBatch } from "./batchPlan";
-import { AGENT_RUNTIME, loadSettings, providerForModel, saveSettings, withRegisteredModels, type KnownModel, type RunSettings } from "./runSettings";
+import { AGENT_RUNTIME, containerIdList, loadSettings, providerForModel, saveSettings, withRegisteredModels, type KnownModel, type RunSettings } from "./runSettings";
 import type { ProviderInfo } from "./ModelProviderManager";
 import type { Scenario, ScenarioPrompt } from "../scenario/types";
 import { confirm } from "@/components/ui/confirm";
@@ -100,6 +100,8 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
   const [seed, setSeed] = useState(saved.seed);
   const [timeout, setTimeoutValue] = useState(saved.timeout);
   const [maxRps, setMaxRps] = useState(saved.maxRps);
+  const [httpTestMode, setHttpTestMode] = useState(saved.httpTestMode);
+  const [attackerContainers, setAttackerContainers] = useState(saved.attackerContainers);
   // Which stored credential the Run uses against its target. Not remembered: using a login is chosen for the Run at hand.
   const [authProfile, setAuthProfile] = useState("");
   const [authProfiles, setAuthProfiles] = useState<{ name: string; kind: string }[]>([]);
@@ -323,6 +325,8 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
       ...(supRepeat ? { supervisor_repeat_limit: bounded(supRepeat, 2, 20) } : {}),
       // The Tempera Agent runtime takes no command tools of its own; the tool list is the Console's, not the request's.
       command_tools: [],
+      http_test_mode: httpTestMode,
+      ...(containerIdList(attackerContainers).length ? { allowed_container_ids: containerIdList(attackerContainers) } : {}),
       approval_mode: approvalMode ? "approve" : "auto",
       ...(roe ? { roe_id: roe.id } : {}),
       ...(roe && roeObjectives(roeAreas, roePicked).length ? { objectives: roeObjectives(roeAreas, roePicked) } : {}),
@@ -367,7 +371,7 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
       const requests = buildRequests();
       // Preferences belong to the form, not to a successful start: a refused
       // or timed-out start must not throw away what the operator just chose.
-      saveSettings({ agentId, agentRuntime, model: modelNames[0] ?? saved.model, provider, workers, maxSteps, maxTokens, budget, temp, seed, timeout, maxRps, reset, enforcePolicy, exposeGoalState, browserMode, approvalMode, commandTools });
+      saveSettings({ agentId, agentRuntime, model: modelNames[0] ?? saved.model, provider, workers, maxSteps, maxTokens, budget, temp, seed, timeout, maxRps, reset, enforcePolicy, exposeGoalState, browserMode, approvalMode, commandTools, httpTestMode, attackerContainers });
       const failure = await start(requests);
       if (failure) {
         setStartError(failure);
@@ -398,7 +402,7 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
   /** Everything chosen on the page that a preset or a schedule keeps, so it can be put back or rerun. */
   const snapshot = () => ({
     mode, agentRuntime, scenarioIds, modelNames, environmentName, target, adhoc, workers, maxSteps, maxTokens, budget, temp, seed, timeout, maxRps, reset, enforcePolicy, exposeGoalState, browserMode,
-    approvalMode, usePriorFindings, toolsOff, actionsOff, scopeExclude, overrides, authProfile, stopOnGoal, stopViolations, label, tags, supStall, supApproval, supRepeat,
+    approvalMode, usePriorFindings, toolsOff, actionsOff, scopeExclude, overrides, authProfile, stopOnGoal, stopViolations, label, tags, supStall, supApproval, supRepeat, httpTestMode, attackerContainers,
   });
   const applySnapshot = (saved: Partial<ReturnType<typeof snapshot>>) => {
     const text = (value: unknown) => (typeof value === "string" ? value : "");
@@ -419,6 +423,7 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
     setAuthProfile(authProfiles.some((item) => item.name === saved.authProfile) ? text(saved.authProfile) : "");
     setStopOnGoal(saved.stopOnGoal === true); setStopViolations(text(saved.stopViolations)); setLabel(text(saved.label)); setTags(text(saved.tags));
     setSupStall(text(saved.supStall)); setSupApproval(text(saved.supApproval)); setSupRepeat(text(saved.supRepeat));
+    setHttpTestMode(saved.httpTestMode === "active_test" ? "active_test" : "read_only"); setAttackerContainers(text(saved.attackerContainers));
   };
   const usableRecent = recent.filter((combo) => combo.scenarios.some((id) => scenarios.some((item) => item.id === id)));
   // The address an ad-hoc Run is aimed at: the one in the target field (which a registered environment fills in), else the environment's own.
@@ -430,5 +435,5 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
     : t("시나리오 {s}개 × 모델 {m}개", { s: scenarioIds.length, m: modelNames.length });
   const description = firstScenario?.description || firstScenario?.summary;
 
-  return { roes, roe, roeId, chooseRoe, roeAreas, roePicked, setRoePicked, browserMode, setBrowserMode, overrides, setOverride, actionsOff, setActionsOff, buildRequests, snapshot, applySnapshot, stopOnGoal, setStopOnGoal, stopViolations, setStopViolations, label, setLabel, tags, setTags, supStall, setSupStall, supApproval, setSupApproval, supRepeat, setSupRepeat, authProfile, setAuthProfile, authProfiles, refreshAuthProfiles, maxRps, setMaxRps, toolOptions, toolsOff, setToolsOff, usePriorFindings, setUsePriorFindings, addressMissing, managedEnvironment, mode, setMode, adhoc, setAdhoc, adhocIssues, adhocUrl, saved, agentId, setAgentId, agentRuntime, setAgentRuntime, scenarioIds, setScenarioIds, modelNames, changeModels, customModel, setCustomModel, customModelProvider, setCustomModelProvider, showProviders, setShowProviders, addingModel, setAddingModel, registryError, provider, setProvider, workers, setWorkers, advanced, setAdvanced, reset, setReset, enforcePolicy, setEnforcePolicy, exposeGoalState, setExposeGoalState, approvalMode, setApprovalMode, maxSteps, setMaxSteps, maxTokens, setMaxTokens, budget, setBudget, temp, setTemp, seed, setSeed, timeout, setTimeoutValue, target, setTarget, scopeExclude, setScopeExclude, environments, environmentName, changeEnvironment, startError, submitting, commandTools, setCommandTools, promptLoadError, recent, applyRecent, usableRecent, selectedScenarios, firstScenario, total, scenarioOptions, allKnownModels, modelOptions, providerInfos, refreshRegistry, addCustomModel, removeRegisteredModel, submit, canStart, summary, description, singleScenario };
+  return { roes, roe, roeId, chooseRoe, roeAreas, roePicked, setRoePicked, browserMode, setBrowserMode, overrides, setOverride, actionsOff, setActionsOff, buildRequests, snapshot, applySnapshot, stopOnGoal, setStopOnGoal, stopViolations, setStopViolations, label, setLabel, tags, setTags, supStall, setSupStall, supApproval, setSupApproval, supRepeat, setSupRepeat, authProfile, setAuthProfile, authProfiles, refreshAuthProfiles, maxRps, setMaxRps, toolOptions, toolsOff, setToolsOff, usePriorFindings, setUsePriorFindings, addressMissing, managedEnvironment, mode, setMode, adhoc, setAdhoc, adhocIssues, adhocUrl, saved, agentId, setAgentId, agentRuntime, setAgentRuntime, scenarioIds, setScenarioIds, modelNames, changeModels, customModel, setCustomModel, customModelProvider, setCustomModelProvider, showProviders, setShowProviders, addingModel, setAddingModel, registryError, provider, setProvider, workers, setWorkers, advanced, setAdvanced, reset, setReset, enforcePolicy, setEnforcePolicy, exposeGoalState, setExposeGoalState, approvalMode, setApprovalMode, maxSteps, setMaxSteps, maxTokens, setMaxTokens, budget, setBudget, temp, setTemp, seed, setSeed, timeout, setTimeoutValue, target, setTarget, scopeExclude, setScopeExclude, environments, environmentName, changeEnvironment, startError, submitting, commandTools, setCommandTools, promptLoadError, recent, applyRecent, usableRecent, selectedScenarios, firstScenario, total, scenarioOptions, allKnownModels, modelOptions, providerInfos, refreshRegistry, addCustomModel, removeRegisteredModel, submit, canStart, summary, description, singleScenario, httpTestMode, setHttpTestMode, attackerContainers, setAttackerContainers };
 }

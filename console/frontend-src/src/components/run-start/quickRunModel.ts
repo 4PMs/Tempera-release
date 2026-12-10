@@ -12,9 +12,11 @@ export function quickContext(providers: Profile[], active: { model?: string; has
 }
 
 /** A draft Run: its target and model are reserved, the agent starts with the first instruction typed on its page. No step cap, token budget or timeout: it goes on until the agent concludes. */
-export const draftRequest = (model: { model: string; provider: string } | null, environment: Target | null) => ({
+export const draftRequest = (model: { model: string; provider: string } | null, environment: Target | null, attack?: { httpTestMode: "read_only" | "active_test"; containerIds: string[] }) => ({
   ...(model ? { model: model.model, provider: model.provider } : {}),
   ...(environment ? { environment: environment.name, target_url: environment.base_url } : {}),
   target_mode: "managed", run_profile: "assessment", approval_mode: "auto", planner_mode: "single",
   autonomous_unbounded: true, parallel_workers: 4,
+  ...(attack?.httpTestMode ? { http_test_mode: attack.httpTestMode } : {}),
+  ...(attack?.containerIds.length ? { allowed_container_ids: attack.containerIds } : {}),
 });

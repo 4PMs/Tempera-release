@@ -3030,8 +3030,6 @@ def run_weaknesses(run_id: str):
 @app.post("/api/runs/{run_id}/weaknesses/{cwe_id}/review")
 def review_weakness(run_id: str, cwe_id: str, body: WeaknessReviewDecision):
     current = run_weaknesses(run_id)
-    if assessment_review(run_id)["status"] != "accepted":
-        raise HTTPException(409, "먼저 Run 평가를 승인하세요.")
     item = next((w for w in current["weaknesses"] if w["id"] == cwe_id), None)
     if not item or item["state"] not in {"candidate", "confirmed", "rejected"}:
         raise HTTPException(404, "검토할 취약점이 없습니다.")

@@ -74,7 +74,7 @@ def recurred(trail: list[bool]) -> bool:
 
 
 def _run_proves_cwe(run: dict, cwe_id: str) -> bool:
-    """Only human-approved assessment evidence contributes to environment Findings."""
+    """Only evidence-reviewed assessment findings contribute to environment Findings."""
     assessment = run.get("assessment") if isinstance(run.get("assessment"), dict) else None
     if assessment is None:
         return True  # historical benchmark artifact
@@ -316,8 +316,8 @@ def attack_url(technique_id: str) -> str:
 def run_weaknesses(summary: dict, cwes: list[dict[str, Any]], attacks: list[dict[str, Any]], observed_techniques: dict[str, list[int]], goal_step: int | None, weakness_reviews: dict[str, dict] | None = None) -> dict[str, Any]:
     """What one Run says about the target: each weakness its scenario tests, and whether this Run proved it.
 
-    Assessment Runs expose `candidate` until the Run and the individual CWE are human-accepted; `confirmed` is reserved for that final
-    disposition. Legacy artifacts without an assessment use `goal_success` for backwards compatibility. `not_reached` means the Run was
+    Assessment Runs expose `candidate` until the individual CWE passes the automatic evidence review; `confirmed` is reserved for that
+    disposition, whether or not the Run ran to completion. Legacy artifacts without an assessment use `goal_success` for backwards compatibility. `not_reached` means the Run was
     measured and did not, and `unmeasured` means no usable result or an invalid/partial Run.
     `observed_techniques` maps an ATT&CK id to the steps the runner tagged with it; a technique the scenario names but no step used is
     `planned`, one a step used is `observed`, and one a step used that the scenario does not name is `extra`.
@@ -328,10 +328,12 @@ def run_weaknesses(summary: dict, cwes: list[dict[str, Any]], attacks: list[dict
     reviews = weakness_reviews or {}
 
     def state_for(cwe_id: str, reported: bool = True) -> str:
-        if invalid or summary.get("status") == "partial":
+        # A Run that errored has nothing to measure. A Run that merely ended early (budget, steps, stop) is not a gate: a finding is
+        # confirmed by its own evidence (proof bundle + the CWE review), never by whether the Run "completed" or a person signed it off.
+        if invalid or (assessment is None and summary.get("status") == "partial"):
             return UNMEASURED
         # New assessment Runs are agent reports first. A Finding becomes
-        # confirmed only after the run and this CWE have both been accepted.
+        # confirmed once the evidence check has accepted this CWE.
         if assessment is not None:
             if not reported:
                 return NOT_REACHED if assessment.get("conclusion") in {"finding_confirmed", "no_finding"} else UNMEASURED

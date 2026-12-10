@@ -216,7 +216,7 @@ export function NewRunPage({ form, scenarios, scenariosLoading, scenariosError, 
   // is a line in the summary that opens the scope with the other settings.
   const scopeInline = adhocMode || errors > 0;
   const limitsChanged = form.budget !== DEFAULT_SETTINGS.budget || form.timeout !== DEFAULT_SETTINGS.timeout || form.maxRps !== DEFAULT_SETTINGS.maxRps || form.workers !== DEFAULT_SETTINGS.workers;
-  const changedSettings = [form.label !== "", limitsChanged, form.stopOnGoal || form.stopViolations !== "", form.browserMode !== DEFAULT_SETTINGS.browserMode || form.approvalMode !== DEFAULT_SETTINGS.approvalMode, form.toolsOff.length > 0, form.reset].filter(Boolean).length;
+  const changedSettings = [form.label !== "", limitsChanged, form.stopOnGoal || form.stopViolations !== "", form.browserMode !== DEFAULT_SETTINGS.browserMode || form.approvalMode !== DEFAULT_SETTINGS.approvalMode, form.httpTestMode !== DEFAULT_SETTINGS.httpTestMode || form.attackerContainers !== DEFAULT_SETTINGS.attackerContainers, form.toolsOff.length > 0, form.reset].filter(Boolean).length;
   const toolsOn = form.toolOptions.filter((tool) => !form.toolsOff.includes(tool.name)).length;
   const toolsSummary = t("{a}/{b}개", { a: toolsOn, b: form.toolOptions.length });
   const included = adhocMode ? adhocTargets(form.adhoc).filter((x) => x.state === "included").length : targets.filter((x) => x.state === "included").length;
@@ -352,6 +352,19 @@ export function NewRunPage({ form, scenarios, scenariosLoading, scenariosError, 
                 onReset={() => { form.setBrowserMode(DEFAULT_SETTINGS.browserMode); form.setApprovalMode(DEFAULT_SETTINGS.approvalMode); }}>
                 <CheckRow label={t("도구 호출 승인")} hint={t("승인 동안 Run 정지")} on={form.approvalMode} onChange={form.setApprovalMode} />
                 <CheckRow label={t("브라우저로 실행")} on={form.browserMode} onChange={form.setBrowserMode} />
+              </Group>
+
+              <Group title={t("공격 도구 (nmap, sqlmap 등)")} changed={form.httpTestMode !== DEFAULT_SETTINGS.httpTestMode || form.attackerContainers !== DEFAULT_SETTINGS.attackerContainers}
+                onReset={() => { form.setHttpTestMode(DEFAULT_SETTINGS.httpTestMode); form.setAttackerContainers(DEFAULT_SETTINGS.attackerContainers); }}>
+                <Cell label={t("HTTP 테스트 모드")} changed={form.httpTestMode !== DEFAULT_SETTINGS.httpTestMode} wide>
+                  <Segmented label={t("HTTP 테스트 모드")} value={form.httpTestMode} onChange={(value) => form.setHttpTestMode(value === "active_test" ? "active_test" : "read_only")}
+                    options={[{ value: "read_only", label: t("읽기 전용") }, { value: "active_test", label: t("활성 테스트") }]} />
+                  <p className="m-0 text-xs text-muted-foreground">{t("활성 테스트는 SQL 인젝션·인증 우회 점검과 같이 승인된 비파괴적 요청을 허용합니다.")}</p>
+                </Cell>
+                <Cell label={t("공격 컨테이너")} unit={t("쉼표로 구분")} changed={form.attackerContainers !== DEFAULT_SETTINGS.attackerContainers} wide>
+                  <Text value={form.attackerContainers} placeholder={t("예: tempera-attacker")} aria-label={t("공격 컨테이너")} onChange={(_event: unknown, change: { value: string }) => form.setAttackerContainers(change.value)} />
+                  <p className="m-0 text-xs text-muted-foreground">{t("nmap·sqlmap 등을 실행할, 이미 떠 있는 컨테이너의 이름/ID입니다. Console이 직접 만들지 않습니다.")}</p>
+                </Cell>
               </Group>
 
               {form.toolOptions.length > 0 && (

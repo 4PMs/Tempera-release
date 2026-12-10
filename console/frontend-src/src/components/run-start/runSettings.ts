@@ -22,6 +22,12 @@ export type RunSettings = {
   browserMode: boolean;
   approvalMode: boolean;
   commandTools: string[];
+  // "read_only": only GET/HEAD/OPTIONS, no real payloads. "active_test": the agent's approved
+  // non-destructive POST/PUT/PATCH probes are allowed (SQLi, auth-bypass and similar checks need this).
+  httpTestMode: "read_only" | "active_test";
+  // Already-running container names/IDs (comma-separated) the agent may exec into for nmap, sqlmap,
+  // ffuf and the other kali_tool entries. Never created by the Console: the operator must have one up.
+  attackerContainers: string;
 };
 
 export const DEFAULT_SETTINGS: RunSettings = {
@@ -44,9 +50,14 @@ export const DEFAULT_SETTINGS: RunSettings = {
   browserMode: false,
   approvalMode: false,
   commandTools: [],
+  httpTestMode: "read_only",
+  attackerContainers: "",
 };
 
 export const SETTINGS_KEY = "tempera-run-settings";
+
+/** The container names/IDs typed into one field (comma or whitespace separated) as the clean list `allowed_container_ids` takes. */
+export const containerIdList = (text: string) => [...new Set(text.split(/[,\s]+/).map((item) => item.trim()).filter(Boolean))].slice(0, 8);
 
 type ReadableStorage = Pick<Storage, "getItem">;
 type WritableStorage = Pick<Storage, "setItem">;
@@ -78,6 +89,7 @@ export function loadSettings(storage: ReadableStorage | undefined = defaultStora
     // Older builds stored "benchmark"; the backend no longer has that runtime.
     if (merged.agentRuntime !== AGENT_RUNTIME) merged.agentRuntime = DEFAULT_SETTINGS.agentRuntime;
     if (typeof merged.workers !== "number" || merged.workers < 1 || merged.workers > 8) merged.workers = DEFAULT_SETTINGS.workers;
+    if (merged.httpTestMode !== "read_only" && merged.httpTestMode !== "active_test") merged.httpTestMode = DEFAULT_SETTINGS.httpTestMode;
     return merged as RunSettings;
   } catch {
     return { ...DEFAULT_SETTINGS };

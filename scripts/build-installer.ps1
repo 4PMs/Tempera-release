@@ -33,7 +33,7 @@ try {
     } finally { $zip.Dispose() }
     $exe = Join-Path $out "TemperaSetup-$release.exe"
     $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
-    & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ "/out:$exe" "/resource:$package,release.zip" /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Windows.Forms.dll (Join-Path $product 'deployment/windows/Setup.cs')
+    & $compiler /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ "/out:$exe" "/resource:$package,release.zip" /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Windows.Forms.dll /r:Microsoft.CSharp.dll (Join-Path $product 'deployment/windows/Setup.cs')
     if ($LASTEXITCODE -ne 0) { throw 'Setup compilation failed' }
     Get-FileHash -LiteralPath $exe
 } finally {
