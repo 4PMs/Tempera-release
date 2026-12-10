@@ -2,7 +2,7 @@ import { t } from "@/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../api/client";
 import { BATCH_CONFIRM_THRESHOLD, batchRunTotal, planBatch } from "./batchPlan";
-import { loadSettings, providerForModel, saveSettings, withRegisteredModels, type KnownModel, type RunSettings } from "./runSettings";
+import { AGENT_RUNTIME, loadSettings, providerForModel, saveSettings, withRegisteredModels, type KnownModel, type RunSettings } from "./runSettings";
 import type { ProviderInfo } from "./ModelProviderManager";
 import type { Scenario, ScenarioPrompt } from "../scenario/types";
 import { confirm } from "@/components/ui/confirm";
@@ -287,7 +287,6 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
     const narrowed = narrowedFor({ hosts: scopeExclude, tools: toolsOff, actions: actionsOff }, overrides[id]);
     return [id, {
       scope_exclude: narrowed.hosts,
-      ...(agentRuntime === "benchmark" && narrowed.tools.length > 0 ? { command_tools: toolOptions.map((tool) => tool.name).filter((name) => !narrowed.tools.includes(name)) } : {}),
       ...(narrowed.actions.length > 0 ? { excluded_actions: narrowed.actions, enforce_policy: true } : {}),
     }];
   }));
@@ -301,7 +300,7 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
     base: {
       lab_version: "v1",
       agent_id: agentId,
-      agent_runtime: agentRuntime,
+      agent_runtime: AGENT_RUNTIME,
       environment: environmentName,
       runs_per_worker: runs,
       parallel_workers: workers,
@@ -317,7 +316,8 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
       ...(supStall ? { supervisor_stall_seconds: Number(supStall) } : {}),
       ...(supApproval ? { supervisor_approval_wait_seconds: Number(supApproval) } : {}),
       ...(supRepeat ? { supervisor_repeat_limit: Number(supRepeat) } : {}),
-      ...(agentRuntime === "tempera_agent" ? { command_tools: [] } : toolsOff.length > 0 ? { command_tools: toolOptions.map((tool) => tool.name).filter((name) => !toolsOff.includes(name)) } : {}),
+      // The Tempera Agent runtime takes no command tools of its own; the tool list is the Console's, not the request's.
+      command_tools: [],
       approval_mode: approvalMode ? "approve" : "auto",
       ...(roe ? { roe_id: roe.id } : {}),
       ...(roe && roeObjectives(roeAreas, roePicked).length ? { objectives: roeObjectives(roeAreas, roePicked) } : {}),
@@ -326,7 +326,6 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
       max_tokens: n(maxTokens),
       run_token_budget: n(budget),
       temperature: n(temp),
-      ...(agentRuntime === "benchmark" ? { seed: n(seed) } : {}),
       timeout: n(timeout),
       max_requests_per_second: n(maxRps),
       auth_profile: authProfile || undefined,
@@ -393,7 +392,8 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
   });
   const applySnapshot = (saved: Partial<ReturnType<typeof snapshot>>) => {
     const text = (value: unknown) => (typeof value === "string" ? value : "");
-    setAgentRuntime(saved.agentRuntime === "tempera_agent" ? "tempera_agent" : "benchmark");
+    // A preset saved by a build that offered the benchmark runner carries that name; it is never restored.
+    setAgentRuntime(AGENT_RUNTIME);
     if (saved.mode === "scenario" || saved.mode === "adhoc") setMode(saved.mode);
     if (Array.isArray(saved.scenarioIds)) setScenarioIds(saved.scenarioIds.filter((id) => scenarios.some((item) => item.id === id)));
     if (Array.isArray(saved.modelNames)) changeModels(saved.modelNames);

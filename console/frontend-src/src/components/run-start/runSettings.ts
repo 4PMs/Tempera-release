@@ -1,8 +1,11 @@
 export type KnownModel = { model: string; provider?: string };
 
+/** The one runtime the Console starts a Run with: the server's RunConfig accepts nothing else. */
+export const AGENT_RUNTIME = "tempera_agent" as const;
+
 export type RunSettings = {
   agentId: "tempera";
-  agentRuntime: "benchmark" | "tempera_agent";
+  agentRuntime: typeof AGENT_RUNTIME;
   model: string;
   provider: string;
   runs: number;
@@ -24,7 +27,7 @@ export type RunSettings = {
 
 export const DEFAULT_SETTINGS: RunSettings = {
   agentId: "tempera",
-  agentRuntime: "benchmark",
+  agentRuntime: AGENT_RUNTIME,
   model: "",
   provider: "",
   runs: 1,
@@ -72,7 +75,8 @@ export function loadSettings(storage: ReadableStorage | undefined = defaultStora
       if (ok) merged[key] = value;
     }
     if (merged.agentId !== "tempera") merged.agentId = DEFAULT_SETTINGS.agentId;
-    if (merged.agentRuntime !== "benchmark" && merged.agentRuntime !== "tempera_agent") merged.agentRuntime = DEFAULT_SETTINGS.agentRuntime;
+    // A stored value from a build that still offered the benchmark runner is not carried over: no request may name it.
+    if (merged.agentRuntime !== AGENT_RUNTIME) merged.agentRuntime = AGENT_RUNTIME;
     return merged as RunSettings;
   } catch {
     return { ...DEFAULT_SETTINGS };

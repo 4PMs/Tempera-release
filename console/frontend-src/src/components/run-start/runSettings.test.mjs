@@ -17,9 +17,11 @@ assert.equal(partial.workers, 1, "wrong type falls back");
 assert.equal(partial.temp, "0.2", "wrong type falls back");
 assert.deepEqual(partial.commandTools, ["curl"]);
 assert.equal(partial.agentId, "tempera", "unknown agent selection falls back to the current Tempera agent");
-assert.equal(partial.agentRuntime, "benchmark");
+assert.equal(partial.agentRuntime, "tempera_agent", "the runtime is the one the server accepts, never the benchmark runner");
 assert.equal(loadSettings(store(JSON.stringify({ agentRuntime: "tempera_agent" }))).agentRuntime, "tempera_agent");
-assert.equal(loadSettings(store(JSON.stringify({ agentRuntime: "unknown" }))).agentRuntime, "benchmark");
+assert.equal(loadSettings(store(JSON.stringify({ agentRuntime: "unknown" }))).agentRuntime, "tempera_agent");
+// A value saved by a build that still offered the benchmark runner is migrated, not reused: the server refuses that name.
+assert.equal(loadSettings(store(JSON.stringify({ agentRuntime: "benchmark" }))).agentRuntime, "tempera_agent");
 assert.equal(loadSettings(store(JSON.stringify({ agentId: "artex" }))).agentId, "tempera", "unimplemented agent selection falls back to Tempera");
 
 const roundtrip = store();
