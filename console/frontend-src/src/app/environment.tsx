@@ -32,7 +32,7 @@ type EnvironmentState = {
 
 const EnvironmentContext = createContext<EnvironmentState>({ environments: null, environment: null, benchmarkKind: null, adapter: null, metadataReady: false, requestedEnvironment: null, recent: [], select: () => {}, reload: () => {} });
 
-const readStored = () => { try { return localStorage.getItem(STORAGE_KEY) ?? ""; } catch { return ""; } };
+const readStored = () => { try { return localStorage.getItem(STORAGE_KEY) || ALL_ENVIRONMENTS; } catch { return ALL_ENVIRONMENTS; } };
 const readRecent = (): string[] => { try { const list = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]"); return Array.isArray(list) ? list.filter((item) => typeof item === "string") : []; } catch { return []; } };
 
 /** The target environments that have Findings and the one chosen in the sidebar. The choice survives reloads. */

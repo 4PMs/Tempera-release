@@ -124,7 +124,7 @@ function RoeChoice({ form }: { form: Form }) {
     <div className="mb-4 flex flex-col gap-3 border-b border-border pb-4">
       <Field label={t("적용할 RoE")}>
         <div className="max-w-sm">
-          <Select value={form.roeId} onChange={(_event: unknown, change: { value?: string | number | boolean }) => form.chooseRoe(String(change.value ?? ""))}>
+          <Select value={form.roeId} aria-label={t("적용할 RoE")} onChange={(_event: unknown, change: { value?: string | number | boolean }) => form.chooseRoe(String(change.value ?? ""))}>
             <Select.Option value="" label={t("사용 안 함")} />
             {form.roes.map((row) => <Select.Option key={row.id} value={String(row.id)} label={`${row.label ?? row.id} · v${row.version ?? 1}`} />)}
           </Select>
@@ -234,8 +234,8 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
             tone={form.addressMissing ? "attention" : undefined}>
             {kindSwitch}
             <Field label={t("대상 주소")} required>
-              <div className="flex items-center gap-2">
-                <div className="min-w-0 flex-1"><Text value={form.target} placeholder="http://192.168.0.10:3000" onChange={(_event: unknown, change: { value: string }) => form.setTarget(change.value)} /></div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="min-w-[12rem] flex-1"><Text value={form.target} aria-label={t("대상 주소")} placeholder="http://192.168.0.10:3000" onChange={(_event: unknown, change: { value: string }) => form.setTarget(change.value)} /></div>
                 {form.environments.length > 0 && <Button appearance="secondary" label={t("자산에서 고르기")} onClick={() => setPickerOpen(true)} />}
                 <ConnectionTest address={form.target} disabled={!form.target.trim()} />
               </div>
@@ -248,7 +248,7 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
             <Field label={t("대상 로그인")}>
               <div className="flex max-w-sm gap-2">
                 <div className="min-w-0 flex-1">
-                  <Select value={form.authProfile} onChange={(_event: unknown, change: { value?: string | number | boolean }) => form.setAuthProfile(String(change.value ?? ""))}>
+                  <Select value={form.authProfile} aria-label={t("대상 로그인")} onChange={(_event: unknown, change: { value?: string | number | boolean }) => form.setAuthProfile(String(change.value ?? ""))}>
                     <Select.Option value="" label={t("사용 안 함")} />
                     {form.authProfiles.map((item) => <Select.Option key={item.name} value={item.name} label={item.name} />)}
                   </Select>

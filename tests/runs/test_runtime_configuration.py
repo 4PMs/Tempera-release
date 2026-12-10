@@ -1,4 +1,6 @@
-from tempera.runtime.config import resolve_runtime_configuration
+import pytest
+from tempera.runtime.config import inventory_target, resolve_runtime_configuration
+
 from tests.console.test_console_coverage_config import console_config
 
 
@@ -29,6 +31,11 @@ def test_effective_runtime_is_typed_and_rejects_invalid_operational_values():
         assert "request_timeout_seconds" in str(exc)
     else:
         raise AssertionError("fractional request timeout must be rejected")
+
+
+def test_a_vm_target_without_an_identifier_is_a_configuration_error():
+    with pytest.raises(ValueError, match="target.identifier"):
+        inventory_target({"target": {"kind": "vm", "identifier": ""}})
 
 
 def test_console_records_the_same_effective_runtime_configuration_consumed_by_runtime():

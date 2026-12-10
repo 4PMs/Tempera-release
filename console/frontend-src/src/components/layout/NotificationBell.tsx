@@ -100,6 +100,7 @@ export function NotificationBell({ refreshKey, onOpenAlerts, onOpenRun }: { refr
       toggle={
         <Button
           appearance="subtle"
+          className="h-9 md:h-[30px]"
           aria-label={unread.length ? t("알림 {n}건", { n: unread.length }) : t("알림")}
           label={
             <span className="relative inline-flex">
@@ -112,7 +113,7 @@ export function NotificationBell({ refreshKey, onOpenAlerts, onOpenRun }: { refr
         />
       }
     >
-      <div className="w-[400px]">
+      <div className="w-[min(25rem,calc(100vw-1rem))]">
         <div className="flex items-center gap-1 border-b border-border px-3 py-2">
           <h2 className="m-0 flex-1 text-sm font-semibold">{settings ? t("표시 설정") : t("알림")}{!settings && unread.length > 0 && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{t("안 읽음 {n}", { n: unread.length })}</span>}</h2>
           {!settings && <button type="button" className={cn(headerIconButton, "size-8")} aria-label={t("모두 읽음")} title={t("모두 읽음")} disabled={!unread.length} onClick={() => read(items)}><CheckCheck /></button>}

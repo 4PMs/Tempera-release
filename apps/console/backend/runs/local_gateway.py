@@ -121,12 +121,17 @@ class GatewayControllerClient:
         self.client.close()
 
     def start(self, run_id: str, upstream: str, *, max_requests_per_second: float | None = None,
-              auth_profile: str | None = None) -> dict[str, Any]:
+              auth_profile: str | None = None, allowed_origins: list[str] | None = None,
+              session_cookies: bool = False) -> dict[str, Any]:
         payload: dict[str, Any] = {"run_id": run_id, "upstream": upstream}
         if max_requests_per_second:
             payload["max_requests_per_second"] = max_requests_per_second
         if auth_profile:
             payload["auth_profile"] = auth_profile
+        if allowed_origins:
+            payload["allowed_origins"] = allowed_origins
+        if session_cookies:
+            payload["session_cookies"] = True
         response = self.client.post(f"{self.base_url}/api/observer/sessions", json=payload)
         if response.status_code == 409:
             # A completed Run keeps its controller row, but a continuation needs

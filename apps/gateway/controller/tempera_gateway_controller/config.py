@@ -33,14 +33,29 @@ def _resolve(base: Path, value: Any) -> Path:
     return path.resolve() if path.is_absolute() else (base / path).resolve()
 
 
+def _mapping(value: object, name: str) -> dict:
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise ValueError(f"{name} must be a mapping")
+    return value
+
+
 def load_config(path: Path) -> ControllerConfig:
     path = Path(path).resolve()
-    document = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    try:
+        document = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as exc:
+        raise ValueError(f"{path}: invalid YAML: {exc}") from exc
+    if document is None:
+        document = {}
+    if not isinstance(document, dict):
+        raise ValueError(f"{path}: top-level YAML must be a mapping")
     base = path.parent
-    bind = document.get("bind") or {}
-    observer = document.get("observer") or {}
-    dumpcap = document.get("dumpcap") or {}
-    raw_sources = document.get("sources") or {}
+    bind = _mapping(document.get("bind"), "bind")
+    observer = _mapping(document.get("observer"), "observer")
+    dumpcap = _mapping(document.get("dumpcap"), "dumpcap")
+    raw_sources = _mapping(document.get("sources"), "sources")
     command = tuple(str(item) for item in (observer.get("command") or []))
     public_gateway_url = str(observer.get("public_gateway_url") or "").strip() or None
     interfaces = frozenset(str(item) for item in (dumpcap.get("interfaces") or []))
@@ -48,6 +63,8 @@ def load_config(path: Path) -> ControllerConfig:
     required_sources = {"suricata", "caddy", "coraza"}
     if not command:
         raise ValueError("observer.command is required")
+    if "config_path" not in observer:
+        raise ValueError("observer.config_path is required")
     if not interfaces or not filters:
         raise ValueError("dumpcap.interfaces and dumpcap.bpf allowlists are required")
     local_capture_only = os.name == "nt" and document.get("sources") == {}
@@ -56,11 +73,21 @@ def load_config(path: Path) -> ControllerConfig:
     host = str(bind.get("host", "127.0.0.1"))
     if host == "0.0.0.0":
         raise ValueError("wildcard bind is not allowed")
-    port = int(bind.get("port", 18080))
+    try:
+        port = int(bind.get("port", 18080))
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"invalid bind.port: {bind.get('port')!r}") from exc
     if not 0 < port < 65536:
-        raise ValueError("invalid bind port")
+        raise ValueError(f"invalid bind.port: {port}")
     slots = observer.get("slots") or []
-    max_sessions = int(document.get("max_active_sessions", 1))
+    if not isinstance(slots, list) or any(not isinstance(slot, dict) for slot in slots):
+        raise ValueError("observer.slots must be a list of mappings")
+    try:
+        max_sessions = int(document.get("max_active_sessions", 1))
+    except (TypeError, ValueError) as exc:
+        raise ValueError(
+            f"invalid max_active_sessions: {document.get('max_active_sessions')!r}"
+        ) from exc
     if not 1 <= max_sessions <= 8:
         raise ValueError("max_active_sessions must be between 1 and 8")
     if max_sessions > 1 and len(slots) < max_sessions:
@@ -94,4 +121,3 @@ def load_config(path: Path) -> ControllerConfig:
         default_bpf=str(dumpcap.get("default_bpf") or sorted(filters)[0]),
         sources={name: _resolve(base, value) for name, value in raw_sources.items()},
     )
-

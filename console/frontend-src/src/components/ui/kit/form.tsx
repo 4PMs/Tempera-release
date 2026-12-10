@@ -86,7 +86,7 @@ export function Select({ value, onChange, filter, disabled, placeholder, classNa
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" id={id} role="combobox" aria-expanded={open} aria-label={ariaLabel} disabled={disabled} style={style} className={cn("inline-flex h-[30px] w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-background px-2.5 text-sm shadow-none outline-none hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50", className)}>
+        <button type="button" id={id} role="combobox" aria-expanded={open} aria-label={ariaLabel ?? (current?.kind === "option" && typeof current.label === "string" ? current.label : placeholder ?? "선택")} disabled={disabled} style={style} className={cn("inline-flex h-[30px] w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-background px-2.5 text-sm shadow-none outline-none hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50", className)}>
           <span className={cn("truncate", !current && "text-muted-foreground")}>{current && current.kind === "option" ? current.label : placeholder ?? ""}</span>
           <ChevronDown className="size-4 shrink-0 opacity-60" aria-hidden />
         </button>
@@ -120,7 +120,7 @@ export function Multiselect({ values, value, onChange, placeholder, label, style
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button type="button" aria-label={label} style={style} className="inline-flex h-[30px] w-full items-center justify-between gap-2 rounded-lg border border-input bg-background px-2.5 text-sm shadow-none outline-none hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring">
+        <button type="button" aria-label={label ?? placeholder ?? "선택"} style={style} className="inline-flex h-[30px] w-full items-center justify-between gap-2 rounded-lg border border-input bg-background px-2.5 text-sm shadow-none outline-none hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring">
           <span className={cn("truncate", picked.length === 0 && "text-muted-foreground")}>{picked.length ? items.filter((item) => picked.includes(item.value)).map((item) => item.text).join(", ") : placeholder}</span>
           <ChevronDown className="size-4 shrink-0 opacity-60" aria-hidden />
         </button>

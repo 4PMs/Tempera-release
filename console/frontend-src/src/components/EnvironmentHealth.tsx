@@ -56,7 +56,7 @@ export function EnvironmentHealth({ className, runningCount = 0, activeRuns = []
     </span>
   );
   return (
-    <Dropdown toggle={<Button appearance="subtle" aria-label={`${t("환경")}: ${summary.label}`} label={toggleLabel} />}>
+    <Dropdown toggle={<Button appearance="subtle" className="h-9 md:h-[30px]" aria-label={`${t("환경")}: ${summary.label}`} label={toggleLabel} />}>
       <div className={cn("space-y-3 p-3", className)} style={{ minWidth: 280 }}>
         <div className="text-xs font-medium opacity-70">{t("환경")}</div>
         <div className="space-y-2">

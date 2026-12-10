@@ -208,7 +208,7 @@ export function useRuns(route: Route, navigate: (route: Route) => void) {
           ["queued", "running", "stopping", "finalizing"].includes(run.status),
         ));
       })
-      .catch(() => setError("Could not load run history."))
+      .catch(() => setError(t("Run 기록을 불러오지 못했습니다.")))
       .finally(() => setHistoryLoaded(true));
 
   useEffect(() => {
@@ -419,7 +419,7 @@ export function useRuns(route: Route, navigate: (route: Route) => void) {
       .deleteRun(r.run_id)
       .then(refresh)
       .catch(() => {
-        setError("Could not delete invalid run");
+        setError(t("Run을 삭제하지 못했습니다."));
         void refresh();
       });
   };

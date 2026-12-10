@@ -250,9 +250,12 @@ def inventory_target(config: dict) -> InventoryTarget | None:
         return None
     if set(raw) != {"kind", "identifier"} or raw["kind"] != "vm":
         raise ValueError("expected a local VM target: kind and identifier only")
+    identifier = raw.get("identifier")
+    if not isinstance(identifier, str) or not identifier.strip():
+        raise ValueError("target.identifier is required for a local VM target")
     if config.get("scope", {}) not in ({}, {"destructive_actions": False}):
         raise ValueError("local VM targets do not accept executable scope")
-    return InventoryTarget(_vm_id(raw["identifier"]))
+    return InventoryTarget(_vm_id(identifier))
 
 
 def build_initial_state(config: dict[str, Any], *, local_inventory: bool = False) -> AgentState:
@@ -344,10 +347,19 @@ def build_initial_state(config: dict[str, Any], *, local_inventory: bool = False
     http_test_mode = config.get("http_test_mode", "read_only")
     if http_test_mode not in {"read_only", "active_test"}:
         raise ValueError("http_test_mode must be read_only or active_test")
+    # An operator can include a URL on another port of the same host (a benchmark's
+    # evaluator next to the application, for example). The governed HTTP tools must
+    # reach exactly what the operator put in scope, so those ports are allowed too.
+    allowed_ports = [target_scope.port] if target_scope else []
+    for item in operator_scope["operator_include_urls"]:
+        parsed = urlsplit(item)
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        if port not in allowed_ports:
+            allowed_ports.append(port)
     scope = Scope(
         allowed_hosts=[target_scope.host] if target_scope else [],
         allowed_protocols=[target_scope.protocol] if target_scope else [],
-        allowed_ports=[target_scope.port] if target_scope else [],
+        allowed_ports=allowed_ports,
         # Local Lab Runs may opt into approved non-destructive active-test
         # probes. Keep the existing read-only default and explicit scope
         # overrides intact for every other run type.

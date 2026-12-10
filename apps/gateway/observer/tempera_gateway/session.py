@@ -44,6 +44,10 @@ class ObserverSessionConfig:
     observer_options: Mapping[str, Any] = field(default_factory=dict)
     tls: Mapping[str, Any] = field(default_factory=dict)
     max_requests_per_second: float | None = None
+    # Extra operator-approved origins this session may forward to (the primary upstream is always allowed).
+    allowed_origins: tuple[str, ...] = ()
+    # Keep cookies per origin for the life of the session, so a login can be followed by an authenticated request.
+    session_cookies: bool = False
     # Credentials for the target, added to forwarded requests. Kept out of the printed form of the config.
     auth_headers: Mapping[str, str] = field(default_factory=dict, repr=False)
     # P5.5: optional sink for the Unified Event contract (see ``unified_event_adapter.py``).
@@ -116,6 +120,8 @@ class ObserverSession:
                 max_requests_per_second=self.config.max_requests_per_second,
                 inject_headers=self.config.auth_headers or None,
                 unified_event_sink=self.config.unified_event_sink,
+                allowed_origins=self.config.allowed_origins,
+                session_cookies=self.config.session_cookies,
             )
             self._server = make_server(
                 self.config.gateway_host,

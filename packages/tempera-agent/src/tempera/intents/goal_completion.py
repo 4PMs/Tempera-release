@@ -24,6 +24,10 @@ _FACT = re.compile(r"Observed (?P<method>[A-Z]+) (?P<url>\S+) returned HTTP (?P<
 # How many of the goal's own observations a semantic judge is shown besides the cited one.
 GOAL_OBSERVATION_LIMIT = 24
 _ARTIFACT = re.compile(r"Observed artifact (?P<name>\S+) page offset=\d+ sha256=(?P<digest>[0-9a-f]{64})")
+# A kali_tool run is an observation too: its stdout/stderr are stored under the same digest, so a goal judged on
+# what the tool showed (for example a grader status) must be able to read that evidence.
+_KALI = re.compile(r"Ran kali_tool '(?P<tool>[^']*)' in container=(?P<container>\S+);"
+                   r" filtered evidence sha256=(?P<digest>[0-9a-f]{64})")
 
 
 @dataclass(frozen=True)
@@ -71,6 +75,9 @@ def _parse(fact: dict, source_intent, objective_id, via_finding=None) -> _Item:
         item.status_code = int(match["status"]) if match["status"].isdigit() else None
     elif (artifact := _ARTIFACT.search(item.text)):
         item.url, item.digest = f"artifact:{artifact['name']}", artifact["digest"]
+    elif (kali := _KALI.search(item.text)):
+        item.digest = kali["digest"]
+        item.extra = {"tool": kali["tool"], "container": kali["container"]}
     return item
 
 

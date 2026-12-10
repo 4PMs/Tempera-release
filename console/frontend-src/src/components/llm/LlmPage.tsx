@@ -84,7 +84,7 @@ export function LlmPage() {
           </>}
         >
           <Search inline value={query} onChange={(_event: unknown, change: { value: string }) => setQuery(change.value)} placeholder={t("모델 검색")} style={{ width: SEARCH_WIDTH, flex: "none" }} />
-          <KitSelect inline value={provider} onChange={(_event: unknown, change: { value?: string | number | boolean }) => setProvider(String(change.value))} style={{ width: 170, flex: "none" }}>
+          <KitSelect inline value={provider} aria-label={t("Provider")} onChange={(_event: unknown, change: { value?: string | number | boolean }) => setProvider(String(change.value))} style={{ width: 170, flex: "none" }}>
             <KitSelect.Option value="all" label={t("모든 Provider")} />
             {PROVIDERS.map(([value, label]) => <KitSelect.Option key={value} value={value} label={label} />)}
           </KitSelect>
@@ -158,10 +158,10 @@ function ModelSheet({ profile, isActive, onClose, onSaved }: { profile: LlmProfi
 
   return (
     <Sheet open onClose={onClose} title={profile ? t("모델 편집") : t("모델 추가")} description={profile ? t("저장하면 사용 중인 모델도 바로 반영됩니다") : t("추가한 모델은 이후 모든 Run에서 쓸 수 있습니다")} className="max-w-md" bodyClassName="flex flex-col gap-4 p-5">
-      <Field label="Provider"><Select value={provider} onChange={(event) => setProvider(event.target.value)}>{PROVIDERS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></Field>
-      <Field label={t("모델")} required><Input value={model} onChange={(event) => setModel(event.target.value)} placeholder="deepseek-chat" autoComplete="off" /></Field>
-      <Field label="Base URL"><Input value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder={BASE_HINTS[provider] ?? "https://"} autoComplete="off" /></Field>
-      <Field label={t("API 키")} required={!profile?.has_key} hint={t("키는 서버에 암호화되어 저장되고 화면에는 다시 표시되지 않습니다")}><Input type="password" value={key} onChange={(event) => setKey(event.target.value)} placeholder={profile?.has_key ? t("저장된 키 유지 (바꿀 때만 입력)") : t("API 키")} autoComplete="off" /></Field>
+      <Field label="Provider"><Select aria-label="Provider" value={provider} onChange={(event) => setProvider(event.target.value)}>{PROVIDERS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></Field>
+      <Field label={t("모델")} required><Input aria-label={t("모델")} value={model} onChange={(event) => setModel(event.target.value)} placeholder="deepseek-chat" autoComplete="off" /></Field>
+      <Field label="Base URL"><Input aria-label="Base URL" value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder={BASE_HINTS[provider] ?? "https://"} autoComplete="off" /></Field>
+      <Field label={t("API 키")} required={!profile?.has_key} hint={t("키는 서버에 암호화되어 저장되고 화면에는 다시 표시되지 않습니다")}><Input aria-label={t("API 키")} type="password" value={key} onChange={(event) => setKey(event.target.value)} placeholder={profile?.has_key ? t("저장된 키 유지 (바꿀 때만 입력)") : t("API 키")} autoComplete="off" /></Field>
       <p role="status" className={`m-0 min-h-5 text-sm ${status.kind === "error" ? "text-destructive" : "text-muted-foreground"}`}>{status.text}</p>
       <div className="mt-auto flex justify-end gap-2">
         <Button appearance="secondary" label={t("연결 테스트")} disabled={busy} onClick={() => void test()} />

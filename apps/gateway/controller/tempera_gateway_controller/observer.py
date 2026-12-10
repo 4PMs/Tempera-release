@@ -68,7 +68,11 @@ class ProcessLauncher:
             process.wait(timeout=2)
         except subprocess.TimeoutExpired:
             process.kill()
-            process.wait(timeout=2)
+            try:
+                process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                # The failed-start error must survive an unkillable child.
+                pass
 
     def stop(self, ownership: dict[str, Any], *, timeout: float) -> dict[str, Any]:
         identity = str(ownership.get("identity") or "")
@@ -85,7 +89,15 @@ class ProcessLauncher:
                 process.wait(timeout=timeout)
             except subprocess.TimeoutExpired:
                 process.kill()
-                process.wait(timeout=timeout)
+                try:
+                    process.wait(timeout=timeout)
+                except subprocess.TimeoutExpired:
+                    return {
+                        "exit_code": None,
+                        "identity_verified": True,
+                        "forced": True,
+                        "warning": "observer did not exit after forced termination",
+                    }
         result = {"exit_code": process.returncode, "identity_verified": True}
         if os.name == "nt" and process.returncode:
             result["warning"] = "observer exited before graceful finalize"
@@ -137,6 +149,10 @@ class SubprocessObserverAdapter:
             "--config", str(self.config_path),
             "--upstream", request["upstream"],
         ]
+        for origin in request.get("allowed_origins") or ():
+            argv.extend(["--allowed-origin", str(origin)])
+        if request.get("session_cookies"):
+            argv.append("--session-cookies")
         if self.evidence_root is not None:
             argv.extend(["--evidence-dir", str(self.evidence_root)])
         if request.get("max_requests_per_second"):

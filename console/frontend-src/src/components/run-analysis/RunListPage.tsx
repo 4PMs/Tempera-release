@@ -171,11 +171,11 @@ export function RunListPage({ runs, historyLoaded, titleOf, onOpen }: Props) {
           count={rows.length > PAGE_SIZE ? `${listCount(rows.length, scoped.length)} · ${at * PAGE_SIZE + 1}–${at * PAGE_SIZE + shown.length}` : listCount(rows.length, scoped.length)}
         >
           <Search inline value={query} onChange={(_event: unknown, data: { value: string }) => setQuery(data.value)} placeholder={t("시나리오, Run ID, 모델 검색")} style={{ width: SEARCH_WIDTH, flex: "none" }} />
-          <Select inline value={environmentFilter} onChange={(_event: unknown, change: { value?: string | number | boolean }) => setEnvironmentFilter(String(change.value ?? ""))} style={{ width: 170, flex: "none" }}>
+          <Select inline value={environmentFilter} aria-label={t("환경")} onChange={(_event: unknown, change: { value?: string | number | boolean }) => setEnvironmentFilter(String(change.value ?? ""))} style={{ width: 170, flex: "none" }}>
             <Select.Option value="" label={t("모든 환경")} />
             {environments.map((name) => <Select.Option key={name} value={name} label={name} />)}
           </Select>
-          {QUEUES.reduce((sum, id) => sum + counts[id], 0) > scoped.length && <span className="text-xs text-muted-foreground/80">{t("한 Run은 여러 큐에 속할 수 있습니다")}</span>}
+          {QUEUES.reduce((sum, id) => sum + counts[id], 0) > scoped.length && <span className="text-xs text-muted-foreground">{t("한 Run은 여러 큐에 속할 수 있습니다")}</span>}
         </Toolbar>
         {rows.length > 0 && (
           <Table stripeRows headType="inline" className="[&_td]:px-2 [&_td]:py-1.5 [&_th]:px-2">

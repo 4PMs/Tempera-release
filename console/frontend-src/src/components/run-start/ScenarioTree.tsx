@@ -149,7 +149,7 @@ export function ScenarioTree({ form, scenarios, loading }: { form: Form; scenari
                             {((item.summary && item.summary !== item.title) || metaLine(tagsOf(taxonomy[item.id]))) && (
                               <span className="flex items-baseline gap-3">
                                 <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{item.summary && item.summary !== item.title ? display(item, "summary") : ""}</span>
-                                {metaLine(tagsOf(taxonomy[item.id])) && <span className="shrink-0 font-mono text-2xs tracking-normal text-muted-foreground/80" title={tagText(taxonomy[item.id])}>{metaLine(tagsOf(taxonomy[item.id]))}</span>}
+                                {metaLine(tagsOf(taxonomy[item.id])) && <span className="shrink-0 font-mono text-2xs tracking-normal text-muted-foreground" title={tagText(taxonomy[item.id])}>{metaLine(tagsOf(taxonomy[item.id]))}</span>}
                               </span>
                             )}
                           </span>

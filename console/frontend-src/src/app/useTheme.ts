@@ -10,12 +10,21 @@ export type Density = "comfortable" | "compact";
 // Earlier builds wrote accent colours straight onto <html>; they would override the theme tokens, so clear them.
 const STALE_INLINE_PROPERTIES = ["--primary", "--primary-foreground", "--ring", "--accent", "--accent-foreground", "--sidebar-accent", "--radius", "--app-font-size"] as const;
 
+// Storage can be blocked (privacy modes, embedded views) or full. A preference that
+// cannot be read or written must fall back to the default, never stop the console.
+const readStored = (key: string): string | null => {
+  try { return localStorage.getItem(key); } catch { return null; }
+};
+const writeStored = (key: string, value: string) => {
+  try { localStorage.setItem(key, value); } catch { /* the choice lasts for this session */ }
+};
+
 const readMode = (): ThemeMode => {
-  const saved = localStorage.getItem(STORAGE_KEY);
+  const saved = readStored(STORAGE_KEY);
   return saved === "light" || saved === "dark" || saved === "system" ? saved : "system";
 };
-const readDensity = (): Density => localStorage.getItem(DENSITY_STORAGE_KEY) === "compact" ? "compact" : "comfortable";
-const readTimezone = (): string => localStorage.getItem(TIMEZONE_STORAGE_KEY) || "UTC";
+const readDensity = (): Density => readStored(DENSITY_STORAGE_KEY) === "compact" ? "compact" : "comfortable";
+const readTimezone = (): string => readStored(TIMEZONE_STORAGE_KEY) || "UTC";
 
 const systemDark = () => window.matchMedia("(prefers-color-scheme: dark)").matches;
 
@@ -44,9 +53,9 @@ export function useTheme() {
   const dark = mode === "dark" || (mode === "system" && systemPreference);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, mode);
-    localStorage.setItem(DENSITY_STORAGE_KEY, density);
-    localStorage.setItem(TIMEZONE_STORAGE_KEY, timezone);
+    writeStored(STORAGE_KEY, mode);
+    writeStored(DENSITY_STORAGE_KEY, density);
+    writeStored(TIMEZONE_STORAGE_KEY, timezone);
     applyPreferences(mode, density);
   }, [mode, density, timezone, systemPreference]);
 

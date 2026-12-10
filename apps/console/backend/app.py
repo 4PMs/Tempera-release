@@ -3,6 +3,7 @@ import asyncio
 import hmac
 import json
 import hashlib
+import math
 import os
 import re
 import secrets
@@ -88,12 +89,41 @@ if not key.exists():
         stream.write(Fernet.generate_key())
 cipher = Fernet(key.read_bytes())
 loader = RunLoader(RUNS)
-execution_preference = os.getenv("TEMPERA_EXECUTION_MODE", "local").strip().lower()
+
+
+def _env_choice(name: str, default: str, allowed: set[str]) -> str:
+    raw = os.getenv(name, default)
+    value = raw.strip().lower() or default
+    if value not in allowed:
+        raise ValueError(
+            f"{name} must be one of {sorted(allowed)}; got {raw!r}"
+        )
+    return value
+
+
+def _env_positive_float(name: str, default: str) -> float:
+    raw = os.getenv(name, default).strip() or default
+    try:
+        value = float(raw)
+    except ValueError as exc:
+        raise ValueError(f"{name} must be a number; got {raw!r}") from exc
+    if not math.isfinite(value) or value <= 0:
+        raise ValueError(f"{name} must be a positive finite number; got {raw!r}")
+    return value
+
+
+execution_preference = _env_choice(
+    "TEMPERA_EXECUTION_MODE", "local", {"local", "coordinator", "archive"}
+)
 coordinator_url = os.getenv("TEMPERA_COORDINATOR_URL", "").strip() if execution_preference == "coordinator" else ""
+if execution_preference == "coordinator" and not coordinator_url:
+    raise ValueError(
+        "TEMPERA_EXECUTION_MODE=coordinator requires TEMPERA_COORDINATOR_URL"
+    )
 coordinator_client = CoordinatorClient(
     coordinator_url,
     token=os.getenv("TEMPERA_COORDINATOR_TOKEN", "").strip(),
-    timeout=float(os.getenv("TEMPERA_COORDINATOR_TIMEOUT", "30")),
+    timeout=_env_positive_float("TEMPERA_COORDINATOR_TIMEOUT", "30"),
 ) if coordinator_url else None
 catalog_url = os.getenv("TEMPERA_MODEL_CATALOG_BASE_URL", "").strip()
 model_catalog_client = CoordinatorClient(catalog_url, timeout=5) if catalog_url else None

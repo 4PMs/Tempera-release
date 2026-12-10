@@ -11,7 +11,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 
 from .auth_profiles import NAME as PROFILE_NAME, AuthProfileStore, ProfileError
 from .store import SessionStore, canonical
@@ -61,6 +61,25 @@ class GatewayController:
         profile = normalized.get("auth_profile")
         if profile is not None and not PROFILE_NAME.fullmatch(str(profile)):
             raise ValueError("invalid auth_profile")
+        allowed_origins = normalized.get("allowed_origins")
+        if allowed_origins is not None:
+            if not isinstance(allowed_origins, list) or len(allowed_origins) > 8:
+                raise ValueError("allowed_origins must be a list of at most 8 origins")
+            checked: list[str] = []
+            for origin in allowed_origins:
+                if not isinstance(origin, str):
+                    raise ValueError("allowed_origins entries must be strings")
+                parts = urlsplit(origin)
+                host = parts.hostname or ""
+                if (parts.scheme not in {"http", "https"} or not host
+                        or parts.username is not None or parts.password is not None
+                        or parts.path not in ("", "/") or parts.query or parts.fragment
+                        or "%" in host):
+                    raise ValueError("allowed origin must be a bare http(s) origin")
+                checked.append(urlunsplit((parts.scheme, parts.netloc, "", "", "")))
+            normalized["allowed_origins"] = checked
+        if "session_cookies" in normalized and not isinstance(normalized["session_cookies"], bool):
+            raise ValueError("session_cookies must be a boolean")
         interface = str(normalized.get("interface") or "")
         bpf = str(normalized.get("bpf") or "")
         if normalized.get("target_mode") == "custom":

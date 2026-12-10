@@ -21,6 +21,10 @@ class SessionRequest(BaseModel):
     interface: str | None = None
     bpf: str | None = None
     max_requests_per_second: float | None = Field(default=None, gt=0, le=1000)
+    # Extra origins the operator put in scope beside the primary upstream (an evaluator, for example).
+    allowed_origins: list[str] | None = Field(default=None, max_length=8)
+    # Keep cookies per origin for the session so a login can be followed by an authenticated request.
+    session_cookies: bool = False
     # The name of a stored credential profile; the secret itself never travels with a session request.
     auth_profile: str | None = Field(default=None, pattern=PROFILE_NAME.pattern)
 

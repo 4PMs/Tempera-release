@@ -89,7 +89,7 @@ function StepCard({ step, number, picture, query, durationS, agentLabel }: { ste
         {step.thought && <div className="space-y-1"><div className="text-xs font-medium text-muted-foreground">{t("에이전트 판단")}</div><p className="m-0 whitespace-pre-wrap break-words leading-relaxed">{step.thought}</p></div>}
         {/* A guess the agent left no words for: one quiet line, not its own labeled block — it shouldn't take as much
             weight on screen as an action the agent actually explained. */}
-        {guess && <p className="m-0 whitespace-pre-wrap break-words text-xs italic leading-relaxed text-muted-foreground/80" title={t("에이전트가 설명을 남기지 않아 호출 내용으로 추정한 것입니다")}><span className="not-italic">{t("추정")}:</span> {guess}</p>}
+        {guess && <p className="m-0 whitespace-pre-wrap break-words text-xs italic leading-relaxed text-muted-foreground" title={t("에이전트가 설명을 남기지 않아 호출 내용으로 추정한 것입니다")}><span className="not-italic">{t("추정")}:</span> {guess}</p>}
         {call && (
           <div className="flex items-baseline gap-3">
             <code className={cn("min-w-0 flex-1 break-all font-mono", step.thought || guess ? "text-xs text-muted-foreground" : "text-sm")}>{call}</code>

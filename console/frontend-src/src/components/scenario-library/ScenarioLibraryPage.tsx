@@ -166,11 +166,11 @@ export function ScenarioLibraryPage({ scenarios, loading, error, onRetry, runs, 
           count={listCount(rows.length, catalogScenarios.length)}
         >
           <Search inline value={query} onChange={(_event: unknown, change: { value: string }) => setQuery(change.value)} placeholder={t("ID, 제목, 설명 검색")} style={{ width: SEARCH_WIDTH, flex: "none" }} />
-          <Select inline value={category} onChange={(_event: unknown, change: { value?: string | number | boolean }) => setCategory(String(change.value))} style={{ width: 200, flex: "none" }}>
+          <Select inline value={category} aria-label={t("카테고리")} onChange={(_event: unknown, change: { value?: string | number | boolean }) => setCategory(String(change.value))} style={{ width: 200, flex: "none" }}>
             <Select.Option value="all" label={t("모든 카테고리")} />
             {categories.map(([id, label]) => <Select.Option key={id} value={id} label={label} />)}
           </Select>
-          <Select inline value={sort} onChange={(_event: unknown, change: { value?: string | number | boolean }) => setSort(String(change.value) as typeof sort)} style={{ width: 180, flex: "none" }}>
+          <Select inline value={sort} aria-label={t("정렬")} onChange={(_event: unknown, change: { value?: string | number | boolean }) => setSort(String(change.value) as typeof sort)} style={{ width: 180, flex: "none" }}>
             <Select.Option value="recent" label={t("최근 실행 순")} />
             {!benchmarkKind && <Select.Option value="cvss" label={t("CVSS 높은 순")} />}
             <Select.Option value="name" label={t("기본 순서")} />

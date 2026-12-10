@@ -14,7 +14,7 @@ export function Segmented<T extends string>({ value, onChange, options, label, s
 }) {
   const tabs = role === "tablist";
   return (
-    <div role={role} aria-label={label} className={cn("inline-flex max-w-full gap-0.5 overflow-x-auto rounded-lg bg-secondary p-0.5", className)}>
+    <div role={role} aria-label={label} className={cn("inline-flex max-w-full flex-wrap gap-0.5 rounded-lg bg-secondary p-0.5", className)}>
       {options.map((option) => {
         const active = option.value === value;
         return (

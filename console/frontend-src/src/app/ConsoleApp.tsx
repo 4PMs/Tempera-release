@@ -17,7 +17,7 @@ import { RunPane } from "../components/layout/RunPane";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar/sidebar";
 import { EnvironmentProvider } from "./environment";
 import { CommandPalette, navEntries, type PaletteEntry } from "../components/layout/CommandPalette";
-import { type NavItem, type NavPage } from "../components/layout/nav";
+import { NAV_ITEMS, type NavItem, type NavPage } from "../components/layout/nav";
 import type { AnalysisView } from "./routes";
 import { previousRun } from "../components/run-analysis/compareModel";
 import { benchmarkRunReference } from "../components/run-analysis/benchmarkRuns";
@@ -86,6 +86,8 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
   };
   const { scenarios, setScenarios, loading: scenariosLoading, error: scenariosError, reload: reloadScenarios } = useScenarios();
   const { runs, selected, setSelected, actions, error, historyLoaded, running, activeRuns, batchProgress, start, stop, remove } = useRuns(route, navigate);
+  // Run actions fail in the background (polling, stop, delete); a failure that is only stored would look like a button that did nothing.
+  useEffect(() => { if (error) toast.error(error, { id: "runs-error" }); }, [error]);
 
   // The list of Runs beside a Run page: always there on the start page, and on a Run page until the reader closes it (remembered).
   const [monitorPane, setMonitorPane] = useState(() => { try { return localStorage.getItem("tempera-run-pane") !== "closed"; } catch { return true; } });
@@ -115,10 +117,10 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
     navigate({ page: "start" });
   };
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("tempera-sidebar") === "collapsed");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => { try { return localStorage.getItem("tempera-sidebar") === "collapsed"; } catch { return false; } });
   const [paletteOpen, setPaletteOpen] = useState(false);
   useEffect(() => {
-    localStorage.setItem("tempera-sidebar", sidebarCollapsed ? "collapsed" : "expanded");
+    try { localStorage.setItem("tempera-sidebar", sidebarCollapsed ? "collapsed" : "expanded"); } catch { /* storage unavailable */ }
   }, [sidebarCollapsed]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -190,6 +192,13 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
         : route.page === "environments" && !route.name
           ? route.view ?? "list"
           : undefined;
+  // List pages have no visible h1 of their own; the shell gives screen readers the page name the sidebar shows.
+  const pageHeading = (() => {
+    if (page === "detail" || page === "monitor" || page === "case" || page === "scenario") return undefined;
+    if (page === "environments" && route.page === "environments" && route.name) return undefined;
+    if (page === "analysis" && analysisTarget?.runId && analysisTarget.view === "report") return undefined;
+    return NAV_ITEMS.find((item) => item.page === navPage && (item.view == null || item.view === navView))?.label;
+  })();
   const runTitle = (run: { scenario?: string; run_id: string }) => {
     const scenario = scenarios.find((item) => item.id === run.scenario);
     return scenario?.title && scenario.title !== scenario.id ? `${scenario.id} · ${scenario.title}` : run.scenario ?? run.run_id;
@@ -228,6 +237,7 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
         <AppSidebar page={navPage} view={navView} onHome={() => navigate({ page: "home" })} onSelect={selectNav} onOpenEnvironments={() => navigate({ page: "environments" })} user={user} onLogout={onLogout} preferences={{ mode, density, timezone, assistantEnabled, onAssistantEnabledChange: changeAssistantEnabled, onModeChange: setMode, onDensityChange: setDensity, onTimezoneChange: setTimezone }} />
         <SidebarInset className="app-content min-h-0 overflow-hidden">
           <AppHeader
+            pageHeading={pageHeading}
             runningCount={running}
             activeRuns={activeRuns}
             batchProgress={batchProgress}
@@ -242,6 +252,8 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
             <RunPane runs={runs.filter((run) => !run.run_id.startsWith("ui-"))} kind={page === "start" ? startEnvironmentKind : route.page === "monitor" ? benchmarkRunReference(route.runId)?.kind ?? "js" : "js"} openRunId={route.page === "monitor" ? route.runId : undefined} titleOf={runTitle} onNew={() => openStart()} onQuick={() => void startQuick()} onOpen={(runId) => navigate({ page: "monitor", runId })} onStop={(run) => void stop(run)} onDelete={async (run) => { await remove(run); if (route.page === "monitor" && route.runId === run.run_id) openStart(); }} />
           )}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {/* On a phone the sidebar is a closed sheet, so the page name the active row would give is shown here instead. */}
+          {pageHeading && !(page === "analysis" && analysisTarget?.runId) && <div role="region" aria-label={t(pageHeading)} className="shrink-0 border-b border-border px-4 py-2 text-sm font-semibold md:hidden">{t(pageHeading)}</div>}
           <Suspense fallback={<PageFallback />}>
           {page === "home" ? (
             <OverviewPage runs={rangedRuns} scenarios={scenarios} onOpenFindings={() => navigate({ page: "findings" })} onOpenLive={() => navigate({ page: "start" })} onOpenAlerts={(rule) => navigate(rule ? { page: "alerts", rule } : { page: "alerts" })} experiment={route.page === "home" && route.experiment} onOpenScenario={openScenario} onOpenRun={openRunDetail} onOpenRuns={() => navigate({ page: "analysis" })} onOpenExperiment={() => navigate({ page: "home", experiment: true })} onBackAssessment={() => navigate({ page: "home" })} />
