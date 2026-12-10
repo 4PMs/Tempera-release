@@ -8,7 +8,7 @@ type Result = { reachable: boolean; reason: string; latency_ms: number | null };
 
 /** A deliberate dial of the declared address (`POST /api/environments/test-connection`), so someone registering or
  * editing a target can tell — before ever starting a Run — whether it answers, refuses, or the path to it is dead. */
-export function ConnectionTest({ address, disabled, inline = false }: { address: string; disabled?: boolean; /** The button joins the row of the field it sits in, and the result takes a line of its own below the row. */ inline?: boolean }) {
+export function ConnectionTest({ address, assetType = "web-app", disabled, inline = false }: { address: string; assetType?: string; disabled?: boolean; /** The button joins the row of the field it sits in, and the result takes a line of its own below the row. */ inline?: boolean }) {
   const [testing, setTesting] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const testedAddress = useRef<string | null>(null);
@@ -26,7 +26,7 @@ export function ConnectionTest({ address, disabled, inline = false }: { address:
     if (!trimmed || testing) return;
     setTesting(true);
     try {
-      const outcome = await api.testEnvironmentConnection(trimmed);
+      const outcome = await api.testEnvironmentConnection(trimmed, assetType);
       setResult(outcome);
       testedAddress.current = trimmed;
     } catch {
@@ -41,7 +41,7 @@ export function ConnectionTest({ address, disabled, inline = false }: { address:
     <div className={inline ? "contents" : "flex flex-col gap-1.5"}>
       <Button type="button" variant="outline" size="sm" className={inline ? "shrink-0" : "self-start"} disabled={disabled || !address.trim() || testing} onClick={() => void run()}>
         {testing ? <Loader2 className="size-3.5 animate-spin" /> : null}
-        {t("연결 테스트")}
+        {t(assetType === "mobile-device" ? "모바일 등록 확인" : assetType === "mobile-application" ? "승인 앱 확인" : "연결 테스트")}
       </Button>
       {result && (
         <p role="status" className={`m-0 flex items-center gap-1.5 text-xs ${inline ? "basis-full " : ""}${result.reachable ? "text-muted-foreground" : "text-destructive"}`}>

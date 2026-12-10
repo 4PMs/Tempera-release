@@ -14,12 +14,16 @@ const NAME_FORBIDDEN = /[/\\?#%]/;
 const RECON_MODELS: Record<string, string> = { deepseek: "deepseek-chat", ollama: "glm-5.3", openai: "gpt-6.2-sol", anthropic: "claude-sonnet-5-5", litellm: "" };
 /** The automatic Assessment is a web test (endpoints, authentication, input handling, rate limits), so only a web app or an API can ask for it. */
 const AUTO_RUN_TYPES = ["web-app", "api"];
+const MOBILE_DEVICE = /^android-[a-f0-9]{16}$/;
+const MOBILE_PACKAGE = /^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$/;
 /** The marker the server puts on a failure that came after the environment was saved: the environment exists, only the automatic Run did not start. */
 const SAVED_ANYWAY = "환경은 등록됐지만";
 
-export function addressProblem(value: string): boolean {
+export function addressProblem(value: string, assetType = "web-app"): boolean {
   const text = value.trim();
   if (!text || /\s/.test(text)) return true;
+  if (assetType === "mobile-device") return !MOBILE_DEVICE.test(text);
+  if (assetType === "mobile-application") return !MOBILE_PACKAGE.test(text);
   try {
     const url = new URL(text.includes("://") ? text : `http://${text}`);
     return !["http:", "https:"].includes(url.protocol) || !url.hostname || Boolean(url.username || url.password);
@@ -66,8 +70,8 @@ export function RegisterEnvironmentDialog({ open, onOpenChange, onRegistered }: 
   const autoRunAllowed = AUTO_RUN_TYPES.includes(assetType);
   const trimmed = name.trim();
   const nameError = trimmed && (NAME_FORBIDDEN.test(trimmed) || trimmed === "__all__") ? t("이름에는 / \\ ? # % 를 쓸 수 없습니다.") : "";
-  const addressError = address.trim() && addressProblem(address) ? t("주소 형식이 올바르지 않습니다.") : "";
-  const reconAddressError = autoRecon && address.trim() && !(address.trim().toLowerCase().startsWith("http://") || address.trim().toLowerCase().startsWith("https://")) && !/^(?:\d{1,3}\.){3}\d{1,3}$/.test(address.trim()) ? t("자동 recon에는 IP 또는 http(s):// 주소가 필요합니다. 호스트 이름은 http://를 붙이고, 포트는 recon이 찾습니다.") : "";
+  const addressError = address.trim() && addressProblem(address, assetType) ? t(assetType === "mobile-device" ? "기기 참조 형식이 올바르지 않습니다." : assetType === "mobile-application" ? "Android 패키지명 형식이 올바르지 않습니다." : "주소 형식이 올바르지 않습니다.") : "";
+  const reconAddressError = autoRecon && autoRunAllowed && address.trim() && !(address.trim().toLowerCase().startsWith("http://") || address.trim().toLowerCase().startsWith("https://")) && !/^(?:\d{1,3}\.){3}\d{1,3}$/.test(address.trim()) ? t("자동 recon에는 IP 또는 http(s):// 주소가 필요합니다. 호스트 이름은 http://를 붙이고, 포트는 recon이 찾습니다.") : "";
   const keyRequired = autoRecon && (keyStatus[reconProvider]?.requires_key ?? true) && !keyStatus[reconProvider]?.has_key;
   const ready = Boolean(trimmed) && !nameError && Boolean(address.trim()) && !addressError && !reconAddressError && (!autoRecon || (Boolean(reconModel.trim()) && (!keyRequired || Boolean(reconApiKey)))) && !busy;
   const close = () => {
@@ -105,7 +109,7 @@ export function RegisterEnvironmentDialog({ open, onOpenChange, onRegistered }: 
           <div className="grid gap-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={t("자산 유형")}>
-                <Select value={assetType} aria-label={t("자산 유형")} onChange={(event) => { setAssetType(event.target.value); if (!AUTO_RUN_TYPES.includes(event.target.value)) setAutoRun(false); }}>
+                <Select value={assetType} aria-label={t("자산 유형")} onChange={(event) => { setAssetType(event.target.value); if (!AUTO_RUN_TYPES.includes(event.target.value)) { setAutoRun(false); setAutoRecon(false); } }}>
                   {ASSET_TYPES.map((item) => <option key={item.value} value={item.value}>{t(ASSET_LABEL[item.value] ?? item.value)}</option>)}
                 </Select>
               </Field>
@@ -117,7 +121,7 @@ export function RegisterEnvironmentDialog({ open, onOpenChange, onRegistered }: 
             <Field label={t(kind.address)} required hint={addressError || reconAddressError || undefined}>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
                 <Input className="w-auto min-w-0 flex-1 font-mono" value={address} maxLength={300} autoFocus placeholder={kind.placeholder} onChange={(event) => typeAddress(event.target.value)} />
-                <ConnectionTest inline address={address} disabled={Boolean(addressError)} />
+                <ConnectionTest inline address={address} assetType={assetType} disabled={Boolean(addressError)} />
               </div>
             </Field>
             <Field label={t("이름")} required hint={nameError || undefined}>
@@ -131,10 +135,10 @@ export function RegisterEnvironmentDialog({ open, onOpenChange, onRegistered }: 
               <Checkbox checked={autoRun} disabled={busy} onChange={setAutoRun}>{t("자동 Assessment 실행")}</Checkbox>
               <p className="mb-0 mt-1 pl-6 text-xs text-muted-foreground">{t("등록된 LLM 모델과 승인된 정책으로 이 URL을 바로 점검합니다.")}</p>
             </div>}
-            <div>
+            {autoRunAllowed && <div>
               <Checkbox checked={autoRecon} disabled={busy} onChange={(value) => { setAutoRecon(value); if (!value) setReconApiKey(""); }}>{t("자동 recon 사용")}</Checkbox>
               <p className="mb-0 mt-1 pl-6 text-xs text-muted-foreground">{t("입력한 주소의 DNS가 가리키는 단일 IP에서 TCP 포트·서비스 정찰을 시작합니다.")}</p>
-            </div>
+            </div>}
             {autoRecon && (
               <div className="grid gap-3 rounded-md bg-muted/50 p-3 sm:grid-cols-2">
                 <Field label={t("Recon 모델 제공자")}>
