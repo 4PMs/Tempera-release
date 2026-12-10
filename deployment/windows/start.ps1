@@ -1,3 +1,6 @@
+[CmdletBinding()]
+param([switch]$MobileLab)
+
 $ErrorActionPreference = 'Stop'
 $scriptRoot = (Resolve-Path $PSScriptRoot).Path
 $root = if (Test-Path (Join-Path $scriptRoot 'compose.yaml')) {
@@ -7,6 +10,11 @@ $root = if (Test-Path (Join-Path $scriptRoot 'compose.yaml')) {
 }
 $docker = Get-Command docker.exe -ErrorAction SilentlyContinue
 if (-not $docker) { throw 'Docker Desktop is not installed or docker.exe is not on PATH.' }
+if ($MobileLab) {
+    & (Join-Path $scriptRoot 'initialize-mobile-lab.ps1') -DownloadTrainingApk
+    if ($LASTEXITCODE -ne 0) { throw 'Tempera mobile lab setup failed.' }
+    $env:TEMPERA_MOBILE_ENROLLMENTS_FILE = Join-Path $scriptRoot 'mobile-enrollments.json'
+}
 # A fresh control token for this start. It is passed to the Console and redeemed once by the browser.
 $bytes = New-Object byte[] 24
 [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)

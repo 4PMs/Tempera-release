@@ -8,4 +8,6 @@ Docker Desktop with the Linux engine is the only runtime dependency. After extra
 
 `stop.bat` stops the services. `diagnose.bat` prints Docker, Compose, service, and recent log status.
 
+For the approved Android training lab, double-click `start-mobile-lab.bat`. On its first run it downloads the Android SDK command-line tools, API 30 emulator image, and the OWASP MASTG UnCrackable L1 training APK, then starts the emulator and writes a local-only ADB enrollment. The raw ADB serial remains in `mobile-enrollments.json` on the host and is never sent to Console.
+
 Only Console is published to the host (`http://127.0.0.1:8080` by default). The Gateway Controller and evidence volume stay inside Compose. Customer API keys are entered after startup and are not included in the package. No Python, Node.js, uv, Proxmox, SSH, or Target VM is required.
