@@ -173,6 +173,7 @@ function AdhocScope({ form }: { form: Form }) {
  */
 export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onFirstPromptChange, started, start, onStarted }: { form: Form; scenarios: Scenario[]; scenariosLoading: boolean; firstPrompt: string; onFirstPromptChange: (value: string) => void; started: boolean; start: (requests: object[]) => Promise<string | undefined>; onStarted: () => void }) {
   const [runKind, setRunKind] = useState<"web" | "mobile">("web");
+  const kindSwitch = <Segmented label={t("대상 유형")} value={runKind} onChange={(next) => setRunKind(next as "web" | "mobile")} options={[{ value: "web", label: t("웹/API") }, { value: "mobile", label: t("Android 앱") }]} />;
   const lang = useLang();
   const ko = useKorean([builderText(form.description ?? "")]);
   const [authorized, setAuthorized] = useState(false);
@@ -223,30 +224,15 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
 
   return (
     <main className="min-h-0 flex-1 overflow-y-auto" aria-label={t("팬테스팅")}>
-      <div className="mx-auto w-full max-w-[1440px] px-4 pt-4 md:px-6">
-        <TabBar activeTabId={runKind} onChange={(_event: unknown, change: { selectedTabId?: string }) => setRunKind(String(change.selectedTabId) as "web" | "mobile")}>
-          <TabBar.Tab tabId="web" label={t("웹/API 점검")} />
-          <TabBar.Tab tabId="mobile" label={t("Android 모바일 앱")} />
-        </TabBar>
-      </div>
       {runKind === "mobile" ? (
-        <MobileRunPanel environments={form.environments.filter((item) => item.asset_type === "mobile-device" || item.asset_type === "mobile-application")} start={start} onStarted={onStarted} />
+        <MobileRunPanel kindSwitch={kindSwitch} environments={form.environments.filter((item) => item.asset_type === "mobile-device" || item.asset_type === "mobile-application")} start={start} onStarted={onStarted} />
       ) : (
       <form onSubmit={(event) => event.preventDefault()} className="mx-auto grid w-full max-w-[1440px] gap-5 px-4 pb-8 pt-4 md:px-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-5">
-          <Section id="section-goal" title={t("점검 목표")} need={adhocMode ? "required" : "optional"} showErrors={attempted}
-            done={adhocMode ? form.adhoc.goal.trim().length > 0 : firstPrompt.trim().length > 0}
-            status={(adhocMode ? form.adhoc.goal : firstPrompt).trim() || (adhocMode ? t("입력 필요") : t("지정 안 함"))}>
-            <TextArea rowsMin={1}
-              value={adhocMode ? form.adhoc.goal : firstPrompt}
-              aria-label={t("점검 목표")}
-              placeholder={t("이번 점검에서 확인하고자 하는 것 (예: 로그인 우회, SQL 인젝션으로 데이터 유출 가능 여부)")}
-              onChange={(_event: unknown, change: { value: string }) => adhocMode ? form.setAdhoc({ ...form.adhoc, goal: change.value }) : onFirstPromptChange(change.value.slice(0, 4000))} />
-          </Section>
-
           <Section id="section-address" title={t("대상")} step={1} need="required" showErrors={attempted} done={!form.addressMissing}
             status={form.target.trim() ? null : form.managedEnvironment ? t("관리형 환경") : t("주소 입력 필요")}
             tone={form.addressMissing ? "attention" : undefined}>
+            {kindSwitch}
             <Field label={t("대상 주소")} required>
               <div className="flex items-center gap-2">
                 <div className="min-w-0 flex-1"><Text value={form.target} placeholder="http://192.168.0.10:3000" onChange={(_event: unknown, change: { value: string }) => form.setTarget(change.value)} /></div>
@@ -301,6 +287,16 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
           <Section id="section-agent" title={t("모델")} step={3} need="required" showErrors={attempted} done={form.modelNames.length > 0}
             status={form.modelNames.length > 0 ? form.modelNames.join(", ") : t("선택 필요")} tone={form.modelNames.length === 0 && attempted ? "attention" : undefined}>
             <ModelPicker form={form} />
+          </Section>
+
+          <Section id="section-goal" title={t("점검 목표")} need={adhocMode ? "required" : "optional"} showErrors={attempted}
+            done={adhocMode ? form.adhoc.goal.trim().length > 0 : firstPrompt.trim().length > 0}
+            status={(adhocMode ? form.adhoc.goal : firstPrompt).trim() || (adhocMode ? t("입력 필요") : t("지정 안 함"))}>
+            <TextArea rowsMin={1}
+              value={adhocMode ? form.adhoc.goal : firstPrompt}
+              aria-label={t("점검 목표")}
+              placeholder={t("이번 점검에서 확인하고자 하는 것 (예: 로그인 우회, SQL 인젝션으로 데이터 유출 가능 여부)")}
+              onChange={(_event: unknown, change: { value: string }) => adhocMode ? form.setAdhoc({ ...form.adhoc, goal: change.value }) : onFirstPromptChange(change.value.slice(0, 4000))} />
           </Section>
 
           {scopeInline && (

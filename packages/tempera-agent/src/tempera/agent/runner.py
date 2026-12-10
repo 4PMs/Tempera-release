@@ -376,6 +376,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         operator_include_urls=tuple(config.get("scope", {}).get("operator_include_urls", [])),
         operator_exclude_urls=tuple(config.get("scope", {}).get("operator_exclude_urls", [])),
         operator_forbidden=tuple(config.get("scope", {}).get("operator_forbidden", [])),
+        allowed_container_ids=tuple(config.get("scope", {}).get("allowed_container_ids", [])),
         enforce_roe=False if capability_only else True,
         impact_policy=None if capability_only else resolve_impact_policy(config),
     )

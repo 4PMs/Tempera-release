@@ -11,3 +11,10 @@ services:
   gateway-controller:
     image: tempera-console:20261202.4-rc2
     pull_policy: never
+  tool-runner:
+    image: tempera-tool-runner:20261210.1
+    build:
+      context: .
+      dockerfile: apps/tool-runner/Dockerfile
+      tags:
+        - tempera-tool-runner:20261210.1

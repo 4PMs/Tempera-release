@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "@/api/client";
-import { Button, Select } from "@/components/ui/kit";
-import { Field } from "@/components/ui/field";
+import { Select } from "@/components/ui/kit";
+import { Button as ActionButton } from "@/components/ui/button";
+import { Checkbox, Field } from "@/components/ui/field";
+import { RunFormSection as Section } from "./RunFormSection";
 import { t } from "@/i18n";
 import { buildMobileRunRequest, MOBILE_CHECKS, type MobileCheckId } from "./mobileRun";
 
@@ -21,10 +23,12 @@ function isEnrollment(value: unknown): value is Enrollment {
 
 export function MobileRunPanel({
   environments,
+  kindSwitch,
   start,
   onStarted,
 }: {
   environments: Environment[];
+  kindSwitch: ReactNode;
   start: (requests: object[]) => Promise<string | undefined>;
   onStarted: () => void;
 }) {
@@ -35,6 +39,7 @@ export function MobileRunPanel({
   const [packageName, setPackageName] = useState("");
   const [environment, setEnvironment] = useState("");
   const [checkId, setCheckId] = useState<MobileCheckId>("profile");
+  const [authorized, setAuthorized] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
 
@@ -60,8 +65,10 @@ export function MobileRunPanel({
   const canStart = Boolean(
     !loading && !loadError && selectedEnrollment
     && selectedEnrollment.approved_packages.includes(packageName)
-    && !submitting,
+    && authorized && !submitting,
   );
+  const ready = Boolean(!loading && !loadError && selectedEnrollment && selectedEnrollment.approved_packages.includes(packageName));
+  const check = MOBILE_CHECKS.find((item) => item.id === checkId);
 
   const submit = async () => {
     setSubmitError("");
@@ -81,59 +88,70 @@ export function MobileRunPanel({
     }
   };
 
+  const empty = !loading && !loadError && enrollments.length === 0;
   return (
-    <section className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-6 md:px-6" aria-labelledby="mobile-run-title">
-      <div>
-        <h2 id="mobile-run-title" className="m-0 text-lg font-semibold">{t("모바일 보안 점검")}</h2>
-        <p className="mb-0 mt-2 text-sm leading-relaxed text-muted-foreground">
-          {t("로컬에 등록된 Android 기기에서 승인된 앱의 읽기 전용 프로필만 확인합니다. ADB 일련번호는 콘솔로 전송되지 않습니다.")}
-        </p>
+    <form onSubmit={(event) => event.preventDefault()} className="mx-auto grid w-full max-w-[1440px] gap-5 px-4 pb-8 pt-4 md:px-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="flex min-w-0 flex-col gap-5">
+        <Section id="section-address" title={t("대상")} step={1} need="required" done={ready}
+          status={ready ? null : loading ? t("확인하는 중…") : t("기기 선택 필요")} tone={loadError ? "attention" : undefined}>
+          {kindSwitch}
+          {loadError && <p role="alert" className="m-0 text-sm text-destructive">{t("모바일 기기 목록을 불러오지 못했습니다: {message}", { message: loadError })}</p>}
+          {empty && (
+            <div role="status" className="m-0 flex flex-col gap-2 rounded-lg border border-border px-4 py-3 text-sm text-muted-foreground">
+              <span>{t("등록된 Android 기기가 없습니다. 모바일 랩을 설정하면 기기와 앱이 여기에 나타납니다.")}</span>
+              <code className="w-fit rounded bg-muted px-2 py-1 text-xs text-foreground">.\start.ps1 -MobileLab</code>
+            </div>
+          )}
+          {!loading && !loadError && enrollments.length > 0 && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label={t("승인된 Android 기기")} required>
+                <Select value={deviceRef} aria-label={t("승인된 Android 기기")} onChange={(_event: unknown, change: { value?: string | number | boolean }) => {
+                  setDeviceRef(String(change.value ?? ""));
+                  setPackageName("");
+                }}>
+                  <Select.Option value="" label={t("기기를 선택하세요")} />
+                  {enrollments.map((item) => <Select.Option key={item.device_ref} value={item.device_ref} label={item.device_ref} />)}
+                </Select>
+              </Field>
+              <Field label={t("승인된 Android 앱")} required>
+                <Select value={packageName} aria-label={t("승인된 Android 앱")} disabled={!selectedEnrollment} onChange={(_event: unknown, change: { value?: string | number | boolean }) => setPackageName(String(change.value ?? ""))}>
+                  <Select.Option value="" label={t("앱을 선택하세요")} />
+                  {(selectedEnrollment?.approved_packages ?? []).map((item) => <Select.Option key={item} value={item} label={item} />)}
+                </Select>
+              </Field>
+              <Field label={t("연결할 환경")}>
+                <Select value={environment} aria-label={t("연결할 환경")} onChange={(_event: unknown, change: { value?: string | number | boolean }) => setEnvironment(String(change.value ?? ""))}>
+                  <Select.Option value="" label={t("환경 연결 안 함")} />
+                  {environments.map((item) => <Select.Option key={item.name} value={item.name} label={item.display_name || item.name} />)}
+                </Select>
+              </Field>
+            </div>
+          )}
+        </Section>
+
+        <Section id="section-target" title={t("검사 항목")} step={2} need="required" done status={check ? t(check.label) : null}>
+          <Select value={checkId} aria-label={t("검사 항목")} onChange={(_event: unknown, change: { value?: string | number | boolean }) => setCheckId(String(change.value) as MobileCheckId)}>
+            {MOBILE_CHECKS.map((item) => <Select.Option key={item.id} value={item.id} label={t(item.label)} />)}
+          </Select>
+          <p className="m-0 mt-2 text-sm text-muted-foreground">{t("승인된 앱의 읽기 전용 프로필만 확인합니다. ADB 일련번호는 콘솔로 전송되지 않습니다.")}</p>
+        </Section>
       </div>
 
-      {loading && <p role="status" className="m-0 text-sm text-muted-foreground">{t("등록된 모바일 기기를 확인하는 중…")}</p>}
-      {loadError && <p role="alert" className="m-0 text-sm text-destructive">{t("모바일 기기 목록을 불러오지 못했습니다: {message}", { message: loadError })}</p>}
-      {!loading && !loadError && enrollments.length === 0 && (
-        <p role="status" className="m-0 rounded-lg border border-border px-4 py-3 text-sm text-muted-foreground">
-          {t("등록된 모바일 기기가 없습니다. TEMPERA_MOBILE_ENROLLMENTS_FILE에 승인된 기기와 패키지를 설정하세요.")}
-        </p>
-      )}
-
-      {!loading && !loadError && enrollments.length > 0 && (
-        <>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={t("승인된 Android 기기")} required>
-              <Select value={deviceRef} aria-label={t("승인된 Android 기기")} onChange={(_event: unknown, change: { value?: string | number | boolean }) => {
-                setDeviceRef(String(change.value ?? ""));
-                setPackageName("");
-              }}>
-                <Select.Option value="" label={t("기기를 선택하세요")} />
-                {enrollments.map((item) => <Select.Option key={item.device_ref} value={item.device_ref} label={item.device_ref} />)}
-              </Select>
-            </Field>
-            <Field label={t("승인된 Android 앱")} required>
-              <Select value={packageName} aria-label={t("승인된 Android 앱")} disabled={!selectedEnrollment} onChange={(_event: unknown, change: { value?: string | number | boolean }) => setPackageName(String(change.value ?? ""))}>
-                <Select.Option value="" label={t("앱을 선택하세요")} />
-                {(selectedEnrollment?.approved_packages ?? []).map((item) => <Select.Option key={item} value={item} label={item} />)}
-              </Select>
-            </Field>
-            <Field label={t("검사 항목")}>
-              <Select value={checkId} aria-label={t("검사 항목")} onChange={(_event: unknown, change: { value?: string | number | boolean }) => setCheckId(String(change.value) as MobileCheckId)}>
-                {MOBILE_CHECKS.map((item) => <Select.Option key={item.id} value={item.id} label={t(item.label)} />)}
-              </Select>
-            </Field>
-            <Field label={t("연결할 환경")}>
-              <Select value={environment} aria-label={t("연결할 환경")} onChange={(_event: unknown, change: { value?: string | number | boolean }) => setEnvironment(String(change.value ?? ""))}>
-                <Select.Option value="" label={t("환경 연결 안 함")} />
-                {environments.map((item) => <Select.Option key={item.name} value={item.name} label={item.display_name || item.name} />)}
-              </Select>
-            </Field>
-          </div>
-          {submitError && <p role="alert" className="m-0 text-sm text-destructive">{submitError}</p>}
-          <div className="flex justify-end">
-            <Button appearance="primary" label={submitting ? t("시작하는 중…") : t("모바일 Run 시작")} disabled={!canStart} onClick={() => void submit()} />
-          </div>
-        </>
-      )}
-    </section>
+      <aside className="flex h-fit flex-col gap-4 rounded-lg border border-border bg-card p-4 xl:sticky xl:top-4" aria-label={t("실행 요약")}>
+        <dl className="m-0 flex flex-col gap-2">
+          <div className="grid grid-cols-[5rem_minmax(0,1fr)] items-baseline gap-3"><dt className="text-xs text-muted-foreground">{t("대상")}</dt><dd className="m-0 min-w-0 break-all text-sm">{ready ? packageName : "—"}</dd></div>
+          <div className="grid grid-cols-[5rem_minmax(0,1fr)] items-baseline gap-3"><dt className="text-xs text-muted-foreground">{t("기기")}</dt><dd className="m-0 min-w-0 break-all text-sm">{deviceRef || "—"}</dd></div>
+          <div className="grid grid-cols-[5rem_minmax(0,1fr)] items-baseline gap-3"><dt className="text-xs text-muted-foreground">{t("검사 항목")}</dt><dd className="m-0 text-sm">{check ? t(check.label) : "—"}</dd></div>
+        </dl>
+        <div className="flex items-baseline justify-between border-t border-border pt-4">
+          <span className="text-sm text-muted-foreground">{t("만들어지는 Run")}</span>
+          <b className="text-xl font-medium tabular-nums">1</b>
+        </div>
+        <Checkbox checked={authorized} onChange={setAuthorized}>{t("이 기기와 앱을 점검할 권한이 있음을 확인합니다")}</Checkbox>
+        {submitError && <p role="alert" className="m-0 text-sm text-destructive">{submitError}</p>}
+        <ActionButton size="lg" disabled={!canStart} onClick={() => void submit()} className="w-full text-sm font-medium disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100">{submitting ? t("시작하는 중…") : t("모바일 Run 시작")}</ActionButton>
+        {!canStart && !submitting && <p className="m-0 text-xs text-muted-foreground">{!ready ? t("기기와 앱을 선택하면 시작할 수 있습니다") : t("권한 확인에 체크하면 시작할 수 있습니다")}</p>}
+      </aside>
+    </form>
   );
 }

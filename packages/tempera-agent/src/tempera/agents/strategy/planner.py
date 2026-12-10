@@ -48,6 +48,7 @@ from tempera.agent.provider import (
     PlannerToolCall,
 )
 from tempera.decision.models import DecisionOutcome
+from tempera.executor.kali_tool_executor import ALLOWED_KALI_TOOLS, _SHELL_METACHAR_RE
 from tempera.evidence.store import EvidenceStore
 from tempera.knowledge import techniques as technique_catalog
 from tempera.scope.scope_guard import ScopeGuard
@@ -352,6 +353,31 @@ def parse_artifact_read_intent(text: str) -> tuple[str, int]:
     return value["name"], value["offset"]
 
 
+def kali_tool_intent(tool_name: str, tool_args: str, container_id: str, reason: str) -> str:
+    """Encode a kali_tool intent. Only reachable when scope.allowed_container_ids is non-empty
+    (see planner_tools()); the container_id itself is re-checked against that exact list both
+    here (candidate validation, below) and again at dispatch (worker_dispatch.py)."""
+    return json.dumps({
+        "kind": "kali_tool", "tool_name": tool_name, "tool_args": tool_args,
+        "container_id": container_id, "reason": reason,
+    }, ensure_ascii=False, sort_keys=True)
+
+
+def parse_kali_tool_intent(text: str) -> tuple[str, str, str, str]:
+    try:
+        value = json.loads(text)
+    except (TypeError, ValueError):
+        raise ValueError("invalid kali_tool intent") from None
+    if (not isinstance(value, dict) or set(value) != {"kind", "tool_name", "tool_args", "container_id", "reason"}
+            or value["kind"] != "kali_tool"
+            or not isinstance(value["tool_name"], str)
+            or not isinstance(value["tool_args"], str)
+            or not isinstance(value["container_id"], str) or not value["container_id"]
+            or not isinstance(value["reason"], str)):
+        raise ValueError("invalid kali_tool intent")
+    return value["tool_name"], value["tool_args"], value["container_id"], value["reason"]
+
+
 # Verification can only check these kinds; anything else a model writes here could never be met.
 _REQUIRED_EVIDENCE = {"type": "array", "items": {"type": "string", "enum": list(EVIDENCE_KINDS)}, "uniqueItems": True,
                       "description": "Machine-checked evidence kinds. Put any other requirement in completion_conditions."}
@@ -510,8 +536,39 @@ def _capability_only_tools() -> list[dict]:
     return [*tools, *_CAPABILITY_ONLY_TOOLS]
 
 
-def planner_tools(*, capability_only: bool) -> list[dict]:
-    return _capability_only_tools() if capability_only else list(_TOOLS)
+_KALI_TOOL_SPEC = {"type": "function", "function": {"name": "kali_tool",
+    "description": (
+        "Run one allowed security tool (nmap, curl, ffuf, nuclei, sqlmap, hydra, msfconsole, python3) inside "
+        "the one pre-approved container. Not an HTTP action: tool_args is a plain, space-separated argument "
+        "string (no shell metacharacters; use shlex-style quoting for arguments containing spaces). "
+        "container_id must be copied exactly, character for character, from context.scope.allowed_container_ids "
+        "in this turn's user message -- never invent, abbreviate or guess a container name (\"kali\", "
+        "\"target-kali\" and similar are never correct); a container_id not in that exact list is refused."
+    ),
+    "parameters": {"type": "object", "properties": {
+        "tool_name": {"type": "string", "enum": sorted(ALLOWED_KALI_TOOLS)},
+        "tool_args": {"type": "string"},
+        "container_id": {"type": "string"},
+        "reason": {"type": "string", "minLength": 1, "maxLength": 300},
+        "intent_id": {"type": "string"},
+        "depends_on": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
+        "asset_scope": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
+        "methodology_id": {"type": "string"}, "methodology_version": {"type": "string"},
+        "completion_conditions": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
+        "required_evidence": _REQUIRED_EVIDENCE,
+        "resource_constraints": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
+        "plan_version": {"type": "string"},
+        "objective_id": {"type": "string"},
+        "covers": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
+        "attack_phase": {"type": "string", "enum": sorted(_ATTACK_PHASES)},
+    }, "required": ["tool_name", "tool_args", "container_id", "reason"]}}}
+
+
+def planner_tools(*, capability_only: bool, allowed_container_ids: tuple[str, ...] = ()) -> list[dict]:
+    tools = _capability_only_tools() if capability_only else list(_TOOLS)
+    if allowed_container_ids:
+        tools.append(_KALI_TOOL_SPEC)
+    return tools
 
 
 class AssessmentPlannerError(ValueError):
@@ -771,7 +828,8 @@ class AssessmentPlanner:
                 except OSError:
                     _logger.warning("Could not persist planner context metrics")
             if "tools" in inspect.signature(self.model.generate).parameters:
-                kwargs["tools"] = planner_tools(capability_only=self.capability_only)
+                kwargs["tools"] = planner_tools(capability_only=self.capability_only,
+                                                allowed_container_ids=self.scope.allowed_container_ids)
             # Reasoning mode eats into the fixed completion budget above before the model ever
             # emits its tool call, which is what drives the finish_reason="length" retries this
             # disables. WorkerConstraintReviewer already does this for the same reason.
@@ -1417,6 +1475,31 @@ class AssessmentPlanner:
                 if field_errors:
                     raise _ToolArgumentsError(message, call, field_errors)
                 summary = artifact_read_intent(name, offset)
+            elif call.name == "kali_tool":
+                message = "kali_tool 인자가 올바르지 않습니다"
+                _require_tool_fields(
+                    call, args, message, required={"tool_name", "tool_args", "container_id", "reason"},
+                    optional=("intent_id", "depends_on", "asset_scope", "methodology_id", "methodology_version",
+                             "completion_conditions", "required_evidence", "resource_constraints", "plan_version",
+                             "objective_id", "covers", "attack_phase"),
+                )
+                tool_name, tool_args, container_id, reason = (
+                    args["tool_name"], args["tool_args"], args["container_id"], args["reason"],
+                )
+                field_errors = {}
+                if not isinstance(tool_name, str) or tool_name not in ALLOWED_KALI_TOOLS:
+                    field_errors["tool_name"] = f"must be one of {sorted(ALLOWED_KALI_TOOLS)}"
+                if not isinstance(tool_args, str) or _SHELL_METACHAR_RE.search(tool_args):
+                    field_errors["tool_args"] = "must be a string without shell metacharacters"
+                if not isinstance(container_id, str) or container_id not in self.scope.allowed_container_ids:
+                    # Fails closed even if the model hallucinates a plausible-looking id: this Run's
+                    # one real container list is the only thing that can ever match here.
+                    field_errors["container_id"] = "must be one of this Run's approved containers"
+                if not isinstance(reason, str) or not reason.strip():
+                    field_errors["reason"] = "must be a nonempty string"
+                if field_errors:
+                    raise _ToolArgumentsError(message, call, field_errors)
+                summary = kali_tool_intent(tool_name, tool_args, container_id, reason.strip())
             else:
                 if isinstance(call.name, str) and call.name.strip():
                     # Asked for a tool this product does not have: recorded as a product limit; the plan goes on.
@@ -1882,7 +1965,13 @@ class AssessmentPlanner:
             "artifacts": artifacts,
             "scope": {"hosts": self.scope.allowed_hosts,
                       "protocols": self.scope.allowed_protocols,
-                      "ports": self.scope.allowed_ports},
+                      "ports": self.scope.allowed_ports,
+                      # The exact, only valid kali_tool container_id value(s): without this the model has
+                      # no way to know the real name and guesses a plausible-looking one ("kali",
+                      # "target-kali", ...), which the dispatch-side check then correctly, but
+                      # unhelpfully, refuses every time.
+                      **({"allowed_container_ids": list(self.scope.allowed_container_ids)}
+                         if self.scope.allowed_container_ids else {})},
             "final": bool(state.get("final")),
             "phase": phase,
             **({"closing": True} if state.get("closing") else {}),

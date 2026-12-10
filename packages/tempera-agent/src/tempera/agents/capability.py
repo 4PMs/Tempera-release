@@ -17,6 +17,15 @@ SUPPORTED = (
      "limits": "one operator-approved origin; state-changing methods require ActionBoundary, RoE, Impact Policy and operator approval"},
     {"capability": "artifact_read", "tool": "diagnostic_read_artifact", "methods": (),
      "limits": "named diagnostic artifacts of the Run, integrity-checked"},
+    {"capability": "kali_tool", "tool": "kali_tool", "methods": (),
+     "limits": (
+         "only offered at all when scope.allowed_container_ids names at least one pre-provisioned "
+         "container (never created by this process); tool_name is one of the fixed allowlist "
+         "(nmap/curl/ffuf/nuclei/sqlmap/hydra/msfconsole/python3), tool_args is checked for shell "
+         "metacharacters, and container_id is re-checked against that exact list at dispatch, "
+         "independent of the Strategy Agent's own check. Not yet behind the operator approval gate "
+         "HTTP state-changing methods get; every call runs once proposed and validated."
+     )},
 )
 
 CAPABILITY_ONLY_SUPPORTED = {
@@ -50,7 +59,7 @@ IMPLEMENTED_NOT_CONNECTED = (
 NOT_SUPPORTED = (
     "authenticated or session-based workflows",
     "browser interaction",
-    "shell, SSH or scanner tools",
+    "SSH, or any shell/scanner tool outside the fixed kali_tool allowlist and an operator-named container",
     "more than one origin per Run",
 )
 
