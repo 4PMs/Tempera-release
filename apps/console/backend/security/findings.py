@@ -355,7 +355,7 @@ def run_weaknesses(summary: dict, cwes: list[dict[str, Any]], attacks: list[dict
     weaknesses = [
         {
             "id": cwe["id"], "name": cwe.get("name"), "owasp": cwe.get("owasp"), "cvss": cwe.get("cvss"), "state": state_for(cwe["id"], cwe.get("reported", True)),
-            **{key: cwe[key] for key in ("cvss_source", "cvss_rationale", "affected_components", "evidence_refs", "cve_matches") if key in cwe},
+            **{key: cwe[key] for key in ("cvss_source", "cvss_rationale", "affected_components", "evidence_refs", "cve_matches", "suspected_attack") if key in cwe},
             "step": goal_step if state_for(cwe["id"], cwe.get("reported", True)) == "confirmed" else None, "url": cwe_url(cwe["id"]), "mitigation": cwe.get("mitigation", []),
             "score": vulnerability_score(cwe.get("cvss"), score_runs) if state_for(cwe["id"], cwe.get("reported", True)) == "confirmed" else None,
             **({"review": reviews[cwe["id"]]} if cwe["id"] in reviews else {}),

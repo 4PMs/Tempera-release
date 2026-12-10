@@ -92,7 +92,7 @@ internal static class Setup {
     static void Extract(string stage) {
         using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("release.zip"))
         using (var zip = new ZipArchive(stream, ZipArchiveMode.Read)) {
-            foreach (string name in new [] {"compose.yaml", "tempera-console.tar", "start.bat", "start-mobile-lab.bat", "stop.bat", "diagnose.bat", "start.ps1", "initialize-mobile-lab.ps1", "stop.ps1", "diagnose.ps1", "README.md"}) {
+            foreach (string name in new [] {"compose.yaml", "tempera-images.tar", "start.bat", "start-mobile-lab.bat", "stop.bat", "diagnose.bat", "start.ps1", "initialize-mobile-lab.ps1", "stop.ps1", "diagnose.ps1", "README.md"}) {
                 var entry = zip.GetEntry(name);
                 if (entry == null) throw new InvalidDataException(name);
                 entry.ExtractToFile(Path.Combine(stage, name));
@@ -122,11 +122,13 @@ internal static class Setup {
             using (var busy = new Mutex(false, @"Local\TemperaConsoleSetup")) {
                 if (!busy.WaitOne(0)) throw new Exception("Tempera 설치가 이미 진행 중입니다.");
                 if (!PrepareDocker()) return 0;
+                Environment.SetEnvironmentVariable("TEMPERA_TOOL_RUNNER_TOKEN",
+                    Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N"));
                 string docker = DockerCli();
                 string stage = Directory.CreateDirectory(Path.Combine(Root, ".install-" + Guid.NewGuid().ToString("N"))).FullName;
                 try {
                     Extract(stage);
-                    if (Run(docker, "image load -i " + Quote(Path.Combine(stage,"tempera-console.tar")), false, true) != 0)
+                    if (Run(docker, "image load -i " + Quote(Path.Combine(stage,"tempera-images.tar")), false, true) != 0)
                         throw new Exception("Tempera 이미지 불러오기 실패");
                     PrepareExports(Root, "agent", "attacker");
                     PrepareExports(Root, "gateway", "gateway");

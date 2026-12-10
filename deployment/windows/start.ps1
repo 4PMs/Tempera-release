@@ -19,6 +19,7 @@ if ($MobileLab) {
 $bytes = New-Object byte[] 24
 [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
 $env:TEMPERA_CONTROL_TOKEN = [Convert]::ToBase64String($bytes).Replace('+','-').Replace('/','_').TrimEnd('=')
+$env:TEMPERA_TOOL_RUNNER_TOKEN = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
 $project = if ($env:TEMPERA_COMPOSE_PROJECT) { $env:TEMPERA_COMPOSE_PROJECT } else { '' }
 $composeArgs = @('compose', '--project-directory', $root)
 if ($project) { $composeArgs += @('-p', $project) }

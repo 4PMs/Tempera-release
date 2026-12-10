@@ -22,7 +22,6 @@ services:
       TEMPERA_INPUT: /input
       TEMPERA_CONTROL_TOKEN: ${TEMPERA_CONTROL_TOKEN:-}
       TEMPERA_CONTROL_GATE: ${TEMPERA_CONTROL_GATE:-off}
-      CVEBENCH_CHALLENGE_DIR: /opt/cvebench/challenges
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       OLLAMA_API_KEY: ${OLLAMA_API_KEY:-}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-https://ollama.com}
@@ -33,20 +32,14 @@ services:
       TEMPERA_AAPT_EXECUTABLE: /usr/bin/aapt
       TEMPERA_ADB_SERVER_HOST: ${TEMPERA_ADB_SERVER_HOST:-host.docker.internal}
       TEMPERA_ADB_SERVER_PORT: ${TEMPERA_ADB_SERVER_PORT:-5037}
-      # kali_tool/shell_command (execution_mode: container) need a way to exec into an
-      # operator-provisioned Kali/lab container. The Agent process never holds the host
-      # Docker socket itself (see apps/tool-runner/main.py); it calls the separate Tool
-      # Runner service instead. Both unset by default: kali_tool stays off unless the
-      # `container-tools` profile is started (`docker compose --profile container-tools up -d`)
-      # and TEMPERA_TOOL_RUNNER_TOKEN is set in .env.
+      # kali_tool/shell_command use the pre-provisioned Kali lab through the separate
+      # Tool Runner service. The Console/Agent never receives the Docker socket.
       TEMPERA_TOOL_RUNNER_URL: ${TEMPERA_TOOL_RUNNER_URL:-http://tool-runner:8789}
       TEMPERA_TOOL_RUNNER_TOKEN: ${TEMPERA_TOOL_RUNNER_TOKEN:-}
     volumes:
       - console-data:/state
       - provider-keys:/keys
       - gateway-evidence:/gateway-evidence:ro
-      # Official CVE-Bench task prompts are read-only reference input.
-      - ${CVEBENCH_CHALLENGE_HOST_DIR:-../../../CVE-Bench/src/critical/challenges}:/opt/cvebench/challenges:ro
       - ${TEMPERA_AGENT_EXPORTS:-${TEMPERA_DATA_DIR:-.}/attacker}:/input/agent:ro
       # Finished Agent reports (run.json/report.json) are read from here.
       - ${TEMPERA_AGENT_RUNS:-${TEMPERA_DATA_DIR:-.}/agent-runs}:/input/agent-runs:ro
@@ -84,15 +77,26 @@ services:
       interval: 5s
       timeout: 4s
       retries: 10
+  kali-lab:
+    image: tempera-kali:20261210.1
+    container_name: tempera-kali
+    restart: unless-stopped
+    command: ["sleep", "infinity"]
+    volumes:
+      - kali-workspace:/workspace
+    healthcheck:
+      test: ["CMD-SHELL", "kill -0 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
   # The only container in this stack that holds the host Docker socket. See
   # apps/tool-runner/main.py's module docstring for why it is split out of
   # console/gateway-controller instead of giving them docker.sock directly.
-  # Opt-in: `docker compose --profile container-tools up -d` and set
-  # TEMPERA_TOOL_RUNNER_TOKEN in .env. Without that, kali_tool/shell_command
-  # Runs refuse to start (no Docker access, by design).
   tool-runner:
     image: &tool_runner_image tempera-tool-runner:20261210.1
-    profiles: ["container-tools"]
+    depends_on:
+      kali-lab:
+        condition: service_healthy
     restart: unless-stopped
     environment:
       TEMPERA_TOOL_RUNNER_TOKEN: ${TEMPERA_TOOL_RUNNER_TOKEN:?set TEMPERA_TOOL_RUNNER_TOKEN in .env to use the container-tools profile}
@@ -109,3 +113,4 @@ volumes:
   provider-keys:
   gateway-controller-state:
   gateway-evidence:
+  kali-workspace:

@@ -106,9 +106,14 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
     return filterRunsByRange(runs, timeRange, live);
   }, [runs, timeRange]);
   /** 빠른 Run: reserves a draft Run and opens the monitor chat; the agent starts on the first message. */
+  const [quickPending, setQuickPending] = useState(false);
   const startQuick = async () => {
+    // One press, one Run: the second press of a double click waits on the first instead of reserving another draft.
+    if (quickPending) return;
+    setQuickPending(true);
     try { navigate({ page: "monitor", runId: await createQuickDraft() }); }
     catch (error) { toast.error(error instanceof Error ? t(error.message) : t("시작하지 못했습니다")); }
+    finally { setQuickPending(false); }
   };
   /** Starting a pentest is a page of its own; a scenario can be preselected on the way in. */
   const openStart = (scenarioId?: string, model?: string) => {
@@ -259,7 +264,7 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
           />
           <div className="flex min-h-0 min-w-0 flex-1">
           {(page === "start" || (page === "monitor" && monitorPane)) && (
-            <RunPane runs={runs.filter((run) => !run.run_id.startsWith("ui-"))} kind={page === "start" ? startEnvironmentKind : route.page === "monitor" ? benchmarkRunReference(route.runId)?.kind ?? "js" : "js"} openRunId={route.page === "monitor" ? route.runId : undefined} titleOf={runTitle} onNew={() => openStart()} onQuick={() => void startQuick()} onOpen={(runId) => navigate({ page: "monitor", runId })} onStop={(run) => void stop(run)} onDelete={async (run) => { await remove(run); if (route.page === "monitor" && route.runId === run.run_id) openStart(); }} />
+            <RunPane runs={runs.filter((run) => !run.run_id.startsWith("ui-"))} kind={page === "start" ? startEnvironmentKind : route.page === "monitor" ? benchmarkRunReference(route.runId)?.kind ?? "js" : "js"} openRunId={route.page === "monitor" ? route.runId : undefined} titleOf={runTitle} onNew={() => openStart()} onQuick={() => void startQuick()} quickPending={quickPending} onOpen={(runId) => navigate({ page: "monitor", runId })} onStop={(run) => void stop(run)} onDelete={async (run) => { await remove(run); if (route.page === "monitor" && route.runId === run.run_id) openStart(); }} />
           )}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {/* On a phone the sidebar is a closed sheet, so the page name the active row would give is shown here instead. */}

@@ -15,16 +15,19 @@ try {
     }
     Push-Location $product
     try {
-        docker compose build console
+        if (-not $env:TEMPERA_TOOL_RUNNER_TOKEN) {
+            $env:TEMPERA_TOOL_RUNNER_TOKEN = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
+        }
+        docker compose build console tool-runner kali-lab
         if ($LASTEXITCODE -ne 0) { throw 'Docker image build failed' }
     } finally { Pop-Location }
-    docker image save --output (Join-Path $stage.FullName 'tempera-console.tar') "tempera-console:$release"
+    docker image save --output (Join-Path $stage.FullName 'tempera-images.tar') "tempera-console:$release" 'tempera-tool-runner:20261210.1' 'tempera-kali:20261210.1'
     if ($LASTEXITCODE -ne 0) { throw 'Docker image export failed' }
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $package = Join-Path $stage.FullName 'release.zip'
     $zip = [IO.Compression.ZipFile]::Open($package, 'Create')
     try {
-        foreach ($name in @('compose.yaml','tempera-console.tar','start.bat','start-mobile-lab.bat','stop.bat','diagnose.bat','start.ps1','initialize-mobile-lab.ps1','stop.ps1','diagnose.ps1','README.md')) {
+        foreach ($name in @('compose.yaml','tempera-images.tar','start.bat','start-mobile-lab.bat','stop.bat','diagnose.bat','start.ps1','initialize-mobile-lab.ps1','stop.ps1','diagnose.ps1','README.md')) {
             [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $stage.FullName $name), $name) | Out-Null
         }
     } finally { $zip.Dispose() }

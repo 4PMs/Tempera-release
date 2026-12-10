@@ -3,8 +3,11 @@
 Docker Desktop with the Linux engine is the only runtime dependency. After extracting the package:
 
 1. Double-click `start.bat`.
-2. Wait for Docker to report both services healthy; the browser opens Console automatically.
+2. Wait for Docker to report Console, Gateway, Kali, and Tool Runner healthy; the browser opens Console automatically.
 3. Register an approved target and enter the LLM provider settings in Console.
+
+The installer includes the prebuilt Kali lab and starts it automatically. Container-backed Runs can use the fixed approved
+container reference `tempera-kali`; the Tool Runner token is generated per start and is never shown in the Console.
 
 `stop.bat` stops the services. `diagnose.bat` prints Docker, Compose, service, and recent log status.
 

@@ -379,7 +379,8 @@ export const api={
  getEvidence:(id:string)=>dedupJson<any>(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/evidence`),
  getBrowserEvents:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/browser-events`).then(json),
  getRawAlbum:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/raw-album`).then(json),
- addRunPrompt:(id:string,content:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/prompts`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content})}).then(json),
+ // A prompt into a draft is what starts the agent, so it is allowed a longer budget than a plain call, but never an unbounded one.
+ addRunPrompt:(id:string,content:string)=>timedRequest(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/prompts`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content})},30000).then(json),
  getCommandTools:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/command-tools`).then(json),
  getRemediations:(runId:string)=>request(`${API_BASE_URL}/api/remediations?baseline_run_id=${encodeURIComponent(runId)}`).then(json),
  getRunVerifications:(runId:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(runId)}/verifications`).then(json),
@@ -453,7 +454,7 @@ export const api={
  getRunPolicyTrace:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/policy-trace`).then(json) as Promise<any>,
  getAgentRecords:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/agent-events`).then(json) as Promise<unknown>,
   getAgentEvents:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/agent-events?offset=0&limit=500`).then(json) as Promise<{events?:Array<{agent_group?:string|null;worker_role?:string|null;role?:string|null}>}>,
-  createDraftRun:(body:unknown)=>postJson('/api/runs/draft',body),
+  createDraftRun:(body:unknown)=>timedRequest(`${API_BASE_URL}/api/runs/draft`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)},15000).then(json),
   deleteRun:(id:string)=>timedRequest(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}`,{method:'DELETE'},15000).then(json),
   stopBatch:(id:string)=>request(`${API_BASE_URL}/api/runs/batch/${encodeURIComponent(id)}/stop`,{method:'POST'}).then(json),
   setRunAitl:(id:string,enabled:boolean)=>postJson(`/api/runs/${encodeURIComponent(id)}/aitl`,{enabled}) as Promise<{aitl?:boolean}>,

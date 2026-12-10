@@ -60,7 +60,7 @@ function RenameRunDialog({ run, current, onClose, onSaved }: { run: PageRun | nu
  * The second pane of the Run page, in the manner of a chat app's conversation list (Open WebUI, chatbot-ui): a new-Run button and a search
  * on top, then the Runs going now and the ones that ended lately. Pressing one opens it beside the list; the stop button shows on hover.
  */
-export function RunPane({ runs, kind = "js", openRunId, titleOf, onNew, onQuick, onOpen, onStop, onDelete }: { runs: PageRun[]; kind?: "js" | BenchmarkKind; openRunId?: string; titleOf: (run: PageRun) => string; onNew: () => void; onQuick: () => void; onOpen: (runId: string) => void; onStop: (run: PageRun) => void; onDelete: (run: PageRun) => void | Promise<unknown> }) {
+export function RunPane({ runs, kind = "js", openRunId, titleOf, onNew, onQuick, quickPending = false, onOpen, onStop, onDelete }: { runs: PageRun[]; kind?: "js" | BenchmarkKind; openRunId?: string; titleOf: (run: PageRun) => string; onNew: () => void; onQuick: () => void; /** A draft Run is being reserved: the button says so and cannot reserve a second one. */ quickPending?: boolean; onOpen: (runId: string) => void; onStop: (run: PageRun) => void; onDelete: (run: PageRun) => void | Promise<unknown> }) {
   const [query, setQuery] = useState("");
   const [benchmarkRuns, setBenchmarkRuns] = useState<PageRun[]>([]);
   const [benchmarkError, setBenchmarkError] = useState(false);
@@ -127,7 +127,7 @@ export function RunPane({ runs, kind = "js", openRunId, titleOf, onNew, onQuick,
         {kind === "js" ? (
           <>
             <ShadButton variant="outline" onClick={onNew} className="h-8 flex-1 text-sm">{t("새 Run")}</ShadButton>
-            <ShadButton onClick={onQuick} className="h-8 flex-1 gap-1.5 text-sm"><Zap className="size-3.5 shrink-0" />{t("빠른 Run")}</ShadButton>
+            <ShadButton onClick={onQuick} disabled={quickPending} aria-busy={quickPending} className="h-8 flex-1 gap-1.5 text-sm">{quickPending ? <LoaderCircle className="size-3.5 shrink-0 animate-spin" aria-hidden /> : <Zap className="size-3.5 shrink-0" />}{t("빠른 Run")}</ShadButton>
           </>
         ) : (
           <ShadButton variant="outline" onClick={onNew} className="h-8 w-full text-sm">{t("새 Run")}</ShadButton>

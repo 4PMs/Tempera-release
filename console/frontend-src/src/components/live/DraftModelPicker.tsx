@@ -22,6 +22,9 @@ export function DraftModelPicker({ runId, onOpenRun, fallback = null }: { runId:
   useEffect(() => {
     let current = true;
     let timer: number | undefined;
+    // A switch opens another draft (same component, new runId): the previous draft's busy state does not belong to it.
+    setBusy(false);
+    setDraft(null);
     const read = () => api.getRunSummary(runId).then((run: Draft) => {
       if (!current) return;
       if (run.status === "draft") { setDraft(run); timer = window.setTimeout(read, 1500); } else setDraft(null);

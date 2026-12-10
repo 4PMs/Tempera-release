@@ -96,6 +96,10 @@ def build(*, run_id: str, weaknesses: list[dict[str, Any]], verification: dict[s
             "severity": weakness.get("severity") or (shadow or {}).get("severity"),
             "cve": weakness.get("cve_matches") or [],
             "cwe": cwe_id,
+            # A best-guess ATT&CK technique for this CWE (from the CAPEC links MITRE publishes for it), shown only
+            # when no scenario link or agent-tagged step already named one; empty, not fabricated, where the catalog
+            # has no opinion. Never treat this as an observed technique — see ScenarioTaxonomy._attack_for_cwe.
+            "suspected_attack": weakness.get("suspected_attack") or [],
             "remediation": weakness.get("mitigation") or [],
             "agent_report_state": "reported" if weakness.get("reported", True) else "not_reported",
             "console_review_state": weakness.get("state"),

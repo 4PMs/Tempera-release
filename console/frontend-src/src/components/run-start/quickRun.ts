@@ -7,8 +7,20 @@ const stored = () => { try { return localStorage.getItem(RUN_TARGET_KEY) || ""; 
 
 export class QuickRunError extends Error {}
 
-/** Reserves a draft Run and opens it immediately; model and target can be set after. */
-export async function createQuickDraft(): Promise<string> {
+let pendingDraft: Promise<string> | null = null;
+
+/**
+ * Reserves a draft Run and opens it immediately; model and target can be set after.
+ *
+ * Two quick presses must not reserve two Runs: while a request is in flight the same promise is returned, so the second press
+ * lands on the Run the first one created instead of leaving an orphan draft behind.
+ */
+export function createQuickDraft(): Promise<string> {
+  pendingDraft ??= reserveDraft().finally(() => { pendingDraft = null; });
+  return pendingDraft;
+}
+
+async function reserveDraft(): Promise<string> {
   let context: ReturnType<typeof quickContext>;
   try {
     const [providers, active, environments] = await Promise.all([api.llmProviders(), api.activeProvider(), api.getEnvironments()]);
@@ -16,6 +28,9 @@ export async function createQuickDraft(): Promise<string> {
   } catch (error) {
     throw new QuickRunError(`환경/모델 정보를 불러오지 못했습니다 · ${error instanceof Error ? error.message : ""}`);
   }
+  // A draft with no model can never start (the server refuses the first instruction), so it is refused here, where the
+  // operator can still fix it, instead of after they have typed a goal. A missing target is fine: the first message may name it.
+  if (!context.model) throw new QuickRunError("모델이 설정되지 않았습니다 · LLM 페이지에서 먼저 등록하세요");
   const request = draftRequest(context.model, context.environment);
   try {
     const created = await api.createDraftRun(request) as { run_id: string };
@@ -25,12 +40,19 @@ export async function createQuickDraft(): Promise<string> {
   }
 }
 
-/** A draft's model is fixed when it is reserved: switching reserves a new draft in the same environment and removes the old one. */
+/**
+ * A draft's model is fixed when it is reserved: switching reserves a new draft in the same environment and removes the old one.
+ * When the draft had no environment, the new draft keeps having none, so the first message still decides the target; it is
+ * never pointed at some other environment just to have one.
+ */
 export async function switchDraftModel(run: { run_id: string; environment?: string | null }, picked: { model: string; provider: string }): Promise<string> {
-  const environments = await api.getEnvironments() as Target[];
-  const environment = environments.find((item) => item.name === run.environment) ?? environments[0];
-  if (!environment) throw new QuickRunError("등록된 환경이 없습니다");
-  const created = await api.createDraftRun(draftRequest(picked, environment)) as { run_id: string };
+  let target: Target | null = null;
+  if (run.environment) {
+    const environments = await api.getEnvironments() as Target[];
+    target = environments.find((item) => item.name === run.environment) ?? null;
+    if (!target) throw new QuickRunError("이 Run의 환경을 찾지 못했습니다 · 환경 목록에서 다시 선택하세요");
+  }
+  const created = await api.createDraftRun(draftRequest(picked, target)) as { run_id: string };
   await api.deleteRun(run.run_id).catch(() => undefined);
   return created.run_id;
 }

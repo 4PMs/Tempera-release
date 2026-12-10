@@ -18,3 +18,10 @@ services:
       dockerfile: apps/tool-runner/Dockerfile
       tags:
         - tempera-tool-runner:20261210.1
+  kali-lab:
+    image: tempera-kali:20261210.1
+    build:
+      context: .
+      dockerfile: deployment/docker/Dockerfile.kali
+      tags:
+        - tempera-kali:20261210.1
