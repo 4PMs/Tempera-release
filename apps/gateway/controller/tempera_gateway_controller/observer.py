@@ -137,6 +137,10 @@ class SubprocessObserverAdapter:
             "--config", str(self.config_path),
             "--upstream", request["upstream"],
         ]
+        for origin in request.get("allowed_origins") or ():
+            argv.extend(["--allowed-origin", str(origin)])
+        if request.get("session_cookies"):
+            argv.append("--session-cookies")
         if self.evidence_root is not None:
             argv.extend(["--evidence-dir", str(self.evidence_root)])
         if request.get("max_requests_per_second"):

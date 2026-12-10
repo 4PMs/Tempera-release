@@ -33,6 +33,10 @@ def parse_args() -> argparse.Namespace:
     serve.add_argument("--observer", help="Observer plugin as module:attribute")
     serve.add_argument("--timeout", type=int)
     serve.add_argument("--max-requests-per-second", type=float, help="Space requests to the target at least this far apart")
+    serve.add_argument("--allowed-origin", action="append", default=[],
+                       help="Extra operator-approved origin (scheme://host:port) this session may forward to")
+    serve.add_argument("--session-cookies", action="store_true",
+                       help="Keep cookies per origin for the session (login followed by an authenticated request)")
     seal = subparsers.add_parser("seal", help="Seal a finished observer session into a run-scoped export with a manifest")
     seal.add_argument("--evidence-dir", type=Path, required=True, help="the session's own evidence directory (events.jsonl, status.json)")
     seal.add_argument("--out", type=Path, required=True, help="export directory to create; an existing one is never overwritten")
@@ -88,6 +92,8 @@ def serve(args: argparse.Namespace) -> None:
         observer_options=config.observer_options,
         tls=config.tls,
         max_requests_per_second=args.max_requests_per_second,
+        allowed_origins=tuple(args.allowed_origin or ()),
+        session_cookies=bool(args.session_cookies),
         auth_headers=_auth_headers_from_environment(),
     ))
     stop = Event()

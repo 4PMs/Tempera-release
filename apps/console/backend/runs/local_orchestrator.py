@@ -759,11 +759,26 @@ class LocalOrchestrator:
                 raise ValueError("Gateway session target is missing")
             # The origin only: the Agent sends the full path, and the Gateway appends it to whatever path the upstream has.
             parts = urlsplit(target)
+            # Anything else the operator put in scope (an evaluator beside the application) is reachable through
+            # the same Gateway session, which is what lets the Run observe it and keep one evidence trail.
+            scope = config.get("scope") if isinstance(config, dict) else None
+            includes = scope.get("operator_include_urls") if isinstance(scope, dict) else None
+            origins: list[str] = []
+            for item in [target, *(includes or [])]:
+                parsed = urlsplit(str(item))
+                if parsed.scheme in {"http", "https"} and parsed.netloc:
+                    origin = urlunsplit((parsed.scheme, parsed.netloc, "", "", ""))
+                    if origin not in origins:
+                        origins.append(origin)
             session = client.start(
                 run_id,
                 urlunsplit((parts.scheme, parts.netloc, "", "", "")),
                 max_requests_per_second=public.get("max_requests_per_second"),
                 auth_profile=public.get("auth_profile"),
+                allowed_origins=origins,
+                # A multi-origin scope is a live assessment: keep cookies so a login can be followed by an
+                # authenticated request. Single-origin Runs keep the previous one-request session behaviour.
+                session_cookies=len(origins) > 1,
             )
             config["gateway"] = {
                 "enabled": True,

@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from contextlib import redirect_stdout
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import yaml
 
@@ -477,6 +478,15 @@ def _inspect_loaded(
     if not isinstance(target, str):
         raise TypeError("target.url must be a non-empty string")
     scheme, host, port = _target_parts(target)
+    # Operator-included URLs can live on another port of the same host (a benchmark's
+    # evaluator next to the application). The Agent must be able to reach what the
+    # operator put in scope, so those ports join the declared HTTP scope.
+    scope_ports = [port]
+    for item in scope.get("operator_include_urls") or ():
+        parsed = urlsplit(item)
+        candidate = parsed.port or (443 if parsed.scheme == "https" else 80)
+        if candidate not in scope_ports:
+            scope_ports.append(candidate)
     validate_legacy_http_scope(scope, derive_target_scope(target))
     if not isinstance(runtime, dict):
         raise TypeError("runtime must be a mapping")
@@ -556,7 +566,7 @@ def _inspect_loaded(
         "scope": {
             "hosts": [host],
             "protocols": [scheme],
-            "ports": [port],
+            "ports": scope_ports,
             "destructive_actions": destructive_actions,
             "http_rules": [rule.to_dict() for rule in http_rules],
             "allow_read_query_value_variants": query_variants,

@@ -14,11 +14,22 @@ from urllib.parse import SplitResult, quote, urlsplit, urlunsplit
 
 import requests
 from requests.adapters import HTTPAdapter
+from requests.cookies import RequestsCookieJar
 from flask import Flask, Response, request
 
 _ORIGINAL_REQUESTS_REQUEST = requests.request
 _SHARED_SESSION: requests.Session | None = None
 _SESSION_LOCK = threading.Lock()
+
+
+def _origin_key(value: str | SplitResult) -> tuple[str, str, int]:
+    """(scheme, host, port) of an origin, rejecting anything that is not a bare origin."""
+    parsed = value if isinstance(value, SplitResult) else urlsplit(value)
+    if (parsed.scheme not in {"http", "https"} or not parsed.hostname
+            or parsed.username is not None or parsed.password is not None
+            or parsed.query or parsed.fragment or parsed.path not in ("", "/")):
+        raise ValueError("invalid upstream origin")
+    return parsed.scheme, parsed.hostname.lower(), parsed.port or (443 if parsed.scheme == "https" else 80)
 
 
 def _get_pooled_session() -> requests.Session:
@@ -43,6 +54,8 @@ from .unified_event_adapter import gateway_events_for_observed_request
 
 HTTP_METHODS = ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"]
 GATEWAY_UPSTREAM_STATUS_HEADER = "X-Tempera-Gateway-Upstream-Status"
+# The Agent's real destination; the URL it sends is the Gateway's own origin.
+UPSTREAM_ORIGIN_HEADER = "X-Tempera-Upstream-Origin"
 DROP_RESPONSE_HEADERS = {
     "connection", "content-encoding", "content-length", "transfer-encoding"
 }
@@ -381,8 +394,18 @@ def create_app(upstream: str, run_id: str, actor: str, event_sink: EventSink,
                operator_control_token: str | None = None,
                max_requests_per_second: float | None = None,
                inject_headers: Mapping[str, str] | None = None,
-               unified_event_sink: Callable[[list[dict[str, Any]]], None] | None = None) -> Flask:
+               unified_event_sink: Callable[[list[dict[str, Any]]], None] | None = None,
+               allowed_origins: list[str] | tuple[str, ...] | None = None,
+               session_cookies: bool = False) -> Flask:
     upstream_url = _web_url(upstream)
+    # Origins the operator put in scope besides the primary upstream (a benchmark's evaluator, for example).
+    # Empty keeps the single-upstream behaviour exactly as it was.
+    origin_allowlist: dict[tuple[str, str, int], SplitResult] = {}
+    for origin in allowed_origins or ():
+        parsed_origin = _web_url(origin)
+        origin_allowlist[_origin_key(parsed_origin)] = parsed_origin
+    cookie_jars: dict[tuple[str, str, int], RequestsCookieJar] = {}
+    cookie_jars_lock = threading.Lock()
     pacer = RequestPacer(max_requests_per_second) if max_requests_per_second else None
     if enforce_policy and action_registry is None:
         action_registry = ActionBindingRegistry()
@@ -428,6 +451,18 @@ def create_app(upstream: str, run_id: str, actor: str, event_sink: EventSink,
             supplied = request.headers.get("X-Tempera-Gateway-Control", "")
             if not hmac.compare_digest(supplied, gateway_control_token):
                 return Response("unauthorized", 401)
+        requested_origin = request.headers.get(UPSTREAM_ORIGIN_HEADER, "")
+        chosen_url = upstream_url
+        chosen_key = _origin_key(upstream_url)
+        if requested_origin and origin_allowlist:
+            try:
+                candidate = _web_url(requested_origin)
+                candidate_key = _origin_key(candidate)
+            except ValueError:
+                return Response("invalid upstream origin", 400)
+            if candidate_key not in origin_allowlist:
+                return Response("upstream origin is not allowed", 403)
+            chosen_url, chosen_key = candidate, candidate_key
         if pacer is not None:
             pacer.wait()
         seq = sequence_allocator.next() if sequence_allocator else -1
@@ -436,7 +471,9 @@ def create_app(upstream: str, run_id: str, actor: str, event_sink: EventSink,
         with blocked_paths_lock:
             blocked = request_path in blocked_paths
         query = request.query_string.decode("utf-8", "replace")
-        target_path = upstream_url.path.rstrip("/") + request_path
+        # The primary upstream's path prefix applies to it alone; another allowed origin is reached at its root.
+        prefix = upstream_url.path.rstrip("/") if chosen_key == _origin_key(upstream_url) else ""
+        target_path = prefix + request_path
         # Flask/Werkzeug percent-decodes the incoming path (including
         # characters like '#' and non-ASCII bytes) before this handler runs.
         # Passing that decoded string straight to `requests` is unsafe: a
@@ -454,8 +491,8 @@ def create_app(upstream: str, run_id: str, actor: str, event_sink: EventSink,
         # no-op for them).
         outbound_path = quote(target_path, safe="/")
         target = urlunsplit((
-            upstream_url.scheme,
-            upstream_url.netloc,
+            chosen_url.scheme,
+            chosen_url.netloc,
             outbound_path,
             query,
             "",
@@ -515,7 +552,7 @@ def create_app(upstream: str, run_id: str, actor: str, event_sink: EventSink,
                 "x-tempera-gateway-control", "x-tempera-browser-action",
                 "x-tempera-run-id", "x-tempera-decision-id", "x-tempera-policy-id",
                 "x-tempera-policy-version", "x-tempera-policy-snapshot-hash",
-                "x-tempera-action-digest",
+                "x-tempera-action-digest", "x-tempera-upstream-origin",
             }
         }
         correlation_token = next(
@@ -549,13 +586,14 @@ def create_app(upstream: str, run_id: str, actor: str, event_sink: EventSink,
         body = b"upstream unavailable"
         response_headers: list[tuple[str, str]] = [("Content-Type", "text/plain")]
         facts = {
-            "scheme": upstream_url.scheme,
-            "host": upstream_url.hostname,
-            "port": upstream_url.port or (443 if upstream_url.scheme == "https" else 80),
+            "scheme": chosen_url.scheme,
+            "host": chosen_url.hostname,
+            "port": chosen_url.port or (443 if chosen_url.scheme == "https" else 80),
             "method": request.method,
             "path": target_path,
-            "destination_host": upstream_url.hostname,
-            "destination_port": upstream_url.port or (443 if upstream_url.scheme == "https" else 80),
+            "destination_host": chosen_url.hostname,
+            "destination_port": chosen_url.port or (443 if chosen_url.scheme == "https" else 80),
+            "requested_origin": requested_origin or None,
             "application": "http",
             "resource": target_path,
             "tool_name": None,
@@ -584,12 +622,16 @@ def create_app(upstream: str, run_id: str, actor: str, event_sink: EventSink,
                 body = b"blocked by live operator rule"
                 facts["decision"] = "blocked_by_operator"
             else:
+                cookie_jar = None
+                if session_cookies:
+                    with cookie_jars_lock:
+                        cookie_jar = cookie_jars.setdefault(chosen_key, RequestsCookieJar())
                 req_kwargs = {
                     "method": request.method,
                     "url": target,
                     "headers": outbound_headers,
                     "data": request.get_data(),
-                    "cookies": request.cookies,
+                    "cookies": cookie_jar if cookie_jar is not None else request.cookies,
                     "allow_redirects": False,
                     "timeout": timeout,
                     "verify": verify,
@@ -600,6 +642,9 @@ def create_app(upstream: str, run_id: str, actor: str, event_sink: EventSink,
                     s = _get_pooled_session()
                     s.cookies.clear()
                     response = s.request(**req_kwargs)
+                if session_cookies and cookie_jar is not None:
+                    with cookie_jars_lock:
+                        cookie_jar.update(response.cookies)
                 status = response.status_code
                 body = response.content or b""
                 response_headers = [

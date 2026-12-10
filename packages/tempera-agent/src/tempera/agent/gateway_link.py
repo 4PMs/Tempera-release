@@ -26,6 +26,9 @@ ACTION_ID_HEADER = "X-Tempera-Action-Id"
 CONTROL_HEADER = "X-Tempera-Gateway-Control"
 _DEFAULT_TOKEN_ENV = "TEMPERA_GATEWAY_CONTROL_TOKEN"
 GATEWAY_UPSTREAM_STATUS_HEADER = "X-Tempera-Gateway-Upstream-Status"
+# The Gateway rewrites the URL to its own origin, so the real destination (scheme://host:port) travels here.
+# It is validated against the run's operator-approved origins before anything is forwarded.
+UPSTREAM_ORIGIN_HEADER = "X-Tempera-Upstream-Origin"
 
 
 class GatewaySession(requests.Session):
@@ -70,6 +73,11 @@ class GatewayTransport:
         identification = {CONTROL_HEADER: token}
         if action.action_id:
             identification[ACTION_ID_HEADER] = action.action_id
+        if self._gateway_url:
+            target_origin = urlsplit(action.url)
+            identification[UPSTREAM_ORIGIN_HEADER] = urlunsplit(
+                (target_origin.scheme, target_origin.netloc, "", "", "")
+            )
         session = GatewaySession(identification)
         try:
             wire_action = action
