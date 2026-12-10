@@ -45,8 +45,17 @@ export function MobileRunPanel({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
 
-  useEffect(() => {
+  const loadEnrollments = () => {
+    setLoading(true);
+    setLoadError("");
     let active = true;
+    const timeout = window.setTimeout(() => {
+      if (active) {
+        active = false;
+        setLoadError(t("모바일 기기 등록 확인 시간이 초과됐습니다. Console을 다시 시작한 뒤 재시도하세요."));
+        setLoading(false);
+      }
+    }, 8000);
     api.getMobileEnrollments().then((response) => {
       if (!Array.isArray(response.enrollments) || !response.enrollments.every(isEnrollment)) {
         throw new Error(t("모바일 기기 목록 응답 형식이 올바르지 않습니다."));
@@ -55,9 +64,14 @@ export function MobileRunPanel({
     }).catch((error: unknown) => {
       if (active) setLoadError(error instanceof Error ? error.message : t("모바일 기기 목록을 불러오지 못했습니다."));
     }).finally(() => {
+      window.clearTimeout(timeout);
       if (active) setLoading(false);
     });
-    return () => { active = false; };
+    return () => { active = false; window.clearTimeout(timeout); };
+  };
+
+  useEffect(() => {
+    return loadEnrollments();
   }, []);
 
   const selectedEnrollment = useMemo(
@@ -97,7 +111,7 @@ export function MobileRunPanel({
         <Section id="section-address" title={t("대상")} step={1} need="required" showErrors={attempted} done={ready}
           status={ready ? null : loading ? t("확인하는 중…") : t("기기 선택 필요")} tone={loadError ? "attention" : undefined}>
           {kindSwitch}
-          {loadError && <p role="alert" className="m-0 text-sm text-destructive">{t("모바일 기기 목록을 불러오지 못했습니다: {message}", { message: loadError })}</p>}
+          {loadError && <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive"><span>{t("모바일 기기 목록을 불러오지 못했습니다: {message}", { message: loadError })}</span><ActionButton type="button" variant="outline" size="sm" onClick={() => { void loadEnrollments(); }}>{t("다시 시도")}</ActionButton></div>}
           {empty && (
             <div role="status" className="m-0 flex flex-col gap-2 rounded-lg border border-border px-4 py-3 text-sm text-muted-foreground">
               <span>{t("등록된 Android 기기가 없습니다. 모바일 랩을 설정하면 기기와 앱이 여기에 나타납니다.")}</span>

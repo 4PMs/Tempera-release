@@ -734,7 +734,16 @@ def environment(name: str):
 
 @app.post("/api/environments/test-connection")
 def test_environment_connection(body: ConnectionTestRequest, request: Request):
-    """One user-requested TCP connection, using the address entered in the dialog."""
+    """Check a declared target without treating mobile enrollment IDs as URLs."""
+    if body.asset_type in {"mobile-device", "mobile-application"}:
+        enrolled = enrolled_mobile_options()
+        if body.asset_type == "mobile-device":
+            known = any(item["device_ref"] == body.base_url for item in enrolled)
+            reason = "승인된 로컬 Android 기기 등록을 확인했습니다." if known else "승인된 로컬 Android 기기 등록을 찾을 수 없습니다."
+        else:
+            known = any(body.base_url in item["approved_packages"] for item in enrolled)
+            reason = "승인된 Android 앱 등록을 확인했습니다." if known else "승인된 Android 앱 등록을 찾을 수 없습니다."
+        return {"reachable": known, "reason": reason, "host": None, "port": None, "latency_ms": None}
     try:
         target = urlsplit(address(body.base_url, bare=True))
     except HTTPException:
