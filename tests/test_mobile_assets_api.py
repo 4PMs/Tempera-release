@@ -65,3 +65,24 @@ class MobileAssetsApi(unittest.TestCase):
             "id": "mobile-device-raw", "name": "unsafe", "asset_type": "mobile-device", "address": "private-test-serial",
         })
         self.assertEqual(response.status_code, 422)
+
+    def test_mobile_connection_test_checks_local_enrollment_without_tcp_probe(self):
+        device = self.client.post("/api/environments/test-connection", json={
+            "base_url": self.device_ref, "asset_type": "mobile-device",
+        })
+        self.assertEqual(device.status_code, 200, device.text)
+        self.assertTrue(device.json()["reachable"])
+        self.assertIn("로컬 Android 기기 등록", device.json()["reason"])
+        self.assertNotIn("private-test-serial", device.text)
+
+        application = self.client.post("/api/environments/test-connection", json={
+            "base_url": self.package_name, "asset_type": "mobile-application",
+        })
+        self.assertEqual(application.status_code, 200, application.text)
+        self.assertTrue(application.json()["reachable"])
+
+        absent = self.client.post("/api/environments/test-connection", json={
+            "base_url": "android-ffffffffffffffff", "asset_type": "mobile-device",
+        })
+        self.assertEqual(absent.status_code, 200, absent.text)
+        self.assertFalse(absent.json()["reachable"])

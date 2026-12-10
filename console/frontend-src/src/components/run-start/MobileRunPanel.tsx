@@ -38,8 +38,17 @@ export function MobileRunPanel({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
 
-  useEffect(() => {
+  const loadEnrollments = () => {
+    setLoading(true);
+    setLoadError("");
     let active = true;
+    const timeout = window.setTimeout(() => {
+      if (active) {
+        active = false;
+        setLoadError(t("모바일 기기 등록 확인 시간이 초과됐습니다. Console을 다시 시작한 뒤 재시도하세요."));
+        setLoading(false);
+      }
+    }, 8000);
     api.getMobileEnrollments().then((response) => {
       if (!Array.isArray(response.enrollments) || !response.enrollments.every(isEnrollment)) {
         throw new Error(t("모바일 기기 목록 응답 형식이 올바르지 않습니다."));
@@ -48,9 +57,14 @@ export function MobileRunPanel({
     }).catch((error: unknown) => {
       if (active) setLoadError(error instanceof Error ? error.message : t("모바일 기기 목록을 불러오지 못했습니다."));
     }).finally(() => {
+      window.clearTimeout(timeout);
       if (active) setLoading(false);
     });
-    return () => { active = false; };
+    return () => { active = false; window.clearTimeout(timeout); };
+  };
+
+  useEffect(() => {
+    return loadEnrollments();
   }, []);
 
   const selectedEnrollment = useMemo(
@@ -91,7 +105,7 @@ export function MobileRunPanel({
       </div>
 
       {loading && <p role="status" className="m-0 text-sm text-muted-foreground">{t("등록된 모바일 기기를 확인하는 중…")}</p>}
-      {loadError && <p role="alert" className="m-0 text-sm text-destructive">{t("모바일 기기 목록을 불러오지 못했습니다: {message}", { message: loadError })}</p>}
+      {loadError && <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive"><span>{t("모바일 기기 목록을 불러오지 못했습니다: {message}", { message: loadError })}</span><Button appearance="secondary" label={t("다시 시도")} onClick={() => { void loadEnrollments(); }} /></div>}
       {!loading && !loadError && enrollments.length === 0 && (
         <p role="status" className="m-0 rounded-lg border border-border px-4 py-3 text-sm text-muted-foreground">
           {t("등록된 모바일 기기가 없습니다. TEMPERA_MOBILE_ENROLLMENTS_FILE에 승인된 기기와 패키지를 설정하세요.")}

@@ -668,6 +668,10 @@ class EnvironmentCreate(BaseModel):
 
 class ConnectionTestRequest(BaseModel):
     base_url: str = Field(min_length=1, max_length=300, description="Address to probe: http(s) URL, or a bare IP or host with an optional port")
+    # Mobile values are opaque enrollment references or package names, not
+    # network destinations.  The Console must never turn either into an HTTP
+    # or TCP probe.
+    asset_type: EnvironmentType = "web-app"
 
 
 class PatchRunRole(BaseModel):

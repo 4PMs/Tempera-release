@@ -66,7 +66,7 @@ export function EnvironmentEditDialog({ detail, open, onOpenChange, onSaved }: {
     setContacts((detail.contacts ?? []).map((item) => ({ name: item.name ?? "", role: item.role ?? "", email: item.email ?? "", phone: item.phone ?? "" }))); setError("");
   }, [open, detail]);
 
-  const addressError = address.trim() && addressProblem(address) ? t("주소 형식이 올바르지 않습니다.") : "";
+  const addressError = address.trim() && addressProblem(address, assetType) ? t(assetType === "mobile-device" ? "기기 참조 형식이 올바르지 않습니다." : assetType === "mobile-application" ? "Android 패키지명 형식이 올바르지 않습니다." : "주소 형식이 올바르지 않습니다.") : "";
   const setContact = (index: number, patch: Partial<Contact>) => setContacts((current) => current.map((item, at) => (at === index ? { ...item, ...patch } : item)));
   const save = async () => {
     if (addressError || !address.trim() || busy) return;
@@ -94,7 +94,7 @@ export function EnvironmentEditDialog({ detail, open, onOpenChange, onSaved }: {
               <Field label={t("주소")} required hint={addressError || undefined}>
                 <div className="flex flex-wrap items-start gap-2">
                   <Input className="w-auto min-w-0 flex-1 font-mono" value={address} maxLength={300} onChange={(event) => setAddress(event.target.value)} />
-                  <ConnectionTest address={address} disabled={Boolean(addressError)} />
+                  <ConnectionTest address={address} assetType={assetType} disabled={Boolean(addressError)} />
                 </div>
               </Field>
               <Field label={t("단계")}>
