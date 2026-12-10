@@ -3627,21 +3627,28 @@ class LocalOrchestrator:
             threading.Thread(
                 target=self._force_stop, args=(process,), daemon=True
             ).start()
-        elif job is None:
-            # No live process is tracked for this Run (e.g. it was lost with a restart): do not leave it "running" forever.
+        else:
+            # The process is gone: either no job is tracked for this Run (it was lost with a restart) or the job is still
+            # listed while its process already ended. Reconcile from the Run's own status file — writing one when the Run
+            # never got that far — instead of answering "stopping" for a Run that is over and cannot be stopped.
             status_path = self.runs_dir / job_id / "status.json"
             try:
                 status = json.loads(status_path.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 status = None
-            if isinstance(status, dict) and status.get("state") in {
+            if not isinstance(status, dict):
+                status = {"run_id": job_id}
+            if status.get("state") in {
                 "running",
                 "queued",
+                "stopping",
+                None,
             }:
                 now = _now()
                 self._write(
                     status_path,
                     {
+                        "started_at": now,
                         **status,
                         "state": "stopped",
                         "updated_at": now,
@@ -3668,15 +3675,9 @@ class LocalOrchestrator:
                     },
                 )
                 response_status = "stopped"
-            elif isinstance(status, dict) and status.get("state") in {
-                "completed",
-                "failed",
-                "partial",
-                "stopped",
-                "interrupted",
-                "invalid",
-            }:
-                response_status = status["state"]
+            else:
+                # The Run already ended on its own: report what it recorded rather than a stop that never happened.
+                response_status = str(status.get("state") or "stopped")
         return {
             "job_id": job_id,
             "run_id": job_id,
