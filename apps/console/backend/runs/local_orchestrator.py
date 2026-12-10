@@ -9,6 +9,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import socket
 import sqlite3
 import subprocess
@@ -57,6 +58,18 @@ from tempera.runtime.config import (
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def _interrupted_exit_code(returncode: int | None, *, stop_requested: bool) -> bool:
+    """A SIGTERM/SIGBREAK stop is a clean cancellation, not an agent failure.
+
+    The CLI turns SIGTERM into KeyboardInterrupt, publishes the lifecycle
+    outcome, and exits 130; a process ended by SIGTERM itself reports -15.
+    An operator stop is reported separately as "stopped".
+    """
+    if stop_requested or not isinstance(returncode, int):
+        return False
+    return returncode == 130 or returncode == -signal.SIGTERM
 
 
 def action_times_from_events(events: list) -> dict:
@@ -713,6 +726,9 @@ class LocalOrchestrator:
                 stdout=log,
                 stderr=subprocess.STDOUT,
                 text=True,
+                # POSIX: give the agent its own process group so a stop can end
+                # tool grandchildren with it; Windows uses taskkill /T instead.
+                start_new_session=(os.name != "nt"),
             )
         config = config_for_launch
         approval = config.get("approval") or {}
@@ -2865,6 +2881,10 @@ class LocalOrchestrator:
                     )
                     else "failed"
                 )
+        if status == "failed" and _interrupted_exit_code(
+            process.returncode, stop_requested=bool(job.get("stop_requested"))
+        ):
+            status = "interrupted"
         # A person pressed stop: the process was ended on purpose, so this is "stopped", not a failure.
         if job.get("stop_requested") and status != "completed":
             status = "stopped"
@@ -2880,6 +2900,8 @@ class LocalOrchestrator:
         termination_reason = (result or {}).get(
             "termination_reason"
         ) or termination_reason
+        if status == "interrupted" and not termination_reason:
+            termination_reason = "cancelled"
         if (result or {}).get("status") == "failed":
             termination_reason = (
                 (result or {}).get("termination_reason")
@@ -3831,4 +3853,18 @@ class LocalOrchestrator:
                     stderr=subprocess.DEVNULL,
                 )
             else:
-                process.kill()
+                try:
+                    group = os.getpgid(process.pid)
+                except (ProcessLookupError, OSError):
+                    group = None
+                if group is not None and group != os.getpgid(0):
+                    try:
+                        os.killpg(group, signal.SIGKILL)
+                    except (ProcessLookupError, PermissionError, OSError):
+                        process.kill()
+                else:
+                    process.kill()
+                try:
+                    process.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    pass

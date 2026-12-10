@@ -267,10 +267,22 @@ class DeepSeekProvider:
                     timeout=timeout,
                 )
                 break
-            except requests.exceptions.ChunkedEncodingError:
+            except PlannerProviderCancelledError:
+                raise
+            except requests.exceptions.ChunkedEncodingError as exc:
                 if attempt == 1:
-                    raise
-        response.raise_for_status()
+                    # Keep the provider-error contract: callers classify a wrapped
+                    # transport failure instead of seeing a raw requests exception.
+                    raise PlannerProviderError(
+                        "DeepSeek 응답 스트림이 중단되었습니다."
+                    ) from exc
+        response_status = getattr(response, "status_code", None)
+        if isinstance(response_status, int) and not 200 <= response_status < 300:
+            raise PlannerProviderError(
+                f"DeepSeek가 실패 status를 반환했습니다: status_code={response_status}",
+                http_status=response_status,
+                body=getattr(response, "text", "") or "",
+            )
 
         try:
             data = response.json()

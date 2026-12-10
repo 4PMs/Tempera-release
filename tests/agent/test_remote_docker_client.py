@@ -69,6 +69,30 @@ def test_exec_run_raises_on_transport_failure(monkeypatch):
         client.containers.get("cve-agent-1").exec_run(["id"])
 
 
+def test_exec_run_wraps_a_non_json_response(monkeypatch):
+    class _NotJson(_Response):
+        def json(self):
+            raise ValueError("not json")
+
+    monkeypatch.setattr(
+        "tempera.executor.remote_docker_client.requests.post",
+        lambda *a, **k: _NotJson(200),
+    )
+    client = RemoteDockerClient("http://tool-runner:8789", "secret-token")
+    with pytest.raises(RemoteDockerError, match="non-JSON"):
+        client.containers.get("cve-agent-1").exec_run(["id"])
+
+
+def test_exec_run_wraps_invalid_output_encoding(monkeypatch):
+    monkeypatch.setattr(
+        "tempera.executor.remote_docker_client.requests.post",
+        lambda *a, **k: _Response(200, {"exit_code": 0, "stdout_b64": "!!!"}),
+    )
+    client = RemoteDockerClient("http://tool-runner:8789", "secret-token")
+    with pytest.raises(RemoteDockerError, match="invalid output encoding"):
+        client.containers.get("cve-agent-1").exec_run(["id"])
+
+
 def test_get_requires_container_id():
     client = RemoteDockerClient("http://tool-runner:8789", "secret-token")
     with pytest.raises(RemoteDockerError):

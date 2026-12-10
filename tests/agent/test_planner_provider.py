@@ -2,17 +2,21 @@ import unittest
 from unittest.mock import patch
 
 import requests
-
-from tempera.agent.provider import DeepSeekProvider
+from tempera.agent.fallback import FallbackPlannerProvider
+from tempera.agent.provider import (
+    DeepSeekProvider,
+    PlannerModelResponse,
+    PlannerProviderError,
+)
 
 
 class PlannerProvider(unittest.TestCase):
     def test_deepseek_retries_incomplete_chunked_response(self):
         provider = DeepSeekProvider(api_key="test", model="test")
         response = type("Response", (), {
+            "status_code": 200,
             "json": lambda self: {"choices": [{"message": {"content": "{}"}}], "model": "test"},
             "text": "{}",
-            "raise_for_status": lambda self: None,
         })()
 
         with patch("tempera.agent.provider.requests.post",
@@ -21,6 +25,42 @@ class PlannerProvider(unittest.TestCase):
 
         self.assertEqual(result.content, "{}")
         self.assertEqual(post.call_count, 2)
+
+    def test_deepseek_http_error_is_a_typed_provider_error(self):
+        provider = DeepSeekProvider(api_key="test", model="test")
+        response = type("Response", (), {
+            "status_code": 429,
+            "text": '{"error":"rate limit exceeded"}',
+        })()
+
+        with patch("tempera.agent.provider.requests.post", return_value=response), \
+                self.assertRaises(PlannerProviderError) as ctx:
+            provider.generate(system_prompt="system", user_prompt="user")
+
+        self.assertEqual(ctx.exception.http_status, 429)
+        self.assertIn("rate limit", ctx.exception.body)
+
+    def test_fallback_retries_a_wrapped_transport_interruption(self):
+        class Primary:
+            model = "primary"
+
+            def generate(self, **_kwargs):
+                try:
+                    raise requests.exceptions.ChunkedEncodingError("cut")
+                except requests.exceptions.ChunkedEncodingError as exc:
+                    raise PlannerProviderError("DeepSeek 응답 스트림이 중단되었습니다.") from exc
+
+        class Secondary:
+            model = "secondary"
+
+            def generate(self, **_kwargs):
+                return PlannerModelResponse(
+                    content="{}", provider="secondary", model="secondary"
+                )
+
+        result = FallbackPlannerProvider([Primary(), Secondary()]).generate()
+
+        self.assertEqual(result.provider, "secondary")
 
 
 if __name__ == "__main__":

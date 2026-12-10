@@ -250,9 +250,12 @@ def inventory_target(config: dict) -> InventoryTarget | None:
         return None
     if set(raw) != {"kind", "identifier"} or raw["kind"] != "vm":
         raise ValueError("expected a local VM target: kind and identifier only")
+    identifier = raw.get("identifier")
+    if not isinstance(identifier, str) or not identifier.strip():
+        raise ValueError("target.identifier is required for a local VM target")
     if config.get("scope", {}) not in ({}, {"destructive_actions": False}):
         raise ValueError("local VM targets do not accept executable scope")
-    return InventoryTarget(_vm_id(raw["identifier"]))
+    return InventoryTarget(_vm_id(identifier))
 
 
 def build_initial_state(config: dict[str, Any], *, local_inventory: bool = False) -> AgentState:

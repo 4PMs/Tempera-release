@@ -68,7 +68,11 @@ class ProcessLauncher:
             process.wait(timeout=2)
         except subprocess.TimeoutExpired:
             process.kill()
-            process.wait(timeout=2)
+            try:
+                process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                # The failed-start error must survive an unkillable child.
+                pass
 
     def stop(self, ownership: dict[str, Any], *, timeout: float) -> dict[str, Any]:
         identity = str(ownership.get("identity") or "")
@@ -85,7 +89,15 @@ class ProcessLauncher:
                 process.wait(timeout=timeout)
             except subprocess.TimeoutExpired:
                 process.kill()
-                process.wait(timeout=timeout)
+                try:
+                    process.wait(timeout=timeout)
+                except subprocess.TimeoutExpired:
+                    return {
+                        "exit_code": None,
+                        "identity_verified": True,
+                        "forced": True,
+                        "warning": "observer did not exit after forced termination",
+                    }
         result = {"exit_code": process.returncode, "identity_verified": True}
         if os.name == "nt" and process.returncode:
             result["warning"] = "observer exited before graceful finalize"
