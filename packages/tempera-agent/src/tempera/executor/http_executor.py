@@ -7,10 +7,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import time
 import warnings
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
 from types import SimpleNamespace
 from typing import Any
@@ -48,6 +51,35 @@ ANALYSIS_BODY_PREVIEW_LIMIT = 512 * 1024
 RESPONSE_BODY_LIMIT = DEFAULT_RESPONSE_BODY_LIMIT
 RETRYABLE_READONLY_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
 RETRYABLE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+def _retry_after_seconds(headers: object) -> float | None:
+    """Read Retry-After as delay seconds (delta-seconds or HTTP-date)."""
+    value = None
+    try:
+        for key, item in dict(headers or {}).items():
+            if str(key).lower() == "retry-after":
+                value = str(item).strip()
+                break
+    except (TypeError, ValueError):
+        return None
+    if not value:
+        return None
+    try:
+        seconds = float(value)
+    except ValueError:
+        try:
+            when = parsedate_to_datetime(value)
+        except (TypeError, ValueError):
+            return None
+        if when is None:
+            return None
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        seconds = (when - datetime.now(timezone.utc)).total_seconds()
+    if math.isnan(seconds):
+        return None
+    return max(0.0, seconds)
+
+
 def _empty_response_info() -> dict[str, Any]:
     """요청이 아예 실패했을 때(예외 발생) 사용할 빈 response 정보."""
     return {
@@ -677,6 +709,7 @@ class HttpExecutor:
                 attempt_count=0,
             )
         while True:
+            retry_after: float | None = None
             try:
                 self.request_budget.acquire(action.url)
             except RequestBudgetError as exc:
@@ -706,6 +739,7 @@ class HttpExecutor:
                     with warnings.catch_warnings():
                         warnings.simplefilter("ignore", InsecureRequestWarning)
                         response = session.request(action.method, action.url, **request_options)
+                retry_after = _retry_after_seconds(getattr(response, "headers", None))
                 attempt_result = self._capture_response_result(
                     action,
                     response,
@@ -723,7 +757,9 @@ class HttpExecutor:
                     previous_attempts.append(
                         HttpWireAttempt(action.action_id, attempt_result)
                     )
-                    self.request_budget.sleep_before_retry(attempt_count)
+                    self.request_budget.sleep_before_retry(
+                        attempt_count, retry_after=retry_after
+                    )
                     continue
                 attempt_result.attempt_count = attempt_count
                 attempt_result.previous_attempts = tuple(previous_attempts)

@@ -6,6 +6,7 @@ import ctypes
 import json
 import math
 import os
+import signal
 import sqlite3
 import sys
 import tarfile
@@ -53,6 +54,27 @@ from tempera_defense.securitysource.splunk import (
 
 VERSION = "0.1.0"
 DEFAULT_ANSI_LOGO = Path(__file__).with_name("tempera_bust.ansi")
+
+
+def _install_termination_signals() -> None:
+    """Turn SIGTERM/SIGBREAK into KeyboardInterrupt so Run cleanup always runs.
+
+    The default SIGTERM action ends the process without unwinding, which skips
+    the lifecycle finalizer and evidence/gateway-session close. A signal handler
+    may only be installed from the main thread.
+    """
+
+    def _terminate(_signum, _frame):
+        raise KeyboardInterrupt
+
+    for name in ("SIGTERM", "SIGBREAK"):
+        shutdown_signal = getattr(signal, name, None)
+        if shutdown_signal is None:
+            continue
+        try:
+            signal.signal(shutdown_signal, _terminate)
+        except (OSError, ValueError):
+            continue
 STD_OUTPUT_HANDLE = -11
 ENABLE_VIRTUAL_TERMINAL_PROCESSING = 0x0004
 PLANNER_MODES = (
@@ -1059,6 +1081,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     configure_console_encoding()
+    _install_termination_signals()
     parser = build_parser()
     invocation = list(sys.argv[1:] if argv is None else argv)
     if invocation[:1] == ["ask"] and len(invocation) > 2:
@@ -1502,6 +1525,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return 0
             raise ValueError("ARTEX task database not found")
         raise ValueError(f"unsupported command: {args.command}")
+    except KeyboardInterrupt:
+        print("interrupted", file=sys.stderr)
+        return 130
     except (OSError, ValueError, KeyError, TypeError, sqlite3.Error, tarfile.TarError,
             SplunkAuthError, SplunkPermissionError, SplunkSearchError,
             SplunkUnavailableError) as exc:

@@ -48,6 +48,12 @@ class ProcessRunner:
             os.kill(pid, signal.SIGTERM)
         except ProcessLookupError:
             return {"exit_code": 0, "identity_verified": True, "already_exited": True}
+        except (PermissionError, OSError) as exc:
+            return {
+                "exit_code": None,
+                "identity_verified": True,
+                "warning": f"capture process could not be signalled: {type(exc).__name__}",
+            }
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             try:

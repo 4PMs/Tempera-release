@@ -10,7 +10,14 @@ def _retryable(exc: BaseException) -> bool:
     status = getattr(exc, "http_status", None)
     if status in (401, 403):
         return False
-    if isinstance(exc, (request_errors.Timeout, request_errors.ConnectionError)):
+    # A provider may wrap a transport failure in its own error type; follow the
+    # cause chain so a wrapped interruption is still treated as transient.
+    cause = exc.__cause__ or exc
+    if isinstance(
+        cause,
+        (request_errors.Timeout, request_errors.ConnectionError,
+         request_errors.ChunkedEncodingError),
+    ):
         return True
     return status == 429 or (isinstance(status, int) and status >= 500)
 

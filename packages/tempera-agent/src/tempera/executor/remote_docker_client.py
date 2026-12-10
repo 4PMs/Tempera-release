@@ -50,9 +50,17 @@ class _RemoteContainer:
         if response.status_code != 200:
             detail = _error_detail(response)
             raise RemoteDockerError(f"tool runner refused exec (HTTP {response.status_code}): {detail}")
-        body = response.json()
-        stdout = base64.b64decode(body.get("stdout_b64") or "")
-        stderr = base64.b64decode(body.get("stderr_b64") or "")
+        try:
+            body = response.json()
+        except ValueError as exc:
+            raise RemoteDockerError("tool runner returned a non-JSON response") from exc
+        if not isinstance(body, dict):
+            raise RemoteDockerError("tool runner returned an invalid response body")
+        try:
+            stdout = base64.b64decode(body.get("stdout_b64") or "", validate=True)
+            stderr = base64.b64decode(body.get("stderr_b64") or "", validate=True)
+        except (TypeError, ValueError) as exc:
+            raise RemoteDockerError("tool runner returned invalid output encoding") from exc
         return body.get("exit_code"), (stdout, stderr)
 
 

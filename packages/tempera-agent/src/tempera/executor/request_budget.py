@@ -147,11 +147,18 @@ class RequestBudget:
             else:
                 self._sleeper(wait_seconds)
 
-    def sleep_before_retry(self, retry_number: int) -> None:
-        if self.retry_backoff_seconds <= 0:
-            return
-        delay = self.retry_backoff_seconds * (2 ** max(0, retry_number - 1))
+    def sleep_before_retry(
+        self, retry_number: int, *, retry_after: float | None = None
+    ) -> None:
+        """Wait before a retry, honoring a server-supplied Retry-After when present."""
+        delay = 0.0
+        if self.retry_backoff_seconds > 0:
+            delay = self.retry_backoff_seconds * (2 ** max(0, retry_number - 1))
+        if retry_after is not None and math.isfinite(retry_after) and retry_after > 0:
+            delay = max(delay, retry_after)
         delay = min(delay, self.max_retry_delay_seconds)
+        if delay <= 0:
+            return
         if self._interruptible_retry_wait:
             self._stop_event.wait(delay)
         else:
