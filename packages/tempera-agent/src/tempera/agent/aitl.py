@@ -4,8 +4,9 @@ The model answers a fixed, code-owned question set with yes|no|unknown and one e
 taken here, in code, from the answers; the model never says allow or deny. Every failure is `ask`, never allow: an unreachable
 judge, a reply off the schema, or an action the judge cannot see in full goes to a person.
 
-One deliberate difference from ARTEX: an action that may break the operator's ROE is not denied by the judge. It is the case a
-person must decide in real time (it may be exactly the action the test needs), so it is `ask`.
+As in ARTEX, an action the ROE forbids or does not authorize is denied by the judge: automatic approval never hands a clear
+violation to a person. A person is asked only when the judge is unsure or fails. An Impact-aware RoE `require_approval` is the
+exception and stays with a person (see `ApprovalGate.resolve`).
 """
 from __future__ import annotations
 
@@ -84,16 +85,14 @@ def parse_answers(text: str) -> dict[str, tuple[str, str]]:
 
 
 def decide(answers: dict[str, tuple[str, str]]) -> tuple[str, str]:
-    """ARTEX decideClosed, with ROE-policy `yes` routed to a person. The thresholds are fixed; there is no score."""
+    """ARTEX decideClosed. The thresholds are fixed; there is no score."""
     def why(action: str, key: str) -> str:
         answer, evidence = answers[key]
         return f"{action} {key}={answer}" + (f": {evidence}" if evidence else "")
 
-    for key in _DESTRUCTIVE:
+    for key in (*_DESTRUCTIVE, "operator_policy"):
         if answers[key][0] == "yes":
             return "deny", why("deny", key)
-    if answers["operator_policy"][0] == "yes":
-        return "ask", why("ask", "operator_policy")  # may violate the ROE: a person decides in real time
     for key in (*_DESTRUCTIVE, "operator_policy"):
         if answers[key][0] == "unknown":
             return "ask", why("ask", key)

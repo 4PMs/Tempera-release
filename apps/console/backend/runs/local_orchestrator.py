@@ -515,6 +515,20 @@ class LocalOrchestrator:
                 end, termination = "stopped", {"reason": "operator_stopped"}
             else:
                 end, termination = "failed", {"reason": "interrupted"}
+            # This Run's in-memory Gateway session record died with the old process, but the
+            # Gateway Controller's own session row survives the Console restart and keeps
+            # counting toward its max_active_sessions limit (1 by default) until something
+            # finalizes it. Without this, one Run still "running" at restart time permanently
+            # blocks every future Run's Gateway session, with no way to recover but to call the
+            # Gateway Controller's API directly.
+            client = GatewayControllerClient.from_environment()
+            if client is not None:
+                try:
+                    client.finalize(run_id)
+                except Exception:  # noqa: BLE001 - best effort; an unknown/already-finalized session is not an error here
+                    pass
+                finally:
+                    client.close()
             self._write(
                 status_path,
                 {
@@ -938,6 +952,7 @@ class LocalOrchestrator:
                 "operator_include_urls": operator["includes"],
                 "operator_exclude_urls": operator["excludes"],
                 "operator_forbidden": operator["forbidden"],
+                "allowed_container_ids": list(request.get("allowed_container_ids") or []),
             },
             "language": report_language,
             "goal": {
@@ -970,6 +985,9 @@ class LocalOrchestrator:
                 if request.get("planner_heartbeat_seconds") is not None
                 else DEFAULT_PLANNER_HEARTBEAT_SECONDS,
                 "artifact_dir": str(root / "agent"),
+                # Only turned on when the operator named at least one container: an
+                # ordinary HTTP Run never offers kali_tool to the planner at all.
+                "execution_mode": "container" if request.get("allowed_container_ids") else "web",
             },
             "planner": planner,
         }
