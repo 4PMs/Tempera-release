@@ -34,8 +34,8 @@ export function RunMixPanel({ runs, onStart }: { runs: PageRun[]; onStart?: () =
         <NoRuns tall title={t("끝난 Run이 없습니다")} description={t("팬테스팅을 실행하면 결과 분포가 여기에 쌓입니다.")} onStart={onStart} />
       ) : (
         <div className="flex h-[360px] items-center gap-4">
-          <ChartContainer config={config} className="aspect-square size-36 shrink-0">
-            <PieChart>
+          <ChartContainer config={config} aria-hidden className="aspect-square size-36 shrink-0">
+            <PieChart accessibilityLayer={false}>
               <Pie data={rows.filter((row) => row.value > 0)} dataKey="value" nameKey="name" innerRadius={44} outerRadius={64} strokeWidth={2} paddingAngle={1}>
                 <Label content={({ viewBox }) => {
                   if (!viewBox || !("cx" in viewBox)) return null;

@@ -125,7 +125,7 @@ export function AlertsTable({ alerts, busy, openId, onOpen, onAct, onJudge, onMa
           {has("verdict") && <Table.HeadCell width={80}>{t("정오탐")}</Table.HeadCell>}
           {has("reviewer") && <Table.HeadCell width={120}>{t("처리자")}</Table.HeadCell>}
           {has("status") && <Table.HeadCell width={100}>{t("상태")}</Table.HeadCell>}
-          <Table.HeadCell width={90}>{" "}</Table.HeadCell>
+          <Table.HeadCell width={90}><span className="sr-only">{t("작업")}</span></Table.HeadCell>
         </Table.Head>
         <Table.Body>
           {shown.map(({ alert, members }) => (

@@ -12,10 +12,5 @@
 @media (prefers-reduced-motion: reduce) {
   .app-header button, .app-header a, .app aside button { transition: none; }
 }
-.run-detail-scroll, .run-detail-tabs {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-.run-detail-scroll::-webkit-scrollbar, .run-detail-tabs::-webkit-scrollbar { display: none; }
 /* Browser mirror fullscreen frame. */
 .bm-frame:fullscreen { width: 100vw; height: 100vh; border: 0; border-radius: 0; }

@@ -68,7 +68,7 @@ function NavGroup({ entry, page, view, onSelect }: { entry: GroupEntry; page: Na
 /** The left frame (shadcn-admin's AppSidebar): logo and environment on top, standalone pages and toggle groups below. No captions. */
 export function AppSidebar({ page, view, onHome, onSelect, onOpenEnvironments, user, onLogout, preferences }: Props) {
   return (
-    <Sidebar collapsible="icon" variant="sidebar">
+    <Sidebar collapsible="icon" variant="sidebar" role="complementary" aria-label={t("사이드바")}>
       {/* The logo sits in a band as tall as the bar across the top of the page (h-12), centred in it up and down, on the left line the menu icons below it start on (16px), 24px tall: left-aligned like everything under it, and quiet enough not to compete with the data. */}
       <SidebarHeader className="gap-0 p-0">
         <div className="flex h-12 shrink-0 items-center justify-start border-b border-border px-4 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">

@@ -17,7 +17,7 @@ import { RunPane } from "../components/layout/RunPane";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar/sidebar";
 import { EnvironmentProvider } from "./environment";
 import { CommandPalette, navEntries, type PaletteEntry } from "../components/layout/CommandPalette";
-import { type NavItem, type NavPage } from "../components/layout/nav";
+import { NAV_ITEMS, type NavItem, type NavPage } from "../components/layout/nav";
 import type { AnalysisView } from "./routes";
 import { previousRun } from "../components/run-analysis/compareModel";
 import { benchmarkRunReference } from "../components/run-analysis/benchmarkRuns";
@@ -192,6 +192,13 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
         : route.page === "environments" && !route.name
           ? route.view ?? "list"
           : undefined;
+  // List pages have no visible h1 of their own; the shell gives screen readers the page name the sidebar shows.
+  const pageHeading = (() => {
+    if (page === "detail" || page === "monitor" || page === "case" || page === "scenario") return undefined;
+    if (page === "environments" && route.page === "environments" && route.name) return undefined;
+    if (page === "analysis" && analysisTarget?.runId && analysisTarget.view === "report") return undefined;
+    return NAV_ITEMS.find((item) => item.page === navPage && (item.view == null || item.view === navView))?.label;
+  })();
   const runTitle = (run: { scenario?: string; run_id: string }) => {
     const scenario = scenarios.find((item) => item.id === run.scenario);
     return scenario?.title && scenario.title !== scenario.id ? `${scenario.id} · ${scenario.title}` : run.scenario ?? run.run_id;
@@ -243,7 +250,8 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
           {(page === "start" || (page === "monitor" && monitorPane)) && (
             <RunPane runs={runs.filter((run) => !run.run_id.startsWith("ui-"))} kind={page === "start" ? startEnvironmentKind : route.page === "monitor" ? benchmarkRunReference(route.runId)?.kind ?? "js" : "js"} openRunId={route.page === "monitor" ? route.runId : undefined} titleOf={runTitle} onNew={() => openStart()} onQuick={() => void startQuick()} onOpen={(runId) => navigate({ page: "monitor", runId })} onStop={(run) => void stop(run)} onDelete={async (run) => { await remove(run); if (route.page === "monitor" && route.runId === run.run_id) openStart(); }} />
           )}
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col" role={pageHeading ? "region" : undefined} aria-label={pageHeading ? t(pageHeading) : undefined}>
+          {pageHeading && <><h1 className="sr-only">{t(pageHeading)}</h1><h2 className="sr-only">{t("페이지 내용")}</h2></>}
           <Suspense fallback={<PageFallback />}>
           {page === "home" ? (
             <OverviewPage runs={rangedRuns} scenarios={scenarios} onOpenFindings={() => navigate({ page: "findings" })} onOpenLive={() => navigate({ page: "start" })} onOpenAlerts={(rule) => navigate(rule ? { page: "alerts", rule } : { page: "alerts" })} experiment={route.page === "home" && route.experiment} onOpenScenario={openScenario} onOpenRun={openRunDetail} onOpenRuns={() => navigate({ page: "analysis" })} onOpenExperiment={() => navigate({ page: "home", experiment: true })} onBackAssessment={() => navigate({ page: "home" })} />

@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import type { DateRange } from "react-day-picker";
 import { enUS, ko } from "react-day-picker/locale";
 import { getLang, t } from "@/i18n";
+import { Clock3 } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
@@ -64,7 +65,7 @@ export function TimeRangeControl() {
   const returnFocus = useRef<null>(null);
   return (
     <>
-      <Dropdown toggle={<KitButton appearance="subtle" isMenu aria-label={t("시간 범위")} label={rangeLabel(range)} />}>
+      <Dropdown toggle={<KitButton appearance="subtle" isMenu aria-label={t("시간 범위")} className="h-9 md:h-[30px]" label={<span className="inline-flex items-center gap-2"><Clock3 className="size-4 sm:hidden" aria-hidden /><span className="max-sm:hidden">{rangeLabel(range)}</span></span>} />}>
         <Menu style={{ minWidth: 200 }}>
           <Menu.Heading>{t("빠른 선택")}</Menu.Heading>
           {PRESETS.map((preset) => <Menu.Item key={preset} active={range === preset} onClick={() => setTimeRange(preset)}>{t(PRESET_LABEL[preset])}</Menu.Item>)}

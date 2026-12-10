@@ -156,7 +156,7 @@ export function EnvironmentsPage({ onOpen, onOpenDetail, onRegisterOpenChange }:
               {cols.scope && <Table.HeadCell className="hidden xl:table-cell">{t("대상 범위")}</Table.HeadCell>}
               <Table.HeadCell align="right" {...head("open")}>{t("확인된 취약점")}</Table.HeadCell>
               <Table.HeadCell align="right" {...head("roe")}>{t("RoE 위반")}</Table.HeadCell>
-              <Table.HeadCell>{" "}</Table.HeadCell>
+              <Table.HeadCell><span className="sr-only">{t("작업")}</span></Table.HeadCell>
             </Table.Head>
             <Table.Body>
               {sorted.map((name) => environmentRow({ name, cols, target: targets[name] ?? singleCoordinatorTarget, row: rows[name], current: name === environment, onOpen: () => open(name), onDetail: () => onOpenDetail(name), onForget: () => void forget(name) }))}
