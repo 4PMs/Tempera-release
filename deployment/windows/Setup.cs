@@ -17,6 +17,10 @@ internal static class Setup {
     static readonly string Saved = Path.Combine(Root, "Tempera.exe");
     static Form StatusForm;
     static Label StatusLabel;
+    static Label ElapsedLabel;
+    static ProgressBar Progress;
+    static System.Windows.Forms.Timer StatusTimer;
+    static DateTime InstallStarted;
     static string Quote(string s) { return "\"" + s + "\""; }
 
     static string GetOrCreateProject() {
@@ -58,18 +62,44 @@ internal static class Setup {
         StatusForm.Refresh();
     }
 
+    static void Phase(string message, int percent, string estimate, bool busy) {
+        Status(message);
+        if (Progress != null) {
+            Progress.Style = busy ? ProgressBarStyle.Marquee : ProgressBarStyle.Continuous;
+            if (!busy) Progress.Value = Math.Max(0, Math.Min(100, percent));
+        }
+        if (ElapsedLabel != null) ElapsedLabel.Text = "경과 시간: 00:00   ·   예상: " + estimate;
+        StatusForm.Refresh();
+    }
+
     static void ShowStatus(string message) {
-        StatusForm = new Form { Text = "Tempera", Width = 520, Height = 150,
+        InstallStarted = DateTime.UtcNow;
+        StatusForm = new Form { Text = "Tempera", Width = 560, Height = 205,
             FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false,
             MinimizeBox = false, StartPosition = FormStartPosition.CenterScreen, ControlBox = false };
-        StatusLabel = new Label { Dock = DockStyle.Fill, TextAlign = System.Drawing.ContentAlignment.MiddleCenter, Text = message };
+        StatusLabel = new Label { Left = 24, Top = 28, Width = 512, Height = 34, TextAlign = System.Drawing.ContentAlignment.MiddleCenter, Text = message };
+        Progress = new ProgressBar { Left = 24, Top = 82, Width = 512, Height = 22, Style = ProgressBarStyle.Marquee, MarqueeAnimationSpeed = 28 };
+        ElapsedLabel = new Label { Left = 24, Top = 120, Width = 512, Height = 28, TextAlign = System.Drawing.ContentAlignment.MiddleCenter, Text = "경과 시간: 00:00   ·   예상: 준비 중" };
         StatusForm.Controls.Add(StatusLabel);
+        StatusForm.Controls.Add(Progress);
+        StatusForm.Controls.Add(ElapsedLabel);
+        StatusTimer = new System.Windows.Forms.Timer { Interval = 1000 };
+        StatusTimer.Tick += (sender, args) => {
+            if (ElapsedLabel != null) {
+                TimeSpan elapsed = DateTime.UtcNow - InstallStarted;
+                string current = ElapsedLabel.Text;
+                int marker = current.IndexOf("   ·");
+                ElapsedLabel.Text = "경과 시간: " + elapsed.ToString(@"mm\:ss") + (marker >= 0 ? current.Substring(marker) : "");
+            }
+        };
+        StatusTimer.Start();
         StatusForm.Show();
         StatusForm.Refresh();
     }
 
     static void CloseStatus() {
-        if (StatusForm != null) { StatusForm.Close(); StatusForm.Dispose(); StatusForm = null; StatusLabel = null; }
+        if (StatusTimer != null) { StatusTimer.Stop(); StatusTimer.Dispose(); StatusTimer = null; }
+        if (StatusForm != null) { StatusForm.Close(); StatusForm.Dispose(); StatusForm = null; StatusLabel = null; ElapsedLabel = null; Progress = null; }
     }
 
     static int Run(string exe, string args, bool elevate = false, bool docker = false) {
@@ -225,11 +255,14 @@ internal static class Setup {
                 return 0;
             }
             ShowStatus("Tempera 설치를 준비하는 중입니다...");
+            Phase("설치 준비 중입니다...", 5, "잠시만 기다려 주세요", false);
             using (var busy = new Mutex(false, @"Local\TemperaConsoleSetup")) {
                 if (!busy.WaitOne(0)) throw new Exception("Tempera 설치가 이미 진행 중입니다.");
                 Status("Docker와 WSL 2를 확인하는 중입니다...");
+                Phase("Docker와 WSL 2를 확인하는 중입니다...", 10, "약 10초", false);
                 if (!PrepareDocker()) return 0;
                 Status("Tempera 구성 요소를 설치하는 중입니다...");
+                Phase("Tempera 구성 요소를 준비하는 중입니다...", 18, "약 1~3분", false);
                 Environment.SetEnvironmentVariable("TEMPERA_TOOL_RUNNER_TOKEN",
                     Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N"));
                 string project = GetOrCreateProject();
@@ -245,10 +278,13 @@ internal static class Setup {
                 string docker = DockerCli();
                 string stage = Directory.CreateDirectory(Path.Combine(Root, ".install-" + Guid.NewGuid().ToString("N"))).FullName;
                 try {
+                    Phase("설치 패키지를 여는 중입니다...", 20, "약 1~3분", false);
                     Extract(stage);
+                    Phase("대용량 이미지(약 935MB)를 Docker에 등록하는 중입니다...", 25, "보통 1~3분", true);
                     if (Run(docker, "image load -i " + Quote(Path.Combine(stage,"tempera-images.tar")), false, true) != 0)
                         throw new Exception("Tempera 이미지 불러오기 실패");
                     Status("Tempera 서비스를 시작하는 중입니다...");
+                    Phase("Tempera 서비스를 시작하는 중입니다...", 85, "약 30~90초", true);
                     PrepareExports(Root, "agent", "attacker");
                     PrepareExports(Root, "gateway", "gateway");
                     File.Copy(Path.Combine(stage,"compose.yaml"),Path.Combine(Root,"compose.yaml"),true);
@@ -262,6 +298,7 @@ internal static class Setup {
                     int number; if (!int.TryParse(legacyPort, out number) || number < 1 || number > 65535) throw new Exception("잘못된 콘솔 포트");
                     Process.Start(new ProcessStartInfo("http://127.0.0.1:" + number) { UseShellExecute = true });
                 }
+                Phase("바로가기를 만드는 중입니다...", 98, "거의 완료", false);
                 InstallShortcuts();
                 CloseStatus();
                 LaunchApp();
