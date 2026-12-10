@@ -36,7 +36,7 @@ export function RunMixPanel({ runs, onStart }: { runs: PageRun[]; onStart?: () =
         <div className="flex h-[360px] items-center gap-4">
           <ChartContainer config={config} aria-hidden className="aspect-square size-36 shrink-0">
             <PieChart accessibilityLayer={false}>
-              <Pie data={rows.filter((row) => row.value > 0)} dataKey="value" nameKey="name" innerRadius={44} outerRadius={64} strokeWidth={2} paddingAngle={1}>
+              <Pie data={rows.filter((row) => row.value > 0)} dataKey="value" nameKey="name" innerRadius={44} outerRadius={64} strokeWidth={2} paddingAngle={1} rootTabIndex={-1}>
                 <Label content={({ viewBox }) => {
                   if (!viewBox || !("cx" in viewBox)) return null;
                   const cx = viewBox.cx ?? 0;

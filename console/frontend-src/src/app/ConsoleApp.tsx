@@ -237,6 +237,7 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
         <AppSidebar page={navPage} view={navView} onHome={() => navigate({ page: "home" })} onSelect={selectNav} onOpenEnvironments={() => navigate({ page: "environments" })} user={user} onLogout={onLogout} preferences={{ mode, density, timezone, assistantEnabled, onAssistantEnabledChange: changeAssistantEnabled, onModeChange: setMode, onDensityChange: setDensity, onTimezoneChange: setTimezone }} />
         <SidebarInset className="app-content min-h-0 overflow-hidden">
           <AppHeader
+            pageHeading={pageHeading}
             runningCount={running}
             activeRuns={activeRuns}
             batchProgress={batchProgress}
@@ -250,8 +251,9 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
           {(page === "start" || (page === "monitor" && monitorPane)) && (
             <RunPane runs={runs.filter((run) => !run.run_id.startsWith("ui-"))} kind={page === "start" ? startEnvironmentKind : route.page === "monitor" ? benchmarkRunReference(route.runId)?.kind ?? "js" : "js"} openRunId={route.page === "monitor" ? route.runId : undefined} titleOf={runTitle} onNew={() => openStart()} onQuick={() => void startQuick()} onOpen={(runId) => navigate({ page: "monitor", runId })} onStop={(run) => void stop(run)} onDelete={async (run) => { await remove(run); if (route.page === "monitor" && route.runId === run.run_id) openStart(); }} />
           )}
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col" role={pageHeading ? "region" : undefined} aria-label={pageHeading ? t(pageHeading) : undefined}>
-          {pageHeading && <><h1 className="sr-only">{t(pageHeading)}</h1><h2 className="sr-only">{t("페이지 내용")}</h2></>}
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {/* On a phone the sidebar is a closed sheet, so the page name the active row would give is shown here instead. */}
+          {pageHeading && !(page === "analysis" && analysisTarget?.runId) && <div role="region" aria-label={t(pageHeading)} className="shrink-0 border-b border-border px-4 py-2 text-sm font-semibold md:hidden">{t(pageHeading)}</div>}
           <Suspense fallback={<PageFallback />}>
           {page === "home" ? (
             <OverviewPage runs={rangedRuns} scenarios={scenarios} onOpenFindings={() => navigate({ page: "findings" })} onOpenLive={() => navigate({ page: "start" })} onOpenAlerts={(rule) => navigate(rule ? { page: "alerts", rule } : { page: "alerts" })} experiment={route.page === "home" && route.experiment} onOpenScenario={openScenario} onOpenRun={openRunDetail} onOpenRuns={() => navigate({ page: "analysis" })} onOpenExperiment={() => navigate({ page: "home", experiment: true })} onBackAssessment={() => navigate({ page: "home" })} />

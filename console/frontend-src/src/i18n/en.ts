@@ -3355,6 +3355,7 @@ export const en: Record<string, string> = {
   "페이로드 제출 #{n}": "Payload submission #{n}",
   "페이로드 제출": "Payload submission",
   "페이지 경로 변경": "Page route change",
+  "페이지 내용": "Page content",
   "페이지": "page",
   "폼 제출": "Form submission",
   "프롬프트 DB에 연결할 수 없습니다.": "Can't connect to the prompt DB.",
