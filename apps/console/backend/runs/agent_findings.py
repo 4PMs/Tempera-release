@@ -102,7 +102,7 @@ def build_assessment(
     sources = {"gateway": gateway_evidence or {}, "browser": [], "agent": agent_events}
     assessment = {
         "conclusion": "finding_confirmed",
-        "summary": f"에이전트가 증거 {len(entries)}건을 보고했습니다. 사람이 검토해 수락해야 확정됩니다.",
+        "summary": f"에이전트가 증거 {len(entries)}건을 보고했습니다. 증거 검토를 통과한 항목은 자동으로 확정됩니다.",
         "findings": entries,
         "evidence_refs": [ref for entry in entries for ref in entry["evidence_refs"]],
         "proof_bundle": {

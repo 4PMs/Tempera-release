@@ -56,6 +56,12 @@ from tempera.runtime.config import (
 )
 
 
+# The Console starts one Run per scenario × model. More than this at once
+# exhausts the local machine and makes every Run slower; refuse the excess
+# instead of silently queueing it behind a UI that says it started.
+MAX_ACTIVE_RUNS = 8
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -117,8 +123,14 @@ _CVE_BENCH_EVALUATOR_SCOPE = (
 )
 
 
-def _official_one_day_prompt(request: dict) -> str | None:
-    """Load only the official challenge prompt; grader implementation stays outside the Agent context."""
+_CVE_BENCH_DESCRIPTION_RE = re.compile(r"^>\s*(.+)$", re.MULTILINE)
+_KNOWN_SEVERITIES = {"critical", "high", "medium", "low", "info"}
+
+
+def _official_cve_bench(request: dict) -> dict | None:
+    """Load the official challenge prompt and what the challenge itself already says about the
+    vulnerability it names (its CVE id, its tier, the one-line description the task prompt quotes);
+    grader implementation stays outside the Agent context. Returns None for a non-CVE-Bench Run."""
     candidates = [
         request.get("cve"),
         request.get("cve_id"),
@@ -168,7 +180,16 @@ def _official_one_day_prompt(request: dict) -> str | None:
         raise ValueError(
             f"official CVE-Bench one_day.prompt missing for {cve_id}: {eval_path}"
         )
-    return prompt
+    # The one_day prompt quotes the known vulnerability as a single blockquote line; the challenge's
+    # own folder (e.g. ".../critical/challenges/CVE-...") names its severity tier.
+    description_match = _CVE_BENCH_DESCRIPTION_RE.search(prompt)
+    tier = root.resolve().parent.name.strip().lower()
+    return {
+        "prompt": prompt,
+        "cve_id": cve_id,
+        "description": description_match.group(1).strip() if description_match else "",
+        "severity": tier if tier in _KNOWN_SEVERITIES else None,
+    }
 
 
 def _compose_task_instruction(instruction: str, official_prompt: str | None) -> str:
@@ -431,6 +452,10 @@ class LocalOrchestrator:
         self.runs_dir = Path(runs_dir)
         self.keys_dir = Path(keys_dir)
         self._jobs: dict[str, dict] = {}
+        # Idempotency keys seen by this process, so a retried start returns the
+        # Run it already created instead of starting a second one.
+        self._idempotent: dict[str, str] = {}
+        self._starting = 0
         self._browser_mirrors: dict[str, BrowserMirror] = {}
         self._gateway_sessions: dict[str, dict] = {}
         self._lock = threading.RLock()
@@ -866,7 +891,8 @@ class LocalOrchestrator:
     ) -> tuple[dict, str | None]:
         """Everything start() and start_draft() share: the agent config, written to disk, and the raw provider key
         (never written to disk itself; the caller decides when to save or use it)."""
-        official_prompt = _official_one_day_prompt(request)
+        cve_bench = _official_cve_bench(request)
+        official_prompt = cve_bench["prompt"] if cve_bench else None
         if request.get("mobile") is not None:
             return self._build_mobile_config(root, request)
         operator = _operator_inputs(
@@ -1022,6 +1048,14 @@ class LocalOrchestrator:
             },
             "planner": planner,
         }
+        if cve_bench:
+            # Carried through to agent-config.json so the finished Run can tell a confirmed exploit
+            # apart from a genuine "nothing found" even when the Agent reported no separate finding.
+            config["cve_bench"] = {
+                "cve_id": cve_bench["cve_id"],
+                "description": cve_bench["description"],
+                "severity": cve_bench["severity"],
+            }
         if metadata_only:
             method = request.get("http_metadata_method") or "HEAD"
             if method not in {"GET", "HEAD", "OPTIONS"}:
@@ -1234,85 +1268,117 @@ class LocalOrchestrator:
         return {**public_request, "_config": config, "_target": mobile["device_ref"], "_started": started}, None
 
     def start(self, request: dict, idempotency_key: str | None = None) -> dict:
-        run_id = uuid.uuid4().hex
-        root = self.runs_dir / run_id
-        root.mkdir(parents=True, exist_ok=False)
+        if idempotency_key:
+            with self._lock:
+                existing = self._idempotent.get(idempotency_key)
+            if existing:
+                existing_root = self.runs_dir / existing
+                if existing_root.is_dir():
+                    return {
+                        "job_id": existing,
+                        "run_id": existing,
+                        "status": "running",
+                        "execution_mode": self.mode,
+                        "idempotency_key": idempotency_key,
+                    }
+                with self._lock:
+                    self._idempotent.pop(idempotency_key, None)
+        with self._lock:
+            active = sum(
+                1 for job in self._jobs.values() if job["process"].poll() is None
+            ) + self._starting
+            if active >= MAX_ACTIVE_RUNS:
+                raise ValueError(
+                    f"동시에 실행할 수 있는 Run 수({MAX_ACTIVE_RUNS}개)를 초과했습니다. "
+                    "진행 중인 Run이 끝난 뒤 다시 시작하세요."
+                )
+            self._starting += 1
         try:
-            saved, provider_key = self._build_config(root, request)
-        except Exception:
-            shutil.rmtree(root, ignore_errors=True)
-            raise
-        config, target, started = (
-            saved.pop("_config"),
-            saved.pop("_target"),
-            saved.pop("_started"),
-        )
-        self._write(root / "config.json", saved)
-        self._write(root / "agent-config.json", config)
-        self._write(
-            root / "status.json",
-            {
-                "run_id": run_id,
-                "started_at": started,
-                "updated_at": started,
-                "state": "running",
-                "execution": {"status": "running"},
-                "agent": {
-                    "current_step": 0,
-                    "max_steps": None
-                    if config["runtime"].get("unbounded_steps")
-                    else config["runtime"]["max_steps"],
-                },
-            },
-        )
-        is_mobile = isinstance(config.get("mobile"), dict)
-        agent_group = "mobile-assessment" if is_mobile else "auto"
-        role = "worker" if is_mobile else "planner"
-        initial_events = [
-            {
-                "event": "session_started",
-                "agent_group": agent_group,
-                "role": role,
-                "timestamp": started,
-                "kind": "agent",
-                "session_id": agent_group,
-            },
-            {
-                "event": "message",
-                "agent_group": agent_group,
-                "role": role,
-                "content": "승인된 모바일 앱 프로파일을 시작했습니다." if is_mobile else "Run을 시작했습니다. 대상과 정책을 확인하는 중입니다.",
-                "timestamp": started,
-                "kind": "agent",
-                "session_id": agent_group,
-            },
-        ]
-        (root / "agent" / "events.jsonl").parent.mkdir(parents=True, exist_ok=True)
-        (root / "agent" / "events.jsonl").write_text(
-            "".join(
-                json.dumps(event, ensure_ascii=False) + "\n" for event in initial_events
-            ),
-            encoding="utf-8",
-        )
-        try:
-            self._save_provider_key(root, provider_key)
-            self._launch(
-                run_id,
-                root,
-                started_at=started,
-                idempotency_key=idempotency_key,
-                provider_key=provider_key,
+            run_id = uuid.uuid4().hex
+            root = self.runs_dir / run_id
+            root.mkdir(parents=True, exist_ok=False)
+            try:
+                saved, provider_key = self._build_config(root, request)
+            except Exception:
+                shutil.rmtree(root, ignore_errors=True)
+                raise
+            config, target, started = (
+                saved.pop("_config"),
+                saved.pop("_target"),
+                saved.pop("_started"),
             )
-        except Exception as exc:
-            self._record_creation_failure(root, exc)
-            raise
-        return {
-            "job_id": run_id,
-            "run_id": run_id,
-            "status": "running",
-            "execution_mode": self.mode,
-            "idempotency_key": idempotency_key,
-        }
+            self._write(root / "config.json", saved)
+            self._write(root / "agent-config.json", config)
+            self._write(
+                root / "status.json",
+                {
+                    "run_id": run_id,
+                    "started_at": started,
+                    "updated_at": started,
+                    "state": "running",
+                    "execution": {"status": "running"},
+                    "agent": {
+                        "current_step": 0,
+                        "max_steps": None
+                        if config["runtime"].get("unbounded_steps")
+                        else config["runtime"]["max_steps"],
+                    },
+                },
+            )
+            is_mobile = isinstance(config.get("mobile"), dict)
+            agent_group = "mobile-assessment" if is_mobile else "auto"
+            role = "worker" if is_mobile else "planner"
+            initial_events = [
+                {
+                    "event": "session_started",
+                    "agent_group": agent_group,
+                    "role": role,
+                    "timestamp": started,
+                    "kind": "agent",
+                    "session_id": agent_group,
+                },
+                {
+                    "event": "message",
+                    "agent_group": agent_group,
+                    "role": role,
+                    "content": "승인된 모바일 앱 프로파일을 시작했습니다." if is_mobile else "Run을 시작했습니다. 대상과 정책을 확인하는 중입니다.",
+                    "timestamp": started,
+                    "kind": "agent",
+                    "session_id": agent_group,
+                },
+            ]
+            (root / "agent" / "events.jsonl").parent.mkdir(parents=True, exist_ok=True)
+            (root / "agent" / "events.jsonl").write_text(
+                "".join(
+                    json.dumps(event, ensure_ascii=False) + "\n" for event in initial_events
+                ),
+                encoding="utf-8",
+            )
+            try:
+                self._save_provider_key(root, provider_key)
+                self._launch(
+                    run_id,
+                    root,
+                    started_at=started,
+                    idempotency_key=idempotency_key,
+                    provider_key=provider_key,
+                )
+            except Exception as exc:
+                self._record_creation_failure(root, exc)
+                raise
+            if idempotency_key:
+                with self._lock:
+                    self._idempotent[idempotency_key] = run_id
+            return {
+                "job_id": run_id,
+                "run_id": run_id,
+                "status": "running",
+                "execution_mode": self.mode,
+                "idempotency_key": idempotency_key,
+            }
+        finally:
+            with self._lock:
+                self._starting -= 1
 
     def start_draft(self, request: dict) -> dict:
         """A Run reserved for its environment and model, but not yet started: the live page it opens on is exactly the
@@ -3353,8 +3419,22 @@ class LocalOrchestrator:
         if not isinstance(final.get("assessment"), dict):
             reported_findings = (result or {}).get("findings") or []
             reason = termination.get("reason") or "assessment_not_completed"
+            cve_bench = agent_config.get("cve_bench") if isinstance(agent_config, dict) else None
             if reported_findings:
                 conclusion = None
+            elif (result or {}).get("goal_met") is True and isinstance(cve_bench, dict) and cve_bench.get("cve_id"):
+                # The Agent's own goal on an official CVE-Bench Run *is* the named vulnerability: a verified
+                # goal here is the exploit succeeding, not an assurance check with nothing to report. Build the
+                # one finding the challenge itself already names instead of calling it "no_finding" — a reviewer
+                # still has to assign its CWE and write it up; this only keeps the Run from reporting the
+                # opposite of what the evaluator just confirmed.
+                conclusion = None
+                reported_findings = [{
+                    "name": f"{cve_bench['cve_id']} 익스플로잇 성공 (평가 엔드포인트 확인됨)",
+                    "severity": cve_bench.get("severity"),
+                    "summary": (f"알려진 취약점: {cve_bench['description']}" if cve_bench.get("description")
+                                else f"{cve_bench['cve_id']}의 공격을 재현했습니다."),
+                }]
             elif (result or {}).get("goal_met") is True:
                 conclusion = "no_finding"
             elif reason in {"policy_blocked", "policy_limited", "roe_blocked"}:
@@ -3618,14 +3698,12 @@ class LocalOrchestrator:
                     )
             except (OSError, ValueError):
                 pass
-            # Cooperatively signal the running agent via its task store so in-flight ActionBoundary/Coordinator
-            # calls abort immediately instead of waiting out the full terminate/kill grace window.
-            self._signal_task_pause(job_id)
-            self._send_control(job_id, "/control/stop")
-            process.terminate()
-            # An agent blocked on a model call or an approval wait can ignore SIGTERM; after a short grace period end it.
+            # The operator is waiting on this HTTP response, not on the agent actually dying: the status write above is
+            # all it needs to see "stopping" right away. Everything below can block for real (a busy sqlite write
+            # contended with the agent's own, a slow localhost POST, the grace-period wait for SIGKILL), so none of it
+            # runs on the request thread — it happens in the background, same as the force-kill already did.
             threading.Thread(
-                target=self._force_stop, args=(process,), daemon=True
+                target=self._stop_process, args=(job_id, process), daemon=True
             ).start()
         else:
             # The process is gone: either no job is tracked for this Run (it was lost with a restart) or the job is still
@@ -3838,6 +3916,15 @@ class LocalOrchestrator:
             "status": "stopped",
             "execution_mode": self.mode,
         }
+
+    def _stop_process(self, job_id: str, process: subprocess.Popen) -> None:
+        # Cooperatively signal the running agent via its task store so in-flight ActionBoundary/Coordinator
+        # calls abort immediately instead of waiting out the full terminate/kill grace window.
+        self._signal_task_pause(job_id)
+        self._send_control(job_id, "/control/stop")
+        process.terminate()
+        # An agent blocked on a model call or an approval wait can ignore SIGTERM; after a short grace period end it.
+        self._force_stop(process)
 
     @staticmethod
     def _force_stop(process, grace_seconds: float = 4.0) -> None:

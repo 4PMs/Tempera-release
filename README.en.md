@@ -12,7 +12,29 @@
 
 [Documentation](docs/README.md) · [Download](https://github.com/4PMs/Tempera-release/releases) · [English](README.en.md) · [한국어](README.md)
 
-<!-- Add a product demo video here when one is available. -->
+<p align="center">
+  <img src="docs/readme/demo.gif" alt="Tempera Console demo: from launching a run to live observation and findings" width="100%">
+</p>
+
+<p align="center">
+  <sub>This is the real product, recorded live — an assessment run against OWASP Juice Shop (a local throwaway target). Full-quality video: <a href="docs/readme/demo.mp4">docs/readme/demo.mp4</a>.</sub>
+</p>
+
+### Table of Contents
+
+- [Overview](#overview)
+- [Key Features](#key-features)
+- [Product Tour](#product-tour)
+- [Quick Start](#quick-start)
+- [Architecture](#architecture)
+- [Supported Models & Environments](#supported-models--environments)
+- [Benchmarks](#benchmarks)
+- [Roadmap](#roadmap)
+- [Documentation](#documentation)
+- [Contributing](#contributing)
+- [Responsible Use & Security](#responsible-use--security)
+- [License](#license)
+- [Acknowledgements](#acknowledgements)
 
 ## Overview
 
@@ -94,14 +116,44 @@ The diagram shows the standalone run and evidence path at a high level. The Cons
 
 ## Product Tour
 
-<!-- Add selected product screenshots here when available. -->
+Real Console screens (every sensitive target detail below is a local throwaway target). Each screen is live, continuously updated data — not a mockup.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/readme/screenshots/overview.png" alt="Console Overview" width="100%">
+<p><b>Console Overview.</b> Registered environments, overall run trend, and outcome distribution at a glance.</p>
+</td>
+<td width="50%" valign="top">
+<img src="docs/readme/screenshots/live-run.png" alt="Live Run" width="100%">
+<p><b>Live Run.</b> Watch the Agent's reasoning and requests/responses stream in real time, and step in whenever you need to.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/readme/screenshots/run-summary.png" alt="Run Summary" width="100%">
+<p><b>Run Summary.</b> Outcome, CVSS, RoE violations, duration and cost, and classified weaknesses in one screen.</p>
+</td>
+<td width="50%" valign="top">
+<img src="docs/readme/screenshots/attack-flow.png" alt="Attack Surface Graph" width="100%">
+<p><b>Attack Surface Graph.</b> Every endpoint the Agent actually touched, laid out as a network graph, so you can see the attack surface expand at a glance.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/readme/screenshots/agent-steps.png" alt="Agent Steps" width="100%">
+<p><b>Agent Steps.</b> Expand every model call and tool call step by step, with the full input and output kept intact.</p>
+</td>
+<td width="50%" valign="top">
+<img src="docs/readme/screenshots/findings.png" alt="Findings" width="100%">
+<p><b>Findings.</b> CWE-classified findings and their review status — nothing is shown as confirmed before a human approves it.</p>
+</td>
+</tr>
+</table>
 
 | Area | What to expect |
 | --- | --- |
-| Console Overview | Registered environments, assessment runs, and key status information. |
 | Rules of Engagement | Target scope, policy, and approval settings for an engagement. |
-| Live Run | Run progress and available pause, resume, steer, and stop controls. |
-| Findings & Evidence | Findings alongside associated Agent and Gateway records. |
 | Reporting | Review and export assessment reports. |
 | Retest | Retest and comparison workflows are still being validated; availability may vary. |
 
@@ -176,3 +228,5 @@ No `LICENSE` file or reuse license is currently declared in this repository. Do 
 ## Acknowledgements
 
 Thanks to the contributors and maintainers who build and evaluate Tempera. The project also relies on third-party software; consult the respective dependency manifests and upstream licenses for attribution and terms.
+
+The screenshots and demo video in this README were recorded against [OWASP Juice Shop](https://owasp.org/www-project-juice-shop/) running as a local throwaway target — a deliberately vulnerable, public practice application. They contain no data from a real assessment target.

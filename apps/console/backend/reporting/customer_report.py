@@ -359,8 +359,8 @@ def _finding(id_: str, doc: dict, agent: dict, ambiguous: bool, evidence: tuple[
     elif not evidence:
         status, note = NO_EVIDENCE, "고객용으로 표시할 수 있는 개별 증빙을 확인하지 못했습니다."
     elif review.get("status") == "accepted" and weakness.get("state") != "confirmed":
-        # Accepted by review, but the Run did not complete or was not accepted (partial/unmeasured/candidate): not a confirmation.
-        status, note = PENDING, "AI 자동 검토는 수락했으나 Run이 완료·수락 조건을 충족하지 않아 확인 처리하지 않았습니다."
+        # Accepted by review, but the Run's own result does not stand behind it (errored, rejected, or no confirmed conclusion).
+        status, note = PENDING, "AI 자동 검토는 수락했으나 Run 결과가 이 발견을 뒷받침하지 않아 확인 처리하지 않았습니다."
     elif not reviewed:
         status, note = PENDING, "취약점 확인 검토 기록을 확인하지 못했습니다."
     else:

@@ -82,6 +82,8 @@ export function FindingVerificationPanel({ runId }: { runId: string }) {
   if (!data) return null;
   const uniques: Any[] = data.unique_findings ?? [];
   const post = data.post_run;
+  // Nothing to compare and nothing verified: say nothing rather than explain the absence.
+  if (!uniques.length && !post) return null;
   const gateway = post
     ? `${t("Gateway 증적")} ${post.independent_evidence ? t("봉인 확인됨") : t("봉인을 확인하지 못함")}${post.correlation?.declared_action_count != null ? ` · ${t("Agent가 선언한 요청 {a}건 중 {b}건이 Gateway 기록과 일치", { a: post.correlation.declared_action_count, b: post.correlation.matched_count ?? 0 })}` : ""}`
     : t("Run 종료 후 Gateway 대조 결과 없음");
@@ -99,7 +101,7 @@ export function FindingVerificationPanel({ runId }: { runId: string }) {
           <thead><tr><Th>{t("발견 (Agent 보고)")}</Th><Th>{t("검증 상태")}</Th><Th>{t("증적")}</Th><Th>{t("판정 근거")}</Th></tr></thead>
           <tbody>{uniques.map((u) => <Row key={u.key} unique={u} observations={data.findings ?? []} />)}</tbody>
         </table>
-      ) : <p className="m-0 p-3 text-[13px] text-muted-foreground">{data.mode ? t("검증 결과에 기록된 Finding이 없습니다.") : t("이 Run에서는 Finding 검증이 실행되지 않았습니다.")} {t("위 발견은 Agent의 보고이며 독립 증적으로 확인된 것이 아닙니다.")}</p>}
+      ) : null}
     </section>
   );
 }

@@ -2,9 +2,14 @@
 
 Docker Desktop with the Linux engine is the only runtime dependency. After extracting the package:
 
-1. Double-click `start.bat`.
-2. Wait for Docker to report both services healthy; the browser opens Console automatically.
+1. Run `TemperaSetup.exe` and follow the graphical installer.
+2. Launch Tempera from the desktop or Start menu shortcut; no terminal is required.
 3. Register an approved target and enter the LLM provider settings in Console.
+
+`start.bat` remains available for diagnosis and unattended support cases.
+
+The installer includes the prebuilt Kali lab and starts it automatically. If another local service already uses port 8080,
+the installer selects the next available local port. The Tool Runner token is generated per start and is never shown in the Console.
 
 `stop.bat` stops the services. `diagnose.bat` prints Docker, Compose, service, and recent log status.
 

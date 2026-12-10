@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
+using System.Net.Sockets;
 using System.Reflection;
 using System.Threading;
 using System.Windows.Forms;
@@ -13,11 +14,113 @@ internal static class Setup {
         Environment.GetEnvironmentVariable("TEMPERA_SETUP_REHEARSAL") == "1" ? "Console-Rehearsal" : "Console");
     static readonly string Self = Assembly.GetExecutingAssembly().Location;
     static readonly string WindowsSystem = Environment.GetFolderPath(Environment.SpecialFolder.System);
-    static readonly string Saved = Path.Combine(Root, "TemperaSetup.exe");
+    static readonly string Saved = Path.Combine(Root, "Tempera.exe");
+    static Form StatusForm;
+    static Label StatusLabel;
+    static Label ElapsedLabel;
+    static ProgressBar Progress;
+    static System.Windows.Forms.Timer StatusTimer;
+    static DateTime InstallStarted;
+    static System.Drawing.Image BrandLogo;
     static string Quote(string s) { return "\"" + s + "\""; }
 
+    static string GetOrCreateProject() {
+        string path = Path.Combine(Root, "tempera-project.txt");
+        if (File.Exists(path)) {
+            string existing = File.ReadAllText(path).Trim();
+            if (existing.Length > 0) return existing;
+        }
+        string project = "tempera-" + Guid.NewGuid().ToString("N").Substring(0, 10);
+        File.WriteAllText(path, project + Environment.NewLine);
+        return project;
+    }
+
+    static int FindAvailablePort() {
+        int requested;
+        if (!Int32.TryParse(Environment.GetEnvironmentVariable("TEMPERA_PORT"), out requested) || requested < 1 || requested > 65535)
+            requested = 8080;
+        for (int port = requested; port < requested + 100 && port <= 65535; port++) {
+            try {
+                using (var client = new TcpClient()) {
+                    var pending = client.BeginConnect(IPAddress.Loopback, port, null, null);
+                    if (pending.AsyncWaitHandle.WaitOne(150) && client.Connected) continue;
+                }
+            } catch (SocketException) { }
+            TcpListener listener = null;
+            try {
+                listener = new TcpListener(IPAddress.Loopback, port);
+                listener.Start();
+                return port;
+            } catch (SocketException) { }
+            finally { if (listener != null) listener.Stop(); }
+        }
+        throw new Exception("사용 가능한 Console 포트를 찾지 못했습니다.");
+    }
+
+    static void Status(string message) {
+        if (StatusLabel == null) return;
+        StatusLabel.Text = message;
+        StatusForm.Refresh();
+    }
+
+    static void Phase(string message, int percent, string estimate, bool busy) {
+        Status(message);
+        if (Progress != null) {
+            Progress.Style = busy ? ProgressBarStyle.Marquee : ProgressBarStyle.Continuous;
+            if (!busy) Progress.Value = Math.Max(0, Math.Min(100, percent));
+        }
+        if (ElapsedLabel != null) ElapsedLabel.Text = "경과 시간: 00:00   ·   예상: " + estimate;
+        StatusForm.Refresh();
+    }
+
+    static void ShowStatus(string message) {
+        InstallStarted = DateTime.UtcNow;
+        try {
+            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("release.zip"))
+            using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
+            using (var logoStream = zip.GetEntry("logo-header.png").Open())
+            using (var memory = new MemoryStream()) {
+                logoStream.CopyTo(memory);
+                memory.Position = 0;
+                using (var source = System.Drawing.Image.FromStream(memory)) BrandLogo = new System.Drawing.Bitmap(source);
+            }
+        } catch { BrandLogo = null; }
+        StatusForm = new Form { Text = "Tempera 설치", Width = 560, Height = 205,
+            FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false,
+            MinimizeBox = false, StartPosition = FormStartPosition.CenterScreen, ControlBox = false,
+            BackColor = System.Drawing.Color.White };
+        if (BrandLogo != null) StatusForm.Controls.Add(new PictureBox { Left = 24, Top = 22, Width = 112, Height = 52, SizeMode = PictureBoxSizeMode.Zoom, Image = BrandLogo });
+        StatusLabel = new Label { Left = 150, Top = 30, Width = 380, Height = 38, TextAlign = System.Drawing.ContentAlignment.MiddleLeft, Text = message,
+            Font = new System.Drawing.Font("Segoe UI", 11F), ForeColor = System.Drawing.Color.FromArgb(20, 31, 55) };
+        Progress = new ProgressBar { Left = 24, Top = 82, Width = 512, Height = 22, Style = ProgressBarStyle.Marquee, MarqueeAnimationSpeed = 28 };
+        ElapsedLabel = new Label { Left = 24, Top = 120, Width = 512, Height = 28, TextAlign = System.Drawing.ContentAlignment.MiddleCenter, Text = "경과 시간: 00:00   ·   예상: 준비 중",
+            Font = new System.Drawing.Font("Segoe UI", 9F), ForeColor = System.Drawing.Color.FromArgb(100, 116, 139) };
+        StatusForm.Controls.Add(StatusLabel);
+        StatusForm.Controls.Add(Progress);
+        StatusForm.Controls.Add(ElapsedLabel);
+        StatusTimer = new System.Windows.Forms.Timer { Interval = 1000 };
+        StatusTimer.Tick += (sender, args) => {
+            if (ElapsedLabel != null) {
+                TimeSpan elapsed = DateTime.UtcNow - InstallStarted;
+                string current = ElapsedLabel.Text;
+                int marker = current.IndexOf("   ·");
+                ElapsedLabel.Text = "경과 시간: " + elapsed.ToString(@"mm\:ss") + (marker >= 0 ? current.Substring(marker) : "");
+            }
+        };
+        StatusTimer.Start();
+        StatusForm.Show();
+        StatusForm.Refresh();
+    }
+
+    static void CloseStatus() {
+        if (StatusTimer != null) { StatusTimer.Stop(); StatusTimer.Dispose(); StatusTimer = null; }
+        if (StatusForm != null) { StatusForm.Close(); StatusForm.Dispose(); StatusForm = null; StatusLabel = null; ElapsedLabel = null; Progress = null; }
+        if (BrandLogo != null) { BrandLogo.Dispose(); BrandLogo = null; }
+    }
+
     static int Run(string exe, string args, bool elevate = false, bool docker = false) {
-        var p = new ProcessStartInfo(exe, args) { WorkingDirectory = Root, UseShellExecute = elevate };
+        var p = new ProcessStartInfo(exe, args) { WorkingDirectory = Root, UseShellExecute = elevate,
+            CreateNoWindow = !elevate, WindowStyle = ProcessWindowStyle.Hidden };
         if (elevate) p.Verb = "runas";
         if (docker) {
             p.EnvironmentVariables.Remove("DOCKER_CONTEXT");
@@ -39,6 +142,48 @@ internal static class Setup {
         using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\RunOnce"))
             k.SetValue("TemperaConsoleSetup", Quote(Saved));
         MessageBox.Show("Windows를 다시 시작하고 같은 계정으로 로그인하면 설치를 이어갑니다.", "Tempera");
+    }
+
+    static string EdgeCli() {
+        foreach (string path in new [] {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), @"Microsoft\Edge\Application\msedge.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"Microsoft\Edge\Application\msedge.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\Edge\Application\msedge.exe") })
+            if (File.Exists(path)) return path;
+        return null;
+    }
+
+    static void CreateShortcut(string path, string target, string arguments, string description) {
+        var shellType = Type.GetTypeFromProgID("WScript.Shell");
+        dynamic shell = Activator.CreateInstance(shellType);
+        dynamic shortcut = shell.CreateShortcut(path);
+        shortcut.TargetPath = target;
+        shortcut.Arguments = arguments;
+        shortcut.WorkingDirectory = Root;
+        shortcut.Description = description;
+        shortcut.IconLocation = target + ",0";
+        shortcut.Save();
+    }
+
+    static void InstallShortcuts() {
+        string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+        string startMenu = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), "Programs", "Tempera");
+        Directory.CreateDirectory(startMenu);
+        CreateShortcut(Path.Combine(desktop, "Tempera.lnk"), Saved, "--launch", "Tempera Console");
+        CreateShortcut(Path.Combine(startMenu, "Tempera.lnk"), Saved, "--launch", "Tempera Console");
+    }
+
+    static void LaunchApp() {
+        Environment.SetEnvironmentVariable("TEMPERA_START_NO_BROWSER", "1");
+        string powershell = Path.Combine(WindowsSystem, @"WindowsPowerShell\v1.0\powershell.exe");
+        string start = Path.Combine(Root, "start.ps1");
+        if (File.Exists(start) && Run(powershell, "-NoProfile -ExecutionPolicy Bypass -File " + Quote(start)) != 0)
+            throw new Exception("Tempera 서비스를 시작하지 못했습니다.");
+        string port = Environment.GetEnvironmentVariable("TEMPERA_PORT") ?? "8080";
+        string url = "http://127.0.0.1:" + port;
+        string edge = EdgeCli();
+        if (edge != null) Process.Start(new ProcessStartInfo(edge, "--app=" + url) { UseShellExecute = false, WorkingDirectory = Root });
+        else Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
     }
 
     static bool PrepareDocker() {
@@ -92,7 +237,7 @@ internal static class Setup {
     static void Extract(string stage) {
         using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("release.zip"))
         using (var zip = new ZipArchive(stream, ZipArchiveMode.Read)) {
-            foreach (string name in new [] {"compose.yaml", "tempera-console.tar", "start.bat", "start-mobile-lab.bat", "stop.bat", "diagnose.bat", "start.ps1", "initialize-mobile-lab.ps1", "stop.ps1", "diagnose.ps1", "README.md"}) {
+            foreach (string name in new [] {"compose.yaml", "tempera-images.tar", "logo-header.png", "start.bat", "start-mobile-lab.bat", "stop.bat", "diagnose.bat", "start.ps1", "initialize-mobile-lab.ps1", "stop.ps1", "diagnose.ps1", "README.md"}) {
                 var entry = zip.GetEntry(name);
                 if (entry == null) throw new InvalidDataException(name);
                 entry.ExtractToFile(Path.Combine(stage, name));
@@ -115,36 +260,68 @@ internal static class Setup {
     [STAThread]
     static int Main(string[] args) {
         try {
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
             if (!Environment.Is64BitOperatingSystem || !Environment.Is64BitProcess ||
                 String.Equals(Environment.GetEnvironmentVariable("PROCESSOR_ARCHITECTURE"), "ARM64", StringComparison.OrdinalIgnoreCase))
                 throw new Exception("Windows x64와 Linux AMD64 Docker 엔진이 필요합니다.");
             Directory.CreateDirectory(Root);
+            if (args.Length > 0 && String.Equals(args[0], "--launch", StringComparison.OrdinalIgnoreCase)) {
+                LaunchApp();
+                return 0;
+            }
+            ShowStatus("Tempera 설치를 준비하는 중입니다...");
+            Phase("설치 준비 중입니다...", 5, "잠시만 기다려 주세요", false);
             using (var busy = new Mutex(false, @"Local\TemperaConsoleSetup")) {
                 if (!busy.WaitOne(0)) throw new Exception("Tempera 설치가 이미 진행 중입니다.");
+                Status("Docker와 WSL 2를 확인하는 중입니다...");
+                Phase("Docker와 WSL 2를 확인하는 중입니다...", 10, "약 10초", false);
                 if (!PrepareDocker()) return 0;
+                Status("Tempera 구성 요소를 설치하는 중입니다...");
+                Phase("Tempera 구성 요소를 준비하는 중입니다...", 18, "약 1~3분", false);
+                Environment.SetEnvironmentVariable("TEMPERA_TOOL_RUNNER_TOKEN",
+                    Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N"));
+                string project = GetOrCreateProject();
+                int port = FindAvailablePort();
+                string kaliContainer = project + "-kali";
+                Environment.SetEnvironmentVariable("TEMPERA_COMPOSE_PROJECT", project);
+                Environment.SetEnvironmentVariable("TEMPERA_PORT", port.ToString());
+                Environment.SetEnvironmentVariable("TEMPERA_KALI_CONTAINER", kaliContainer);
+                File.WriteAllText(Path.Combine(Root, "tempera-port.txt"), port.ToString() + Environment.NewLine);
+                File.WriteAllText(Path.Combine(Root, ".env"),
+                    "TEMPERA_PORT=" + port + Environment.NewLine +
+                    "TEMPERA_KALI_CONTAINER=" + kaliContainer + Environment.NewLine);
                 string docker = DockerCli();
                 string stage = Directory.CreateDirectory(Path.Combine(Root, ".install-" + Guid.NewGuid().ToString("N"))).FullName;
                 try {
+                    Phase("설치 패키지를 여는 중입니다...", 20, "약 1~3분", false);
                     Extract(stage);
-                    if (Run(docker, "image load -i " + Quote(Path.Combine(stage,"tempera-console.tar")), false, true) != 0)
+                    Phase("대용량 이미지(약 935MB)를 Docker에 등록하는 중입니다...", 25, "보통 1~3분", true);
+                    if (Run(docker, "image load -i " + Quote(Path.Combine(stage,"tempera-images.tar")), false, true) != 0)
                         throw new Exception("Tempera 이미지 불러오기 실패");
+                    Status("Tempera 서비스를 시작하는 중입니다...");
+                    Phase("Tempera 서비스를 시작하는 중입니다...", 85, "약 30~90초", true);
                     PrepareExports(Root, "agent", "attacker");
                     PrepareExports(Root, "gateway", "gateway");
                     File.Copy(Path.Combine(stage,"compose.yaml"),Path.Combine(Root,"compose.yaml"),true);
                     foreach (string name in new [] {"start.bat", "start-mobile-lab.bat", "stop.bat", "diagnose.bat", "start.ps1", "initialize-mobile-lab.ps1", "stop.ps1", "diagnose.ps1", "README.md"})
                         File.Copy(Path.Combine(stage, name), Path.Combine(Root, name), true);
-                    if (Run(docker, "compose up -d --no-build --pull never --wait --wait-timeout 90", false, true) != 0)
+                    if (Run(docker, "compose -p " + Quote(project) + " up -d --no-build --pull never --wait --wait-timeout 90", false, true) != 0)
                         throw new Exception("콘솔 시작 실패. 8080 포트 사용 여부와 Docker 상태를 확인하세요.");
                 } finally { Directory.Delete(stage, true); }
-                if (!String.Equals(Environment.GetEnvironmentVariable("TEMPERA_SETUP_NO_BROWSER"), "1")) {
-                    string port = Environment.GetEnvironmentVariable("TEMPERA_PORT") ?? "8080";
-                    int number; if (!int.TryParse(port, out number) || number < 1 || number > 65535) throw new Exception("잘못된 콘솔 포트");
+                if (Environment.GetEnvironmentVariable("TEMPERA_LEGACY_BROWSER") == "1") {
+                    string legacyPort = Environment.GetEnvironmentVariable("TEMPERA_PORT") ?? "8080";
+                    int number; if (!int.TryParse(legacyPort, out number) || number < 1 || number > 65535) throw new Exception("잘못된 콘솔 포트");
                     Process.Start(new ProcessStartInfo("http://127.0.0.1:" + number) { UseShellExecute = true });
                 }
+                Phase("바로가기를 만드는 중입니다...", 98, "거의 완료", false);
+                InstallShortcuts();
+                CloseStatus();
+                LaunchApp();
                 return 0;
             }
         } catch (Exception e) {
-            Console.Error.WriteLine(e.Message);
+            CloseStatus();
             if (Environment.GetEnvironmentVariable("TEMPERA_SETUP_NO_BROWSER") != "1") MessageBox.Show(e.Message, "Tempera 설치");
             return 1;
         }

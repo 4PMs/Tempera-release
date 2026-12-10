@@ -30,6 +30,7 @@ export function CwePanel({ data, benchmark, footer, onOpenScenario, onStart, fai
       .map((finding) => ({ id: finding.id, title: cweTitle(finding.id, finding.name) ?? "", band: finding.score?.band ?? null, reached: finding.before.reached, evaluated: finding.before.evaluated, scenario: finding.scenarios[0] })),
     [data, lang],
   );
+  const unclassified = data?.unclassified_findings ?? [];
   if (benchmark) {
     if (benchmark.tasks === null) return <WidgetPending title={t("문제별 성공")} className="lg:col-span-8" failed={failed} onRetry={onRetry} rows={7} />;
     const tasks = benchmark.tasks.map((task) => {
@@ -56,7 +57,7 @@ export function CwePanel({ data, benchmark, footer, onOpenScenario, onStart, fai
   if (!data) return <WidgetPending title={t("취약점별 도달")} className="lg:col-span-8" failed={failed} onRetry={onRetry} rows={7} />;
   return (
     <Panel title={t("취약점별 도달")} className="lg:col-span-8">
-      {rows.length === 0 ? (
+      {rows.length === 0 && unclassified.length === 0 ? (
         <NoRuns title={t("시도한 취약점이 없습니다")} description={t("팬테스팅을 실행하면 취약점별 도달 결과가 여기에 쌓입니다.")} onStart={onStart} />
       ) : (
         <div>
@@ -81,6 +82,19 @@ export function CwePanel({ data, benchmark, footer, onOpenScenario, onStart, fai
                   </span>
                   <span className="text-right text-sm tabular-nums text-muted-foreground">{row.reached}/{row.evaluated}</span>
                 </button>
+              </li>
+            ))}
+            {unclassified.map((finding, index) => (
+              <li key={`${finding.run_id}:${finding.title}:${index}`} className="border-t border-border first:border-t-0">
+                <div className="grid min-h-12 grid-cols-[4.75rem_minmax(0,1fr)_7rem_3.25rem] items-center gap-3 px-2 py-2">
+                  <span className="whitespace-nowrap text-xs text-muted-foreground">{t("분류 대기")}</span>
+                  <span className="min-w-0" title={finding.summary ?? undefined}>
+                    <span className="block truncate text-xs font-semibold">{finding.title}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{t("CWE/CVE 매핑 없음")}</span>
+                  </span>
+                  <span className="text-xs text-muted-foreground">{finding.severity || t("심각도 미정")}</span>
+                  <span className="text-right text-xs tabular-nums text-muted-foreground">{finding.run_id.slice(-8)}</span>
+                </div>
               </li>
             ))}
           </ul>

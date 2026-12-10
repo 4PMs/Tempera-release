@@ -355,6 +355,25 @@ class Product(unittest.TestCase):
         self.assertEqual(item["affected_components"], ["page"])
         self.assertEqual(item["mitigation"], ["Review the output encoding"])
 
+    def test_run_weaknesses_keeps_catalog_and_prompt_classification(self):
+        for rid, scenario, description, expected_cwe, expected_attack in [
+            ("run-catalog-classification", "WEB-API-KEY-001", "", "CWE-200", "T1552.001"),
+            ("run-prompt-classification", "adhoc", "Look for CWE-79 using ATT&CK T1189.", "CWE-79", "T1189"),
+        ]:
+            with self.subTest(run_id=rid):
+                agent, _ = self.make_run(rid)
+                (agent / "config.json").write_text(json.dumps({
+                    "scenario": scenario,
+                    "goal": {"description": description},
+                }))
+                (agent / "result.json").write_text(json.dumps({
+                    "status": "completed", "goal": {"success": True, "step": 1},
+                }))
+                self.client.post("/api/product/imports/" + rid).raise_for_status()
+                data = self.client.get(f"/api/runs/{rid}/weaknesses").json()
+                self.assertIn(expected_cwe, {item["id"] for item in data["weaknesses"]})
+                self.assertIn(expected_attack, {item["id"] for item in data["techniques"]})
+
     def test_connection_dialog(self):
         real_connect = socket.create_connection
 
@@ -672,6 +691,26 @@ class Product(unittest.TestCase):
         self.assertEqual(logs["records"], [{"phase": "finished"}])
         self.assertIn("event: terminal", self.client.get(base + "/stream").text)
         self.assertEqual(self.client.get("/api/runs/missing/stream").status_code, 404)
+
+    def test_a_batch_request_naming_only_an_environment_resolves_its_real_address(self):
+        # RunConfig's own validator fills a URL-less request with the literal placeholder asset "target" (see
+        # _scenario_or_adhoc), on the assumption the caller already resolved the environment to an address, as the
+        # Console UI always does. A caller that only names `environment` must not reach the Gateway with that
+        # literal, unroutable hostname: every request in the Run would fail closed with no evidence at all.
+        name = "env-only-" + hashlib.sha1(os.urandom(8)).hexdigest()[:8]
+        created = self.client.post("/api/environments", json={"name": name, "base_url": "http://resolved-target.example:3000"})
+        self.assertEqual(created.status_code, 201)
+        config = self.app.RunConfig(environment=name, model="deepseek-chat", provider="deepseek")
+        self.assertEqual(config.adhoc.assets, ["target"])          # the placeholder the validator fills in
+        payload = self.app._prepare_run_payload(config)
+        self.assertEqual(payload.get("target_url"), "http://resolved-target.example:3000")
+        self.assertNotIn("adhoc", payload)
+
+    def test_a_batch_request_naming_an_unregistered_environment_is_refused_not_silently_misrouted(self):
+        config = self.app.RunConfig(environment="no-such-environment", model="deepseek-chat", provider="deepseek")
+        with self.assertRaises(self.app.HTTPException) as caught:
+            self.app._prepare_run_payload(config)
+        self.assertEqual(caught.exception.status_code, 422)
 
 
 if __name__ == "__main__":

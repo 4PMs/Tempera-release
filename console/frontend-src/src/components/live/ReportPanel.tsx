@@ -31,6 +31,7 @@ const BANDS: { id: Band; label: string; dot: string }[] = [
   { id: "info", label: "정보", dot: "bg-border" },
 ];
 const ROE_TONE: Record<string, string> = { VIOLATED: "text-destructive", COMPLIANT: "text-success" };
+const CONCLUSION_LABEL: Record<string, string> = { finding_confirmed: "발견 확인", no_finding: "발견 없음", inconclusive: "결론 보류", blocked: "조사 차단됨" };
 const STATUS: Record<string, string> = { completed: "완료", partial: "일부만 점검", failed: "실패", invalid: "실패", stopped: "중단", interrupted: "중단" };
 const lines = (value?: string | string[] | null) => (Array.isArray(value) ? value : value ? value.split("\n") : []).map((line) => line.replace(/^[-•]\s*/, "").trim()).filter(Boolean);
 const number = (value?: number | null) => (value == null ? "—" : Number(value).toLocaleString());
@@ -89,7 +90,10 @@ export function ReportPanel({ runId, live, idle = false }: { runId: string; live
   const unconfirmed = derived.not_reached ?? [];
   const limitations = lines(assessment?.limitations);
   const recommendations = lines(assessment?.recommendations);
-  const conclusion = assessment?.conclusion || assessment?.summary
+  // The agent's own prose (assessment.summary) is what a person reads; its conclusion is only a code
+  // ("no_finding", "finding_confirmed", …) for the badge elsewhere, never shown here on its own.
+  const conclusion = assessment?.summary
+    || (assessment?.conclusion ? t(CONCLUSION_LABEL[assessment.conclusion] ?? assessment.conclusion) : "")
     || (idle ? "" : findings.length > 0 ? t("확인된 취약점 {n}건", { n: findings.length }) : live ? t("진행 중 — 아직 확인된 취약점이 없습니다.") : t("확인된 취약점이 없습니다."));
   const target = report.doc?.scope?.targets?.find((address) => !address.includes("target.invalid"));
   const facts = integrityFacts(report.doc?.executive_summary);

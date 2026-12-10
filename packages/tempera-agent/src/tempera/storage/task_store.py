@@ -1509,7 +1509,10 @@ class TaskStore:
                                 (parent_id, exp)).fetchone():
                 raise ValueError('intent parent must belong to this task')
             node_id = self._node(db, exp, 'intent', 'open', _text(summary), origin, priority)
-            contract_id = payload['intent_id'] or f'intent-{task_id}-{task["worker_revision"] + 1}-{index}'
+            # node_id (the DB's own auto-increment key) is unique on its own, unlike worker_revision: two planner
+            # rounds can commit at the same worker_revision (e.g. back-to-back heartbeat replans while a worker is
+            # still stuck), and index alone would then collide across those rounds.
+            contract_id = payload['intent_id'] or f'intent-{task_id}-{node_id}'
             if contract_id in local_ids or self._intent_node_id(db, exp, contract_id) is not None:
                 raise ValueError(f'duplicate intent_id: {contract_id}')
             payload['intent_id'] = contract_id

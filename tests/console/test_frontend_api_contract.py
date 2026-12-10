@@ -3,6 +3,13 @@
 from fastapi.testclient import TestClient
 
 
+def test_legacy_benchmark_runtime_is_accepted_as_the_current_runtime():
+    from console.contracts.models import RunConfig
+
+    config = RunConfig(model="deepseek-chat", target_url="http://127.0.0.1:9", agent_runtime="benchmark")
+    assert config.agent_runtime == "tempera_agent"
+
+
 def test_scenario_draft_round_trip_and_run_preset_routes(monkeypatch, tmp_path):
     monkeypatch.setenv("TEMPERA_STATE", str(tmp_path / "state"))
     monkeypatch.setenv("TEMPERA_KEYS", str(tmp_path / "keys"))

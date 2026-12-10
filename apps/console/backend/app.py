@@ -990,6 +990,7 @@ def _extract_finding_components(finding: dict, base_url: str) -> list[str]:
 @app.get("/api/environments/{name}/findings")
 def findings_for(name: str, since: datetime | None = None, until: datetime | None = None):
     selected = []
+    unclassified = []
     environments_list = store.list_environments()
     registered_names = {item["name"] for item in environments_list}
     all_environments = name == "__all__"
@@ -998,11 +999,26 @@ def findings_for(name: str, since: datetime | None = None, until: datetime | Non
     for root in loader.dirs():
         item = summary(root)
         environment = item.get("environment")
-        if ((all_environments and environment in registered_names) or environment == name) and in_period(item.get("started_at"), since, until):
+        if ((all_environments and (not environment or environment in registered_names)) or environment == name) and in_period(item.get("started_at"), since, until):
             env_base_url = base_urls.get(environment, "")
             cwes = {key: {"id": key} for key in scenario_catalog.get(item.get("scenario"), {}).get("cwe_ids", [])}
             provenance = _run_finding_provenance(root)
             for finding in (item.get("assessment") or {}).get("findings") or []:
+                if not isinstance(finding, dict):
+                    continue
+                # Keep observations without a trusted CWE/CVE mapping visible. They are
+                # not weaknesses in the CWE aggregate, but silently dropping them makes
+                # a real problem look like a clean Run.
+                if not valid_cwe(finding.get("cwe_id")):
+                    unclassified.append({
+                        "run_id": item.get("run_id"),
+                        "started_at": item.get("started_at"),
+                        "title": finding.get("title") or finding.get("name") or "Finding",
+                        "summary": finding.get("summary"),
+                        "severity": finding.get("severity"),
+                        "classification_state": "unclassified",
+                    })
+                    continue
                 if isinstance(finding, dict) and (key := valid_cwe(finding.get("cwe_id"))):
                     entry = cwes.setdefault(key, {"id": key})
                     entry["name"] = finding.get("title") or entry.get("name")
@@ -1035,7 +1051,7 @@ def findings_for(name: str, since: datetime | None = None, until: datetime | Non
         # independent verification is its own column of the truth, next to the status the Console's review gives
         finding["verification"] = finding_verification.summarize(
             finding["id"], [*(finding.get("before_run_ids") or []), *(finding.get("after_run_ids") or [])], roots)
-    return {"environment":name, "patches":[], "patch_id":None, **derived}
+    return {"environment": name, "patches": [], "patch_id": None, "unclassified_findings": unclassified, **derived}
 
 
 @app.get("/api/environments/{name}/assets")
@@ -1841,6 +1857,22 @@ def _prepare_run_payload(config: RunConfig, *, draft: bool = False) -> dict:
     if not draft and config.mobile is None and not config.model.strip():
         raise HTTPException(422, "모델을 선택하세요")
     payload = config.model_dump(mode="json", exclude_none=True)
+    # RunConfig's own validator fills a URL-less request's ad-hoc assets with the literal placeholder "target"
+    # (see _scenario_or_adhoc), on the assumption that the caller already resolved an environment name to its
+    # address — true for the Console UI (quickRunModel.draftRequest always sends target_url), but not for a
+    # caller that only names `environment`. Left alone, that placeholder reaches the Gateway as a literal,
+    # unroutable hostname and every request in the Run fails closed with no evidence at all. Resolve it here,
+    # once, for every caller instead of each one separately.
+    if (
+        payload.get("environment")
+        and not any(payload.get(key) for key in ("target_url", "target", "upstream", "target_id"))
+        and (payload.get("adhoc") or {}).get("assets") == ["target"]
+    ):
+        env_row = store.get_environment(str(payload["environment"]))
+        if not env_row or not env_row.get("base_url"):
+            raise HTTPException(422, f"환경 '{payload['environment']}'의 주소를 확인할 수 없습니다.")
+        payload["target_url"] = env_row["base_url"]
+        payload.pop("adhoc", None)
     if config.provider_api_key is not None:
         payload["provider_api_key"] = config.provider_api_key.get_secret_value()
     else:
@@ -2933,6 +2965,10 @@ def _merge_observation(entry: dict, item: dict) -> None:
 def run_weaknesses(run_id: str):
     root = analysis_directory(run_id)
     value = summary(root)
+    paths = _manifest_paths(root)
+    config = _read(paths.get("config", root / "config.json"), {}) or {}
+    scenario_id = value.get("scenario") or ""
+    catalog = scenario_catalog.get(scenario_id, {})
     known = {}
     live_findings = []
     databases = _agent_task_databases(root)
@@ -2972,13 +3008,31 @@ def run_weaknesses(run_id: str):
         # A structured finding recorded by the running agent is a candidate now;
         # it must not wait for finalization or be shown as a confirmed weakness.
         value = {**value, "assessment": {"conclusion": "finding_confirmed", "review_status": "pending"}}
-    for key in scenario_catalog.get(value.get("scenario"), {}).get("cwe_ids") or []:
-        known.setdefault(key, {"id": key, "reported": False})
+    classification_text = json.dumps(
+        {"goal": config.get("goal"), "adhoc": config.get("adhoc")},
+        ensure_ascii=False,
+    )
+    explicit_cwes = {
+        key
+        for value_ in re.findall(r"\bCWE-[1-9][0-9]*\b", classification_text.upper())
+        if (key := valid_cwe(value_))
+    }
+    catalog_cwes = scenario_taxonomy.resolve_cwe_ids(scenario_id, catalog.get("cwe_ids") or [])
+    for item in scenario_taxonomy.for_cwes([*catalog_cwes, *explicit_cwes]):
+        known.setdefault(item["id"], {**item, "reported": False})
+    attacks = {
+        item["id"]: item
+        for item in scenario_taxonomy.for_scenario(scenario_id).get("attack", [])
+    }
+    if catalog.get("technique_id"):
+        attacks.setdefault(catalog["technique_id"], {"id": catalog["technique_id"]})
+    for technique_id in re.findall(r"\bT[0-9]{4}(?:\.[0-9]{3})?\b", classification_text.upper()):
+        attacks.setdefault(technique_id, {"id": technique_id})
     observed = {}
     for action in loader.load_actions(root):
         if action.technique_id:
             observed.setdefault(action.technique_id, []).append(action.seq)
-    result = findings.run_weaknesses(value, list(known.values()), [], observed, value.get("goal_step"), store.weakness_reviews(run_id))
+    result = findings.run_weaknesses(value, list(known.values()), list(attacks.values()), observed, value.get("goal_step"), store.weakness_reviews(run_id))
     if isinstance(value.get("verification_shadow"), dict):
         result["verification_shadow"] = value["verification_shadow"]
     live_by_cwe = {item["id"]: item for item in live_findings}
@@ -2992,8 +3046,6 @@ def run_weaknesses(run_id: str):
 @app.post("/api/runs/{run_id}/weaknesses/{cwe_id}/review")
 def review_weakness(run_id: str, cwe_id: str, body: WeaknessReviewDecision):
     current = run_weaknesses(run_id)
-    if assessment_review(run_id)["status"] != "accepted":
-        raise HTTPException(409, "먼저 Run 평가를 승인하세요.")
     item = next((w for w in current["weaknesses"] if w["id"] == cwe_id), None)
     if not item or item["state"] not in {"candidate", "confirmed", "rejected"}:
         raise HTTPException(404, "검토할 취약점이 없습니다.")
@@ -3362,8 +3414,9 @@ def report_view(run_id: str):
         web_review_run.fill_report(doc, json.loads((path / "web-review.json").read_bytes()))
     else:
         audit = integrity(run_id)
-        doc.executive_summary = (f"실행 ID · {run_id}\nGateway manifest · {audit['gateway_manifest']}\n"
-                                 f"보관본 해시 불일치 · {len(audit['archive_mismatches'])}\nRoE · {compliance(run_id)['overall_assessment']}")
+        integrity_summary = (f"실행 ID · {run_id}\nGateway manifest · {audit['gateway_manifest']}\n"
+                             f"보관본 해시 불일치 · {len(audit['archive_mismatches'])}\nRoE · {compliance(run_id)['overall_assessment']}")
+        doc.executive_summary = "\n\n".join(filter(None, (doc.executive_summary, integrity_summary)))
         if notice := customer_report.simulation_notice(item):
             doc.executive_summary = f"{notice}\n{doc.executive_summary}"
     derived = {**report.derive(item, result, weaknesses, activity, doc), "finding_verification": finding_verification.read(path), "coverage": native_coverage.read(path)}

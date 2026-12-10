@@ -19,7 +19,10 @@ export function latestFindings(findings: Finding[]): Finding[] {
 
 /** The newest Runs of the environment, a Run still going first among equals by being the newest. */
 export function latestRuns(runs: PageRun[], findings: Finding[]): PageRun[] {
-  return scopedRuns(runs, findings).sort((a, b) => (b.started_at ?? "").localeCompare(a.started_at ?? ""));
+  // An environment can have real Runs before the agent has produced a trusted
+  // CWE/CVE mapping. Do not make the Run history disappear in that state.
+  const visible = findings.length > 0 ? scopedRuns(runs, findings) : runs;
+  return visible.sort((a, b) => (b.started_at ?? "").localeCompare(a.started_at ?? ""));
 }
 
 /** What the home is narrowed to by a click on a cell of the mini matrix. */

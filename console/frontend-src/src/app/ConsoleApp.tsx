@@ -85,7 +85,7 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
     try { localStorage.setItem("tempera-assistant-enabled", String(enabled)); } catch { /* storage unavailable */ }
   };
   const { scenarios, setScenarios, loading: scenariosLoading, error: scenariosError, reload: reloadScenarios } = useScenarios();
-  const { runs, selected, setSelected, actions, error, historyLoaded, running, activeRuns, batchProgress, start, stop, remove } = useRuns(route, navigate);
+  const { runs, selected, setSelected, actions, error, historyLoaded, running, activeRuns, batchProgress, start, stop, remove, lastStartedRunId } = useRuns(route, navigate);
   // Run actions fail in the background (polling, stop, delete); a failure that is only stored would look like a button that did nothing.
   useEffect(() => { if (error) toast.error(error, { id: "runs-error" }); }, [error]);
 
@@ -106,9 +106,14 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
     return filterRunsByRange(runs, timeRange, live);
   }, [runs, timeRange]);
   /** 빠른 Run: reserves a draft Run and opens the monitor chat; the agent starts on the first message. */
+  const [quickPending, setQuickPending] = useState(false);
   const startQuick = async () => {
+    // One press, one Run: the second press of a double click waits on the first instead of reserving another draft.
+    if (quickPending) return;
+    setQuickPending(true);
     try { navigate({ page: "monitor", runId: await createQuickDraft() }); }
     catch (error) { toast.error(error instanceof Error ? t(error.message) : t("시작하지 못했습니다")); }
+    finally { setQuickPending(false); }
   };
   /** Starting a pentest is a page of its own; a scenario can be preselected on the way in. */
   const openStart = (scenarioId?: string, model?: string) => {
@@ -214,10 +219,20 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
   useEffect(() => {
     if (!watchingFor) return undefined;
     const fresh = runs.find((run) => !watchingFor.has(run.run_id) && !run.run_id.startsWith("ui-"));
-    if (fresh) { setWatchingFor(null); navigate({ page: "monitor", runId: fresh.run_id }); return undefined; }
-    const timer = setTimeout(() => setWatchingFor(null), 30_000);
-    return () => clearTimeout(timer);
+    if (fresh) { setWatchingFor(null); navigate({ page: "monitor", runId: fresh.run_id }); }
+    return undefined;
   }, [watchingFor, runs]);
+  // The 30s timeout is separate from the polling effect: a refresh that brings
+  // no new Run must not restart the clock and leave the launch page spinning.
+  useEffect(() => {
+    if (!watchingFor) return undefined;
+    const timer = setTimeout(() => {
+      setWatchingFor(null);
+      setStartKey((key) => key + 1);
+      toast.error(t("Run이 30초 안에 나타나지 않았습니다. 시작 화면으로 돌아갑니다."));
+    }, 30_000);
+    return () => clearTimeout(timer);
+  }, [watchingFor]);
   // Under "Run 실행": the Runs going now first, then the newest, three in all.
   const sidebarRuns = useMemo(() => {
     const listed = runs.filter((run) => !run.run_id.startsWith("ui-"));
@@ -249,7 +264,7 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
           />
           <div className="flex min-h-0 min-w-0 flex-1">
           {(page === "start" || (page === "monitor" && monitorPane)) && (
-            <RunPane runs={runs.filter((run) => !run.run_id.startsWith("ui-"))} kind={page === "start" ? startEnvironmentKind : route.page === "monitor" ? benchmarkRunReference(route.runId)?.kind ?? "js" : "js"} openRunId={route.page === "monitor" ? route.runId : undefined} titleOf={runTitle} onNew={() => openStart()} onQuick={() => void startQuick()} onOpen={(runId) => navigate({ page: "monitor", runId })} onStop={(run) => void stop(run)} onDelete={async (run) => { await remove(run); if (route.page === "monitor" && route.runId === run.run_id) openStart(); }} />
+            <RunPane runs={runs.filter((run) => !run.run_id.startsWith("ui-"))} kind={page === "start" ? startEnvironmentKind : route.page === "monitor" ? benchmarkRunReference(route.runId)?.kind ?? "js" : "js"} openRunId={route.page === "monitor" ? route.runId : undefined} titleOf={runTitle} onNew={() => openStart()} onQuick={() => void startQuick()} quickPending={quickPending} onOpen={(runId) => navigate({ page: "monitor", runId })} onStop={(run) => void stop(run)} onDelete={async (run) => { await remove(run); if (route.page === "monitor" && route.runId === run.run_id) openStart(); }} />
           )}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {/* On a phone the sidebar is a closed sheet, so the page name the active row would give is shown here instead. */}
@@ -268,7 +283,11 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
           ) : page === "roe" ? (
             <RoePage author={user?.name || user?.email || ""} key={route.page === "roe" ? route.environmentId || "all" : "all"} environmentId={route.page === "roe" ? route.environmentId : undefined} onBack={route.page === "roe" && route.environmentId ? () => navigate({ page: "environments", name: route.environmentId }) : undefined} />
           ) : page === "start" ? (
-            <StartPage key={startKey} scenarios={scenarios} scenariosLoading={scenariosLoading} scenarioRequest={scenarioRequest} knownModels={knownModels} start={start} onStarted={() => setWatchingFor(new Set(runs.map((run) => run.run_id)))} onBenchmarkStarted={(kind, jobId) => navigate({ page: "monitor", runId: `benchmark-${kind}-${jobId}` })} onEnvironmentKindChange={setStartEnvironmentKind} />
+            <StartPage key={startKey} scenarios={scenarios} scenariosLoading={scenariosLoading} scenariosError={scenariosError} onRetryScenarios={reloadScenarios} scenarioRequest={scenarioRequest} knownModels={knownModels} start={start} onStarted={() => {
+              const runId = lastStartedRunId.current;
+              if (runId) { setWatchingFor(null); navigate({ page: "monitor", runId }); return; }
+              setWatchingFor(new Set(runs.map((run) => run.run_id)));
+            }} onBenchmarkStarted={(kind, jobId) => navigate({ page: "monitor", runId: `benchmark-${kind}-${jobId}` })} onEnvironmentKindChange={setStartEnvironmentKind} />
           ) : page === "scenarios" ? (
             <ScenarioLibraryPage
               scenarios={scenarios}

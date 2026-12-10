@@ -207,6 +207,26 @@ class WhichApprovalTheControlOffers(unittest.TestCase):
         self.assertEqual((control["pending"]["step"], control["pending"]["approval_id"], control["pending"]["count"]), (1, "ap-1", 2))
 
 
+class IdempotentStart(unittest.TestCase):
+    def test_the_same_key_returns_the_run_it_already_started(self):
+        script = "import time; time.sleep(0.2)"
+        popen = local_orchestrator.subprocess.Popen
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(
+                local_orchestrator.subprocess, "Popen",
+                lambda command, **kwargs: popen([sys.executable, "-c", script], **kwargs)):
+            orchestrator = LocalOrchestrator(Path(tmp) / "runs", Path(tmp) / "keys")
+            request = {"target_url": "http://127.0.0.1:9", "provider": "ollama", "model": "m",
+                       "initial_instruction": "review"}
+            first = orchestrator.start(request, idempotency_key="same-key")
+            second = orchestrator.start(request, idempotency_key="same-key")
+            self.assertEqual(first["run_id"], second["run_id"])
+            self.assertEqual(len(list((Path(tmp) / "runs").iterdir())), 1)
+            # Windows keeps the log handle open until the child exits; let it
+            # close before TemporaryDirectory removes the tree.
+            for job in orchestrator._jobs.values():
+                job["process"].wait(timeout=5)
+
+
 class LargeOutput(unittest.TestCase):
     def test_a_large_agent_result_does_not_leave_the_run_running(self):
         script = ("import json;print(json.dumps({'engine':'t','task_id':1,'status':'done','facts':['x'*1000]*500}))")

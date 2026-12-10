@@ -45,6 +45,7 @@ class ScenarioTaxonomy:
         self._cwe: dict[str, dict[str, Any]] = payload.get("cwe", {})
         self._attack: dict[str, dict[str, Any]] = payload.get("attack", {})
         self._scenarios: dict[str, dict[str, list[str]]] = payload.get("scenarios", {})
+        self._cwe_attack_heuristics: dict[str, list[str]] = payload.get("cwe_attack_heuristics", {})
         for key in self._cwe:
             if not CWE_ID.fullmatch(key):
                 raise ValueError(f"malformed CWE id in catalog: {key}")
@@ -64,6 +65,12 @@ class ScenarioTaxonomy:
             for technique in links.get("attack", []):
                 if technique not in self._attack:
                     raise ValueError(f"scenario {scenario} names {technique}, which has no catalog entry")
+        for cwe, techniques in self._cwe_attack_heuristics.items():
+            if not CWE_ID.fullmatch(cwe):
+                raise ValueError(f"malformed CWE id in cwe_attack_heuristics: {cwe}")
+            for technique in techniques:
+                if technique not in self._attack:
+                    raise ValueError(f"cwe_attack_heuristics names {technique} for {cwe}, which has no catalog entry")
 
     def for_scenario(self, scenario_id: str) -> dict[str, list[dict[str, Any]]]:
         """Empty lists, not an error, for a scenario nobody has mapped yet: an unmapped scenario is unmeasured, not clean."""
@@ -76,7 +83,8 @@ class ScenarioTaxonomy:
     def for_cwes(self, cwe_ids: list[str]) -> list[dict[str, Any]]:
         """Resolve CWE ids supplied by the assembled scenario catalog."""
         return [self._cwe_entry(key) if key in self._cwe else
-                {"id": key, "name": self._cwe_reference.get(key, {}).get("name", key), "cvss": None, "owasp": None}
+                {"id": key, "name": self._cwe_reference.get(key, {}).get("name", key), "cvss": None, "owasp": None,
+                 "suspected_attack": self._attack_for_cwe(key)}
                 for key in cwe_ids]
 
     def resolve_cwe_ids(self, scenario_id: str, catalog_ids: list[str]) -> list[str]:
@@ -129,6 +137,7 @@ class ScenarioTaxonomy:
                 "owasp": {"id": category, **self._owasp[category]} if category in self._owasp else None,
                 "evidence_refs": [], "affected_components": [], "mitigation": [],
                 "cve_matches": [item for item in cve_matches if item.get("cwe_id") == key],
+                "suspected_attack": self._attack_for_cwe(key),
             })
             if entry["cvss"] is None and vector:
                 entry.update(cvss=vector, cvss_rationale=finding.get("cvss_rationale", ""))
@@ -141,7 +150,16 @@ class ScenarioTaxonomy:
         """The CWE with its OWASP Top 10 category resolved; `owasp` is None for a CWE the list does not map."""
         entry = {key_: value for key_, value in self._cwe[key].items() if key_ != "owasp"}
         category = self._cwe[key].get("owasp")
-        return {"id": key, **entry, "owasp": {"id": category, **self._owasp[category]} if category else None}
+        return {"id": key, **entry, "owasp": {"id": category, **self._owasp[category]} if category else None,
+                "suspected_attack": self._attack_for_cwe(key)}
+
+    def _attack_for_cwe(self, cwe_id: str) -> list[dict[str, Any]]:
+        """A short, best-guess list of ATT&CK techniques this CWE's own CAPEC attack patterns commonly lead to, for a
+        weakness no scenario link or agent-tagged step already names one for. Hand-picked from the CAPEC-to-ATT&CK and
+        CWE-to-CAPEC relationships MITRE publishes for each CWE here, not a formal machine-generated crosswalk — good
+        enough to point an analyst at the right neighborhood of techniques, never a substitute for one an agent step
+        actually observed. Empty for a CWE this catalog has no opinion on, which is "no guess", not "no technique"."""
+        return [{"id": tid, **self._attack[tid]} for tid in self._cwe_attack_heuristics.get(cwe_id, []) if tid in self._attack]
 
     def overview(self) -> dict[str, Any]:
         return {"notices": self._notices, "scenarios": {scenario: self.for_scenario(scenario) for scenario in self._scenarios}}

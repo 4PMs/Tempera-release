@@ -1,7 +1,7 @@
 import unittest
 
 from console.backend.runs.agent_findings import build_assessment
-from console.backend.reporting.report import ReportDoc, derive
+from console.backend.reporting.report import ReportDoc, derive, seed
 
 
 class NovelFindingContract(unittest.TestCase):
@@ -46,6 +46,26 @@ class NovelFindingContract(unittest.TestCase):
         )
         self.assertEqual(derived["assessment"]["unclassified_findings"][0]["novelty_state"], "unknown")
         self.assertEqual(derived["assessment"]["unclassified_findings"][0]["review_state"], "expert_review_required")
+
+    def test_report_seed_uses_finished_assessment_in_its_summary(self):
+        doc = seed(
+            {"run_id": "finished", "started_at": "2026-12-10T00:00:00Z", "assessment": {
+                "summary": "The assessment completed.",
+                "limitations": ["Impact was not measured."],
+                "recommendations": ["Review the exposed endpoint."],
+                "findings": [{"title": "Exposed configuration", "summary": "A sensitive configuration was reachable.", "evidence_refs": ["agent:1"]}],
+            }},
+            {"target_url": "https://example.test"},
+            {"finished_at": "2026-12-10T00:01:00Z"},
+            {"weaknesses": [], "techniques": []},
+            [],
+        )
+        self.assertIn("The assessment completed.", doc.executive_summary)
+        self.assertIn("Impact was not measured.", doc.executive_summary)
+        self.assertIn("Review the exposed endpoint.", doc.executive_summary)
+        self.assertEqual(len(doc.findings), 1)
+        self.assertEqual(doc.findings[0].title, "Exposed configuration")
+        self.assertIn("Review the exposed endpoint.", doc.findings[0].recommendation)
 
 
 if __name__ == "__main__":

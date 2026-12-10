@@ -12,7 +12,29 @@
 
 [문서](docs/README.md) · [다운로드](https://github.com/4PMs/Tempera-release/releases) · [English](README.en.md) · [한국어](README.md)
 
-<!-- 제품 시연 동영상은 준비되면 여기에 추가합니다. -->
+<p align="center">
+  <img src="docs/readme/demo.gif" alt="Tempera Console 데모: 실행 요청부터 실시간 관측, 발견 사항까지" width="100%">
+</p>
+
+<p align="center">
+  <sub>실제로 동작하는 화면입니다 — OWASP Juice Shop(로컬 더미 타겟)을 상대로 한 평가 Run을 그대로 녹화했습니다. 고화질 영상은 <a href="docs/readme/demo.mp4">docs/readme/demo.mp4</a>.</sub>
+</p>
+
+### Table of Contents
+
+- [Overview](#overview)
+- [Key Features](#key-features)
+- [Product Tour](#product-tour)
+- [Quick Start](#quick-start)
+- [Architecture](#architecture)
+- [Supported Models & Environments](#supported-models--environments)
+- [Benchmarks](#benchmarks)
+- [Roadmap](#roadmap)
+- [Documentation](#documentation)
+- [Contributing](#contributing)
+- [Responsible Use & Security](#responsible-use--security)
+- [라이선스](#라이선스)
+- [Acknowledgements](#acknowledgements)
 
 ## Overview
 
@@ -94,14 +116,44 @@ flowchart LR
 
 ## Product Tour
 
-<!-- 주요 제품 화면 이미지는 준비되면 여기에 추가합니다. -->
+실제 Console 화면입니다(민감한 평가 대상 정보는 전부 로컬 더미 타겟 기준). 각 화면은 실시간으로 갱신되는 라이브 데이터이며, 목업이 아닙니다.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/readme/screenshots/overview.png" alt="Console Overview" width="100%">
+<p><b>Console Overview.</b> 등록된 환경과 전체 Run 추이, 결과 분포를 한눈에 봅니다.</p>
+</td>
+<td width="50%" valign="top">
+<img src="docs/readme/screenshots/live-run.png" alt="Live Run" width="100%">
+<p><b>Live Run.</b> Agent의 판단과 요청·응답을 실시간 스트리밍으로 관측하고, 필요하면 바로 개입합니다.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/readme/screenshots/run-summary.png" alt="Run Summary" width="100%">
+<p><b>Run 요약.</b> 결과, CVSS, 교전 규칙 위반, 소요 시간·비용, 분류된 취약점을 한 화면에 정리합니다.</p>
+</td>
+<td width="50%" valign="top">
+<img src="docs/readme/screenshots/attack-flow.png" alt="Attack Surface Graph" width="100%">
+<p><b>공격 표면 그래프.</b> Agent가 실제로 건드린 엔드포인트를 네트워크 그래프로 펼쳐, 공격 표면이 어떻게 넓어졌는지 한눈에 봅니다.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/readme/screenshots/agent-steps.png" alt="Agent Steps" width="100%">
+<p><b>에이전트 단계.</b> 모델 호출과 도구 호출을 단계별로 펼쳐 보고, 입력·출력 전체를 그대로 확인합니다.</p>
+</td>
+<td width="50%" valign="top">
+<img src="docs/readme/screenshots/findings.png" alt="Findings" width="100%">
+<p><b>취약점 항목.</b> CWE로 분류된 발견 사항과 검토 상태를 추적하며, 사람의 승인 전에는 확정으로 표시하지 않습니다.</p>
+</td>
+</tr>
+</table>
 
 | 화면 | 설명 |
 | --- | --- |
-| Console Overview | 등록된 환경, 평가 실행, 주요 상태 정보. |
 | Rules of Engagement | 평가의 대상 범위, 정책, 승인 설정. |
-| Live Run | 실행 진행 상황과 일시정지·재개·유도·종료 제어. |
-| Findings & Evidence | 발견 사항과 연결된 Agent 및 Gateway 기록. |
 | Reporting | 평가 보고서 검토 및 내보내기. |
 | Retest | 재점검 및 비교 작업은 검증 중이며 배포에 따라 제공 여부가 다를 수 있습니다. |
 
@@ -176,3 +228,5 @@ flowchart LR
 ## Acknowledgements
 
 Tempera를 개발하고 평가하는 기여자와 유지관리자에게 감사드립니다. 프로젝트는 제3자 소프트웨어도 사용하므로 저작자 표시와 이용 조건은 각 의존성 명세 및 상위 프로젝트 라이선스를 확인하세요.
+
+이 README의 스크린샷과 데모 영상은 [OWASP Juice Shop](https://owasp.org/www-project-juice-shop/)을 로컬 더미 타겟으로 실행해 촬영했습니다 — 의도적으로 취약하게 설계된 공개 연습용 애플리케이션이며, 실제 평가 대상의 데이터는 포함되어 있지 않습니다.

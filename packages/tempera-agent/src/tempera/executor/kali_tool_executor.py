@@ -52,11 +52,10 @@ LONG_RUNNING_TOOLS: frozenset[str] = frozenset({
     "sqlmap",
 })
 
-# tmux 폴링 기본값: 최대 대기 시간(초)과 폴링 간격(초).
-_TMUX_POLL_TIMEOUT_S = 300
+# tmux 폴링 기본값: 최대 대기 시간(초)과 폴링 간격(초). nmap NSE 스크립트(vuln/default 카테고리 등)는
+# 대상에 따라 5분을 넘기는 일이 흔해, 짧은 plain 스캔 기준으로 잡았던 예전 기본값보다 넉넉히 둔다.
+_TMUX_POLL_TIMEOUT_S = 900
 _TMUX_POLL_INTERVAL_S = 3
-# 출력 안정화 판단을 위해 동일 출력이 연속으로 나오는 횟수.
-_TMUX_STABLE_COUNT = 2
 
 # Decepticon UntrustedOutputMiddleware 패턴: 도구 출력은 공격자 제어 가능하므로
 # 반드시 태그로 감싸 LLM이 prompt injection 위험을 인식하도록 한다.
@@ -202,13 +201,14 @@ class KaliToolExecutor(RouterAuthorizedExecutor):
             session.close()
             return _err(f"tmux send 실패: {type(exc).__name__}: {exc}")
 
-        # 출력이 안정화될 때까지 폴링한다. 안정화는 "도구가 끝났다"만 말해줄 뿐, 성공/실패는
-        # send_tracked()가 뒤이어 찍은 EXIT_MARKER에서 읽는다 (exit_code를 임의로 0으로 가정하지 않는다).
+        # 완료 신호는 오직 EXIT_MARKER의 등장 여부다. "출력이 몇 초간 안 바뀌면 끝난 것"이라는 안정화
+        # 추측은 쓰지 않는다 — nmap NSE 스크립트는 한 스크립트 안에서 수십 초씩 아무 출력 없이 조용히
+        # 돌아가는 것이 정상이라, 그 추측은 아직 돌고 있는 스캔을 "끝났다"고 오판해 세션을 강제로 닫아
+        # 버린다(그래서 EXIT_MARKER를 영영 못 찾는다). 짧은 plain 스캔(-sT/-sn/-sS)은 출력이 끊기는
+        # 구간이 짧아 이 오판이 잘 드러나지 않았을 뿐이다.
         deadline = time.monotonic() + self._tmux_timeout_s
-        prev_output = ""
-        stable_count = 0
-        final_output = ""
-        timed_out = True
+        current_output = ""
+        marker_match = None
         while time.monotonic() < deadline:
             time.sleep(_TMUX_POLL_INTERVAL_S)
             try:
@@ -217,21 +217,14 @@ class KaliToolExecutor(RouterAuthorizedExecutor):
             except Exception as exc:
                 session.close()
                 return _err(f"tmux read 실패: {type(exc).__name__}: {exc}")
-
-            if current_output == prev_output:
-                stable_count += 1
-                if stable_count >= _TMUX_STABLE_COUNT:
-                    final_output = current_output
-                    timed_out = False
-                    break
-            else:
-                stable_count = 0
-                prev_output = current_output
+            marker_match = EXIT_MARKER_RE.search(current_output)
+            if marker_match:
+                break
 
         session.close()
 
-        if timed_out:
-            # 도구가 제한 시간 안에 끝나지 않았다(또는 끝났는지 확인할 수 없다): 출력은 참고용으로
+        if marker_match is None:
+            # 제한 시간 안에 EXIT_MARKER가 찍히지 않았다: 아직 돌고 있었거나 멈춘 것이다. 출력은 참고용으로
             # 돌려주되, 성공으로 보고하지 않는다 — exit_code=0 가정은 멈춘 스캔도 성공으로 둔갑시킨다.
             return KaliToolExecutionResult.build(
                 action_id=action_id,
@@ -239,15 +232,15 @@ class KaliToolExecutor(RouterAuthorizedExecutor):
                 args=args,
                 container_id=container_id,
                 elapsed_ms=round((time.monotonic() - start) * 1000, 2),
-                stdout=prev_output,
-                error=f"{self._tmux_timeout_s}초 안에 끝나지 않았습니다 (pane 안정화 실패)",
+                stdout=current_output,
+                error=f"{self._tmux_timeout_s}초 안에 끝나지 않았습니다 (EXIT_MARKER 없음)",
                 wire_attempted=True,
             )
 
-        marker_match = EXIT_MARKER_RE.search(final_output)
-        exit_code = int(marker_match.group(1)) if marker_match else None
-        visible_output = final_output[:marker_match.start()].rstrip("\n") if marker_match else final_output
-        error = None if marker_match else "exit 상태를 확인하지 못했습니다 (EXIT_MARKER 없음)"
+        final_output = current_output
+        exit_code = int(marker_match.group(1))
+        visible_output = final_output[:marker_match.start()].rstrip("\n")
+        error = None
 
         return KaliToolExecutionResult.build(
             action_id=action_id,

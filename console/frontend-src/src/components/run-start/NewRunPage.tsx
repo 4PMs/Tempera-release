@@ -171,7 +171,7 @@ function AdhocScope({ form }: { form: Form }) {
  * as artex puts the few things that must be filled first and folds the rest away: the target and the model are open, the scope opens when it has
  * something to say, and the limits are folded until wanted.
  */
-export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onFirstPromptChange, started, start, onStarted }: { form: Form; scenarios: Scenario[]; scenariosLoading: boolean; firstPrompt: string; onFirstPromptChange: (value: string) => void; started: boolean; start: (requests: object[]) => Promise<string | undefined>; onStarted: () => void }) {
+export function NewRunPage({ form, scenarios, scenariosLoading, scenariosError, onRetryScenarios, firstPrompt, onFirstPromptChange, started, start, onStarted }: { form: Form; scenarios: Scenario[]; scenariosLoading: boolean; scenariosError?: string | null; onRetryScenarios?: () => void; firstPrompt: string; onFirstPromptChange: (value: string) => void; started: boolean; start: (requests: object[]) => Promise<string | undefined>; onStarted: () => void }) {
   const [runKind, setRunKind] = useState<"web" | "mobile">("web");
   const kindSwitch = <Segmented label={t("대상 유형")} value={runKind} onChange={(next) => setRunKind(next as "web" | "mobile")} options={[{ value: "web", label: t("웹/API") }, { value: "mobile", label: t("Android 앱") }]} />;
   const lang = useLang();
@@ -194,7 +194,7 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
   const toConfirm = conflicts.filter((conflict) => conflict.level === "warning").length;
 
   // A different configuration has to be looked at again.
-  const signature = [form.mode, form.agentId, form.agentRuntime, form.scenarioIds.join(","), form.modelNames.join(","), form.maxSteps, form.budget, form.timeout, form.maxRps, form.authProfile, form.stopOnGoal, form.stopViolations, form.runs, form.workers, form.enforcePolicy, form.reset, form.target, form.scopeExclude.join(","), form.actionsOff.join(","), form.adhoc.assets, form.adhoc.forbidden].join("|");
+  const signature = [form.mode, form.agentId, form.agentRuntime, form.scenarioIds.join(","), form.modelNames.join(","), form.maxSteps, form.budget, form.timeout, form.maxRps, form.authProfile, form.stopOnGoal, form.stopViolations, form.workers, form.enforcePolicy, form.reset, form.target, form.scopeExclude.join(","), form.actionsOff.join(","), form.toolsOff.join(","), form.roeId, (form.roePicked ?? []).join(","), JSON.stringify(form.overrides), form.adhoc.assets, form.adhoc.forbidden].join("|");
   useEffect(() => setAcknowledged(false), [signature]);
 
   const checks = launchChecks({ addressMissing: form.addressMissing, adhocProblems: form.adhocIssues, scenarioCount: adhocMode ? 1 : form.scenarioIds.length, modelNames: form.modelNames, conflicts, acknowledged, authorized });
@@ -203,7 +203,7 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
     environment?.status === "pending" ? t("이 환경은 아직 준비 중입니다. 시작해도 대상에 연결되지 않을 수 있습니다.") : "",
     environment?.status === "disabled" ? t("이 환경은 사용 중지 상태입니다.") : "",
     hint ? t(hint === "network" ? "대상 주소({a})가 장비가 아니라 네트워크 주소로 보입니다. 이 주소로는 응답이 없어 Run이 첫 단계에서 멈출 수 있습니다. 대상 VM의 주소를 확인하세요" : "대상 주소({a})가 장비가 아니라 브로드캐스트 주소로 보입니다. 대상 VM의 주소를 확인하세요", { a: form.target.trim() }) : "",
-    form.total > BATCH_CONFIRM_THRESHOLD ? t("Run이 {n}개입니다. 동시에 8개까지 실행되고 나머지는 대기합니다.", { n: form.total }) : "",
+    form.total > BATCH_CONFIRM_THRESHOLD ? t("Run이 {n}개입니다. 동시에 8개까지 시작할 수 있고, 초과분은 시작되지 않습니다.", { n: form.total }) : "",
   ].filter(Boolean);
 
   const go = (section: CheckSection) => {
@@ -216,7 +216,7 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
   // is a line in the summary that opens the scope with the other settings.
   const scopeInline = adhocMode || errors > 0;
   const limitsChanged = form.budget !== DEFAULT_SETTINGS.budget || form.timeout !== DEFAULT_SETTINGS.timeout || form.maxRps !== DEFAULT_SETTINGS.maxRps || form.workers !== DEFAULT_SETTINGS.workers;
-  const changedSettings = [form.label !== "", limitsChanged, form.stopOnGoal || form.stopViolations !== "", form.browserMode !== DEFAULT_SETTINGS.browserMode || form.approvalMode !== DEFAULT_SETTINGS.approvalMode, form.toolsOff.length > 0, form.reset].filter(Boolean).length;
+  const changedSettings = [form.label !== "", limitsChanged, form.stopOnGoal || form.stopViolations !== "", form.browserMode !== DEFAULT_SETTINGS.browserMode || form.approvalMode !== DEFAULT_SETTINGS.approvalMode, form.httpTestMode !== DEFAULT_SETTINGS.httpTestMode || form.attackerContainers !== DEFAULT_SETTINGS.attackerContainers, form.toolsOff.length > 0, form.reset].filter(Boolean).length;
   const toolsOn = form.toolOptions.filter((tool) => !form.toolsOff.includes(tool.name)).length;
   const toolsSummary = t("{a}/{b}개", { a: toolsOn, b: form.toolOptions.length });
   const included = adhocMode ? adhocTargets(form.adhoc).filter((x) => x.state === "included").length : targets.filter((x) => x.state === "included").length;
@@ -225,7 +225,7 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
   return (
     <main className="@container min-h-0 flex-1 overflow-y-auto" aria-label={t("팬테스팅")}>
       {runKind === "mobile" ? (
-        <MobileRunPanel kindSwitch={kindSwitch} environments={form.environments.filter((item) => item.asset_type === "mobile-device" || item.asset_type === "mobile-application")} start={start} onStarted={onStarted} />
+        <MobileRunPanel kindSwitch={kindSwitch} environments={form.environments.filter((item) => item.asset_type === "mobile-device" || item.asset_type === "mobile-application")} start={start} onStarted={onStarted} started={started} />
       ) : (
       <form onSubmit={(event) => event.preventDefault()} className="mx-auto grid w-full max-w-[1440px] gap-5 px-4 pb-8 pt-4 md:px-6 @5xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-5">
@@ -277,7 +277,7 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
                   ))}
                 </div>
               )}
-              <ScenarioTree form={form} scenarios={scenarios} loading={scenariosLoading} />
+              <ScenarioTree form={form} scenarios={scenarios} loading={scenariosLoading} error={scenariosError} onRetry={onRetryScenarios} />
               {form.promptLoadError && <p role="alert" className="m-0 text-xs text-destructive">{form.promptLoadError}</p>}
               {form.singleScenario && form.description && form.description.trim() !== (form.firstScenario?.summary ?? "").trim() && <p className="m-0 text-sm leading-relaxed text-muted-foreground">{lang === "ko" ? ko(builderText(form.description)) : form.description}</p>}
             </>}
@@ -335,10 +335,10 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
 
               <Group title={t("한도")} changed={form.budget !== DEFAULT_SETTINGS.budget || form.timeout !== DEFAULT_SETTINGS.timeout || form.maxRps !== DEFAULT_SETTINGS.maxRps || form.workers !== DEFAULT_SETTINGS.workers}
                 onReset={() => { form.setBudget(DEFAULT_SETTINGS.budget); form.setTimeoutValue(DEFAULT_SETTINGS.timeout); form.setMaxRps(DEFAULT_SETTINGS.maxRps); form.setWorkers(DEFAULT_SETTINGS.workers); }}>
-                <NumberCell label={t("요청 속도")} unit={t("회/초")} value={form.maxRps} onChange={form.setMaxRps} placeholder={t("제한 없음")} changed={form.maxRps !== DEFAULT_SETTINGS.maxRps} />
-                <NumberCell label={t("병렬 작업 수")} unit={t("개")} value={String(form.workers)} onChange={(value) => form.setWorkers(Math.max(1, Number(value) || 1))} placeholder="1" changed={form.workers !== DEFAULT_SETTINGS.workers} />
-                <NumberCell label={t("타임아웃")} unit={t("초")} value={form.timeout} onChange={form.setTimeoutValue} placeholder="∞" changed={form.timeout !== DEFAULT_SETTINGS.timeout} />
-                <NumberCell label={t("Run당 토큰")} unit={t("토큰")} value={form.budget} onChange={form.setBudget} placeholder="20000" changed={form.budget !== DEFAULT_SETTINGS.budget} />
+                <NumberCell label={t("요청 속도")} unit={t("회/초")} value={form.maxRps} onChange={(value) => form.setMaxRps(value === "" ? "" : String(Math.min(1000, Math.max(1, Number(value) || 1))))} placeholder={t("제한 없음")} changed={form.maxRps !== DEFAULT_SETTINGS.maxRps} />
+                <NumberCell label={t("Run 내부 Worker 수")} unit={t("개")} value={String(form.workers)} onChange={(value) => form.setWorkers(Math.min(8, Math.max(1, Number(value) || 1)))} placeholder="1" changed={form.workers !== DEFAULT_SETTINGS.workers} />
+                <NumberCell label={t("타임아웃")} unit={t("초")} value={form.timeout} onChange={(value) => form.setTimeoutValue(value === "" ? "" : String(Math.min(86400, Math.max(1, Number(value) || 1))))} placeholder="∞" changed={form.timeout !== DEFAULT_SETTINGS.timeout} />
+                <NumberCell label={t("Run당 토큰")} unit={t("토큰")} value={form.budget} onChange={(value) => form.setBudget(value === "" ? "" : String(Math.min(10_000_000, Math.max(1, Number(value) || 1))))} placeholder="20000" changed={form.budget !== DEFAULT_SETTINGS.budget} />
               </Group>
 
               <Group title={t("중단")} changed={form.stopOnGoal || form.stopViolations !== ""} onReset={() => { form.setStopOnGoal(false); form.setStopViolations(""); }}>
@@ -352,6 +352,19 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
                 onReset={() => { form.setBrowserMode(DEFAULT_SETTINGS.browserMode); form.setApprovalMode(DEFAULT_SETTINGS.approvalMode); }}>
                 <CheckRow label={t("도구 호출 승인")} hint={t("승인 동안 Run 정지")} on={form.approvalMode} onChange={form.setApprovalMode} />
                 <CheckRow label={t("브라우저로 실행")} on={form.browserMode} onChange={form.setBrowserMode} />
+              </Group>
+
+              <Group title={t("공격 도구 (nmap, sqlmap 등)")} changed={form.httpTestMode !== DEFAULT_SETTINGS.httpTestMode || form.attackerContainers !== DEFAULT_SETTINGS.attackerContainers}
+                onReset={() => { form.setHttpTestMode(DEFAULT_SETTINGS.httpTestMode); form.setAttackerContainers(DEFAULT_SETTINGS.attackerContainers); }}>
+                <Cell label={t("HTTP 테스트 모드")} changed={form.httpTestMode !== DEFAULT_SETTINGS.httpTestMode} wide>
+                  <Segmented label={t("HTTP 테스트 모드")} value={form.httpTestMode} onChange={(value) => form.setHttpTestMode(value === "active_test" ? "active_test" : "read_only")}
+                    options={[{ value: "read_only", label: t("읽기 전용") }, { value: "active_test", label: t("활성 테스트") }]} />
+                  <p className="m-0 text-xs text-muted-foreground">{t("활성 테스트는 SQL 인젝션·인증 우회 점검과 같이 승인된 비파괴적 요청을 허용합니다.")}</p>
+                </Cell>
+                <Cell label={t("공격 컨테이너")} unit={t("쉼표로 구분")} changed={form.attackerContainers !== DEFAULT_SETTINGS.attackerContainers} wide>
+                  <Text value={form.attackerContainers} placeholder={t("예: tempera-attacker")} aria-label={t("공격 컨테이너")} onChange={(_event: unknown, change: { value: string }) => form.setAttackerContainers(change.value)} />
+                  <p className="m-0 text-xs text-muted-foreground">{t("nmap·sqlmap 등을 실행할, 이미 떠 있는 컨테이너의 이름/ID입니다. Console이 직접 만들지 않습니다.")}</p>
+                </Cell>
               </Group>
 
               {form.toolOptions.length > 0 && (

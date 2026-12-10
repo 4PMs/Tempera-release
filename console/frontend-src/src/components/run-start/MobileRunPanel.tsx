@@ -26,11 +26,13 @@ export function MobileRunPanel({
   kindSwitch,
   start,
   onStarted,
+  started,
 }: {
   environments: Environment[];
   kindSwitch: ReactNode;
   start: (requests: object[]) => Promise<string | undefined>;
   onStarted: () => void;
+  started: boolean;
 }) {
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -81,12 +83,13 @@ export function MobileRunPanel({
   const canStart = Boolean(
     !loading && !loadError && selectedEnrollment
     && selectedEnrollment.approved_packages.includes(packageName)
-    && authorized && !submitting,
+    && authorized && !submitting && !started,
   );
   const ready = Boolean(!loading && !loadError && selectedEnrollment && selectedEnrollment.approved_packages.includes(packageName));
   const check = MOBILE_CHECKS.find((item) => item.id === checkId);
 
   const submit = async () => {
+    if (!canStart) return;
     setSubmitError("");
     try {
       const request = buildMobileRunRequest(deviceRef, packageName, checkId, environment);
@@ -165,8 +168,8 @@ export function MobileRunPanel({
         </div>
         <Checkbox checked={authorized} onChange={onAuthorized}>{t("이 기기와 앱을 점검할 권한이 있음을 확인합니다")}</Checkbox>
         {submitError && <p role="alert" className="m-0 text-sm text-destructive">{submitError}</p>}
-        <ActionButton size="lg" disabled={!canStart} onClick={() => void submit()} className="w-full text-sm font-medium disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100">{submitting ? t("시작하는 중…") : t("모바일 Run 시작")}</ActionButton>
-        {!canStart && !submitting && <p className="m-0 text-xs text-muted-foreground">{!ready ? t("기기와 앱을 선택하면 시작할 수 있습니다") : t("권한 확인에 체크하면 시작할 수 있습니다")}</p>}
+        <ActionButton size="lg" disabled={!canStart} onClick={() => void submit()} className="w-full text-sm font-medium disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100">{started ? t("시작했습니다 — Run을 여는 중…") : submitting ? t("시작하는 중…") : t("모바일 Run 시작")}</ActionButton>
+        {!canStart && !submitting && <p className="m-0 text-xs text-muted-foreground">{started ? t("Run을 여는 중…") : !ready ? t("기기와 앱을 선택하면 시작할 수 있습니다") : t("권한 확인에 체크하면 시작할 수 있습니다")}</p>}
       </aside>
     </form>
   );
