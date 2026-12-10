@@ -14,6 +14,8 @@ export type BatchRunPayload = LiveStatus & {
   scenario?: string | null;
   model?: string | null;
   provider?: string | null;
+  /** The target system the Run was started against; scopes the Run list. */
+  environment?: string | null;
 };
 export type BatchPayload = {
   job_id: string;
@@ -26,6 +28,7 @@ export type StartBatchRequest = {
   scenario?: unknown;
   model?: unknown;
   provider?: unknown;
+  environment?: unknown;
   runs_per_worker?: unknown;
   parallel_workers?: unknown;
 };
@@ -33,6 +36,8 @@ export type StartBatchRequest = {
 export type Run = RunSummary & {
   pressure_basis?: PressureBasis | string | null;
   pressure_bases?: PressureBasis[];
+  /** The target system the Run was started against; the sidebar environment scopes the list by it. */
+  environment?: string | null;
   started_at?: string | null;
   error?: string;
   state?: string;

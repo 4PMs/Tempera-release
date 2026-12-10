@@ -10,23 +10,27 @@ import { isHiddenRunModel } from "../components/run-start/runSettings";
 import { benchmarkRunReference } from "../components/run-analysis/benchmarkRuns";
 import type { LiveStatus } from "../types/live";
 import { reviewBeforeStart } from "../components/run-start/contractReview";
+import { environmentScope } from "./environment";
 
 const RUNS_CACHE_KEY = "tempera-runs-cache-v1";
 
-function readCachedRuns(): Run[] {
+/** The cache is per environment scope: a first paint must not show another environment's Runs. */
+const cacheKey = (scope?: string) => (scope ? `${RUNS_CACHE_KEY}:${scope}` : RUNS_CACHE_KEY);
+
+function readCachedRuns(scope?: string): Run[] {
   try {
-    const value = JSON.parse(sessionStorage.getItem(RUNS_CACHE_KEY) || "null");
+    const value = JSON.parse(sessionStorage.getItem(cacheKey(scope)) || "null");
     return Array.isArray(value) ? value : [];
   } catch {
     return [];
   }
 }
 
-function writeCachedRuns(runs: Run[]) {
+function writeCachedRuns(scope: string | undefined, runs: Run[]) {
   try {
     // Keep the cache small and disposable. It is only for first paint; the
     // server remains authoritative and refresh() replaces it in the background.
-    sessionStorage.setItem(RUNS_CACHE_KEY, JSON.stringify(runs.slice(0, 200)));
+    sessionStorage.setItem(cacheKey(scope), JSON.stringify(runs.slice(0, 200)));
   } catch {
     // Storage can be disabled or full; the live request still works.
   }
@@ -36,13 +40,15 @@ function writeCachedRuns(runs: Run[]) {
  * Everything the console knows about runs: the merged history + live batch list, the selected run
  * and its actions, polling while something is running, and start / stop / delete.
  */
-export function useRuns(route: Route, navigate: (route: Route) => void) {
-  const [runs, setRuns] = useState<Run[]>(readCachedRuns);
+export function useRuns(route: Route, navigate: (route: Route) => void, environment?: string | null) {
+  // The sidebar environment scopes the list: one target system at a time, or every one of them.
+  const scope = environmentScope(environment);
+  const [runs, setRuns] = useState<Run[]>(() => readCachedRuns(scope));
   const [selected, setSelected] = useState<Run>();
   const [actions, setActions] = useState<Action[]>([]);
   const [error, setError] = useState("");
   const [polling, setPolling] = useState(true);
-  const [historyLoaded, setHistoryLoaded] = useState(() => readCachedRuns().length > 0);
+  const [historyLoaded, setHistoryLoaded] = useState(() => readCachedRuns(scope).length > 0);
   const activeJobs = useRef(new Set<string>());
   const jobConfigs = useRef(new Map<string, StartBatchRequest>());
   // The canonical Run the last start produced, so the success toast and the
@@ -78,10 +84,14 @@ export function useRuns(route: Route, navigate: (route: Route) => void) {
     }
   }, [route, runs]);
 
+  // A scoped list holds this environment's Runs only. The Run the page has open stays in it even after the sidebar
+  // moved elsewhere, so a deep-linked Run page never silently swaps to a different Run.
+  const inScope = (run: Run) => !scope || run.environment === scope || run.run_id === openedRunId;
+
   const refresh = () =>
     Promise.all([
       api.getActiveBatches().catch(() => ({ job_ids: [] as string[] })),
-      api.getRuns(),
+      api.getRuns(undefined, scope),
     ])
       .then(([{ job_ids }, artifacts]: [{ job_ids: string[] }, Run[]]) => {
         job_ids.forEach((id) => activeJobs.current.add(id));
@@ -117,6 +127,7 @@ export function useRuns(route: Route, navigate: (route: Route) => void) {
               scenario: run.scenario ?? (config?.scenario == null ? undefined : String(config.scenario)),
               model: run.model ?? (config?.model == null ? undefined : String(config.model)),
               provider: run.provider ?? (config?.provider == null ? undefined : String(config.provider)),
+              environment: run.environment ?? (config?.environment == null ? undefined : String(config.environment)),
               goal_success: run.goal_success ?? undefined,
               termination_reason: run.termination_reason ?? undefined,
               roe_compliant: run.roe_compliant ?? undefined,
@@ -172,7 +183,7 @@ export function useRuns(route: Route, navigate: (route: Route) => void) {
         ].reduce<Run[]>((unique, run) => {
           if (!unique.some((item) => item.run_id === run.run_id)) unique.push(run);
           return unique;
-        }, []).map((run) => isHiddenRunModel(run.model) ? { ...run, model: undefined } : run);
+        }, []).map((run) => isHiddenRunModel(run.model) ? { ...run, model: undefined } : run).filter(inScope);
         const requestedRunId = route.page === "detail"
           ? route.runId
           : undefined;
@@ -200,7 +211,7 @@ export function useRuns(route: Route, navigate: (route: Route) => void) {
           });
           return unchanged ? current : x;
         });
-        writeCachedRuns(x);
+        writeCachedRuns(scope, x);
         // Replace the selected object even when the run_id is unchanged.
         // Keeping the old object made the list show stale live values (for
         // example 6/8 pending) while the terminal/evidence dock had already
@@ -217,14 +228,22 @@ export function useRuns(route: Route, navigate: (route: Route) => void) {
 
   useEffect(() => {
     refresh();
-  }, []);
+    // Switching the sidebar environment re-reads the list for the newly chosen scope instead of waiting for the
+    // next poll with the previous environment's Runs still on screen.
+  }, [scope]);
   useEffect(() => {
     // Keep the history warm even after the last Run finishes. The alert bell is
     // derived from this collection, so stopping all polling at terminal state
     // made new failures invisible until the user changed tabs or refreshed.
     const timer = setInterval(refresh, polling ? 3000 : 15000);
     return () => clearInterval(timer);
-  }, [polling]);
+  }, [polling, scope]);
+  useEffect(() => {
+    // Drop what the new scope excludes as soon as it is chosen; the fetch above replaces the list right after.
+    setRuns((current) => current.filter(inScope));
+    setSelected((current) => (current && inScope(current) ? current : undefined));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scope]);
   useEffect(() => {
     const refreshOnFocus = () => { refresh(); };
     window.addEventListener("focus", refreshOnFocus);

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Plus } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 import { api } from "../../api/client";
-import { useEnvironment } from "../../app/environment";
+import { environmentScope, useEnvironment } from "../../app/environment";
 import { Button } from "../ui/button";
 import { confirm } from "../ui/confirm";
 import { Input, Select, Textarea } from "../ui/input";
@@ -111,13 +111,14 @@ export function ScenarioBuilderPage({ environmentId, draftId, scenarioId, clone 
   const roe = useMemo(() => pickRoe(roes ?? [], targetId), [roes, targetId]);
   // What a registered scenario has done so far: its Runs, counted by what they showed.
   const [catalogRuns, setCatalogRuns] = useState<Array<{ goal_success?: boolean | null; roe_compliant?: boolean | null; status?: string | null }> | null>(null);
+  const catalogScope = environmentScope(selectedEnvironment);
   useEffect(() => {
     setCatalogRuns(null);
     if (!activeCatalogId) return undefined;
     let live = true;
-    (api.getRuns(activeCatalogId) as Promise<Array<{ goal_success?: boolean | null; roe_compliant?: boolean | null; status?: string | null }>>).then((runs) => { if (live) setCatalogRuns(Array.isArray(runs) ? runs : []); }).catch(() => { if (live) setCatalogRuns([]); });
+    (api.getRuns(activeCatalogId, catalogScope) as Promise<Array<{ goal_success?: boolean | null; roe_compliant?: boolean | null; status?: string | null }>>).then((runs) => { if (live) setCatalogRuns(Array.isArray(runs) ? runs : []); }).catch(() => { if (live) setCatalogRuns([]); });
     return () => { live = false; };
-  }, [activeCatalogId]);
+  }, [activeCatalogId, catalogScope]);
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const fileInput = useRef<HTMLInputElement>(null);
   const loadDrafts = () => Promise.all([...new Set([SHARED_ENVIRONMENT, targetId].filter(Boolean))].map((id) => api.getScenarioDrafts(id))).then((groups: Draft[][]) => [...new Map(groups.flat().map((item) => [item.id, item])).values()]);
