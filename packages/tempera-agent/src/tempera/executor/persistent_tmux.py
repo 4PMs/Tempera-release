@@ -8,6 +8,13 @@ from dataclasses import dataclass
 
 from tempera.executor.container_shell_executor import ContainerShellExecutor, resolve_container
 
+# Printed into the pane right after the tracked command, by a keystroke this module sends
+# itself (never built from `command` or any other caller-supplied text), so the real shell
+# exit status of a long-running tool can be read back out of `tmux capture-pane` text. tmux
+# has no API for a command's exit code; this is the standard way to recover one from a pane.
+EXIT_MARKER = "__TEMPERA_EXIT_CODE__"
+EXIT_MARKER_RE = re.compile(re.escape(EXIT_MARKER) + r":(\d+)")
+
 
 @dataclass(frozen=True)
 class TmuxRead:
@@ -35,11 +42,25 @@ class PersistentTmuxSession:
         return self.container.exec_run(command, demux=True)
 
     def send(self, command: str) -> None:
+        self._validate(command)
+        self._exec(["tmux", "send-keys", "-t", self.name, command, "Enter"])
+
+    def send_tracked(self, command: str) -> None:
+        """Like send(), and also queues a keystroke that prints the command's real exit
+        status once the shell returns to its prompt. The pty's input queue holds this
+        second line while the first is still running, so it always lands after it."""
+        self._validate(command)
+        self._exec(["tmux", "send-keys", "-t", self.name, command, "Enter"])
+        # A trusted literal, never interpolated with `command` or caller input: nothing here
+        # can carry shell metacharacters in from the outside.
+        marker_command = f'printf "\\n{EXIT_MARKER}:%s\\n" "$?"'
+        self._exec(["tmux", "send-keys", "-t", self.name, marker_command, "Enter"])
+
+    def _validate(self, command: str) -> None:
         parts = shlex.split(command, posix=True)
         executable = parts[0].rsplit("/", 1)[-1] if parts else ""
         if not parts or executable not in self.policy.allowed_commands or re.search(r"[;&|`$()<>\n\r]", command):
             raise ValueError("shell command is outside the read-only allowlist")
-        self._exec(["tmux", "send-keys", "-t", self.name, command, "Enter"])
 
     def read(self, lines: int = 200) -> TmuxRead:
         if type(lines) is not int or not 1 <= lines <= 2000:

@@ -274,9 +274,17 @@ class CapabilityContractMatchesCode(unittest.TestCase):
         from tempera.agents.capability import SUPPORTED
         from tempera.agents.pentest.agent import PENTEST_TOOLS
         from tempera.agents.strategy import planner
+        # kali_tool is the one offerable-but-conditional tool: planner_tools() only appends it when
+        # scope.allowed_container_ids names a container (see planner_tools()'s own docstring/tests),
+        # so it never shows up in the always-on _TOOLS list the way every other tool does.
         offered = {tool["function"]["name"] for tool in planner._TOOLS} - {"report_finding", "prove_goal"}
+        offered_with_a_container = {
+            tool["function"]["name"]
+            for tool in planner.planner_tools(capability_only=False, allowed_container_ids=("x",))
+        } - {"report_finding", "prove_goal"}
         self.assertEqual({item["tool"] for item in SUPPORTED}, set(PENTEST_TOOLS))
-        self.assertEqual(offered, set(PENTEST_TOOLS))
+        self.assertEqual(offered, set(PENTEST_TOOLS) - {"kali_tool"})
+        self.assertEqual(offered_with_a_container, set(PENTEST_TOOLS))
 
     def test_general_http_request_is_connected_and_unconnected_capabilities_remain_separate(self):
         from tempera.agents.capability import IMPLEMENTED_NOT_CONNECTED, SUPPORTED

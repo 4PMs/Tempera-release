@@ -11,6 +11,13 @@ _HTTP_SCOPE_FIELDS = frozenset({
     "destructive_actions", "allowed_hosts", "allowed_protocols", "allowed_ports",
     "http_rules", "allow_read_query_value_variants",
     "operator_include_urls", "operator_exclude_urls", "operator_forbidden",
+    # Not an HTTP rule itself, but a Run's one `scope` dict carries both: a
+    # kali_tool-enabled Run still has HTTP scope options parsed here, and
+    # runtime/config.py's build_initial_state already treats this field as
+    # legitimate (it is what ScopeGuard enforces kali_tool/shell_command
+    # container_id against). Rejecting it here would fail any Run that
+    # combines HTTP scope with container execution.
+    "allowed_container_ids",
 })
 
 def resolve_execution_profile(config: dict) -> str:

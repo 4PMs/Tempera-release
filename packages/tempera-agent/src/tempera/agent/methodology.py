@@ -309,10 +309,14 @@ class WorkerObservation:
         }
 
     def fact_text(self, *, url: str | None = None, method: str | None = None,
-                  artifact_name: str | None = None, offset: int | None = None) -> str:
+                  artifact_name: str | None = None, offset: int | None = None,
+                  tool_name: str | None = None, container_id: str | None = None) -> str:
         if artifact_name is not None:
             return (f"Observed artifact {artifact_name} page offset={offset} "
                     f"sha256={self.evidence_sha256}")
+        if tool_name is not None:
+            return (f"Ran kali_tool '{tool_name}' in container={container_id}; "
+                    f"filtered evidence sha256={self.evidence_sha256}")
         text = (f"Observed {method or 'GET'} {url or '<endpoint>'} returned HTTP "
                 f"{self.status_code}; filtered evidence sha256={self.evidence_sha256}")
         # Not labelled sha256=: finding and claim parsers treat every sha256= in a fact as a captured response body.

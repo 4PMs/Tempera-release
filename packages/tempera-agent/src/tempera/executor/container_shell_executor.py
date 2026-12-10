@@ -108,12 +108,25 @@ def execute_container_command(
 
 
 def _default_docker_client() -> Any:
+    import os
+
+    runner_url = os.environ.get("TEMPERA_TOOL_RUNNER_URL")
+    runner_token = os.environ.get("TEMPERA_TOOL_RUNNER_TOKEN")
+    if runner_url and runner_token:
+        # The Agent process never holds the host Docker socket itself: it handles
+        # LLM-shaped input end to end, so that access instead lives in the separate,
+        # narrowly-scoped Tool Runner service (apps/tool-runner). See
+        # remote_docker_client.py's module docstring for why.
+        from tempera.executor.remote_docker_client import RemoteDockerClient
+
+        return RemoteDockerClient(runner_url, runner_token)
     try:
         import docker  # type: ignore
         from docker.errors import DockerException  # type: ignore
     except ImportError as exc:
         raise DockerClientError(
-            "container shell 실행에는 Docker SDK for Python 패키지가 필요합니다."
+            "container shell 실행에는 Docker SDK for Python 패키지, 또는 "
+            "TEMPERA_TOOL_RUNNER_URL/TEMPERA_TOOL_RUNNER_TOKEN 환경변수가 필요합니다."
         ) from exc
     try:
         return docker.from_env()
