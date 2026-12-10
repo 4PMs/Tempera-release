@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { DEFAULT_SETTINGS, SETTINGS_KEY, collectKnownModels, loadSettings, providerForModel, saveSettings, totalRunCount, withRegisteredModels } from "./runSettings.ts";
+import { DEFAULT_SETTINGS, SETTINGS_KEY, collectKnownModels, loadSettings, providerForModel, saveSettings, withRegisteredModels } from "./runSettings.ts";
 
 const store = (initial) => {
   const data = new Map(initial ? [[SETTINGS_KEY, initial]] : []);
@@ -12,8 +12,8 @@ assert.deepEqual(loadSettings(undefined), DEFAULT_SETTINGS);
 
 const partial = loadSettings(store(JSON.stringify({ model: "qwen2.5:3b", runs: 3, workers: "many", commandTools: ["curl"], temp: 5 })));
 assert.equal(partial.model, "qwen2.5:3b");
-assert.equal(partial.runs, 3);
 assert.equal(partial.workers, 1, "wrong type falls back");
+assert.equal(loadSettings(store(JSON.stringify({ workers: 99 }))).workers, 1, "out-of-range workers fall back");
 assert.equal(partial.temp, "0.2", "wrong type falls back");
 assert.deepEqual(partial.commandTools, ["curl"]);
 assert.equal(partial.agentId, "tempera", "unknown agent selection falls back to the current Tempera agent");
@@ -54,8 +54,6 @@ assert.equal(providerForModel("qwen2.5:3b", known), "ollama");
 assert.equal(providerForModel("llama3:8b", known), "ollama", "heuristic for unseen name:tag");
 assert.equal(providerForModel("gpt-x", known), "openai", "heuristic for gpt-/o1- style names");
 assert.equal(providerForModel("some-model", known), "deepseek", "unknown names fall back to deepseek");
-assert.equal(totalRunCount(3, 2), 6);
-assert.equal(totalRunCount(0, 0), 1);
 // Registered models are added to the known list and keep the provider they were registered with.
 const merged = withRegisteredModels(
   [{ model: "deepseek-flash", provider: "deepseek" }, { model: "qwen2.5:3b", provider: "ollama" }],

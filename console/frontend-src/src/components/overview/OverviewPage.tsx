@@ -82,7 +82,7 @@ export function OverviewPage({ runs, scenarios, experiment = false, onOpenAlerts
             </Row>
             <Row>
               <CwePanel data={benchmark ? null : data} benchmark={benchmark ? { tasks: benchmarkData.tasks, runs: displayRuns } : undefined} onOpenScenario={onOpenScenario} onStart={onOpenLive} failed={failed} onRetry={reload} />
-              <div data-dashboard-recent-event-list className="contents"><RunsPanel data={benchmark ? null : data} runs={benchmark ? displayRuns : runs} scenarios={scenarios} benchmark={benchmark} onOpenRun={onOpenRun} onOpenRuns={onOpenRuns} onStart={onOpenLive} failed={failed} onRetry={reload} /></div>
+              <div data-dashboard-recent-event-list className="contents"><RunsPanel data={benchmark ? null : data} runs={benchmark ? displayRuns : recent} scenarios={scenarios} benchmark={benchmark} onOpenRun={onOpenRun} onOpenRuns={onOpenRuns} onStart={onOpenLive} failed={failed} onRetry={reload} /></div>
             </Row>
           </>
         )}

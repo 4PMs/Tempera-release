@@ -1,4 +1,4 @@
-import { providerForModel, totalRunCount, type KnownModel } from "./runSettings.ts";
+import { providerForModel, type KnownModel } from "./runSettings.ts";
 
 type Base = Record<string, unknown>;
 
@@ -34,9 +34,9 @@ export function planBatch({ scenarios, models, base, knownModels, providerOverri
   return requests;
 }
 
-/** Runs the whole batch creates: each scenario × model request starts `runsPerWorker × workers` runs. */
-export const batchRunTotal = (scenarios: number, models: number, runsPerWorker: number, workers: number) =>
-  Math.max(0, scenarios) * Math.max(0, models) * totalRunCount(runsPerWorker, workers);
+/** Runs the whole batch creates: one per scenario × model. `parallel_workers` is a worker count inside one Run, not another Run. */
+export const batchRunTotal = (scenarios: number, models: number) =>
+  Math.max(0, scenarios) * Math.max(0, models);
 
 /** Above this many runs the form asks for confirmation before starting. */
 export const BATCH_CONFIRM_THRESHOLD = 20;

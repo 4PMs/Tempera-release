@@ -236,11 +236,24 @@ export function FindingsTab({ runId, weaknesses, normalizedFindings, rows, onOpe
     finally { setReviewing(false); }
   };
 
-  if (all.length === 0) return <div className="mx-auto w-full max-w-[1440px] p-4 md:p-6"><Message type="info">{t("이 시나리오에 매핑된 취약점이 없습니다.")}</Message></div>;
+  const empty = all.length === 0;
   const proven = all.filter((item) => item.state === "confirmed").length;
   const current = items.find((item) => item.id === picked) ?? items[0];
   const normalized = normalizedFindings?.items.find((finding) => finding.id === current?.id);
   const detail = !current ? <p className="m-0 p-6 text-sm text-muted-foreground">{t("조건에 맞는 취약점이 없습니다.")}</p> : <Detail key={current.id} item={current} normalized={normalized} rows={rows} onOpenStep={onOpenStep} reviewing={reviewing} onReview={(status) => void review(current.id, status)} />;
+  // With nothing mapped or nothing reported the page still stands: its filters, its empty list and the reason in place of the detail.
+  const emptyDetail = (
+    <div className="flex flex-col gap-2 p-5 md:p-6">
+      <h2 className="m-0 text-base font-medium">{t("이 시나리오에 매핑된 취약점이 없습니다.")}</h2>
+      <p className="m-0 max-w-[70ch] text-sm text-muted-foreground">
+        {weaknesses === undefined
+          ? t("취약점 정보를 불러오지 못했습니다. 잠시 후 새로고침해 주세요.")
+          : weaknesses.mapped === false
+            ? t("이 Run의 시나리오에는 취약점(CWE)이 매핑되어 있지 않습니다. 매핑이 없으면 '취약점 없음'이 아니라 측정되지 않은 상태입니다. 시나리오에 취약점을 매핑하면 다음 Run부터 여기에 표시됩니다.")
+            : t("이 Run에서는 Agent가 보고한 취약점이 없습니다. 취약점이 보고되면 목록과 근거가 여기에 표시됩니다.")}
+      </p>
+    </div>
+  );
   return (
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-3 p-4 md:p-6">
       {reviewError && <Message type="error">{reviewError}</Message>}
@@ -249,10 +262,11 @@ export function FindingsTab({ runId, weaknesses, normalizedFindings, rows, onOpe
       ) : (
         <div className="grid items-start gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
           <nav aria-label={t("취약점 항목")} className="flex flex-col gap-2 rounded-lg border border-border bg-card p-2 lg:sticky lg:top-4 lg:max-h-[calc(100vh-6rem)]">
-            <KitSearch inline className="shrink-0" value={query} onChange={(_event: unknown, change: { value: string }) => setQuery(change.value)} placeholder={t("CWE, 이름 검색")} style={{ width: "100%" }} />
+            <KitSearch inline className="shrink-0" disabled={empty} value={query} onChange={(_event: unknown, change: { value: string }) => setQuery(change.value)} placeholder={t("CWE, 이름 검색")} style={{ width: "100%" }} />
             <Segmented size="sm" className="shrink-0" label={t("상태")} value={state} onChange={setState} options={[{ value: "all", label: t("전체"), count: all.length }, { value: "confirmed", label: t("목표 도달"), count: proven }, { value: "not_reached", label: t("목표 미도달"), count: all.length - proven }]} />
             <FacetSelect label={t("심각도")} options={BANDS.map((band) => ({ value: band, label: t(BAND_LABEL[band as ScoreBand]), count: tally[band] }))} selected={bands as Set<string>} onChange={(next) => setBands(next as Set<Band>)} />
             <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
+              {empty && <p className="m-0 px-3 py-2 text-xs text-muted-foreground">{t("나열할 취약점이 없습니다.")}</p>}
               {GROUPS.map((group) => {
                 const mine = items.filter((item) => group.has(item.state));
                 if (mine.length === 0) return null;
@@ -265,7 +279,7 @@ export function FindingsTab({ runId, weaknesses, normalizedFindings, rows, onOpe
               })}
             </div>
           </nav>
-          <div className="rounded-lg border border-border bg-card">{detail}</div>
+          <div className="rounded-lg border border-border bg-card">{empty ? emptyDetail : detail}</div>
         </div>
       )}
     </div>

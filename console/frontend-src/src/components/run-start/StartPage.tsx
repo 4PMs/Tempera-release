@@ -11,6 +11,8 @@ import type { BenchmarkKind } from "../benchmark-workers/benchmarkResult";
 type Props = {
   scenarios: Scenario[];
   scenariosLoading?: boolean;
+  scenariosError?: string | null;
+  onRetryScenarios?: () => void;
   scenarioRequest?: { id: string; nonce: number; model?: string };
   knownModels: KnownModel[];
   start: (x: object[]) => Promise<string | undefined>;
@@ -24,7 +26,7 @@ type Props = {
  * /start: where a pentest is started. The form is built when the page opens and dropped when it closes, so it begins from the saved settings;
  * what is typed as the first instruction is included in the Run request.
  */
-export function StartPage({ scenarios, scenariosLoading = false, scenarioRequest, knownModels, start, onStarted, onBenchmarkStarted, onEnvironmentKindChange }: Props) {
+export function StartPage({ scenarios, scenariosLoading = false, scenariosError, onRetryScenarios, scenarioRequest, knownModels, start, onStarted, onBenchmarkStarted, onEnvironmentKindChange }: Props) {
   const { environment, benchmarkKind, metadataReady } = useEnvironment();
   const [environmentKind, setEnvironmentKind] = useState<"js" | BenchmarkKind | null>(null);
   const [registeredKinds, setRegisteredKinds] = useState<Record<string, BenchmarkKind>>({});
@@ -70,6 +72,6 @@ export function StartPage({ scenarios, scenariosLoading = false, scenarioRequest
   return <>
     {environmentKind !== "js"
       ? availableKinds.includes(environmentKind) ? <AutoPenRunForm kind={environmentKind} environmentName={launchEnvironment} onStarted={(jobId) => onBenchmarkStarted(environmentKind, jobId)} initialTargetIp={initialTargetIp} initialTask={initialTask} /> : <main className="p-6 text-sm text-muted-foreground">{workersLoaded ? "벤치마크 worker가 설정되지 않았거나 연결을 확인할 수 없습니다." : "벤치마크 worker 확인 중…"}</main>
-      : <NewRunPage form={form} scenarios={scenarios} scenariosLoading={scenariosLoading} firstPrompt={firstPrompt} onFirstPromptChange={setFirstPrompt} started={started} start={start} onStarted={markStarted} />}
+      : <NewRunPage form={form} scenarios={scenarios} scenariosLoading={scenariosLoading} scenariosError={scenariosError} onRetryScenarios={onRetryScenarios} firstPrompt={firstPrompt} onFirstPromptChange={setFirstPrompt} started={started} start={start} onStarted={markStarted} />}
   </>;
 }

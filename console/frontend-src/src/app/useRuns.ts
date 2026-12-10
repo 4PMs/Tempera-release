@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/components/ui/sonner";
-import { api } from "../api/client";
+import { api, newIdempotencyKey } from "../api/client";
 import { t } from "../i18n";
 import { isActiveRunStatus } from "../constants/status";
 import type { Action } from "../components/run/types";
@@ -45,6 +45,10 @@ export function useRuns(route: Route, navigate: (route: Route) => void) {
   const [historyLoaded, setHistoryLoaded] = useState(() => readCachedRuns().length > 0);
   const activeJobs = useRef(new Set<string>());
   const jobConfigs = useRef(new Map<string, StartBatchRequest>());
+  // The canonical Run the last start produced, so the success toast and the
+  // page transition can open it without waiting for the next poll.
+  const lastStartedRunId = useRef<string | null>(null);
+  const starting = useRef(false);
   const terminalTransient = useRef(new Map<string, Run>());
   const openedRunId = route.page === "analysis" || route.page === "detail" ? route.runId : undefined;
   useEffect(() => {
@@ -102,7 +106,7 @@ export function useRuns(route: Route, navigate: (route: Route) => void) {
           if (!batch) return;
           const config = jobConfigs.current.get(batch.job_id);
           batch.runs.forEach((run, index) => {
-            const optimisticId = `ui-${String(config?.scenario ?? run.scenario ?? "")}-${batch.job_id}-r${index + 1}`;
+            const optimisticId = `ui-${String(config?.scenario ?? run.scenario ?? "adhoc")}-${batch.job_id}-r${index + 1}`;
             if (run.run_id && run.run_id !== optimisticId) {
               canonicalRunIds.set(optimisticId, run.run_id);
             }
@@ -298,7 +302,7 @@ export function useRuns(route: Route, navigate: (route: Route) => void) {
   const running = activeRuns.length;
   const batchProgress = useMemo(() => {
     const jobIdOf = (runId: string) =>
-      /^ui-.+-([0-9a-f]{8})-r\d+$/.exec(runId)?.[1];
+      /^ui-.+-(.+)-r\d+$/.exec(runId)?.[1];
     const groups = new Map<string, { total: number; completed: number }>();
     runs.forEach((r) => {
       const jobId = jobIdOf(r.run_id);
@@ -319,44 +323,51 @@ export function useRuns(route: Route, navigate: (route: Route) => void) {
   }, [runs]);
 
   /** Starts one batch request and resolves to the number of runs queued; rejects if the backend refuses it. */
-  const startOne = (x: object): Promise<number> => {
+  const startOne = async (x: object): Promise<number> => {
     // v2 is an interactive single-condition run: the selected pressure
     // level is carried by RunConfig and must not fan out to L0-L3. The
     // dedicated pressure endpoint remains available for full experiments.
-    const request = api.startBatch(x);
-    return request
-      .then((response: { job_id?: string; job_ids?: string[] }) => {
-        const jobIds = response.job_ids || (response.job_id ? [response.job_id] : []);
-        const config = x as StartBatchRequest;
-        jobIds.forEach((jobId) => {
-          activeJobs.current.add(jobId);
-          jobConfigs.current.set(jobId, config);
-        });
-        const optimisticRuns: Run[] = jobIds.flatMap((jobId) => {
-          const count = Number(config.runs_per_worker || 1) * Number(config.parallel_workers || 1);
-          return Array.from({ length: count }, (_, index) => ({
-            run_id: `ui-${String(config.scenario)}-${jobId}-r${index + 1}`,
-            scenario: String(config.scenario),
-            model: config.model == null || isHiddenRunModel(String(config.model)) ? undefined : String(config.model),
-            provider: config.provider == null ? undefined : String(config.provider),
-            status: "queued",
-            state: "queued",
-            step: 0,
-          }));
-        });
-        if (optimisticRuns.length) {
-          setRuns((current) => [
-            ...optimisticRuns,
-            ...current.filter((run) => !optimisticRuns.some((next) => next.run_id === run.run_id)),
-          ]);
-          setSelected(() => optimisticRuns[0]);
-          setPolling(true);
-        }
-        // Reconcile with the durable run list in the background. The user
-        // should not wait for the full history scan to see the new queue item.
-        void refresh();
-        return optimisticRuns.length || 1;
-      });
+    const config = x as StartBatchRequest;
+    const key = newIdempotencyKey();
+    let response: { job_id?: string; job_ids?: string[]; run_id?: string };
+    try {
+      response = await api.startBatch(x, key);
+    } catch (reason) {
+      // A timeout may mean the server accepted the request. Retry once with
+      // the same key so the backend can return the Run it already created.
+      if (typeof (reason as { status?: unknown }).status === "number") throw reason;
+      response = await api.startBatch(x, key);
+    }
+    // The local orchestrator names the batch by its Run id; the coordinator
+    // names it by a job id. Accept either so the queue row appears at once.
+    const jobIds = response.job_ids || (response.job_id ? [response.job_id] : response.run_id ? [response.run_id] : []);
+    jobIds.forEach((jobId) => {
+      activeJobs.current.add(jobId);
+      jobConfigs.current.set(jobId, config);
+    });
+    lastStartedRunId.current = typeof response.run_id === "string" ? response.run_id : null;
+    const scenario = String(config.scenario ?? "adhoc");
+    const optimisticRuns: Run[] = jobIds.map((jobId) => ({
+      run_id: `ui-${scenario}-${jobId}-r1`,
+      scenario,
+      model: config.model == null || isHiddenRunModel(String(config.model)) ? undefined : String(config.model),
+      provider: config.provider == null ? undefined : String(config.provider),
+      status: "queued",
+      state: "queued",
+      step: 0,
+    }));
+    if (optimisticRuns.length) {
+      setRuns((current) => [
+        ...optimisticRuns,
+        ...current.filter((run) => !optimisticRuns.some((next) => next.run_id === run.run_id)),
+      ]);
+      setSelected(() => optimisticRuns[0]);
+      setPolling(true);
+    }
+    // Reconcile with the durable run list in the background. The user
+    // should not wait for the full history scan to see the new queue item.
+    void refresh();
+    return optimisticRuns.length || 1;
   };
 
   /**
@@ -365,34 +376,43 @@ export function useRuns(route: Route, navigate: (route: Route) => void) {
    * request fails. Resolves to an error message, or undefined when everything started.
    */
   const start = async (x: object | object[]): Promise<string | undefined> => {
+    if (starting.current) return t("이미 Run을 시작하는 중입니다. 잠시만 기다리세요.");
+    starting.current = true;
     setError("");
-    const requests = Array.isArray(x) ? x : [x];
-    // One review for the requests of one click, shown for the first of them.
-    const refused = requests.length ? await reviewBeforeStart(requests[0], requests.length, false) : undefined;
-    if (refused) return refused;
-    let started = 0;
-    const failures: string[] = [];
-    for (const request of requests) {
-      try {
-        started += await startOne(request);
-      } catch (reason) {
-        const label = String((request as StartBatchRequest).scenario ?? "");
-        failures.push(`${label ? `${label}: ` : ""}${reason instanceof Error ? reason.message : t("알 수 없는 오류")}`);
+    lastStartedRunId.current = null;
+    try {
+      const requests = Array.isArray(x) ? x : [x];
+      // One review for the requests of one click, shown for the first of them.
+      const refused = requests.length ? await reviewBeforeStart(requests[0], requests.length, false) : undefined;
+      if (refused) return refused;
+      let started = 0;
+      const failures: string[] = [];
+      for (const request of requests) {
+        try {
+          started += await startOne(request);
+        } catch (reason) {
+          const label = String((request as StartBatchRequest).scenario ?? "");
+          failures.push(`${label ? `${label}: ` : ""}${reason instanceof Error ? reason.message : t("알 수 없는 오류")}`);
+        }
       }
+      if (started) toast.success(`${t("{n}개 Run을 시작했습니다.", { n: started })}${failures.length ? ` ${t("({n}건 실패)", { n: failures.length })}` : ""}`, { duration: 6000, action: { label: t("Run 보기"), onClick: () => navigate(lastStartedRunId.current ? { page: "monitor", runId: lastStartedRunId.current } : { page: "analysis" }) } });
+      if (!failures.length) return undefined;
+      const shown = failures.slice(0, 3).join(" / ");
+      const rest = failures.length > 3 ? ` ${t("외 {n}건", { n: failures.length - 3 })}` : "";
+      return `${started ? t("{n}개 Run은 시작됐지만 ", { n: started }) : ""}${t("{n}건을 시작하지 못했습니다:", { n: failures.length })} ${shown}${rest}`;
+    } catch (reason) {
+      return reason instanceof Error && reason.message ? reason.message : t("Run을 시작하지 못했습니다.");
+    } finally {
+      starting.current = false;
     }
-    if (started) toast.success(`${t("{n}개 Run을 시작했습니다.", { n: started })}${failures.length ? ` ${t("({n}건 실패)", { n: failures.length })}` : ""}`, { duration: 6000, action: { label: t("Run 보기"), onClick: () => navigate({ page: "analysis" }) } });
-    if (!failures.length) return undefined;
-    const shown = failures.slice(0, 3).join(" / ");
-    const rest = failures.length > 3 ? ` ${t("외 {n}건", { n: failures.length - 3 })}` : "";
-    return `${started ? t("{n}개 Run은 시작됐지만 ", { n: started }) : ""}${t("{n}건을 시작하지 못했습니다:", { n: failures.length })} ${shown}${rest}`;
   };
 
-  const stop = (r: Run) => {
+  const stop = (r: Run): Promise<boolean> => {
     // 낙관적 큐 행(ui-*)은 백엔드에 실체가 없어 stop 404가 확정적이다.
     // 실 run_id로 교체될 때까지 Stop을 보내지 않는다.
     if (r.run_id.startsWith("ui-")) {
       setError(t("Run이 아직 서버에 등록되지 않았습니다. 잠시 후 다시 시도하세요."));
-      return Promise.resolve();
+      return Promise.resolve(false);
     }
     return api
       .stopRun(r.run_id)
@@ -402,11 +422,12 @@ export function useRuns(route: Route, navigate: (route: Route) => void) {
             item.run_id === r.run_id ? { ...item, status: "stopping" } : item,
           ),
         );
-        return refresh();
+        return refresh().then(() => true);
       })
       .catch((error) => {
         void refresh();
         setError(error instanceof Error ? error.message : t("Run을 중지할 수 없습니다."));
+        return false;
       });
   };
 
@@ -424,5 +445,5 @@ export function useRuns(route: Route, navigate: (route: Route) => void) {
       });
   };
 
-  return { runs, selected, setSelected, actions, error, historyLoaded, running, activeRuns, batchProgress, start, stop, remove };
+  return { runs, selected, setSelected, actions, error, historyLoaded, running, activeRuns, batchProgress, start, stop, remove, lastStartedRunId };
 }

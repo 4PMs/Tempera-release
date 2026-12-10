@@ -25,7 +25,7 @@ assert.deepEqual(unknownLocal.map((r) => r.provider), ["ollama", "deepseek", "ol
 assert.equal(planBatch({ scenarios: [], models: ["m-cloud"], base, knownModels: known }).length, 0);
 assert.equal(planBatch({ scenarios: ["S1"], models: [], base, knownModels: known }).length, 0);
 
-assert.equal(batchRunTotal(3, 2, 2, 4), 48);
-assert.equal(batchRunTotal(0, 2, 2, 4), 0);
-assert.equal(batchRunTotal(1, 1, 1, 1), 1);
+assert.equal(batchRunTotal(3, 2), 6, "one Run per scenario × model; workers do not multiply Runs");
+assert.equal(batchRunTotal(0, 2), 0);
+assert.equal(batchRunTotal(1, 1), 1);
 console.log("Batch plan tests passed");

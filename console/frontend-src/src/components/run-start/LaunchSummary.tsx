@@ -34,7 +34,7 @@ function checkText(check: LaunchCheck): string {
     case "no-scenario": return t("시나리오를 고르세요");
     case "no-model": return t("모델을 고르세요");
     case "no-address": return t("대상 주소가 없습니다. 환경에 주소를 등록하거나 직접 입력하세요");
-    case "scope-acknowledge": return t("범위에 확인할 항목이 있습니다. 그대로 시작할 수 있습니다");
+    case "scope-acknowledge": return t("범위 확인 항목에 체크하세요");
     case "adhoc-no-goal": return t("점검 목표를 적으세요");
     case "adhoc-no-assets": return t("대상 자산을 하나 이상 적으세요");
     case "adhoc-no-environment": return t("대상 환경을 고르세요");
@@ -65,12 +65,13 @@ export function LaunchSummary({ form, targets, checks, authorized, onAuthorized,
   const environment = form.environments.find((item) => item.name === form.environmentName);
   const [presetsOpen, setPresetsOpen] = useState(false);
   const [schedulesOpen, setSchedulesOpen] = useState(false);
-  // The most the start can cost: every Run up to its token limit. Runs per model are the scenarios times the repeats and workers.
-  const perModel = (form.mode === "adhoc" ? 1 : form.scenarioIds.length) * form.runs * form.workers;
+  // The most the start can cost: every Run up to its token limit. One Run per scenario × model; workers live inside a Run.
+  const perModel = form.mode === "adhoc" ? 1 : form.scenarioIds.length;
   const cost = estimateCost(form.modelNames, perModel, Number(form.budget));
   // Only what cannot work stops the start. A "확인 필요" line is a warning the reader has been shown, not a gate; the authorization box above the
-  // button is the one thing that has to be given.
-  const ready = !isBlocked(checks) && authorized && form.canStart && !started;
+  // button is the one thing that has to be given. Scope warnings are the exception: the operator has to tick that they saw them.
+  const needsAck = checks.some((check) => check.id === "scope-acknowledge");
+  const ready = !isBlocked(checks) && authorized && form.canStart && !started && !needsAck;
   const shown = listed(checks);
   const adhocList = form.mode === "adhoc" ? adhocTargets(form.adhoc) : [];
   const count = (state: ScopeTarget["state"]) => (form.mode === "adhoc" ? adhocList.filter((item) => item.state === state).length : targets.filter((target) => target.state === state).length);
@@ -122,7 +123,7 @@ export function LaunchSummary({ form, targets, checks, authorized, onAuthorized,
 
       <div className="flex items-baseline justify-between border-t border-border pt-4">
         <span className="text-sm text-muted-foreground">{t("만들어지는 Run")}</span>
-        <span><b className="text-xl font-medium tabular-nums">{form.total}</b><span className="ml-1 text-xs text-muted-foreground">{form.total > 1 && scenarioTimes > 0 && form.modelNames.length > 0 ? `${scenarioTimes} × ${form.modelNames.length}${form.runs * form.workers > 1 ? ` × ${form.runs * form.workers}` : ""}` : ""}</span></span>
+        <span><b className="text-xl font-medium tabular-nums">{form.total}</b><span className="ml-1 text-xs text-muted-foreground">{form.total > 1 && scenarioTimes > 0 && form.modelNames.length > 0 ? `${scenarioTimes} × ${form.modelNames.length}` : ""}</span></span>
       </div>
 
       {shown.length > 0 && (
@@ -143,6 +144,7 @@ export function LaunchSummary({ form, targets, checks, authorized, onAuthorized,
       </div>
 
       {!ready && !started && !isBlocked(checks) && !authorized && <p className="m-0 -mb-2 text-xs text-muted-foreground">{t("권한 확인에 체크하면 시작할 수 있습니다")}</p>}
+      {!ready && !started && !isBlocked(checks) && authorized && needsAck && <p className="m-0 -mb-2 text-xs text-muted-foreground">{t("범위 확인 항목에 체크하면 시작할 수 있습니다")}</p>}
       {form.startError && <p role="alert" className="m-0 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{form.startError}</p>}
       <ActionButton size="lg" disabled={!ready} onClick={() => { if (ready) void form.submit(); }} className="w-full text-sm font-medium disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100">
         {started ? t("시작했습니다 — Run을 여는 중…") : form.submitting ? t("시작하는 중…") : form.total > 1 ? t("{n}개 시작", { n: form.total }) : t("시작")}
@@ -152,7 +154,7 @@ export function LaunchSummary({ form, targets, checks, authorized, onAuthorized,
         <ActionButton variant="ghost" onClick={() => setSchedulesOpen(true)} className="text-muted-foreground hover:text-foreground"><CalendarClock aria-hidden />{t("예약")}</ActionButton>
       </div>
       <PresetManager form={form} open={presetsOpen} onClose={() => setPresetsOpen(false)} />
-      <ScheduleManager form={form} open={schedulesOpen} onClose={() => setSchedulesOpen(false)} canSchedule={form.canStart && !started} />
+      <ScheduleManager form={form} open={schedulesOpen} onClose={() => setSchedulesOpen(false)} canSchedule={form.canStart && !started && !needsAck} />
     </aside>
   );
 }

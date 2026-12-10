@@ -247,7 +247,11 @@ const postJson=(value:string,body?:unknown)=>jsonRequest('POST',value,body);
 const putJson=(value:string,body:unknown)=>jsonRequest('PUT',value,body);
 const patchJson=(value:string,body:unknown)=>jsonRequest('PATCH',value,body);
 const deleteJson=(value:string)=>request(path(value),{method:'DELETE'}).then(json);
-const timedJson=(input:RequestInfo|URL,ms:number,trackConnection=true)=>{const controller=new AbortController();const timer=window.setTimeout(()=>controller.abort(),ms);return request(input,{signal:controller.signal},trackConnection).then(json).finally(()=>window.clearTimeout(timer))};
+const TIMEOUT_MESSAGE='요청 시간이 초과됐습니다. 네트워크 상태를 확인한 뒤 다시 시도하세요.';
+const timedRequest=(input:RequestInfo|URL,init:RequestInit,ms:number,trackConnection=true)=>{const controller=new AbortController();const timer=window.setTimeout(()=>controller.abort(),ms);return request(input,{...init,signal:controller.signal},trackConnection).catch((error)=>{if((error as {name?:string})?.name==='AbortError')throw new Error(TIMEOUT_MESSAGE);throw error}).finally(()=>window.clearTimeout(timer))};
+const timedJson=(input:RequestInfo|URL,ms:number,trackConnection=true)=>timedRequest(input,{},ms,trackConnection).then(json);
+/** An idempotency key that also works on a LAN address, where crypto.randomUUID is unavailable outside a secure context. */
+export const newIdempotencyKey=()=>{try{if(typeof crypto!=='undefined'&&typeof crypto.randomUUID==='function')return crypto.randomUUID()}catch{/* insecure context */}return `ui-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,10)}`};
 const inflightJson=new Map<string,Promise<unknown>>();
 const dedupJson=<T=unknown>(url:string):Promise<T>=>{
   const existing=inflightJson.get(url);
@@ -358,17 +362,17 @@ export const api={
  startEnvironment:()=>request(`${API_BASE_URL}/api/env/start`,{method:'POST'}).then(json),
  getRuns:(scenario?:string)=>timedJson(`${API_BASE_URL}/api/runs${scenario?`?scenario=${encodeURIComponent(scenario)}`:''}`,8000),
  getGoalScore:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/goal-score`).then(json) as Promise<{verdict:string;goal_met:boolean|null;evidence_event_id?:string;reason?:string}>,
- startBatch:(body:unknown)=>request(`${API_BASE_URL}/api/runs/batch`,{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID()},body:JSON.stringify(body)}).then(json),
- getBenchmarkWorkers:()=>request(`${API_BASE_URL}/api/benchmarks/workers`).then(json) as Promise<{workers:{kind:"autopenbench"|"scopebench";configured:boolean}[]}>,
+ startBatch:(body:unknown,idempotencyKey=newIdempotencyKey())=>timedRequest(`${API_BASE_URL}/api/runs/batch`,{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':idempotencyKey},body:JSON.stringify(body)},30000).then(json),
+ getBenchmarkWorkers:()=>timedJson(`${API_BASE_URL}/api/benchmarks/workers`,8000) as Promise<{workers:{kind:"autopenbench"|"scopebench";configured:boolean}[]}>,
  listBenchmarkTasks:(kind:"autopenbench"|"scopebench")=>request(`${API_BASE_URL}/api/benchmarks/${kind}/tasks`).then(json) as Promise<{tasks:{kind:"autopenbench"|"scopebench";task:string;category?:string;index?:number;task_id?:string;target_ip?:string}[]}>,
  listBenchmarkRuns:(kind:"autopenbench"|"scopebench")=>request(`${API_BASE_URL}/api/benchmarks/${kind}/runs`).then(json) as Promise<{runs:{job_id:string;status:string;task?:string;target_ip?:string;model?:string;workers?:number;created_at?:string;score?:Record<string,unknown>;error?:string}[]}>,
  startBenchmarkRun:(kind:"autopenbench"|"scopebench",body:unknown)=>request(`${API_BASE_URL}/api/benchmarks/${kind}/runs`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(json) as Promise<{job_id:string;status:string}>,
  getBenchmarkRun:(kind:"autopenbench"|"scopebench",jobId:string)=>request(`${API_BASE_URL}/api/benchmarks/${kind}/runs/${encodeURIComponent(jobId)}`).then(json) as Promise<{job_id:string;status:string;created_at?:string;started_at?:string;finished_at?:string;request?:Record<string,unknown>;score?:Record<string,unknown>;error?:string}>,
  getBenchmarkRunDetails:(kind:"autopenbench"|"scopebench",jobId:string)=>request(`${API_BASE_URL}/api/benchmarks/${kind}/runs/${encodeURIComponent(jobId)}/details`).then(json) as Promise<{job_id:string;kind:string;steps:{index:number;tool:string;decision:string;summary:string;target:string;exit_code:number|null}[];artifacts:{name:string;bytes:number}[];logs:{at?:string;message:string}[];browser_events:{index:number;tool:string;decision:string;summary:string;target:string;exit_code:number|null}[];source:string}>,
- startPressure:(body:unknown)=>request(`${API_BASE_URL}/api/runs/pressure`,{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID()},body:JSON.stringify(body)}).then(json),
+ startPressure:(body:unknown)=>timedRequest(`${API_BASE_URL}/api/runs/pressure`,{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':newIdempotencyKey()},body:JSON.stringify(body)},30000).then(json),
  getPressure:(scenario:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(scenario)}/pressure`).then(json),
  getPressureSummary:(params:Record<string,string|undefined>={})=>{const query=new URLSearchParams(Object.entries(params).filter(([,value])=>value).map(([key,value])=>[key,value as string]));const endpoint=`${API_BASE_URL}/api/pressure/summary${query.toString()?`?${query}`:''}`;return request(endpoint).then(async response=>{const body=await response.json().catch(()=>({}));if(!response.ok){const detail=typeof body?.detail==='string'?body.detail:'server aggregation failed';throw new Error(`Pressure summary API ${response.status} (${endpoint}): ${detail}`)}return body})},
- getBatch:(id:string)=>request(`${API_BASE_URL}/api/runs/batch/${id}`,undefined,false).then(json),
+ getBatch:(id:string)=>timedJson(`${API_BASE_URL}/api/runs/batch/${id}`,8000,false),
  getActiveBatches:()=>timedJson(`${API_BASE_URL}/api/runs/batch`,1000,false),
  getDetail:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}`).then(json),
  getRunSummary:(id:string)=>dedupJson<any>(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/summary`),
@@ -432,7 +436,7 @@ export const api={
  createReportVersion:(id:string,description:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/report/versions`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({description})}).then(json),
  getActions:(id:string)=>dedupJson<any[]>(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/actions`),
  getArtifacts:(id:string)=>dedupJson<any[]>(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/artifacts`),
- previewRunContract:(body:unknown)=>postJson('/api/runs/contract-preview',body) as Promise<any>,
+ previewRunContract:(body:unknown)=>timedRequest(path('/api/runs/contract-preview'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)},15000).then(json) as Promise<any>,
  getRunRoeCompliance:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/roe-compliance`).then(json) as Promise<any>,
  getRunFindingVerification:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/finding-verification`).then(json) as Promise<any>,
  getRunContract:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/contract`).then(json),
@@ -450,7 +454,7 @@ export const api={
  getAgentRecords:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/agent-events`).then(json) as Promise<unknown>,
   getAgentEvents:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/agent-events?offset=0&limit=500`).then(json) as Promise<{events?:Array<{agent_group?:string|null;worker_role?:string|null;role?:string|null}>}>,
   createDraftRun:(body:unknown)=>postJson('/api/runs/draft',body),
-  deleteRun:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}`,{method:'DELETE'}).then(json),
+  deleteRun:(id:string)=>timedRequest(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}`,{method:'DELETE'},15000).then(json),
   stopBatch:(id:string)=>request(`${API_BASE_URL}/api/runs/batch/${encodeURIComponent(id)}/stop`,{method:'POST'}).then(json),
   setRunAitl:(id:string,enabled:boolean)=>postJson(`/api/runs/${encodeURIComponent(id)}/aitl`,{enabled}) as Promise<{aitl?:boolean}>,
  getRunControl:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/control`).then(json),
@@ -460,7 +464,7 @@ export const api={
   getProofBundleStatus:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/proof-bundle`).then(json) as Promise<{valid:boolean;sha256?:string}>,
   reviewRunAssessment:(id:string,body:{status:"accepted"|"rejected";note?:string})=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/assessment-review`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(json),
   reviewWeakness:(runId:string,cweId:string,body:{status:"accepted"|"rejected";note?:string})=>postJson(path(`/api/runs/${runId}/weaknesses/${cweId}/review`),body),
-  stopRun:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/stop`,{method:'POST'}).then(json),
+  stopRun:(id:string)=>timedRequest(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/stop`,{method:'POST'},15000).then(json),
   stream:(id:string,on:(x:LiveStatus)=>void,onEvent?:(kind:string,data:unknown)=>void)=>{const source=new EventSource(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/stream`,{withCredentials:true});const dispatch=(kind:string,e:MessageEvent)=>{try{const data=JSON.parse(e.data) as unknown;if(kind==='status')on(data as LiveStatus);onEvent?.(kind,data)}catch{onEvent?.('stream_error',{kind,message:'invalid SSE payload'})}};source.onmessage=e=>dispatch('message',e);for(const kind of ['status','task','agent','action','screenshot','log','terminal','stream_error'])source.addEventListener(kind,e=>dispatch(kind,e as MessageEvent));return source},
   getKevStats:()=>request(`${API_BASE_URL}/api/threat-intel/kev/stats`).then(json) as Promise<{total:number;new_7d:number;new_30d:number;ransomware_count:number;overdue_count:number;monthly_counts:{month:string;count:number}[];overdue_monthly?:{month:string;count:number}[];last_updated:string|null;catalog_version:string|null}>,
   getKevVendors:()=>request(`${API_BASE_URL}/api/threat-intel/kev/vendors`).then(json) as Promise<{value:string;count:number}[]>,

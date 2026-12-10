@@ -51,7 +51,8 @@ function DayTip({ active, label, payload, series, strength }: TipProps & { serie
 
 /**
  * Alerts per day stacked by the rule that raised them, the largest at the bottom as in Superset: the legend names the rules and a click hides or
- * shows one. Rules that only say the defence worked (information) start hidden. The range counts back from the latest alert, not from today,
+ * shows one. Passive information rules start hidden, while actual Agent tool execution is visible because it is the primary activity metric.
+ * The range counts back from the latest alert, not from today,
  * so an old evidence set is not shown empty.
  */
 export function AlertTrendCard({ trend }: { trend: RuleTrend }) {
@@ -59,9 +60,9 @@ export function AlertTrendCard({ trend }: { trend: RuleTrend }) {
   // The bars grow once when the chart first shows; a filter or a legend click then changes them without growing them again.
   const [settled, setSettled] = useState(false);
   useEffect(() => { const timer = window.setTimeout(() => setSettled(true), 900); return () => window.clearTimeout(timer); }, []);
-  // Rules the reader flipped from how they start; an information rule starts off, the others on.
+  // Rules the reader flipped from how they start; passive information rules start off, but tool execution starts on.
   const [flipped, setFlipped] = useState<Set<string>>(new Set());
-  const on = (ruleId: string, severity: string) => (severity === "info") === flipped.has(ruleId);
+  const on = (ruleId: string, severity: string) => (severity === "info" && ruleId !== "agent.tool_execution") === flipped.has(ruleId);
   // The rule whose legend entry is under the pointer: the others fade, as in Superset's legend.
   const [lit, setLit] = useState<string | null>(null);
   const flip = (ruleId: string) => setFlipped((current) => { const next = new Set(current); if (!next.delete(ruleId)) next.add(ruleId); return next; });

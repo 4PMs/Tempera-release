@@ -8,7 +8,6 @@ export type RunSettings = {
   agentRuntime: typeof AGENT_RUNTIME;
   model: string;
   provider: string;
-  runs: number;
   workers: number;
   maxSteps: string;
   maxTokens: string;
@@ -30,7 +29,6 @@ export const DEFAULT_SETTINGS: RunSettings = {
   agentRuntime: AGENT_RUNTIME,
   model: "",
   provider: "",
-  runs: 1,
   workers: 1,
   maxSteps: "",
   maxTokens: "",
@@ -77,6 +75,9 @@ export function loadSettings(storage: ReadableStorage | undefined = defaultStora
     if (merged.agentId !== "tempera") merged.agentId = DEFAULT_SETTINGS.agentId;
     // A stored value from a build that still offered the benchmark runner is not carried over: no request may name it.
     if (merged.agentRuntime !== AGENT_RUNTIME) merged.agentRuntime = AGENT_RUNTIME;
+    // Older builds stored "benchmark"; the backend no longer has that runtime.
+    if (merged.agentRuntime !== AGENT_RUNTIME) merged.agentRuntime = DEFAULT_SETTINGS.agentRuntime;
+    if (typeof merged.workers !== "number" || merged.workers < 1 || merged.workers > 8) merged.workers = DEFAULT_SETTINGS.workers;
     return merged as RunSettings;
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -138,5 +139,3 @@ export function providerForModel(model: string, known: KnownModel[]): string {
   if (/^(gpt|o[1-9])[-_]/i.test(model)) return "openai";
   return "deepseek";
 }
-
-export const totalRunCount = (runsPerWorker: number, workers: number) => Math.max(1, runsPerWorker) * Math.max(1, workers);

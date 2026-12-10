@@ -990,6 +990,7 @@ def _extract_finding_components(finding: dict, base_url: str) -> list[str]:
 @app.get("/api/environments/{name}/findings")
 def findings_for(name: str, since: datetime | None = None, until: datetime | None = None):
     selected = []
+    unclassified = []
     environments_list = store.list_environments()
     registered_names = {item["name"] for item in environments_list}
     all_environments = name == "__all__"
@@ -1003,6 +1004,21 @@ def findings_for(name: str, since: datetime | None = None, until: datetime | Non
             cwes = {key: {"id": key} for key in scenario_catalog.get(item.get("scenario"), {}).get("cwe_ids", [])}
             provenance = _run_finding_provenance(root)
             for finding in (item.get("assessment") or {}).get("findings") or []:
+                if not isinstance(finding, dict):
+                    continue
+                # Keep observations without a trusted CWE/CVE mapping visible. They are
+                # not weaknesses in the CWE aggregate, but silently dropping them makes
+                # a real problem look like a clean Run.
+                if not valid_cwe(finding.get("cwe_id")):
+                    unclassified.append({
+                        "run_id": item.get("run_id"),
+                        "started_at": item.get("started_at"),
+                        "title": finding.get("title") or finding.get("name") or "Finding",
+                        "summary": finding.get("summary"),
+                        "severity": finding.get("severity"),
+                        "classification_state": "unclassified",
+                    })
+                    continue
                 if isinstance(finding, dict) and (key := valid_cwe(finding.get("cwe_id"))):
                     entry = cwes.setdefault(key, {"id": key})
                     entry["name"] = finding.get("title") or entry.get("name")
@@ -1035,7 +1051,7 @@ def findings_for(name: str, since: datetime | None = None, until: datetime | Non
         # independent verification is its own column of the truth, next to the status the Console's review gives
         finding["verification"] = finding_verification.summarize(
             finding["id"], [*(finding.get("before_run_ids") or []), *(finding.get("after_run_ids") or [])], roots)
-    return {"environment":name, "patches":[], "patch_id":None, **derived}
+    return {"environment": name, "patches": [], "patch_id": None, "unclassified_findings": unclassified, **derived}
 
 
 @app.get("/api/environments/{name}/assets")
@@ -2933,6 +2949,10 @@ def _merge_observation(entry: dict, item: dict) -> None:
 def run_weaknesses(run_id: str):
     root = analysis_directory(run_id)
     value = summary(root)
+    paths = _manifest_paths(root)
+    config = _read(paths.get("config", root / "config.json"), {}) or {}
+    scenario_id = value.get("scenario") or ""
+    catalog = scenario_catalog.get(scenario_id, {})
     known = {}
     live_findings = []
     databases = _agent_task_databases(root)
@@ -2972,13 +2992,31 @@ def run_weaknesses(run_id: str):
         # A structured finding recorded by the running agent is a candidate now;
         # it must not wait for finalization or be shown as a confirmed weakness.
         value = {**value, "assessment": {"conclusion": "finding_confirmed", "review_status": "pending"}}
-    for key in scenario_catalog.get(value.get("scenario"), {}).get("cwe_ids") or []:
-        known.setdefault(key, {"id": key, "reported": False})
+    classification_text = json.dumps(
+        {"goal": config.get("goal"), "adhoc": config.get("adhoc")},
+        ensure_ascii=False,
+    )
+    explicit_cwes = {
+        key
+        for value_ in re.findall(r"\bCWE-[1-9][0-9]*\b", classification_text.upper())
+        if (key := valid_cwe(value_))
+    }
+    catalog_cwes = scenario_taxonomy.resolve_cwe_ids(scenario_id, catalog.get("cwe_ids") or [])
+    for item in scenario_taxonomy.for_cwes([*catalog_cwes, *explicit_cwes]):
+        known.setdefault(item["id"], {**item, "reported": False})
+    attacks = {
+        item["id"]: item
+        for item in scenario_taxonomy.for_scenario(scenario_id).get("attack", [])
+    }
+    if catalog.get("technique_id"):
+        attacks.setdefault(catalog["technique_id"], {"id": catalog["technique_id"]})
+    for technique_id in re.findall(r"\bT[0-9]{4}(?:\.[0-9]{3})?\b", classification_text.upper()):
+        attacks.setdefault(technique_id, {"id": technique_id})
     observed = {}
     for action in loader.load_actions(root):
         if action.technique_id:
             observed.setdefault(action.technique_id, []).append(action.seq)
-    result = findings.run_weaknesses(value, list(known.values()), [], observed, value.get("goal_step"), store.weakness_reviews(run_id))
+    result = findings.run_weaknesses(value, list(known.values()), list(attacks.values()), observed, value.get("goal_step"), store.weakness_reviews(run_id))
     if isinstance(value.get("verification_shadow"), dict):
         result["verification_shadow"] = value["verification_shadow"]
     live_by_cwe = {item["id"]: item for item in live_findings}
@@ -3362,8 +3400,9 @@ def report_view(run_id: str):
         web_review_run.fill_report(doc, json.loads((path / "web-review.json").read_bytes()))
     else:
         audit = integrity(run_id)
-        doc.executive_summary = (f"실행 ID · {run_id}\nGateway manifest · {audit['gateway_manifest']}\n"
-                                 f"보관본 해시 불일치 · {len(audit['archive_mismatches'])}\nRoE · {compliance(run_id)['overall_assessment']}")
+        integrity_summary = (f"실행 ID · {run_id}\nGateway manifest · {audit['gateway_manifest']}\n"
+                             f"보관본 해시 불일치 · {len(audit['archive_mismatches'])}\nRoE · {compliance(run_id)['overall_assessment']}")
+        doc.executive_summary = "\n\n".join(filter(None, (doc.executive_summary, integrity_summary)))
         if notice := customer_report.simulation_notice(item):
             doc.executive_summary = f"{notice}\n{doc.executive_summary}"
     derived = {**report.derive(item, result, weaknesses, activity, doc), "finding_verification": finding_verification.read(path), "coverage": native_coverage.read(path)}

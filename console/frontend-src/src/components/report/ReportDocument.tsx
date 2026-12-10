@@ -23,8 +23,13 @@ const proofLabel = (finding: ScoredFinding, derived: Derived) => {
 
 const Sev = ({ severity, score }: { severity: Severity; score?: number | null }) => <span className={`rd-sev rd-sev-${severity}`}>{t(SEVERITY_LABEL[severity])}{score != null ? ` ${score.toFixed(1)}` : ""}</span>;
 
-/** Markdown the author wrote; an empty field says so on screen and is left out of the printout. */
-const Prose = ({ value, ai }: { value: string; ai?: boolean }) => (value.trim() ? <>{ai && <p className="rd-empty rd-screen-only">{t("AI 초안 · 검토 필요")}</p>}<MessageResponse>{value}</MessageResponse></> : <p className="rd-empty rd-screen-only">{t("작성 필요")}</p>);
+/** Markdown the author wrote; Run assessments may provide one paragraph or a list of facts. */
+const proseText = (value: string | string[] | null | undefined) => (Array.isArray(value) ? value.filter(Boolean).join("\n") : value ?? "");
+/** An empty field says so on screen and is left out of the printout. */
+const Prose = ({ value, ai }: { value: string | string[] | null | undefined; ai?: boolean }) => {
+  const text = proseText(value);
+  return text.trim() ? <>{ai && <p className="rd-empty rd-screen-only">{t("AI 초안 · 검토 필요")}</p>}<MessageResponse>{text}</MessageResponse></> : <p className="rd-empty rd-screen-only">{t("작성 필요")}</p>;
+};
 
 /** A titled part of a finding. When its text is empty the title is shown on screen as a to-do and left out of the printout. */
 const Block = ({ title, show = true, empty = false, children }: { title: string; show?: boolean; empty?: boolean; children: ReactNode }) => (show ? <><h4 className={empty ? "rd-screen-only" : undefined}>{title}</h4>{children}</> : null);
@@ -189,7 +194,7 @@ export function ReportDocument({ runId, doc, findings, derived, version, version
           [t("신뢰도"), derived.assessment.confidence], [t("종료 사유"), derived.assessment.termination_reason],
         ]} /><Block title={t("요약")} show={Boolean(derived.assessment.summary)}><Prose value={derived.assessment.summary || ""} /></Block>
         {derived.assessment.limitations && <Block title={t("한계")}><Prose value={derived.assessment.limitations} /></Block>}
-        {derived.assessment.recommendations?.length ? <Block title={t("권고")}><Prose value={derived.assessment.recommendations.map((item) => `- ${item}`).join("\n")} /></Block> : null}</>}
+        {proseText(derived.assessment.recommendations).trim() ? <Block title={t("권고")}><Prose value={Array.isArray(derived.assessment.recommendations) ? derived.assessment.recommendations.map((item) => `- ${item}`) : derived.assessment.recommendations} /></Block> : null}</>}
         <table className="rd-table">
           <thead><tr>{SEVERITIES.map((severity) => <th key={severity}>{t(SEVERITY_LABEL[severity])}</th>)}</tr></thead>
           <tbody><tr>{SEVERITIES.map((severity) => <td key={severity}>{derived.severity_counts[severity]}</td>)}</tr></tbody>

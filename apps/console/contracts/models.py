@@ -146,6 +146,13 @@ class RunConfig(BaseModel):
     # keeps the Run in plain HTTP mode: kali_tool is not offered to the planner at all.
     allowed_container_ids: list[str] = Field(default_factory=list, max_length=8)
 
+    @field_validator("agent_runtime", mode="before")
+    @classmethod
+    def legacy_agent_runtime(cls, value: object) -> object:
+        # Older Console builds sent the removed "benchmark" runtime by default.
+        # Treat it as the current runtime instead of rejecting the whole request.
+        return "tempera_agent" if value == "benchmark" else value
+
     @field_validator("allowed_container_ids")
     @classmethod
     def clean_allowed_container_ids(cls, value: list[str]) -> list[str]:

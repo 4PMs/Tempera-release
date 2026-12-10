@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Download } from "@/components/ui/icons";
 import { t } from "@/i18n";
 import { api, artifactDownloadUrl } from "../../api/client";
@@ -49,9 +49,16 @@ export function SidePanels({ runId, live, idle = false, log, shell, trace }: { r
   const browser = model.actions.length > 0;
   const watchBrowser = live || browser;
   const [chosen, setChosen] = useState<string>();
+  const previousLive = useRef(live);
+  useEffect(() => {
+    if (previousLive.current && !live) setChosen("report");
+    previousLive.current = live;
+  }, [live]);
+  useEffect(() => { setChosen(undefined); previousLive.current = live; }, [runId]);
   const waiting = live || idle;
+  const defaultTab = live && watchBrowser ? "screen" : "report";
   return (
-    <Tabs value={chosen ?? (watchBrowser ? "screen" : "report")} onValueChange={setChosen} className="flex min-h-0 flex-1 flex-col gap-0">
+    <Tabs value={chosen ?? defaultTab} onValueChange={setChosen} className="flex min-h-0 flex-1 flex-col gap-0">
       {/* A tab's place never moves once it has one: whether a tab appears depends on the Run's state, but its position among
           the others never does, so a spot that was just clicked still holds the same tab next time. Hidden overflow fades out
           instead of cutting off sharply, so a tab scrolled out of view still reads as "more", not "gone". */}

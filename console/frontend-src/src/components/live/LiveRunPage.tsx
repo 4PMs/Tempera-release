@@ -166,7 +166,7 @@ export function LiveRunPage({ runId, run, title, onStop, onTogglePane, onOpenRun
   const stop = async () => {
     if (stopping) return;
     setStopping(true);
-    try { await onStop(); } catch { setStopping(false); }
+    try { const result = await onStop(); if (result !== true) setStopping(false); } catch { setStopping(false); }
   };
   const placeholder = stopping ? t("중단하는 중입니다…") : idle ? t("점검할 링크와 지시를 입력하세요") : paused ? t("지시를 보내면 이어서 실행합니다") : live ? t("에이전트에게 지시") : !active ? t("종료된 Run에 후속 지시를 보내면 이어서 실행합니다") : t("마무리하는 중입니다");
   const hasDraft = draft.trim().length > 0;

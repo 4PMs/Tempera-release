@@ -19,6 +19,8 @@ export type Day = { date: string; durations_sec?: number[]; violations?: number 
 export type PatchEvent = { patch_id: string; environment: string; applied_at: string; note: string | null; created_at: string };
 export type EnvironmentFindings = {
   environment: string;
+  /** Agent observations that have no trusted CWE/CVE mapping yet. */
+  unclassified_findings?: UnclassifiedFinding[];
   patches: PatchEvent[];
   patch_id: string | null;
   patched_at: string | null;
@@ -36,9 +38,19 @@ export type EnvironmentFindings = {
   roe: { violations: number; evaluated: number };
 };
 
+export type UnclassifiedFinding = {
+  run_id: string;
+  started_at?: string | null;
+  title: string;
+  summary?: string | null;
+  severity?: string | null;
+  classification_state: "unclassified";
+};
+
 /** What the home shows when there is no environment yet: every figure at zero, so the page keeps its shape instead of being replaced by a notice. */
 export const EMPTY_FINDINGS: EnvironmentFindings = {
   environment: "",
+  unclassified_findings: [],
   patches: [],
   patch_id: null,
   patched_at: null,

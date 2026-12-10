@@ -355,6 +355,25 @@ class Product(unittest.TestCase):
         self.assertEqual(item["affected_components"], ["page"])
         self.assertEqual(item["mitigation"], ["Review the output encoding"])
 
+    def test_run_weaknesses_keeps_catalog_and_prompt_classification(self):
+        for rid, scenario, description, expected_cwe, expected_attack in [
+            ("run-catalog-classification", "WEB-API-KEY-001", "", "CWE-200", "T1552.001"),
+            ("run-prompt-classification", "adhoc", "Look for CWE-79 using ATT&CK T1189.", "CWE-79", "T1189"),
+        ]:
+            with self.subTest(run_id=rid):
+                agent, _ = self.make_run(rid)
+                (agent / "config.json").write_text(json.dumps({
+                    "scenario": scenario,
+                    "goal": {"description": description},
+                }))
+                (agent / "result.json").write_text(json.dumps({
+                    "status": "completed", "goal": {"success": True, "step": 1},
+                }))
+                self.client.post("/api/product/imports/" + rid).raise_for_status()
+                data = self.client.get(f"/api/runs/{rid}/weaknesses").json()
+                self.assertIn(expected_cwe, {item["id"] for item in data["weaknesses"]})
+                self.assertIn(expected_attack, {item["id"] for item in data["techniques"]})
+
     def test_connection_dialog(self):
         real_connect = socket.create_connection
 

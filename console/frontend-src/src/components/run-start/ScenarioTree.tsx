@@ -54,7 +54,7 @@ function TriCheck({ state, label, onChange }: { state: "all" | "some" | "none"; 
 /**
  * Scenarios are grouped by their catalog environment for browsing. The target environment is selected separately for each Run.
  */
-export function ScenarioTree({ form, scenarios, loading }: { form: Form; scenarios: Scenario[]; loading: boolean }) {
+export function ScenarioTree({ form, scenarios, loading, error, onRetry }: { form: Form; scenarios: Scenario[]; loading: boolean; error?: string | null; onRetry?: () => void }) {
   const lang = useLang();
   const ko = useKorean(scenarios.flatMap((item) => [
     SCENARIO_COPY[item.id]?.title ?? builderText(item.title ?? ""),
@@ -86,7 +86,16 @@ export function ScenarioTree({ form, scenarios, loading }: { form: Form; scenari
     const kept = form.scenarioIds.filter((id) => !ids.includes(id));
     form.setScenarioIds(on ? [...new Set([...kept, ...ids])] : kept);
   };
-  if (scenarios.length === 0) return <p className="m-0 py-8 text-center text-sm text-muted-foreground">{loading ? t("불러오는 중…") : t("등록된 시나리오가 없습니다")}</p>;
+  if (scenarios.length === 0) {
+    if (loading) return <p className="m-0 py-8 text-center text-sm text-muted-foreground">{t("불러오는 중…")}</p>;
+    if (error) return (
+      <div role="alert" className="flex flex-col items-center gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-6 text-center text-sm text-destructive">
+        <p className="m-0">{t("시나리오를 불러오지 못했습니다: {message}", { message: error })}</p>
+        {onRetry && <button type="button" onClick={onRetry} className="rounded-lg border border-current bg-transparent px-3 py-1.5 text-xs font-medium shadow-none hover:bg-destructive/10">{t("다시 시도")}</button>}
+      </div>
+    );
+    return <p className="m-0 py-8 text-center text-sm text-muted-foreground">{t("등록된 시나리오가 없습니다")}</p>;
+  }
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2">

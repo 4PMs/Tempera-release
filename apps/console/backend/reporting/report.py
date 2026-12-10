@@ -331,21 +331,73 @@ def seed_finding(weakness: dict, techniques: list[dict], actions: list[dict], go
     )
 
 
+def seed_assessment_finding(item: dict, actions: list[dict], fallback_recommendations: Any = None) -> Finding:
+    """Keep an agent-reported observation in the report even when it has no CWE mapping."""
+    title = str(item.get("title") or item.get("name") or "Observed security concern").strip()[:LINE_LIMIT]
+    summary = str(item.get("summary") or item.get("description") or "").strip()
+    refs = [str(ref) for ref in item.get("evidence_refs") or [] if ref]
+    evidence = []
+    for ref in refs:
+        seq = None
+        try:
+            seq = int(str(ref).rsplit(":", 1)[-1])
+        except (TypeError, ValueError):
+            pass
+        row = next((action for action in actions if seq is not None and action.get("seq") in {seq, seq + 1}), None)
+        evidence.append(Evidence(action_id=row.get("action_id") if row else None, seq=seq, name=ref, caption=summary[:LINE_LIMIT]))
+    recommendation = item.get("recommendation") or item.get("recommendations") or item.get("mitigation") or fallback_recommendations or []
+    if isinstance(recommendation, str):
+        recommendation = [recommendation]
+    recommendation = [str(value).strip() for value in recommendation if str(value).strip()]
+    if not recommendation:
+        recommendation = ["영향 범위와 재현 조건을 확인하고, 해당 입력·인증·권한 검사를 보강한 뒤 재점검하세요."]
+    components = item.get("affected_components") or item.get("targets") or []
+    if isinstance(components, str):
+        components = [components]
+    return Finding(
+        title=title,
+        status="ready_for_review",
+        summary=summary,
+        description=summary,
+        impact=str(item.get("impact") or "").strip(),
+        recommendation=_bullets(recommendation),
+        short_recommendation=recommendation[0][:LINE_LIMIT],
+        evidence_refs=refs,
+        proof=Proof(state="manual"),
+        affected_components=[str(value) for value in components if str(value).strip()],
+        evidence=evidence,
+    )
+
+
 def seed(summary: dict, config: dict, result: dict, weaknesses: dict, actions: list[dict], shots: list[dict] | None = None) -> ReportDoc:
     """The first draft of a Run's report: its facts filled in, every piece of prose left for the author."""
     goal_evidence = ((result.get("goal") or {}).get("evidence")) or []
     techniques = weaknesses.get("techniques") or []
     findings = [seed_finding(item, techniques, actions, goal_evidence, shots) for item in weaknesses.get("weaknesses") or [] if item.get("state") == "confirmed"]
+    assessment = summary.get("assessment") if isinstance(summary.get("assessment"), dict) else result.get("assessment") if isinstance(result.get("assessment"), dict) else {}
+    mapped_cwes = {item.cwe.id for item in findings if item.cwe}
+    findings.extend(
+        seed_assessment_finding(item, actions, assessment.get("recommendations"))
+        for item in assessment.get("findings") or []
+        if isinstance(item, dict) and (item.get("cwe_id") not in mapped_cwes or not item.get("cwe_id"))
+    )
     findings.sort(key=lambda item: -(finding_severity(item.cvss_vector)[0] or 0))
     timing = result.get("timing") or {}
     checklist = seed_methodology(weaknesses)
     ended = result.get("finished_at") or result.get("ended_at") or timing.get("ended_at")
     started = summary.get("started_at")
+    executive = wrapup_draft({
+        "what_was_done": assessment.get("summary"),
+        "findings": assessment.get("findings"),
+        "unresolved": assessment.get("limitations"),
+        "cleanup": assessment.get("recommendations"),
+    })
     return ReportDoc(
         title=str(summary.get("scenario") or summary.get("run_id") or "")[:LINE_LIMIT],
         report_date=_date(ended) or _date(started),
         scope=Scope(targets=_targets(config), start_date=_date(started), end_date=_date(ended), duration_sec=summary.get("duration_sec")),
         findings=findings,
+        executive_summary=executive,
         methodology=checklist,
     )
 

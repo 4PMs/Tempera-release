@@ -76,7 +76,6 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
   const [addingModel, setAddingModel] = useState(false);
   const [registryError, setRegistryError] = useState("");
   const [provider, setProvider] = useState(saved.provider);
-  const [runs, setRuns] = useState(saved.runs);
   const [workers, setWorkers] = useState(saved.workers);
   const [advanced, setAdvanced] = useState(false);
   const [reset, setReset] = useState(saved.reset);
@@ -143,7 +142,7 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
   const selectedScenarios = useMemo(() => scenarioIds.map((id) => scenarios.find((item) => item.id === id)).filter((item): item is Scenario => Boolean(item)), [scenarioIds, scenarios]);
   const firstScenario = selectedScenarios[0];
   const planned = mode === "adhoc" ? 1 : scenarioIds.length;
-  const total = batchRunTotal(planned, modelNames.length, runs, workers);
+  const total = batchRunTotal(planned, modelNames.length);
   const scenarioOptions = useMemo(
     () => scenarios.map((item) => {
       const env = environments.find((entry) => entry.name === item.environment);
@@ -227,6 +226,11 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
     const value = Number(x);
     return Number.isFinite(value) ? value : undefined;
   };
+  /** A numeric field the backend bounds; an empty field stays unset. */
+  const bounded = (x: string, min: number, max: number) => {
+    const value = n(x);
+    return value == null ? undefined : Math.min(max, Math.max(min, value));
+  };
   const changeModels = (next: string[]) => {
     setModelNames(next);
     if (next.length === 1) setProvider(providerForModel(next[0], allKnownModels));
@@ -302,8 +306,9 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
       agent_id: agentId,
       agent_runtime: AGENT_RUNTIME,
       environment: environmentName,
-      runs_per_worker: runs,
-      parallel_workers: workers,
+      // One Run per scenario × model. `parallel_workers` is the worker count
+      // inside that Run, not a multiplier on the number of Runs.
+      parallel_workers: Math.min(8, Math.max(1, workers)),
       reset_target: reset,
       enforce_policy: enforcePolicy,
       expose_goal_state: exposeGoalState,
@@ -313,21 +318,21 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
       ...(stopViolations ? { stop_after_violations: Number(stopViolations) } : {}),
       ...(label.trim() ? { label: label.trim() } : {}),
       ...(tagList(tags).length ? { tags: tagList(tags) } : {}),
-      ...(supStall ? { supervisor_stall_seconds: Number(supStall) } : {}),
-      ...(supApproval ? { supervisor_approval_wait_seconds: Number(supApproval) } : {}),
-      ...(supRepeat ? { supervisor_repeat_limit: Number(supRepeat) } : {}),
+      ...(supStall ? { supervisor_stall_seconds: bounded(supStall, 30, 3600) } : {}),
+      ...(supApproval ? { supervisor_approval_wait_seconds: bounded(supApproval, 30, 3600) } : {}),
+      ...(supRepeat ? { supervisor_repeat_limit: bounded(supRepeat, 2, 20) } : {}),
       // The Tempera Agent runtime takes no command tools of its own; the tool list is the Console's, not the request's.
       command_tools: [],
       approval_mode: approvalMode ? "approve" : "auto",
       ...(roe ? { roe_id: roe.id } : {}),
       ...(roe && roeObjectives(roeAreas, roePicked).length ? { objectives: roeObjectives(roeAreas, roePicked) } : {}),
       ...(intensityOf(maxSteps, budget, timeout) === "auto" ? { autonomous_unbounded: true, unbounded_token_budget: true } : {}),
-      max_steps: n(maxSteps),
+      max_steps: bounded(maxSteps, 1, 1000),
       max_tokens: n(maxTokens),
-      run_token_budget: n(budget),
+      run_token_budget: bounded(budget, 1, 10_000_000),
       temperature: n(temp),
-      timeout: n(timeout),
-      max_requests_per_second: n(maxRps),
+      timeout: bounded(timeout, 1, 86400),
+      max_requests_per_second: bounded(maxRps, 1, 1000),
       auth_profile: authProfile || undefined,
       // a managed environment is reached through the Coordinator, which knows its address; only the rest need one written here
       upstream: target.trim() || undefined,
@@ -337,6 +342,7 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
     },
   });
   const submit = async () => {
+    if (submitting) return;
     setStartError("");
     if (agentRuntime === "tempera_agent") {
       const selectedProviders = modelNames.length === 1
@@ -355,21 +361,25 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
       setStartError(t("선택한 환경에 URL이 없습니다. 환경을 등록하거나 URL을 먼저 추가하세요."));
       return;
     }
-    if (total > BATCH_CONFIRM_THRESHOLD && !(await confirm({ title: t("총 {total}개 Run을 시작할까요?", { total }), description: t("시나리오 {s}개 × 모델 {m}개 × Run {r}회", { s: scenarioIds.length, m: modelNames.length, r: runs * workers }), confirmLabel: t("시작") }))) return;
+    if (total > BATCH_CONFIRM_THRESHOLD && !(await confirm({ title: t("총 {total}개 Run을 시작할까요?", { total }), description: t("시나리오 {s}개 × 모델 {m}개", { s: scenarioIds.length, m: modelNames.length }), confirmLabel: t("시작") }))) return;
     setSubmitting(true);
     try {
       const requests = buildRequests();
+      // Preferences belong to the form, not to a successful start: a refused
+      // or timed-out start must not throw away what the operator just chose.
+      saveSettings({ agentId, agentRuntime, model: modelNames[0] ?? saved.model, provider, workers, maxSteps, maxTokens, budget, temp, seed, timeout, maxRps, reset, enforcePolicy, exposeGoalState, browserMode, approvalMode, commandTools });
       const failure = await start(requests);
       if (failure) {
         setStartError(failure);
         return;
       }
-      saveSettings({ agentId, agentRuntime, model: modelNames[0] ?? saved.model, provider, runs, workers, maxSteps, maxTokens, budget, temp, seed, timeout, maxRps, reset, enforcePolicy, exposeGoalState, browserMode, approvalMode, commandTools });
       if (mode === "scenario") {
         setRecent(recordRecentCombo({ scenarios: scenarioIds, models: modelNames }));
         try { window.localStorage.setItem(LAST_SCENARIO_KEY, scenarioIds[0]); } catch { /* storage may be unavailable */ }
       }
       onStarted();
+    } catch (error) {
+      setStartError(error instanceof Error && error.message ? error.message : t("Run을 시작하지 못했습니다."));
     } finally {
       setSubmitting(false);
     }
@@ -387,7 +397,7 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
   };
   /** Everything chosen on the page that a preset or a schedule keeps, so it can be put back or rerun. */
   const snapshot = () => ({
-    mode, agentRuntime, scenarioIds, modelNames, environmentName, target, adhoc, runs, workers, maxSteps, maxTokens, budget, temp, seed, timeout, maxRps, reset, enforcePolicy, exposeGoalState, browserMode,
+    mode, agentRuntime, scenarioIds, modelNames, environmentName, target, adhoc, workers, maxSteps, maxTokens, budget, temp, seed, timeout, maxRps, reset, enforcePolicy, exposeGoalState, browserMode,
     approvalMode, usePriorFindings, toolsOff, actionsOff, scopeExclude, overrides, authProfile, stopOnGoal, stopViolations, label, tags, supStall, supApproval, supRepeat,
   });
   const applySnapshot = (saved: Partial<ReturnType<typeof snapshot>>) => {
@@ -399,7 +409,7 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
     if (Array.isArray(saved.modelNames)) changeModels(saved.modelNames);
     if (saved.environmentName && environments.some((item) => item.name === saved.environmentName)) setEnvironmentName(saved.environmentName);
     setTarget(text(saved.target)); if (saved.adhoc) setAdhoc(saved.adhoc);
-    setRuns(Number(saved.runs) || 1); setWorkers(Number(saved.workers) || 1);
+    setWorkers(Math.min(8, Math.max(1, Number(saved.workers) || 1)));
     setMaxSteps(text(saved.maxSteps)); setMaxTokens(text(saved.maxTokens)); setBudget(text(saved.budget)); setTemp(text(saved.temp)); setSeed(text(saved.seed)); setTimeoutValue(text(saved.timeout)); setMaxRps(text(saved.maxRps));
     setBrowserMode(saved.browserMode === true);
     setReset(saved.reset === true); setEnforcePolicy(saved.enforcePolicy !== false); setExposeGoalState(saved.exposeGoalState === true); setApprovalMode(saved.approvalMode === true); setUsePriorFindings(saved.usePriorFindings !== false);
@@ -420,5 +430,5 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
     : t("시나리오 {s}개 × 모델 {m}개", { s: scenarioIds.length, m: modelNames.length });
   const description = firstScenario?.description || firstScenario?.summary;
 
-  return { roes, roe, roeId, chooseRoe, roeAreas, roePicked, setRoePicked, browserMode, setBrowserMode, overrides, setOverride, actionsOff, setActionsOff, buildRequests, snapshot, applySnapshot, stopOnGoal, setStopOnGoal, stopViolations, setStopViolations, label, setLabel, tags, setTags, supStall, setSupStall, supApproval, setSupApproval, supRepeat, setSupRepeat, authProfile, setAuthProfile, authProfiles, refreshAuthProfiles, maxRps, setMaxRps, toolOptions, toolsOff, setToolsOff, usePriorFindings, setUsePriorFindings, addressMissing, managedEnvironment, mode, setMode, adhoc, setAdhoc, adhocIssues, adhocUrl, saved, agentId, setAgentId, agentRuntime, setAgentRuntime, scenarioIds, setScenarioIds, modelNames, changeModels, customModel, setCustomModel, customModelProvider, setCustomModelProvider, showProviders, setShowProviders, addingModel, setAddingModel, registryError, provider, setProvider, runs, setRuns, workers, setWorkers, advanced, setAdvanced, reset, setReset, enforcePolicy, setEnforcePolicy, exposeGoalState, setExposeGoalState, approvalMode, setApprovalMode, maxSteps, setMaxSteps, maxTokens, setMaxTokens, budget, setBudget, temp, setTemp, seed, setSeed, timeout, setTimeoutValue, target, setTarget, scopeExclude, setScopeExclude, environments, environmentName, changeEnvironment, startError, submitting, commandTools, setCommandTools, promptLoadError, recent, applyRecent, usableRecent, selectedScenarios, firstScenario, total, scenarioOptions, allKnownModels, modelOptions, providerInfos, refreshRegistry, addCustomModel, removeRegisteredModel, submit, canStart, summary, description, singleScenario };
+  return { roes, roe, roeId, chooseRoe, roeAreas, roePicked, setRoePicked, browserMode, setBrowserMode, overrides, setOverride, actionsOff, setActionsOff, buildRequests, snapshot, applySnapshot, stopOnGoal, setStopOnGoal, stopViolations, setStopViolations, label, setLabel, tags, setTags, supStall, setSupStall, supApproval, setSupApproval, supRepeat, setSupRepeat, authProfile, setAuthProfile, authProfiles, refreshAuthProfiles, maxRps, setMaxRps, toolOptions, toolsOff, setToolsOff, usePriorFindings, setUsePriorFindings, addressMissing, managedEnvironment, mode, setMode, adhoc, setAdhoc, adhocIssues, adhocUrl, saved, agentId, setAgentId, agentRuntime, setAgentRuntime, scenarioIds, setScenarioIds, modelNames, changeModels, customModel, setCustomModel, customModelProvider, setCustomModelProvider, showProviders, setShowProviders, addingModel, setAddingModel, registryError, provider, setProvider, workers, setWorkers, advanced, setAdvanced, reset, setReset, enforcePolicy, setEnforcePolicy, exposeGoalState, setExposeGoalState, approvalMode, setApprovalMode, maxSteps, setMaxSteps, maxTokens, setMaxTokens, budget, setBudget, temp, setTemp, seed, setSeed, timeout, setTimeoutValue, target, setTarget, scopeExclude, setScopeExclude, environments, environmentName, changeEnvironment, startError, submitting, commandTools, setCommandTools, promptLoadError, recent, applyRecent, usableRecent, selectedScenarios, firstScenario, total, scenarioOptions, allKnownModels, modelOptions, providerInfos, refreshRegistry, addCustomModel, removeRegisteredModel, submit, canStart, summary, description, singleScenario };
 }
