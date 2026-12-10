@@ -91,7 +91,7 @@ if (-not ((& $adb -s $serial shell pm list packages $packageName) -match "packag
 
 $sha = [System.Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($serial))
 $deviceRef = 'android-' + (($sha | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 16)
-@{
+$enrollment = @{
     enrollments = @(@{
         device_ref = $deviceRef
         adb_serial = $serial
@@ -100,7 +100,10 @@ $deviceRef = 'android-' + (($sha | ForEach-Object { $_.ToString('x2') }) -join '
         allow_emulator_capture = $true
         allow_emulator_live_preview = $true
     })
-} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $enrollmentPath -Encoding utf8
+}
+# Windows PowerShell 5.1 writes a BOM with -Encoding utf8, which json.loads rejects.
+$json = $enrollment | ConvertTo-Json -Depth 5
+[IO.File]::WriteAllText($enrollmentPath, $json, (New-Object Text.UTF8Encoding($false)))
 
 Write-Host "Tempera mobile lab is ready: $deviceRef"
 Write-Host 'Only the opaque device reference is exposed to Console; the ADB serial remains in the local enrollment file.'
