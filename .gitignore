@@ -27,3 +27,6 @@ __pycache__/
 # Created by a tool that did not expand %SystemDrive%; regenerable Windows cache.
 %SystemDrive%/
 *.egg-info/
+
+# Research scratch: HAR captures and probe scripts kept local, never shipped.
+/tools/

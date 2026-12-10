@@ -45,7 +45,13 @@ def build_headers(kind: str, fields: dict[str, Any]) -> dict[str, str]:
     if kind == "bearer":
         return {"Authorization": f"Bearer {_clean(fields.get('token'), 'token')}"}
     if kind == "cookie":
-        return {"Cookie": _clean(fields.get("cookie"), "cookie")}
+        headers = {"Cookie": _clean(fields.get("cookie"), "cookie")}
+        if fields.get("header_name") is not None or fields.get("value") is not None:
+            name = _clean(fields.get("header_name"), "header_name")
+            if not HEADER_NAME.fullmatch(name) or name.lower() in FORBIDDEN_HEADERS or name.lower().startswith("x-tempera-"):
+                raise ProfileError("header_name is not allowed")
+            headers[name] = _clean(fields.get("value"), "value")
+        return headers
     if kind == "basic":
         user, password = _clean(fields.get("username"), "username"), _clean(fields.get("password"), "password")
         if ":" in user:
