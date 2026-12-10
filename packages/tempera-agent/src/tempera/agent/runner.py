@@ -512,7 +512,9 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                                 response_policy=response_policy,
                                 unbounded_tokens=bool(config.get("unbounded_token_budget", False)),
                                 capability_only=capability_only,
-                                context_compaction_trigger_chars=runtime_config.context_compaction_trigger_chars)
+                                context_compaction_trigger_chars=runtime_config.context_compaction_trigger_chars,
+                                required_active_test_methods=tuple(
+                                    config.get("required_active_test_methods") or ()))
     roe_snapshot = config.get("roe_policy_snapshot")
     if not isinstance(roe_snapshot, dict):
         roe_snapshot = {}
@@ -869,6 +871,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
         stall_rounds=stall_rounds,
         semantic_failure_limit=runtime_config.semantic_failure_limit,
         capability_only=capability_only,
+        exhaustive_assessment=bool(config.get("exhaustive_assessment", False)),
         closing_round=any(o.get('coverage') for o in (objectives or ()) if isinstance(o, dict)),
         # Model-led claims are judged. The model-free HTTP-status mode proves only by its own deterministic match.
         goal_claim_verifier=goal_claim_verified if planner_inner.model is not None else None,

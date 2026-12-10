@@ -134,6 +134,7 @@ TIMEOUT_SETTLEMENT_GRACE_SECONDS = 90
 # Re-plans offered after an empty plan while goals are open and nothing runs, before the Run ends as no_executable_intent.
 MAX_EMPTY_PLAN_NUDGES = 2
 CAPABILITY_ONLY_EMPTY_PLAN_NUDGES = 8
+EXHAUSTIVE_EMPTY_PLAN_NUDGES = 8
 
 
 def _start_call(call, *args) -> Future:
@@ -167,7 +168,8 @@ class TaskCoordinator:
                  schedule_weights=None, stall_rounds=DEFAULT_STALL_ROUNDS,
                  semantic_failure_limit=MAX_SEMANTIC_FAILURES,
                  closing_round=False, closing_round_seconds=120.0, goal_claim_verifier=None,
-                 capability_only=False, control: RunControlChannel | None = None):
+                 capability_only=False, control: RunControlChannel | None = None,
+                 exhaustive_assessment=False):
         if (type(planner_coalesce_seconds) not in (int, float)
                 or not isfinite(planner_coalesce_seconds)
                 or not 0 <= planner_coalesce_seconds <= 1):
@@ -202,8 +204,11 @@ class TaskCoordinator:
         self.budget_gate = budget_gate
         self.schedule_weights = schedule_weights
         self.capability_only = capability_only
+        self.exhaustive_assessment = bool(exhaustive_assessment)
         self.max_empty_plan_nudges = (CAPABILITY_ONLY_EMPTY_PLAN_NUDGES
-                                      if capability_only else MAX_EMPTY_PLAN_NUDGES)
+                                      if capability_only else
+                                      (EXHAUSTIVE_EMPTY_PLAN_NUDGES if self.exhaustive_assessment
+                                       else MAX_EMPTY_PLAN_NUDGES))
         self.progress = ProgressTracker(stall_rounds, capability_only=capability_only,
                                         semantic_failure_limit=semantic_failure_limit)
         # When every objective is met, give the Strategy Agent one last look at what the Workers found, so findings
@@ -480,6 +485,7 @@ class TaskCoordinator:
         coalesce_revision = -1
         coalesce_until = 0.0
         last_planner_at = self.clock()
+        finalization_planner_called = False
         progress_revision = -1
         force_replan = None      # stall context for one limited re-plan
         planning_steer = []      # operator instruction ids the Planner call in flight is working on
@@ -711,7 +717,9 @@ class TaskCoordinator:
                                 if not current['open_goal_ids'] or plan.findings or plan.proofs:
                                     pass         # the main loop settles a met goal, or ends the Run as before
                                 else:
-                                    return finish('no_executable_intent' if unbounded_steps else 'waiting')
+                                    return finish(
+                                        'coverage_incomplete' if self.exhaustive_assessment
+                                        else ('no_executable_intent' if unbounded_steps else 'waiting'))
 
                 state = self.store.show(task_id)
                 deadline = state['deadline_at']
@@ -806,8 +814,17 @@ class TaskCoordinator:
                     return finish('safety_step_limit', limit_kind='actions')
 
                 active = any(i['state'] in ('open', 'running')
+                             and not str(i.get('status_reason') or '').startswith('dependency_')
                              for i in state['intents'])
                 unplanned = state['worker_revision'] > state['planner_revision']
+                if active or pending:
+                    finalization_planner_called = False
+                elif (unbounded_steps and state['open_goal_ids'] and unplanned
+                      and planning is None):
+                    if finalization_planner_called:
+                        return finish('coverage_incomplete' if self.exhaustive_assessment
+                                      else 'no_executable_intent')
+                    finalization_planner_called = True
                 # While actions wait for an approval the heartbeat has nothing to add: each beat re-plans (and pays for) the same
                 # state. New results, a decision or a stall still wake the Planner.
                 waiting_for_approval = pending and self.store.approvals_waiting(task_id) > 0
@@ -927,7 +944,8 @@ class TaskCoordinator:
                 if unbounded_steps and state['open_goal_ids'] and not active:
                     if failed_planner_state == (state['worker_revision'], state['pause_generation']):
                         return finish('stalled')
-                    return finish('no_executable_intent')
+                    return finish('coverage_incomplete' if self.exhaustive_assessment
+                                  else 'no_executable_intent')
                 return finish('waiting')
         finally:
             calls = in_flight()
