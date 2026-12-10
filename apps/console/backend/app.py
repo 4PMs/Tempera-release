@@ -999,7 +999,7 @@ def findings_for(name: str, since: datetime | None = None, until: datetime | Non
     for root in loader.dirs():
         item = summary(root)
         environment = item.get("environment")
-        if ((all_environments and environment in registered_names) or environment == name) and in_period(item.get("started_at"), since, until):
+        if ((all_environments and (not environment or environment in registered_names)) or environment == name) and in_period(item.get("started_at"), since, until):
             env_base_url = base_urls.get(environment, "")
             cwes = {key: {"id": key} for key in scenario_catalog.get(item.get("scenario"), {}).get("cwe_ids", [])}
             provenance = _run_finding_provenance(root)

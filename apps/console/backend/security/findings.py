@@ -25,8 +25,15 @@ def _started(run: dict) -> datetime | None:
 
 
 def _tally(runs: list[dict]) -> dict[str, int]:
-    """Runs whose goal result is unknown are not counted: not measured is not the same as not reached."""
-    evaluated = [run for run in runs if run.get("status") != "partial" and run.get("goal_success") is not None]
+    """Runs whose goal result is unknown are not counted: not measured is not the same as not reached.
+
+    A Run's own ``status`` turning "partial" only means it stopped early (a budget, a step cap, an operator stop) — not that
+    nothing in it can be trusted. For an assessment Run that is already the assessment's job to say: its accepted conclusion
+    (surfaced here as ``goal_success``) is the vetted answer, so "partial" does not also exclude it. Only a legacy/benchmark
+    Run with no assessment of its own still needs ``status`` as the only signal that its goal flag is trustworthy.
+    """
+    evaluated = [run for run in runs
+                 if run.get("goal_success") is not None and (run.get("status") != "partial" or run.get("assessment") is not None)]
     return {"reached": sum(1 for run in evaluated if run["goal_success"]), "evaluated": len(evaluated)}
 
 
@@ -82,6 +89,21 @@ def _run_proves_cwe(run: dict, cwe_id: str) -> bool:
         return False
     review = (run.get("weakness_reviews") or {}).get(cwe_id) or {}
     return review.get("status") == "accepted"
+
+
+def _assessment_goal(run: dict) -> bool | None:
+    """A Run-level stand-in for ``goal_success`` on an assessment Run, which never sets that legacy flag itself: reached
+    when its accepted conclusion confirmed a finding, not reached when it accepted that none was found, else unknown
+    (a candidate nobody has reviewed yet, or the Run never reached a conclusion at all)."""
+    assessment = run.get("assessment") if isinstance(run.get("assessment"), dict) else None
+    if assessment is None or assessment.get("review_status") != "accepted":
+        return None
+    conclusion = assessment.get("conclusion")
+    if conclusion == "finding_confirmed":
+        return True
+    if conclusion == "no_finding":
+        return False
+    return None
 
 
 def side_of(run: dict, cutoff: datetime | None, roles: dict[str, str] | None = None) -> str | None:
@@ -166,6 +188,12 @@ def derive(runs: Iterable[dict], scenario_cwes: dict[str, list[dict[str, Any]]],
     cutoff = _started({"started_at": patched_at}) if patched_at else None
     # A Run this patch does not count is left out of everything on the page, not only of the before/after split.
     runs = [run for run in runs if side_of(run, cutoff, run_roles) is not None]
+    # An assessment Run's own `goal_success` is a leftover CTF-style flag (did the agent's stated goal succeed), not
+    # "was a vulnerability found" — the agent runtime sets it `False` by default whenever it reports findings instead
+    # of claiming the goal outright, so it is not merely unset and a None-check does not catch it. Where an assessment
+    # is present its own accepted conclusion is the vetted answer and always wins, exactly as baseline_reached() in
+    # runs/verification.py already treats this same field; only a legacy/benchmark Run (no assessment) keeps its own flag.
+    runs = [{**run, "goal_success": _assessment_goal(run)} if run.get("assessment") is not None else run for run in runs]
     by_cwe: dict[str, dict[str, Any]] = {}
     def entry_for(cwe, scenario):
         entry = by_cwe.setdefault(cwe["id"], {"id": cwe["id"], "name": cwe.get("name"), "owasp": cwe.get("owasp"), "cvss": cwe.get("cvss"), "scenarios": [], "attack": set(), "before_runs": [], "after_runs": [], "ratings": []})
@@ -322,15 +350,18 @@ def run_weaknesses(summary: dict, cwes: list[dict[str, Any]], attacks: list[dict
     `observed_techniques` maps an ATT&CK id to the steps the runner tagged with it; a technique the scenario names but no step used is
     `planned`, one a step used is `observed`, and one a step used that the scenario does not name is `extra`.
     """
-    invalid = summary.get("status") == "invalid" or bool(summary.get("error"))
+    # `status == "invalid"` means the Run errored before producing anything usable: that always leaves nothing to measure.
+    # A Run merely carrying an `error` string (a termination reason, e.g. "run token budget exhausted") is not the same
+    # thing — plenty of assessment Runs end that way with a fully evidence-reviewed finding already in hand. For those,
+    # the assessment's own accepted conclusion is the vetted answer; only a Run with no assessment at all still needs
+    # `error`/`partial` as the sole signal that its legacy goal flag cannot be trusted.
+    status_invalid = summary.get("status") == "invalid"
     goal = summary.get("goal_success")
     assessment = summary.get("assessment") if isinstance(summary.get("assessment"), dict) else None
     reviews = weakness_reviews or {}
 
     def state_for(cwe_id: str, reported: bool = True) -> str:
-        # A Run that errored has nothing to measure. A Run that merely ended early (budget, steps, stop) is not a gate: a finding is
-        # confirmed by its own evidence (proof bundle + the CWE review), never by whether the Run "completed" or a person signed it off.
-        if invalid or (assessment is None and summary.get("status") == "partial"):
+        if status_invalid or (assessment is None and (bool(summary.get("error")) or summary.get("status") == "partial")):
             return UNMEASURED
         # New assessment Runs are agent reports first. A Finding becomes
         # confirmed once the evidence check has accepted this CWE.
