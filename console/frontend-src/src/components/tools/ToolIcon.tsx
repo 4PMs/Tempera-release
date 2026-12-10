@@ -12,6 +12,9 @@ const BRAND: Record<string, Brand> = {
   ffuf:    { img: "/tool-logos/ffuf.png",    title: "ffuf" },
   sqlmap:  { img: "/tool-logos/sqlmap.png",  title: "sqlmap" },
   nuclei:  { img: "/tool-logos/nuclei.png",  title: "nuclei" },
+  hydra:      { img: "/tool-logos/hydra.png",      title: "hydra" },
+  msfconsole: { img: "/tool-logos/msfconsole.png", title: "Metasploit" },
+  jq:         { img: "/tool-logos/jq.png",         title: "jq" },
 };
 
 const BY_CATEGORY: Record<string, LucideIcon> = { recon: Radar, http: Globe, shell: SquareTerminal, scripting: Code2, kali: ShieldAlert };

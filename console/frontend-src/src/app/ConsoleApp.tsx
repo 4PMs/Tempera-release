@@ -86,6 +86,8 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
   };
   const { scenarios, setScenarios, loading: scenariosLoading, error: scenariosError, reload: reloadScenarios } = useScenarios();
   const { runs, selected, setSelected, actions, error, historyLoaded, running, activeRuns, batchProgress, start, stop, remove } = useRuns(route, navigate);
+  // Run actions fail in the background (polling, stop, delete); a failure that is only stored would look like a button that did nothing.
+  useEffect(() => { if (error) toast.error(error, { id: "runs-error" }); }, [error]);
 
   // The list of Runs beside a Run page: always there on the start page, and on a Run page until the reader closes it (remembered).
   const [monitorPane, setMonitorPane] = useState(() => { try { return localStorage.getItem("tempera-run-pane") !== "closed"; } catch { return true; } });
@@ -115,10 +117,10 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
     navigate({ page: "start" });
   };
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("tempera-sidebar") === "collapsed");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => { try { return localStorage.getItem("tempera-sidebar") === "collapsed"; } catch { return false; } });
   const [paletteOpen, setPaletteOpen] = useState(false);
   useEffect(() => {
-    localStorage.setItem("tempera-sidebar", sidebarCollapsed ? "collapsed" : "expanded");
+    try { localStorage.setItem("tempera-sidebar", sidebarCollapsed ? "collapsed" : "expanded"); } catch { /* storage unavailable */ }
   }, [sidebarCollapsed]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

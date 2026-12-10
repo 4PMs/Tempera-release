@@ -1,6 +1,5 @@
 """Read contracts for the packaged Console's history and reference pages."""
 import json
-import shutil
 import sqlite3
 import re
 from datetime import datetime, timezone
@@ -484,12 +483,7 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
 
     builtin_meta = {name: _builtin_meta_for(name) for name in builtin_names}
 
-    # The agent's own two actions are always there; every other tool is offered only if this machine can run it.
-    agent_native = {"http_request", "shell_command"}
-
-    def tool_available(name: str) -> bool:
-        return name in agent_native or shutil.which(name) is not None
-
+    # These tools run inside the agent's attacker container, not on the machine hosting the console, so the host's PATH says nothing about them.
     def tool_enabled(name: str, environment: str | None) -> bool:
         with store._connect() as db:
             if environment:
@@ -501,7 +495,7 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
 
     @app.get("/api/tools")
     def tools(environment: str | None = None):
-        builtin = [{"name": name, **builtin_meta[name], "builtin": True, "enabled": tool_enabled(name, environment)} for name in builtin_names if tool_available(name)]
+        builtin = [{"name": name, **builtin_meta[name], "builtin": True, "enabled": tool_enabled(name, environment)} for name in builtin_names]
         return {"builtin": builtin, "custom": [{"builtin": False, **item} for item in store.list_custom_tools(environment)]}
 
     @app.patch("/api/tools/{tool_name}")
