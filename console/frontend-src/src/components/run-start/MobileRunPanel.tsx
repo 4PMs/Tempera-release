@@ -40,6 +40,8 @@ export function MobileRunPanel({
   const [environment, setEnvironment] = useState("");
   const [checkId, setCheckId] = useState<MobileCheckId>("profile");
   const [authorized, setAuthorized] = useState(false);
+  const [attempted, setAttempted] = useState(false);
+  const onAuthorized = (next: boolean) => { setAuthorized(next); if (next) setAttempted(true); };
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
 
@@ -90,9 +92,9 @@ export function MobileRunPanel({
 
   const empty = !loading && !loadError && enrollments.length === 0;
   return (
-    <form onSubmit={(event) => event.preventDefault()} className="mx-auto grid w-full max-w-[1440px] gap-5 px-4 pb-8 pt-4 md:px-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+    <form onSubmit={(event) => event.preventDefault()} className="mx-auto grid w-full max-w-[1440px] gap-5 px-4 pb-8 pt-4 md:px-6 @5xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="flex min-w-0 flex-col gap-5">
-        <Section id="section-address" title={t("대상")} step={1} need="required" done={ready}
+        <Section id="section-address" title={t("대상")} step={1} need="required" showErrors={attempted} done={ready}
           status={ready ? null : loading ? t("확인하는 중…") : t("기기 선택 필요")} tone={loadError ? "attention" : undefined}>
           {kindSwitch}
           {loadError && <p role="alert" className="m-0 text-sm text-destructive">{t("모바일 기기 목록을 불러오지 못했습니다: {message}", { message: loadError })}</p>}
@@ -137,7 +139,7 @@ export function MobileRunPanel({
         </Section>
       </div>
 
-      <aside className="flex h-fit flex-col gap-4 rounded-lg border border-border bg-card p-4 xl:sticky xl:top-4" aria-label={t("실행 요약")}>
+      <aside className="flex h-fit flex-col gap-4 rounded-lg border border-border bg-card p-4 @5xl:sticky @5xl:top-4" aria-label={t("실행 요약")}>
         <dl className="m-0 flex flex-col gap-2">
           <div className="grid grid-cols-[5rem_minmax(0,1fr)] items-baseline gap-3"><dt className="text-xs text-muted-foreground">{t("대상")}</dt><dd className="m-0 min-w-0 break-all text-sm">{ready ? packageName : "—"}</dd></div>
           <div className="grid grid-cols-[5rem_minmax(0,1fr)] items-baseline gap-3"><dt className="text-xs text-muted-foreground">{t("기기")}</dt><dd className="m-0 min-w-0 break-all text-sm">{deviceRef || "—"}</dd></div>
@@ -147,7 +149,7 @@ export function MobileRunPanel({
           <span className="text-sm text-muted-foreground">{t("만들어지는 Run")}</span>
           <b className="text-xl font-medium tabular-nums">1</b>
         </div>
-        <Checkbox checked={authorized} onChange={setAuthorized}>{t("이 기기와 앱을 점검할 권한이 있음을 확인합니다")}</Checkbox>
+        <Checkbox checked={authorized} onChange={onAuthorized}>{t("이 기기와 앱을 점검할 권한이 있음을 확인합니다")}</Checkbox>
         {submitError && <p role="alert" className="m-0 text-sm text-destructive">{submitError}</p>}
         <ActionButton size="lg" disabled={!canStart} onClick={() => void submit()} className="w-full text-sm font-medium disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100">{submitting ? t("시작하는 중…") : t("모바일 Run 시작")}</ActionButton>
         {!canStart && !submitting && <p className="m-0 text-xs text-muted-foreground">{!ready ? t("기기와 앱을 선택하면 시작할 수 있습니다") : t("권한 확인에 체크하면 시작할 수 있습니다")}</p>}

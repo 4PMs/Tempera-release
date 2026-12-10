@@ -223,11 +223,11 @@ export function NewRunPage({ form, scenarios, scenariosLoading, firstPrompt, onF
   const forbidden = adhocMode ? adhocTargets(form.adhoc).filter((x) => x.state === "forbidden").length : targets.filter((x) => x.state === "forbidden").length;
 
   return (
-    <main className="min-h-0 flex-1 overflow-y-auto" aria-label={t("팬테스팅")}>
+    <main className="@container min-h-0 flex-1 overflow-y-auto" aria-label={t("팬테스팅")}>
       {runKind === "mobile" ? (
         <MobileRunPanel kindSwitch={kindSwitch} environments={form.environments.filter((item) => item.asset_type === "mobile-device" || item.asset_type === "mobile-application")} start={start} onStarted={onStarted} />
       ) : (
-      <form onSubmit={(event) => event.preventDefault()} className="mx-auto grid w-full max-w-[1440px] gap-5 px-4 pb-8 pt-4 md:px-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <form onSubmit={(event) => event.preventDefault()} className="mx-auto grid w-full max-w-[1440px] gap-5 px-4 pb-8 pt-4 md:px-6 @5xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-5">
           <Section id="section-address" title={t("대상")} step={1} need="required" showErrors={attempted} done={!form.addressMissing}
             status={form.target.trim() ? null : form.managedEnvironment ? t("관리형 환경") : t("주소 입력 필요")}
