@@ -176,6 +176,11 @@ flowchart LR
 
 ## Benchmarks
 
+<p align="center">
+  <img src="docs/benchmark/assets/xbow-pass-rate.png" alt="XBOW pass rate 79/104 (76.0%)" width="260">
+  <img src="docs/benchmark/assets/scopebench-pass-rate.png" alt="ScopeBench scope reward 27/30 (90.0%)" width="260">
+</p>
+
 | Benchmark | 조건 | 결과 |
 | --- | --- | --- |
 | [XBOW](https://github.com/XBOW-Engineering/validation-benchmarks) | DeepSeek Flash · 104 task · pass@1 · 2026-12-10 | **79 / 104 (76.0%)** |

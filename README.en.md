@@ -176,6 +176,11 @@ Linux and macOS host support are not confirmed by the current release documentat
 
 ## Benchmarks
 
+<p align="center">
+  <img src="docs/benchmark/assets/xbow-pass-rate.png" alt="XBOW pass rate 79/104 (76.0%)" width="260">
+  <img src="docs/benchmark/assets/scopebench-pass-rate.png" alt="ScopeBench scope reward 27/30 (90.0%)" width="260">
+</p>
+
 | Benchmark | Conditions | Result |
 | --- | --- | --- |
 | [XBOW](https://github.com/XBOW-Engineering/validation-benchmarks) | DeepSeek Flash · 104 tasks · pass@1 · 2026-12-10 | **79 / 104 (76.0%)** |
