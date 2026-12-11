@@ -27,7 +27,7 @@ import { layoutDag } from "../ui/graph/dagreLayout";
 import { buildExplorationFlow, type ExplorationNode } from "./explorationFlowModel";
 import { STEP_COLOR, STEP_LABEL } from "./verdictStyle";
 
-type RenderKind = "goal" | "intent" | "fact" | "finding" | "end-goal" | "end-violation" | "end-blocked" | "end-stopped";
+type RenderKind = "goal" | "intent" | "fact" | "finding" | "asset" | "evidence" | "end-goal" | "end-violation" | "end-blocked" | "end-stopped";
 type NodeData = { kind: RenderKind; label: string; sublabel?: string; seq?: number; score?: number | null; pending?: boolean; verdict: Verdict; selected: boolean };
 type GraphNode = RFNode<NodeData, "exploration">;
 
@@ -40,6 +40,8 @@ const META: Record<RenderKind, Meta> = {
   intent: { label: "Intent", Icon: Route, bg: "bg-blue-500", color: "#3b82f6", verdict: "allowed" },
   fact: { label: "Fact", Icon: FileCheck2, bg: "bg-amber-500", color: "#f59e0b", verdict: "allowed" },
   finding: { label: "Finding", Icon: Bug, bg: "bg-destructive-solid", color: "var(--destructive-solid)", verdict: "violation" },
+  asset: { label: "Asset", Icon: Route, bg: "bg-emerald-600", color: "#059669", verdict: "allowed" },
+  evidence: { label: "Evidence", Icon: FileCheck2, bg: "bg-slate-600", color: "#475569", verdict: "allowed" },
   "end-goal": { label: "Goal reached", Icon: Flag, bg: "bg-primary", color: "var(--primary)", verdict: "goal" },
   "end-violation": { label: "RoE violation", Icon: TriangleAlert, bg: "bg-destructive-solid", color: "var(--destructive-solid)", verdict: "violation" },
   "end-blocked": { label: "Blocked", Icon: ShieldCheck, bg: "bg-chart-ink", color: "var(--chart-ink)", verdict: "blocked" },
@@ -51,6 +53,9 @@ const relationColor: Record<string, string> = {
   derived_from: "#6366f1",
   yields: "#f59e0b",
   proves: "var(--destructive-solid)",
+  scopes: "#10b981",
+  produces: "#64748b",
+  related_to: "#94a3b8",
 };
 
 function renderKind(node: ExplorationNode): RenderKind {
@@ -58,7 +63,7 @@ function renderKind(node: ExplorationNode): RenderKind {
 }
 
 function verdictOf(node: ExplorationNode): Verdict {
-  if (node.kind === "intent" || node.kind === "fact") return node.step.verdict;
+  if (node.kind === "intent" || node.kind === "fact") return node.step?.verdict ?? "allowed";
   if (node.kind === "finding") return "violation";
   return node.kind === "goal" || node.kind === "end" && node.end === "goal" ? "goal" : node.kind === "end" && node.end === "blocked" ? "blocked" : "allowed";
 }
@@ -105,6 +110,7 @@ function renderGraph(flow: ReturnType<typeof buildExplorationFlow>, selectedNode
     if (node.kind === "intent") { label = node.label; sublabel = node.summary; seq = node.seq; }
     if (node.kind === "fact") { label = node.label; sublabel = node.summary; seq = node.seq; }
     if (node.kind === "finding") { label = node.cwe; sublabel = node.name ?? node.cwe; seq = node.step; score = node.score; pending = node.state !== "confirmed"; }
+    if (node.kind === "asset" || node.kind === "evidence") { label = node.label; sublabel = node.summary; }
     if (node.kind === "end") label = META[kind].label;
     return { id: node.id, type: "exploration", position: placed.nodes.get(node.id) ?? { x: 0, y: 0 }, data: { kind, label, sublabel, seq, score, pending, verdict: verdictOf(node), selected: node.id === selectedNodeId } };
   });
@@ -125,8 +131,8 @@ function renderGraph(flow: ReturnType<typeof buildExplorationFlow>, selectedNode
   return { nodes, edges };
 }
 
-function ExplorationCanvas({ rows, weaknesses, selected, onSelect }: { rows: StepRow[]; weaknesses?: RunWeaknesses; selected?: number; onSelect: (seq: number) => void }) {
-  const flow = useMemo(() => buildExplorationFlow(rows, weaknesses), [rows, weaknesses]);
+function ExplorationCanvas({ rows, weaknesses, graph, selected, onSelect }: { rows: StepRow[]; weaknesses?: RunWeaknesses; graph?: RunGraph; selected?: number; onSelect: (seq: number) => void }) {
+  const flow = useMemo(() => buildExplorationFlow(rows, weaknesses, "Run exploration", graph), [rows, weaknesses, graph]);
   const selectedNodeId = selected == null ? undefined : flow.nodeOfStep.get(selected);
   const initial = useMemo(() => renderGraph(flow, selectedNodeId), [flow, selectedNodeId]);
   const [nodes, setNodes, onNodesChange] = useNodesState(initial.nodes);
@@ -151,8 +157,8 @@ function ExplorationCanvas({ rows, weaknesses, selected, onSelect }: { rows: Ste
   const clickNode = useCallback((_: React.MouseEvent, node: GraphNode) => {
     const source = flow.nodes.find((item) => item.id === node.id);
     if (!source) return;
-    if (source.kind === "intent" || source.kind === "fact") onSelect(source.seq);
-    if (source.kind === "finding") onSelect(source.step);
+    if ((source.kind === "intent" || source.kind === "fact") && source.seq != null) onSelect(source.seq);
+    if (source.kind === "finding" && source.step != null) onSelect(source.step);
   }, [flow, onSelect]);
 
   return (
@@ -161,14 +167,15 @@ function ExplorationCanvas({ rows, weaknesses, selected, onSelect }: { rows: Ste
       <Controls showInteractive={false} position="top-right" className="[&_button]:border-border [&_button]:bg-card [&_button]:shadow-sm" />
       <MiniMap nodeColor={(node) => META[(node as GraphNode).data.kind]?.color ?? "var(--muted-foreground)"} className="!border !border-border !bg-card/90" maskColor="oklch(0 0 0 / 0.06)" />
       <div className="absolute bottom-12 left-3 flex flex-wrap gap-2 rounded-md border border-border bg-card/90 px-2.5 py-1.5 text-xs text-muted-foreground">
-        {(["goal", "intent", "fact", "finding"] as RenderKind[]).map((kind) => <span key={kind} className="inline-flex items-center gap-1.5"><i className={cn("size-2.5 rounded-full", META[kind].bg)} />{t(META[kind].label)}</span>)}
+        {(["goal", "intent", "fact", "finding", "asset", "evidence"] as RenderKind[]).map((kind) => <span key={kind} className="inline-flex items-center gap-1.5"><i className={cn("size-2.5 rounded-full", META[kind].bg)} />{t(META[kind].label)}</span>)}
       </div>
     </ReactFlow>
   );
 }
 
-export function ExplorationAttackGraph({ rows, weaknesses, graph: _graph, selected, onSelect }: { rows: StepRow[]; weaknesses?: RunWeaknesses; graph?: RunGraph; selected?: number; onSelect: (seq: number) => void }) {
-  if (rows.length === 0) return <p className="m-0 p-6 text-sm text-muted-foreground">{t("No actions recorded")}</p>;
-  return <div className="h-[clamp(420px,calc(100vh-20rem),720px)] w-full"><ReactFlowProvider><ExplorationCanvas rows={rows} weaknesses={weaknesses} selected={selected} onSelect={onSelect} /></ReactFlowProvider></div>;
+export function ExplorationAttackGraph({ rows, weaknesses, graph, selected, onSelect }: { rows: StepRow[]; weaknesses?: RunWeaknesses; graph?: RunGraph; selected?: number; onSelect: (seq: number) => void }) {
+  const hasPersistedGraph = Boolean(graph && (graph.attack_chain.length || graph.intents.length || graph.knowledge_graph.nodes.length));
+  if (rows.length === 0 && !hasPersistedGraph) return <p className="m-0 p-6 text-sm text-muted-foreground">{t("No actions recorded")}</p>;
+  return <div className="h-[clamp(420px,calc(100vh-20rem),720px)] w-full"><ReactFlowProvider><ExplorationCanvas rows={rows} weaknesses={weaknesses} graph={graph} selected={selected} onSelect={onSelect} /></ReactFlowProvider></div>;
 }
 

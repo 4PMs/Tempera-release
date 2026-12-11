@@ -27,3 +27,40 @@ assert.equal(flow.nodes.at(-1).end, "goal");
 
 console.log("exploration flow model tests passed");
 
+const persisted = buildExplorationFlow(
+  [http(1, "/login")],
+  undefined,
+  "Run exploration",
+  {
+    knowledge_graph: {
+      nodes: [
+        { id: "asset:1", kind: "asset", asset_kind: "endpoint", key: "https://example.test" },
+        { id: "intent:intent-a", kind: "attack_step" },
+        { id: "intent:intent-b", kind: "attack_step" },
+        { id: "evidence:abc", kind: "evidence" },
+      ],
+      edges: [
+        { source: "asset:1", relation: "scopes", target: "intent:intent-a" },
+        { source: "intent:intent-a", relation: "precedes", target: "intent:intent-b" },
+        { source: "intent:intent-b", relation: "produces", target: "evidence:abc" },
+      ],
+    },
+    attack_chain: [{ intent_id: "intent-a", text: "Enumerate login surface" }, { intent_id: "intent-b", text: "Test authenticated area", depends_on: ["intent-a"] }],
+    assets: [{ id: "1", asset_key: "https://example.test", kind: "endpoint" }],
+    facts: [],
+    findings: [{ id: 7, cwe_id: "CWE-89", name: "SQL injection", source_intent_id: "intent-b", status: "confirmed" }],
+    intents: [{ id: "intent-a", text: "Enumerate login surface", state: "done" }, { id: "intent-b", text: "Test authenticated area", state: "done" }],
+  },
+);
+
+assert.ok(persisted.nodes.some((node) => node.kind === "asset"));
+assert.ok(persisted.nodes.some((node) => node.kind === "evidence"));
+assert.equal(persisted.nodes.filter((node) => node.kind === "intent" && node.label === "Asset asset:1").length, 0);
+assert.ok(persisted.nodes.some((node) => node.kind === "intent" && node.label === "Enumerate login surface"));
+assert.ok(persisted.nodes.some((node) => node.kind === "finding" && node.cwe === "CWE-89"));
+assert.ok(persisted.edges.some((edge) => edge.relation === "scopes"));
+assert.ok(persisted.edges.some((edge) => edge.relation === "produces"));
+assert.ok(persisted.edges.some((edge) => edge.relation === "derived_from"));
+
+console.log("persisted exploration graph tests passed");
+
