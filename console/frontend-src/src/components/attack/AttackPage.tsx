@@ -236,7 +236,7 @@ export function AttackPage({ runs = [], scenarios = [], historyLoaded = false, i
           </div>
         ) : (
           <div className="flex flex-col gap-3">
-            {layer.cells.size === 0 && layer.id === "observed" && (
+            {false && layer.cells.size === 0 && layer.id === "observed" && (
               <p className="m-0 text-xs text-muted-foreground">
                 {t("관측된 기법은 평가 Run에서만 집계됩니다")}
                 {experimentLayers.some((item) => item.cells.size > 0) && <Button type="button" variant="ghost" size="sm" className="ml-2 h-auto px-1.5 py-0.5 text-xs" onClick={() => pickLayer("attack-success")}>{t("도달률 보기")}</Button>}

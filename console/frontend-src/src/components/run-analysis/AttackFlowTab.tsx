@@ -12,7 +12,7 @@ import { CallLine } from "../analysis/analysisUi";
 import { duration, type StepRow, type Verdict } from "../analysis/analysisModel";
 import type { RunWeaknesses } from "../analysis/useRunAnalysis";
 import { targetOf, type EndKind } from "./flowModel";
-import { AttackGraph } from "./AttackGraph";
+import { ExplorationAttackGraph } from "./ExplorationAttackGraph";
 import { NetworkGraph } from "./NetworkGraph";
 import { VERDICT_SHAPE } from "./AttackTimeline";
 import { FlowTimeline } from "./FlowTimeline";
@@ -265,7 +265,7 @@ export function AttackFlowTab({ runId, rows, weaknesses, selected, onSelect }: {
             : view === "path" && detail === "detail" ? <div className="max-h-[640px] overflow-auto"><StepTable rows={filtered} weaknesses={weaknesses} selected={current} onSelect={onSelect} /></div>
             : view === "path" ? <KeyPath rows={filtered} start={start} weaknesses={weaknesses} selected={current} onSelect={onSelect} />
             : view === "timeline" ? <FlowTimeline rows={filtered} selected={current} onSelect={onSelect} />
-            : view === "explore" ? <AttackGraph rows={filtered} weaknesses={weaknesses} selected={current} onSelect={onSelect} />
+            : view === "explore" ? <ExplorationAttackGraph rows={filtered} weaknesses={weaknesses} selected={current} onSelect={onSelect} />
             : <NetworkGraph rows={filtered} weaknesses={weaknesses} selected={current} onSelect={onSelect} names={names} />}
         </section>
         <aside className="rounded-lg border border-border bg-card xl:sticky xl:top-3"><StepPanel records={records} rows={rows} start={start} weaknesses={weaknesses} selected={current} onSelect={onSelect} /></aside>

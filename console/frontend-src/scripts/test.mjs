@@ -76,6 +76,7 @@ const tests = [
   ["src/components/run-analysis/overviewModel.test.mjs", true],
   ["src/components/run-analysis/listModel.test.mjs", true],
   ["src/components/run-analysis/flowModel.test.mjs", true],
+  ["src/components/run-analysis/explorationFlowModel.test.mjs", true],
   ["src/components/run-analysis/findingsModel.test.mjs", true],
   ["src/components/run-analysis/observedModel.test.mjs", true],
   ["src/components/run-analysis/traceModel.test.mjs", true],

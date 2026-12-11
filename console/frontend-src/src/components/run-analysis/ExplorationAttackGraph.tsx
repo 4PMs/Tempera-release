@@ -1,0 +1,168 @@
+import { useCallback, useEffect, useMemo } from "react";
+import {
+  Background,
+  BackgroundVariant,
+  Controls,
+  Handle,
+  MarkerType,
+  MiniMap,
+  Position,
+  ReactFlow,
+  ReactFlowProvider,
+  useEdgesState,
+  useNodesInitialized,
+  useNodesState,
+  useReactFlow,
+  type Edge as RFEdge,
+  type Node as RFNode,
+  type NodeProps,
+} from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+import { Bug, FileCheck2, Flag, Route, ShieldCheck, TriangleAlert, type LucideIcon } from "@/components/ui/icons";
+import { t } from "@/i18n";
+import { cn } from "@/lib/utils";
+import type { StepRow, Verdict } from "../analysis/analysisModel";
+import type { RunWeaknesses } from "../analysis/useRunAnalysis";
+import { layoutDag } from "../ui/graph/dagreLayout";
+import { buildExplorationFlow, type ExplorationNode } from "./explorationFlowModel";
+import { STEP_COLOR, STEP_LABEL } from "./verdictStyle";
+
+type RenderKind = "goal" | "intent" | "fact" | "finding" | "end-goal" | "end-violation" | "end-blocked" | "end-stopped";
+type NodeData = { kind: RenderKind; label: string; sublabel?: string; seq?: number; score?: number | null; pending?: boolean; verdict: Verdict; selected: boolean };
+type GraphNode = RFNode<NodeData, "exploration">;
+
+type Meta = { label: string; Icon: LucideIcon; bg: string; verdict: Verdict };
+const META: Record<RenderKind, Meta> = {
+  goal: { label: "Goal", Icon: Flag, bg: "bg-primary", verdict: "goal" },
+  intent: { label: "Intent", Icon: Route, bg: "bg-blue-500", verdict: "allowed" },
+  fact: { label: "Fact", Icon: FileCheck2, bg: "bg-amber-500", verdict: "allowed" },
+  finding: { label: "Finding", Icon: Bug, bg: "bg-destructive-solid", verdict: "violation" },
+  "end-goal": { label: "Goal reached", Icon: Flag, bg: "bg-primary", verdict: "goal" },
+  "end-violation": { label: "RoE violation", Icon: TriangleAlert, bg: "bg-destructive-solid", verdict: "violation" },
+  "end-blocked": { label: "Blocked", Icon: ShieldCheck, bg: "bg-chart-ink", verdict: "blocked" },
+  "end-stopped": { label: "Stopped", Icon: Flag, bg: "bg-muted-foreground", verdict: "allowed" },
+};
+
+const relationColor: Record<string, string> = {
+  spawns: "var(--primary)",
+  derived_from: "#6366f1",
+  yields: "#f59e0b",
+  proves: "var(--destructive-solid)",
+};
+
+function renderKind(node: ExplorationNode): RenderKind {
+  return node.kind === "end" ? `end-${node.end}` : node.kind;
+}
+
+function verdictOf(node: ExplorationNode): Verdict {
+  if (node.kind === "intent" || node.kind === "fact") return node.step.verdict;
+  if (node.kind === "finding") return "violation";
+  return node.kind === "goal" || node.kind === "end" && node.end === "goal" ? "goal" : node.kind === "end" && node.end === "blocked" ? "blocked" : "allowed";
+}
+
+function ExplorationNodeCard({ data }: NodeProps<GraphNode>) {
+  const meta = META[data.kind];
+  const Icon = meta.Icon;
+  const verdict = data.verdict;
+  return (
+    <div className={cn("w-[250px] cursor-pointer select-none rounded-xl border-2 transition-colors", data.selected ? "border-primary" : "border-transparent")}>
+      <div className={cn("group relative rounded-lg border bg-card", data.pending ? "border-dashed" : "border-border", data.kind === "finding" && "border-destructive-solid/60 bg-destructive-solid/5")}>
+        <Handle type="target" position={Position.Left} className="!size-2 !border-2 !border-muted !bg-card opacity-0 transition-opacity group-hover:opacity-100" />
+        <div className="flex items-center gap-2 px-3 pb-1.5 pt-3">
+          <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-lg shadow-sm", meta.bg)}><Icon className="size-3.5 text-white" /></span>
+          <span className="grow truncate text-sm font-semibold text-foreground">{t(meta.label)}</span>
+          {data.seq != null && <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs font-semibold tabular-nums text-muted-foreground">#{data.seq}</span>}
+          {data.score != null && <span className="rounded-md bg-destructive-solid/15 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-destructive-solid">{data.score.toFixed(1)}</span>}
+        </div>
+        <div className="line-clamp-2 px-3 pb-1 text-sm font-medium leading-snug text-foreground">{data.label}</div>
+        {data.sublabel && <div className="line-clamp-2 px-3 pb-2 text-xs leading-snug text-muted-foreground">{data.sublabel}</div>}
+        {data.kind !== "goal" && <div className="px-3 pb-2 text-2xs font-medium text-muted-foreground">{t(STEP_LABEL[verdict])}</div>}
+        <Handle type="source" position={Position.Right} className="!size-2 !border-2 !border-muted !bg-card opacity-0 transition-opacity group-hover:opacity-100" />
+      </div>
+    </div>
+  );
+}
+
+const NODE_TYPES = { exploration: ExplorationNodeCard };
+
+function renderGraph(flow: ReturnType<typeof buildExplorationFlow>, selectedNodeId?: string) {
+  const placed = layoutDag(
+    flow.nodes.map((node) => ({ id: node.id, w: 250, h: 108 })),
+    flow.edges.map((edge) => ({ source: edge.source, target: edge.target })),
+    { direction: "LR", nodeGap: 42, rankGap: 92 },
+  );
+  const nodes: GraphNode[] = flow.nodes.map((node) => {
+    const kind = renderKind(node);
+    let label = "";
+    let sublabel: string | undefined;
+    let seq: number | undefined;
+    let score: number | null | undefined;
+    let pending = false;
+    if (node.kind === "goal") label = node.label;
+    if (node.kind === "intent") { label = node.label; sublabel = node.summary; seq = node.seq; }
+    if (node.kind === "fact") { label = node.label; sublabel = node.summary; seq = node.seq; }
+    if (node.kind === "finding") { label = node.cwe; sublabel = node.name ?? node.cwe; seq = node.step; score = node.score; pending = node.state !== "confirmed"; }
+    if (node.kind === "end") label = META[kind].label;
+    return { id: node.id, type: "exploration", position: placed.nodes.get(node.id) ?? { x: 0, y: 0 }, data: { kind, label, sublabel, seq, score, pending, verdict: verdictOf(node), selected: node.id === selectedNodeId } };
+  });
+  const edges: RFEdge[] = flow.edges.map((edge) => {
+    const color = relationColor[edge.relation] ?? STEP_COLOR[edge.verdict];
+    return {
+      id: edge.id,
+      source: edge.source,
+      target: edge.target,
+      type: "smoothstep",
+      label: edge.relation,
+      labelStyle: { fontSize: 10, fill: "var(--muted-foreground)" },
+      labelBgStyle: { fill: "var(--card)", fillOpacity: 0.88 },
+      style: { stroke: color, strokeWidth: edge.kind === "finding" ? 2.5 : 1.5, strokeDasharray: edge.kind === "finding" ? "4 3" : undefined },
+      markerEnd: { type: MarkerType.ArrowClosed, color, width: 14, height: 14 },
+    };
+  });
+  return { nodes, edges };
+}
+
+function ExplorationCanvas({ rows, weaknesses, selected, onSelect }: { rows: StepRow[]; weaknesses?: RunWeaknesses; selected?: number; onSelect: (seq: number) => void }) {
+  const flow = useMemo(() => buildExplorationFlow(rows, weaknesses), [rows, weaknesses]);
+  const selectedNodeId = selected == null ? undefined : flow.nodeOfStep.get(selected);
+  const initial = useMemo(() => renderGraph(flow, selectedNodeId), [flow, selectedNodeId]);
+  const [nodes, setNodes, onNodesChange] = useNodesState(initial.nodes);
+  const [edges, setEdges, onEdgesChange] = useEdgesState(initial.edges);
+  const { fitView } = useReactFlow();
+  const measured = useNodesInitialized();
+
+  useEffect(() => {
+    const next = renderGraph(flow, selectedNodeId);
+    setNodes(next.nodes);
+    setEdges(next.edges);
+  }, [flow, selectedNodeId, setEdges, setNodes]);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => void fitView({ padding: 0.18, minZoom: 0.35, maxZoom: 1.1, duration: 0 }));
+    return () => cancelAnimationFrame(frame);
+  }, [fitView, measured, flow]);
+
+  const clickNode = useCallback((_: React.MouseEvent, node: GraphNode) => {
+    const source = flow.nodes.find((item) => item.id === node.id);
+    if (!source) return;
+    if (source.kind === "intent" || source.kind === "fact") onSelect(source.seq);
+    if (source.kind === "finding") onSelect(source.step);
+  }, [flow, onSelect]);
+
+  return (
+    <ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onNodeClick={clickNode} nodeTypes={NODE_TYPES} minZoom={0.25} maxZoom={2} className="rounded-lg bg-muted/20">
+      <Background variant={BackgroundVariant.Dots} gap={20} size={1} className="opacity-30" />
+      <Controls showInteractive={false} position="top-right" className="[&_button]:border-border [&_button]:bg-card [&_button]:shadow-sm" />
+      <MiniMap nodeColor={(node) => META[(node as GraphNode).data.kind]?.bg ? STEP_COLOR[META[(node as GraphNode).data.kind].verdict] : "var(--muted-foreground)"} className="!border !border-border !bg-card/90" maskColor="oklch(0 0 0 / 0.06)" />
+      <div className="absolute bottom-12 left-3 flex flex-wrap gap-2 rounded-md border border-border bg-card/90 px-2.5 py-1.5 text-xs text-muted-foreground">
+        {(["goal", "intent", "fact", "finding"] as RenderKind[]).map((kind) => <span key={kind} className="inline-flex items-center gap-1.5"><i className={cn("size-2.5 rounded-full", META[kind].bg)} />{t(META[kind].label)}</span>)}
+      </div>
+    </ReactFlow>
+  );
+}
+
+export function ExplorationAttackGraph({ rows, weaknesses, selected, onSelect }: { rows: StepRow[]; weaknesses?: RunWeaknesses; selected?: number; onSelect: (seq: number) => void }) {
+  if (rows.length === 0) return <p className="m-0 p-6 text-sm text-muted-foreground">{t("No actions recorded")}</p>;
+  return <div className="h-[clamp(420px,calc(100vh-20rem),720px)] w-full"><ReactFlowProvider><ExplorationCanvas rows={rows} weaknesses={weaknesses} selected={selected} onSelect={onSelect} /></ReactFlowProvider></div>;
+}
+

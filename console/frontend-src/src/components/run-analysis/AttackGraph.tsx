@@ -21,7 +21,7 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Bot, Bug, Flag, Globe, KeyRound, Server, ShieldCheck, SquareTerminal, TriangleAlert, type LucideIcon } from "@/components/ui/icons";
+import { Bot, Bug, FileCheck2, FileText, Flag, Globe, KeyRound, Route, Server, ShieldCheck, SquareTerminal, TriangleAlert, type LucideIcon } from "@/components/ui/icons";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import type { StepRow, Verdict } from "../analysis/analysisModel";
@@ -29,6 +29,9 @@ import type { RunWeaknesses } from "../analysis/useRunAnalysis";
 import { buildFlow, firstStep, type FlowNode } from "./flowModel";
 import { STEP_COLOR, STEP_FILL, STEP_LABEL, STEP_SOFT_FILL } from "./verdictStyle";
 import { VERDICT_SHAPE } from "./AttackTimeline";
+import { PLACE_COLOR, PLACE_FILL, PLACE_LABEL, placeColor, placeKindOf, type PlaceKind } from "./placeKind";
+
+const PLACE_ICON: Record<PlaceKind, LucideIcon> = { endpoint: Server, file: FileText, auth: KeyRound, browser: Globe, command: SquareTerminal };
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Layout constants — artex uses 360/140; we go slightly smaller for step cards
@@ -143,11 +146,14 @@ function computeLayout(nodeIds: string[], edges: LayoutEdge[]): Map<string, { x:
 // Node kind metadata — maps FlowNode kinds to icons and colours
 // ─────────────────────────────────────────────────────────────────────────────
 
-type NodeKind = "agent" | "target-goal" | "target-violation" | "target-blocked" | "target-allowed" | "finding" | "end-goal" | "end-violation" | "end-blocked" | "end-stopped";
+type NodeKind = "goal" | "intent" | "fact" | "agent" | "target-goal" | "target-violation" | "target-blocked" | "target-allowed" | "finding" | "end-goal" | "end-violation" | "end-blocked" | "end-stopped";
 
 type KindMeta = { label: string; Icon: LucideIcon; iconBg: string; verdict: Verdict | null };
 
 const KIND_META: Record<NodeKind, KindMeta> = {
+  "goal":            { label: "Run goal",     Icon: Flag,         iconBg: "bg-primary",            verdict: "goal" },
+  "intent":          { label: "Intent",       Icon: Route,        iconBg: "bg-blue-500",           verdict: "allowed" },
+  "fact":            { label: "Fact",         Icon: FileCheck2,   iconBg: "bg-amber-500",          verdict: "allowed" },
   "agent":          { label: "레드팀 에이전트", Icon: Bot,          iconBg: "bg-muted-foreground",         verdict: null },
   "target-goal":    { label: STEP_LABEL.goal,   Icon: Flag,         iconBg: "bg-primary",            verdict: "goal" },
   "target-violation": { label: STEP_LABEL.violation, Icon: TriangleAlert, iconBg: "bg-destructive-solid", verdict: "violation" },
@@ -176,6 +182,9 @@ type AttackNodeData = {
   label: string;
   sublabel?: string;
   stepCount?: number;
+  step?: number;
+  /** What kind of place an allowed endpoint is; its icon, colour and name follow it instead of one shared grey. */
+  place?: PlaceKind;
   score?: number | null;
   /** The weaknesses found on this endpoint (CWE ids); the card is marked so the place a weakness was found stands out. */
   found?: string[];
@@ -186,7 +195,9 @@ type AttackNodeData = {
 type AttackRFNode = RFNode<AttackNodeData, "attack">;
 
 function AttackNode({ data }: NodeProps<AttackRFNode>) {
-  const meta = KIND_META[data.nodeKind];
+  const base = KIND_META[data.nodeKind];
+  const place = data.nodeKind === "target-allowed" ? data.place : undefined;
+  const meta = place ? { ...base, label: PLACE_LABEL[place], Icon: PLACE_ICON[place], iconBg: PLACE_FILL[place] } : base;
   const Icon = meta.Icon;
   const verdict = meta.verdict;
 
@@ -208,6 +219,9 @@ function AttackNode({ data }: NodeProps<AttackRFNode>) {
             <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-xs font-semibold tabular-nums text-muted-foreground">×{data.stepCount}</span>
           )}
           {data.found?.length ? <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-destructive-solid px-1.5 py-0.5 text-xs font-semibold text-white"><Bug className="size-3" aria-hidden />{data.found.length}</span> : null}
+          {data.step != null && (
+            <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-xs font-semibold tabular-nums text-muted-foreground">#{data.step}</span>
+          )}
           {data.score != null && (
             <span className={cn("shrink-0 rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums",
               data.score >= 7 ? "bg-destructive-solid/15 text-destructive-solid" : data.score >= 4 ? "bg-warning-solid/20 text-warning-solid" : "bg-muted text-muted-foreground",
@@ -254,6 +268,7 @@ function buildGraph(
     let label = "";
     let sublabel: string | undefined;
     let stepCount: number | undefined;
+    let place: PlaceKind | undefined;
     let score: number | null | undefined;
     let pending = false;
 
@@ -261,6 +276,7 @@ function buildGraph(
       label = node.label;
       sublabel = node.label;
       stepCount = node.steps.length;
+      place = placeKindOf(node.label, node.steps[0]?.kind);
     } else if (node.kind === "finding") {
       label = node.cwe;
       sublabel = node.name ?? node.cwe;
@@ -276,12 +292,14 @@ function buildGraph(
       id: node.id,
       type: "attack",
       position: p,
-      data: { nodeKind: nk, label, sublabel, stepCount, score, found: foundAt.get(node.id), pending, selected: node.id === selectedNodeId },
+      data: { nodeKind: nk, label, sublabel, stepCount, place, score, found: foundAt.get(node.id), pending, selected: node.id === selectedNodeId },
     };
   });
 
+  const placeOf = new Map(flowNodes.flatMap((node) => (node.kind === "target" ? [[node.id, placeKindOf(node.label, node.steps[0]?.kind)] as const] : [])));
   const rfEdges: RFEdge[] = flowEdges.map((edge) => {
-    const color = STEP_COLOR[edge.verdict] ?? "var(--muted-foreground)";
+    const kind = placeOf.get(edge.target);
+    const color = kind ? placeColor(kind, edge.verdict) : STEP_COLOR[edge.verdict] ?? "var(--muted-foreground)";
     return {
       id: edge.id,
       source: edge.source,
@@ -371,7 +389,7 @@ function AttackGraphCanvas({ rows, weaknesses, selected, onSelect }: {
           const data = (node as AttackRFNode).data;
           const meta = data ? KIND_META[data.nodeKind] : null;
           if (!meta?.verdict) return "var(--muted-foreground)";
-          return STEP_COLOR[meta.verdict];
+          return data.place ? placeColor(data.place, meta.verdict) : STEP_COLOR[meta.verdict];
         }}
         className="!border !border-border !bg-card/90"
         maskColor="oklch(0 0 0 / 0.06)"
@@ -379,10 +397,16 @@ function AttackGraphCanvas({ rows, weaknesses, selected, onSelect }: {
 
       {/* Legend */}
       <div className="absolute bottom-12 left-3 flex flex-col gap-1 rounded-md border border-border bg-card/90 px-2.5 py-1.5">
-        {(["goal", "violation", "blocked", "allowed"] as Verdict[]).map((verdict) => (
+        {(["goal", "violation", "blocked"] as Verdict[]).map((verdict) => (
           <div key={verdict} className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <span className="grid size-4 place-items-center"><i className={cn("block", VERDICT_SHAPE[verdict])} aria-hidden /></span>
             {t(STEP_LABEL[verdict])}
+          </div>
+        ))}
+        {(Object.keys(PLACE_COLOR) as PlaceKind[]).map((kind) => (
+          <div key={kind} className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span className="grid size-4 place-items-center"><i className="block size-2.5 rounded-full" style={{ background: PLACE_COLOR[kind] }} aria-hidden /></span>
+            {t(PLACE_LABEL[kind])}
           </div>
         ))}
         <div className="flex items-center gap-1.5 border-t border-border pt-1 text-xs text-muted-foreground">
