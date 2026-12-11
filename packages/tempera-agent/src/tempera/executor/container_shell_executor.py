@@ -110,8 +110,8 @@ def execute_container_command(
 def _default_docker_client() -> Any:
     import os
 
-    runner_url = os.environ.get("TEMPERA_TOOL_RUNNER_URL")
-    runner_token = os.environ.get("TEMPERA_TOOL_RUNNER_TOKEN")
+    runner_url = (os.environ.get("TEMPERA_TOOL_RUNNER_URL") or "").strip()
+    runner_token = (os.environ.get("TEMPERA_TOOL_RUNNER_TOKEN") or "").strip()
     if runner_url and runner_token:
         # The Agent process never holds the host Docker socket itself: it handles
         # LLM-shaped input end to end, so that access instead lives in the separate,
@@ -120,6 +120,20 @@ def _default_docker_client() -> Any:
         from tempera.executor.remote_docker_client import RemoteDockerClient
 
         return RemoteDockerClient(runner_url, runner_token)
+    if runner_url or runner_token:
+        # Half-configured is a misconfiguration, not a licence to improvise.
+        # Falling through to docker.from_env() here would silently hand the
+        # LLM-driven process the exact capability the Tool Runner exists to
+        # withhold, so refuse instead of degrading to a more privileged path.
+        missing = "TEMPERA_TOOL_RUNNER_TOKEN" if runner_url else "TEMPERA_TOOL_RUNNER_URL"
+        raise DockerClientError(
+            f"Tool Runner 경로가 반만 설정되었습니다. {missing}이(가) 비어 있어 실행할 수 없고, "
+            "호스트 Docker 소켓으로 대체 실행하지 않습니다. 두 값을 모두 설정하세요 "
+            f"(URL={runner_url or '비어 있음'}, "
+            f"TOKEN={'설정됨' if runner_token else '비어 있음'})."
+        )
+    # Neither value is set: a non-containerized checkout that owns its docker.sock
+    # and has no Tool Runner in the deployment. This is the documented local mode.
     try:
         import docker  # type: ignore
         from docker.errors import DockerException  # type: ignore
