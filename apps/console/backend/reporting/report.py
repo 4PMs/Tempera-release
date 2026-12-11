@@ -291,8 +291,15 @@ def captures(run_dir: Path) -> list[dict[str, Any]]:
     return entries[:LIST_LIMIT]
 
 
-def seed_finding(weakness: dict, techniques: list[dict], actions: list[dict], goal_evidence: list[dict], shots: list[dict] | None = None) -> Finding:
-    """A finding the Run proved: the weakness the scenario tests, the steps that led to it, and the evidence the goal check recorded."""
+def seed_finding(weakness: dict, techniques: list[dict], actions: list[dict], goal_evidence: list[dict], shots: list[dict] | None = None,
+                  assessment_finding: dict | None = None) -> Finding:
+    """A finding the Run proved: the weakness the scenario tests, the steps that led to it, and the evidence the goal check recorded.
+
+    `assessment_finding` is the agent's own reported finding for the same CWE, when there is one: the scenario
+    catalog has no prose for what the agent actually observed, so without it a report's summary/description/impact
+    stay blank even though the agent already wrote them (customer_report.build and the report-draft pull from the
+    same assessment, so this keeps the draft's prose in step with what both already show)."""
+    agent = assessment_finding or {}
     vector = weakness.get("cvss") or ""
     if vector and not cvss.VECTOR.fullmatch(vector):
         vector = ""
@@ -311,6 +318,10 @@ def seed_finding(weakness: dict, techniques: list[dict], actions: list[dict], go
     evidence += [Evidence(kind="capture", capture=shot["path"], seq=shot["seq"], name=f"캡처 {number}", caption=shot["caption"][:LINE_LIMIT]) for number, shot in enumerate(proving, start=1)]
     targets = list(dict.fromkeys(str(item.get("target")) for item in goal_evidence if item.get("target")))[:20]
     mitigation = [str(item) for item in weakness.get("mitigation") or []]
+    if not mitigation:
+        fallback = agent.get("recommendation") or agent.get("recommendations") or []
+        mitigation = [str(fallback)] if isinstance(fallback, str) else [str(item) for item in fallback if str(item).strip()]
+    summary = str(agent.get("summary") or agent.get("description") or "").strip()
     references = [weakness["url"]] if weakness.get("url") else []
     references += [item["url"] for item in techniques if item.get("url") and item.get("state") != "extra"]
     return Finding(
@@ -323,6 +334,9 @@ def seed_finding(weakness: dict, techniques: list[dict], actions: list[dict], go
         owasp=Taxon(id=owasp["id"], name=owasp.get("name")) if owasp.get("id") else None,
         attack=[Technique(id=item["id"], name=item.get("name"), url=item.get("url"), tactic_id=item.get("tactic_id")) for item in techniques if item.get("state") != "extra"],
         steps_to_reproduce="\n".join(_step_line(number, row) for number, row in enumerate(proof_rows, start=1)),
+        summary=summary,
+        description=summary,
+        impact=str(agent.get("impact") or "").strip(),
         recommendation=_bullets(mitigation),
         short_recommendation=mitigation[0][:LINE_LIMIT] if mitigation else "",
         references=references,
@@ -373,8 +387,10 @@ def seed(summary: dict, config: dict, result: dict, weaknesses: dict, actions: l
     """The first draft of a Run's report: its facts filled in, every piece of prose left for the author."""
     goal_evidence = ((result.get("goal") or {}).get("evidence")) or []
     techniques = weaknesses.get("techniques") or []
-    findings = [seed_finding(item, techniques, actions, goal_evidence, shots) for item in weaknesses.get("weaknesses") or [] if item.get("state") == "confirmed"]
     assessment = summary.get("assessment") if isinstance(summary.get("assessment"), dict) else result.get("assessment") if isinstance(result.get("assessment"), dict) else {}
+    assessment_by_cwe = {item["cwe_id"]: item for item in assessment.get("findings") or [] if isinstance(item, dict) and item.get("cwe_id")}
+    findings = [seed_finding(item, techniques, actions, goal_evidence, shots, assessment_by_cwe.get(item["id"]))
+                for item in weaknesses.get("weaknesses") or [] if item.get("state") == "confirmed"]
     mapped_cwes = {item.cwe.id for item in findings if item.cwe}
     findings.extend(
         seed_assessment_finding(item, actions, assessment.get("recommendations"))

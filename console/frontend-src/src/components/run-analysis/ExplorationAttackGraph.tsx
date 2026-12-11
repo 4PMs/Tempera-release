@@ -84,7 +84,7 @@ function ExplorationNodeCard({ data }: NodeProps<GraphNode>) {
         </div>
         <div className="line-clamp-2 px-3 pb-1 text-sm font-medium leading-snug text-foreground">{data.label}</div>
         {data.sublabel && <div className="line-clamp-2 px-3 pb-2 text-xs leading-snug text-muted-foreground">{data.sublabel}</div>}
-        {data.kind !== "goal" && <div className="px-3 pb-2 text-2xs font-medium text-muted-foreground">{t(STEP_LABEL[verdict])}</div>}
+        {data.kind !== "goal" && data.kind !== "asset" && data.kind !== "evidence" && <div className="px-3 pb-2 text-2xs font-medium text-muted-foreground">{t(STEP_LABEL[verdict])}</div>}
         <Handle type="source" position={Position.Right} className="!size-2 !border-2 !border-muted !bg-card opacity-0 transition-opacity group-hover:opacity-100" />
       </div>
     </div>

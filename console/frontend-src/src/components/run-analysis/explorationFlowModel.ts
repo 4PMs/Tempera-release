@@ -193,7 +193,9 @@ function augmentPersistedGraph(
     if (textValue(record.kind) !== "evidence" || !textValue(record.id)) continue;
     const id = textValue(record.id)!;
     if (nodeIds.has(id)) continue;
-    nodes.push({ kind: "evidence", id, label: "Evidence", summary: id.replace(/^evidence:/, "").slice(0, 24) });
+    const statusCode = refValue(record.status_code) && `HTTP ${record.status_code}`;
+    const summary = [statusCode, textValue(record.summary)].filter(Boolean).join(" · ") || id.replace(/^evidence:/, "").slice(0, 24);
+    nodes.push({ kind: "evidence", id, label: "Evidence", summary });
     nodeIds.add(id);
   }
 

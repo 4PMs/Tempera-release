@@ -1142,7 +1142,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
     }
     result["attack_chain_success"] = bool(goal_met and result["attack_chain"])
     result["knowledge_graph"] = build_run_graph(
-        assets=result["assets"], attack_chain=result["attack_chain"])
+        assets=result["assets"], attack_chain=result["attack_chain"], observations=worker_observations)
     result["ranked_attack_chains"] = plan_attack_chains(
         result["knowledge_graph"], objectives=state.get("objectives", ()))
     result["suggested_objectives"] = suggest_objectives_from_chains(

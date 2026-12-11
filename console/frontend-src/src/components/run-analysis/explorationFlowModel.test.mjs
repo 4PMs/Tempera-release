@@ -38,11 +38,13 @@ const persisted = buildExplorationFlow(
         { id: "intent:intent-a", kind: "attack_step" },
         { id: "intent:intent-b", kind: "attack_step" },
         { id: "evidence:abc", kind: "evidence" },
+        { id: "evidence:def", kind: "evidence", status_code: 404, summary: "login page not found" },
       ],
       edges: [
         { source: "asset:1", relation: "scopes", target: "intent:intent-a" },
         { source: "intent:intent-a", relation: "precedes", target: "intent:intent-b" },
         { source: "intent:intent-b", relation: "produces", target: "evidence:abc" },
+        { source: "intent:intent-b", relation: "produces", target: "evidence:def" },
       ],
     },
     attack_chain: [{ intent_id: "intent-a", text: "Enumerate login surface" }, { intent_id: "intent-b", text: "Test authenticated area", depends_on: ["intent-a"] }],
@@ -55,6 +57,9 @@ const persisted = buildExplorationFlow(
 
 assert.ok(persisted.nodes.some((node) => node.kind === "asset"));
 assert.ok(persisted.nodes.some((node) => node.kind === "evidence"));
+// An evidence node with a recorded status/summary shows it instead of the bare hash a reader cannot act on.
+assert.equal(persisted.nodes.find((node) => node.id === "evidence:def")?.summary, "HTTP 404 · login page not found");
+assert.equal(persisted.nodes.find((node) => node.id === "evidence:abc")?.summary, "abc");
 assert.equal(persisted.nodes.filter((node) => node.kind === "intent" && node.label === "Asset asset:1").length, 0);
 assert.ok(persisted.nodes.some((node) => node.kind === "intent" && node.label === "Enumerate login surface"));
 assert.ok(persisted.nodes.some((node) => node.kind === "finding" && node.cwe === "CWE-89"));
