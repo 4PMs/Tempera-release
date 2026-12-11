@@ -12,12 +12,18 @@
 
 [Documentation](docs/README.md) · [Download](https://github.com/4PMs/Tempera-release/releases) · [English](README.en.md) · [한국어](README.md)
 
+---
+
 <p align="center">
-  <sub>
-    <img src="docs/readme/branding/4pms-logo.png" alt="4pm's" height="28" align="absmiddle"> 4pm's ·
-    <img src="docs/readme/branding/bob-15th.png" alt="BoB 15th" height="28" align="absmiddle"> BoB (Best of the Best) 15th cohort
-  </sub>
+  <img src="docs/readme/branding/4pms-logo.png" alt="4pm's" height="72">
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="docs/readme/branding/bob-15th.png" alt="BoB 15th" height="72">
 </p>
+<p align="center">
+  <b>Team 4pm's</b> · BoB (Best of the Best) 15th cohort capstone project
+</p>
+
+---
 
 <p align="center">
   <img src="docs/readme/demo.gif" alt="Tempera Console demo: from launching a run to live observation and findings" width="100%">

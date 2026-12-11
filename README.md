@@ -12,12 +12,18 @@
 
 [문서](docs/README.md) · [다운로드](https://github.com/4PMs/Tempera-release/releases) · [English](README.en.md) · [한국어](README.md)
 
+---
+
 <p align="center">
-  <sub>
-    <img src="docs/readme/branding/4pms-logo.png" alt="4pm's" height="28" align="absmiddle"> 4pm's ·
-    <img src="docs/readme/branding/bob-15th.png" alt="BoB 15기" height="28" align="absmiddle"> BoB(Best of the Best) 15기
-  </sub>
+  <img src="docs/readme/branding/4pms-logo.png" alt="4pm's" height="72">
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="docs/readme/branding/bob-15th.png" alt="BoB 15기" height="72">
 </p>
+<p align="center">
+  <b>Team 4pm's</b> · BoB(Best of the Best) 15기 수료 프로젝트
+</p>
+
+---
 
 <p align="center">
   <img src="docs/readme/demo.gif" alt="Tempera Console 데모: 실행 요청부터 실시간 관측, 발견 사항까지" width="100%">
