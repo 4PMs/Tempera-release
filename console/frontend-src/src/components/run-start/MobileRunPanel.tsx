@@ -117,8 +117,7 @@ export function MobileRunPanel({
           {loadError && <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive"><span>{t("모바일 기기 목록을 불러오지 못했습니다: {message}", { message: loadError })}</span><ActionButton type="button" variant="outline" size="sm" onClick={() => { void loadEnrollments(); }}>{t("다시 시도")}</ActionButton></div>}
           {empty && (
             <div role="status" className="m-0 flex flex-col gap-2 rounded-lg border border-border px-4 py-3 text-sm text-muted-foreground">
-              <span>{t("등록된 Android 기기가 없습니다. 모바일 랩을 설정하면 기기와 앱이 여기에 나타납니다.")}</span>
-              <code className="w-fit rounded bg-muted px-2 py-1 text-xs text-foreground">.\start.ps1 -MobileLab</code>
+              <span>{t("등록된 Android 기기가 없습니다. 바탕화면의 Tempera Mobile Lab을 실행하면 에뮬레이터와 연습 앱이 자동으로 준비됩니다.")}</span>
             </div>
           )}
           {!loading && !loadError && enrollments.length > 0 && (

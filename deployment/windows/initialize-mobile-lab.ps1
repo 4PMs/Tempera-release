@@ -31,8 +31,11 @@ function Install-CommandLineTools {
     if (-not (Test-Path -LiteralPath $archive)) {
         Invoke-WebRequest -UseBasicParsing -Uri 'https://dl.google.com/android/repository/commandlinetools-win-13114758_latest.zip' -OutFile $archive
     }
-    $staging = Join-Path $labRoot 'commandlinetools-staging'
+    # Extract next to the SDK under a short name: the archive holds paths near 200 characters, and a deep install
+    # folder would push them past the 260-character Windows limit, which makes Expand-Archive fail half way.
+    $staging = Join-Path $SdkRoot '.cl'
     Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Force -Path $SdkRoot | Out-Null
     Expand-Archive -LiteralPath $archive -DestinationPath $staging -Force
     $source = Join-Path $staging 'cmdline-tools'
     if (-not (Test-Path -LiteralPath $source)) { throw 'Android command-line tools archive has an unexpected layout.' }
@@ -54,6 +57,66 @@ function Wait-ForDevice {
     throw 'The Tempera emulator did not become ready within three minutes.'
 }
 
+function Wait-ForBoot([string]$Serial) {
+    # adb lists an emulator as 'device' long before Android has started its package service; installing then fails.
+    $deadline = [DateTime]::UtcNow.AddMinutes(10)
+    do {
+        $booted = (& $adb -s $Serial shell getprop sys.boot_completed 2>$null | Out-String).Trim()
+        if ($booted -eq '1' -and ((& $adb -s $Serial shell pm path android 2>$null | Out-String) -match 'package:')) { return }
+        Start-Sleep -Seconds 3
+    } while ([DateTime]::UtcNow -lt $deadline)
+    throw 'The Tempera emulator did not finish booting within ten minutes.'
+}
+
+function Get-JavaMajor([string]$JavaExe) {
+    # `java -version` writes to stderr; cmd.exe merges it so PowerShell does not turn it into an error.
+    $text = & cmd.exe /c "`"$JavaExe`" -version 2>&1" | Out-String
+    if ($text -match 'version "(\d+)(?:\.(\d+))?') {
+        if ([int]$Matches[1] -eq 1 -and $Matches[2]) { return [int]$Matches[2] }
+        return [int]$Matches[1]
+    }
+    return 0
+}
+
+function Ensure-Jdk {
+    # The Android command-line tools need a JDK 17 or newer. A machine that only has Docker installed has none,
+    # so fetch a private copy (Microsoft Build of OpenJDK) instead of asking the person to install Java.
+    $found = Get-Command java.exe -ErrorAction SilentlyContinue
+    if ($found -and (Get-JavaMajor $found.Source) -ge 17) { return }
+    $jdkRoot = Join-Path $env:LOCALAPPDATA 'Tempera\jdk'
+    $java = Get-ChildItem -LiteralPath $jdkRoot -Filter java.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $java) {
+        Write-Host 'Java 17+ was not found; downloading a private JDK (about 190 MB)...'
+        New-Item -ItemType Directory -Force -Path $jdkRoot | Out-Null
+        $archive = Join-Path $env:LOCALAPPDATA 'Tempera\jdk.zip'
+        Invoke-WebRequest -UseBasicParsing -Uri 'https://aka.ms/download-jdk/microsoft-jdk-17-windows-x64.zip' -OutFile $archive
+        Expand-Archive -LiteralPath $archive -DestinationPath $jdkRoot -Force
+        Remove-Item -LiteralPath $archive -Force
+        $java = Get-ChildItem -LiteralPath $jdkRoot -Filter java.exe -Recurse | Select-Object -First 1
+    }
+    if (-not $java -or (Get-JavaMajor $java.FullName) -lt 17) { throw 'A usable JDK 17 could not be prepared.' }
+    $env:JAVA_HOME = Split-Path (Split-Path $java.FullName)
+    $env:PATH = "$($env:JAVA_HOME)\bin;$($env:PATH)"
+}
+
+function Assert-DiskSpace {
+    # SDK + emulator + API image + a fresh AVD need about 8 GB; failing now is better than failing half way through a download.
+    if (Test-Path -LiteralPath (Join-Path $SdkRoot "system-images\android-$ApiLevel")) { return }
+    $drive = Get-PSDrive -Name ([IO.Path]::GetPathRoot($SdkRoot).Substring(0, 1)) -ErrorAction SilentlyContinue
+    if ($drive -and $drive.Free -lt 8GB) { throw ('Not enough free disk space for the Android lab: about 8 GB is needed on ' + $drive.Name + ':, ' + [math]::Round($drive.Free / 1GB, 1) + ' GB is free.') }
+}
+
+function Assert-Acceleration {
+    # Without hardware acceleration the emulator is too slow to boot Android. Say what to turn on instead of hanging.
+    $report = & cmd.exe /c "`"$emulator`" -accel-check 2>&1" | Out-String
+    if ($report -notmatch 'usable') {
+        throw ('Hardware acceleration for the Android emulator is not available. Turn on the Windows feature "Windows Hypervisor Platform" (Turn Windows features on or off), restart, and run this again. Details: ' + $report.Trim())
+    }
+}
+
+
+Assert-DiskSpace
+Ensure-Jdk
 Install-CommandLineTools
 Require-Command $sdkManager 'Android SDK manager'
 
@@ -62,10 +125,13 @@ Require-Command $sdkManager 'Android SDK manager'
 Require-Command $avdManager 'Android AVD manager'
 Require-Command $adb 'Android Debug Bridge'
 Require-Command $emulator 'Android Emulator'
+Assert-Acceleration
 
 $avdRoot = if ($env:ANDROID_AVD_HOME) { $env:ANDROID_AVD_HOME } else { Join-Path $env:USERPROFILE '.android\avd' }
 if (-not (Test-Path -LiteralPath (Join-Path $avdRoot "$AvdName.avd"))) {
-    'no' | & $avdManager "--sdk_root=$SdkRoot" create avd --force --name $AvdName --package $systemImage --device 'pixel_5' | Out-Host
+    # avdmanager has no --sdk_root flag; it reads the SDK location from the environment.
+    $env:ANDROID_SDK_ROOT = $SdkRoot
+    'no' | & $avdManager create avd --force --name $AvdName --package $systemImage --device 'pixel_5' | Out-Host
 }
 
 $match = & $adb devices | Select-String '^emulator-[0-9]+\s+device$' | Select-Object -First 1
@@ -75,6 +141,7 @@ if (-not $serial) {
     $serial = Wait-ForDevice
 }
 
+Wait-ForBoot $serial
 New-Item -ItemType Directory -Force -Path $labRoot | Out-Null
 if ($DownloadTrainingApk -and -not (Test-Path -LiteralPath $apkPath)) {
     # OWASP MASTG's maintained training crackme; this is an opt-in lab asset.

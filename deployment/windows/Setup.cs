@@ -172,6 +172,10 @@ internal static class Setup {
         Directory.CreateDirectory(startMenu);
         CreateShortcut(Path.Combine(desktop, "Tempera.lnk"), Saved, "--launch", "Tempera Console");
         CreateShortcut(Path.Combine(startMenu, "Tempera.lnk"), Saved, "--launch", "Tempera Console");
+        // One more icon for the Android lab: it fetches the JDK, SDK, emulator and training app on its own, so nothing is installed by hand.
+        string lab = Path.Combine(Root, "start-mobile-lab.bat");
+        CreateShortcut(Path.Combine(desktop, "Tempera Mobile Lab.lnk"), lab, "", "Tempera Android lab (first run downloads about 1.5 GB)");
+        CreateShortcut(Path.Combine(startMenu, "Tempera Mobile Lab.lnk"), lab, "", "Tempera Android lab (first run downloads about 1.5 GB)");
     }
 
     static void LaunchApp() {

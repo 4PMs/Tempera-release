@@ -62,7 +62,7 @@ export function OverviewPage({ runs, scenarios, experiment = false, onOpenAlerts
   const recent = runs.filter((run) => !run.run_id.startsWith("ui-") && belongs(run));
   const displayRuns = benchmark ? benchmarkData.runs : recent;
   const modelPoints = useMemo(() => compareModels(recent).filter((row) => row.evaluated > 0).map((row, index) => ({ key: row.model, goalRate: row.goalRate, violationRate: row.violationRate, evaluated: row.evaluated, rank: index + 1 })), [recent]);
-  if (!metadataReady) return <main className="flex-1 overflow-y-auto" aria-label={t("개요")}><div className={PAGE_BODY}><div data-dashboard-kpi-row className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5"><StatCardSkeleton /><StatCardSkeleton /><StatCardSkeleton /><StatCardSkeleton /></div></div></main>;
+  if (!metadataReady) return <main className="flex-1 overflow-y-auto" aria-label={t("개요")}><div className={PAGE_BODY}><div data-dashboard-kpi-row className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">{Array.from({ length: 5 }, (_, index) => <StatCardSkeleton key={index} />)}</div></div></main>;
   return (
     <main className="flex-1 overflow-y-auto" aria-label={t("개요")}>
       <div className={`${PAGE_BODY} gap-4`}>

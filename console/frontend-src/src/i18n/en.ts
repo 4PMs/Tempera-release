@@ -19,7 +19,7 @@ export const en: Record<string, string> = {
   "Android 앱": "Android app",
   "기기 선택 필요": "Select a device",
   "확인하는 중…": "Checking…",
-  "등록된 Android 기기가 없습니다. 모바일 랩을 설정하면 기기와 앱이 여기에 나타납니다.": "No Android device is enrolled. Set up the mobile lab and the device and app will appear here.",
+  "등록된 Android 기기가 없습니다. 바탕화면의 Tempera Mobile Lab을 실행하면 에뮬레이터와 연습 앱이 자동으로 준비됩니다.": "No Android device is registered. Run Tempera Mobile Lab from the desktop to set up the emulator and the training app automatically.",
   "승인된 앱의 읽기 전용 프로필만 확인합니다. ADB 일련번호는 콘솔로 전송되지 않습니다.": "Only a read-only profile of the approved app is checked. The ADB serial is never sent to the Console.",
   "기기": "Device",
   "이 기기와 앱을 점검할 권한이 있음을 확인합니다": "I confirm I am authorized to test this device and app",
