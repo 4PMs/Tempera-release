@@ -219,7 +219,7 @@ class EvidenceStore:
         with self.tasks._connect(write=False) as db:
             self.tasks._task(db, task_id)
             rows = db.execute(
-                "SELECT fr.id,fr.name,fr.severity,fr.summary,fr.status,fr.cwe_id,"
+                "SELECT fr.id,fr.name,fr.severity,fr.summary,fr.status,fr.cwe_id,fr.cvss_vector,fr.cvss_rationale,"
                 "(SELECT n.id FROM edges e JOIN nodes n ON n.id=e.source "
                 " WHERE e.target=fr.node_id AND e.relation='yields' AND n.kind='intent' "
                 " ORDER BY n.id LIMIT 1) AS source_intent_id,"

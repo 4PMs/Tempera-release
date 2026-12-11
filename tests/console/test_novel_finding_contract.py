@@ -23,6 +23,20 @@ class NovelFindingContract(unittest.TestCase):
         self.assertEqual(finding["classification_state"], "unclassified")
         self.assertNotIn("cwe_id", finding)
 
+    def test_agent_cvss_vector_reaches_the_assessment_and_a_malformed_one_is_dropped(self):
+        vector = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N"
+        assessment, _ = build_assessment(
+            [
+                {"name": "Exposed file", "cwe_id": "CWE-89", "summary": "evidence", "cvss_vector": vector, "cvss_rationale": "No auth"},
+                {"name": "Bad rating", "cwe_id": "CWE-89", "summary": "evidence", "cvss_vector": "high"},
+            ],
+            [{"event": "finding", "finding": {"name": "a"}}, {"event": "finding", "finding": {"name": "b"}}],
+        )
+        rated, malformed = assessment["findings"]
+        self.assertEqual(rated["cvss_vector"], vector)
+        self.assertEqual(rated["cvss_rationale"], "No auth")
+        self.assertNotIn("cvss_vector", malformed)
+
     def test_missing_cwe_is_not_a_novelty_claim(self):
         assessment, _ = build_assessment(
             [{"name": "Possible new issue", "summary": "weak evidence"}],

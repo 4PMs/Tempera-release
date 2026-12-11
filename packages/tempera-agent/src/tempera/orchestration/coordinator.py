@@ -58,6 +58,9 @@ class FindingRequest:
     summary: str
     # MITRE CWE the Planner judged this evidence to show; the console validates it against its reference.
     cwe_id: str | None = None
+    # CVSS v3.1 base vector the Planner rated the evidence with, and why; None when it gave none or a malformed one.
+    cvss_vector: str | None = None
+    cvss_rationale: str | None = None
     # Optional structured claim. The system selects the VerificationRule.
     claim_spec: ClaimSpec | None = None
 

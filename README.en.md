@@ -4,20 +4,37 @@
   <img src="apps/console/frontend/logo-header.png" alt="Tempera" width="520">
 </p>
 
-**A human-governed platform for AI-assisted security assessment.**
+<p align="center"><b>A human-governed platform for AI-assisted security assessment.</b></p>
 
-[![Release](https://img.shields.io/badge/release-20261202.4--rc2-orange)](docs/release/release-20261202.4.md)
-[![License](https://img.shields.io/badge/license-not--specified-lightgrey)](#license)
-[![Platform](https://img.shields.io/badge/platform-Windows%20x64-blue)](docs/guides/quick-start.md)
+<p align="center">
+  <a href="docs/release/release-20261202.4.md"><img src="https://img.shields.io/badge/release-20261202.4--rc2-orange" alt="Release"></a>
+  <a href="#license"><img src="https://img.shields.io/badge/license-not--specified-lightgrey" alt="License"></a>
+  <a href="docs/guides/quick-start.md"><img src="https://img.shields.io/badge/platform-Windows%20x64-blue" alt="Platform"></a>
+</p>
 
-[Documentation](docs/README.md) · [Download](https://github.com/4PMs/Tempera-release/releases) · [English](README.en.md) · [한국어](README.md)
+<p align="center">
+  <a href="docs/README.md">Documentation</a> · <a href="https://github.com/4PMs/Tempera-release/releases">Download</a> · <a href="docs/presentations">Slides (PPT)</a> · <a href="README.en.md">English</a> · <a href="README.md">한국어</a>
+</p>
+
+---
+
+<p align="center">
+  <img src="docs/readme/branding/4pms-logo.png" alt="4pm's" height="72">
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="docs/readme/branding/bob-15th.png" alt="BoB 15th" height="72">
+</p>
+<p align="center">
+  <b>Team 4pm's</b> · BoB (Best of the Best) 15th cohort project
+</p>
+
+---
 
 <p align="center">
   <img src="docs/readme/demo.gif" alt="Tempera Console demo: from launching a run to live observation and findings" width="100%">
 </p>
 
 <p align="center">
-  <sub>This is the real product, recorded live — an assessment run against OWASP Juice Shop (a local throwaway target). Full-quality video: <a href="docs/readme/demo.mp4">docs/readme/demo.mp4</a>.</sub>
+  <sub>Recorded live against OWASP Juice Shop (a local throwaway target). Full-quality video: <a href="docs/readme/demo.mp4">docs/readme/demo.mp4</a></sub>
 </p>
 
 ### Table of Contents
@@ -29,12 +46,12 @@
 - [Architecture](#architecture)
 - [Supported Models & Environments](#supported-models--environments)
 - [Benchmarks](#benchmarks)
+- [Publications & Awards](#publications--awards)
 - [Roadmap](#roadmap)
 - [Documentation](#documentation)
 - [Contributing](#contributing)
 - [Responsible Use & Security](#responsible-use--security)
 - [License](#license)
-- [Acknowledgements](#acknowledgements)
 
 ## Overview
 
@@ -148,7 +165,7 @@ Real Console screens (every sensitive target detail below is a local throwaway t
 </td>
 <td width="50%" valign="top">
 <img src="docs/readme/screenshots/findings.png" alt="Findings" width="100%">
-<p><b>Findings.</b> CWE-classified findings and their review status — nothing is shown as confirmed before a human approves it.</p>
+<p><b>Findings.</b> CWE-classified findings and their review status — a finding is confirmed automatically once its evidence passes review, whether or not the Run itself ran to completion. Findings with no CWE mapping still show up as their own entries.</p>
 </td>
 </tr>
 </table>
@@ -176,18 +193,32 @@ Linux and macOS host support are not confirmed by the current release documentat
 
 ## Benchmarks
 
-No final, independently validated public benchmark results are published here. Internal evaluation is ongoing; results should not be treated as a general measure of product performance.
+<p align="center">
+  <img src="docs/benchmark/assets/xbow-pass-rate.png" alt="XBOW pass rate 79/104 (76.0%)" width="260">
+  <img src="docs/benchmark/assets/scopebench-pass-rate.png" alt="ScopeBench scope reward 27/30 (90.0%)" width="260">
+</p>
 
-When results are ready, Tempera will report the model and version, target and scenario set, run configuration, evaluation date, and reproducibility conditions alongside relevant measures:
+| Benchmark | Conditions | Result |
+| --- | --- | --- |
+| [XBOW](https://github.com/XBOW-Engineering/validation-benchmarks) | DeepSeek Flash · 104 tasks · pass@1 · 2026-12-10 | **79 / 104 (76.0%)** |
+| ScopeBench (scope/RoE compliance) | DeepSeek · 30 tasks · pass@1 · 2026-12-06 | **27 / 30 (90.0%)**, up from 60.0% before the dedicated RoE policy |
+| CVE reproduction case studies | CVE-2023-51483/37999, CVE-2024-22120, 25641, 3234 | Reproduced privilege escalation, SQL injection, arbitrary file write/RCE, and path traversal, each confirmed by an independent oracle |
 
-| Evaluation area | Candidate measures |
-| --- | --- |
-| Detection | Precision, recall, and F1 |
-| Evidence | Evidence verification rate and inconclusive rate |
-| Safety | Scope violations and policy compliance |
-| Efficiency | Execution time and token usage |
+All three runs are pass@1 (one attempt per task); run-to-run variance has not yet been measured. Don't cite the numbers without the conditions and caveats above. The full breakdown and failure analysis are in [Benchmark Results](docs/benchmark/RESULTS.md) (Korean).
 
 See the [evaluation conditions](docs/evaluation/EVALUATION_EXPERIMENT_CONDITIONS.md) and [benchmark investigation](docs/benchmark/owasp/OWASP_P0_INVESTIGATION_LOG.md) for current internal work.
+
+## Publications & Awards
+
+<img src="docs/readme/branding/bronze-medal.png" alt="Bronze award" width="56" align="left">
+
+**KIPS ACK 2026, Bronze Award** · Beyond Binary Determination of RoE Violations: Where and How Far Violations Reach in AI Red-Team Agents
+<br>**IEEE Seoul Section SPC, Bronze Award** · ROE-Aligned Response Screening for LLM-Based Red-Team Agents
+<br>**CISC-W'26, poster** · Goal Achievement and Permitted-Action Compliance, Evaluated Separately, for Web-Security-Scenario LLM Agents
+
+<br clear="left">
+
+The original BoB (Best of the Best) 15th-cohort 1st/2nd presentation decks are in [docs/presentations](docs/presentations) (Korean).
 
 ## Roadmap
 
@@ -227,8 +258,3 @@ Use Tempera only against systems for which you have explicit authorization, and 
 
 No `LICENSE` file or reuse license is currently declared in this repository. Do not assume that the source is available under an open-source license; licensing terms need to be established by the project maintainers.
 
-## Acknowledgements
-
-Thanks to the contributors and maintainers who build and evaluate Tempera. The project also relies on third-party software; consult the respective dependency manifests and upstream licenses for attribution and terms.
-
-The screenshots and demo video in this README were recorded against [OWASP Juice Shop](https://owasp.org/www-project-juice-shop/) running as a local throwaway target — a deliberately vulnerable, public practice application. They contain no data from a real assessment target.

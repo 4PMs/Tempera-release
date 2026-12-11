@@ -113,6 +113,35 @@ class PlannerContracts(unittest.TestCase):
         self.assertEqual([finding.claim_spec.parameters for finding in findings],
                          [(("status_code", "200"),), (("status_code", "404"),)])
 
+    def test_report_finding_carries_the_agents_cvss_vector_and_drops_a_malformed_one(self):
+        from tempera.agent.provider import PlannerToolCall
+        from tempera.agents.strategy.planner import AssessmentPlanner, _TOOLS
+
+        schema = next(tool["function"]["parameters"]["properties"] for tool in _TOOLS
+                      if tool["function"]["name"] == "report_finding")
+        self.assertIn("cvss_vector", schema)
+        self.assertIn("cvss_rationale", schema)
+
+        planner = AssessmentPlanner.__new__(AssessmentPlanner)
+        state = {
+            "intents": [{"id": 1, "state": "done",
+                         "text": json.dumps({"kind": "http_get", "url": "http://example.test/item"})}],
+            "facts": [{"id": 2, "state": "confirmed", "text": "HTTP 200 digest=abc123"}],
+            "edges": [{"source": 1, "target": 2, "relation": "yields"}],
+        }
+        vector = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N"
+        base = {"intent_id": 1, "fact_ids": [2], "name": "Exposure", "severity": "high",
+                "summary": "The response exposes a sensitive resource.", "cwe_id": "CWE-200"}
+
+        rated, malformed = planner._finding_tool_calls((
+            PlannerToolCall("report_finding", {**base, "cvss_vector": vector, "cvss_rationale": " No login needed. "}),
+            PlannerToolCall("report_finding", {**base, "name": "Other", "cvss_vector": "high", "cvss_rationale": "x"}),
+        ), state)
+
+        self.assertEqual((rated.cvss_vector, rated.cvss_rationale), (vector, "No login needed."))
+        # A malformed rating must not discard an evidence-backed finding: it keeps the finding and loses only the rating.
+        self.assertEqual((malformed.cvss_vector, malformed.cvss_rationale), (None, None))
+
     def test_report_finding_rejects_fact_ids_not_generated_by_the_intent_with_detail(self):
         from tempera.agent.provider import PlannerToolCall
         from tempera.agents.strategy.planner import AssessmentPlanner, _ToolArgumentsError

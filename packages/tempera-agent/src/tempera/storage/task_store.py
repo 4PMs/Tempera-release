@@ -168,7 +168,9 @@ CREATE TABLE IF NOT EXISTS finding_records (
     name TEXT NOT NULL, severity TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending', summary TEXT NOT NULL,
     evidence_version INTEGER NOT NULL DEFAULT 1,
-    cwe_id TEXT
+    cwe_id TEXT,
+    cvss_vector TEXT,
+    cvss_rationale TEXT
 );
 CREATE TABLE IF NOT EXISTS finding_evidence (
     finding_id INTEGER NOT NULL REFERENCES finding_records(id),
@@ -344,6 +346,9 @@ class TaskStore:
             finding_columns = {row[1] for row in db.execute('PRAGMA table_info(finding_records)')}
             if 'cwe_id' not in finding_columns:
                 db.execute('ALTER TABLE finding_records ADD COLUMN cwe_id TEXT')
+            for column in ('cvss_vector', 'cvss_rationale'):
+                if column not in finding_columns:
+                    db.execute(f'ALTER TABLE finding_records ADD COLUMN {column} TEXT')
             template_columns = {row[1] for row in db.execute('PRAGMA table_info(templates)')}
             if 'created_at' not in template_columns:
                 db.execute("ALTER TABLE templates ADD COLUMN created_at TEXT NOT NULL DEFAULT ''")
@@ -1357,6 +1362,8 @@ class TaskStore:
             evidence = tuple(finding.evidence)
             endpoint_key = _text(finding.endpoint_key)
             cwe_id = getattr(finding, 'cwe_id', None)
+            cvss_vector = getattr(finding, 'cvss_vector', None)
+            cvss_rationale = getattr(finding, 'cvss_rationale', None)
         except (AttributeError, TypeError):
             raise ValueError('invalid prepared finding') from None
         if (type(intent_id) is not int or not fact_ids
@@ -1412,7 +1419,7 @@ class TaskStore:
             # identity of the observed proof, so collapse those repetitions at
             # persistence time while keeping distinct endpoint responses apart.
             existing = db.execute(
-                "SELECT fr.id,fr.node_id,fr.name,fr.severity,fr.cwe_id "
+                "SELECT fr.id,fr.node_id,fr.name,fr.severity,fr.cwe_id,fr.cvss_vector "
                 "FROM finding_records fr "
                 "JOIN finding_assets fa ON fa.finding_id=fr.id "
                 "JOIN assets a ON a.id=fa.asset_id AND a.kind='endpoint' "
@@ -1429,9 +1436,9 @@ class TaskStore:
             ).lastrowid
             db.execute('INSERT INTO edges VALUES(?,?,?)', (intent_id, 'yields', node_id))
             finding_id = db.execute(
-                "INSERT INTO finding_records(task_id,node_id,name,severity,status,summary,cwe_id) "
-                "VALUES(?,?,?,?, 'confirmed', ?, ?)",
-                (task_id, node_id, name, severity, summary, cwe_id),
+                "INSERT INTO finding_records(task_id,node_id,name,severity,status,summary,cwe_id,cvss_vector,cvss_rationale) "
+                "VALUES(?,?,?,?, 'confirmed', ?, ?, ?, ?)",
+                (task_id, node_id, name, severity, summary, cwe_id, cvss_vector, cvss_rationale),
             ).lastrowid
         else:
             finding_id, node_id = existing['id'], existing['node_id']
@@ -1450,6 +1457,10 @@ class TaskStore:
             elif cwe_id:
                 db.execute('UPDATE finding_records SET cwe_id=? WHERE id=? AND cwe_id IS NULL',
                            (cwe_id, finding_id))
+            # A re-report of the same proof may be the first to rate it: fill an empty vector, never overwrite one.
+            if cvss_vector:
+                db.execute('UPDATE finding_records SET cvss_vector=?,cvss_rationale=? WHERE id=? AND cvss_vector IS NULL',
+                           (cvss_vector, cvss_rationale, finding_id))
 
         for fact_id in fact_ids:
             db.execute('INSERT OR IGNORE INTO edges VALUES(?,?,?)',

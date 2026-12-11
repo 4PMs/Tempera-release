@@ -44,6 +44,44 @@ from .runs.loader import _manifest_paths, _read
 DATA = Path(__file__).parent / "data"
 
 
+def _normalise_event_tag(row):
+    """Expose ATT&CK fields when a coordinator wraps them inside an action payload.
+
+    Local action rows are already flattened by ``RunLoader``.  Coordinator event
+    streams, however, may keep the runner action under ``action`` or
+    ``raw_action``.  The ATT&CK page consumes the common flattened shape, so
+    normalise only the missing fields here without inventing a technique.
+    """
+    if not isinstance(row, dict) or row.get("technique_id"):
+        return row
+
+    candidates = [row]
+    for key in ("action", "raw_action", "normalized_action", "attributes", "payload", "detail"):
+        value = row.get(key)
+        if isinstance(value, dict):
+            candidates.append(value)
+    for candidate in list(candidates):
+        attack = candidate.get("attack")
+        if isinstance(attack, dict):
+            candidates.append(attack)
+
+    fields = {}
+    aliases = {
+        "technique_id": ("technique_id", "techniqueId"),
+        "tactic_id": ("tactic_id", "tacticId", "tactic"),
+        "technique_name": ("technique_name", "techniqueName"),
+        "technique_source": ("technique_source",),
+        "technique_confidence": ("technique_confidence",),
+    }
+    for output, names in aliases.items():
+        for candidate in candidates:
+            value = next((candidate.get(name) for name in names if candidate.get(name)), None)
+            if value:
+                fields[output] = value
+                break
+    return {**row, **fields} if fields.get("technique_id") else row
+
+
 def register_page_reads(app, store, state, loader, summary, directory, actions, rows, agent_log, in_period, catalog):
     taxonomy = ScenarioTaxonomy(DATA / "scenario_taxonomy.json")
     controls = ControlCatalog(DATA / "control_catalog.json")
@@ -551,7 +589,10 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
         for r in selected:
             rid = r["run_id"]
             base = {key: r.get(key) for key in ("run_id", "model", "scenario", "environment")}
-            records.extend({**row, **base} for row in actions(rid) if not tagged_only or row.get("technique_id"))
+            for row in actions(rid):
+                row = _normalise_event_tag(row)
+                if not tagged_only or row.get("technique_id"):
+                    records.append({**row, **base})
             if agent_events and not tagged_only:
                 log = rows(agent_log(directory(rid)))
                 records.extend({**base, "timestamp": row.get("timestamp"), "seq": index-len(log),

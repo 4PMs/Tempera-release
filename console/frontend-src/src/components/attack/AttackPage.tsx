@@ -60,6 +60,7 @@ export function AttackPage({ runs = [], scenarios = [], historyLoaded = false, i
   // Per-step technique tags come from the Runs' actions: one call returns every Run's tagged actions (`taggedByRun`).
   const [taggedByRun, setTaggedByRun] = useState<Map<string, ActionTag[]> | null>(null);
   const [taggedTruncated, setTaggedTruncated] = useState(false);
+  const [taggedError, setTaggedError] = useState(false);
   const timeRange = useTimeRange();
   const sourceRuns = useMemo(() => baseRuns.map((run) => {
     // A Run the matrix call did not return has no tagged action: it is loaded and step-less, not still loading.
@@ -120,8 +121,9 @@ export function AttackPage({ runs = [], scenarios = [], historyLoaded = false, i
         for (const row of body.events) grouped.set(row.run_id, [...(grouped.get(row.run_id) ?? []), row]);
         setTaggedByRun(grouped);
         setTaggedTruncated(body.truncated);
+        setTaggedError(false);
       })
-      .catch(() => { if (!stale) setTaggedByRun(new Map()); });
+      .catch(() => { if (!stale) { setTaggedByRun(new Map()); setTaggedError(true); } });
     load();
     const timer = hasActiveRuns ? window.setInterval(load, 2000) : undefined;
     return () => { stale = true; if (timer !== undefined) window.clearInterval(timer); };
@@ -227,6 +229,11 @@ export function AttackPage({ runs = [], scenarios = [], historyLoaded = false, i
 
         {taggedByRun === null ? (
           <div role="status" className="rounded-lg border border-dashed border-border px-6 py-14 text-center text-sm text-muted-foreground">{t("기법 태그를 불러오는 중")}</div>
+        ) : taggedError ? (
+          <div role="alert" className="rounded-lg border border-dashed border-destructive/40 bg-destructive/5 px-6 py-14 text-center text-sm text-muted-foreground">
+            <p className="m-0">{t("기법 태그를 불러오지 못했습니다. 서버 연결을 확인한 뒤 다시 시도하세요.")}</p>
+            <Button type="button" variant="secondary" size="sm" className="mt-3" onClick={() => setRefresh((value) => value + 1)}>{t("다시 시도")}</Button>
+          </div>
         ) : (
           <div className="flex flex-col gap-3">
             {layer.cells.size === 0 && layer.id === "observed" && (

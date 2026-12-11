@@ -161,7 +161,8 @@ internal static class Setup {
         shortcut.Arguments = arguments;
         shortcut.WorkingDirectory = Root;
         shortcut.Description = description;
-        shortcut.IconLocation = target + ",0";
+        string icon = Path.Combine(Root, "Tempera.ico");
+        shortcut.IconLocation = (File.Exists(icon) ? icon : target) + ",0";
         shortcut.Save();
     }
 
@@ -237,7 +238,7 @@ internal static class Setup {
     static void Extract(string stage) {
         using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("release.zip"))
         using (var zip = new ZipArchive(stream, ZipArchiveMode.Read)) {
-            foreach (string name in new [] {"compose.yaml", "tempera-images.tar", "logo-header.png", "start.bat", "start-mobile-lab.bat", "stop.bat", "diagnose.bat", "start.ps1", "initialize-mobile-lab.ps1", "stop.ps1", "diagnose.ps1", "README.md"}) {
+            foreach (string name in new [] {"compose.yaml", "tempera-images.tar", "logo-header.png", "Tempera.ico", "start.bat", "start-mobile-lab.bat", "stop.bat", "diagnose.bat", "start.ps1", "initialize-mobile-lab.ps1", "stop.ps1", "diagnose.ps1", "README.md"}) {
                 var entry = zip.GetEntry(name);
                 if (entry == null) throw new InvalidDataException(name);
                 entry.ExtractToFile(Path.Combine(stage, name));
@@ -304,6 +305,7 @@ internal static class Setup {
                     PrepareExports(Root, "agent", "attacker");
                     PrepareExports(Root, "gateway", "gateway");
                     File.Copy(Path.Combine(stage,"compose.yaml"),Path.Combine(Root,"compose.yaml"),true);
+                    File.Copy(Path.Combine(stage,"Tempera.ico"),Path.Combine(Root,"Tempera.ico"),true);
                     foreach (string name in new [] {"start.bat", "start-mobile-lab.bat", "stop.bat", "diagnose.bat", "start.ps1", "initialize-mobile-lab.ps1", "stop.ps1", "diagnose.ps1", "README.md"})
                         File.Copy(Path.Combine(stage, name), Path.Combine(Root, name), true);
                     if (Run(docker, "compose -p " + Quote(project) + " up -d --no-build --pull never --wait --wait-timeout 90", false, true) != 0)
@@ -315,6 +317,8 @@ internal static class Setup {
                     Process.Start(new ProcessStartInfo("http://127.0.0.1:" + number) { UseShellExecute = true });
                 }
                 Phase("바로가기를 만드는 중입니다...", 98, "거의 완료", false);
+                if (!String.Equals(Self, Saved, StringComparison.OrdinalIgnoreCase))
+                    File.Copy(Self, Saved, true);
                 InstallShortcuts();
                 CloseStatus();
                 LaunchApp();

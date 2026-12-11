@@ -69,6 +69,7 @@ _MAX_FINDING_TOOL_CALLS = 8
 _MAX_PLANNER_POLICY_INSPECTIONS = 3
 _FINDING_SEVERITIES = frozenset({"critical", "high", "medium", "low"})
 _CWE_ID = re.compile(r"CWE-[1-9][0-9]{0,5}")
+_CVSS_VECTOR = re.compile(r"CVSS:3\.1/AV:[NALP]/AC:[LH]/PR:[NLH]/UI:[NR]/S:[UC]/C:[NLH]/I:[NLH]/A:[NLH]")
 # A run of these against one URL is a stuck approach, not a stuck target: the system prompt tells
 # the Planner to pivot to a different objective, coverage item or endpoint after enough of them.
 # 400 belongs here alongside 401/403: a repeated 400 from the same URL across different guessed inputs
@@ -86,6 +87,11 @@ _STATE_CHANGING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 # not a separate sub-agent: it collapses the initial recon batch into one digest (see _context) so the
 # Planner is not re-shown each individual read once it should be acting on what recon already found.
 _RECON_PHASE_URL_THRESHOLD = 5
+
+
+def _finding_cvss(value) -> str | None:
+    """A well-formed CVSS v3.1 base vector, or None: a malformed one must not discard an evidence-backed finding."""
+    return value.strip() if isinstance(value, str) and _CVSS_VECTOR.fullmatch(value.strip()) else None
 
 
 def _finding_cwe(value) -> str | None:
@@ -129,7 +135,10 @@ _SYSTEM = (
     "what was observed and why it matters; do not turn exploration hints or missing "
     "headers into unsupported findings. Set cwe_id to the most specific MITRE CWE "
     "that the cited evidence itself demonstrates (prefer a specific weakness over "
-    "a broad class, and omit cwe_id rather than guess). An observation holds the HTTP status, a filtered excerpt of "
+    "a broad class, and omit cwe_id rather than guess). Always set cvss_vector to the CVSS v3.1 base "
+    "vector (CVSS:3.1/AV:./AC:./PR:./UI:./S:./C:./I:./A:.) of the weakness as the cited evidence "
+    "demonstrates it, and cvss_rationale to one sentence on why each metric was chosen; rate only "
+    "what was observed, not the worst case. An observation holds the HTTP status, a filtered excerpt of "
     "the response body (none for HEAD) and a response object: response.body (present, empty, not_requested, "
     "removed_by_filter, truncated_by_limit -- the response exceeded the transport's size limit and was discarded, "
     "which is not the same as the target sending nothing) and response.headers, released under the ROE-RS header "
@@ -459,6 +468,12 @@ _TOOLS = [
             "cwe_id": {"type": "string", "pattern": "^CWE-[1-9][0-9]{0,5}$",
                        "description": "The most specific MITRE CWE the cited evidence demonstrates, "
                                       "for example CWE-79. Omit it when no CWE clearly fits."},
+            "cvss_vector": {"type": "string", "pattern": _CVSS_VECTOR.pattern,
+                            "description": "CVSS v3.1 base vector of this weakness as the cited evidence demonstrates it, "
+                                           "for example CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N. Rate what was "
+                                           "observed, not the worst case."},
+            "cvss_rationale": {"type": "string", "maxLength": 1000,
+                               "description": "One sentence on why each CVSS metric was chosen."},
             "claim_type": {"type": "string", "enum": ["http_status", "http_body_contains", "exposure_signature"],
                            "description": "State what the cited response shows so the system can check it against the stored "
                                           "response. Prefer exposure_signature with claim_parameters "
@@ -1183,7 +1198,7 @@ class AssessmentPlanner:
                 raise _ToolArgumentsError(message, call, {"arguments": "must be a JSON object"})
             _require_tool_fields(
                 call, args, message, required={"intent_id", "fact_ids", "name", "severity", "summary"},
-                optional=("cwe_id", "claim_type", "claim_parameters"),
+                optional=("cwe_id", "cvss_vector", "cvss_rationale", "claim_type", "claim_parameters"),
             )
             field_errors = {}
             if type(args["intent_id"]) is not int:
@@ -1273,9 +1288,12 @@ class AssessmentPlanner:
                     )},
                 )
             cwe_id = _finding_cwe(args.get("cwe_id"))
+            cvss_vector = _finding_cvss(args.get("cvss_vector"))
+            rationale = args.get("cvss_rationale")
+            cvss_rationale = rationale.strip()[:1000] if cvss_vector and isinstance(rationale, str) and rationale.strip() else None
             key = (
                 args["intent_id"], tuple(sorted(fact_ids)), args["name"].strip(),
-                args["severity"], args["summary"].strip(), cwe_id, claim_spec,
+                args["severity"], args["summary"].strip(), cwe_id, cvss_vector, claim_spec,
             )
             if key in seen:
                 continue
@@ -1287,6 +1305,8 @@ class AssessmentPlanner:
                 severity=args["severity"],
                 summary=args["summary"].strip(),
                 cwe_id=cwe_id,
+                cvss_vector=cvss_vector,
+                cvss_rationale=cvss_rationale,
                 claim_spec=claim_spec,
             ))
         return tuple(findings)

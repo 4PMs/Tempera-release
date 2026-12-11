@@ -18,6 +18,7 @@ from typing import Any
 from console.backend.runs.proof import canonical_sha256
 
 _CWE_ID = re.compile(r"CWE-[1-9][0-9]*")
+_CVSS_VECTOR = re.compile(r"CVSS:3\.1/AV:[NALP]/AC:[LH]/PR:[NLH]/UI:[NR]/S:[UC]/C:[NLH]/I:[NLH]/A:[NLH]")
 _REFERENCE = Path(__file__).resolve().parents[1] / "data" / "cwe_reference.json"
 _known: set[str] | None = None
 
@@ -87,6 +88,11 @@ def build_assessment(
             "summary": str(item.get("summary") or "").strip(),
             "evidence_refs": [ref] if ref else [],
         }
+        vector = item.get("cvss_vector")
+        if isinstance(vector, str) and _CVSS_VECTOR.fullmatch(vector.strip()):
+            entry["cvss_vector"] = vector.strip()
+            if isinstance(item.get("cvss_rationale"), str) and item["cvss_rationale"].strip():
+                entry["cvss_rationale"] = item["cvss_rationale"].strip()
         if cwe := valid_cwe(item.get("cwe_id")):
             entry["cwe_id"] = cwe
             entry["classification_state"] = "cwe_classified"

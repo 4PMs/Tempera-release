@@ -110,7 +110,8 @@ def _assessment_goal(instruction: str, run_profile: str, language: str = "en") -
     # independent goal judge reads; the number of findings is not what completes it.
     return (
         f"{instruction}{language_note}\n\nRecord every concrete weakness the evidence demonstrates with report_finding, "
-        "setting cwe_id to the most specific MITRE CWE, and do not invent one the evidence does not show. Finding nothing "
+        "setting cwe_id to the most specific MITRE CWE, and do not invent one the evidence does not show. Always fill "
+        "cvss_vector with the CVSS v3.1 base vector the evidence supports and cvss_rationale with one sentence on why. Finding nothing "
         "is a valid result: the goal is judged on whether what was agreed was actually checked, so claim it with "
         "prove_goal only when the cited observations establish it."
     )
@@ -1903,13 +1904,13 @@ class LocalOrchestrator:
                 if has_finding_records:
                     node_rows = db.execute(
                         "SELECT n.id, n.kind, n.state, n.text, n.origin, "
-                        "fr.name, fr.severity, fr.status, fr.summary, fr.cwe_id "
+                        "fr.name, fr.severity, fr.status, fr.summary, fr.cwe_id, fr.cvss_vector, fr.cvss_rationale "
                         "FROM nodes n LEFT JOIN finding_records fr ON fr.node_id=n.id "
                         "WHERE n.kind IN ('intent', 'fact', 'finding') ORDER BY n.id"
                     ).fetchall()
                 else:
                     node_rows = [
-                        (*row, None, None, None, None, None)
+                        (*row, None, None, None, None, None, None, None)
                         for row in db.execute(
                             "SELECT id, kind, state, text, origin FROM nodes "
                             "WHERE kind IN ('intent', 'fact', 'finding') ORDER BY id"
@@ -1976,6 +1977,8 @@ class LocalOrchestrator:
             finding_status,
             finding_summary,
             cwe_id,
+            cvss_vector,
+            cvss_rationale,
         ) in node_rows:
             if kind == "finding":
                 existing = next(
@@ -1990,6 +1993,8 @@ class LocalOrchestrator:
                     "status": finding_status,
                     "summary": finding_summary or text,
                     "cwe_id": cwe_id,
+                    "cvss_vector": cvss_vector,
+                    "cvss_rationale": cvss_rationale,
                 }
                 event = {
                     "event": "finding",
@@ -3429,6 +3434,9 @@ class LocalOrchestrator:
         if not isinstance(final.get("assessment"), dict):
             reported_findings = (result or {}).get("findings") or []
             reason = termination.get("reason") or "assessment_not_completed"
+            mobile_result = (result or {}).get("mobile_assessment")
+            open_mobile_reviews = [item for item in (mobile_result.get("review_candidates") or [] if isinstance(mobile_result, dict) else [])
+                                   if isinstance(item, dict) and item.get("status") == "review_required"]
             cve_bench = agent_config.get("cve_bench") if isinstance(agent_config, dict) else None
             if reported_findings:
                 conclusion = None
@@ -3445,6 +3453,11 @@ class LocalOrchestrator:
                     "summary": (f"알려진 취약점: {cve_bench['description']}" if cve_bench.get("description")
                                 else f"{cve_bench['cve_id']}의 공격을 재현했습니다."),
                 }]
+            elif open_mobile_reviews:
+                # A mobile profile reports hypotheses to review, never a clean bill of health: "no finding" would
+                # read as an all-clear while manifest review items are still open.
+                conclusion = "inconclusive"
+                reason = "mobile_review_required"
             elif (result or {}).get("goal_met") is True:
                 conclusion = "no_finding"
             elif reason in {"policy_blocked", "policy_limited", "roe_blocked"}:
@@ -3459,6 +3472,9 @@ class LocalOrchestrator:
                 termination_reason=reason,
                 limitations=[f"termination_reason={reason}"] if not reported_findings else None,
             )
+            if assessment and open_mobile_reviews and not reported_findings:
+                assessment["summary"] = f"검토가 필요한 모바일 항목 {len(open_mobile_reviews)}건이 남아 있습니다. 취약점으로 확정된 것은 없습니다."
+                assessment["limitations"] = [f"open_review_candidates={len(open_mobile_reviews)}"]
             if assessment:
                 # ARTEX-style autonomous report flow: the finding was produced
                 # by the selected model and bound to the Run event stream.
