@@ -31,6 +31,9 @@ type RenderKind = "goal" | "intent" | "fact" | "finding" | "asset" | "evidence" 
 type NodeData = { kind: RenderKind; label: string; sublabel?: string; seq?: number; score?: number | null; pending?: boolean; verdict: Verdict; selected: boolean };
 type GraphNode = RFNode<NodeData, "exploration">;
 
+const EXPLORATION_NODE_WIDTH = 250;
+const EXPLORATION_NODE_HEIGHT = 136;
+
 type Meta = { label: string; Icon: LucideIcon; bg: string; color: string; verdict: Verdict };
 // `bg` is the Tailwind class the node card's icon badge uses; `color` is the same colour as a literal CSS value, for
 // places (the minimap, the legend dots) that cannot apply a Tailwind class and need a colour by node kind, not verdict —
@@ -95,9 +98,12 @@ const NODE_TYPES = { exploration: ExplorationNodeCard };
 
 function renderGraph(flow: ReturnType<typeof buildExplorationFlow>, selectedNodeId?: string) {
   const placed = layoutDag(
-    flow.nodes.map((node) => ({ id: node.id, w: 250, h: 108 })),
+    // Keep enough vertical room for two-line URLs and translated labels. The
+    // cards are content-sized, so the layout box intentionally errs on the
+    // spacious side to prevent cards from touching when text grows.
+    flow.nodes.map((node) => ({ id: node.id, w: EXPLORATION_NODE_WIDTH, h: EXPLORATION_NODE_HEIGHT })),
     flow.edges.map((edge) => ({ source: edge.source, target: edge.target })),
-    { direction: "LR", nodeGap: 42, rankGap: 92 },
+    { direction: "LR", nodeGap: 48, rankGap: 96 },
   );
   const nodes: GraphNode[] = flow.nodes.map((node) => {
     const kind = renderKind(node);
@@ -162,14 +168,29 @@ function ExplorationCanvas({ rows, weaknesses, graph, selected, onSelect }: { ro
   }, [flow, onSelect]);
 
   return (
-    <ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onNodeClick={clickNode} nodeTypes={NODE_TYPES} minZoom={0.05} maxZoom={2} className="rounded-lg bg-muted/20">
-      <Background variant={BackgroundVariant.Dots} gap={20} size={1} className="opacity-30" />
-      <Controls showInteractive={false} position="top-right" className="[&_button]:border-border [&_button]:bg-card [&_button]:shadow-sm" />
-      <MiniMap nodeColor={(node) => META[(node as GraphNode).data.kind]?.color ?? "var(--muted-foreground)"} className="!border !border-border !bg-card/90" maskColor="oklch(0 0 0 / 0.06)" />
-      <div className="absolute bottom-12 left-3 flex flex-wrap gap-2 rounded-md border border-border bg-card/90 px-2.5 py-1.5 text-xs text-muted-foreground">
-        {(["goal", "intent", "fact", "finding", "asset", "evidence"] as RenderKind[]).map((kind) => <span key={kind} className="inline-flex items-center gap-1.5"><i className={cn("size-2.5 rounded-full", META[kind].bg)} />{t(META[kind].label)}</span>)}
+    <div className="flex h-full min-h-0 min-w-0 flex-col gap-3 rounded-lg border border-border bg-muted/20 p-2.5 md:flex-row">
+      <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-md">
+        <ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onNodeClick={clickNode} nodeTypes={NODE_TYPES} minZoom={0.05} maxZoom={2} className="rounded-md bg-muted/20">
+          <Background variant={BackgroundVariant.Dots} gap={20} size={1} className="opacity-30" />
+          <Controls showInteractive={false} position="top-right" className="[&_button]:border-border [&_button]:bg-card [&_button]:shadow-sm" />
+        </ReactFlow>
       </div>
-    </ReactFlow>
+      <aside className="flex w-full shrink-0 flex-col gap-2 rounded-md border border-border bg-card/90 p-2 md:w-[190px]" aria-label={t("범례")}>
+        <div className="flex items-center justify-between gap-2 border-b border-border pb-2">
+          <span className="text-xs font-semibold text-foreground">{t("범례")}</span>
+          <span className="text-2xs text-muted-foreground">{t("전체 보기")}</span>
+        </div>
+        <MiniMap
+          nodeColor={(node) => META[(node as GraphNode).data.kind]?.color ?? "var(--muted-foreground)"}
+          className="!m-0 !w-full !border !border-border !bg-card"
+          style={{ position: "static", width: "100%", height: "122px" }}
+          maskColor="oklch(0 0 0 / 0.06)"
+        />
+        <div className="flex flex-wrap gap-x-2.5 gap-y-1 border-t border-border pt-2 text-xs text-muted-foreground">
+          {(["goal", "intent", "fact", "finding", "asset", "evidence"] as RenderKind[]).map((kind) => <span key={kind} className="inline-flex items-center gap-1.5"><i className={cn("size-2.5 rounded-full", META[kind].bg)} />{t(META[kind].label)}</span>)}
+        </div>
+      </aside>
+    </div>
   );
 }
 

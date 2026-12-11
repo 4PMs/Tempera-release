@@ -11,7 +11,6 @@ import { benchmarkRunReference } from "../components/run-analysis/benchmarkRuns"
 import type { LiveStatus } from "../types/live";
 import { reviewBeforeStart } from "../components/run-start/contractReview";
 import { environmentScope } from "./environment";
-import { MOCK_DATA_ENABLED, MOCK_RUNS } from "./mockData";
 
 const RUNS_CACHE_KEY = "tempera-runs-cache-v1";
 
@@ -44,12 +43,12 @@ function writeCachedRuns(scope: string | undefined, runs: Run[]) {
 export function useRuns(route: Route, navigate: (route: Route) => void, environment?: string | null) {
   // The sidebar environment scopes the list: one target system at a time, or every one of them.
   const scope = environmentScope(environment);
-  const [runs, setRuns] = useState<Run[]>(() => MOCK_DATA_ENABLED ? MOCK_RUNS : readCachedRuns(scope));
+  const [runs, setRuns] = useState<Run[]>(() => readCachedRuns(scope));
   const [selected, setSelected] = useState<Run>();
   const [actions, setActions] = useState<Action[]>([]);
   const [error, setError] = useState("");
   const [polling, setPolling] = useState(true);
-  const [historyLoaded, setHistoryLoaded] = useState(() => MOCK_DATA_ENABLED || readCachedRuns(scope).length > 0);
+  const [historyLoaded, setHistoryLoaded] = useState(() => readCachedRuns(scope).length > 0);
   const activeJobs = useRef(new Set<string>());
   const jobConfigs = useRef(new Map<string, StartBatchRequest>());
   // The canonical Run the last start produced, so the success toast and the
@@ -59,7 +58,7 @@ export function useRuns(route: Route, navigate: (route: Route) => void, environm
   const terminalTransient = useRef(new Map<string, Run>());
   const openedRunId = route.page === "analysis" || route.page === "detail" ? route.runId : undefined;
   useEffect(() => {
-    if (MOCK_DATA_ENABLED || !openedRunId || benchmarkRunReference(openedRunId)) return;
+    if (!openedRunId || benchmarkRunReference(openedRunId)) return;
     let stale = false;
     // A direct link needs one local summary, not the entire history and all active batches.
     api.getRunSummary(openedRunId).then((summary: Run) => {
@@ -89,16 +88,7 @@ export function useRuns(route: Route, navigate: (route: Route) => void, environm
   // moved elsewhere, so a deep-linked Run page never silently swaps to a different Run.
   const inScope = (run: Run) => !scope || run.environment === scope || run.run_id === openedRunId;
 
-  const refresh = () => {
-    if (MOCK_DATA_ENABLED) {
-      const next = MOCK_RUNS.filter(inScope);
-      setRuns(next);
-      setSelected((current) => (current ? next.find((item) => item.run_id === current.run_id) : undefined) || next[0]);
-      setPolling(false);
-      setHistoryLoaded(true);
-      return Promise.resolve();
-    }
-    return Promise.all([
+  const refresh = () => Promise.all([
       api.getActiveBatches().catch(() => ({ job_ids: [] as string[] })),
       api.getRuns(undefined, scope),
     ])
@@ -234,7 +224,6 @@ export function useRuns(route: Route, navigate: (route: Route) => void, environm
       })
       .catch(() => setError(t("Run 기록을 불러오지 못했습니다.")))
       .finally(() => setHistoryLoaded(true));
-  };
 
   useEffect(() => {
     refresh();
@@ -267,7 +256,7 @@ export function useRuns(route: Route, navigate: (route: Route) => void, environm
   // Actions of the selected run; polled while it is still active.
   useEffect(() => {
     setActions([]);
-    if (MOCK_DATA_ENABLED || !selected) return;
+    if (!selected) return;
     const load = () =>
       api
         .getActions(selected.run_id)

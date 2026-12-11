@@ -2,7 +2,6 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from "react";
 import { api } from "../api/client";
 import type { BenchmarkKind } from "../components/benchmark-workers/benchmarkResult";
-import { MOCK_DATA_ENABLED, MOCK_ENVIRONMENT_DESCRIPTORS, MOCK_ENVIRONMENTS } from "./mockData";
 
 /** The scope that counts every environment together instead of one. */
 export const ALL_ENVIRONMENTS = "__all__";
@@ -54,20 +53,12 @@ export function useEnvironmentState(refreshKey: string | number = 0): Environmen
 
   useEffect(() => {
     let stale = false;
-    if (MOCK_DATA_ENABLED) {
-      setFindingEnvironments(MOCK_ENVIRONMENTS);
-      return () => { stale = true; };
-    }
     api.getFindingEnvironments().then((list: string[]) => { if (!stale) setFindingEnvironments(list); }).catch(() => { if (!stale) setFindingEnvironments((current) => current ?? []); });
     return () => { stale = true; };
   }, [refreshKey, reloads]);
 
   useEffect(() => {
     let stale = false;
-    if (MOCK_DATA_ENABLED) {
-      setDescriptors(MOCK_ENVIRONMENT_DESCRIPTORS);
-      return () => { stale = true; };
-    }
     api.getEnvironments({ probe: false }).then((items: Array<{ name: string; logical_environment?: string; adapter?: string; benchmark_kind?: BenchmarkKind }>) => {
       if (!stale) setDescriptors(items);
     }).catch(() => { if (!stale) setDescriptors([]); });
