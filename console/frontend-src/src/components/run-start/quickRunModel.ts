@@ -1,13 +1,18 @@
 type Profile = { id: number; provider: string; model: string; has_key: boolean };
 export type Target = { name: string; base_url?: string | null };
 
-/** The model and environment a quick Run starts with: the active model if its key is set, else any model with a key; the environment the form last used, else the first. */
-export function quickContext(providers: Profile[], active: { model?: string; has_key?: boolean }, environments: Target[], storedEnvironment: string) {
+/** The model a quick Run starts with: the active model if its key is set, else any model with a key.
+ *
+ * No environment is picked here: the composer's placeholder asks for a link, and the first message's link is what
+ * the backend binds the draft to (see `_complete_draft_from_message`). Pre-selecting one from storage used to
+ * silently win over whatever the operator actually typed, since a draft that already names a target never falls
+ * back to reading one out of the message. */
+export function quickContext(providers: Profile[], active: { model?: string; has_key?: boolean }) {
   const activeProfile = providers.find((item) => item.model === active.model);
   const picked = (active.has_key && activeProfile) || providers.find((item) => item.has_key) || null;
   return {
     model: picked ? { model: picked.model, provider: picked.provider } : null,
-    environment: environments.find((item) => item.name === storedEnvironment) ?? environments[0] ?? null,
+    environment: null as Target | null,
   };
 }
 
