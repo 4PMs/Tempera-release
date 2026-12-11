@@ -3501,7 +3501,6 @@ def _run_evidence_links_build(run_id: str):
                                       gateway=gateway, integrity=audit)
 
 
-@app.get("/api/runs/{run_id}/report")
 def _build_run_report(run_id: str):
     item = run(run_id)
     path = directory(run_id)
@@ -3562,6 +3561,7 @@ def _persist_finished_run_report(run_id: str) -> None:
     store.save_run_report(run_id, payload, updated_by="agent")
 
 
+@app.get("/api/runs/{run_id}/report")
 def report_view(run_id: str):
     stored = store.run_report(run_id)
     if stored is not None:

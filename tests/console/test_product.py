@@ -83,8 +83,8 @@ class Product(unittest.TestCase):
         second = self.client.get("/api/runs/" + name + "/report").json()
         self.assertEqual(second["revision"], 1)
         wrapup = self.client.get("/api/runs/" + name + "/wrapup").json()
-        self.assertEqual(wrapup["report"]["what_was_done"], first["doc"]["executive_summary"])
-        self.assertEqual(wrapup["report"]["findings"], first["findings"])
+        self.assertEqual(wrapup["report"]["report"]["what_was_done"], first["doc"]["executive_summary"])
+        self.assertEqual(wrapup["report"]["report"]["findings"], first["findings"])
 
     def test_gateway_export_layouts(self):
         with tempfile.TemporaryDirectory() as temp, patch.object(self.app, "INPUT", Path(temp)):
