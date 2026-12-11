@@ -161,7 +161,8 @@ internal static class Setup {
         shortcut.Arguments = arguments;
         shortcut.WorkingDirectory = Root;
         shortcut.Description = description;
-        shortcut.IconLocation = target + ",0";
+        string icon = Path.Combine(Root, "Tempera.ico");
+        shortcut.IconLocation = (File.Exists(icon) ? icon : target) + ",0";
         shortcut.Save();
     }
 
@@ -237,7 +238,7 @@ internal static class Setup {
     static void Extract(string stage) {
         using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("release.zip"))
         using (var zip = new ZipArchive(stream, ZipArchiveMode.Read)) {
-            foreach (string name in new [] {"compose.yaml", "tempera-images.tar", "logo-header.png", "start.bat", "start-mobile-lab.bat", "stop.bat", "diagnose.bat", "start.ps1", "initialize-mobile-lab.ps1", "stop.ps1", "diagnose.ps1", "README.md"}) {
+            foreach (string name in new [] {"compose.yaml", "tempera-images.tar", "logo-header.png", "Tempera.ico", "start.bat", "start-mobile-lab.bat", "stop.bat", "diagnose.bat", "start.ps1", "initialize-mobile-lab.ps1", "stop.ps1", "diagnose.ps1", "README.md"}) {
                 var entry = zip.GetEntry(name);
                 if (entry == null) throw new InvalidDataException(name);
                 entry.ExtractToFile(Path.Combine(stage, name));
