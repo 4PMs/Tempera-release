@@ -23,6 +23,24 @@ if ($MobileLab) {
     if ($LASTEXITCODE -ne 0) { throw 'Tempera mobile lab setup failed.' }
     $env:TEMPERA_MOBILE_ENROLLMENTS_FILE = Join-Path $scriptRoot 'mobile-enrollments.json'
 }
+# Once the Android lab is installed it stays attached on every start: without the enrollment file the Console would be
+# recreated with an empty device list. After a restart of the PC the emulator is brought back too; a failure there never
+# keeps the Console from starting.
+$enrollmentFile = Join-Path $scriptRoot 'mobile-enrollments.json'
+if (Test-Path -LiteralPath $enrollmentFile) {
+    $env:TEMPERA_MOBILE_ENROLLMENTS_FILE = $enrollmentFile
+    if (-not $MobileLab) {
+        try {
+            $sdk = if ($env:ANDROID_SDK_ROOT) { $env:ANDROID_SDK_ROOT } else { Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
+            $adbExe = Join-Path $sdk 'platform-tools\adb.exe'
+            $listing = if (Test-Path -LiteralPath $adbExe) { & cmd.exe /c "`"$adbExe`" devices 2>nul" | Out-String } else { '' }
+            if ($listing -notmatch '(?m)^emulator-\d+\s+device\s*$') {
+                & (Join-Path $scriptRoot 'initialize-mobile-lab.ps1') -DownloadTrainingApk
+                if ($LASTEXITCODE -ne 0) { Write-Warning 'The Android lab could not be started; the Console starts without a device.' }
+            }
+        } catch { Write-Warning "The Android lab could not be started: $($_.Exception.Message)" }
+    }
+}
 # A fresh control token for this start. It is passed to the Console and redeemed once by the browser.
 $bytes = New-Object byte[] 24
 [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
