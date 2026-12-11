@@ -34,12 +34,20 @@ export function useLiveRun(runId: string, status: string): LiveRun {
   const [conversation, setConversation] = useState<ConversationMessage[]>([]);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  // The composer's own request can time out client-side while the server keeps working past it (a slow Gateway
+  // session or a backlog of stale Runs to settle): the instruction still lands a few seconds later. Once the next
+  // poll shows it arrived, the stale "failed" banner is wrong and confusing — clear it instead of leaving it stuck
+  // beside a transcript that is visibly progressing.
+  const landedCount = useRef(0);
 
   const refresh = useCallback(
     () => api.getDetail(runId).then((detail: RunDetailResponse & { summary?: { briefing?: ScenarioBriefingData | null } }) => {
+      const nextSent = toPrompts(detail.added_prompts);
       setBriefing(detail.summary?.briefing ?? null);
-      setSent(toPrompts(detail.added_prompts));
+      setSent(nextSent);
       setConversation(detail.conversation ?? []);
+      if (nextSent.length > landedCount.current) setError("");
+      landedCount.current = nextSent.length;
     }).catch(() => undefined),
     [runId],
   );
@@ -51,6 +59,7 @@ export function useLiveRun(runId: string, status: string): LiveRun {
     setSent([]);
     setConversation([]);
     setError("");
+    landedCount.current = 0;
     void refresh().finally(() => !cancelled && setLoading(false));
     return () => { cancelled = true; };
   }, [refresh]);

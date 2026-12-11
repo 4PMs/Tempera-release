@@ -94,6 +94,7 @@ export function EnvironmentDetailPage({ name, onBack, onOverview, onOpenRun, onD
   const [benchmark, setBenchmark] = useState<{ name: string; description?: string; status?: string; benchmark_kind: BenchmarkKind }>();
   const benchmarkData = useBenchmarkEnvironmentData(benchmark?.benchmark_kind ?? null, name);
   const [missing, setMissing] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [tab, setTab] = useState("info");
   const [readiness, setReadiness] = useState<Readiness>();
   const [checking, setChecking] = useState(false);
@@ -106,12 +107,14 @@ export function EnvironmentDetailPage({ name, onBack, onOverview, onOpenRun, onD
       const worker = targets.find((item) => item.name === name && item.adapter === "benchmark-worker" && item.benchmark_kind);
       if (worker?.benchmark_kind) {
         setBenchmark({ ...worker, benchmark_kind: worker.benchmark_kind });
-        setMissing(false);
+        setMissing(false); setLoadFailed(false);
         return;
       }
       const next = await api.getEnvironment(name) as EnvironmentDetail;
-      setDetail(next); setBenchmark(undefined); setMissing(false);
-    } catch { setMissing(true); }
+      setDetail(next); setBenchmark(undefined); setMissing(false); setLoadFailed(false);
+    } catch (error) {
+      if ((error as { status?: number }).status === 404) { setMissing(true); setLoadFailed(false); } else { setLoadFailed(true); setMissing(false); }
+    }
   }, [name]);
   const check = useCallback(async () => {
     setChecking(true);
@@ -159,6 +162,7 @@ export function EnvironmentDetailPage({ name, onBack, onOverview, onOpenRun, onD
       </Tabs>
     </div>
   </main>;
+  if (loadFailed) return <main className="flex-1 overflow-y-auto"><div className={`${PAGE_BODY} gap-4`}><Button type="button" variant="ghost" size="sm" className="self-start" onClick={onBack}><ArrowLeft />{t("환경 목록")}</Button><p className="m-0 text-sm text-muted-foreground">{t("환경 정보를 불러오지 못했습니다. 서버 연결을 확인하세요.")}</p><Button type="button" variant="outline" size="sm" className="self-start" onClick={() => { setLoadFailed(false); void load(); }}>{t("다시 시도")}</Button></div></main>;
   if (missing) return <main className="flex-1 overflow-y-auto"><div className={`${PAGE_BODY} gap-4`}><Button type="button" variant="ghost" size="sm" className="self-start" onClick={onBack}><ArrowLeft />{t("환경 목록")}</Button><p className="m-0 text-sm text-muted-foreground">{t("이 이름으로 등록된 환경이 없습니다.")}</p></div></main>;
   if (!detail) return <main className="flex-1 overflow-y-auto"><div className={`${PAGE_BODY} gap-4`}><Skeleton className="h-10 w-72" /><Skeleton className="h-64 w-full rounded-lg" /></div></main>;
 

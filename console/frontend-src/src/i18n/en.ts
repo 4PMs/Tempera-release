@@ -2361,6 +2361,7 @@ export const en: Record<string, string> = {
   "경과 시간": "Elapsed",
   "전체 환경": "All environments",
   "환경 목록": "Environment list",
+  "환경 정보를 불러오지 못했습니다. 서버 연결을 확인하세요.": "Could not load the environment. Check the server connection.",
   "활성": "Active",
   "비활성": "Disabled",
   "정상": "Healthy",
