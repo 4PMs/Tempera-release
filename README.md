@@ -148,7 +148,7 @@ flowchart LR
 </td>
 <td width="50%" valign="top">
 <img src="docs/readme/screenshots/findings.png" alt="Findings" width="100%">
-<p><b>취약점 항목.</b> CWE로 분류된 발견 사항과 검토 상태를 추적하며, 사람의 승인 전에는 확정으로 표시하지 않습니다.</p>
+<p><b>취약점 항목.</b> CWE로 분류된 발견 사항과 검토 상태를 추적하며, 증거 검토를 통과한 항목은 Run 완료 여부와 무관하게 자동으로 확정됩니다. CWE로 분류되지 않은 발견 사항도 별도 항목으로 남습니다.</p>
 </td>
 </tr>
 </table>

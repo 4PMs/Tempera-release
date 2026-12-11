@@ -148,7 +148,7 @@ Real Console screens (every sensitive target detail below is a local throwaway t
 </td>
 <td width="50%" valign="top">
 <img src="docs/readme/screenshots/findings.png" alt="Findings" width="100%">
-<p><b>Findings.</b> CWE-classified findings and their review status — nothing is shown as confirmed before a human approves it.</p>
+<p><b>Findings.</b> CWE-classified findings and their review status — a finding is confirmed automatically once its evidence passes review, whether or not the Run itself ran to completion. Findings with no CWE mapping still show up as their own entries.</p>
 </td>
 </tr>
 </table>
