@@ -317,6 +317,8 @@ internal static class Setup {
                     Process.Start(new ProcessStartInfo("http://127.0.0.1:" + number) { UseShellExecute = true });
                 }
                 Phase("바로가기를 만드는 중입니다...", 98, "거의 완료", false);
+                if (!String.Equals(Self, Saved, StringComparison.OrdinalIgnoreCase))
+                    File.Copy(Self, Saved, true);
                 InstallShortcuts();
                 CloseStatus();
                 LaunchApp();
