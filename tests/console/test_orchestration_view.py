@@ -102,6 +102,9 @@ class OrchestrationView(unittest.TestCase):
         self.assertEqual([item["observation_id"] for item in view["observations"]], ["obs-live-1"])
         self.assertIsNone(view["agents"])
         self.assertIsNone(view["progress"])
+        pipeline = {item["id"]: item["status"] for item in view["pipeline"]}
+        self.assertEqual((pipeline["evidence"], pipeline["cleanup"], pipeline["report"]),
+                         ("completed", "pending", "pending"))
 
     def test_the_console_api_serves_the_same_view(self):
         os.environ.pop("TEMPERA_COORDINATOR_URL", None)

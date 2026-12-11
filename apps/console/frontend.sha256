@@ -1435,7 +1435,7 @@ a9c97431aa29e0a85ba83dab55e91a99fc8e9ee5ceb82cb51a30373fa20196aa  ./extensions/r
 1c2ae8d984d7ff824b82f7de69da775ec35a6c9f57f4ac209542e1c80a1970fa  ./extensions/run-form-terms.js
 aec1928902ab542a9cd7156e9c2e1671f6774f88fd4f925c143ba6df946f4a2c  ./extensions/run-history-actions.js
 096c0fb8e775b68087a5c41634be02388c0223789f3262881958351560047599  ./extensions/run-live-overview.js
-3c6b9745b885559c1068ecfb48b07336b9c53567537e5230516d4af1333ec413  ./extensions/run-live-summary.js
+9e5eb827efd9ccecb4496756f3027fb6dffa776cdfd06cb14abe793a5cccaa16  ./extensions/run-live-summary.js
 ab242bfcb9bdf1dda483f11cf12190bad17400db70a25c11e9f6c58b659ba793  ./extensions/run-name-label.js
 98156a5585e46bbeb306cf1db4631b22331cacff8ceeb1848a8370b2c5642c19  ./extensions/run-objective.js
 6bf708e5383706969f9a62f248aec603ca174be9673d2cbb961f25336ef9e967  ./extensions/run-orchestration.js

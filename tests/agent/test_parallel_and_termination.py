@@ -10,7 +10,7 @@ import time
 import unittest
 from pathlib import Path
 
-from tempera.agent.runner import _persist_run_artifacts
+from tempera.agent.runner import _append_live_observation, _persist_run_artifacts
 from tempera.agent.coordination import IntentRequest, PlanResult, TaskCoordinator, WorkerResult
 from tempera.db.tasks import TaskStore
 from tempera.orchestration.progress import ProgressTracker, progress_marks
@@ -122,6 +122,19 @@ class ParallelExecutionTests(unittest.TestCase):
 
 
 class TerminationPathTests(unittest.TestCase):
+    def test_live_observation_stream_redacts_known_session_secrets(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        path = Path(temp.name) / "worker-observations.jsonl"
+        _append_live_observation(
+            path,
+            {"observation_id": "obs-1", "detail": "Bearer live-secret", "context": {"Authorization": "live-secret"}},
+            known_secrets=("live-secret",),
+        )
+        stored = path.read_text(encoding="utf-8")
+        self.assertNotIn("live-secret", stored)
+        self.assertEqual(json.loads(stored)["observation_id"], "obs-1")
+
     def test_preterminal_state_still_records_execution_metrics(self):
         temp, store, task_id = _store()
         self.addCleanup(temp.cleanup)
