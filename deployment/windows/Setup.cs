@@ -130,15 +130,28 @@ internal static class Setup {
     }
 
     static string DockerCli() {
-        foreach (string path in new [] {
+        var candidates = new System.Collections.Generic.List<string>(new [] {
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Programs\DockerDesktop\resources\bin\docker.exe"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"Docker\Docker\resources\bin\docker.exe") })
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"Docker\Docker\resources\bin\docker.exe") });
+        string pathEnvironment = Environment.GetEnvironmentVariable("PATH") ?? String.Empty;
+        foreach (string directory in pathEnvironment.Split(new [] { Path.PathSeparator }, StringSplitOptions.RemoveEmptyEntries))
+            candidates.Add(Path.Combine(directory.Trim(), "docker.exe"));
+        foreach (string path in candidates)
             if (File.Exists(path)) return path;
         return null;
     }
 
+    static void InstallLauncher() {
+        if (String.Equals(Self, Saved, StringComparison.OrdinalIgnoreCase)) return;
+        try {
+            File.Copy(Self, Saved, true);
+        } catch (IOException error) {
+            throw new IOException("기존 Tempera가 실행 중이거나 설치 폴더가 사용 중입니다. Tempera를 종료한 뒤 다시 설치해 주세요.", error);
+        }
+    }
+
     static void ResumeAfterSignIn() {
-        if (!String.Equals(Self, Saved, StringComparison.OrdinalIgnoreCase)) File.Copy(Self, Saved, true);
+        InstallLauncher();
         using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\RunOnce"))
             k.SetValue("TemperaConsoleSetup", Quote(Saved));
         MessageBox.Show("Windows를 다시 시작하고 같은 계정으로 로그인하면 설치를 이어갑니다.", "Tempera");
@@ -361,8 +374,7 @@ internal static class Setup {
                     Process.Start(new ProcessStartInfo("http://127.0.0.1:" + number) { UseShellExecute = true });
                 }
                 Phase("바로가기를 만드는 중입니다...", 98, "거의 완료", false);
-                if (!String.Equals(Self, Saved, StringComparison.OrdinalIgnoreCase))
-                    File.Copy(Self, Saved, true);
+                InstallLauncher();
                 InstallShortcuts();
                 if (InstallMobileLab) SetUpMobileLab();
                 CloseStatus();
