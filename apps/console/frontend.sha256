@@ -1426,7 +1426,7 @@ ae4209e4d661473afcb6160a45634f1473613512eb0d29ae9b70cf0b6541b985  ./extensions/r
 d335466d633d79664f2590191cedf6785a787f65da1757f6e4539768bf68753a  ./extensions/roe-templates-unslop.js
 59733687c2e33f0cf06b45ebe3c5660861957442ae5bdc6e6a416d4d0d889547  ./extensions/run-action-details.js
 9519422874d084b37bee37fe749c2dbb21eeba55dd9cb3435357e0fbb8f5a848  ./extensions/run-aitl.js
-7210551a6e28b4d730bf0af07a86841d43d6a20d401c4ae69898c0d55edff0e8  ./extensions/run-analysis-report-inline.js
+3accadab7453b696d0ad197b4eee6110953b05604ce4578f75bd013a34f1dc51  ./extensions/run-analysis-report-inline.js
 59c1349f46ae84dbe5465dd2029a8ac45ccad7f8935dca0a1226a04b13bec393  ./extensions/run-approval-labels.js
 e21099fd97afc17d74fd1f2bef9de0b9a9344f00cb257a6dc9ce25c8ec20ea47  ./extensions/run-chat-always.js
 a9c97431aa29e0a85ba83dab55e91a99fc8e9ee5ceb82cb51a30373fa20196aa  ./extensions/run-chat-message-render.js

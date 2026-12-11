@@ -147,6 +147,12 @@ class Product(unittest.TestCase):
             listed.append(path)
         self.assertCountEqual(listed, expected)
 
+    def test_report_extension_consumes_backend_assessment_and_persistence_state(self):
+        source = (self.app.BASE / "frontend/extensions/run-analysis-report-inline.js").read_text(encoding="utf-8")
+        self.assertIn("payload?.derived?.assessment", source)
+        self.assertIn("payload?.persisted === true", source)
+        self.assertIn("payload.revision", source)
+
     def test_archived_web_review_report(self):
         from uuid import uuid4
 

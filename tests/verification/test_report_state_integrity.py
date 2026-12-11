@@ -97,3 +97,25 @@ def test_stored_runs_give_one_row_per_agent_finding_and_none_confirmed_without_e
     report = cr.build(payload)
     assert len(report.findings) == len(payload["customer_sources"]["run"]["assessment"]["findings"])
     assert all(item.state != cr.CONFIRMED for item in report.findings)   # no sealed evidence here: never "확인 완료"
+
+
+def test_proof_facts_need_the_runs_own_sealed_evidence_not_an_empty_default():
+    """`/api/runs/{id}/report/export.docx` must hand `build()` the Run's own result.json as `sealed`: without it,
+    `_proof_facts` can never resolve a binding and every finding reads "증빙 미확인" even when the Gateway
+    independently captured the exact response the finding cites (app.py's `word()` endpoint)."""
+    from console.backend.runs.proof import canonical_sha256
+
+    gateway = {"status": "finalized"}
+    agent_events = [{"seq": 25, "status_code": 200, "timestamp": "2026-12-11T06:52:01+00:00"}]
+    assessment = {"conclusion": "finding_confirmed", "evidence_refs": ["agent:25"]}
+    bundle = {
+        "schema": "tempera.proof-bundle.v2", "complete": True,
+        "sha256": canonical_sha256({"gateway": gateway, "browser": [], "agent": agent_events}),
+        "bindings": [{"ref": "agent:25", "status": "resolved", "sha256": canonical_sha256(agent_events[0])}],
+    }
+    sealed = {"evidence": gateway, "agent_events": agent_events, "assessment": assessment}
+
+    assert not cr._proof_facts({**assessment, "proof_bundle": bundle}, {})          # the old, unwired call: always empty
+    facts = cr._proof_facts({**assessment, "proof_bundle": bundle}, sealed)         # the fixed call: resolves the cited event
+    assert set(facts) == {"agent:25"}
+    assert "200" in facts["agent:25"].summary

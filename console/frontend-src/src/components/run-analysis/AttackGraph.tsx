@@ -177,6 +177,10 @@ type AttackNodeData = {
   sublabel?: string;
   stepCount?: number;
   score?: number | null;
+  /** The weaknesses found on this endpoint (CWE ids); the card is marked so the place a weakness was found stands out. */
+  found?: string[];
+  /** A weakness the Run reported but a person has not yet accepted. */
+  pending?: boolean;
   selected: boolean;
 };
 type AttackRFNode = RFNode<AttackNodeData, "attack">;
@@ -188,11 +192,12 @@ function AttackNode({ data }: NodeProps<AttackRFNode>) {
 
   return (
     <div className={cn("w-[220px] cursor-pointer select-none rounded-2xl border-2 transition-colors",
+      !data.selected && data.found?.length && "border-destructive-solid/60",
       data.selected
         ? verdict === "goal" ? "border-primary" : verdict === "violation" ? "border-destructive-solid" : verdict === "blocked" ? "border-chart-ink" : "border-border"
         : "border-transparent",
     )}>
-      <div className="group relative rounded-lg border border-border bg-card">
+      <div className={cn("group relative rounded-lg border bg-card", data.found?.length ? "border-destructive-solid/50 bg-destructive-solid/5" : "border-border", data.pending && "border-dashed")}>
         <Handle type="target" position={Position.Left} className="!size-2 !border-2 !border-muted !bg-card opacity-0 transition-opacity group-hover:opacity-100" />
         <div className="flex items-center gap-2 px-3 pb-1.5 pt-3">
           <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-lg shadow-sm", meta.iconBg)}>
@@ -202,6 +207,7 @@ function AttackNode({ data }: NodeProps<AttackRFNode>) {
           {data.stepCount != null && data.stepCount > 1 && (
             <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-xs font-semibold tabular-nums text-muted-foreground">×{data.stepCount}</span>
           )}
+          {data.found?.length ? <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-destructive-solid px-1.5 py-0.5 text-xs font-semibold text-white"><Bug className="size-3" aria-hidden />{data.found.length}</span> : null}
           {data.score != null && (
             <span className={cn("shrink-0 rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums",
               data.score >= 7 ? "bg-destructive-solid/15 text-destructive-solid" : data.score >= 4 ? "bg-warning-solid/20 text-warning-solid" : "bg-muted text-muted-foreground",
@@ -213,6 +219,7 @@ function AttackNode({ data }: NodeProps<AttackRFNode>) {
         <div className="line-clamp-2 px-3 pb-2 text-sm leading-snug text-muted-foreground">
           {data.sublabel || t(meta.label)}
         </div>
+        {data.found?.length ? <div className="truncate px-3 pb-2 font-mono text-xs font-medium text-destructive-solid">{data.found.join(" · ")}</div> : null}
         <Handle type="source" position={Position.Right} className="!size-2 !border-2 !border-muted !bg-card opacity-0 transition-opacity group-hover:opacity-100" />
       </div>
     </div>
@@ -234,6 +241,12 @@ function buildGraph(
   const nodeIds = flowNodes.map((n) => n.id);
   const layoutEdges = flowEdges.map((e) => ({ src: e.source, dst: e.target }));
   const pos = computeLayout(nodeIds, layoutEdges);
+  const foundAt = new Map<string, string[]>();
+  for (const node of flowNodes) {
+    if (node.kind !== "finding") continue;
+    const edge = flowEdges.find((item) => item.kind === "finding" && item.target === node.id);
+    if (edge) foundAt.set(edge.source, [...(foundAt.get(edge.source) ?? []), node.cwe]);
+  }
 
   const rfNodes: AttackRFNode[] = flowNodes.map((node) => {
     const nk = kindOf(node);
@@ -242,6 +255,7 @@ function buildGraph(
     let sublabel: string | undefined;
     let stepCount: number | undefined;
     let score: number | null | undefined;
+    let pending = false;
 
     if (node.kind === "target") {
       label = node.label;
@@ -251,6 +265,7 @@ function buildGraph(
       label = node.cwe;
       sublabel = node.name ?? node.cwe;
       score = node.score;
+      pending = node.state !== "confirmed";
     } else if (node.kind === "end") {
       label = KIND_META[`end-${node.end}` as NodeKind]?.label ?? "";
     } else {
@@ -261,7 +276,7 @@ function buildGraph(
       id: node.id,
       type: "attack",
       position: p,
-      data: { nodeKind: nk, label, sublabel, stepCount, score, selected: node.id === selectedNodeId },
+      data: { nodeKind: nk, label, sublabel, stepCount, score, found: foundAt.get(node.id), pending, selected: node.id === selectedNodeId },
     };
   });
 
@@ -272,7 +287,7 @@ function buildGraph(
       source: edge.source,
       target: edge.target,
       type: "smoothstep",
-      style: { stroke: color, strokeWidth: edge.kind === "finding" ? 1.5 : 1.5, strokeDasharray: edge.kind === "finding" ? "4 3" : undefined },
+      style: { stroke: color, strokeWidth: edge.kind === "finding" ? 2.5 : 1.5, strokeDasharray: edge.kind === "finding" ? "4 3" : undefined },
       markerEnd: { type: MarkerType.ArrowClosed, color, width: 14, height: 14 },
     };
   });
@@ -370,6 +385,10 @@ function AttackGraphCanvas({ rows, weaknesses, selected, onSelect }: {
             {t(STEP_LABEL[verdict])}
           </div>
         ))}
+        <div className="flex items-center gap-1.5 border-t border-border pt-1 text-xs text-muted-foreground">
+          <span className="grid size-4 place-items-center"><Bug className="size-3.5 text-destructive-solid" aria-hidden /></span>
+          {t("취약점 발견 지점")}
+        </div>
       </div>
     </ReactFlow>
   );

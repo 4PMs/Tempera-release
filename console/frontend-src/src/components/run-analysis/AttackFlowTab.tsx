@@ -46,6 +46,10 @@ function StepTable({ rows, weaknesses, selected, onSelect }: { rows: StepRow[]; 
   const korean = useKorean(rows.map((row) => row.thought));
   const nowrap = { whiteSpace: "nowrap" as const };
   const found = byStep(weaknesses);
+  // A column nobody filled says nothing; it comes back as soon as one row has a value.
+  const hasTechnique = rows.some((row) => row.technique);
+  const hasWeakness = rows.some((row) => found.has(row.seq));
+  const hasScore = rows.some((row) => found.get(row.seq)?.score?.value != null);
   return (
     <KitTable stripeRows headType="inline" className="[&_td]:px-2 [&_th]:px-2">
       <KitTable.Head>
@@ -53,20 +57,20 @@ function StepTable({ rows, weaknesses, selected, onSelect }: { rows: StepRow[]; 
         <KitTable.HeadCell>{t("도구 호출")}</KitTable.HeadCell>
         <KitTable.HeadCell width={52} align="right">{t("상태")}</KitTable.HeadCell>
         <KitTable.HeadCell width={96}>{t("판정")}</KitTable.HeadCell>
-        <KitTable.HeadCell width={88}>ATT&CK</KitTable.HeadCell>
-        <KitTable.HeadCell width={132}>{t("취약점")}</KitTable.HeadCell>
-        <KitTable.HeadCell width={52} align="right">CVSS</KitTable.HeadCell>
+        {hasTechnique && <KitTable.HeadCell width={88}>ATT&CK</KitTable.HeadCell>}
+        {hasWeakness && <KitTable.HeadCell width={132}>{t("취약점")}</KitTable.HeadCell>}
+        {hasScore && <KitTable.HeadCell width={52} align="right">CVSS</KitTable.HeadCell>}
         <KitTable.HeadCell width={64} align="right">{t("소요")}</KitTable.HeadCell>
       </KitTable.Head>
       <KitTable.Body>
         {rows.map((row) => (
           <KitTable.Row key={row.seq} data={row} selected={row.seq === selected} onClick={() => onSelect(row.seq)}>
-            <KitTable.Cell className="font-mono" style={{ ...nowrap }}>{stepNo(row.seq)}</KitTable.Cell>
+            <KitTable.Cell className="font-mono" style={{ ...nowrap }}>#{stepNo(row.seq)}</KitTable.Cell>
             <KitTable.Cell><div style={{ minWidth: 150, maxWidth: 250, overflowWrap: "anywhere", wordBreak: "break-all" }}>{row.thought && <span style={{ display: "block", marginBottom: 2 }}>{korean(row.thought)}</span>}<span style={{ display: "block" }}><CallLine step={row} className="flex-wrap text-xs" /></span></div></KitTable.Cell>
             <KitTable.Cell align="right" style={nowrap}>{row.status ?? "—"}</KitTable.Cell>
             <KitTable.Cell style={nowrap}><VerdictMark verdict={row.verdict} word /></KitTable.Cell>
-            <KitTable.Cell className="whitespace-nowrap" title={row.technique ? techniqueTitle(row.technique.id, row.technique.name) ?? undefined : undefined}>{row.technique ? <span className="font-mono text-xs">{row.technique.id}</span> : <span className="text-muted-foreground/60">—</span>}</KitTable.Cell>
-            <KitTable.Cell>
+            {hasTechnique && <KitTable.Cell className="whitespace-nowrap" title={row.technique ? techniqueTitle(row.technique.id, row.technique.name) ?? undefined : undefined}>{row.technique ? <span className="font-mono text-xs">{row.technique.id}</span> : <span className="text-muted-foreground/60">—</span>}</KitTable.Cell>}
+            {hasWeakness && <KitTable.Cell>
               {(() => {
                 const item = found.get(row.seq);
                 if (!item) return <span className="text-muted-foreground/60">—</span>;
@@ -77,8 +81,8 @@ function StepTable({ rows, weaknesses, selected, onSelect }: { rows: StepRow[]; 
                   </span>
                 );
               })()}
-            </KitTable.Cell>
-            <KitTable.Cell align="right" className="whitespace-nowrap tabular-nums" title={found.get(row.seq)?.score?.band ? t(BAND_LABEL[found.get(row.seq)?.score?.band as ScoreBand]) : undefined}>{found.get(row.seq)?.score?.value != null ? (found.get(row.seq)?.score?.value as number).toFixed(1) : <span className="text-muted-foreground/60">—</span>}</KitTable.Cell>
+            </KitTable.Cell>}
+            {hasScore && <KitTable.Cell align="right" className="whitespace-nowrap tabular-nums" title={found.get(row.seq)?.score?.band ? t(BAND_LABEL[found.get(row.seq)?.score?.band as ScoreBand]) : undefined}>{found.get(row.seq)?.score?.value != null ? (found.get(row.seq)?.score?.value as number).toFixed(1) : <span className="text-muted-foreground/60">—</span>}</KitTable.Cell>}
             <KitTable.Cell align="right" style={nowrap}>{duration(row.tookMs)}</KitTable.Cell>
           </KitTable.Row>
         ))}
@@ -171,6 +175,7 @@ function KeyPath({ rows, start, weaknesses, selected, onSelect }: { rows: StepRo
     if (quiet.length) out.push({ key: quiet[0].seq, gap: quiet });
     return out;
   }, [acting, proven]);
+  const korean = useKorean(rows.map((row) => row.thought));
   const rail = <i className="pointer-events-none absolute inset-y-0 left-[76px] w-px bg-border" aria-hidden />;
   const line = (row: StepRow) => {
     const finding = proven.get(row.seq);
@@ -187,7 +192,8 @@ function KeyPath({ rows, start, weaknesses, selected, onSelect }: { rows: StepRo
             {finding && <span className="font-mono font-medium text-foreground">{finding.id}{finding.score?.value != null ? ` · ${finding.score.value.toFixed(1)}` : ""}</span>}
             <span className="ml-auto tabular-nums">{duration(row.tookMs)}</span>
           </span>
-          <CallLine step={row} className="text-sm" />
+          {row.thought && <span className="line-clamp-2 text-sm">{korean(row.thought)}</span>}
+          <CallLine step={row} className={row.thought ? "text-xs text-muted-foreground" : "text-sm"} />
           {row.reason && <span className="line-clamp-2 text-xs text-muted-foreground">{sayCode(REASON_LABEL, row.reason, t)}</span>}
         </span>
       </button>
@@ -224,7 +230,9 @@ export function AttackFlowTab({ runId, rows, weaknesses, selected, onSelect }: {
     return () => { current = false; };
   }, [runId]);
   const names = useMemo(namesOf, []);
-  const [view, setView] = useState<"path" | "explore" | "graph" | "table" | "timeline">("path");
+  const [view, setView] = useState<"path" | "explore" | "graph" | "timeline">("path");
+  // The key path and the full table are one list: the table is the same actions with every column, not a separate view.
+  const [detail, setDetail] = useState<"summary" | "detail">("summary");
   const [query, setQuery] = useState("");
   const [only, setOnly] = useState<Set<string>>(new Set());
 
@@ -240,12 +248,13 @@ export function AttackFlowTab({ runId, rows, weaknesses, selected, onSelect }: {
   const verdictOptions = (["goal", "violation", "blocked", "allowed"] as Verdict[]).map((verdict) => ({ value: verdict, label: t(STEP_LABEL[verdict]), count: rows.filter((row) => row.verdict === verdict).length })).filter((option) => option.count > 0);
 
   const start = rows.find((row) => row.time != null)?.time;
-  const views: { value: typeof view; label: string }[] = [{ value: "path", label: t("핵심 경로") }, { value: "table", label: t("표") }, { value: "timeline", label: t("타임라인") }, { value: "explore", label: t("공격 그래프") }, { value: "graph", label: t("네트워크") }];
+  const views: { value: typeof view; label: string }[] = [{ value: "path", label: t("핵심 경로") }, { value: "timeline", label: t("타임라인") }, { value: "explore", label: t("공격 그래프") }, { value: "graph", label: t("네트워크") }];
 
   return (
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-3 p-4 md:p-6">
       <div className="flex flex-wrap items-center gap-2">
         <Segmented label={t("보기")} value={view} onChange={setView} options={views} />
+        {view === "path" && <Segmented size="sm" label={t("자세히")} value={detail} onChange={setDetail} options={[{ value: "summary", label: t("요약") }, { value: "detail", label: t("상세 표") }]} />}
         <KitSearch inline value={query} onChange={(_event: unknown, change: { value: string }) => setQuery(change.value)} placeholder={t("액션 검색")} style={{ width: 240, flex: "none" }} />
         <FacetSelect label={t("판정")} options={verdictOptions} selected={only} onChange={setOnly} />
         <span className="ml-auto text-sm text-muted-foreground">{narrowed ? `${t("{n}개 중 {m}개 액션 표시", { n: rows.length, m: filtered.length })} · ` : ""}{t("{n}개 액션 · {m}개 지점", { n: filtered.filter((row) => row.kind !== "done").length, m: points })}</span>
@@ -253,8 +262,8 @@ export function AttackFlowTab({ runId, rows, weaknesses, selected, onSelect }: {
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
         <section className="min-w-0 overflow-hidden rounded-lg border border-border bg-card">
           {filtered.length === 0 ? <div className="p-4"><Message type="info">{t("조건에 맞는 액션이 없습니다.")}</Message></div>
+            : view === "path" && detail === "detail" ? <div className="max-h-[640px] overflow-auto"><StepTable rows={filtered} weaknesses={weaknesses} selected={current} onSelect={onSelect} /></div>
             : view === "path" ? <KeyPath rows={filtered} start={start} weaknesses={weaknesses} selected={current} onSelect={onSelect} />
-            : view === "table" ? <div className="max-h-[640px] overflow-auto"><StepTable rows={filtered} weaknesses={weaknesses} selected={current} onSelect={onSelect} /></div>
             : view === "timeline" ? <FlowTimeline rows={filtered} selected={current} onSelect={onSelect} />
             : view === "explore" ? <AttackGraph rows={filtered} weaknesses={weaknesses} selected={current} onSelect={onSelect} />
             : <NetworkGraph rows={filtered} weaknesses={weaknesses} selected={current} onSelect={onSelect} names={names} />}

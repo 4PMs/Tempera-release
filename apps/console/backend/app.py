@@ -3624,7 +3624,12 @@ async def environment_word(name: str, body: environment_report.Selection):
 
 @app.get("/api/runs/{run_id}/report/export.docx")
 def word(run_id: str):
-    data = customer_docx.render(customer_report.build(report_view(run_id)))
+    # customer_report.build() only ever marks a finding CONFIRMED when it can check the proof bundle against the
+    # Run's own sealed evidence (agent_events/browser_events/evidence) in result.json; without `sealed` every
+    # finding falls back to "증빙 미확인" even when the Gateway independently captured the proof.
+    root = materialize_remote_run(run_id) if coordinator_run(run_id) else directory(run_id)
+    sealed = _read(_manifest_paths(root).get("result", root / "result.json"), {}) or {}
+    data = customer_docx.render(customer_report.build(report_view(run_id), sealed=sealed))
     return Response(data, media_type=customer_docx.CONTENT_TYPE,
                     headers={"Content-Disposition":f'attachment; filename="Tempera-{run_id}.docx"'})
 

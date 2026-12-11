@@ -268,8 +268,12 @@ def _merge_findings(docs: list[dict], agents: list[dict], *, saved: bool, match_
 def _http_fact(id_: str, row: dict) -> EvidenceFact | None:
     attrs = row.get("attributes") if isinstance(row.get("attributes"), dict) else {}
     response = row.get("response") if isinstance(row.get("response"), dict) else {}
+    # A tool_call agent event (the current agent's shape for an HTTP action) nests status_code
+    # under "action" rather than at the row's top level.
+    action = row.get("action") if isinstance(row.get("action"), dict) else {}
     code = (row.get("status_code") or attrs.get("status_code") or attrs.get("status")
-            or response.get("status_code") or response.get("status") or row.get("status"))
+            or response.get("status_code") or response.get("status") or row.get("status")
+            or action.get("status_code"))
     if type(code) is not int or not 100 <= code <= 599:
         return None
     at = _date(row.get("timestamp") or row.get("at"), timestamp=True) or UNKNOWN

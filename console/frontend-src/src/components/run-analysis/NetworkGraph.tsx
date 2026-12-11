@@ -111,21 +111,28 @@ export function NetworkGraph({ rows, weaknesses, selected, onSelect, names }: { 
       const reach = Math.hypot(from.x, from.y) + 170;
       at.set(edge.target, { x: Math.cos(angle) * reach, y: Math.sin(angle) * reach });
     }
+    // The places a weakness was found, so they read as such on the ring and not only through the small node beside them.
+    const foundAt = new Map<string, string[]>();
+    for (const edge of flow.edges) {
+      const item = edge.kind === "finding" ? flow.nodes.find((node) => node.id === edge.target) : undefined;
+      if (item?.kind === "finding") foundAt.set(edge.source, [...(foundAt.get(edge.source) ?? []), item.cwe]);
+    }
+    const danger = resolve("var(--destructive-solid)", el);
     flow.nodes.forEach((node) => {
       const base = at.get(node.id) ?? { x: 0, y: ring + 260 };
       const kind = kindOf(node);
       const common = { ...base, type: "image", image: iconOf(kind), kind };
       if (node.kind === "agent") graph.addNode(node.id, { ...common, label: names.agent, size: 26, color: muted });
       else if (node.kind === "end") graph.addNode(node.id, { ...common, label: names.end[node.end], size: 20, color: colorOf(END_VERDICT[node.end]) });
-      else if (node.kind === "finding") graph.addNode(node.id, { ...common, label: `${node.cwe}${node.score != null ? ` · ${node.score.toFixed(1)}` : ""}`, size: 18, color: resolve("var(--primary)", el) });
-      else if (node.kind === "target") graph.addNode(node.id, { ...common, label: node.label, size: Math.min(15 + Math.sqrt(node.steps.length) * 2, 24), color: colorOf(node.verdict) });
+      else if (node.kind === "finding") graph.addNode(node.id, { ...common, label: `${node.cwe}${node.score != null ? ` · ${node.score.toFixed(1)}` : ""}`, size: 20, color: danger });
+      else if (node.kind === "target") graph.addNode(node.id, { ...common, label: foundAt.has(node.id) ? `${node.label}  ⚠ ${foundAt.get(node.id)?.join(", ")}` : node.label, size: Math.min(15 + Math.sqrt(node.steps.length) * 2, 24) + (foundAt.has(node.id) ? 5 : 0), color: colorOf(node.verdict) });
     });
-    const line = (id: string, source: string, target: string, verdict: Verdict, count: number, label = "") => {
+    const line = (id: string, source: string, target: string, verdict: Verdict, count: number, proof = false) => {
       if (!graph.hasNode(source) || !graph.hasNode(target) || graph.hasEdge(source, target)) return;
-      graph.addEdgeWithKey(id, source, target, { label, size: 1.5 + Math.min(Math.log2(Math.max(count, 1)), 3), color: verdict === "allowed" ? muted : colorOf(verdict), type: "arrow" });
+      graph.addEdgeWithKey(id, source, target, { label: "", size: 1.5 + Math.min(Math.log2(Math.max(count, 1)), 3), color: proof ? danger : verdict === "allowed" ? muted : colorOf(verdict), type: "arrow" });
     };
     for (const node of targets) line(`${AGENT_ID}>${node.id}`, AGENT_ID, node.id, node.verdict, node.steps.length);
-    for (const edge of outward) line(edge.id, edge.source, edge.target, edge.verdict, edge.steps.length);
+    for (const edge of outward) line(edge.id, edge.source, edge.target, edge.verdict, edge.steps.length, edge.kind === "finding");
     const renderer = new Sigma(graph, el, {
       renderEdgeLabels: true, enableEdgeEvents: true, defaultEdgeType: "arrow", edgeProgramClasses: { arrow: EdgeArrowProgram }, defaultNodeType: "image", nodeProgramClasses: { image: createNodeImageProgram({ size: { mode: "force", value: 128 }, objectFit: "contain", padding: 0.22, drawingMode: "background", colorAttribute: "color", keepWithinCircle: true }) },
       labelColor: { color: ink }, edgeLabelColor: { color: muted }, labelSize: 13, edgeLabelSize: 11, labelDensity: 1, labelGridCellSize: 160, labelRenderedSizeThreshold: 0,

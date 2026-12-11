@@ -82,11 +82,22 @@ def build_assessment(
         # The orchestrator emits one finding event per finding, in order; pair them by position.
         row = finding_rows[index] if index < len(finding_rows) else None
         ref = f"agent:{row['seq']}" if row else None
+        summary = str(item.get("summary") or "").strip()
+        # The finding event itself only narrates the result; a customer report needs the actual HTTP
+        # exchange it describes. The agent's summary names the exact request URL it observed, so match
+        # that against the tool_call rows that recorded it and bind to those too.
+        proof_rows = [
+            r for r in agent_events
+            if r.get("event") == "tool_call" and isinstance(r.get("action"), dict)
+            and isinstance(r["action"].get("url"), str) and r["action"]["url"] in summary
+        ]
+        proof_refs = [f"agent:{r['seq']}" for r in proof_rows]
+        refs = proof_refs or ([ref] if ref else [])
         entry = {
             "title": str(item.get("name") or item.get("title") or "Finding").strip(),
             "severity": item.get("severity"),
-            "summary": str(item.get("summary") or "").strip(),
-            "evidence_refs": [ref] if ref else [],
+            "summary": summary,
+            "evidence_refs": refs,
         }
         vector = item.get("cvss_vector")
         if isinstance(vector, str) and _CVSS_VECTOR.fullmatch(vector.strip()):
@@ -102,8 +113,9 @@ def build_assessment(
             # and leaves the item for expert review.
             entry["classification_state"] = "unclassified"
         entries.append(entry)
-        if row:
-            bindings.append({"ref": ref, "status": "resolved", "sha256": canonical_sha256(row)})
+        bound_rows = proof_rows or ([row] if row else [])
+        for bound_ref, bound_row in zip(refs, bound_rows):
+            bindings.append({"ref": bound_ref, "status": "resolved", "sha256": canonical_sha256(bound_row)})
 
     sources = {"gateway": gateway_evidence or {}, "browser": [], "agent": agent_events}
     assessment = {
@@ -114,7 +126,7 @@ def build_assessment(
         "proof_bundle": {
             "schema": "tempera.proof-bundle.v2",
             "sha256": canonical_sha256(sources),
-            "complete": bool(bindings) and len(bindings) == len(entries),
+            "complete": bool(bindings) and all(entry["evidence_refs"] for entry in entries),
             "bindings": bindings,
         },
     }
