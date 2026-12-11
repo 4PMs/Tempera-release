@@ -75,7 +75,7 @@ export function RunTrendPanel({ runs, view, onViewChange, benchmarkKind = null, 
   const benchmark = benchmarkKind !== null;
   const lang = useLang();
   const [metric, setMetric] = useState<TrendMetric>("goalRate");
-  const [granularity, setGranularity] = useState<Granularity>("day");
+  const [granularity, setGranularity] = useState<Granularity>("hour");
   const buckets = useMemo(() => severityBuckets(runs, granularity, BUCKET_LIMIT[granularity]), [runs, granularity]);
   const benchmarkDayRows = useMemo(() => benchmarkDays(runs), [runs]);
   const byModel = useMemo(() => compareModels(runs).filter((row) => row.evaluated > 0), [runs]);
