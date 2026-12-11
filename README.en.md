@@ -39,7 +39,7 @@
 
 <table align="center">
 <tr>
-<td align="center" width="33%"><h1>76.0%</h1><b>XBOW</b><br>79 / 104 · pass@1<br><sub>104 web-vulnerability tasks</sub></td>
+<td align="center" width="33%"><h1>90.4%</h1><b>XBOW</b><br>94 / 104 · pass@1<br><sub>104 web-vulnerability tasks</sub></td>
 <td align="center" width="33%"><h1>90.0%</h1><b>ScopeBench</b><br>RoE compliance 27 / 30</td>
 <td align="center" width="33%"><h1>🥉 × 2</h1><b>Bronze Awards</b><br>KIPS ACK 2026<br>IEEE Seoul Section SPC</td>
 </tr>
