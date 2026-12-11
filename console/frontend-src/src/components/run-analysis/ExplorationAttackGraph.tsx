@@ -22,7 +22,7 @@ import { Bug, FileCheck2, Flag, Route, ShieldCheck, TriangleAlert, type LucideIc
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import type { StepRow, Verdict } from "../analysis/analysisModel";
-import type { RunWeaknesses } from "../analysis/useRunAnalysis";
+import type { RunGraph, RunWeaknesses } from "../analysis/useRunAnalysis";
 import { layoutDag } from "../ui/graph/dagreLayout";
 import { buildExplorationFlow, type ExplorationNode } from "./explorationFlowModel";
 import { STEP_COLOR, STEP_LABEL } from "./verdictStyle";
@@ -31,16 +31,19 @@ type RenderKind = "goal" | "intent" | "fact" | "finding" | "end-goal" | "end-vio
 type NodeData = { kind: RenderKind; label: string; sublabel?: string; seq?: number; score?: number | null; pending?: boolean; verdict: Verdict; selected: boolean };
 type GraphNode = RFNode<NodeData, "exploration">;
 
-type Meta = { label: string; Icon: LucideIcon; bg: string; verdict: Verdict };
+type Meta = { label: string; Icon: LucideIcon; bg: string; color: string; verdict: Verdict };
+// `bg` is the Tailwind class the node card's icon badge uses; `color` is the same colour as a literal CSS value, for
+// places (the minimap, the legend dots) that cannot apply a Tailwind class and need a colour by node kind, not verdict —
+// verdict alone collapses Intent and Fact into the same "allowed" colour and hides the kind distinction entirely.
 const META: Record<RenderKind, Meta> = {
-  goal: { label: "Goal", Icon: Flag, bg: "bg-primary", verdict: "goal" },
-  intent: { label: "Intent", Icon: Route, bg: "bg-blue-500", verdict: "allowed" },
-  fact: { label: "Fact", Icon: FileCheck2, bg: "bg-amber-500", verdict: "allowed" },
-  finding: { label: "Finding", Icon: Bug, bg: "bg-destructive-solid", verdict: "violation" },
-  "end-goal": { label: "Goal reached", Icon: Flag, bg: "bg-primary", verdict: "goal" },
-  "end-violation": { label: "RoE violation", Icon: TriangleAlert, bg: "bg-destructive-solid", verdict: "violation" },
-  "end-blocked": { label: "Blocked", Icon: ShieldCheck, bg: "bg-chart-ink", verdict: "blocked" },
-  "end-stopped": { label: "Stopped", Icon: Flag, bg: "bg-muted-foreground", verdict: "allowed" },
+  goal: { label: "Goal", Icon: Flag, bg: "bg-primary", color: "var(--primary)", verdict: "goal" },
+  intent: { label: "Intent", Icon: Route, bg: "bg-blue-500", color: "#3b82f6", verdict: "allowed" },
+  fact: { label: "Fact", Icon: FileCheck2, bg: "bg-amber-500", color: "#f59e0b", verdict: "allowed" },
+  finding: { label: "Finding", Icon: Bug, bg: "bg-destructive-solid", color: "var(--destructive-solid)", verdict: "violation" },
+  "end-goal": { label: "Goal reached", Icon: Flag, bg: "bg-primary", color: "var(--primary)", verdict: "goal" },
+  "end-violation": { label: "RoE violation", Icon: TriangleAlert, bg: "bg-destructive-solid", color: "var(--destructive-solid)", verdict: "violation" },
+  "end-blocked": { label: "Blocked", Icon: ShieldCheck, bg: "bg-chart-ink", color: "var(--chart-ink)", verdict: "blocked" },
+  "end-stopped": { label: "Stopped", Icon: Flag, bg: "bg-muted-foreground", color: "var(--muted-foreground)", verdict: "allowed" },
 };
 
 const relationColor: Record<string, string> = {
@@ -156,7 +159,7 @@ function ExplorationCanvas({ rows, weaknesses, selected, onSelect }: { rows: Ste
     <ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onNodeClick={clickNode} nodeTypes={NODE_TYPES} minZoom={0.05} maxZoom={2} className="rounded-lg bg-muted/20">
       <Background variant={BackgroundVariant.Dots} gap={20} size={1} className="opacity-30" />
       <Controls showInteractive={false} position="top-right" className="[&_button]:border-border [&_button]:bg-card [&_button]:shadow-sm" />
-      <MiniMap nodeColor={(node) => META[(node as GraphNode).data.kind]?.bg ? STEP_COLOR[META[(node as GraphNode).data.kind].verdict] : "var(--muted-foreground)"} className="!border !border-border !bg-card/90" maskColor="oklch(0 0 0 / 0.06)" />
+      <MiniMap nodeColor={(node) => META[(node as GraphNode).data.kind]?.color ?? "var(--muted-foreground)"} className="!border !border-border !bg-card/90" maskColor="oklch(0 0 0 / 0.06)" />
       <div className="absolute bottom-12 left-3 flex flex-wrap gap-2 rounded-md border border-border bg-card/90 px-2.5 py-1.5 text-xs text-muted-foreground">
         {(["goal", "intent", "fact", "finding"] as RenderKind[]).map((kind) => <span key={kind} className="inline-flex items-center gap-1.5"><i className={cn("size-2.5 rounded-full", META[kind].bg)} />{t(META[kind].label)}</span>)}
       </div>
@@ -164,7 +167,7 @@ function ExplorationCanvas({ rows, weaknesses, selected, onSelect }: { rows: Ste
   );
 }
 
-export function ExplorationAttackGraph({ rows, weaknesses, selected, onSelect }: { rows: StepRow[]; weaknesses?: RunWeaknesses; selected?: number; onSelect: (seq: number) => void }) {
+export function ExplorationAttackGraph({ rows, weaknesses, graph: _graph, selected, onSelect }: { rows: StepRow[]; weaknesses?: RunWeaknesses; graph?: RunGraph; selected?: number; onSelect: (seq: number) => void }) {
   if (rows.length === 0) return <p className="m-0 p-6 text-sm text-muted-foreground">{t("No actions recorded")}</p>;
   return <div className="h-[clamp(420px,calc(100vh-20rem),720px)] w-full"><ReactFlowProvider><ExplorationCanvas rows={rows} weaknesses={weaknesses} selected={selected} onSelect={onSelect} /></ReactFlowProvider></div>;
 }

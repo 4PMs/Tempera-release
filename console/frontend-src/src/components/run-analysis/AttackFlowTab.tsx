@@ -10,7 +10,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { Message, Search as KitSearch, Table as KitTable } from "@/components/ui/kit";
 import { CallLine } from "../analysis/analysisUi";
 import { duration, type StepRow, type Verdict } from "../analysis/analysisModel";
-import type { RunWeaknesses } from "../analysis/useRunAnalysis";
+import type { RunGraph, RunWeaknesses } from "../analysis/useRunAnalysis";
 import { targetOf, type EndKind } from "./flowModel";
 import { ExplorationAttackGraph } from "./ExplorationAttackGraph";
 import { NetworkGraph } from "./NetworkGraph";
@@ -220,7 +220,7 @@ function KeyPath({ rows, start, weaknesses, selected, onSelect }: { rows: StepRo
  * Attack Flow: the Run's key path first (what decided something, in order), with the whole graph, the table and the timeline one switch away.
  * The verdict chips and the search narrow every view alike; the chosen action is shown in full on the right.
  */
-export function AttackFlowTab({ runId, rows, weaknesses, selected, onSelect }: { runId: string; rows: StepRow[]; weaknesses?: RunWeaknesses; selected?: number; onSelect: (seq: number) => void }) {
+export function AttackFlowTab({ runId, rows, weaknesses, graph, selected, onSelect }: { runId: string; rows: StepRow[]; weaknesses?: RunWeaknesses; graph?: RunGraph; selected?: number; onSelect: (seq: number) => void }) {
   // What the agent said about each action; read once per Run, and the panel shows nothing extra where it has no record.
   const [records, setRecords] = useState<AgentRecord[]>([]);
   useEffect(() => {
@@ -265,7 +265,7 @@ export function AttackFlowTab({ runId, rows, weaknesses, selected, onSelect }: {
             : view === "path" && detail === "detail" ? <div className="max-h-[640px] overflow-auto"><StepTable rows={filtered} weaknesses={weaknesses} selected={current} onSelect={onSelect} /></div>
             : view === "path" ? <KeyPath rows={filtered} start={start} weaknesses={weaknesses} selected={current} onSelect={onSelect} />
             : view === "timeline" ? <FlowTimeline rows={filtered} selected={current} onSelect={onSelect} />
-            : view === "explore" ? <ExplorationAttackGraph rows={filtered} weaknesses={weaknesses} selected={current} onSelect={onSelect} />
+            : view === "explore" ? <ExplorationAttackGraph rows={filtered} weaknesses={weaknesses} graph={graph} selected={current} onSelect={onSelect} />
             : <NetworkGraph rows={filtered} weaknesses={weaknesses} selected={current} onSelect={onSelect} names={names} />}
         </section>
         <aside className="rounded-lg border border-border bg-card xl:sticky xl:top-3"><StepPanel records={records} rows={rows} start={start} weaknesses={weaknesses} selected={current} onSelect={onSelect} /></aside>

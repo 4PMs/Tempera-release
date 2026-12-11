@@ -2952,6 +2952,34 @@ def resume_run(run_id: str):
     return result
 
 
+@app.get("/api/runs/{run_id}/graph")
+def run_graph(run_id: str):
+    """Return the persisted graph inputs for the Run analysis views.
+
+    The action endpoint is intentionally a compact execution log.  The graph
+    view needs the planner's attack chain and the Run's asset/evidence graph as
+    well, so keep that contract separate instead of reconstructing it from
+    request rows in the browser.
+    """
+    if coordinator_run(run_id):
+        materialize_remote_run(run_id)
+    root = directory(run_id)
+    analysis_size(root)
+    result = _read(_manifest_paths(root).get("result") or root / "result.json", {}) or {}
+    knowledge_graph = result.get("knowledge_graph") if isinstance(result.get("knowledge_graph"), dict) else {}
+    return {
+        "knowledge_graph": {
+            "nodes": knowledge_graph.get("nodes") if isinstance(knowledge_graph.get("nodes"), list) else [],
+            "edges": knowledge_graph.get("edges") if isinstance(knowledge_graph.get("edges"), list) else [],
+        },
+        "attack_chain": result.get("attack_chain") if isinstance(result.get("attack_chain"), list) else [],
+        "assets": result.get("assets") if isinstance(result.get("assets"), list) else [],
+        "facts": result.get("facts") if isinstance(result.get("facts"), list) else [],
+        "findings": result.get("findings") if isinstance(result.get("findings"), list) else [],
+        "intents": result.get("intents") if isinstance(result.get("intents"), list) else [],
+    }
+
+
 @app.get("/api/runs/{run_id}/instructions")
 def run_instructions(run_id: str):
     local = local_control(run_id)

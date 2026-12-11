@@ -445,6 +445,7 @@ export const api={
  saveReport:(id:string,revision:number,doc:unknown)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/report`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision,doc})}).then(async(r)=>({status:r.status,body:await r.json().catch(()=>({}))})),
  createReportVersion:(id:string,description:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/report/versions`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({description})}).then(json),
  getActions:(id:string)=>dedupJson<any[]>(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/actions`),
+ getRunGraph:(id:string)=>dedupJson<import('../components/analysis/useRunAnalysis').RunGraph>(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/graph`),
  getArtifacts:(id:string)=>dedupJson<any[]>(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/artifacts`),
  previewRunContract:(body:unknown)=>timedRequest(path('/api/runs/contract-preview'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)},15000).then(json) as Promise<any>,
  getRunRoeCompliance:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/roe-compliance`).then(json) as Promise<any>,
