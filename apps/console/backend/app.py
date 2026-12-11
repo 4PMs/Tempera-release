@@ -49,7 +49,8 @@ from console.backend.reporting import environment_report, environment_review
 from starlette.concurrency import run_in_threadpool
 from console.contracts.models import ConnectionTestRequest, EnvironmentCreate, EnvironmentUpdate, RunConfig
 from console.contracts.models import AssetDiscoveryRequest, AssetDiscoveryImport, EnvironmentAssetCreate, EnvironmentAssetLinkCreate
-from console.backend.mobile_registry import enrolled_mobile_options
+from console.backend.mobile_registry import enrolled_mobile_options, is_locally_enrolled
+from console.backend.mobile_report import build_mobile_report
 from console.backend.web_environment import environment_extras, validate_scope, web_candidate
 from console.backend.runs import agent_history, environment_link, finding_verification, native_coverage, orchestration_view, readiness
 from console.backend.runs import finding_view
@@ -1918,6 +1919,8 @@ def _prepare_run_payload(config: RunConfig, *, draft: bool = False) -> dict:
 def start_batch(config: RunConfig, request: Request):
     if not orchestrator:
         raise HTTPException(409, "This Console is in archive mode")
+    if config.mobile is not None and not is_locally_enrolled(config.mobile.device_ref, config.mobile.package_name):
+        raise HTTPException(422, "승인되지 않은 Android 기기 또는 앱입니다. 등록된 기기와 승인된 앱만 점검할 수 있습니다.")
     payload = _prepare_run_payload(config)
     idempotency_key = request.headers.get("idempotency-key") or str(uuid.uuid4())
     try:
@@ -2503,6 +2506,17 @@ def _browser_media(run_id: str, artifact: str, request: Request):
     return FileResponse(candidate)
 
 
+@app.get("/api/runs/{run_id}/mobile")
+def mobile_run_report(run_id: str):
+    """One mobile Run's profile as a static-analysis style report; 404 for a Run that is not a mobile Run."""
+    if coordinator_run(run_id):
+        raise HTTPException(404, "mobile report not found")
+    report = build_mobile_report(_read(directory(run_id) / "result.json", {}))
+    if report is None:
+        raise HTTPException(404, "mobile report not found")
+    return report
+
+
 _MOBILE_CAPTURE_ID = re.compile(r"^emulator-[a-f0-9]{16}$")
 
 
@@ -2978,8 +2992,11 @@ def run_weaknesses(run_id: str):
                 if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='finding_records'").fetchone():
                     continue
                 db.row_factory = sqlite3.Row
+                # A database written before the agent recorded CVSS has no such columns: read them as empty, never lose the finding.
+                columns = {row[1] for row in db.execute("PRAGMA table_info(finding_records)")}
+                cvss_columns = ", ".join(f"fr.{name}" if name in columns else f"NULL AS {name}" for name in ("cvss_vector", "cvss_rationale"))
                 for row in db.execute(
-                    "SELECT fr.cwe_id, fr.name, fr.severity, fr.status, fr.summary, n.id AS node_id "
+                    f"SELECT fr.cwe_id, fr.name, fr.severity, fr.status, fr.summary, {cvss_columns}, n.id AS node_id "
                     "FROM finding_records fr JOIN nodes n ON n.id=fr.node_id "
                     "WHERE fr.cwe_id IS NOT NULL ORDER BY fr.id"
                 ):
@@ -2993,6 +3010,8 @@ def run_weaknesses(run_id: str):
                         "severity": row["severity"],
                         "finding_status": row["status"],
                         "node_id": row["node_id"],
+                        "cvss_vector": row["cvss_vector"],
+                        "cvss_rationale": row["cvss_rationale"],
                     })
         except (OSError, sqlite3.Error):
             continue
@@ -3003,7 +3022,12 @@ def run_weaknesses(run_id: str):
                                                       "reported": True}), item)
     for item in live_findings:
         key = item["id"]
-        known.setdefault(key, {"id": key, "name": item["name"], "reported": True})
+        entry = known.setdefault(key, {"id": key, "name": item["name"], "reported": True})
+        # The rating of a finding the running agent recorded counts before the Run's assessment exists; the first well-formed one wins.
+        if not _valid_cvss_vector(entry.get("cvss")) and _valid_cvss_vector(item.get("cvss_vector")):
+            entry["cvss"] = item["cvss_vector"]
+            if item.get("cvss_rationale"):
+                entry["cvss_rationale"] = item["cvss_rationale"]
     if live_findings and not isinstance(value.get("assessment"), dict):
         # A structured finding recorded by the running agent is a candidate now;
         # it must not wait for finalization or be shown as a confirmed weakness.

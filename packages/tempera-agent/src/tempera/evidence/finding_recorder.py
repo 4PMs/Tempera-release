@@ -30,6 +30,8 @@ class PreparedFinding:
     cwe_id: str | None = None
     task_id: int | None = None
     claim_spec: "ClaimSpec | None" = None
+    cvss_vector: str | None = None
+    cvss_rationale: str | None = None
 
 
 class FindingRecorder:
@@ -121,4 +123,6 @@ class FindingRecorder:
             cwe_id=request.cwe_id,
             task_id=task_id,
             claim_spec=request.claim_spec,
+            cvss_vector=request.cvss_vector,
+            cvss_rationale=request.cvss_rationale,
         )

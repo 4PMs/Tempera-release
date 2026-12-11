@@ -18,8 +18,8 @@ import { rateChange, windows } from "./kpiTrend";
 import { dailySeries, historyByDay, rollingRate, weekPair, type Point } from "./trend";
 
 const SPAN = 14;
-/** The alerts that ask a person to decide: the agent left its rules, a Run stopped short of an answer, or what it said it did differs from what the gateway saw. A blocked request or a goal reached is an outcome, not a decision. */
-const ACTION_RULES = new Set(["roe.violation", "run.token_budget", "declaration.mismatch"]);
+/** The alerts that ask a person to decide: the agent left its rules, a Run stopped short of an answer, what it said it did differs from what the gateway saw, or it took a high or critical risk action (the same alerts the bell lists). A blocked request or a goal reached is an outcome, not a decision. */
+const ACTION_RULES = new Set(["roe.violation", "run.token_budget", "declaration.mismatch", "agent.high_risk", "agent.critical_risk"]);
 const signed = (value: number) => (value > 0 ? `+${value}` : String(value));
 
 /** The colour of a card's trend line and what it means in tokens.md: the neutral ink for a count, green for an attack that succeeded, red for what needs action, blue for what is in progress. */
@@ -120,6 +120,15 @@ export function StatCards({ data, benchmarkRuns, benchmarkKind, failed, onRetry,
     const day = benchmarkScored.filter((run) => run.started_at?.startsWith(date!));
     return { date: date!, value: Math.round(day.filter((run) => run.goal_success === true).length / day.length * 100) };
   }) : [];
+  // The cards come from three sources that load at their own pace; showing each as it lands makes the row fill in piecemeal. The row holds its skeletons until every source has answered.
+  const pending = benchmarkRuns === null || (benchmarkRuns === undefined && ((!data && !failed) || alertsPending));
+  if (pending) {
+    return (
+      <div data-dashboard-kpi-row className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        {Array.from({ length: 5 }, (_, index) => <StatCardSkeleton key={index} />)}
+      </div>
+    );
+  }
   return (
     <div data-dashboard-kpi-row className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
       {benchmarkRuns !== undefined ? benchmarkRuns === null ? <><StatCardSkeleton /><StatCardSkeleton /></> : <>

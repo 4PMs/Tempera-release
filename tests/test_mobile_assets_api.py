@@ -86,3 +86,11 @@ class MobileAssetsApi(unittest.TestCase):
         })
         self.assertEqual(absent.status_code, 200, absent.text)
         self.assertFalse(absent.json()["reachable"])
+
+    def test_start_refuses_a_device_or_app_that_is_not_locally_enrolled(self):
+        mobile = {"device_ref": self.device_ref, "package_name": "evil.not.approved"}
+        refused = self.client.post("/api/runs/batch", json={"mobile": mobile, "initial_instruction": "백업 설정만 확인해줘"})
+        self.assertEqual(refused.status_code, 422, refused.text)
+        other_device = {"device_ref": "android-ffffffffffffffff", "package_name": self.package_name}
+        refused = self.client.post("/api/runs/batch", json={"mobile": other_device, "initial_instruction": "백업 설정만 확인해줘"})
+        self.assertEqual(refused.status_code, 422, refused.text)

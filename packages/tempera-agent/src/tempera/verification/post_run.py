@@ -78,6 +78,8 @@ def _prepared(item: dict[str, Any]) -> PreparedFinding:
         cwe_id=_cwe(item),
         task_id=(int(finding["task_id"]) if finding.get("task_id") is not None else None),
         claim_spec=_claim(finding.get("claim")),
+        cvss_vector=finding.get("cvss_vector") if isinstance(finding.get("cvss_vector"), str) else None,
+        cvss_rationale=finding.get("cvss_rationale") if isinstance(finding.get("cvss_rationale"), str) else None,
     )
 
 

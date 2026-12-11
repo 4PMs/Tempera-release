@@ -335,6 +335,7 @@ export const api={
  getEnvironmentTopology:(environmentId:string)=>dedupJson<any>(`${API_BASE_URL}/api/environments/${encodeURIComponent(environmentId)}/topology`),
  getEnvironmentAssets:(environmentId:string)=>getJson(`/api/environments/${encodeURIComponent(environmentId)}/assets`),
  getEnvironmentAssetLinks:(environmentId:string)=>getJson(`/api/environments/${encodeURIComponent(environmentId)}/asset-links`),
+ getRunMobile:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/mobile`).then(json) as Promise<import('@/components/run-analysis/mobileReport').MobileReport>,
  getMobileEnrollments:()=>getJson('/api/mobile/enrollments') as Promise<{enrollments:{device_ref:string;approved_packages:string[]}[]}>,
  createEnvironmentAsset:(environmentId:string,body:unknown)=>postJson(`/api/environments/${encodeURIComponent(environmentId)}/assets`,body),
  updateEnvironmentAsset:(environmentId:string,assetId:string,body:unknown)=>putJson(`/api/environments/${encodeURIComponent(environmentId)}/assets/${encodeURIComponent(assetId)}`,body),

@@ -14,6 +14,7 @@ import { ReplayTab } from "../browser-mirror/ReplayTab";
 import { RunAnalysisHeader } from "./RunAnalysisHeader";
 import { SchedulerPanel } from "./SchedulerPanel";
 import { FindingVerificationPanel } from "./FindingVerificationPanel";
+import { MobileReportPanel } from "./MobileReportPanel";
 
 const ReportEditor = lazy(() => import("../report/ReportEditor").then((module) => ({ default: module.ReportEditor })));
 
@@ -71,7 +72,7 @@ export function RunAnalysis({ view, run, title, onView, onBack, previous, onOpen
         ) : view === "flow" ? (
           <AttackFlowTab runId={run.run_id} rows={rows} weaknesses={weaknesses} selected={selected} onSelect={setSelected} />
         ) : (
-          <OverviewTab run={displayedRun} rows={rows} stages={stages} usage={usage} weaknesses={weaknesses} config={config} title={title} previous={previous} onOpenRun={onOpenRun} onOpen={(next, seq) => { if (seq != null) setSelected(seq); onView(next); }} />
+          <><MobileReportPanel runId={run.run_id} onOpenRun={onOpenRun} /><OverviewTab run={displayedRun} rows={rows} stages={stages} usage={usage} weaknesses={weaknesses} config={config} title={title} previous={previous} onOpenRun={onOpenRun} onOpen={(next, seq) => { if (seq != null) setSelected(seq); onView(next); }} /></>
         )}
       </div>
       {view === "flow" && <SchedulerPanel runId={run.run_id} />}
