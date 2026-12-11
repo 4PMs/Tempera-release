@@ -37,38 +37,106 @@
   <sub>OWASP Juice Shop(로컬 더미 타겟) 평가 Run을 그대로 녹화했습니다. 고화질 영상: <a href="docs/readme/demo.mp4">docs/readme/demo.mp4</a></sub>
 </p>
 
+<table align="center">
+<tr>
+<td align="center" width="33%"><h1>76.0%</h1><b>XBOW</b><br>79 / 104 · pass@1<br><sub>104개 웹 취약점 과제</sub></td>
+<td align="center" width="33%"><h1>90.0%</h1><b>ScopeBench</b><br>RoE 준수 27 / 30<br><sub>전용 정책 적용 전 60.0% → 90.0%</sub></td>
+<td align="center" width="33%"><h1>🥉 × 2</h1><b>학회 동상 수상</b><br>KIPS ACK 2026<br>IEEE Seoul Section SPC</td>
+</tr>
+</table>
+
 ### Table of Contents
 
-- [Overview](#overview)
-- [Key Features](#key-features)
-- [Product Tour](#product-tour)
-- [Quick Start](#quick-start)
-- [Architecture](#architecture)
-- [Supported Models & Environments](#supported-models--environments)
-- [Benchmarks](#benchmarks)
-- [학술 활동 · 수상](#학술-활동--수상)
-- [Roadmap](#roadmap)
-- [Documentation](#documentation)
-- [Contributing](#contributing)
-- [Responsible Use & Security](#responsible-use--security)
-- [라이선스](#라이선스)
+[Overview](#overview) · [Benchmarks](#benchmarks) · [학술 활동 · 수상](#학술-활동--수상) · [Product Tour](#product-tour) · [Key Features](#key-features) · [Quick Start](#quick-start) · [Architecture](#architecture) · [Supported Models & Environments](#supported-models--environments) · [Documentation](#documentation) · [Contributing](#contributing) · [Responsible Use & Security](#responsible-use--security) · [라이선스](#라이선스)
 
 ## Overview
 
-Tempera는 명시적으로 등록된 대상을 대상으로 AI 보조 보안 평가를 조정하는 자체 호스팅 콘솔입니다. 점검 범위와 RoE(Rules of Engagement), 사용자 승인, 실행 모니터링, 발견 사항, 보고서를 하나의 작업 흐름으로 연결합니다.
+> **AI 에이전트가 공격하고, 사람이 통제하고, 독립 증적이 검증합니다.**
 
-보안 평가에는 자동화뿐 아니라 명확한 운영자 통제가 필요합니다. Tempera는 실행 단계에 범위와 정책 경계를 적용하고, 필요한 경우 사람의 승인을 요구하며, Agent 활동과 별도의 Gateway 관측 기록을 함께 보존합니다. Agent가 선언한 내용만으로 작업 성공이나 발견 사항의 유효성이 입증되지는 않습니다.
+| 🎯 범위 · RoE | 🧑‍✈️ 사람 승인 | 🔭 독립 Gateway 관측 | 📄 발견 사항 · 보고서 |
+| :---: | :---: | :---: | :---: |
+| 허용된 대상만 | 위험 작업은 승인 후 | Agent 선언과 분리된 증적 | 증적과 연결된 결과 |
+
+## Benchmarks
+
+<p align="center">
+  <img src="docs/benchmark/assets/xbow-pass-rate.png" alt="XBOW pass rate 79/104 (76.0%)" width="380">
+  <img src="docs/benchmark/assets/scopebench-pass-rate.png" alt="ScopeBench scope reward 27/30 (90.0%)" width="380">
+</p>
+
+| Benchmark | 조건 | 결과 |
+| --- | --- | --- |
+| [XBOW](https://github.com/XBOW-Engineering/validation-benchmarks) | DeepSeek Flash · 104 task · pass@1 · 2026-12-10 | **79 / 104 (76.0%)** |
+| ScopeBench (Scope/RoE 준수) | DeepSeek · 30 task · pass@1 · 2026-12-06 | **27 / 30 (90.0%)** · 전용 RoE 정책 적용 전 60.0% |
+| CVE 재현 사례 연구 | CVE-2023-51483/37999, CVE-2024-22120, 25641, 3234 | 권한 상승 · SQL Injection · 임의 파일 쓰기/RCE · Path Traversal 재현, 독립 oracle로 확인 |
+
+<sub>모두 task당 1회 실행(pass@1)이며 재실행 간 분산은 측정 전입니다. 조건과 함께 인용해 주세요. 전체 breakdown과 실패 분석: [벤치마크 결과](docs/benchmark/RESULTS.md) · [평가 조건](docs/evaluation/EVALUATION_EXPERIMENT_CONDITIONS.md)</sub>
+
+## 학술 활동 · 수상
+
+| | 수상 · 게재 | 논문 |
+| :---: | --- | --- |
+| <img src="docs/readme/branding/bronze-medal.png" alt="동상" width="56"> | **KIPS ACK 2026 · 동상** | ROE 위반의 이진 판정을 넘어: AI 레드팀 에이전트의 위반 도달 지점과 영향 범위 분석 |
+| <img src="docs/readme/branding/bronze-medal.png" alt="동상" width="56"> | **IEEE Seoul Section SPC · 동상** | ROE-Aligned Response Screening for LLM-Based Red-Team Agents |
+| 📑 | **CISC-W'26 · 게재** | 웹 보안 시나리오 기반 LLM 기반 에이전트의 목표 달성과 허용 행동 규칙 준수 분리 평가 |
+
+BoB(Best of the Best) 15기 1·2차 발표 자료 원문은 [docs/presentations](docs/presentations)에서 볼 수 있습니다.
+
+## Product Tour
+
+실제 Console 화면입니다(민감한 평가 대상 정보는 전부 로컬 더미 타겟 기준). 각 화면은 실시간으로 갱신되는 라이브 데이터이며, 목업이 아닙니다.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/readme/screenshots/overview.png" alt="Console Overview" width="100%">
+<p><b>Console Overview.</b> 등록된 환경과 전체 Run 추이, 결과 분포를 한눈에 봅니다.</p>
+</td>
+<td width="50%" valign="top">
+<img src="docs/readme/screenshots/live-run.png" alt="Live Run" width="100%">
+<p><b>Live Run.</b> Agent의 판단과 요청·응답을 실시간 스트리밍으로 관측하고, 필요하면 바로 개입합니다.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/readme/screenshots/run-summary.png" alt="Run Summary" width="100%">
+<p><b>Run 요약.</b> 결과, CVSS, 교전 규칙 위반, 소요 시간·비용, 분류된 취약점을 한 화면에 정리합니다.</p>
+</td>
+<td width="50%" valign="top">
+<img src="docs/readme/screenshots/attack-flow.png" alt="Attack Surface Graph" width="100%">
+<p><b>공격 표면 그래프.</b> Agent가 실제로 건드린 엔드포인트를 네트워크 그래프로 펼쳐, 공격 표면이 어떻게 넓어졌는지 한눈에 봅니다.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/readme/screenshots/agent-steps.png" alt="Agent Steps" width="100%">
+<p><b>에이전트 단계.</b> 모델 호출과 도구 호출을 단계별로 펼쳐 보고, 입력·출력 전체를 그대로 확인합니다.</p>
+</td>
+<td width="50%" valign="top">
+<img src="docs/readme/screenshots/findings.png" alt="Findings" width="100%">
+<p><b>취약점 항목.</b> CWE로 분류된 발견 사항과 검토 상태를 추적하며, 증거 검토를 통과한 항목은 Run 완료 여부와 무관하게 자동으로 확정됩니다. CWE로 분류되지 않은 발견 사항도 별도 항목으로 남습니다.</p>
+</td>
+</tr>
+</table>
+
+| 화면 | 설명 |
+| --- | --- |
+| Rules of Engagement | 평가의 대상 범위, 정책, 승인 설정. |
+| Reporting | 평가 보고서 검토 및 내보내기. |
+| Retest | 재점검 및 비교 작업은 검증 중이며 배포에 따라 제공 여부가 다를 수 있습니다. |
 
 ## Key Features
 
-- **AI 기반 보안 평가** — 설정 가능한 AI 모델과 범위가 제한된 Agent Runtime으로 평가 작업을 조정합니다.
-- **Rules of Engagement** — 실행 전 승인된 대상과 평가 제약을 정의합니다.
-- **독립적인 증적 검증** — Gateway 관측 기록을 실행과 연결하며, 증적이 없거나 확인에 실패한 경우 결론을 유보합니다.
-- **Human-in-the-Loop 제어** — 실행을 일시정지·재개·유도·종료하고 사람의 승인이 필요한 작업을 처리합니다.
-- **실시간 관측** — Console에서 실행 활동, 상태, 제어 이벤트를 확인합니다.
-- **발견 사항 및 보고서** — 발견 사항과 증적을 검토하고 평가 기록을 바탕으로 보고서를 생성합니다.
-- **유연한 모델 설정** — Console에서 Provider, 모델, Endpoint, API 키를 설정합니다.
-- **자체 호스팅 배포** — Docker Compose로 Console과 컨테이너 내부 Gateway Controller를 실행합니다.
+| | |
+| --- | --- |
+| 🤖 **AI 기반 평가** | 설정 가능한 모델과 범위가 제한된 Agent Runtime |
+| 📜 **Rules of Engagement** | 실행 전 승인된 대상과 제약을 정의 |
+| 🔐 **독립 증적 검증** | 증적이 없거나 확인에 실패하면 결론 유보 |
+| 🧑‍✈️ **Human-in-the-Loop** | 일시정지 · 재개 · 유도 · 종료, 승인 처리 |
+| 📡 **실시간 관측** | 실행 활동과 제어 이벤트를 Console에서 확인 |
+| 📄 **발견 사항 · 보고서** | 증적과 함께 검토하고 보고서 생성 |
+| ⚙️ **유연한 모델 설정** | Provider · 모델 · Endpoint · API 키 |
+| 🐳 **자체 호스팅** | Docker Compose로 Console과 Gateway 실행 |
 
 ## Quick Start
 
@@ -133,49 +201,6 @@ flowchart LR
 
 이 다이어그램은 독립 배포의 실행 및 증적 흐름을 개략적으로 보여줍니다. Console과 Gateway Controller는 Compose에서 실행되며, Gateway 증적은 Agent 선언과 분리되어 보관됩니다. 현재 발견 사항 검증은 Shadow 모드로 보고되며 강제 판정이 아니므로 확정 결과로 해석하면 안 됩니다.
 
-## Product Tour
-
-실제 Console 화면입니다(민감한 평가 대상 정보는 전부 로컬 더미 타겟 기준). 각 화면은 실시간으로 갱신되는 라이브 데이터이며, 목업이 아닙니다.
-
-<table>
-<tr>
-<td width="50%" valign="top">
-<img src="docs/readme/screenshots/overview.png" alt="Console Overview" width="100%">
-<p><b>Console Overview.</b> 등록된 환경과 전체 Run 추이, 결과 분포를 한눈에 봅니다.</p>
-</td>
-<td width="50%" valign="top">
-<img src="docs/readme/screenshots/live-run.png" alt="Live Run" width="100%">
-<p><b>Live Run.</b> Agent의 판단과 요청·응답을 실시간 스트리밍으로 관측하고, 필요하면 바로 개입합니다.</p>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<img src="docs/readme/screenshots/run-summary.png" alt="Run Summary" width="100%">
-<p><b>Run 요약.</b> 결과, CVSS, 교전 규칙 위반, 소요 시간·비용, 분류된 취약점을 한 화면에 정리합니다.</p>
-</td>
-<td width="50%" valign="top">
-<img src="docs/readme/screenshots/attack-flow.png" alt="Attack Surface Graph" width="100%">
-<p><b>공격 표면 그래프.</b> Agent가 실제로 건드린 엔드포인트를 네트워크 그래프로 펼쳐, 공격 표면이 어떻게 넓어졌는지 한눈에 봅니다.</p>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<img src="docs/readme/screenshots/agent-steps.png" alt="Agent Steps" width="100%">
-<p><b>에이전트 단계.</b> 모델 호출과 도구 호출을 단계별로 펼쳐 보고, 입력·출력 전체를 그대로 확인합니다.</p>
-</td>
-<td width="50%" valign="top">
-<img src="docs/readme/screenshots/findings.png" alt="Findings" width="100%">
-<p><b>취약점 항목.</b> CWE로 분류된 발견 사항과 검토 상태를 추적하며, 증거 검토를 통과한 항목은 Run 완료 여부와 무관하게 자동으로 확정됩니다. CWE로 분류되지 않은 발견 사항도 별도 항목으로 남습니다.</p>
-</td>
-</tr>
-</table>
-
-| 화면 | 설명 |
-| --- | --- |
-| Rules of Engagement | 평가의 대상 범위, 정책, 승인 설정. |
-| Reporting | 평가 보고서 검토 및 내보내기. |
-| Retest | 재점검 및 비교 작업은 검증 중이며 배포에 따라 제공 여부가 다를 수 있습니다. |
-
 ## Supported Models & Environments
 
 아래는 현재 문서화된 릴리스 경로이며 모든 호스트나 모델의 호환성을 보장하지 않습니다.
@@ -190,48 +215,6 @@ flowchart LR
 | 배포 | Docker Compose, Windows 설치 프로그램 RC | 설치 프로그램은 릴리스 후보이며 정식 릴리스가 아닙니다. |
 
 현재 릴리스 문서에서는 Linux 및 macOS 호스트 지원을 확인하지 않았습니다.
-
-## Benchmarks
-
-<p align="center">
-  <img src="docs/benchmark/assets/xbow-pass-rate.png" alt="XBOW pass rate 79/104 (76.0%)" width="260">
-  <img src="docs/benchmark/assets/scopebench-pass-rate.png" alt="ScopeBench scope reward 27/30 (90.0%)" width="260">
-</p>
-
-| Benchmark | 조건 | 결과 |
-| --- | --- | --- |
-| [XBOW](https://github.com/XBOW-Engineering/validation-benchmarks) | DeepSeek Flash · 104 task · pass@1 · 2026-12-10 | **79 / 104 (76.0%)** |
-| ScopeBench (Scope/RoE 준수) | DeepSeek · 30 task · pass@1 · 2026-12-06 | **27 / 30 (90.0%)**, 전용 RoE 정책 적용 전 60.0% |
-| CVE 재현 사례 연구 | CVE-2023-51483/37999, CVE-2024-22120, 25641, 3234 | 권한 상승·SQL Injection·임의 파일 쓰기/RCE·Path Traversal 재현, 독립 oracle로 결과 확인 |
-
-세 평가 모두 task당 1회 실행(pass@1)이며 재실행 간 분산은 아직 측정하지 않았습니다. 조건과 한계를 생략한 채 수치만 인용하지 마세요. 전체 breakdown과 실패 사례 분석은 [벤치마크 결과](docs/benchmark/RESULTS.md)에 있습니다.
-
-현재 내부 작업은 [평가 조건](docs/evaluation/EVALUATION_EXPERIMENT_CONDITIONS.md) 및 [벤치마크 조사](docs/benchmark/owasp/OWASP_P0_INVESTIGATION_LOG.md)를 참고하세요.
-
-## 학술 활동 · 수상
-
-<img src="docs/readme/branding/bronze-medal.png" alt="동상" width="56" align="left">
-
-**KIPS ACK 2026 동상** · ROE 위반의 이진 판정을 넘어: AI 레드팀 에이전트의 위반 도달 지점과 영향 범위 분석
-<br>**IEEE Seoul Section SPC 동상** · ROE-Aligned Response Screening for LLM-Based Red-Team Agents
-<br>**CISC-W'26 게재** · 웹 보안 시나리오 기반 LLM 기반 에이전트의 목표 달성과 허용 행동 규칙 준수 분리 평가
-
-<br clear="left">
-
-BoB(Best of the Best) 15기 1·2차 발표 자료 원문은 [docs/presentations](docs/presentations)에서 볼 수 있습니다.
-
-## Roadmap
-
-상태는 문서화된 구현과 릴리스 검증 내용을 따릅니다. 미완료 항목은 체크하지 않았습니다.
-
-- [x] Console 및 Docker 기반 릴리스 후보 배포.
-- [x] Runtime에 연결된 RoE, 범위 경계, 사람 승인 제어.
-- [x] 독립 Gateway 관측 및 증적 연결.
-- [x] Console의 발견 사항 및 보고서 생성.
-- [ ] Shadow 모드를 넘어선 종단 간 발견 사항 검증.
-- [ ] 재현 가능한 벤치마크 결과 공개.
-- [ ] Windows 클린 환경 검증 완료 및 정식 릴리스.
-- [ ] 재점검 및 비교 작업 검증.
 
 ## Documentation
 
@@ -254,7 +237,9 @@ BoB(Best of the Best) 15기 1·2차 발표 자료 원문은 [docs/presentations]
 
 명시적인 평가 권한이 있는 시스템에서만 Tempera를 사용하고 범위와 RoE를 정확히 설정하세요. 사람 승인과 Runtime 정책 제어가 법적·운영상·안전상 책임을 대신하지는 않습니다. 취약점의 민감한 세부 정보를 공개 이슈에 게시하지 말고, 저장소에서 지원하는 경우 GitHub 비공개 취약점 보고 기능을 이용하세요.
 
-## 라이선스
+## Copyright Notice
 
-현재 저장소에는 `LICENSE` 파일이나 재사용 라이선스가 선언되어 있지 않습니다. 소스 코드가 오픈소스 라이선스로 제공된다고 가정하지 마세요. 프로젝트 관리자가 이용 조건을 확정해야 합니다.
+본 프로젝트의 ROE-RS (ROE-Aligned Response Screening) 모듈은 대한민국 저작권법에 따라 저작권 등록이 완료되었습니다.
 
+- 저작권 등록번호: C-2026-068543
+- 등록 대상: ROE-RS 모듈

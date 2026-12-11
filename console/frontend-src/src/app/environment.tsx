@@ -59,7 +59,7 @@ export function useEnvironmentState(refreshKey: string | number = 0): Environmen
 
   useEffect(() => {
     let stale = false;
-    api.getEnvironments().then((items: Array<{ name: string; logical_environment?: string; adapter?: string; benchmark_kind?: BenchmarkKind }>) => {
+    api.getEnvironments({ probe: false }).then((items: Array<{ name: string; logical_environment?: string; adapter?: string; benchmark_kind?: BenchmarkKind }>) => {
       if (!stale) setDescriptors(items);
     }).catch(() => { if (!stale) setDescriptors([]); });
     return () => { stale = true; };

@@ -317,7 +317,7 @@ export const api={
  getToolStats:(environment?:string)=>request(`${API_BASE_URL}/api/tools/stats${environment ? `?environment=${encodeURIComponent(environment)}` : ''}`).then(json) as Promise<{per_tool:Record<string,ToolStats>;runs_scanned:number}>,
  getEnvStatus:()=>optionalRequest(`${API_BASE_URL}/api/env/status`).then(json),
  getHealthz:()=>optionalRequest(`${API_BASE_URL}/api/healthz`).then(json),
- getEnvironments:()=>timedJson(`${API_BASE_URL}/api/environments`,8000,false),
+ getEnvironments:(options:{probe?:boolean}={})=>timedJson(`${API_BASE_URL}/api/environments${options.probe===false?'?probe=false':''}`,8000,false),
  getRoes:()=>getJson('/api/roe'),
  getRoeTemplates:()=>getJson('/api/roe/templates') as Promise<{id:string;name:string;industry:string;form:Record<string,any>;created_at:string}[]>,
  createRoeTemplate:(body:{name:string;industry:string;form:unknown})=>postJson('/api/roe/templates',body),

@@ -21,7 +21,7 @@ const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filt
 /** `names` are every environment the console knows, the managed ones too; the registered ones add their address and scope. */
 async function loadEnvData(names: string[]): Promise<EnvData[]> {
   const [registered, runs, findings] = await Promise.all([
-    (api.getEnvironments() as Promise<RawEnv[]>).catch(() => [] as RawEnv[]),
+    (api.getEnvironments({ probe: false }) as Promise<RawEnv[]>).catch(() => [] as RawEnv[]),
     (api.getRuns as unknown as (() => Promise<Array<{ environment?: string }>>) | undefined)?.().catch(() => []) ?? Promise.resolve([]),
     Promise.all(names.map((name) => (api.getEnvironmentFindings(name, { patch_id: "none" }) as Promise<{ findings?: FindingInput[]; techniques?: TechniqueInput[] }>).catch(() => ({ findings: [], techniques: [] })))),
   ]);

@@ -40,7 +40,7 @@ export function AssetGraphPage({ onOpenEnv, environmentId }: {
 
   useEffect(() => {
     let live = true;
-    api.getEnvironments().then((items: Environment[]) => {
+    api.getEnvironments({ probe: false }).then((items: Environment[]) => {
       if (!live) return;
       setRegistered(items);
     }).catch((reason: Error) => {

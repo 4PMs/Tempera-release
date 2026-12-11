@@ -172,6 +172,49 @@ internal static class Setup {
         Directory.CreateDirectory(startMenu);
         CreateShortcut(Path.Combine(desktop, "Tempera.lnk"), Saved, "--launch", "Tempera Console");
         CreateShortcut(Path.Combine(startMenu, "Tempera.lnk"), Saved, "--launch", "Tempera Console");
+        // One more icon for the Android lab: it fetches the JDK, SDK, emulator and training app on its own, so nothing is installed by hand.
+        string lab = Path.Combine(Root, "start-mobile-lab.bat");
+        CreateShortcut(Path.Combine(desktop, "Tempera Mobile Lab.lnk"), lab, "", "Tempera Android lab (first run downloads about 1.5 GB)");
+        CreateShortcut(Path.Combine(startMenu, "Tempera Mobile Lab.lnk"), lab, "", "Tempera Android lab (first run downloads about 1.5 GB)");
+    }
+
+    static bool InstallMobileLab;
+
+    // The choice is made once, before anything is installed. TEMPERA_SETUP_MOBILE_LAB=1/0 answers it for unattended installs.
+    static bool AskComponents() {
+        string forced = Environment.GetEnvironmentVariable("TEMPERA_SETUP_MOBILE_LAB");
+        if (forced == "1" || forced == "0") { InstallMobileLab = forced == "1"; return true; }
+        if (Environment.GetEnvironmentVariable("TEMPERA_SETUP_NO_BROWSER") == "1") return true;
+        using (var form = new Form { Text = "Tempera 설치", Width = 560, Height = 285, FormBorderStyle = FormBorderStyle.FixedDialog,
+            MaximizeBox = false, MinimizeBox = false, StartPosition = FormStartPosition.CenterScreen, BackColor = System.Drawing.Color.White })
+        using (var box = new CheckBox { Left = 28, Top = 66, Width = 490, Height = 26, Checked = true, Text = "Android 모바일 점검 랩도 함께 설치" })
+        using (var ok = new Button { Left = 340, Top = 202, Width = 90, Height = 32, Text = "설치", DialogResult = DialogResult.OK })
+        using (var cancel = new Button { Left = 440, Top = 202, Width = 90, Height = 32, Text = "취소", DialogResult = DialogResult.Cancel }) {
+            form.Controls.Add(new Label { Left = 28, Top = 24, Width = 500, Height = 28, Text = "설치할 구성 요소를 선택하세요." });
+            form.Controls.Add(new Label { Left = 28, Top = 100, Width = 500, Height = 90, ForeColor = System.Drawing.Color.DimGray,
+                Text = "Android 에뮬레이터와 연습용 앱을 자동으로 준비하고 콘솔에 연결합니다. 별도로 설치할 것은 없습니다.\r\n" +
+                       "처음 한 번 약 1.5GB를 내려받고, 디스크 여유 8GB와 10~20분이 필요합니다.\r\n" +
+                       "체크하지 않아도 나중에 바탕화면의 Tempera Mobile Lab으로 설치할 수 있습니다." });
+            form.Controls.Add(box); form.Controls.Add(ok); form.Controls.Add(cancel);
+            form.AcceptButton = ok; form.CancelButton = cancel;
+            if (form.ShowDialog() != DialogResult.OK) return false;
+            InstallMobileLab = box.Checked;
+            return true;
+        }
+    }
+
+    // A lab that fails to install never fails Tempera itself: the Console already works, and the desktop icon can be run again.
+    static void SetUpMobileLab() {
+        Phase("Android 모바일 랩을 준비하는 중입니다...", 92, "처음에는 10~20분", true);
+        Status("Android 에뮬레이터와 연습용 앱을 내려받는 중입니다. 창을 닫지 마세요.");
+        Environment.SetEnvironmentVariable("TEMPERA_START_NO_BROWSER", "1");
+        string log = Path.Combine(Root, "mobile-lab.log");
+        string powershell = Path.Combine(WindowsSystem, @"WindowsPowerShell\v1.0\powershell.exe");
+        string script = Path.Combine(Root, "start.ps1");
+        int code = Run(Path.Combine(WindowsSystem, "cmd.exe"),
+            "/c \"" + Quote(powershell) + " -NoProfile -ExecutionPolicy Bypass -File " + Quote(script) + " -MobileLab > " + Quote(log) + " 2>&1\"");
+        if (code != 0 && Environment.GetEnvironmentVariable("TEMPERA_SETUP_NO_BROWSER") != "1")
+            MessageBox.Show("Android 모바일 랩을 설치하지 못했습니다. Tempera는 정상적으로 설치되었습니다.\r\n바탕화면의 Tempera Mobile Lab으로 다시 시도할 수 있습니다.\r\n\r\n자세한 기록: " + log, "Tempera 설치");
     }
 
     static void LaunchApp() {
@@ -271,6 +314,7 @@ internal static class Setup {
                 LaunchApp();
                 return 0;
             }
+            if (!AskComponents()) return 0;
             ShowStatus("Tempera 설치를 준비하는 중입니다...");
             Phase("설치 준비 중입니다...", 5, "잠시만 기다려 주세요", false);
             using (var busy = new Mutex(false, @"Local\TemperaConsoleSetup")) {
@@ -320,6 +364,7 @@ internal static class Setup {
                 if (!String.Equals(Self, Saved, StringComparison.OrdinalIgnoreCase))
                     File.Copy(Self, Saved, true);
                 InstallShortcuts();
+                if (InstallMobileLab) SetUpMobileLab();
                 CloseStatus();
                 LaunchApp();
                 return 0;

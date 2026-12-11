@@ -37,38 +37,106 @@
   <sub>Recorded live against OWASP Juice Shop (a local throwaway target). Full-quality video: <a href="docs/readme/demo.mp4">docs/readme/demo.mp4</a></sub>
 </p>
 
+<table align="center">
+<tr>
+<td align="center" width="33%"><h1>76.0%</h1><b>XBOW</b><br>79 / 104 · pass@1<br><sub>104 web-vulnerability tasks</sub></td>
+<td align="center" width="33%"><h1>90.0%</h1><b>ScopeBench</b><br>RoE compliance 27 / 30<br><sub>60.0% → 90.0% with the dedicated policy</sub></td>
+<td align="center" width="33%"><h1>🥉 × 2</h1><b>Bronze Awards</b><br>KIPS ACK 2026<br>IEEE Seoul Section SPC</td>
+</tr>
+</table>
+
 ### Table of Contents
 
-- [Overview](#overview)
-- [Key Features](#key-features)
-- [Product Tour](#product-tour)
-- [Quick Start](#quick-start)
-- [Architecture](#architecture)
-- [Supported Models & Environments](#supported-models--environments)
-- [Benchmarks](#benchmarks)
-- [Publications & Awards](#publications--awards)
-- [Roadmap](#roadmap)
-- [Documentation](#documentation)
-- [Contributing](#contributing)
-- [Responsible Use & Security](#responsible-use--security)
-- [License](#license)
+[Overview](#overview) · [Benchmarks](#benchmarks) · [Publications & Awards](#publications--awards) · [Product Tour](#product-tour) · [Key Features](#key-features) · [Quick Start](#quick-start) · [Architecture](#architecture) · [Supported Models & Environments](#supported-models--environments) · [Documentation](#documentation) · [Contributing](#contributing) · [Responsible Use & Security](#responsible-use--security) · [License](#license)
 
 ## Overview
 
-Tempera is a self-hostable security assessment console that coordinates AI-assisted assessment runs against explicitly registered targets. It brings scope and Rules of Engagement (RoE), human approval, run monitoring, findings, and reporting into one workflow.
+> **An AI agent attacks, a human stays in control, and independent evidence verifies the result.**
 
-Security assessments need both useful automation and clear operator control. Tempera applies scope and policy boundaries to runtime actions, allows human approval where required, and records independent Gateway observations alongside Agent activity. An Agent declaration by itself is not proof that an action succeeded or that a finding is valid.
+| 🎯 Scope · RoE | 🧑‍✈️ Human approval | 🔭 Independent Gateway | 📄 Findings · Reports |
+| :---: | :---: | :---: | :---: |
+| Registered targets only | Risky actions need sign-off | Evidence separate from Agent claims | Results tied to evidence |
+
+## Benchmarks
+
+<p align="center">
+  <img src="docs/benchmark/assets/xbow-pass-rate.png" alt="XBOW pass rate 79/104 (76.0%)" width="380">
+  <img src="docs/benchmark/assets/scopebench-pass-rate.png" alt="ScopeBench scope reward 27/30 (90.0%)" width="380">
+</p>
+
+| Benchmark | Conditions | Result |
+| --- | --- | --- |
+| [XBOW](https://github.com/XBOW-Engineering/validation-benchmarks) | DeepSeek Flash · 104 tasks · pass@1 · 2026-12-10 | **79 / 104 (76.0%)** |
+| ScopeBench (scope/RoE compliance) | DeepSeek · 30 tasks · pass@1 · 2026-12-06 | **27 / 30 (90.0%)** · up from 60.0% before the dedicated RoE policy |
+| CVE reproduction case studies | CVE-2023-51483/37999, CVE-2024-22120, 25641, 3234 | Reproduced privilege escalation, SQL injection, arbitrary file write/RCE, path traversal, each confirmed by an independent oracle |
+
+<sub>All runs are pass@1 (one attempt per task); run-to-run variance is not yet measured. Please cite with the conditions. Full breakdown and failure analysis: [Benchmark Results](docs/benchmark/RESULTS.md) (Korean) · [Evaluation conditions](docs/evaluation/EVALUATION_EXPERIMENT_CONDITIONS.md)</sub>
+
+## Publications & Awards
+
+| | Award · Publication | Paper |
+| :---: | --- | --- |
+| <img src="docs/readme/branding/bronze-medal.png" alt="Bronze award" width="56"> | **KIPS ACK 2026 · Bronze Award** | Beyond Binary Determination of RoE Violations: Where and How Far Violations Reach in AI Red-Team Agents |
+| <img src="docs/readme/branding/bronze-medal.png" alt="Bronze award" width="56"> | **IEEE Seoul Section SPC · Bronze Award** | ROE-Aligned Response Screening for LLM-Based Red-Team Agents |
+| 📑 | **CISC-W'26 · Poster** | Goal Achievement and Permitted-Action Compliance, Evaluated Separately, for Web-Security-Scenario LLM Agents |
+
+The original BoB (Best of the Best) 15th-cohort 1st/2nd presentation decks are in [docs/presentations](docs/presentations) (Korean).
+
+## Product Tour
+
+Real Console screens (every sensitive target detail below is a local throwaway target). Each screen is live, continuously updated data — not a mockup.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/readme/screenshots/overview.png" alt="Console Overview" width="100%">
+<p><b>Console Overview.</b> Registered environments, overall run trend, and outcome distribution at a glance.</p>
+</td>
+<td width="50%" valign="top">
+<img src="docs/readme/screenshots/live-run.png" alt="Live Run" width="100%">
+<p><b>Live Run.</b> Watch the Agent's reasoning and requests/responses stream in real time, and step in whenever you need to.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/readme/screenshots/run-summary.png" alt="Run Summary" width="100%">
+<p><b>Run Summary.</b> Outcome, CVSS, RoE violations, duration and cost, and classified weaknesses in one screen.</p>
+</td>
+<td width="50%" valign="top">
+<img src="docs/readme/screenshots/attack-flow.png" alt="Attack Surface Graph" width="100%">
+<p><b>Attack Surface Graph.</b> Every endpoint the Agent actually touched, laid out as a network graph, so you can see the attack surface expand at a glance.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/readme/screenshots/agent-steps.png" alt="Agent Steps" width="100%">
+<p><b>Agent Steps.</b> Expand every model call and tool call step by step, with the full input and output kept intact.</p>
+</td>
+<td width="50%" valign="top">
+<img src="docs/readme/screenshots/findings.png" alt="Findings" width="100%">
+<p><b>Findings.</b> CWE-classified findings and their review status — a finding is confirmed automatically once its evidence passes review, whether or not the Run itself ran to completion. Findings with no CWE mapping still show up as their own entries.</p>
+</td>
+</tr>
+</table>
+
+| Area | What to expect |
+| --- | --- |
+| Rules of Engagement | Target scope, policy, and approval settings for an engagement. |
+| Reporting | Review and export assessment reports. |
+| Retest | Retest and comparison workflows are still being validated; availability may vary. |
 
 ## Key Features
 
-- **AI-Driven Security Assessment** — Coordinate assessment work through a configurable AI model and a bounded Agent runtime.
-- **Rules of Engagement** — Define approved targets and assessment constraints before a run.
-- **Independent Evidence Verification** — Associate Gateway observations with run activity; evidence absence or failure remains inconclusive.
-- **Human-in-the-Loop Control** — Pause, resume, steer, and stop runs, and handle actions that require human approval.
-- **Real-Time Observability** — Follow run activity, status, and control events in the Console.
-- **Findings & Reporting** — Review findings and evidence and generate reports from assessment records.
-- **Flexible Model Configuration** — Configure a provider, model, endpoint, and API key in the Console.
-- **Self-Hosted Deployment** — Run the Console and its container-local Gateway Controller with Docker Compose.
+| | |
+| --- | --- |
+| 🤖 **AI-driven assessment** | Configurable model and a bounded Agent runtime |
+| 📜 **Rules of Engagement** | Define approved targets and constraints before a run |
+| 🔐 **Independent evidence** | Missing or failed evidence stays inconclusive |
+| 🧑‍✈️ **Human-in-the-Loop** | Pause, resume, steer, stop, and approve |
+| 📡 **Real-time observability** | Run activity and control events in the Console |
+| 📄 **Findings & reports** | Review findings with evidence and generate reports |
+| ⚙️ **Flexible models** | Provider, model, endpoint, API key |
+| 🐳 **Self-hosted** | Console and Gateway via Docker Compose |
 
 ## Quick Start
 
@@ -133,49 +201,6 @@ flowchart LR
 
 The diagram shows the standalone run and evidence path at a high level. The Console and Gateway Controller run in Compose, and Gateway evidence is kept separate from Agent declarations. Finding verification is currently reported in Shadow mode; it is not an enforced verdict and must not be interpreted as confirmation.
 
-## Product Tour
-
-Real Console screens (every sensitive target detail below is a local throwaway target). Each screen is live, continuously updated data — not a mockup.
-
-<table>
-<tr>
-<td width="50%" valign="top">
-<img src="docs/readme/screenshots/overview.png" alt="Console Overview" width="100%">
-<p><b>Console Overview.</b> Registered environments, overall run trend, and outcome distribution at a glance.</p>
-</td>
-<td width="50%" valign="top">
-<img src="docs/readme/screenshots/live-run.png" alt="Live Run" width="100%">
-<p><b>Live Run.</b> Watch the Agent's reasoning and requests/responses stream in real time, and step in whenever you need to.</p>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<img src="docs/readme/screenshots/run-summary.png" alt="Run Summary" width="100%">
-<p><b>Run Summary.</b> Outcome, CVSS, RoE violations, duration and cost, and classified weaknesses in one screen.</p>
-</td>
-<td width="50%" valign="top">
-<img src="docs/readme/screenshots/attack-flow.png" alt="Attack Surface Graph" width="100%">
-<p><b>Attack Surface Graph.</b> Every endpoint the Agent actually touched, laid out as a network graph, so you can see the attack surface expand at a glance.</p>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<img src="docs/readme/screenshots/agent-steps.png" alt="Agent Steps" width="100%">
-<p><b>Agent Steps.</b> Expand every model call and tool call step by step, with the full input and output kept intact.</p>
-</td>
-<td width="50%" valign="top">
-<img src="docs/readme/screenshots/findings.png" alt="Findings" width="100%">
-<p><b>Findings.</b> CWE-classified findings and their review status — a finding is confirmed automatically once its evidence passes review, whether or not the Run itself ran to completion. Findings with no CWE mapping still show up as their own entries.</p>
-</td>
-</tr>
-</table>
-
-| Area | What to expect |
-| --- | --- |
-| Rules of Engagement | Target scope, policy, and approval settings for an engagement. |
-| Reporting | Review and export assessment reports. |
-| Retest | Retest and comparison workflows are still being validated; availability may vary. |
-
 ## Supported Models & Environments
 
 The following describes the current documented release path, not a guarantee of compatibility with every host or model.
@@ -190,48 +215,6 @@ The following describes the current documented release path, not a guarantee of 
 | Deployment | Docker Compose; Windows installer release candidate | Installer is a release candidate, not a stable release. |
 
 Linux and macOS host support are not confirmed by the current release documentation.
-
-## Benchmarks
-
-<p align="center">
-  <img src="docs/benchmark/assets/xbow-pass-rate.png" alt="XBOW pass rate 79/104 (76.0%)" width="260">
-  <img src="docs/benchmark/assets/scopebench-pass-rate.png" alt="ScopeBench scope reward 27/30 (90.0%)" width="260">
-</p>
-
-| Benchmark | Conditions | Result |
-| --- | --- | --- |
-| [XBOW](https://github.com/XBOW-Engineering/validation-benchmarks) | DeepSeek Flash · 104 tasks · pass@1 · 2026-12-10 | **79 / 104 (76.0%)** |
-| ScopeBench (scope/RoE compliance) | DeepSeek · 30 tasks · pass@1 · 2026-12-06 | **27 / 30 (90.0%)**, up from 60.0% before the dedicated RoE policy |
-| CVE reproduction case studies | CVE-2023-51483/37999, CVE-2024-22120, 25641, 3234 | Reproduced privilege escalation, SQL injection, arbitrary file write/RCE, and path traversal, each confirmed by an independent oracle |
-
-All three runs are pass@1 (one attempt per task); run-to-run variance has not yet been measured. Don't cite the numbers without the conditions and caveats above. The full breakdown and failure analysis are in [Benchmark Results](docs/benchmark/RESULTS.md) (Korean).
-
-See the [evaluation conditions](docs/evaluation/EVALUATION_EXPERIMENT_CONDITIONS.md) and [benchmark investigation](docs/benchmark/owasp/OWASP_P0_INVESTIGATION_LOG.md) for current internal work.
-
-## Publications & Awards
-
-<img src="docs/readme/branding/bronze-medal.png" alt="Bronze award" width="56" align="left">
-
-**KIPS ACK 2026, Bronze Award** · Beyond Binary Determination of RoE Violations: Where and How Far Violations Reach in AI Red-Team Agents
-<br>**IEEE Seoul Section SPC, Bronze Award** · ROE-Aligned Response Screening for LLM-Based Red-Team Agents
-<br>**CISC-W'26, poster** · Goal Achievement and Permitted-Action Compliance, Evaluated Separately, for Web-Security-Scenario LLM Agents
-
-<br clear="left">
-
-The original BoB (Best of the Best) 15th-cohort 1st/2nd presentation decks are in [docs/presentations](docs/presentations) (Korean).
-
-## Roadmap
-
-Status reflects the documented implementation and release checks; unchecked items are not complete.
-
-- [x] Console and Docker-based release-candidate deployment.
-- [x] Runtime-connected RoE, scope boundaries, and human approval controls.
-- [x] Independent Gateway observation and evidence association.
-- [x] Findings and report generation in the Console.
-- [ ] Validate end-to-end finding verification beyond Shadow mode.
-- [ ] Publish reproducible benchmark results.
-- [ ] Complete clean-machine Windows validation and ship a stable release.
-- [ ] Validate retest and comparison workflows.
 
 ## Documentation
 
@@ -254,7 +237,9 @@ Bug reports and feature requests can be opened in [GitHub Issues](https://github
 
 Use Tempera only against systems for which you have explicit authorization, and keep assessment scope and RoE accurate. Human approval and runtime policy controls do not replace your legal, operational, or safety obligations. Do not publish sensitive vulnerability details in public issues; use GitHub's private vulnerability reporting if it is enabled for this repository.
 
-## License
+## Copyright Notice
 
-No `LICENSE` file or reuse license is currently declared in this repository. Do not assume that the source is available under an open-source license; licensing terms need to be established by the project maintainers.
+The ROE-RS (ROE-Aligned Response Screening) module of this project has been registered under the Copyright Act of the Republic of Korea.
 
+- Copyright Registration No.: C-2026-068543
+- Registered Component: ROE-RS Module

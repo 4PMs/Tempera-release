@@ -313,16 +313,26 @@ def descriptor(row):
 
 
 @app.get("/api/environments")
-def environments(request: Request):
+def environments(request: Request, probe: bool = True):
+    rows = store.list_environments()
+    if not probe:
+        # Callers that only need names and metadata skip the per-target connection check, which is what makes this list slow.
+        return [descriptor(row) for row in rows]
+    # Keep the list view honest: the registered URL is localhost from the
+    # user's perspective, but the Console container probes it through the
+    # Docker host gateway just like the runner does. Probes run together so
+    # one unreachable target costs one timeout, not one per environment.
+    def probe_row(row):
+        return test_environment_connection(ConnectionTestRequest(base_url=row["base_url"]), request)
+    if len(rows) > 1:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=min(len(rows), 16)) as pool:
+            probes = list(pool.map(probe_row, rows))
+    else:
+        probes = [probe_row(row) for row in rows]
     result = []
-    for row in store.list_environments():
+    for row, probe in zip(rows, probes):
         item = descriptor(row)
-        # Keep the list view honest: the registered URL is localhost from the
-        # user's perspective, but the Console container probes it through the
-        # Docker host gateway just like the runner does.
-        probe = test_environment_connection(
-            ConnectionTestRequest(base_url=row["base_url"]), request
-        )
         item.update(
             status="connected" if probe["reachable"] else "offline",
             status_kind="connectivity",
