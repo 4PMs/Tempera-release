@@ -24,7 +24,9 @@ export function createQuickDraft(): Promise<string> {
 async function reserveDraft(): Promise<string> {
   let context: ReturnType<typeof quickContext>;
   try {
-    const [providers, active, environments] = await Promise.all([api.llmProviders(), api.activeProvider(), api.getEnvironments()]);
+    // Only name/base_url are used here, so the per-target connectivity probe (seconds per environment) is skipped —
+    // it would otherwise make every quick-start click wait on a live reachability check nobody asked for.
+    const [providers, active, environments] = await Promise.all([api.llmProviders(), api.activeProvider(), api.getEnvironments({ probe: false })]);
     context = quickContext(providers, active as { model?: string; has_key?: boolean }, environments, stored());
   } catch (error) {
     throw new QuickRunError(`환경/모델 정보를 불러오지 못했습니다 · ${error instanceof Error ? error.message : ""}`);
@@ -50,7 +52,7 @@ async function reserveDraft(): Promise<string> {
 export async function switchDraftModel(run: { run_id: string; environment?: string | null }, picked: { model: string; provider: string }): Promise<string> {
   let target: Target | null = null;
   if (run.environment) {
-    const environments = await api.getEnvironments() as Target[];
+    const environments = await api.getEnvironments({ probe: false }) as Target[];
     target = environments.find((item) => item.name === run.environment) ?? null;
     if (!target) throw new QuickRunError("이 Run의 환경을 찾지 못했습니다 · 환경 목록에서 다시 선택하세요");
   }
