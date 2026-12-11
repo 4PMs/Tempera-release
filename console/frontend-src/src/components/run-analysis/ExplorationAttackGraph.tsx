@@ -138,8 +138,10 @@ function ExplorationCanvas({ rows, weaknesses, selected, onSelect }: { rows: Ste
   }, [flow, selectedNodeId, setEdges, setNodes]);
 
   useEffect(() => {
-    // Once the nodes have been measured (the frame after they are placed), or the box is fitted around nodes of no size.
-    const frame = requestAnimationFrame(() => requestAnimationFrame(() => void fitView({ padding: 0.18, minZoom: 0.35, maxZoom: 1.1, duration: 0 })));
+    // Unlike AttackGraph (which opens on a selected node and its neighbours), this view's whole point is to show the
+    // entire chain at once — a floor on how far it can zoom out just clips the ends of a long Run instead. Once the
+    // nodes have been measured (the frame after they are placed), or the box is fitted around nodes of no size.
+    const frame = requestAnimationFrame(() => requestAnimationFrame(() => void fitView({ padding: 0.18, minZoom: 0.05, maxZoom: 1.1, duration: 0 })));
     return () => cancelAnimationFrame(frame);
   }, [fitView, measured, flow]);
 
@@ -151,7 +153,7 @@ function ExplorationCanvas({ rows, weaknesses, selected, onSelect }: { rows: Ste
   }, [flow, onSelect]);
 
   return (
-    <ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onNodeClick={clickNode} nodeTypes={NODE_TYPES} minZoom={0.25} maxZoom={2} className="rounded-lg bg-muted/20">
+    <ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onNodeClick={clickNode} nodeTypes={NODE_TYPES} minZoom={0.05} maxZoom={2} className="rounded-lg bg-muted/20">
       <Background variant={BackgroundVariant.Dots} gap={20} size={1} className="opacity-30" />
       <Controls showInteractive={false} position="top-right" className="[&_button]:border-border [&_button]:bg-card [&_button]:shadow-sm" />
       <MiniMap nodeColor={(node) => META[(node as GraphNode).data.kind]?.bg ? STEP_COLOR[META[(node as GraphNode).data.kind].verdict] : "var(--muted-foreground)"} className="!border !border-border !bg-card/90" maskColor="oklch(0 0 0 / 0.06)" />
