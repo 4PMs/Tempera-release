@@ -138,7 +138,8 @@ function ExplorationCanvas({ rows, weaknesses, selected, onSelect }: { rows: Ste
   }, [flow, selectedNodeId, setEdges, setNodes]);
 
   useEffect(() => {
-    const frame = requestAnimationFrame(() => void fitView({ padding: 0.18, minZoom: 0.35, maxZoom: 1.1, duration: 0 }));
+    // Once the nodes have been measured (the frame after they are placed), or the box is fitted around nodes of no size.
+    const frame = requestAnimationFrame(() => requestAnimationFrame(() => void fitView({ padding: 0.18, minZoom: 0.35, maxZoom: 1.1, duration: 0 })));
     return () => cancelAnimationFrame(frame);
   }, [fitView, measured, flow]);
 

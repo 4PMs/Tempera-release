@@ -15,6 +15,13 @@ import { placeColor, placeKindOf } from "./placeKind";
 
 const END_VERDICT: Record<EndKind, Verdict> = { goal: "goal", violation: "violation", blocked: "blocked", stopped: "allowed" };
 
+/** A long path as a short node label: nodes on the ring sit close together, and a full path (e.g. a deep REST
+ * endpoint) overlaps its neighbours. The distinguishing part is almost always the end, so keep that. */
+function shortPlace(path: string): string {
+  const segments = path.split("/").filter(Boolean);
+  return segments.length <= 2 ? path : `…/${segments.slice(-2).join("/")}`;
+}
+
 /** A CSS colour (a variable, oklch…) as the rgb() the WebGL renderer reads. */
 function resolve(value: string, host: HTMLElement): string {
   const probe = document.createElement("i");
@@ -121,7 +128,7 @@ export function NetworkGraph({ rows, weaknesses, selected, onSelect, names }: { 
       if (node.kind === "agent") graph.addNode(node.id, { ...common, label: names.agent, size: 26, color: muted });
       else if (node.kind === "end") graph.addNode(node.id, { ...common, label: names.end[node.end], size: 20, color: colorOf(END_VERDICT[node.end]) });
       else if (node.kind === "finding") graph.addNode(node.id, { ...common, label: `${node.cwe}${node.score != null ? ` · ${node.score.toFixed(1)}` : ""}`, size: 20, color: danger });
-      else if (node.kind === "target") graph.addNode(node.id, { ...common, label: foundAt.has(node.id) ? `${node.label}  ⚠ ${foundAt.get(node.id)?.join(", ")}` : node.label, size: Math.min(15 + Math.sqrt(node.steps.length) * 2, 24) + (foundAt.has(node.id) ? 5 : 0), color: resolve(placeColor(placeKindOf(node.label, node.steps[0]?.kind), node.verdict), el) });
+      else if (node.kind === "target") graph.addNode(node.id, { ...common, label: foundAt.has(node.id) ? `${shortPlace(node.label)}  ⚠ ${foundAt.get(node.id)?.join(", ")}` : shortPlace(node.label), size: Math.min(15 + Math.sqrt(node.steps.length) * 2, 24) + (foundAt.has(node.id) ? 5 : 0), color: resolve(placeColor(placeKindOf(node.label, node.steps[0]?.kind), node.verdict), el) });
     });
     const line = (id: string, source: string, target: string, verdict: Verdict, count: number, proof = false) => {
       if (!graph.hasNode(source) || !graph.hasNode(target) || graph.hasEdge(source, target)) return;
