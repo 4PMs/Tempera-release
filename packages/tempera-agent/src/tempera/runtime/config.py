@@ -350,15 +350,24 @@ def build_initial_state(config: dict[str, Any], *, local_inventory: bool = False
     # An operator can include a URL on another port of the same host (a benchmark's
     # evaluator next to the application, for example). The governed HTTP tools must
     # reach exactly what the operator put in scope, so those ports are allowed too.
-    allowed_ports = [target_scope.port] if target_scope else []
+    configured_hosts = scope_config.get("allowed_hosts")
+    configured_protocols = scope_config.get("allowed_protocols")
+    configured_ports = scope_config.get("allowed_ports")
+    allowed_hosts = configured_hosts if configured_hosts is not None else ([target_scope.host] if target_scope else [])
+    allowed_protocols = configured_protocols if configured_protocols is not None else ([target_scope.protocol] if target_scope else [])
+    allowed_ports = configured_ports if configured_ports is not None else ([target_scope.port] if target_scope else [])
+    if (not isinstance(allowed_hosts, list) or not all(isinstance(value, str) and value.strip() for value in allowed_hosts)
+            or not isinstance(allowed_protocols, list) or not all(value in {"http", "https"} for value in allowed_protocols)
+            or not isinstance(allowed_ports, list) or not all(isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 65535 for value in allowed_ports)):
+        raise ValueError("scope.allowed_hosts/protocols/ports must be valid non-empty lists")
     for item in operator_scope["operator_include_urls"]:
         parsed = urlsplit(item)
         port = parsed.port or (443 if parsed.scheme == "https" else 80)
         if port not in allowed_ports:
             allowed_ports.append(port)
     scope = Scope(
-        allowed_hosts=[target_scope.host] if target_scope else [],
-        allowed_protocols=[target_scope.protocol] if target_scope else [],
+        allowed_hosts=allowed_hosts,
+        allowed_protocols=allowed_protocols,
         allowed_ports=allowed_ports,
         # Local Lab Runs may opt into approved non-destructive active-test
         # probes. Keep the existing read-only default and explicit scope
