@@ -13,8 +13,8 @@ import { NoRuns, WidgetPending } from "./WidgetPending";
 import type { EnvironmentFindings } from "./findingsFeed";
 import { isActiveRun, latestRuns } from "./homeFeed";
 
-/** As many rows as the weakness list beside it, so the two panels end together. */
-const SHOWN = 7;
+/** The list scrolls inside a box as tall as the weakness list beside it, so the two panels end together however many Runs there are; this only bounds how many are kept in the page. */
+const SHOWN = 50;
 const COLUMNS = "grid-cols-[minmax(0,1fr)_4.75rem_3.5rem]";
 
 type RunsProps = { data: EnvironmentFindings | null; runs: PageRun[]; scenarios: Scenario[]; benchmark?: boolean; onOpenRun: (runId: string) => void; onOpenRuns: () => void; onStart: () => void; failed?: boolean; onRetry?: () => void };
@@ -37,7 +37,7 @@ export function RunsPanel({ data, runs, scenarios, benchmark = false, onOpenRun,
           <div className={`grid ${COLUMNS} items-center gap-3 border-b border-border pb-2 text-xs text-muted-foreground`}>
             <span>{t("시나리오")}</span><span>{t("결과")}</span><span className="text-right">{t("시작")}</span>
           </div>
-          <ul className="m-0 flex list-none flex-col p-0">
+<ul tabIndex={0} aria-label={t("최근 Run 목록")} className="m-0 -mx-2 flex max-h-[26rem] list-none flex-col overflow-y-auto overscroll-contain px-2 py-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
             {latest.slice(0, SHOWN).map((run) => {
               const live = isActiveRun(run.status);
               const scenario = run.scenario ? byId.get(run.scenario) : undefined;

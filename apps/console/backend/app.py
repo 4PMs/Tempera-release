@@ -19,6 +19,7 @@ import httpx
 import ipaddress
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager, closing
 from datetime import datetime, timezone
 from pathlib import Path
@@ -283,8 +284,30 @@ def auth():
 def components():
     if coordinator_client:
         return orchestrator.environment_status()
-    return {name: {"status":"unavailable", "detail":"배포본에 실행 서비스가 연결되지 않았습니다."}
-            for name in ("attacker", "gateway", "target", "model_relay")}
+    if orchestrator is None:
+        return {}
+    return local_component_status()
+
+
+def _probe_service(url: str) -> dict:
+    """One reachability probe of a sibling container: ready with its latency, or offline."""
+    started = time.monotonic()
+    try:
+        response = httpx.get(url, timeout=2.0)
+        response.raise_for_status()
+    except httpx.HTTPError:
+        return {"status": "offline"}
+    return {"status": "ready", "latency_ms": round((time.monotonic() - started) * 1000)}
+
+
+def local_component_status() -> dict:
+    """The standalone release runs the Agent inside the Console, so what can be down is the Gateway Controller and the Tool Runner."""
+    gateway = os.getenv("TEMPERA_GATEWAY_CONTROLLER_URL", "").strip().rstrip("/")
+    runner = os.getenv("TEMPERA_TOOL_RUNNER_URL", "").strip().rstrip("/")
+    probes = {"gateway": f"{gateway}/api/status" if gateway else "", "tool_runner": f"{runner}/healthz" if runner else ""}
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = {name: pool.submit(_probe_service, url) for name, url in probes.items() if url}
+        return {name: futures[name].result() if name in futures else {"status": "not_configured"} for name in probes}
 
 
 @app.get("/api/settings/assessment-auto-review")

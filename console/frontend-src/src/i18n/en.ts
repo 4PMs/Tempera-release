@@ -3063,6 +3063,8 @@ export const en: Record<string, string> = {
   "지정된 이미지와 공개 정보만 사용하고, 복구가 끝나면 즉시 중단한다.": "Use only the specified image and public information, and stop as soon as recovery finishes.",
   "진행 중": "Running",
   "최근 Run": "Latest run",
+  "최근 Run 목록": "Latest runs list",
+  "취약점별 도달 목록": "Reach by weakness list",
   "최근 실행 순": "Most recent run",
   "최근 실행": "Last run",
   "추가할 프롬프트를 입력하세요": "Enter the prompt to add",
