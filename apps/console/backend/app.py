@@ -1353,15 +1353,29 @@ async def test_llm_provider(body: LLMProviderTest):
     headers = {}
     if body.api_key and body.api_key.get_secret_value():
         headers["Authorization"] = f"Bearer {body.api_key.get_secret_value()}"
+    provider = (body.provider or "").strip().lower()
+    # Each provider family publishes its model list on a different route. Ollama's native
+    # one is /api/tags: /models does not exist on a local server and answers 307 on
+    # ollama.com, so probing it reported a correct configuration as broken. A local Ollama
+    # server also carries the OpenAI-compatible /v1 suffix in the Console preset while its
+    # native routes live at the root, so drop it here too.
+    probe_base = endpoint
+    if provider == "ollama":
+        if probe_base.endswith("/v1"):
+            probe_base = probe_base[: -len("/v1")].rstrip("/")
+        probe_path = "/api/tags"
+    else:
+        probe_path = "/models"
     try:
         async with httpx.AsyncClient(timeout=15, follow_redirects=False, trust_env=False) as client:
-            response = await client.get(f"{endpoint}/models", headers=headers)
+            response = await client.get(f"{probe_base}{probe_path}", headers=headers)
             response.raise_for_status()
     except httpx.HTTPStatusError as exc:
         raise HTTPException(502, f"연결 실패: HTTP {exc.response.status_code}") from exc
     except httpx.RequestError as exc:
         raise HTTPException(502, f"연결 실패: {exc}") from exc
-    return {"ok": True, "provider": body.provider, "model": body.model, "status_code": response.status_code}
+    return {"ok": True, "provider": body.provider, "model": body.model,
+            "probe": probe_path, "status_code": response.status_code}
 
 
 @app.delete("/api/llm-providers/{provider_id}", status_code=204)

@@ -19,8 +19,16 @@ const BASE_HINTS: Record<string, string> = {
   deepseek: "https://api.deepseek.com/v1",
   gemini: "https://generativelanguage.googleapis.com/v1beta/openai",
   openai: "https://api.openai.com/v1",
-  ollama: "http://127.0.0.1:11434/v1",
+  ollama: "http://host.docker.internal:11434",
 };
+// One provider id, two servers. Ollama and Ollama Cloud speak the same native API, so the
+// base URL decides which one a model talks to; the presets only make that choice visible.
+// The Console runs in a container, so a local Ollama on the operator's machine is reached at
+// host.docker.internal, not 127.0.0.1 (which would be the container itself).
+const OLLAMA_PRESETS: Array<[string, string]> = [
+  ["Ollama (local)", "http://host.docker.internal:11434"],
+  ["Ollama Cloud", "https://ollama.com"],
+];
 const providerName = (id: string) => PROVIDERS.find(([value]) => value === id)?.[1] ?? id;
 
 // The same logo set the rest of the console uses (/model-logos). The model and endpoint decide first: a DeepSeek model behind an OpenAI-compatible provider is still DeepSeek.
@@ -146,7 +154,8 @@ function ModelSheet({ profile, isActive, onClose, onSaved }: { profile: LlmProfi
   };
   const save = async () => {
     if (!model.trim()) return setStatus({ text: t("모델 이름을 입력하세요"), kind: "error" });
-    if (!profile?.has_key && !key.trim()) return setStatus({ text: t("API 키를 입력하세요"), kind: "error" });
+    // A local Ollama server takes no credential; every other provider does.
+    if (!profile?.has_key && !key.trim() && provider !== "ollama") return setStatus({ text: t("API 키를 입력하세요"), kind: "error" });
     setBusy(true); setStatus({ text: t("저장 중…"), kind: "" });
     try {
       await api.saveLlmProvider(profile?.id ?? null, payload());
@@ -161,7 +170,10 @@ function ModelSheet({ profile, isActive, onClose, onSaved }: { profile: LlmProfi
       <Field label="Provider"><Select aria-label="Provider" value={provider} onChange={(event) => setProvider(event.target.value)}>{PROVIDERS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></Field>
       <Field label={t("모델")} required><Input aria-label={t("모델")} value={model} onChange={(event) => setModel(event.target.value)} placeholder="deepseek-chat" autoComplete="off" /></Field>
       <Field label="Base URL"><Input aria-label="Base URL" value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder={BASE_HINTS[provider] ?? "https://"} autoComplete="off" /></Field>
-      <Field label={t("API 키")} required={!profile?.has_key} hint={t("키는 서버에 암호화되어 저장되고 화면에는 다시 표시되지 않습니다")}><Input aria-label={t("API 키")} type="password" value={key} onChange={(event) => setKey(event.target.value)} placeholder={profile?.has_key ? t("저장된 키 유지 (바꿀 때만 입력)") : t("API 키")} autoComplete="off" /></Field>
+      {provider === "ollama" && <div className="flex flex-wrap gap-2">
+        {OLLAMA_PRESETS.map(([label, url]) => <Button key={url} appearance="subtle" label={label} onClick={() => setBaseUrl(url)} />)}
+      </div>}
+      <Field label={t("API 키")} required={provider !== "ollama" && !profile?.has_key} hint={provider === "ollama" ? t("로컬 Ollama는 키가 필요 없습니다. Ollama Cloud는 API 키가 필요합니다.") : t("키는 서버에 암호화되어 저장되고 화면에는 다시 표시되지 않습니다")}><Input aria-label={t("API 키")} type="password" value={key} onChange={(event) => setKey(event.target.value)} placeholder={profile?.has_key ? t("저장된 키 유지 (바꿀 때만 입력)") : t("API 키")} autoComplete="off" /></Field>
       <p role="status" className={`m-0 min-h-5 text-sm ${status.kind === "error" ? "text-destructive" : "text-muted-foreground"}`}>{status.text}</p>
       <div className="mt-auto flex justify-end gap-2">
         <Button appearance="secondary" label={t("연결 테스트")} disabled={busy} onClick={() => void test()} />
