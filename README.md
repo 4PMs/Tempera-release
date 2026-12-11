@@ -4,13 +4,17 @@
   <img src="apps/console/frontend/logo-header.png" alt="Tempera" width="520">
 </p>
 
-**AI 기반 보안 평가를 사용자 통제 아래 수행하는 자체 호스팅 플랫폼입니다.**
+<p align="center"><b>AI 기반 보안 평가를 사용자 통제 아래 수행하는 자체 호스팅 플랫폼입니다.</b></p>
 
-[![릴리스](https://img.shields.io/badge/release-20261202.4--rc2-orange)](docs/release/release-20261202.4.md)
-[![라이선스](https://img.shields.io/badge/license-not--specified-lightgrey)](#라이선스)
-[![플랫폼](https://img.shields.io/badge/platform-Windows%20x64-blue)](docs/guides/quick-start.md)
+<p align="center">
+  <a href="docs/release/release-20261202.4.md"><img src="https://img.shields.io/badge/release-20261202.4--rc2-orange" alt="릴리스"></a>
+  <a href="#라이선스"><img src="https://img.shields.io/badge/license-not--specified-lightgrey" alt="라이선스"></a>
+  <a href="docs/guides/quick-start.md"><img src="https://img.shields.io/badge/platform-Windows%20x64-blue" alt="플랫폼"></a>
+</p>
 
-[문서](docs/README.md) · [다운로드](https://github.com/4PMs/Tempera-release/releases) · [English](README.en.md) · [한국어](README.md)
+<p align="center">
+  <a href="docs/README.md">문서</a> · <a href="https://github.com/4PMs/Tempera-release/releases">다운로드</a> · <a href="README.en.md">English</a> · <a href="README.md">한국어</a>
+</p>
 
 ---
 

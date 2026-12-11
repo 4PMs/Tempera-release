@@ -4,13 +4,17 @@
   <img src="apps/console/frontend/logo-header.png" alt="Tempera" width="520">
 </p>
 
-**A human-governed platform for AI-assisted security assessment.**
+<p align="center"><b>A human-governed platform for AI-assisted security assessment.</b></p>
 
-[![Release](https://img.shields.io/badge/release-20261202.4--rc2-orange)](docs/release/release-20261202.4.md)
-[![License](https://img.shields.io/badge/license-not--specified-lightgrey)](#license)
-[![Platform](https://img.shields.io/badge/platform-Windows%20x64-blue)](docs/guides/quick-start.md)
+<p align="center">
+  <a href="docs/release/release-20261202.4.md"><img src="https://img.shields.io/badge/release-20261202.4--rc2-orange" alt="Release"></a>
+  <a href="#license"><img src="https://img.shields.io/badge/license-not--specified-lightgrey" alt="License"></a>
+  <a href="docs/guides/quick-start.md"><img src="https://img.shields.io/badge/platform-Windows%20x64-blue" alt="Platform"></a>
+</p>
 
-[Documentation](docs/README.md) · [Download](https://github.com/4PMs/Tempera-release/releases) · [English](README.en.md) · [한국어](README.md)
+<p align="center">
+  <a href="docs/README.md">Documentation</a> · <a href="https://github.com/4PMs/Tempera-release/releases">Download</a> · <a href="README.en.md">English</a> · <a href="README.md">한국어</a>
+</p>
 
 ---
 
