@@ -45,6 +45,7 @@ def provider_api_key(provider: str) -> str | None:
     """Read only the selected provider's environment credential."""
     load_dotenv()
     return {"deepseek": os.environ.get("DEEPSEEK_API_KEY"),
+            "gemini": os.environ.get("GEMINI_API_KEY"),
             "openai": os.environ.get("OPENAI_API_KEY"),
             "ollama": os.environ.get("OLLAMA_API_KEY")}.get(provider)
 
