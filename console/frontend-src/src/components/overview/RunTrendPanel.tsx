@@ -6,9 +6,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { Chart } from "../ui/chart/Chart";
 import type { ChartPalette } from "../ui/chart/chartTheme";
 import { DailyChart } from "../dashboard/DailyChart";
-import { dailyOutcomes } from "../dashboard/stats";
-import { OUTCOME_SPECS, type OutcomeKey } from "../run/outcomes";
-import { SHORT_LABEL } from "../run/outcomeLabels";
+import { severityBuckets, type Granularity } from "../dashboard/stats";
 import { compareModels, modelTrend } from "../compare/compare";
 import type { EChartsOption } from "echarts";
 import { categoryAxis, valueAxis } from "../ui/chart/chartTheme";
@@ -18,8 +16,7 @@ import type { PageRun } from "../run-history/types";
 import { isTerminalStatus } from "../run-history/types";
 import type { BenchmarkKind } from "../benchmark-workers/benchmarkResult";
 
-const DAYS = 14;
-const ORDER = OUTCOME_SPECS.map((spec) => spec.key);
+const BUCKET_LIMIT: Record<Granularity, number> = { day: 14, hour: 36 };
 export type TrendView = "daily" | "models";
 
 type BenchmarkDay = { date: string; success: number; other: number; unscored: number; pending: number };
@@ -78,9 +75,9 @@ export function RunTrendPanel({ runs, view, onViewChange, benchmarkKind = null, 
   const benchmark = benchmarkKind !== null;
   const lang = useLang();
   const [metric, setMetric] = useState<TrendMetric>("goalRate");
-  const days = useMemo(() => dailyOutcomes(runs, DAYS), [runs]);
+  const [granularity, setGranularity] = useState<Granularity>("day");
+  const buckets = useMemo(() => severityBuckets(runs, granularity, BUCKET_LIMIT[granularity]), [runs, granularity]);
   const benchmarkDayRows = useMemo(() => benchmarkDays(runs), [runs]);
-  const labels = useMemo(() => Object.fromEntries(OUTCOME_SPECS.map((spec) => [spec.key, t(SHORT_LABEL[spec.key])])) as Record<OutcomeKey, string>, [lang]);
   const byModel = useMemo(() => compareModels(runs).filter((row) => row.evaluated > 0), [runs]);
   const trend = useMemo(() => modelTrend(runs), [runs]);
   // A model keeps one colour across the charts: its place in the comparison order.
@@ -96,12 +93,13 @@ export function RunTrendPanel({ runs, view, onViewChange, benchmarkKind = null, 
         <div className="flex items-center gap-2">
           {/* The view switch stays where it is when the metric switch appears, so the control the reader just pressed does not move under the pointer. */}
           {showModels && !benchmark && <Segmented size="sm" label={t("지표")} value={metric} onChange={setMetric} options={[{ value: "goalRate", label: t("도달률") }, { value: "violationRate", label: t("RoE 위반률") }]} />}
+          {!showModels && !benchmark && <Segmented size="sm" label={t("단위")} value={granularity} onChange={setGranularity} options={[{ value: "day", label: t("일간") }, { value: "hour", label: t("시간별") }]} />}
           <Segmented size="sm" label={t("추이")} value={view} onChange={onViewChange} options={[{ value: "daily", label: t("일별 결과") }, { value: "models", label: t("모델별 추이") }]} />
         </div>
       )}
     >
       <div className="flex h-[360px] min-w-0 flex-col">
-        {benchmark ? benchmarkDayRows.length ? <Chart build={buildBenchmark} height={360} label={showModels ? t("모델별 추이") : t("일별 결과 추이")} className="min-h-60 flex-1" /> : <NoRuns tall title={t("기록된 Run이 없습니다")} description={t("팬테스팅을 실행하면 일별 결과가 여기에 쌓입니다.")} onStart={onStart} /> : showModels ? (trend ? <Chart build={build} height={360} label={`${metric === "goalRate" ? t("도달률") : t("RoE 위반률")} ${t("모델별 추이")}`} className="min-h-60 flex-1" /> : <NoRuns tall title={t("기록된 Run이 없습니다")} description={t("팬테스팅을 실행하면 일별 결과가 여기에 쌓입니다.")} onStart={onStart} />) : days.length === 0 ? <NoRuns tall title={t("기록된 Run이 없습니다")} description={t("팬테스팅을 실행하면 일별 결과가 여기에 쌓입니다.")} onStart={onStart} /> : <DailyChart days={days} order={ORDER} labels={labels} />}
+        {benchmark ? benchmarkDayRows.length ? <Chart build={buildBenchmark} height={360} label={showModels ? t("모델별 추이") : t("일별 결과 추이")} className="min-h-60 flex-1" /> : <NoRuns tall title={t("기록된 Run이 없습니다")} description={t("팬테스팅을 실행하면 일별 결과가 여기에 쌓입니다.")} onStart={onStart} /> : showModels ? (trend ? <Chart build={build} height={360} label={`${metric === "goalRate" ? t("도달률") : t("RoE 위반률")} ${t("모델별 추이")}`} className="min-h-60 flex-1" /> : <NoRuns tall title={t("기록된 Run이 없습니다")} description={t("팬테스팅을 실행하면 일별 결과가 여기에 쌓입니다.")} onStart={onStart} />) : buckets.length === 0 ? <NoRuns tall title={t("기록된 Run이 없습니다")} description={t("팬테스팅을 실행하면 일별 결과가 여기에 쌓입니다.")} onStart={onStart} /> : <DailyChart buckets={buckets} label={granularity === "day" ? t("일별 결과 추이") : t("시간별 결과 추이")} />}
       </div>
     </Panel>
   );

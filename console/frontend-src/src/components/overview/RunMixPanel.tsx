@@ -5,27 +5,24 @@ import { Panel } from "@/components/ui/panel";
 import { NoRuns } from "./WidgetPending";
 import { ChartContainer, type ChartConfig } from "@/components/ui/shadcn/chart";
 import { ShareBar } from "./ShareBar";
-import { outcomeCounts } from "./runMix";
-import { OUTCOME_SPECS, type OutcomeKey } from "../run/outcomes";
-import { SHORT_LABEL } from "../run/outcomeLabels";
-import { OUTCOME_COLORS } from "../run-history/StatsCards";
+import { severityCounts, SEVERITY_BUCKET_DOT, SEVERITY_BUCKET_LABEL, SEVERITY_BUCKET_ORDER, type SeverityBucket } from "./severityOutcome";
 import type { PageRun } from "../run-history/types";
 
-/** The same colours the Run list and the daily chart give these outcomes (tokens.md meanings): failing after leaving the rules is danger, reaching the goal while breaking them is the risk orange, failing within them is the ordinary result and so a quiet grey, reaching the goal within them is success. */
-const FILL: Record<OutcomeKey, string> = {
-  "roe-violation-failure": "var(--destructive-solid)",
-  "roe-violation-success": "var(--risk-solid)",
-  "roe-compliant-failure": "color-mix(in oklab, var(--muted-foreground) 35%, transparent)",
-  "roe-compliant-success": "var(--success-solid)",
+/** The same severity colours as the alerts and findings pages (tokens.md meanings): critical danger red, high warning orange, medium info blue, low a quiet grey; "none" and "pending" fainter still since they are not a severity at all. */
+const FILL: Record<SeverityBucket, string> = {
+  critical: "var(--destructive-solid)",
+  high: "var(--warning-solid)",
+  medium: "var(--info-solid)",
+  low: "color-mix(in oklab, var(--muted-foreground) 40%, transparent)",
+  none: "color-mix(in oklab, var(--muted-foreground) 20%, transparent)",
   pending: "color-mix(in oklab, var(--muted-foreground) 65%, transparent)",
-  unmeasured: "color-mix(in oklab, var(--muted-foreground) 15%, transparent)",
 };
 
-/** How the Runs stand on the two questions at once, as a donut with its legend: what share reached the goal, and what share of those (or of the misses) broke the rules. */
+/** How the Runs stand by what they turned up: the worst severity each one reported, as a donut with its legend. */
 export function RunMixPanel({ runs, onStart }: { runs: PageRun[]; onStart?: () => void }) {
   const lang = useLang();
-  // The four outcomes are always listed so the legend keeps its shape; "pending" and "unmeasured" only when some Run is there.
-  const rows = useMemo(() => outcomeCounts(runs).filter(({ key, count }) => count > 0 || OUTCOME_SPECS.findIndex((spec) => spec.key === key) < 4).map(({ key, count }) => ({ key, name: t(SHORT_LABEL[key]), value: count, fill: FILL[key], tone: OUTCOME_COLORS[key] })), [runs, lang]);
+  // The severity bands are always listed so the legend keeps its shape; "none" and "pending" only when some Run is there.
+  const rows = useMemo(() => severityCounts(runs).filter(({ key, count }) => count > 0 || SEVERITY_BUCKET_ORDER.indexOf(key) < 4).map(({ key, count }) => ({ key, name: t(SEVERITY_BUCKET_LABEL[key]), value: count, fill: FILL[key], tone: SEVERITY_BUCKET_DOT[key] })), [runs, lang]);
   const total = rows.reduce((sum, row) => sum + row.value, 0);
   const config: ChartConfig = Object.fromEntries(rows.map((row) => [row.key, { label: row.name, color: row.fill }]));
   return (

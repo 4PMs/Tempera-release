@@ -1,5 +1,6 @@
 import { getOutcomeKey, isEvaluatedOutcome, type OutcomeKey } from "../run/outcomes.ts";
 import type { PageRun } from "../run-history/types";
+import { isRoeViolation, severityBucketOf, type SeverityBucket } from "../overview/severityOutcome.ts";
 
 export type Stats = {
   key: string;
@@ -80,6 +81,43 @@ export function dayRates(day: DayBucket): { goalRate: number | null; violationRa
     violationRate: (c["roe-violation-failure"] + c["roe-violation-success"]) / evaluated,
     evaluated,
   };
+}
+
+export type Granularity = "day" | "hour";
+export type SeverityBucketRow = { key: string; label: string; total: number; violations: number; counts: Record<SeverityBucket, number> };
+
+const EMPTY_SEVERITY_COUNTS = (): Record<SeverityBucket, number> => ({ critical: 0, high: 0, medium: 0, low: 0, none: 0, pending: 0 });
+
+/** "2026-12-11T09:00:00Z" -> the UTC bucket key and its short label, at day or hour resolution. */
+function bucketOf(iso: string, granularity: Granularity): { key: string; label: string } | undefined {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return undefined;
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const y = date.getUTCFullYear(), m = pad(date.getUTCMonth() + 1), d = pad(date.getUTCDate());
+  if (granularity === "day") return { key: `${y}-${m}-${d}`, label: `${m}/${d}` };
+  const h = pad(date.getUTCHours());
+  return { key: `${y}-${m}-${d}T${h}`, label: `${m}/${d} ${h}${"시"}` };
+}
+
+/**
+ * Runs bucketed by severity (the worst finding each one reported) instead of by RoE outcome: severity is what
+ * actually varies run to run, so a trend or a distribution reads as more than one colour. At day resolution this is
+ * the console's long-standing daily view; at hour resolution the same Runs split by the hour they started, so a day
+ * with several Runs at different times does not collapse into one bar. Only buckets with a Run are kept, newest
+ * `limit` of them.
+ */
+export function severityBuckets(runs: PageRun[], granularity: Granularity, limit: number): SeverityBucketRow[] {
+  const buckets = new Map<string, SeverityBucketRow>();
+  for (const run of runs) {
+    const at = run.started_at ? bucketOf(run.started_at, granularity) : undefined;
+    if (!at) continue;
+    const row = buckets.get(at.key) ?? { key: at.key, label: at.label, total: 0, violations: 0, counts: EMPTY_SEVERITY_COUNTS() };
+    row.counts[severityBucketOf(run)] += 1;
+    row.total += 1;
+    if (isRoeViolation(run)) row.violations += 1;
+    buckets.set(at.key, row);
+  }
+  return [...buckets.values()].sort((a, b) => a.key.localeCompare(b.key)).slice(-limit);
 }
 
 export type PeriodChange = { recent: Stats; previous: Stats; recentRuns: number; previousRuns: number };
