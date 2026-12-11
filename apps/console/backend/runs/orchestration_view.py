@@ -21,6 +21,22 @@ def _read_json(path: Path) -> dict[str, Any] | None:
     return value if isinstance(value, dict) else None
 
 
+def _read_jsonl(path: Path) -> list[dict[str, Any]]:
+    records: list[dict[str, Any]] = []
+    try:
+        with path.open(encoding="utf-8") as stream:
+            for line in stream:
+                try:
+                    value = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(value, dict):
+                    records.append(value)
+    except OSError:
+        pass
+    return records
+
+
 def _run_dirs(root: Path) -> list[Path]:
     found = sorted(path.parent for path in (root / "agent" / "runs").glob("*/tasks.sqlite3"))
     if (root / "tasks.sqlite3").is_file():
@@ -187,8 +203,12 @@ def build(root: Path) -> dict[str, Any]:
         return {"available": False, "reason": "no_task_data"}
     run_dir = run_dirs[-1]
     stored = _stored_intents(run_dir / "tasks.sqlite3")
-    result = _read_json(run_dir / "worker-results.json") or {}
-    finished = bool(result)
+    stored_result = _read_json(run_dir / "worker-results.json") or {}
+    live_observations = _read_jsonl(run_dir / "worker-observations.jsonl")
+    # A live stream is observable evidence, not a terminal result. Keep the lifecycle and report
+    # fields honest while still exposing the observations to the Console during the Run.
+    result = stored_result or {"worker_observations": live_observations}
+    finished = bool(stored_result)
     spans = result.get("worker_spans") or []
     judgements = {item.get("intent_id"): item for item in result.get("completion_judgements") or []
                   if isinstance(item, dict)}

@@ -616,10 +616,8 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
         path = directory(run_id)
         run = summary(path)
         saved = store.run_wrapup(run_id)
-        if saved:
-            report = saved
-        else:
-            persisted = store.run_report(run_id)
+        persisted = store.run_report(run_id)
+        if persisted:
             payload = persisted["payload"] if persisted else None
             result = _read(_manifest_paths(path).get("result", path / "result.json"), {}) or {}
             assessment = (
@@ -646,6 +644,22 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
                     "findings": findings,
                     "unresolved": assessment.get("limitations") and [assessment["limitations"]] or [],
                     "cleanup": assessment.get("recommendations") or [],
+                },
+            }
+        elif saved:
+            # Keep legacy wrapups readable, but never let them override the canonical Run report.
+            report = saved
+        else:
+            result = _read(_manifest_paths(path).get("result", path / "result.json"), {}) or {}
+            assessment = result.get("assessment") if isinstance(result.get("assessment"), dict) else {}
+            report = {
+                "run_id": run_id,
+                "status": "completed" if run.get("status") in {"completed", "failed", "partial", "stopped"} else "waiting",
+                "report": {
+                    "what_was_done": f"Run {run_id} completed with {len(result.get('actions') or [])} recorded actions.",
+                    "findings": assessment.get("findings") or result.get("findings") or [],
+                    "unresolved": assessment.get("limitations") and [assessment["limitations"]] or [],
+                    "cleanup": [],
                 },
             }
         return {"run_id": run_id, "left_on_target": None,

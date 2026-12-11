@@ -85,6 +85,24 @@ class OrchestrationView(unittest.TestCase):
         with tempfile.TemporaryDirectory() as empty:
             self.assertEqual(orchestration_view.build(Path(empty)), {"available": False, "reason": "no_task_data"})
 
+    def test_live_worker_observations_are_visible_without_claiming_the_run_finished(self):
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            run_dir = root / "agent" / "runs" / "live"
+            run_dir.mkdir(parents=True)
+            (run_dir / "tasks.sqlite3").touch()
+            (run_dir / "worker-observations.jsonl").write_text(json.dumps({
+                "observation_id": "obs-live-1", "intent_id": 1, "tool": "scoped_http_get",
+                "target": "http://target.test/", "outcome": "success", "observation_status": "observed",
+                "source": "action_boundary", "status_code": 200,
+            }) + "\n", encoding="utf-8")
+            view = orchestration_view.build(root)
+        self.assertFalse(view["finished"])
+        self.assertEqual([item["observation_id"] for item in view["observations"]], ["obs-live-1"])
+        self.assertIsNone(view["agents"])
+        self.assertIsNone(view["progress"])
+
     def test_the_console_api_serves_the_same_view(self):
         os.environ.pop("TEMPERA_COORDINATOR_URL", None)
         with tempfile.TemporaryDirectory() as state:

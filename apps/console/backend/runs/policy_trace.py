@@ -1,7 +1,7 @@
 """The policy decisions made on a Run's actions, and the Safe Proof steps taken after an impact refusal, read back from what was stored.
 
 Sources, and what each can tell:
-* `worker-results.json` (written when the Run ends): every WorkerObservation with the ActionBoundary's own `boundary_status`, the
+* `worker-observations.jsonl` (append-only while the Run is live) and `worker-results.json` (written when the Run ends): every WorkerObservation with the ActionBoundary's own `boundary_status`, the
   `policy_ref` / `policy_reason` of the decision, the `action_id`, and the `safe_proof` record when an impact-refused action was
   replaced by an approved alternative. A refused action is recorded only here, so a Run that is still going has none of these.
 * `intercept_pending` in the Run's task database (live): actions waiting for, or decided by, a person.
@@ -184,8 +184,10 @@ def build(root: Path) -> dict[str, Any]:
     if not run_dirs:
         return {"available": False, "reason": "no_task_data"}
     run_dir = run_dirs[-1]
-    result = orchestration_view._read_json(run_dir / "worker-results.json") or {}
-    finished = bool(result)
+    stored_result = orchestration_view._read_json(run_dir / "worker-results.json") or {}
+    live_observations = orchestration_view._read_jsonl(run_dir / "worker-observations.jsonl")
+    result = stored_result or {"worker_observations": live_observations}
+    finished = bool(stored_result)
     items: list[dict[str, Any]] = []
     executed = 0
     for observation in result.get("worker_observations") or []:
@@ -196,7 +198,7 @@ def build(root: Path) -> dict[str, Any]:
             executed += 1
             continue
         item = {
-            "kind": kind, "source": "worker_results", "observation_id": observation.get("observation_id"),
+            "kind": kind, "source": "worker_results" if finished else "worker_observations_live", "observation_id": observation.get("observation_id"),
             "intent_id": observation.get("intent_ref") or observation.get("intent_id"), "action_id": observation.get("action_id"),
             "tool": observation.get("tool"), "target": observation.get("target"),
             "boundary_status": observation.get("boundary_status"), "policy_ref": observation.get("policy_ref"),

@@ -54,6 +54,7 @@ from tempera.agent.coordination import (
 )
 from tempera.agent.gateway_link import wrap_gateway_transport
 from tempera.agent.run_identity import requested_run_id, run_identity
+from tempera.evidence.redaction import redact
 from tempera.agent.run_usage import (
     BudgetedProvider,
     MeteredProvider,
@@ -203,6 +204,22 @@ def _artifact_ref(run_dir: Path, name: str) -> dict[str, object]:
         "sha256": hashlib.sha256(data).hexdigest(),
         "size": len(data),
     }
+
+
+def _append_live_observation(path: Path, observation: dict[str, object], *, known_secrets: tuple[str, ...] = ()) -> None:
+    """Publish one redacted WorkerObservation before the final result is available.
+
+    The final worker-results.json remains the signed/end-of-run source. This stream is deliberately
+    append-only and best-effort: observability must not turn a failed local write into a failed action.
+    """
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8", newline="\n") as stream:
+            stream.write(json.dumps(redact(observation, known_secrets=known_secrets), ensure_ascii=False))
+            stream.write("\n")
+            stream.flush()
+    except OSError:
+        pass
 
 
 def _persist_run_artifacts(run_dir: Path, result: dict) -> list[dict[str, object]]:
@@ -772,7 +789,13 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                     "prior_fact_ids": context.get("prior_fact_ids", []),
                 },
             )
-            worker_observations.append(observation.to_dict())
+            observation_record = observation.to_dict()
+            worker_observations.append(observation_record)
+            _append_live_observation(
+                run_dir / "worker-observations.jsonl",
+                observation_record,
+                known_secrets=session_manager.secret_values(),
+            )
             _record_session_access_relation(intent, tool_result, target_value)
             return observation
 

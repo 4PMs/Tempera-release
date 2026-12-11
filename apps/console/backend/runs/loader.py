@@ -325,7 +325,20 @@ class RunLoader:
             if link := environment_link.read(run_dir):
                 changes["environment"] = link["environment_id"]
             # Candidate until a person accepts it: reviewed_summary() adds the stored review, and environment Findings count only accepted ones.
-            assessment, _events = build_assessment(native["findings"], list(agent_history.events(native)))
+            conclusion = (
+                "no_finding"
+                if native.get("goal_met") is True
+                else "blocked"
+                if native.get("termination_reason") in {"policy_blocked", "policy_limited", "roe_blocked"}
+                else "inconclusive"
+            )
+            assessment, _events = build_assessment(
+                native["findings"],
+                list(agent_history.events(native)),
+                conclusion=conclusion,
+                termination_reason=native.get("termination_reason"),
+                limitations=native.get("limitations") or None,
+            )
             if assessment:
                 changes["assessment"] = assessment
             changes.update(_native_run_metrics(run_dir))
