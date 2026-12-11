@@ -4,8 +4,8 @@ import { msg } from "../../i18n/index.ts";
 export type OrchestrationView = {
   available?: boolean;
   worker_count?: number;
-  workers?: { worker: string; current_intent?: string | null }[];
-  intents?: { intent_id: string; methodology_id?: string; completion_conditions?: string[] }[];
+  workers?: { worker: string; current_intent?: string | null; intents?: string[]; observations?: number }[];
+  intents?: { intent_id: string; state?: string; worker?: string; methodology_id?: string; completion_conditions?: string[] }[];
   objectives?: { coverage?: { state?: string }[] }[];
   termination?: { reason?: string } | null;
   model_usage?: { total_tokens?: number; by_agent?: Record<string, { total_tokens?: number }>; cost_usd?: number | null; cost_complete?: boolean; budget_state?: BudgetState };
@@ -87,6 +87,23 @@ export function working(view: OrchestrationView, limit = 3): { items: { worker: 
     return { worker: worker.worker, intent: worker.current_intent as string, methodology: intent?.methodology_id, goal: intent?.completion_conditions?.[0] };
   });
   return { items, more: Math.max(0, active.length - items.length) };
+}
+
+export type WorkerStatus = "working" | "idle" | "done";
+export type WorkerRow = { worker: string; status: WorkerStatus; currentGoal?: string; done: number; total: number };
+
+/** Every worker the scheduler ever started, each with what it is doing now (or last did) and how much of its assigned
+ * work is done — unlike `working()`, which only lists the ones busy right now, this is the full roster a parallel Run
+ * needs to be followed at a glance, the way a list of concurrent threads would be. */
+export function workerRows(view: OrchestrationView): WorkerRow[] {
+  const byId = new Map((view.intents ?? []).map((intent) => [intent.intent_id, intent]));
+  return (view.workers ?? []).map((worker) => {
+    const assigned = worker.intents ?? [];
+    const done = assigned.filter((id) => byId.get(id)?.state === "done").length;
+    const current = worker.current_intent ? byId.get(worker.current_intent) : undefined;
+    const status: WorkerStatus = worker.current_intent ? "working" : assigned.length > 0 && done === assigned.length ? "done" : "idle";
+    return { worker: worker.worker, status, currentGoal: current?.completion_conditions?.[0] ?? worker.current_intent ?? undefined, done, total: assigned.length };
+  });
 }
 
 /** What happened to each instruction the operator sent. */

@@ -11,6 +11,7 @@ import type { RunDetailArtifact } from "../run-detail/types";
 import { PanelEmpty } from "./PanelEmpty";
 import { RunLog } from "./RunLog";
 import { ShellTerminal } from "./ShellTerminal";
+import { WorkerPanel } from "./WorkerPanel";
 import type { LogLine, ShellCommand } from "./useRunMonitor";
 
 // Files the Run writes about itself before it has done anything. They are not the Run's output, so a Run that has not started shows none.
@@ -66,6 +67,7 @@ export function SidePanels({ runId, live, idle = false, log, shell, trace }: { r
         <TabsList variant="line" className="w-full justify-start gap-4 border-b border-border px-4">
           {watchBrowser && <TabsTrigger className="flex-none px-0" value="screen">{t("브라우저")}</TabsTrigger>}
           {shell.length > 0 && <TabsTrigger className="flex-none px-0" value="terminal">{t("터미널")}</TabsTrigger>}
+          <TabsTrigger className="flex-none px-0" value="worker">{t("Worker")}</TabsTrigger>
           <TabsTrigger className="flex-none px-0" value="taxonomy">{t("분류")}</TabsTrigger>
           <TabsTrigger className="flex-none px-0" value="report">{t("보고서")}</TabsTrigger>
           <TabsTrigger className="flex-none px-0" value="artifacts">{t("아티팩트")}</TabsTrigger>
@@ -74,6 +76,7 @@ export function SidePanels({ runId, live, idle = false, log, shell, trace }: { r
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto pb-16">
         <TabsContent value="terminal" className="h-full"><ShellTerminal commands={shell} live={live} /></TabsContent>
+        <TabsContent value="worker"><WorkerPanel runId={runId} live={live} waiting={waiting} /></TabsContent>
         <TabsContent value="log"><RunLog lines={log} live={live} waiting={waiting} /></TabsContent>
         <TabsContent value="taxonomy"><ClassificationPanel runId={runId} live={live} waiting={waiting} /></TabsContent>
         <TabsContent value="report"><ReportPanel runId={runId} live={live} idle={idle} /></TabsContent>
