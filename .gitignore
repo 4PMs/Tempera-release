@@ -1,6 +1,8 @@
 /impeccable/
 /.impeccable/
 /tmp/
+/.claude/
+/.freebuff/
 /artifacts/
 /deployment/windows/installers/
 /tests/artifacts/
