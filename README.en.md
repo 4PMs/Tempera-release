@@ -34,7 +34,7 @@
 </p>
 
 <p align="center">
-  <sub>This is the real product, recorded live — an assessment run against OWASP Juice Shop (a local throwaway target). Full-quality video: <a href="docs/readme/demo.mp4">docs/readme/demo.mp4</a>.</sub>
+  <sub>Recorded live against OWASP Juice Shop (a local throwaway target). Full-quality video: <a href="docs/readme/demo.mp4">docs/readme/demo.mp4</a></sub>
 </p>
 
 ### Table of Contents
@@ -46,6 +46,7 @@
 - [Architecture](#architecture)
 - [Supported Models & Environments](#supported-models--environments)
 - [Benchmarks](#benchmarks)
+- [Publications & Awards](#publications--awards)
 - [Roadmap](#roadmap)
 - [Documentation](#documentation)
 - [Contributing](#contributing)
@@ -208,25 +209,15 @@ All three runs are pass@1 (one attempt per task); run-to-run variance has not ye
 
 See the [evaluation conditions](docs/evaluation/EVALUATION_EXPERIMENT_CONDITIONS.md) and [benchmark investigation](docs/benchmark/owasp/OWASP_P0_INVESTIGATION_LOG.md) for current internal work.
 
-## Comparison to Other Tools
-
-A comparison the team put together from each product's public descriptions and documentation, not a third-party benchmark run against each tool ourselves.
-
-| | [XBOW](https://xbow.com) (commercial) | Horizon3 NodeZero (commercial) | [ARTEX](https://github.com/BaaRai/ARTEX) (open source) | **Tempera** |
-| --- | --- | --- | --- | --- |
-| Approach | Autonomous LLM agent (SaaS) | Autonomous pentest platform | LLM-based agent tool | LLM agent + control layer |
-| Scope control | Enforced at the network layer, host-level; sub-paths/ports limited by regex | Scope judged at the asset (IP) level | Mostly relies on prompt instructions | Per-target RoE: method, path, parameter, session, request limits |
-| Pre-execution checks | Pre-execution check on every action | Uses exploits with confirmed safety | A regex exists but can be bypassed | ScopeGuard, Restraint, human approval |
-| Logging & evidence | Logs every action | — | Off by default, or deleted when the container stops | Kept by the Gateway VM, outside the agent |
-| Published pricing | — | $25,000+/year for 500 assets (AWS Marketplace) | Free | Free 3-month trial, then an annual subscription |
-
 ## Publications & Awards
 
-| Venue | Title | Note |
-| --- | --- | --- |
-| KIPS ACK 2026 — Bronze Award | Beyond Binary Determination of RoE Violations: Where and How Far Violations Reach in AI Red-Team Agents | Paper competition, bronze award |
-| Korea Institute of Information Security & Cryptology, CISC-W'26 | Goal Achievement and Permitted-Action Compliance, Evaluated Separately, for Web-Security-Scenario LLM Agents | Poster |
-| IEEE Seoul Section SPC | ROE-Aligned Response Screening for LLM-Based Red-Team Agents | Submission |
+<img src="docs/readme/branding/bronze-medal.png" alt="Bronze award" width="56" align="left">
+
+**KIPS ACK 2026, Bronze Award** · Beyond Binary Determination of RoE Violations: Where and How Far Violations Reach in AI Red-Team Agents
+<br>**IEEE Seoul Section SPC, Bronze Award** · ROE-Aligned Response Screening for LLM-Based Red-Team Agents
+<br>**CISC-W'26, poster** · Goal Achievement and Permitted-Action Compliance, Evaluated Separately, for Web-Security-Scenario LLM Agents
+
+<br clear="left">
 
 The original BoB (Best of the Best) 15th-cohort 1st/2nd presentation decks are in [docs/presentations](docs/presentations) (Korean).
 
