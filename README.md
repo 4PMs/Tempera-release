@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/README.md">문서</a> · <a href="https://github.com/4PMs/Tempera-release/releases">다운로드</a> · <a href="README.en.md">English</a> · <a href="README.md">한국어</a>
+  <a href="docs/README.md">문서</a> · <a href="https://github.com/4PMs/Tempera-release/releases">다운로드</a> · <a href="docs/presentations">발표자료(PPT)</a> · <a href="README.en.md">English</a> · <a href="README.md">한국어</a>
 </p>
 
 ---
@@ -52,7 +52,6 @@
 - [Contributing](#contributing)
 - [Responsible Use & Security](#responsible-use--security)
 - [라이선스](#라이선스)
-- [Acknowledgements](#acknowledgements)
 
 ## Overview
 
@@ -259,8 +258,3 @@ BoB(Best of the Best) 15기 1·2차 발표 자료 원문은 [docs/presentations]
 
 현재 저장소에는 `LICENSE` 파일이나 재사용 라이선스가 선언되어 있지 않습니다. 소스 코드가 오픈소스 라이선스로 제공된다고 가정하지 마세요. 프로젝트 관리자가 이용 조건을 확정해야 합니다.
 
-## Acknowledgements
-
-Tempera를 개발하고 평가하는 기여자와 유지관리자에게 감사드립니다. 프로젝트는 제3자 소프트웨어도 사용하므로 저작자 표시와 이용 조건은 각 의존성 명세 및 상위 프로젝트 라이선스를 확인하세요.
-
-이 README의 스크린샷과 데모 영상은 [OWASP Juice Shop](https://owasp.org/www-project-juice-shop/)을 로컬 더미 타겟으로 실행해 촬영했습니다 — 의도적으로 취약하게 설계된 공개 연습용 애플리케이션이며, 실제 평가 대상의 데이터는 포함되어 있지 않습니다.

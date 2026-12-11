@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/README.md">Documentation</a> · <a href="https://github.com/4PMs/Tempera-release/releases">Download</a> · <a href="README.en.md">English</a> · <a href="README.md">한국어</a>
+  <a href="docs/README.md">Documentation</a> · <a href="https://github.com/4PMs/Tempera-release/releases">Download</a> · <a href="docs/presentations">Slides (PPT)</a> · <a href="README.en.md">English</a> · <a href="README.md">한국어</a>
 </p>
 
 ---
@@ -52,7 +52,6 @@
 - [Contributing](#contributing)
 - [Responsible Use & Security](#responsible-use--security)
 - [License](#license)
-- [Acknowledgements](#acknowledgements)
 
 ## Overview
 
@@ -259,8 +258,3 @@ Use Tempera only against systems for which you have explicit authorization, and 
 
 No `LICENSE` file or reuse license is currently declared in this repository. Do not assume that the source is available under an open-source license; licensing terms need to be established by the project maintainers.
 
-## Acknowledgements
-
-Thanks to the contributors and maintainers who build and evaluate Tempera. The project also relies on third-party software; consult the respective dependency manifests and upstream licenses for attribution and terms.
-
-The screenshots and demo video in this README were recorded against [OWASP Juice Shop](https://owasp.org/www-project-juice-shop/) running as a local throwaway target — a deliberately vulnerable, public practice application. They contain no data from a real assessment target.
