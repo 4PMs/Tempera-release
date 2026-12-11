@@ -63,6 +63,7 @@ const ThreatPulsePage = lazy(() => import("../components/threat-intel/ThreatPuls
 const ToolCatalogPage = lazy(() => import("../components/tools/ToolCatalogPage").then((module) => ({ default: module.ToolCatalogPage })));
 const MemoryPage = lazy(() => import("../components/memory/MemoryPage").then((module) => ({ default: module.MemoryPage })));
 const FindingsPage = lazy(() => import("../components/findings/FindingsPage").then((module) => ({ default: module.FindingsPage })));
+const PolicyDecisionsPage = lazy(() => import("../components/live/PolicyDecisionsPage").then((module) => ({ default: module.PolicyDecisionsPage })));
 
 const labels: Record<string, string> = STATUS_LABELS;
 
@@ -159,6 +160,7 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
     else if (item.page === "llm") navigate({ page: "llm" });
     else if (item.page === "memory") navigate({ page: "memory", tab: (item.view as import("./routes").MemoryTab | undefined) ?? "knowledge" });
     else if (item.page === "findings") navigate({ page: "findings" });
+    else if (item.page === "policy_decisions") navigate({ page: "policy_decisions" });
     else if (item.page === "analysis") navigate({ page: "analysis" });
   };
   const paletteEntries: PaletteEntry[] = [
@@ -339,6 +341,8 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
             <CasePage key={route.caseId} caseId={route.caseId} onBack={() => navigate({ page: "alerts" })} onOpenRun={openRunStep} onOpenCase={(caseId) => navigate({ page: "case", caseId })} />
           ) : page === "findings" ? (
             <FindingsPage onOpenScenario={openScenario} onStartRun={(scenarioId) => openStart(scenarioId)} onOpenRun={(runId) => navigate({ page: "analysis", runId, view: "findings" })} />
+          ) : page === "policy_decisions" ? (
+            <PolicyDecisionsPage onOpenRun={openRunDetail} />
           ) : page === "attack" ? (
             <AttackPage key={route.page === "attack" ? `${route.technique ?? ""}|${route.runId ?? ""}` : ""} runs={rangedRuns} scenarios={scenarios} historyLoaded={historyLoaded} initialTechnique={route.page === "attack" ? route.technique : undefined} initialRunId={route.page === "attack" ? route.runId : undefined} onOpenRun={openRunDetail} />
           ) : page === "threat" ? (

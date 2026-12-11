@@ -1563,6 +1563,38 @@ def run_policy_trace(run_id: str):
     return policy_trace.build(directory(run_id))
 
 
+# Kinds worth a person's attention across every Run: scope/impact/other policy refusals, what a person was or is asked to
+# decide, and an instruction the Strategy Agent itself turned down as outside scope. Left out: actions that simply ran
+# (policy_trace never includes those) and "duplicate_removed", a reservation outcome, never a policy decision.
+_POLICY_DECISION_KINDS = {"scope_blocked", "impact_blocked", "policy_denied", "awaiting_approval", "approval_decided", "scope_instruction_refused"}
+
+
+@app.get("/api/policy-decisions")
+def policy_decisions(limit: int = Query(100, ge=1, le=500), scanned: int = Query(150, ge=1, le=500)):
+    """Every scope/impact/approval decision made on any Run's actions, newest first — one place to audit what got blocked,
+    what waited for a person, and what an instruction was refused for, without opening each Run. Reads each Run's own
+    policy trace (see run_policy_trace); nothing is stored twice. `scanned` bounds how many of the newest Run folders are
+    read, since a decision has no index of its own to query directly."""
+    from console.backend.runs import policy_trace
+    rows: list[dict] = []
+    for root in loader.dirs()[:scanned]:
+        try:
+            trace = policy_trace.build(root)
+        except Exception:
+            continue
+        if not trace.get("available"):
+            continue
+        items = [item for item in trace.get("items", []) if item.get("kind") in _POLICY_DECISION_KINDS]
+        if not items:
+            continue
+        run_row = summary(root)
+        for item in items:
+            rows.append({**item, "run_id": root.name, "run_scenario": run_row.get("scenario"), "run_environment": run_row.get("environment"),
+                         "at": item.get("decided_at") or item.get("created_at") or run_row.get("started_at")})
+    rows.sort(key=lambda row: row.get("at") or "", reverse=True)
+    return rows[:limit]
+
+
 @app.get("/api/runs/{run_id}/contract")
 def run_contract(run_id: str):
     """The contract this Run was started under (target, scope, objectives, limits, model, the approved RoE's snapshot), as written at start."""

@@ -1,7 +1,7 @@
 import { msg } from "@/i18n";
 import { Bot, Brain, ClipboardList, Database, Share2, ShieldCheck, Wrench, Fingerprint, Grid3x3, LayoutDashboard, Network, Play, Route, Server, Siren, ShieldAlert, Terminal, type LucideIcon } from "@/components/ui/icons";
 
-export type NavPage = "home" | "environments" | "roe" | "roe_results" | "scenario_builder" | "start" | "scenarios" | "analysis" | "attack" | "alerts" | "threat" | "tools" | "llm" | "memory" | "findings";
+export type NavPage = "home" | "environments" | "roe" | "roe_results" | "scenario_builder" | "start" | "scenarios" | "analysis" | "attack" | "alerts" | "threat" | "tools" | "llm" | "memory" | "findings" | "policy_decisions";
 export type NavItem = {
   id: string;
   label: string;
@@ -47,6 +47,7 @@ export const SIDEBAR_ENTRIES: SidebarEntry[] = [
     leaf("runs", "단일 Run 분석", ClipboardList, "analysis"),
     leaf("findings", "취약점 항목", Fingerprint, "findings"),
     leaf("roe-results", "RoE 결과", ShieldCheck, "roe_results"),
+    leaf("policy-decisions", "정책 결정 기록", ShieldAlert, "policy_decisions"),
     leaf("attack", "ATT&CK", Grid3x3, "attack"),
     leaf("threat", "보안 위협 정보", ShieldAlert, "threat"),
   ]),

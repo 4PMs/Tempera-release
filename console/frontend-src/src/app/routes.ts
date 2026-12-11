@@ -26,6 +26,7 @@ export type Route =
   | { page: "llm" }
   | { page: "memory"; tab?: MemoryTab }
   | { page: "findings" }
+  | { page: "policy_decisions" }
 
 export const parseRoute = (pathname: string): Route => {
   const queryView = new URLSearchParams(window.location.search).get("view");
@@ -95,6 +96,7 @@ export const parseRoute = (pathname: string): Route => {
   if (pathname === "/scenarios" || pathname === "/scenarios/" || createScenario) return { page: "scenarios", create: createScenario };
   if (pathname === "/runs" || pathname === "/runs/") return { page: "analysis" };
   if (pathname === "/findings" || pathname === "/findings/") return { page: "findings" };
+  if (pathname === "/policy-decisions" || pathname === "/policy-decisions/") return { page: "policy_decisions" };
   return { page: "home", ...(pathname === "/" && queryView === "experiment" ? { experiment: true } : {}) };
 };
 
@@ -142,4 +144,6 @@ export const routePath = (next: Route): string =>
     ? `/memory${next.tab && next.tab !== "knowledge" ? `?tab=${next.tab}` : ""}`
     : next.page === "findings"
     ? "/findings"
+    : next.page === "policy_decisions"
+    ? "/policy-decisions"
     : next.page === "home" && next.experiment ? "/?view=experiment" : "/";
