@@ -305,6 +305,7 @@ internal static class Setup {
                     PrepareExports(Root, "agent", "attacker");
                     PrepareExports(Root, "gateway", "gateway");
                     File.Copy(Path.Combine(stage,"compose.yaml"),Path.Combine(Root,"compose.yaml"),true);
+                    File.Copy(Path.Combine(stage,"Tempera.ico"),Path.Combine(Root,"Tempera.ico"),true);
                     foreach (string name in new [] {"start.bat", "start-mobile-lab.bat", "stop.bat", "diagnose.bat", "start.ps1", "initialize-mobile-lab.ps1", "stop.ps1", "diagnose.ps1", "README.md"})
                         File.Copy(Path.Combine(stage, name), Path.Combine(Root, name), true);
                     if (Run(docker, "compose -p " + Quote(project) + " up -d --no-build --pull never --wait --wait-timeout 90", false, true) != 0)
