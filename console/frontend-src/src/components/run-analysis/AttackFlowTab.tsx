@@ -154,9 +154,10 @@ function StepPanel({ rows, start, weaknesses, selected, onSelect, records }: { r
   );
 }
 
-/** The Run as a report reads it: the actions that decided something, in order, and the routine ones between them folded into one row you can open. A line down the left runs through the shapes. */
+/** The Run as a report reads it: the actions that decided something, in order, and the routine ones between them in one row you can fold. A line down the left runs through the shapes. */
 function KeyPath({ rows, start, weaknesses, selected, onSelect }: { rows: StepRow[]; start?: string | number; weaknesses?: RunWeaknesses; selected?: number; onSelect: (seq: number) => void }) {
-  const [opened, setOpened] = useState<Set<number>>(new Set());
+  // Routine actions are open until the reader folds them; a folded start looks like an empty page.
+  const [folded, setFolded] = useState<Set<number>>(new Set());
   const proven = useMemo(() => new Map((weaknesses?.weaknesses ?? []).filter((item) => item.state === "confirmed" && item.step != null).map((item) => [item.step as number, item])), [weaknesses]);
   const acting = rows.filter((row) => row.kind !== "done");
   const items = useMemo(() => {
@@ -196,13 +197,13 @@ function KeyPath({ rows, start, weaknesses, selected, onSelect }: { rows: StepRo
     <div className="max-h-[640px] overflow-auto">
       {items.map((item) => "row" in item ? line(item.row) : (
         <div key={`gap-${item.key}`}>
-          <button type="button" aria-expanded={opened.has(item.key)} onClick={() => setOpened((current) => { const next = new Set(current); if (next.has(item.key)) next.delete(item.key); else next.add(item.key); return next; })} className="relative grid w-full grid-cols-[40px_16px_minmax(0,1fr)] items-center gap-x-4 border-0 bg-card py-1.5 pl-4 pr-4 text-left text-xs text-muted-foreground shadow-none transition-colors hover:bg-accent/50">
+          <button type="button" aria-expanded={!folded.has(item.key)} onClick={() => setFolded((current) => { const next = new Set(current); if (next.has(item.key)) next.delete(item.key); else next.add(item.key); return next; })} className="relative grid w-full grid-cols-[40px_16px_minmax(0,1fr)] items-center gap-x-4 border-0 bg-card py-1.5 pl-4 pr-4 text-left text-xs text-muted-foreground shadow-none transition-colors hover:bg-accent/50">
             {rail}
             <span className="text-right font-mono tabular-nums">{offsetLabel(item.gap[0].time, start) ?? ""}</span>
             <span className="relative z-10 grid h-4 place-items-center bg-inherit"><i className="block size-1 rounded-full bg-border" aria-hidden /></span>
             <span>{t("{n}개 일반 액션", { n: item.gap.length })} · #{stepNo(item.gap[0].seq)}{item.gap.length > 1 ? `–${stepNo(item.gap[item.gap.length - 1].seq)}` : ""}</span>
           </button>
-          {opened.has(item.key) && item.gap.map(line)}
+          {!folded.has(item.key) && item.gap.map(line)}
         </div>
       ))}
     </div>

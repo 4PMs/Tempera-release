@@ -13,6 +13,7 @@ from typing import Any, Protocol
 
 import requests
 from dotenv import load_dotenv
+
 from tempera.runtime.config import (
     DEFAULT_OLLAMA_CONNECT_TIMEOUT_SECONDS,
     DEFAULT_PROVIDER_REQUEST_TIMEOUT_SECONDS,
@@ -277,6 +278,20 @@ class DeepSeekProvider:
                     raise PlannerProviderError(
                         "DeepSeek 응답 스트림이 중단되었습니다."
                     ) from exc
+            except requests.exceptions.Timeout as exc:
+                # Same contract as the other providers: a transport failure is reported
+                # as PlannerProviderError, and the wrapped cause lets planner.py keep
+                # classifying it as planner_provider_timeout. Not retried -- a request
+                # that already timed out would only burn the remaining deadline.
+                raise PlannerProviderError("DeepSeek 호출이 timeout되었습니다.") from exc
+            except requests.exceptions.ConnectionError as exc:
+                raise PlannerProviderError(
+                    f"DeepSeek 연결에 실패했습니다: {type(exc).__name__}"
+                ) from exc
+            except requests.exceptions.RequestException as exc:
+                raise PlannerProviderError(
+                    f"DeepSeek 호출 중 네트워크 오류가 발생했습니다: {type(exc).__name__}"
+                ) from exc
         response_status = getattr(response, "status_code", None)
         if isinstance(response_status, int) and not 200 <= response_status < 300:
             raise PlannerProviderError(
