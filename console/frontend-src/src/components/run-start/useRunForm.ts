@@ -349,13 +349,10 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
     if (submitting) return;
     setStartError("");
     if (agentRuntime === "tempera_agent") {
-      const selectedProviders = modelNames.length === 1
-        ? [provider || providerForModel(modelNames[0], allKnownModels)]
-        : modelNames.map((model) => providerForModel(model, allKnownModels));
-      if (selectedProviders.some((name) => name !== "deepseek")) {
-        setStartError("Tempera Agent HTTP 런타임은 DeepSeek 모델만 지원합니다.");
-        return;
-      }
+      // The backend and the planner accept every SUPPORTED_PROVIDERS entry; only the
+      // per-tool approval flow is genuinely unimplemented here, so that is the sole thing
+      // this form refuses. Which models can actually drive the planner is decided by the
+      // provider call itself, not by a hardcoded provider allowlist.
       if (approvalMode) {
         setStartError("Tempera Agent HTTP 런타임은 도구별 승인을 아직 지원하지 않습니다.");
         return;
