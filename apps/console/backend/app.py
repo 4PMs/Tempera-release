@@ -1256,7 +1256,8 @@ class LLMProviderCreate(BaseModel):
     provider: str = Field(min_length=1, max_length=128)
     model: str = Field(min_length=1, max_length=256)
     base_url: str | None = Field(default=None, max_length=1000)
-    api_key: SecretStr = Field(min_length=1)
+    # A local Ollama server authenticates nobody; every other provider needs a key.
+    api_key: SecretStr | None = None
 
 
 class LLMProviderUpdate(BaseModel):
@@ -1293,7 +1294,10 @@ def add_llm_provider(body: LLMProviderCreate):
     if not provider or not model:
         raise HTTPException(422, "Provider, Model을 확인하세요.")
     base_url = address(body.base_url).rstrip("/") if body.base_url and body.base_url.strip() else None
-    secret = cipher.encrypt(body.api_key.get_secret_value().encode())
+    key = body.api_key.get_secret_value().strip() if body.api_key else ""
+    if not key and provider.lower() != "ollama":
+        raise HTTPException(422, "API 키를 입력하세요.")
+    secret = cipher.encrypt(key.encode()) if key else None
     with store._connect() as db:
         db.execute("BEGIN IMMEDIATE")
         if db.execute("SELECT 1 FROM llm_providers WHERE model=?", (model,)).fetchone():
@@ -1321,6 +1325,8 @@ def update_llm_provider(provider_id: int, body: LLMProviderUpdate):
         secret = previous["secret"]
         if body.api_key is not None and body.api_key.get_secret_value():
             secret = cipher.encrypt(body.api_key.get_secret_value().encode())
+        if not secret and provider.lower() != "ollama":
+            raise HTTPException(422, "API 키를 입력하세요.")
         db.execute("UPDATE llm_providers SET provider=?, model=?, base_url=?, secret=? WHERE id=?",
                    (provider, model, base_url, secret, provider_id))
         row = db.execute("SELECT * FROM llm_providers WHERE id=?", (provider_id,)).fetchone()
@@ -1382,12 +1388,14 @@ def saved_llm_provider_config(model: str):
     """Return the saved provider transport settings for a model profile."""
     with store._connect() as db:
         row = db.execute("SELECT provider, base_url, secret FROM llm_providers WHERE model=?", (model,)).fetchone()
-    if not row or not row["secret"]:
+    if not row:
         return None
     return {
         "provider": row["provider"],
         "base_url": row["base_url"],
-        "api_key": cipher.decrypt(row["secret"]).decode(),
+        # Empty for a keyless Ollama profile: the provider decides whether to send a
+        # header at all, and a Run still needs this profile's base_url.
+        "api_key": cipher.decrypt(row["secret"]).decode() if row["secret"] else "",
     }
 
 

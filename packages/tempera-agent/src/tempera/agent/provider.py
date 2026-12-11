@@ -670,23 +670,26 @@ class GeminiProvider:
         )
 
 
-def _load_ollama_api_key() -> str:
-    """.env를 로드하고 OLLAMA_API_KEY를 읽는다. 없으면 ValueError를 낸다."""
+def _ollama_api_key_from_env() -> str:
+    """.env를 로드하고 OLLAMA_API_KEY를 읽는다. 없으면 빈 문자열이다.
+
+    A local Ollama server needs no credential, so a missing key must not stop the
+    provider from being built. Ollama Cloud answers 401 by itself, which is a clearer
+    failure than refusing to construct the client.
+    """
     load_dotenv()
-    api_key = os.environ.get("OLLAMA_API_KEY")
-    if not api_key:
-        raise ValueError(
-            "OLLAMA_API_KEY가 설정되어 있지 않습니다. .env 파일에 OLLAMA_API_KEY를 넣어주세요."
-        )
-    return api_key
+    return (os.environ.get("OLLAMA_API_KEY") or "").strip()
 
 
 class OllamaProvider:
     """Ollama Cloud Chat API(`POST {base_url}/api/chat`) 호출만 담당한다.
 
-    인증은 `Authorization: Bearer <OLLAMA_API_KEY>` header로 처리하며,
-    API key는 생성자에서 환경변수 OLLAMA_API_KEY로부터만 읽는다. 어떤
-    예외 메시지에도 key 값 자체를 포함하지 않는다.
+    같은 provider가 로컬 Ollama(인증 없음)와 Ollama Cloud(Bearer 필요)를 모두 맡는다.
+    서버 선택은 base_url이 하고, 인증은 key가 있을 때만 붙인다. key는 호출자가 넘긴
+    값(Console의 provider 프로필에 저장된, DeepSeek과 같은 UI 입력)을 먼저 쓰고,
+    없을 때만 환경변수 OLLAMA_API_KEY로 되돌아간다. 둘 다 없으면 Authorization 없이
+    보내며, Cloud는 그때 401로 명확히 거절한다. 어떤 예외 메시지에도 key 값 자체를
+    포함하지 않는다.
     """
 
     def __init__(
@@ -695,10 +698,17 @@ class OllamaProvider:
         model: str | None = None,
         base_url: str | None = None,
         timeout_seconds: int = OLLAMA_READ_TIMEOUT_SECONDS,
+        api_key: str | None = None,
     ):
-        self.api_key = _load_ollama_api_key()
+        self.api_key = (api_key or "").strip() or _ollama_api_key_from_env()
         self.model = model or OLLAMA_DEFAULT_MODEL
-        self.base_url = (base_url or OLLAMA_DEFAULT_BASE_URL).rstrip("/")
+        base = (base_url or OLLAMA_DEFAULT_BASE_URL).rstrip("/")
+        # This provider posts to {base}/api/chat, Ollama's native root. The Console's
+        # Ollama preset carries the OpenAI-compatible /v1 suffix, so drop it rather than
+        # requesting /v1/api/chat.
+        if base.endswith("/v1"):
+            base = base[: -len("/v1")].rstrip("/")
+        self.base_url = base
         self.timeout_seconds = timeout_seconds
 
     def generate(
@@ -715,10 +725,9 @@ class OllamaProvider:
         timeout_seconds: float | None = None,
     ) -> PlannerModelResponse:
         url = f"{self.base_url}{OLLAMA_CHAT_PATH}"
-        headers = {
-            "Authorization": f"Bearer {self.api_key}",
-            "Content-Type": "application/json",
-        }
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
         payload = {
             "model": self.model,
             "messages": messages if messages is not None else [
@@ -880,7 +889,7 @@ def build_planner_provider(
         return GeminiProvider(**kwargs)
 
     if normalized == "ollama":
-        kwargs = {"model": model, "base_url": base_url}
+        kwargs = {"model": model, "base_url": base_url, "api_key": api_key}
         if timeout_seconds is not None:
             kwargs["timeout_seconds"] = timeout_seconds
         return OllamaProvider(**kwargs)

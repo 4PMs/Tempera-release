@@ -417,6 +417,16 @@ def _mobile_inputs(request: dict) -> dict[str, object]:
     }
 
 
+# The Agent's planner provider reads its credential from a provider-specific env var
+# (tempera/agent/provider.py: provider_api_key -> OllamaProvider._load_ollama_api_key etc.).
+# The Console therefore has to hand an operator's key over under that exact name.
+PROVIDER_KEY_ENV = {
+    "deepseek": "DEEPSEEK_API_KEY",
+    "openai": "OPENAI_API_KEY",
+    "gemini": "GEMINI_API_KEY",
+    "ollama": "OLLAMA_API_KEY",
+}
+
 _CONFIGURATION_CONTRACT_KEYS = (
     "roe_rs_masking_mode",
     "model",
@@ -728,11 +738,11 @@ class LocalOrchestrator:
         if provider_key and not is_mobile:
             config = json.loads(agent_config.read_text(encoding="utf-8"))
             planner_provider = (config.get("planner") or {}).get("provider")
-            env[
-                {"deepseek": "DEEPSEEK_API_KEY", "openai": "OPENAI_API_KEY"}.get(
-                    planner_provider, "OPENAI_API_KEY"
-                )
-            ] = provider_key
+            # Anything that was not deepseek or openai used to be written to
+            # OPENAI_API_KEY, which left an Ollama or Gemini planner without the
+            # credential its own provider class looks for.
+            if env_name := PROVIDER_KEY_ENV.get(str(planner_provider or "").strip().lower()):
+                env[env_name] = provider_key
         gateway_session = self._gateway_sessions.get(run_id)
         if gateway_session:
             env["TEMPERA_GATEWAY_CONTROL_TOKEN"] = gateway_session["session"][
