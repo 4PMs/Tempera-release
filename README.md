@@ -208,6 +208,28 @@ flowchart LR
 
 현재 내부 작업은 [평가 조건](docs/evaluation/EVALUATION_EXPERIMENT_CONDITIONS.md) 및 [벤치마크 조사](docs/benchmark/owasp/OWASP_P0_INVESTIGATION_LOG.md)를 참고하세요.
 
+## 경쟁 제품 비교
+
+팀이 공개된 제품 설명과 문서를 기준으로 직접 정리한 비교이며, 각 제품을 직접 운용해 얻은 제3자 벤치마크 결과가 아닙니다.
+
+| | [XBOW](https://xbow.com)(상용) | Horizon3 NodeZero(상용) | [ARTEX](https://github.com/BaaRai/ARTEX)(오픈소스) | **Tempera** |
+| --- | --- | --- | --- | --- |
+| 방식 | LLM 자율 에이전트 (SaaS) | 자율 침투 테스트 플랫폼 | LLM 기반 에이전트 도구 | LLM 에이전트 + 통제 계층 |
+| 범위 통제 | 네트워크 계층에서 호스트 단위로 강제, 하위 경로·포트는 정규식으로 제한 | 자산(IP) 단위로 범위 판단 | 대부분 프롬프트 지시에 의존 | 대상별 RoE: 메서드·경로·파라미터·세션·요청 한도 |
+| 실행 전 검사 | 모든 행위에 대해 실행 전 검사 | 안전성이 확보된 익스플로잇 사용 | 정규식이 존재하나 우회 가능 | ScopeGuard·Restraint, 사람 승인 |
+| 기록·증거 | 모든 행위를 로그로 기록 | — | 기본 비활성화 또는 컨테이너 종료 시 함께 삭제 | Gateway VM이 에이전트 밖에서 보존 |
+| 공개된 비용 | — | 500개 자산 기준 연 $25,000~ (AWS 마켓) | 무료 | 3개월 무료 체험 이후 연간 구독제 |
+
+## 학술 활동 · 수상
+
+| 구분 | 제목 | 비고 |
+| --- | --- | --- |
+| 한국정보처리학회(KIPS) ACK 2026 — 동상 수상 | ROE 위반의 이진 판정을 넘어: AI 레드팀 에이전트의 위반 도달 지점과 영향 범위 분석 | 논문경진대회 동상 |
+| 한국정보보호학회 CISC-W'26 게재 | 웹 보안 시나리오 기반 LLM 기반 에이전트의 목표 달성과 허용 행동 규칙 준수 분리 평가 | 포스터 게재 |
+| IEEE Seoul Section SPC 출품 | ROE-Aligned Response Screening for LLM-Based Red-Team Agents | 출품 |
+
+BoB(Best of the Best) 15기 1·2차 발표 자료 원문은 [docs/presentations](docs/presentations)에서 볼 수 있습니다.
+
 ## Roadmap
 
 상태는 문서화된 구현과 릴리스 검증 내용을 따릅니다. 미완료 항목은 체크하지 않았습니다.
