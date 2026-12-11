@@ -104,7 +104,10 @@ export function StatCards({ data, benchmarkRuns, benchmarkKind, failed, onRetry,
     const sum = (part: typeof days) => part.reduce((total, day) => total + day.reached, 0);
     return { now: sum(week), before: sum(before) };
   }, [days]);
-  const confirmed = data ? data.findings.filter((finding) => finding.before.reached > 0).length : 0;
+  // Findings are counted as the agent reported them; whether an attack reached its goal is a status beside the count, not a gate on it.
+  const reported = data ? data.findings.filter((finding) => finding.name != null || finding.before.reached > 0) : [];
+  const found = reported.length;
+  const confirmed = reported.filter((finding) => finding.before.reached > 0).length;
   const bands = data ? (["critical", "high", "medium", "low"] as const).map((band) => ({ band, value: data.risk.by_band[band] ?? 0 })).filter((item) => item.value > 0) : [];
   const scored = bands.reduce((sum, item) => sum + item.value, 0);
   const share = data ? reachedShare(data.overall.before) : null;
@@ -137,14 +140,14 @@ export function StatCards({ data, benchmarkRuns, benchmarkKind, failed, onRetry,
       </> : data ? (
         <>
           <StatCard
-            label={t("확인된 취약점")}
+            label={t("발견된 취약점")}
             icon={Bug}
-            value={confirmed}
+            value={found}
             unit={t("건")}
-            badge={confirmed === 0 && reachedWeek.now === reachedWeek.before ? null : <Badge diff={reachedWeek.now - reachedWeek.before} what={t("도달")} />}
+            badge={found === 0 && reachedWeek.now === reachedWeek.before ? null : <Badge diff={reachedWeek.now - reachedWeek.before} what={t("도달")} />}
             points={reachedSeries}
             tone="ink"
-            footer={[...bands.map((item) => `${BAND_WORD[item.band]} ${item.value}`), confirmed - scored > 0 ? `${t("점수 없음")} ${confirmed - scored}` : null].filter(Boolean).join(" · ") || (confirmed > 0 ? t("취약점 목록과 같은 기준 · CWE 단위") : null)}
+            footer={[...bands.map((item) => `${BAND_WORD[item.band]} ${item.value}`), found - scored > 0 ? `${t("점수 없음")} ${found - scored}` : null, found > 0 ? `${t("도달 확인")} ${confirmed}` : null].filter(Boolean).join(" · ") || null}
             onOpen={onOpenFindings}
           />
           <StatCard
