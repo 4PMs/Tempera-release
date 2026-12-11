@@ -170,9 +170,19 @@ function ExplorationCanvas({ rows, weaknesses, graph, selected, onSelect }: { ro
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col gap-3 rounded-lg border border-border bg-muted/20 p-2.5 md:flex-row">
       <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-md">
+        {/* MiniMap and Controls are React Flow Panels: they read the live viewport/node store through the pane they are
+         * mounted under, and size themselves against its own bounding box. Rendered outside <ReactFlow> (as the sidebar
+         * once had it, forced to `position: static`) that box is the wrong element, so every node collapses onto one
+         * point — a solid colour block instead of a minimap. Keep it inside, as a corner overlay, not in the sidebar. */}
         <ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onNodeClick={clickNode} nodeTypes={NODE_TYPES} minZoom={0.05} maxZoom={2} className="rounded-md bg-muted/20">
           <Background variant={BackgroundVariant.Dots} gap={20} size={1} className="opacity-30" />
           <Controls showInteractive={false} position="top-right" className="[&_button]:border-border [&_button]:bg-card [&_button]:shadow-sm" />
+          <MiniMap
+            nodeColor={(node) => META[(node as GraphNode).data.kind]?.color ?? "var(--muted-foreground)"}
+            position="bottom-right"
+            className="!border !border-border !bg-card"
+            maskColor="oklch(0 0 0 / 0.06)"
+          />
         </ReactFlow>
       </div>
       <aside className="flex w-full shrink-0 flex-col gap-2 rounded-md border border-border bg-card/90 p-2 md:w-[190px]" aria-label={t("범례")}>
@@ -180,13 +190,7 @@ function ExplorationCanvas({ rows, weaknesses, graph, selected, onSelect }: { ro
           <span className="text-xs font-semibold text-foreground">{t("범례")}</span>
           <span className="text-2xs text-muted-foreground">{t("전체 보기")}</span>
         </div>
-        <MiniMap
-          nodeColor={(node) => META[(node as GraphNode).data.kind]?.color ?? "var(--muted-foreground)"}
-          className="!m-0 !w-full !border !border-border !bg-card"
-          style={{ position: "static", width: "100%", height: "122px" }}
-          maskColor="oklch(0 0 0 / 0.06)"
-        />
-        <div className="flex flex-wrap gap-x-2.5 gap-y-1 border-t border-border pt-2 text-xs text-muted-foreground">
+        <div className="flex flex-wrap gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
           {(["goal", "intent", "fact", "finding", "asset", "evidence"] as RenderKind[]).map((kind) => <span key={kind} className="inline-flex items-center gap-1.5"><i className={cn("size-2.5 rounded-full", META[kind].bg)} />{t(META[kind].label)}</span>)}
         </div>
       </aside>
