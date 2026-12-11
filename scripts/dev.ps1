@@ -20,19 +20,28 @@ if ($docker) {
 }
 $compose = @('compose', '--project-directory', $product, '-p', 'tempera-console-dev',
     '-f', (Join-Path $product 'compose.yaml'))
+# Every Run needs the independent Gateway Controller: the Console asks it for a session
+# before the Agent starts, and an unreachable controller fails the start. It shares the
+# Console's network namespace (network_mode: service:console), so the two are always
+# created together and a half-started stack is what makes Run starts fail.
+$services = @('console', 'gateway-controller')
 $previousPort = $env:TEMPERA_PORT
 $previousBind = $env:TEMPERA_BIND_ADDR
 try {
     $env:TEMPERA_PORT = [string]$Port
     $env:TEMPERA_BIND_ADDR = '127.0.0.1'
     if ($Stop) {
-        & $cli @compose stop console
+        & $cli @compose stop @services
         if ($LASTEXITCODE -ne 0) { throw 'Console stop failed.' }
         return
     }
-    & $cli @compose up -d --no-build --pull never --wait --wait-timeout 90 console
+    & $cli @compose up -d --no-build --pull never --wait --wait-timeout 90 @services
     if ($LASTEXITCODE -ne 0) {
-        throw 'Console startup failed. Run docker compose build console first, then check Docker Desktop and the selected port.'
+        # PowerShell ends a statement at the newline: a continuation operator must close the
+        # previous line, never open the next one.
+        throw ('Tempera startup failed. If the image is stale run docker compose build console, then check ' +
+            'Docker Desktop and the selected port. The console and gateway-controller share one network ' +
+            'namespace and must be started together.')
     }
     Write-Host "Tempera Console: http://127.0.0.1:$Port/"
 } finally {

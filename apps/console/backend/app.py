@@ -736,8 +736,13 @@ def register(body: EnvironmentCreate, background_tasks: BackgroundTasks):
         try:
             auto_payload = _prepare_run_payload(auto_config)
             auto_run = orchestrator.start(auto_payload, idempotency_key=f"environment-register:{row['name']}:{uuid.uuid4().hex}")
-        except (HTTPException, ValueError) as exc:
-            detail = exc.detail if isinstance(exc, HTTPException) else str(exc)
+        except (HTTPException, ValueError, httpx.RequestError) as exc:
+            if isinstance(exc, HTTPException):
+                detail = exc.detail
+            elif isinstance(exc, httpx.RequestError):
+                detail = _gateway_unreachable_detail()
+            else:
+                detail = str(exc)
             raise HTTPException(409, f"환경은 등록됐지만 자동 Assessment를 시작하지 못했습니다: {detail}") from exc
         result["run"] = auto_run
     return result
@@ -1936,6 +1941,20 @@ def _prepare_run_payload(config: RunConfig, *, draft: bool = False) -> dict:
     return payload
 
 
+def _gateway_unreachable_detail() -> str:
+    """Every Run needs a Gateway session before the Agent starts; say why the start failed.
+
+    An unreachable controller used to escape as a bare 500 ("Request failed (500)" in the UI)
+    even though the request was fine - the dev stack simply had no gateway-controller
+    container next to the Console.
+    """
+    url = os.environ.get("TEMPERA_GATEWAY_CONTROLLER_URL") or "TEMPERA_GATEWAY_CONTROLLER_URL is unset"
+    return (
+        f"Gateway Controller에 연결할 수 없습니다 ({url}). 독립 관측 서비스가 실행 중인지 확인하세요. "
+        "개발 스택에서는 scripts\\dev.ps1이 console과 gateway-controller를 함께 기동합니다."
+    )
+
+
 @app.post("/api/runs/batch", status_code=202)
 def start_batch(config: RunConfig, request: Request):
     if not orchestrator:
@@ -1948,6 +1967,8 @@ def start_batch(config: RunConfig, request: Request):
         if exc.response.status_code == 429:
             raise HTTPException(409, "다른 Run이 Gateway 세션을 사용 중입니다(일시정지한 Run 포함). 그 Run을 종료한 뒤 다시 시작하세요.") from None
         raise
+    except httpx.RequestError:
+        raise HTTPException(503, _gateway_unreachable_detail()) from None
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
 
