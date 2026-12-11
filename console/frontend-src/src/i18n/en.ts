@@ -733,7 +733,6 @@ export const en: Record<string, string> = {
   "자격증명 사용": "Credential use",
   "기법 태그를 불러오는 중": "Loading technique tags",
   "기법 태그를 불러오지 못했습니다. 서버 연결을 확인한 뒤 다시 시도하세요.": "Could not load technique tags. Check the server connection and try again.",
-  "관측된 기법은 평가 Run에서만 집계됩니다": "Observed techniques are counted from assessment Runs only",
   "도달률 보기": "View reach rate",
   "오늘 마감": "Due today",
   "마지막 갱신 {time}": "Last updated {time}",
