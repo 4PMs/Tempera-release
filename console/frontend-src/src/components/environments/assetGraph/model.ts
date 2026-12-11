@@ -108,6 +108,9 @@ export function buildModel(data: EnvData[]): GraphModel {
 
     const techniqueName = new Map(techniques.map((item) => [item.id, item.name ?? ""]));
     for (const finding of findings) {
+      // "unmeasured" is a scenario's possible CWE that no Run here ever actually evaluated — a catalog placeholder,
+      // not a weakness this environment has. Drawing it as a bug-icon node would show vulnerabilities that were never found.
+      if (finding.status === "unmeasured") continue;
       const weakId = `weakness:${finding.id}`;
       const band = asBand(finding.score?.band);
       const existing = nodes.get(weakId);

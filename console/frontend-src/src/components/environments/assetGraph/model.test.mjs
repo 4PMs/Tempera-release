@@ -10,6 +10,12 @@ const data = [
   { env: { name: "empty" }, findings: [], techniques: [] },
 ];
 
+// A scenario's possible CWE that no Run here ever evaluated must not appear as a found weakness.
+const unmeasured = [{ env: { name: "untested" }, findings: [finding("CWE-287", { status: "unmeasured", before: { reached: 0, evaluated: 0 } })], techniques: [] }];
+const unmeasuredModel = buildModel(unmeasured);
+assert.equal(unmeasuredModel.nodes.find((node) => node.id === "weakness:CWE-287"), undefined, "an unmeasured CWE is not drawn as a weakness node");
+assert.deepEqual(unmeasuredModel.nodes.map((node) => node.id), ["environment:untested"]);
+
 assert.equal(hostnameOf("http://10.0.0.5:3000/x"), "10.0.0.5");
 assert.equal(hostnameOf("bank.local:8080"), "bank.local");
 
