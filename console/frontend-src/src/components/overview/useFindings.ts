@@ -3,6 +3,7 @@ import { useEnvironment } from "../../app/environment";
 import { rangeQuery, useTimeRange } from "../../lib/timeRange";
 import { api } from "../../api/client";
 import type { EnvironmentFindings } from "./findingsFeed";
+import { MOCK_DATA_ENABLED, MOCK_FINDINGS } from "../../app/mockData";
 
 /**
  * The home page's data: the environment chosen in the sidebar and what the red team reached in it. The header's time range narrows
@@ -19,6 +20,12 @@ export function useFindings(refreshKey: string, enabled = true) {
   useEffect(() => {
     if (!environment || !enabled) return;
     let stale = false;
+    if (MOCK_DATA_ENABLED) {
+      setData({ ...MOCK_FINDINGS, environment });
+      setFailed(false);
+      setUpdatedAt(Date.now());
+      return () => { stale = true; };
+    }
     api.getEnvironmentFindings(environment, { patch_id: "none", ...rangeQuery(range) })
       .then((next: EnvironmentFindings) => { if (!stale) { setData(next); setFailed(false); setUpdatedAt(Date.now()); } })
       .catch(() => { if (!stale) setFailed(true); });

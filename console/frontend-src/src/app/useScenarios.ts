@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { msg } from "../i18n";
 import { api } from "../api/client";
 import type { Scenario } from "../components/scenario/types";
+import { MOCK_DATA_ENABLED, MOCK_SCENARIOS } from "./mockData";
 
 /** Scenario catalogue. Editing screens patch it in place through setScenarios. */
 export function useScenarios() {
@@ -14,6 +15,11 @@ export function useScenarios() {
     let active = true;
     setLoading(true);
     setError(null);
+    if (MOCK_DATA_ENABLED) {
+      setScenarios(MOCK_SCENARIOS);
+      setLoading(false);
+      return () => { active = false; };
+    }
     api
       .getScenarios()
       .then((next) => { if (active) setScenarios(Array.isArray(next) ? next : []); })

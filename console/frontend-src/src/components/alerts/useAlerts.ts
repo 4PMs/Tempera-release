@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../../api/client";
 import { rangeQuery, useTimeRange } from "../../lib/timeRange";
 import { alertFromRow, type Alert, type AlertRow } from "./alertFeed";
+import { MOCK_ALERTS, MOCK_DATA_ENABLED } from "../../app/mockData";
 
 type Feed = { runs: number; total: number; truncated: boolean; alerts: AlertRow[] };
 const feedCache = new Map<string, Feed>();
@@ -22,6 +23,11 @@ export function useAlerts(refreshKey = "", watch = false) {
 
   useEffect(() => {
     let stale = false;
+    if (MOCK_DATA_ENABLED) {
+      setFeed({ runs: 12, total: MOCK_ALERTS.length, truncated: false, alerts: [] });
+      setFailed(false);
+      return () => { stale = true; };
+    }
     setFeed(feedCache.get(range) ?? null);
     api.getAlerts({ ...rangeQuery(range) })
       .then((next: Feed) => { if (!stale) { feedCache.set(range, next); setFeed(next); setFailed(false); } })
@@ -46,7 +52,8 @@ export function useAlerts(refreshKey = "", watch = false) {
     return () => window.removeEventListener(ALERTS_CHANGED_EVENT, onChanged);
   }, []);
 
-  const alerts: Alert[] = useMemo(() => (feed?.alerts ?? []).map(alertFromRow), [feed]);
+  const parsedAlerts = useMemo(() => (feed?.alerts ?? []).map(alertFromRow), [feed]);
+  const alerts: Alert[] = MOCK_DATA_ENABLED ? MOCK_ALERTS : parsedAlerts;
   const act = useCallback(async (ids: string[], action: "acknowledge" | "reopen", note?: string) => {
     await api.setAlertState({ alert_ids: ids, action, note });
     window.dispatchEvent(new Event(ALERTS_CHANGED_EVENT));
@@ -56,5 +63,5 @@ export function useAlerts(refreshKey = "", watch = false) {
     window.dispatchEvent(new Event(ALERTS_CHANGED_EVENT));
   }, []);
   const refresh = useCallback(() => window.dispatchEvent(new Event(ALERTS_CHANGED_EVENT)), []);
-  return { alerts, loading: !failed && feed == null, failed, truncated: feed?.truncated ?? false, total: feed?.total ?? 0, act, judge, refresh };
+  return { alerts, loading: MOCK_DATA_ENABLED ? false : !failed && feed == null, failed, truncated: feed?.truncated ?? false, total: MOCK_DATA_ENABLED ? MOCK_ALERTS.length : feed?.total ?? 0, act, judge, refresh };
 }
