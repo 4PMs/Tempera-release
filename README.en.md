@@ -24,7 +24,7 @@
   <img src="docs/readme/branding/bob-15th.png" alt="BoB 15th" height="72">
 </p>
 <p align="center">
-  <b>Team 4pm's</b> · BoB (Best of the Best) 15th cohort capstone project
+  <b>Team 4pm's</b> · BoB (Best of the Best) 15th cohort project
 </p>
 
 ---
