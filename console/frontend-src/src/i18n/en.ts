@@ -5424,4 +5424,7 @@ export const en: Record<string, string> = {
   "다시 확인": "Recheck",
   "부족한 증거": "Missing evidence",
   "안전": "Secure",
+  "앱 정보": "App info",
+  "검토 후보 {n}건": "{n} review candidates",
+  "증거에서 보기": "View in evidence",
 };

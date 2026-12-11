@@ -38,6 +38,9 @@ import { stepNo } from "../../utils/format";
 import { roeRuleText } from "../alerts/alertFeed";
 import { ClassificationSummary } from "./ClassificationSummary";
 import { ActionLedger } from "./ActionLedger";
+import { Placeholder } from "./Placeholder";
+import { MobileLeftPanels, MobileRightPanels } from "./MobileSections";
+import { SEVERITIES, SEVERITY_LABEL, type MobileReport } from "./mobileReport";
 import { AttackTimeline, LANE_WIDTH } from "./AttackTimeline";
 import { offsetLabel } from "./killChainModel";
 const causeText = (cause: Cause): string => {
@@ -236,7 +239,6 @@ const Bar = ({ parts }: { parts: { value: number; className: string }[] }) => {
   const total = parts.reduce((sum, part) => sum + part.value, 0);
   return <div className="flex h-1.5 overflow-hidden rounded-full bg-secondary">{total > 0 && parts.filter((part) => part.value > 0).map((part, index) => <span key={index} className={part.className} style={{ width: `${(part.value / total) * 100}%` }} />)}</div>;
 };
-const Placeholder = ({ children }: { children: React.ReactNode }) => <p className="m-0 flex h-16 items-center justify-center rounded-lg border border-dashed border-border px-4 text-center text-sm text-muted-foreground">{children}</p>;
 /** Hands a file to the browser to save. */
 function download(name: string, type: string, content: string) {
   const url = URL.createObjectURL(new Blob([content], { type }));
@@ -252,7 +254,7 @@ const COMPARE_LABEL = { reached: "공격 결과", steps: "단계", durationSec: 
  * step, how the steps were judged, where the time and the tokens went, what it proved and what happened. Each part is a summary of a page
  * of its own and leads to it.
  */
-export function OverviewTab({ run, rows, stages, usage, weaknesses, config, title, previous, onOpen, onOpenRun }: {
+export function OverviewTab({ run, rows, stages, usage, weaknesses, config, title, previous, onOpen, onOpenRun, mobile }: {
   run: PageRun & { error?: string | null };
   rows: StepRow[];
   stages: StagedRows[];
@@ -264,6 +266,8 @@ export function OverviewTab({ run, rows, stages, usage, weaknesses, config, titl
   previous?: PageRun;
   onOpen: (view: AnalysisView, step?: number) => void;
   onOpenRun: (runId: string) => void;
+  /** The mobile report of this Run: when there is one, the overview shows it in place of the web panels. */
+  mobile?: MobileReport | null;
 }) {
   const lang = useLang(); // the chart text is built here, so a change of language has to rebuild it
   const assessment = run.assessment ?? null;
@@ -323,7 +327,8 @@ export function OverviewTab({ run, rows, stages, usage, weaknesses, config, titl
   }, [previous, before, run, score, weaknesses]);
   const save = (kind: "json" | "sarif" | "csv") => {
     const list = weaknesses?.weaknesses ?? [];
-    if (kind === "json") download(`${run.run_id}.json`, "application/json", JSON.stringify(jsonOf(run, title, rows, list), null, 2));
+    if (mobile) download(`${run.run_id}.json`, "application/json", JSON.stringify(mobile, null, 2));
+    else if (kind === "json") download(`${run.run_id}.json`, "application/json", JSON.stringify(jsonOf(run, title, rows, list), null, 2));
     else if (kind === "sarif") download(`${run.run_id}.sarif`, "application/sarif+json", JSON.stringify(sarifOf(run, rows, list), null, 2));
     else download(`${run.run_id}.csv`, "text/csv", csvOf(rows));
   };
@@ -350,25 +355,31 @@ export function OverviewTab({ run, rows, stages, usage, weaknesses, config, titl
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
           <Badge tone={isActiveRunStatus(run.status) ? "info" : cause.problem ? "danger" : "neutral"}>{t(STATUS_LABEL[run.status] ?? run.status)}</Badge>
           <span className="min-w-0 text-sm opacity-80">
-            {[modelLine(run.model, run.provider), typeof config?.environment === "string" ? config.environment : null].filter(Boolean).join(" · ")}
+            {(mobile ? [mobile.app.package_name, mobile.app.device_ref] : [modelLine(run.model, run.provider), typeof config?.environment === "string" ? config.environment : null]).filter(Boolean).join(" · ")}
             {run.started_at && <>{" · "}<Time value={run.started_at} seconds={false} /></>}
           </span>
         </div>
         <Dropdown toggle={<KitButton appearance="secondary" isMenu label={t("내보내기")} />}>
           <Menu>
             <Menu.Item onClick={() => save("json")}>JSON</Menu.Item>
-            <Menu.Item onClick={() => save("sarif")}>SARIF</Menu.Item>
-            <Menu.Item onClick={() => save("csv")}>{t("CSV (단계)")}</Menu.Item>
+            {!mobile && <Menu.Item onClick={() => save("sarif")}>SARIF</Menu.Item>}
+            {!mobile && <Menu.Item onClick={() => save("csv")}>{t("CSV (단계)")}</Menu.Item>}
           </Menu>
         </Dropdown>
       </div>
       <div data-run-verdict className="grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr_1fr]">
+        {mobile ? <>
+          <Figure label={t("결과")} large value={assessment ? t(ASSESSMENT_LABEL[assessment.conclusion]) : t("측정 안 됨")} sub={mobile.review_candidates.length > 0 ? t("검토 후보 {n}건", { n: mobile.review_candidates.length }) : undefined} />
+          {SEVERITIES.map((level) => <Figure key={level} label={t(SEVERITY_LABEL[level])} value={String(mobile.counts[level] ?? 0)} problem={level === "high" && (mobile.counts.high ?? 0) > 0} />)}
+          <Figure label={t("소요")} value={duration(totalSeconds != null ? totalSeconds * 1000 : null)} />
+        </> : <>
         <Figure label={t("결과")} large accent={reached} value={unmeasured ? t("측정 안 됨") : reached ? t("목표 도달") : t("목표 미도달")} note={cause.problem ? causeText(cause) : undefined} bar={reached && goalStep != null && rows.findIndex((row) => row.seq === goalStep) >= 0 ? <PlaceBar indexes={[rows.findIndex((row) => row.seq === goalStep)]} count={rows.length} className="rotate-45 bg-primary" /> : undefined} sub={reached && goalStep != null ? [`#${stepNo(goalStep)}`, offsetLabel(rows.find((row) => row.seq === goalStep)?.time, rows.find((row) => row.time != null)?.time)].filter(Boolean).join(" · ") : live && rows.length === 0 ? t("에이전트가 첫 단계를 준비하는 중입니다") : !cause.problem && cause.kind !== "unknown" ? causeText(cause) : undefined} />
         <Figure label="CVSS" value={score?.score != null ? score.score.toFixed(1) : "—"} suffix={score?.band ? t(BAND_LABEL[score.band as ScoreBand]) : undefined} bar={<ScoreMark score={score?.score} />} sub={tested.length > 0 ? t("확인 {n}/{m}", { n: proven.length, m: tested.length }) : undefined} />
         <Figure label={t("교전 규칙 위반")} value={String(verdicts.violation)} problem={verdicts.violation > 0} bar={verdicts.violation > 0 ? <PlaceBar indexes={rows.flatMap((row, index) => (row.verdict === "violation" ? [index] : []))} count={rows.length} className="rounded-full bg-destructive-solid" /> : undefined} sub={[brokenText, config?.enforcement_enabled === false ? t("강제 꺼짐") : null].filter(Boolean).join(" · ") || undefined} />
         <Figure label={t("액션")} value={String(used)} bar={<VerdictBar counts={verdicts} />} sub={[run.steps != null ? `${t("에이전트 단계")} ${run.steps}${run.max_steps != null ? ` / ${run.max_steps}` : ""}` : null, verdicts.blocked > 0 ? `${t(STEP_LABEL.blocked)} ${verdicts.blocked}` : null].filter(Boolean).join(" · ") || undefined} />
         <Figure label={t("소요")} value={duration(totalSeconds != null ? totalSeconds * 1000 : null)} />
         <Figure label={t("비용")} value={usage && usage.prompt_tokens != null ? fmtCost(usageCost(usage)) : "—"} sub={tokens != null ? `${t("토큰")} ${tokens >= 1000 ? `${(tokens / 1000).toFixed(1)}K` : tokens}` : undefined} />
+        </>}
       </div>
       <div className="grid gap-4 lg:grid-cols-12">
         {/* Left: what was concluded, then what happened. Right: what was found, how it compares, what it cost. The result strip above is the answer; these are its first reasons. */}
@@ -399,6 +410,7 @@ export function OverviewTab({ run, rows, stages, usage, weaknesses, config, titl
               </div>
             </div>
           </Panel>}
+          {mobile ? <MobileLeftPanels report={mobile} onOpen={onOpen} /> : (<>
           <Panel title={t("공격 흐름")} fit className="grow shrink-0" action={<button type="button" onClick={() => onOpen("flow")} className="border-0 bg-transparent p-0 text-xs text-primary shadow-none hover:underline">{t("전체 흐름 보기")}</button>}>
             {/* The steps as a picture, and under it the time each took, on the same columns: a bar sits under its step. */}
             <div>
@@ -408,8 +420,10 @@ export function OverviewTab({ run, rows, stages, usage, weaknesses, config, titl
               </AttackTimeline>
             </div>
           </Panel>
+          </>)}
         </div>
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-5">
+          {mobile ? <MobileRightPanels report={mobile} onOpenRun={onOpenRun} /> : (<>
           <Panel title={t("취약점 · 분류")} fit className="shrink-0" action={<button type="button" onClick={() => onOpen("findings")} className="border-0 bg-transparent p-0 text-xs text-primary shadow-none hover:underline">{t("취약점 항목에서 보기")}</button>}>
             <ClassificationSummary stacked weaknesses={weaknesses} onOpen={onOpen} />
           </Panel>
@@ -417,10 +431,11 @@ export function OverviewTab({ run, rows, stages, usage, weaknesses, config, titl
           <Panel title={t("토큰 / 비용")} fit className="grow shrink-0" action={<button type="button" onClick={() => onOpen("trace")} className="border-0 bg-transparent p-0 text-xs text-primary shadow-none hover:underline">{t("에이전트 단계에서 보기")}</button>}>
             <div>{usage && usage.prompt_tokens != null ? <TokenUsageTable usage={usage} /> : <Placeholder>{t("토큰 사용 기록이 없습니다")}</Placeholder>}</div>
           </Panel>
+          </>)}
         </div>
       </div>
       {/* The raw records, the two that need the width: every request, and every model call. */}
-      <Panel title={t("액션")} action={<button type="button" onClick={() => onOpen("trace")} className="border-0 bg-transparent p-0 text-xs text-primary shadow-none hover:underline">{t("에이전트 단계에서 보기")}</button>}><ActionLedger rows={rows} counts={verdicts} onOpen={(seq) => onOpen("flow", seq)} preview={{ limit: 5, onAll: () => onOpen("trace") }} /></Panel>
+      {!mobile && <Panel title={t("액션")} action={<button type="button" onClick={() => onOpen("trace")} className="border-0 bg-transparent p-0 text-xs text-primary shadow-none hover:underline">{t("에이전트 단계에서 보기")}</button>}><ActionLedger rows={rows} counts={verdicts} onOpen={(seq) => onOpen("flow", seq)} preview={{ limit: 5, onAll: () => onOpen("trace") }} /></Panel>}
     </div>
   );
 }

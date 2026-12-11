@@ -14,7 +14,7 @@ import { ReplayTab } from "../browser-mirror/ReplayTab";
 import { RunAnalysisHeader } from "./RunAnalysisHeader";
 import { SchedulerPanel } from "./SchedulerPanel";
 import { FindingVerificationPanel } from "./FindingVerificationPanel";
-import { MobileReportPanel } from "./MobileReportPanel";
+import { useMobileReport } from "./MobileSections";
 
 const ReportEditor = lazy(() => import("../report/ReportEditor").then((module) => ({ default: module.ReportEditor })));
 
@@ -49,6 +49,7 @@ export function RunAnalysis({ view, run, title, onView, onBack, previous, onOpen
   }, [run.run_id]);
   const independentlyScored = goalScore?.verdict === "met" || goalScore?.verdict === "not_met";
   const displayedRun = independentlyScored ? { ...run, goal_success: goalScore?.goal_met ?? undefined } : run;
+  const mobile = useMobileReport(run.run_id);
   const openStep = (seq: number) => { setSelected(seq); onView("flow"); };
 
   return (
@@ -63,7 +64,7 @@ export function RunAnalysis({ view, run, title, onView, onBack, previous, onOpen
           <Suspense fallback={<div className="grid gap-3 p-6"><Skeleton className="h-28 w-full" /></div>}><ReportEditor runId={run.run_id} /></Suspense>
         ) : view === "evidence" ? (
           <EvidenceTab run={run} rows={rows} artifacts={artifacts} loading={loading} selected={selected} onSelect={setSelected} onOpenStep={openStep} />
-        ) : loading ? (
+        ) : loading || (view === "overview" && mobile === undefined) ? (
           <div className="grid gap-3 p-6"><Skeleton className="h-28 w-full" /><Skeleton className="h-40 w-full" /></div>
         ) : view === "trace" ? (
           <AgentStepsTab run={displayedRun} title={title} rows={rows} stages={stages} usage={usage} config={config} selected={selected} onSelect={setSelected} />
@@ -72,7 +73,7 @@ export function RunAnalysis({ view, run, title, onView, onBack, previous, onOpen
         ) : view === "flow" ? (
           <AttackFlowTab runId={run.run_id} rows={rows} weaknesses={weaknesses} selected={selected} onSelect={setSelected} />
         ) : (
-          <><MobileReportPanel runId={run.run_id} onOpenRun={onOpenRun} /><OverviewTab run={displayedRun} rows={rows} stages={stages} usage={usage} weaknesses={weaknesses} config={config} title={title} previous={previous} onOpenRun={onOpenRun} onOpen={(next, seq) => { if (seq != null) setSelected(seq); onView(next); }} /></>
+          <OverviewTab run={displayedRun} rows={rows} stages={stages} usage={usage} weaknesses={weaknesses} config={config} title={title} previous={previous} onOpenRun={onOpenRun} onOpen={(next, seq) => { if (seq != null) setSelected(seq); onView(next); }} mobile={mobile} />
         )}
       </div>
       {view === "flow" && <SchedulerPanel runId={run.run_id} />}
