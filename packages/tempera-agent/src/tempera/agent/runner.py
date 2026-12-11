@@ -545,6 +545,15 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
     approval_gate = None if capability_only else _build_approval_gate(config, run_dir)
     if approval_gate is not None and getattr(approval_gate, "judge", None) is not None:
         approval_gate.judge.usage_log = usage_log
+    session_state_key = os.environ.get("TEMPERA_SESSION_STATE_KEY", "").strip()
+    session_state_path = Path(os.environ.get("TEMPERA_SESSION_STATE_PATH", str(run_dir / "session-state.enc")))
+    if session_state_key:
+        try:
+            session_manager.restore_encrypted(session_state_path, session_state_key)
+        except ValueError:
+            # A missing/rotated host key must not turn a resumable Run into a crash;
+            # the next authenticated step will report the lost session explicitly.
+            pass
     boundary = ActionBoundary(
         store, scope, response_filter, transport,
         approval_gate=approval_gate,
@@ -955,6 +964,11 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
     finally:
         if control_channel is not None:
             control_channel.close()
+        if session_state_key:
+            try:
+                session_manager.save_encrypted(session_state_path, session_state_key)
+            except (OSError, ValueError):
+                pass
         session_manager.close()
     # This session is over unless the operator paused it: open goals are reported as concluded (inconclusive /
     # policy_limited with a reason), not as work in progress. The task itself stays resumable.

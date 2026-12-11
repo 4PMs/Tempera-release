@@ -355,7 +355,7 @@ class HttpSessionManager:
             "version": 1,
             "sessions": {
                 ref: {
-                    "origin": list(origin) if origin is not None else None,
+                    "origin": list(self._origins.get(ref)) if self._origins.get(ref) is not None else None,
                     "headers": dict(session.headers),
                     "cookies": [
                         {
@@ -415,7 +415,9 @@ class HttpSessionManager:
         for ref, item in sessions.items():
             if not isinstance(ref, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", ref):
                 continue
-            if ref in self._sessions or not isinstance(item, dict):
+            if ref != "anonymous" and ref in self._sessions:
+                continue
+            if not isinstance(item, dict):
                 continue
             origin_value = item.get("origin")
             origin = tuple(origin_value) if isinstance(origin_value, list) and len(origin_value) == 3 else None
@@ -425,7 +427,7 @@ class HttpSessionManager:
                 bound_origin = (origin[0], origin[1], origin[2])
             else:
                 bound_origin = None
-            session = self._new_session()
+            session = self._sessions.get(ref) or self._new_session()
             headers = item.get("headers")
             if isinstance(headers, dict) and all(isinstance(name, str) and isinstance(value, str) for name, value in headers.items()):
                 session.headers.update(headers)
@@ -440,7 +442,7 @@ class HttpSessionManager:
                         continue
                     session.cookies.set(cookie["name"], cookie["value"], domain=domain, path=cookie_path, secure=bool(cookie.get("secure", False)))
             self._sessions[ref] = session
-            self._locks[ref] = RLock()
+            self._locks.setdefault(ref, RLock())
             self._origins[ref] = bound_origin
             self._verified_principals[ref] = item.get("verified_principal") if isinstance(item.get("verified_principal"), str) else None
         secret_refs = state.get("secret_refs")

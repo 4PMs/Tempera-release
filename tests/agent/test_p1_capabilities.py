@@ -18,6 +18,27 @@ def test_http_session_manager_keeps_cookie_jar_origin_bound_and_opaque():
         manager.close()
 
 
+def test_http_session_manager_round_trips_encrypted_state(tmp_path):
+    from cryptography.fernet import Fernet
+    from tempera.executor.http_session_manager import HttpSessionManager
+
+    key = Fernet.generate_key()
+    state = tmp_path / "session-state.enc"
+    manager = HttpSessionManager()
+    manager.register("auth", origin="https://target.test", cookies={"sid": "secret"})
+    manager.save_encrypted(state, key)
+    assert b"secret" not in state.read_bytes()
+    manager.close()
+
+    restored = HttpSessionManager()
+    try:
+        assert restored.restore_encrypted(state, key)
+        with restored.locked("auth", url="https://target.test/app") as session:
+            assert session.cookies.get("sid", domain="target.test", path="/") == "secret"
+    finally:
+        restored.close()
+
+
 def test_container_shell_defaults_to_read_only_allowlist():
     from tempera.executor.container_shell_executor import ContainerShellExecutor
     from tempera.state.agent_state import ActionProposal

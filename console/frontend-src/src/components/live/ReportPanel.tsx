@@ -11,6 +11,10 @@ type Finding = {
 };
 type Reached = { id?: string; name?: string; state?: string; url?: string };
 type Report = {
+  persisted?: boolean;
+  revision?: number;
+  updated_at?: string;
+  updated_by?: string;
   doc?: { title?: string; executive_summary?: string; scope?: { targets?: string[]; duration_sec?: number | null } };
   findings?: Finding[];
   derived?: {
@@ -99,7 +103,9 @@ export function ReportPanel({ runId, live, idle = false }: { runId: string; live
   const facts = integrityFacts(report.doc?.executive_summary);
   const usage = derived.usage ?? {};
   const roe = derived.roe_compliance?.overall_assessment;
+  const persistence = report.persisted === true ? t("자동 저장됨") : t("임시 보고서");
   const meta = [
+    !live ? persistence : "",
     idle ? t("대기") : live ? t("진행 중") : STATUS[derived.run?.status ?? ""] ? t(STATUS[derived.run?.status ?? ""]) : "",
     derived.run?.steps ? t("{n}단계", { n: derived.run.steps }) : "",
     length(derived.run?.duration_sec ?? report.doc?.scope?.duration_sec),

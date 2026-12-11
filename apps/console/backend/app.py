@@ -2864,7 +2864,7 @@ def _inventory_build(root):
     catalog = {"agent": {}, "gateway": {}}
     for source in catalog:
         catalog[source].update(value.get(source) or {})
-    skipped_names = {".inventory.json", ".gateway-check.json", "provider.key.enc",
+    skipped_names = {".inventory.json", ".gateway-check.json", "provider.key.enc", "session-state.enc",
                      "tasks.sqlite3", "tasks.sqlite3-wal", "tasks.sqlite3-shm"}
     count = 0
     for candidate in root.rglob("*"):
@@ -3573,7 +3573,7 @@ def report_view(run_id: str):
         return payload
     payload = _build_run_report(run_id)
     status = ((payload.get("customer_sources") or {}).get("run") or {}).get("status")
-    if status in {"completed", "failed", "partial", "stopped", "invalid", "interrupted"}:
+    if status not in {"queued", "starting", "running", "stopping", "paused", "waiting"}:
         try:
             stored = store.save_run_report(run_id, payload, updated_by="console-lazy")
         except Exception:  # noqa: BLE001 - a report read must remain available if persistence is temporarily locked
