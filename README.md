@@ -103,8 +103,8 @@ BoB(Best of the Best) 15기 1·2차 발표 자료 원문은 [docs/presentations]
 <p><b>Run 요약.</b> 결과, CVSS, 교전 규칙 위반, 소요 시간·비용, 분류된 취약점을 한 화면에 정리합니다.</p>
 </td>
 <td width="50%" valign="top">
-<img src="docs/readme/screenshots/attack-flow.png" alt="Attack Surface Graph" width="100%">
-<p><b>공격 표면 그래프.</b> Agent가 실제로 건드린 엔드포인트를 네트워크 그래프로 펼쳐, 공격 표면이 어떻게 넓어졌는지 한눈에 봅니다.</p>
+<img src="docs/readme/screenshots/attack-flow.png" alt="Exploration Attack Graph" width="100%">
+<p><b>공격 그래프.</b> Goal·Intent·Fact·Asset·Evidence·Finding 노드로 Agent의 추론 과정 전체를 펼쳐, 어떤 관찰이 어떤 결론으로 이어졌는지 그대로 추적합니다.</p>
 </td>
 </tr>
 <tr>
