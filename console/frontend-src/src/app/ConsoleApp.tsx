@@ -212,7 +212,8 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
   })();
   const runTitle = (run: { scenario?: string; run_id: string }) => {
     const scenario = scenarios.find((item) => item.id === run.scenario);
-    return scenario?.title && scenario.title !== scenario.id ? `${scenario.id} · ${scenario.title}` : run.scenario ?? run.run_id;
+    // A quick-Run with no catalog scenario stores "" (not absent), and "" ?? x still is "" — fall back on emptiness, not just nullishness.
+    return scenario?.title && scenario.title !== scenario.id ? `${scenario.id} · ${scenario.title}` : run.scenario || run.run_id;
   };
   // A Run that is still going opens on its live page; a finished one on its analysis.
   const openRunStep = (runId: string, seq?: number) => { if (seq == null) openRunDetail(runId); else { setPendingStep(runId, seq); navigate({ page: "monitor", runId }); } };
