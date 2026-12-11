@@ -19,7 +19,7 @@ from ipaddress import ip_address
 from math import isfinite
 from pathlib import Path
 from threading import Lock
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 from uuid import uuid4
 
 from dotenv import load_dotenv
@@ -109,6 +109,60 @@ from tempera.verification import GatewayEvidenceReader, RuleBasedVerifier, TaskE
 from tempera.verification.semantic import HybridVerifier, SemanticUsage
 
 _DATABASE = "tasks.sqlite3"
+def _surface_candidates_from_observations(observations, base_url: str, allowed_hosts: tuple[str, ...]):
+    candidates = []
+    seen = set()
+    for observation in observations or ():
+        if not isinstance(observation, dict):
+            continue
+        origin = observation.get("target") or base_url
+        for script in observation.get("observed_scripts", ()) or ():
+            url = urljoin(origin, str(script))
+            if url in seen or urlsplit(url).hostname not in allowed_hosts:
+                continue
+            seen.add(url)
+            candidates.append({"url": url, "kind": "html_script", "method": "GET"})
+        for form in observation.get("observed_forms", ()) or ():
+            if not isinstance(form, dict) or not form.get("action"):
+                continue
+            url = urljoin(origin, str(form["action"]))
+            if url in seen or urlsplit(url).hostname not in allowed_hosts:
+                continue
+            seen.add(url)
+            method = str(form.get("method") or "GET").upper()
+            fields = form.get("fields") or form.get("controls") or ()
+            if isinstance(fields, (list, tuple)):
+                fields = ",".join(
+                    str(item.get("name")) for item in fields
+                    if isinstance(item, dict) and item.get("name") and not item.get("hidden")
+                ) if any(isinstance(item, dict) for item in fields) else ",".join(
+                    str(item) for item in fields if item
+                )
+            candidates.append({"url": url, "kind": "html_form", "method": method,
+                               "body_kind": "form", "fields": str(fields)})
+        action = observation.get("observed_action")
+        if isinstance(action, dict) and action.get("value"):
+            url = urljoin(origin, str(action["value"]))
+            if url not in seen and urlsplit(url).hostname in allowed_hosts:
+                seen.add(url)
+                candidates.append({"url": url, "kind": "observed_action", "method": "POST",
+                                   "body_kind": "form", "fields": ""})
+    return candidates
+
+
+def _save_surface_candidates(path: Path, candidates) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(list(candidates or ()), ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _load_surface_candidates(path: Path):
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, ValueError):
+        return []
+    return value if isinstance(value, list) else []
+
+
 def _resolved_max_run_seconds(runtime: dict) -> int:
     """TaskStore treats a task's stored timeout_seconds==0 as no deadline (see storage/task_store.py:649),
     and the Console/scenario paths already pass an explicit 0 through unchanged. Only an absent or

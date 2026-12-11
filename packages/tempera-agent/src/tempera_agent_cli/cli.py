@@ -576,6 +576,19 @@ def _inspect_loaded(
     destructive_actions = bool(
         scope.get("destructive_actions", execution_profile == "autonomous")
     )
+    configured_hosts = scope.get("allowed_hosts", [host])
+    configured_protocols = scope.get("allowed_protocols", [scheme])
+    configured_ports = scope.get("allowed_ports", [port])
+    if (
+        not isinstance(configured_hosts, list)
+        or not all(isinstance(value, str) and value.strip() for value in configured_hosts)
+        or not isinstance(configured_protocols, list)
+        or not all(value in {"http", "https"} for value in configured_protocols)
+        or not isinstance(configured_ports, list)
+        or not all(isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 65535
+                   for value in configured_ports)
+    ):
+        raise ValueError("scope.allowed_hosts/protocols/ports must be valid non-empty lists")
     summary = {
         "config": str(config_path),
         "target": target,
@@ -586,8 +599,8 @@ def _inspect_loaded(
         "constraints": [{"kind": kind, "text": text}
                         for kind, text in constraints],
         "scope": {
-            "hosts": [host],
-            "protocols": [scheme],
+            "hosts": configured_hosts,
+            "protocols": configured_protocols,
             "ports": scope_ports,
             "destructive_actions": destructive_actions,
             "http_rules": [rule.to_dict() for rule in http_rules],

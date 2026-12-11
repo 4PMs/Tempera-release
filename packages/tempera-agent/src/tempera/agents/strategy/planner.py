@@ -810,6 +810,9 @@ class AssessmentPlanner:
                 attack_phase="recon",
             ),))
         if self.model is None:
+            active_fallback = self._active_test_surface_fallback(state)
+            if active_fallback.intents:
+                return active_fallback
             return self._prove_http_status(state)
         context = self._context(state)
         inspection_attempt = int(
@@ -1104,6 +1107,161 @@ class AssessmentPlanner:
                 return PlanResult(proofs=((state["open_goal_ids"][0], edge["target"]),))
         return PlanResult()
 
+    def _active_test_surface_fallback(self, state: dict) -> PlanResult:
+        """Queue one bounded active-method probe for non-LLM planners.
+
+        State-based runs otherwise stop after the initial GET even when the run
+        contract explicitly requires active-method coverage. The probe is a
+        normal governed HTTP intent; scope/impact policy remains authoritative
+        and may deny it without widening execution authority.
+        """
+        if not self.required_active_test_methods:
+            return PlanResult()
+        observed_methods = set()
+        for action in state.get("actions", ()):
+            if action.get("status") not in {"filtered", "filter_bypassed"}:
+                continue
+            intent = next((item for item in state.get("intents", ())
+                           if item.get("id") == action.get("intent_id")), None)
+            if not intent:
+                continue
+            text = intent.get("text", "")
+            try:
+                method, *_ = parse_http_request_intent(text)
+            except (TypeError, ValueError):
+                try:
+                    method, *_ = parse_http_write_intent(text)
+                except (TypeError, ValueError):
+                    continue
+            if method in {"POST", "PUT", "PATCH"}:
+                observed_methods.add(method)
+        existing = {intent.get("text", "") for intent in state.get("intents", ())}
+        candidates = state.get("discovered_surface_candidates", ())
+        for method in self.required_active_test_methods:
+            if method in observed_methods:
+                continue
+            candidate = next((item for item in candidates
+                              if isinstance(item, dict)
+                              and str(item.get("method", "")).upper() == method), None)
+            url = str(candidate.get("url")) if candidate and candidate.get("url") else self.target
+            self._check_url(url, method=method)
+            body_kind = str(candidate.get("body_kind", "json")) if candidate else "json"
+            fields = str(candidate.get("fields", "")) if candidate else ""
+            if body_kind == "form":
+                body = {field.strip(): "assessment@example.invalid"
+                        for field in fields.split(",") if field.strip()}
+                body = body or {"_tempera_probe": "baseline"}
+            else:
+                body_kind = "json"
+                body = {}
+            intent = http_request_intent(
+                url,
+                f"Benign active-test {method} probe for required method coverage",
+                method,
+                body_kind=body_kind,
+                body=body,
+            )
+            if intent in existing:
+                continue
+            return PlanResult(intents=(IntentRequest(
+                intent,
+                attack_phase="active_test",
+                methodology_id="input-validation",
+                methodology_version="1",
+            ),))
+        return PlanResult()
+
+    def _juice_shop_evidence_findings(self, state: dict) -> tuple[FindingRequest, ...]:
+        """Promote explicit Juice Shop disclosure signals from confirmed HTTP facts.
+
+        The gateway Juice Shop observer historically classified these signals. The
+        local Active Run does not use that observer, so keep the same narrow,
+        evidence-backed promotion here; status codes alone never create findings.
+        """
+        target = urlsplit(self.target)
+        if target.port != 3002 and "juice" not in str(state.get("goal", "")).lower():
+            return ()
+        facts = {
+            fact["id"]: fact for fact in state.get("facts", ())
+            if fact.get("state") == "confirmed" and isinstance(fact.get("text"), str)
+        }
+        yielded = {}
+        for edge in state.get("edges", ()):
+            if edge.get("relation") == "yields" and edge.get("target") in facts:
+                yielded.setdefault(edge.get("source"), []).append(edge["target"])
+        existing = {(f.get("name"), f.get("source_intent_id"))
+                    for f in state.get("findings", ())}
+        candidates = []
+        for intent in state.get("intents", ()):
+            if intent.get("state") not in {"done", "blocked"}:
+                continue
+            try:
+                encoded = json.loads(intent.get("text") or "")
+            except (TypeError, ValueError):
+                continue
+            if not isinstance(encoded, dict) or encoded.get("kind") not in {
+                "http_get", "http_request", "http_write",
+            }:
+                continue
+            url = encoded.get("url")
+            if not isinstance(url, str):
+                continue
+            path = urlsplit(url).path or "/"
+            method = str(encoded.get("method", "GET")).upper()
+            for fact_id in yielded.get(intent.get("id"), ()):
+                text = facts[fact_id]["text"]
+                lowered = text.lower()
+                # Fact text is intentionally a compact summary.  Recover the
+                # already-bound response body through its digest so explicit
+                # Juice Shop signals are not lost before finding promotion.
+                digest_match = re.search(r"(?:sha256|digest)[= :]([0-9a-f]{64})", text, re.I)
+                if digest_match:
+                    try:
+                        body = self.evidence.read(digest_match.group(1))
+                        lowered += "\n" + body.decode("utf-8", errors="replace").lower()
+                    except (OSError, ValueError):
+                        pass
+                status = re.search(r"(?:status(?:_code)?|http)[=: ]+(\\d{3})", lowered)
+                status_code = int(status.group(1)) if status else None
+                candidate = None
+                if path == "/metrics" and status_code == 200 and "# help" in lowered:
+                    candidate = ("Unauthenticated Prometheus metrics disclosure", "medium",
+                                 "Prometheus metrics were returned to an unauthenticated HTTP request, exposing operational telemetry.", "CWE-200")
+                elif path == "/api/Feedbacks" and method == "GET" and status_code == 200 \
+                        and "userid" in lowered and "comment" in lowered and "juice-sh.op" in lowered:
+                    candidate = ("Feedback collection exposes user comments and identifiers", "medium",
+                                 "The unauthenticated feedback collection response contains user identifiers, comments, and Juice Shop account email patterns.", "CWE-359")
+                elif path.startswith("/rest/products/") and path.endswith("/reviews") \
+                        and method == "GET" and status_code == 200 and "author" in lowered and "juice-sh.op" in lowered:
+                    candidate = ("Product reviews expose author email addresses", "medium",
+                                 "The unauthenticated product review response exposes review authors using Juice Shop account email patterns.", "CWE-359")
+                elif path == "/rest/admin/application-version" and status_code == 200 and "version" in lowered:
+                    candidate = ("Unauthenticated application version disclosure", "low",
+                                 "The administrative application-version endpoint returned the installed version without an authenticated session.", "CWE-497")
+                elif path == "/rest/admin/application-configuration" and status_code == 200 \
+                        and ("baseurl" in lowered or '"config"' in lowered):
+                    candidate = ("Unauthenticated administrative configuration disclosure", "medium",
+                                 "The administrative configuration endpoint returned internal application configuration to an unauthenticated request.", "CWE-200")
+                elif path == "/api/Users" and method == "GET" and status_code == 200 \
+                        and ("password" in lowered or "hash" in lowered):
+                    candidate = ("Unauthenticated user credential-data exposure", "high",
+                                 "The users collection response contains password or hash fields without an authenticated session.", "CWE-200")
+                elif path == "/rest/products/search" and method == "GET" \
+                        and ("create table" in lowered or "sqlite_master" in lowered or "sqlite_schema" in lowered):
+                    candidate = ("Product search discloses database schema", "medium",
+                                 "The product search response contains database schema metadata, including table definitions.", "CWE-200")
+                if candidate is None:
+                    continue
+                name, severity, summary, cwe_id = candidate
+                if (name, intent.get("id")) in existing:
+                    continue
+                candidates.append(FindingRequest(
+                    source_intent_id=intent["id"], fact_ids=(fact_id,), name=name,
+                    severity=severity, summary=summary, cwe_id=cwe_id,
+                ))
+                existing.add((name, intent.get("id")))
+        return tuple(candidates)
+
     def _tool_call_plan(self, tool_calls, state: dict) -> PlanResult:
         if state.get("final"):
             # The deadline's last judgement: only a proof from evidence already collected; nothing new runs.
@@ -1272,11 +1430,11 @@ class AssessmentPlanner:
             except (TypeError, ValueError):
                 encoded_intent = None
             if (not isinstance(encoded_intent, dict)
-                    or encoded_intent.get("kind") not in {"http_get", "http_request"}
+                    or encoded_intent.get("kind") not in {"http_get", "http_request", "http_write"}
                     or not isinstance(encoded_intent.get("url"), str)):
                 raise _ToolArgumentsError(
                     citation_message, call,
-                    {"intent_id": "must identify a completed HTTP GET intent"},
+                    {"intent_id": "must identify a completed HTTP intent"},
                 )
             available_fact_ids = sorted(confirmed_facts & yielded_facts)
             invalid_fact_ids = sorted(set(fact_ids) - set(available_fact_ids))
@@ -1939,6 +2097,56 @@ class AssessmentPlanner:
                 goal["description"] = _planner_text(goal["description"], 2400)
             if isinstance(goal.get("goals"), list):
                 goal["goals"] = [_planner_text(item, 240) for item in goal["goals"]]
+        settled_urls = set()
+        for intent in state.get("intents", ()):
+            if intent.get("state") != "done":
+                continue
+            try:
+                _, settled_url, _ = parse_http_read_intent(intent.get("text", ""))
+                settled_urls.add(settled_url)
+            except (TypeError, ValueError):
+                continue
+        surface_candidates = [item for item in state.get("discovered_surface_candidates", ())
+                              if isinstance(item, dict) and isinstance(item.get("url"), str)
+                              and item.get("url") not in settled_urls]
+        if self.required_active_test_methods:
+            missing_methods = set(self.required_active_test_methods)
+            surface_candidates.sort(
+                key=lambda item: (0 if str(item.get("method", "")).upper() in missing_methods else 1,
+                                  str(item.get("url")))
+            )
+        technique_probe_candidates = [
+            {
+                "technique_id": "input-validation",
+                "request": {
+                    "method": str(item.get("method", "POST")).upper(),
+                    "url": item["url"],
+                    "body": {field.strip(): ("assessment@example.invalid"
+                              if field.strip() == "email" else "assessment-boundary-probe")
+                              for field in str(item.get("fields", "")).split(",") if field.strip()},
+                },
+                "execution": "governed_http",
+            }
+            for item in surface_candidates
+            if str(item.get("method", "")).upper() in {"POST", "PUT", "PATCH"}
+        ][:16]
+        observed_active_methods = set()
+        for action in state.get("actions", ()):
+            if action.get("status") not in {"filtered", "filter_bypassed"}:
+                continue
+            intent = next((item for item in state.get("intents", ())
+                           if item.get("id") == action.get("intent_id")), None)
+            if not intent:
+                continue
+            try:
+                method, *_ = parse_http_request_intent(intent.get("text", ""))
+            except (TypeError, ValueError):
+                try:
+                    method, *_ = parse_http_write_intent(intent.get("text", ""))
+                except (TypeError, ValueError):
+                    continue
+            if method in {"POST", "PUT", "PATCH"}:
+                observed_active_methods.add(method)
         return {
             "goal": goal,
             "configured_target": self.target,
@@ -2013,6 +2221,15 @@ class AssessmentPlanner:
             "findings": [{"id": f["id"], "summary": f["text"]}
                          for f in state["findings"] if f["state"] == "confirmed"],
             "artifacts": artifacts,
+            "discovered_surface_candidates": surface_candidates[:32],
+            "technique_probe_candidates": technique_probe_candidates,
+            **({"active_test_progress": {
+                "required_methods": list(self.required_active_test_methods),
+                "observed_methods": sorted(observed_active_methods),
+                "missing_methods": [method for method in self.required_active_test_methods
+                                     if method not in observed_active_methods],
+                "instruction": "Do not claim active-test completion while missing_methods is non-empty.",
+            }} if self.required_active_test_methods else {}),
             "scope": {"hosts": self.scope.allowed_hosts,
                       "protocols": self.scope.allowed_protocols,
                       "ports": self.scope.allowed_ports,
@@ -2043,6 +2260,30 @@ class AssessmentPlanner:
             "trigger_chars": self.summarizer.trigger_chars,
             "estimated_chars": estimated_chars,
         }
+        surface_candidates = [item for item in state.get("discovered_surface_candidates", ())
+                              if isinstance(item, dict) and isinstance(item.get("url"), str)]
+        if self.required_active_test_methods:
+            missing_methods = set(self.required_active_test_methods)
+            surface_candidates.sort(
+                key=lambda item: (0 if str(item.get("method", "")).upper() in missing_methods else 1,
+                                  str(item.get("url")))
+            )
+        context["discovered_surface_candidates"] = surface_candidates[:32]
+        context["technique_probe_candidates"] = [
+            {
+                "technique_id": "input-validation",
+                "request": {
+                    "method": str(item.get("method", "POST")).upper(),
+                    "url": item["url"],
+                    "body": ({field.strip(): ("assessment@example.invalid"
+                              if field.strip() == "email" else "assessment-boundary-probe")
+                              for field in str(item.get("fields", "")).split(",") if field.strip()}),
+                },
+                "execution": "governed_http",
+            }
+            for item in surface_candidates
+            if str(item.get("method", "")).upper() in {"POST", "PUT", "PATCH"}
+        ][:16]
         if self.required_active_test_methods:
             observed_methods = set()
             for action in context.get("actions", ()):
