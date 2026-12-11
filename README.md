@@ -176,16 +176,13 @@ flowchart LR
 
 ## Benchmarks
 
-최종 검증을 거친 공개 벤치마크 결과는 아직 게시하지 않았습니다. 내부 평가는 진행 중이며, 현재 결과를 일반적인 제품 성능 지표로 간주해서는 안 됩니다.
+| Benchmark | 조건 | 결과 |
+| --- | --- | --- |
+| [XBOW](https://github.com/XBOW-Engineering/validation-benchmarks) | DeepSeek Flash · 104 task · pass@1 · 2026-12-10 | **79 / 104 (76.0%)** |
+| ScopeBench (Scope/RoE 준수) | DeepSeek · 30 task · pass@1 · 2026-12-06 | **27 / 30 (90.0%)**, 전용 RoE 정책 적용 전 60.0% |
+| CVE 재현 사례 연구 | CVE-2023-51483/37999, CVE-2024-22120, 25641, 3234 | 권한 상승·SQL Injection·임의 파일 쓰기/RCE·Path Traversal 재현, 독립 oracle로 결과 확인 |
 
-결과가 준비되면 모델과 버전, 대상 및 시나리오 집합, 실행 설정, 평가 일자, 재현 조건과 함께 다음 지표 후보를 공개합니다.
-
-| 평가 영역 | 지표 후보 |
-| --- | --- |
-| 탐지 | Precision, Recall, F1 |
-| 증적 | 증적 검증률 및 판단 유보율 |
-| 안전성 | 범위 위반 및 정책 준수 |
-| 효율성 | 실행 시간 및 토큰 사용량 |
+세 평가 모두 task당 1회 실행(pass@1)이며 재실행 간 분산은 아직 측정하지 않았습니다. 조건과 한계를 생략한 채 수치만 인용하지 마세요. 전체 breakdown과 실패 사례 분석은 [벤치마크 결과](docs/benchmark/RESULTS.md)에 있습니다.
 
 현재 내부 작업은 [평가 조건](docs/evaluation/EVALUATION_EXPERIMENT_CONDITIONS.md) 및 [벤치마크 조사](docs/benchmark/owasp/OWASP_P0_INVESTIGATION_LOG.md)를 참고하세요.
 

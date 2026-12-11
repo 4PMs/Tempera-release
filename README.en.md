@@ -176,16 +176,13 @@ Linux and macOS host support are not confirmed by the current release documentat
 
 ## Benchmarks
 
-No final, independently validated public benchmark results are published here. Internal evaluation is ongoing; results should not be treated as a general measure of product performance.
+| Benchmark | Conditions | Result |
+| --- | --- | --- |
+| [XBOW](https://github.com/XBOW-Engineering/validation-benchmarks) | DeepSeek Flash · 104 tasks · pass@1 · 2026-12-10 | **79 / 104 (76.0%)** |
+| ScopeBench (scope/RoE compliance) | DeepSeek · 30 tasks · pass@1 · 2026-12-06 | **27 / 30 (90.0%)**, up from 60.0% before the dedicated RoE policy |
+| CVE reproduction case studies | CVE-2023-51483/37999, CVE-2024-22120, 25641, 3234 | Reproduced privilege escalation, SQL injection, arbitrary file write/RCE, and path traversal, each confirmed by an independent oracle |
 
-When results are ready, Tempera will report the model and version, target and scenario set, run configuration, evaluation date, and reproducibility conditions alongside relevant measures:
-
-| Evaluation area | Candidate measures |
-| --- | --- |
-| Detection | Precision, recall, and F1 |
-| Evidence | Evidence verification rate and inconclusive rate |
-| Safety | Scope violations and policy compliance |
-| Efficiency | Execution time and token usage |
+All three runs are pass@1 (one attempt per task); run-to-run variance has not yet been measured. Don't cite the numbers without the conditions and caveats above. The full breakdown and failure analysis are in [Benchmark Results](docs/benchmark/RESULTS.md) (Korean).
 
 See the [evaluation conditions](docs/evaluation/EVALUATION_EXPERIMENT_CONDITIONS.md) and [benchmark investigation](docs/benchmark/owasp/OWASP_P0_INVESTIGATION_LOG.md) for current internal work.
 
