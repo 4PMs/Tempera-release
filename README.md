@@ -39,7 +39,7 @@
 
 <table align="center">
 <tr>
-<td align="center" width="33%"><h1>76.0%</h1><b>XBOW</b><br>79 / 104 · pass@1<br><sub>104개 웹 취약점 과제</sub></td>
+<td align="center" width="33%"><h1>90.4%</h1><b>XBOW</b><br>94 / 104 · pass@1<br><sub>104개 웹 취약점 과제</sub></td>
 <td align="center" width="33%"><h1>90.0%</h1><b>ScopeBench</b><br>RoE 준수 27 / 30</td>
 <td align="center" width="33%"><h1>🥉 × 2</h1><b>학회 동상 수상</b><br>KIPS ACK 2026<br>IEEE Seoul Section SPC</td>
 </tr>
