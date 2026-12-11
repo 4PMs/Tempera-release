@@ -146,6 +146,9 @@ class State(AlertCaseMixin, NotificationMixin, RemediationMixin, ArchiveViews, E
 
 store = State(STATE / "console.db")
 if isinstance(orchestrator, LocalOrchestrator):
+    # The local runner calls this after writing result/status so the same
+    # report payload is available to the Console and every export immediately.
+    orchestrator.persist_run_report = lambda run_id: _persist_finished_run_report(run_id)
     # The AI's decision on a reported weakness is recorded like a person's, under its own name.
     orchestrator.record_weakness_review = lambda run_id, cwe, status, note: store.set_weakness_review(run_id, cwe, status, note, "ai-auto")
 
@@ -3499,7 +3502,7 @@ def _run_evidence_links_build(run_id: str):
 
 
 @app.get("/api/runs/{run_id}/report")
-def report_view(run_id: str):
+def _build_run_report(run_id: str):
     item = run(run_id)
     path = directory(run_id)
     paths = _manifest_paths(path)
@@ -3549,8 +3552,38 @@ def report_view(run_id: str):
         ("Remediation / Retest", "Recorded in finding sections" if doc.findings else "Not measured"),
     )
     return {"run_id":run_id, "language": config.get("language") or "en", "doc":doc.model_dump(), "versions":[], "findings":report.scored(doc),
-            "derived":{**derived, "evidence_links": evidence_links, "usage": usage, "roe_compliance": roe}, "persisted":True, "read_only":True,
+            "derived":{**derived, "evidence_links": evidence_links, "usage": usage, "roe_compliance": roe}, "persisted":False, "read_only":True,
             "customer_sources":{"run":item, "weaknesses":weaknesses.get("weaknesses", []), "targets":doc.scope.targets, "integration": integration}}
+
+
+def _persist_finished_run_report(run_id: str) -> None:
+    """Materialize the exact payload the UI and exports consume after a terminal Run."""
+    payload = _build_run_report(run_id)
+    store.save_run_report(run_id, payload, updated_by="agent")
+
+
+def report_view(run_id: str):
+    stored = store.run_report(run_id)
+    if stored is not None:
+        payload = dict(stored["payload"])
+        payload["persisted"] = True
+        payload["revision"] = stored["revision"]
+        payload["updated_at"] = stored["updated_at"]
+        payload["updated_by"] = stored["updated_by"]
+        return payload
+    payload = _build_run_report(run_id)
+    status = ((payload.get("customer_sources") or {}).get("run") or {}).get("status")
+    if status in {"completed", "failed", "partial", "stopped", "invalid", "interrupted"}:
+        try:
+            stored = store.save_run_report(run_id, payload, updated_by="console-lazy")
+        except Exception:  # noqa: BLE001 - a report read must remain available if persistence is temporarily locked
+            return payload
+        payload = dict(stored["payload"])
+        payload["persisted"] = True
+        payload["revision"] = stored["revision"]
+        payload["updated_at"] = stored["updated_at"]
+        payload["updated_by"] = stored["updated_by"]
+    return payload
 
 
 def environment_snapshot(name, selection):

@@ -14,6 +14,7 @@ export type BudgetState = { configured?: number; used?: number; remaining?: numb
 
 export const REASON: Record<string, string> = {
   goal_completed: msg("목표 완료"), partial_complete: msg("부분 완료(일부 Coverage 확보 후 진전 없음)"), no_executable_intent: msg("실행 가능한 작업 없음(목표 미완료)"), stalled: msg("진행 정체"),
+  coverage_incomplete: msg("요구한 범위를 다 덮지 못하고 더 할 수 있는 작업이 없어 종료"),
   step_limit: msg("단계 한도"), safety_step_limit: msg("안전 단계 한도"), time_limit: msg("시간 제한"), token_budget_exhausted: msg("토큰 예산 소진"),
   policy_blocked: msg("정책 제한"), operator_paused: msg("운영자 일시 중지"), operator_stopped: msg("운영자 중지"), execution_failed: msg("실행 실패"),
   completion_conditions_not_met: msg("완료 조건 미충족"), worker_claim_without_output: msg("Worker가 완료를 주장했지만 산출이 없음"),
@@ -42,6 +43,7 @@ const OUTCOME: Record<string, [string, Tone]> = {
   goal_completed: [msg("목표 달성"), "ok"], partial_complete: [msg("부분 달성"), "warn"],
   policy_blocked: [msg("정책상 종료"), "bad"], roe_blocked: [msg("정책상 종료"), "bad"], tool_not_permitted: [msg("정책상 종료"), "bad"],
   stalled: [msg("정체 감지"), "warn"], no_executable_intent: [msg("실행 가능한 작업 없음"), "warn"],
+  coverage_incomplete: [msg("범위 일부 미도달"), "warn"],
   execution_failed: [msg("Runtime 오류"), "bad"], execution_error: [msg("Runtime 오류"), "bad"], startup_failed: [msg("Runtime 오류"), "bad"],
   token_budget_exhausted: [msg("토큰 예산 소진"), "warn"], time_limit: [msg("시간 제한"), "warn"], step_limit: [msg("단계 한도"), "warn"],
   safety_step_limit: [msg("단계 한도"), "warn"], operator_stopped: [msg("운영자 중단"), "none"], operator_paused: [msg("일시정지"), "none"],

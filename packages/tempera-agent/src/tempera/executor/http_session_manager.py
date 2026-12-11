@@ -2,15 +2,18 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import secrets
 from contextlib import contextmanager
 from dataclasses import dataclass
+from pathlib import Path
 from threading import RLock
 from typing import ClassVar
 from urllib.parse import urlsplit
 
 import requests
+from cryptography.fernet import Fernet, InvalidToken
 
 from tempera.roe_rs.core.decision_unit import JsonMember, JsonObject
 
@@ -343,6 +346,120 @@ class HttpSessionManager:
         if self._closed:
             return ()
         return tuple(sorted(self._secret_values, key=len, reverse=True))
+
+    def save_encrypted(self, path: Path, key: str | bytes) -> None:
+        """Persist resumable session state encrypted; plaintext secrets never reach the artifact."""
+        if self._closed:
+            raise ValueError("HTTP sessions already closed")
+        state = {
+            "version": 1,
+            "sessions": {
+                ref: {
+                    "origin": list(origin) if origin is not None else None,
+                    "headers": dict(session.headers),
+                    "cookies": [
+                        {
+                            "name": cookie.name,
+                            "value": cookie.value,
+                            "domain": cookie.domain,
+                            "path": cookie.path,
+                            "secure": cookie.secure,
+                        }
+                        for cookie in session.cookies
+                    ],
+                    "verified_principal": self._verified_principals.get(ref),
+                }
+                for ref, session in self._sessions.items()
+            },
+            "secret_refs": dict(self._secret_refs),
+            "secret_owners": dict(self._secret_owners),
+            "runtime_secret_headers": {
+                ref: sorted(names) for ref, names in self._runtime_secret_headers.items()
+            },
+            "credentials": {
+                ref: list(values) for ref, values in self._credentials.items()
+            },
+        }
+        token = Fernet(key.encode() if isinstance(key, str) else key).encrypt(
+            json.dumps(state, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        )
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_name(path.name + ".tmp")
+        temporary.write_bytes(token)
+        try:
+            temporary.chmod(0o600)
+        except OSError:
+            pass
+        os.replace(temporary, path)
+        try:
+            path.chmod(0o600)
+        except OSError:
+            pass
+
+    def restore_encrypted(self, path: Path, key: str | bytes) -> bool:
+        """Restore only state owned by this Run; configured sessions already registered take precedence."""
+        if self._closed:
+            raise ValueError("HTTP sessions already closed")
+        if not path.is_file():
+            return False
+        try:
+            raw = Fernet(key.encode() if isinstance(key, str) else key).decrypt(path.read_bytes())
+            state = json.loads(raw.decode("utf-8"))
+        except (OSError, ValueError, InvalidToken) as exc:
+            raise ValueError("encrypted HTTP session state is invalid") from exc
+        if not isinstance(state, dict) or state.get("version") != 1:
+            raise ValueError("unsupported HTTP session state")
+        sessions = state.get("sessions")
+        if not isinstance(sessions, dict):
+            raise ValueError("HTTP session state is malformed")
+        for ref, item in sessions.items():
+            if not isinstance(ref, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", ref):
+                continue
+            if ref in self._sessions or not isinstance(item, dict):
+                continue
+            origin_value = item.get("origin")
+            origin = tuple(origin_value) if isinstance(origin_value, list) and len(origin_value) == 3 else None
+            if origin is not None:
+                if origin[0] not in ("http", "https") or not isinstance(origin[1], str) or not isinstance(origin[2], int):
+                    continue
+                bound_origin = (origin[0], origin[1], origin[2])
+            else:
+                bound_origin = None
+            session = self._new_session()
+            headers = item.get("headers")
+            if isinstance(headers, dict) and all(isinstance(name, str) and isinstance(value, str) for name, value in headers.items()):
+                session.headers.update(headers)
+            cookies = item.get("cookies")
+            if isinstance(cookies, list):
+                for cookie in cookies:
+                    if not isinstance(cookie, dict) or not isinstance(cookie.get("name"), str) or not isinstance(cookie.get("value"), str):
+                        continue
+                    domain = cookie.get("domain")
+                    cookie_path = cookie.get("path", "/")
+                    if not isinstance(domain, str) or not isinstance(cookie_path, str):
+                        continue
+                    session.cookies.set(cookie["name"], cookie["value"], domain=domain, path=cookie_path, secure=bool(cookie.get("secure", False)))
+            self._sessions[ref] = session
+            self._locks[ref] = RLock()
+            self._origins[ref] = bound_origin
+            self._verified_principals[ref] = item.get("verified_principal") if isinstance(item.get("verified_principal"), str) else None
+        secret_refs = state.get("secret_refs")
+        if isinstance(secret_refs, dict):
+            self._secret_refs.update({ref: value for ref, value in secret_refs.items() if isinstance(ref, str) and isinstance(value, str)})
+        secret_owners = state.get("secret_owners")
+        if isinstance(secret_owners, dict):
+            self._secret_owners.update({ref: owner for ref, owner in secret_owners.items() if ref in self._secret_refs and (owner is None or owner in self._sessions)})
+        runtime_headers = state.get("runtime_secret_headers")
+        if isinstance(runtime_headers, dict):
+            self._runtime_secret_headers.update({ref: set(names) for ref, names in runtime_headers.items() if ref in self._sessions and isinstance(names, list)})
+        credentials = state.get("credentials")
+        if isinstance(credentials, dict):
+            self._credentials.update({ref: tuple(values) for ref, values in credentials.items() if ref in self._sessions and isinstance(values, list) and len(values) == 2})
+        self._secret_values.update(self._secret_refs.values())
+        for session in self._sessions.values():
+            self._secret_values.update(session.headers.values())
+            self._secret_values.update(cookie.value for cookie in session.cookies)
+        return True
 
     def close(self) -> None:
         for session in self._sessions.values():

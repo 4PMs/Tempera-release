@@ -478,8 +478,19 @@ class LocalOrchestrator:
         self.record_environment_assets = None
         # Set by the app: what earlier Runs established in an environment, as text the agent can start from (environment, question) -> str.
         self.prior_knowledge = None
+        # Set by the app: materialize the canonical Console report after a terminal Run.
+        self.persist_run_report = None
         self._published_assets: dict[str, dict[str, object]] = {}
         self._close_orphans()
+
+    def _publish_run_report(self, run_id: str) -> None:
+        callback = self.persist_run_report
+        if callback is None:
+            return
+        try:
+            callback(run_id)
+        except Exception:  # noqa: BLE001 - report persistence must not change the Run verdict
+            pass
 
     def _close_orphans(self) -> None:
         """Reattach runs whose Console process was restarted, keeping the task graph durable."""
@@ -729,7 +740,11 @@ class LocalOrchestrator:
                 command.append(str(agent_config))
             else:
                 command.extend(["--resume", str(resume_dir)])
-        command.append("--json")
+        # `scenario-read` already prints its JSON summary and its parser has no
+        # `--json` flag; passing it makes argparse exit with code 2 before the
+        # bounded probe runs. Only the `run` and mobile entry points accept it.
+        if not (not is_mobile and metadata_only and resume_dir is None):
+            command.append("--json")
         env = os.environ.copy()
         env["PYTHONPATH"] = (
             "/opt/tempera/packages/tempera-agent/src"
@@ -744,6 +759,11 @@ class LocalOrchestrator:
             # credential its own provider class looks for.
             if env_name := PROVIDER_KEY_ENV.get(str(planner_provider or "").strip().lower()):
                 env[env_name] = provider_key
+        session_key_path = self.keys_dir / "provider.key"
+        if not is_mobile and session_key_path.is_file():
+            # The same host-only Fernet key protects resumable HTTP cookies and runtime tokens.
+            env["TEMPERA_SESSION_STATE_KEY"] = session_key_path.read_text(encoding="utf-8").strip()
+            env["TEMPERA_SESSION_STATE_PATH"] = str(root / "session-state.enc")
         gateway_session = self._gateway_sessions.get(run_id)
         if gateway_session:
             env["TEMPERA_GATEWAY_CONTROL_TOKEN"] = gateway_session["session"][
@@ -916,7 +936,9 @@ class LocalOrchestrator:
         )
         # Preserve an operator's explicit HEAD-only request even when an older
         # client has not sent the newer structured flag yet.
-        explicit_head = bool(re.search(r"\bHEAD\b", instruction_text, re.IGNORECASE))
+        # Only an explicit HEAD-only request selects the bounded metadata probe.
+        # A mention of HEAD inside "GET/HEAD/OPTIONS" is not such a request.
+        explicit_head = bool(re.search(r"\bHEAD[\s-]*only\b", instruction_text, re.IGNORECASE))
         metadata_only = bool(request.get("http_metadata_only", False) or explicit_head)
         base_url = request.get("provider_base_url")
         if provider == "openai-compatible":
@@ -2933,13 +2955,17 @@ class LocalOrchestrator:
             agent_status = result.get("status")
             # The CLI uses step_limit when the bounded run executed normally
             # but did not meet its goal before the configured limit. That is a
-            # completed assessment, not a Console execution failure.
+            # completed assessment, not a Console execution failure. coverage_incomplete
+            # is the same family: with exhaustive_assessment on, the planner ran out of
+            # productive moves before every required area was covered (what would
+            # otherwise be no_executable_intent/waiting) — still a normal stop, not a crash.
             if agent_status in {
                 "done",
                 "completed",
                 "step_limit",
                 "safety_step_limit",
                 "no_executable_intent",
+                "coverage_incomplete",
                 "stalled",
             }:
                 status = "completed"
@@ -2976,6 +3002,7 @@ class LocalOrchestrator:
             "timeout": "time_limit",
             "waiting": "waiting_for_direction",
             "no_executable_intent": "no_executable_intent",
+            "coverage_incomplete": "coverage_incomplete",
             "stalled": "stalled",
         }.get((result or {}).get("status"))
         termination_reason = (result or {}).get(
@@ -3515,6 +3542,7 @@ class LocalOrchestrator:
                 "error": error,
             },
         )
+        self._publish_run_report(run_id)
 
     def active_job_ids(self) -> list[str]:
         with self._lock:
@@ -3782,6 +3810,8 @@ class LocalOrchestrator:
             else:
                 # The Run already ended on its own: report what it recorded rather than a stop that never happened.
                 response_status = str(status.get("state") or "stopped")
+        if response_status in {"completed", "failed", "partial", "stopped", "invalid", "interrupted"}:
+            self._publish_run_report(job_id)
         return {
             "job_id": job_id,
             "run_id": job_id,
@@ -3936,6 +3966,7 @@ class LocalOrchestrator:
                 )
             except Exception:  # noqa: BLE001 - the closure records its own failures
                 pass
+        self._publish_run_report(run_id)
         return {
             "job_id": run_id,
             "run_id": run_id,

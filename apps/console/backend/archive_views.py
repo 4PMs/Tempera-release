@@ -3,6 +3,51 @@ import json
 
 
 class ArchiveViews:
+    def run_report(self, run_id: str) -> dict | None:
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT run_id, revision, doc, updated_at, updated_by FROM run_reports WHERE run_id=?",
+                (run_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        item = dict(row)
+        item["payload"] = json.loads(item.pop("doc"))
+        return item
+
+    def save_run_report(self, run_id: str, payload: dict, updated_by: str = "agent") -> dict:
+        """Persist one immutable Run snapshot idempotently; the API and exports read this same payload."""
+        encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        now = self._now()
+        with self._connect() as db:
+            current = db.execute(
+                "SELECT revision, doc, updated_at, updated_by FROM run_reports WHERE run_id=?",
+                (run_id,),
+            ).fetchone()
+            if current is not None and current["doc"] == encoded:
+                return {
+                    "run_id": run_id,
+                    "revision": current["revision"],
+                    "updated_at": current["updated_at"],
+                    "updated_by": current["updated_by"],
+                    "payload": payload,
+                }
+            revision = (int(current["revision"]) + 1) if current is not None else 1
+            db.execute(
+                """INSERT INTO run_reports(run_id, revision, doc, updated_at, updated_by)
+                   VALUES(?, ?, ?, ?, ?)
+                   ON CONFLICT(run_id) DO UPDATE SET revision=excluded.revision,
+                     doc=excluded.doc, updated_at=excluded.updated_at, updated_by=excluded.updated_by""",
+                (run_id, revision, encoded, now, updated_by),
+            )
+        return {
+            "run_id": run_id,
+            "revision": revision,
+            "updated_at": now,
+            "updated_by": updated_by,
+            "payload": payload,
+        }
+
     def run_wrapup(self, run_id: str) -> dict | None:
         with self._connect() as db:
             row = db.execute("SELECT run_id, status, attempts, mode, model, report_json, error, updated_at FROM run_wrapups WHERE run_id=?", (run_id,)).fetchone()

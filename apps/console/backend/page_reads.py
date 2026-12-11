@@ -619,16 +619,33 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
         if saved:
             report = saved
         else:
+            persisted = store.run_report(run_id)
+            payload = persisted["payload"] if persisted else None
             result = _read(_manifest_paths(path).get("result", path / "result.json"), {}) or {}
-            assessment = result.get("assessment") if isinstance(result.get("assessment"), dict) else {}
+            assessment = (
+                (payload.get("derived") or {}).get("assessment")
+                if isinstance(payload, dict)
+                else result.get("assessment")
+            )
+            assessment = assessment if isinstance(assessment, dict) else {}
+            findings = (
+                payload.get("findings")
+                if isinstance(payload, dict) and isinstance(payload.get("findings"), list)
+                else assessment.get("findings") or result.get("findings") or []
+            )
+            summary_text = (
+                (payload.get("doc") or {}).get("executive_summary")
+                if isinstance(payload, dict)
+                else None
+            ) or assessment.get("summary")
             report = {
                 "run_id": run_id,
                 "status": "completed" if run.get("status") in {"completed", "failed", "partial", "stopped"} else "waiting",
                 "report": {
-                    "what_was_done": f"Run {run_id} completed with {len(result.get('actions') or [])} recorded actions.",
-                    "findings": assessment.get("findings") or result.get("findings") or [],
+                    "what_was_done": summary_text or f"Run {run_id} completed with {len(result.get('actions') or [])} recorded actions.",
+                    "findings": findings,
                     "unresolved": assessment.get("limitations") and [assessment["limitations"]] or [],
-                    "cleanup": [],
+                    "cleanup": assessment.get("recommendations") or [],
                 },
             }
         return {"run_id": run_id, "left_on_target": None,
