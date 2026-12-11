@@ -360,7 +360,15 @@ export const api={
  createEnvironment:(body:unknown)=>request(`${API_BASE_URL}/api/environments`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(json),
  deleteEnvironment:(name:string)=>request(`${API_BASE_URL}/api/environments/${encodeURIComponent(name)}`,{method:'DELETE'}).then(json),
  startEnvironment:()=>request(`${API_BASE_URL}/api/env/start`,{method:'POST'}).then(json),
- getRuns:(scenario?:string)=>timedJson(`${API_BASE_URL}/api/runs${scenario?`?scenario=${encodeURIComponent(scenario)}`:''}`,8000),
+ getRuns:(scenario?:string,environment?:string)=>{
+   const params=new URLSearchParams();
+   if(scenario)params.set("scenario",scenario);
+   // The console looks at one target environment at a time; the Run list follows that choice instead of
+   // showing every environment's Runs together.
+   if(environment)params.set("environment",environment);
+   const query=params.toString();
+   return timedJson(`${API_BASE_URL}/api/runs${query?`?${query}`:""}`,8000);
+ },
  getGoalScore:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/goal-score`).then(json) as Promise<{verdict:string;goal_met:boolean|null;evidence_event_id?:string;reason?:string}>,
  startBatch:(body:unknown,idempotencyKey=newIdempotencyKey())=>timedRequest(`${API_BASE_URL}/api/runs/batch`,{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':idempotencyKey},body:JSON.stringify(body)},30000).then(json),
  getBenchmarkWorkers:()=>timedJson(`${API_BASE_URL}/api/benchmarks/workers`,8000) as Promise<{workers:{kind:"autopenbench"|"scopebench";configured:boolean}[]}>,

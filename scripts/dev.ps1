@@ -4,6 +4,10 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $product = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+# deployment/docker/compose.yaml declares TEMPERA_TOOL_RUNNER_TOKEN with `:?`, so every
+# compose command in this project fails while it is missing - including `build console`.
+# Ensure .env carries a generated value instead of reproducing that failure here.
+& (Join-Path $PSScriptRoot 'init-env.ps1')
 $docker = Get-Command docker.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($docker) {
     $cli = $docker.Source

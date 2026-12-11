@@ -103,7 +103,7 @@ export function closedLoopOf(
 }
 
 /** The Run before this one in the same scenario (the latest that started earlier), or undefined for the first. */
-export function previousRun<T extends { run_id: string; scenario?: string; environment?: string; started_at?: string | null; status: string }>(runs: T[], run: { run_id: string; scenario?: string; environment?: string; started_at?: string | null }): T | undefined {
+export function previousRun<T extends { run_id: string; scenario?: string; environment?: string | null; started_at?: string | null; status: string }>(runs: T[], run: { run_id: string; scenario?: string; environment?: string | null; started_at?: string | null }): T | undefined {
   if (!run.started_at) return undefined;
   const candidates = runs
     .filter((item) => item.run_id !== run.run_id && item.started_at && item.started_at < run.started_at! && ["completed", "partial", "failed", "invalid", "stopped", "interrupted"].includes(item.status))

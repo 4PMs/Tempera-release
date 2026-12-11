@@ -67,9 +67,11 @@ Security assessments need both useful automation and clear operator control. Tem
 From the repository root in PowerShell:
 
 ```powershell
-Copy-Item .env.example .env
+.\scripts\init-env.ps1
 docker compose up -d --build
 ```
+
+Without a `.env`, or with an empty `TEMPERA_TOOL_RUNNER_TOKEN`, compose aborts the whole project before selecting a service - `build console` included. `scripts\init-env.ps1` creates `.env` and fills the token, and leaves an existing value untouched on repeat runs.
 
 ### Configuration
 

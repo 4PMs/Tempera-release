@@ -15,7 +15,7 @@ import { AppSidebar } from "../components/layout/AppSidebar";
 import { AppHeader } from "../components/layout/AppHeader";
 import { RunPane } from "../components/layout/RunPane";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar/sidebar";
-import { EnvironmentProvider } from "./environment";
+import { EnvironmentProvider, useEnvironmentState } from "./environment";
 import { CommandPalette, navEntries, type PaletteEntry } from "../components/layout/CommandPalette";
 import { NAV_ITEMS, type NavItem, type NavPage } from "../components/layout/nav";
 import type { AnalysisView } from "./routes";
@@ -85,7 +85,13 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
     try { localStorage.setItem("tempera-assistant-enabled", String(enabled)); } catch { /* storage unavailable */ }
   };
   const { scenarios, setScenarios, loading: scenariosLoading, error: scenariosError, reload: reloadScenarios } = useScenarios();
-  const { runs, selected, setSelected, actions, error, historyLoaded, running, activeRuns, batchProgress, start, stop, remove, lastStartedRunId } = useRuns(route, navigate);
+  // The environment actually lives here, above the provider, because the Run list is fetched with it: switching the
+  // sidebar environment must change which Runs the console shows, not just which environment pages describe.
+  const [environmentRefresh, setEnvironmentRefresh] = useState(0);
+  const environmentState = useEnvironmentState(environmentRefresh);
+  const { runs, selected, setSelected, actions, error, historyLoaded, running, activeRuns, batchProgress, start, stop, remove, lastStartedRunId } = useRuns(route, navigate, environmentState.environment);
+  // A Run can name an environment the list has not seen yet, so re-read the choices whenever the history grows.
+  useEffect(() => { if (runs.length) setEnvironmentRefresh((count) => count + 1); }, [runs.length]);
   // Run actions fail in the background (polling, stop, delete); a failure that is only stored would look like a button that did nothing.
   useEffect(() => { if (error) toast.error(error, { id: "runs-error" }); }, [error]);
 
@@ -247,7 +253,7 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
   return (
     <div className={`app ${dark ? "dark" : "light"}`}>
       <BackendStatusBanner />
-      <EnvironmentProvider refreshKey={runs.length}>
+      <EnvironmentProvider value={environmentState}>
       <SidebarProvider open={!sidebarCollapsed} onOpenChange={(open) => setSidebarCollapsed(!open)} style={{ "--sidebar-width": "12.5rem", "--sidebar-width-icon": "3rem" } as CSSProperties} className="app-body min-h-0">
         <AppSidebar page={navPage} view={navView} onHome={() => navigate({ page: "home" })} onSelect={selectNav} onOpenEnvironments={() => navigate({ page: "environments" })} user={user} onLogout={onLogout} preferences={{ mode, density, timezone, assistantEnabled, onAssistantEnabledChange: changeAssistantEnabled, onModeChange: setMode, onDensityChange: setDensity, onTimezoneChange: setTimezone }} />
         <SidebarInset className="app-content min-h-0 overflow-hidden">

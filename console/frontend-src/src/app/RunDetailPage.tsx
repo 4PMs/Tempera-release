@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ChevronRight } from "@/components/ui/icons";
 import { api } from "../api/client";
 import { t } from "../i18n";
+import { environmentScope, useEnvironment } from "./environment";
 import { ControlTags } from "../components/controls/ControlTags";
 import { useControls } from "../components/controls/useControls";
 import { RunDetail } from "../components/run-detail/RunDetail";
@@ -34,6 +35,7 @@ export function RunDetailPage({
   view?: "scenario" | "pressure" | "outcome";
   navigate: (r: Route) => void;
 }) {
+  const runScope = environmentScope(useEnvironment().environment);
   const [runs, setRuns] = useState<Run[]>([]);
   const [overlays, setOverlays] = useState<Record<string, RunOverlay | undefined>>({});
   const [pressure, setPressure] = useState<PressureSummary>();
@@ -75,7 +77,7 @@ export function RunDetailPage({
     // refreshes are served from the backend summary cache.
     const timeout = new Promise<never>((_, reject) => { timeoutId = setTimeout(() => reject(new Error("Run history took too long to load.")), 30000); });
     // Race the request itself so a slow response rejects once and is handled.
-    Promise.race([api.getRuns(scenarioId) as Promise<Run[]>, timeout])
+    Promise.race([api.getRuns(scenarioId, runScope) as Promise<Run[]>, timeout])
       .then((next: Run[]) => {
         const scoped = scenarioId ? next.filter((item) => item.scenario === scenarioId) : next;
         setRuns(scoped);
@@ -95,7 +97,7 @@ export function RunDetailPage({
         setLoadError(error instanceof Error ? error.message : "Could not load run history.");
       })
       .finally(() => { clearTimeout(timeoutId); setLoading(false); });
-  }, [availableRuns, historyLoaded, scenarioId, runId, pressureBasis, view, selectedRun]);
+  }, [availableRuns, historyLoaded, scenarioId, runId, pressureBasis, view, selectedRun, runScope]);
   useEffect(() => {
     if (!scenarioId || view !== "outcome") {
       setPressure(undefined);

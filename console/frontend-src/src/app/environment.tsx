@@ -7,11 +7,15 @@ import type { BenchmarkKind } from "../components/benchmark-workers/benchmarkRes
 export const ALL_ENVIRONMENTS = "__all__";
 const STORAGE_KEY = "tempera-environment";
 const RECENT_KEY = "tempera-environment-recent";
+/** The environment a Run list must be limited to, or undefined when the console counts them together. */
+export const environmentScope = (environment: string | null | undefined): string | undefined =>
+  environment && environment !== ALL_ENVIRONMENTS ? environment : undefined;
 /** Where the Run launch form remembers its target (see useRunForm). */
 const RUN_TARGET_KEY = "tempera-target-environment";
 const RECENT_MAX = 5;
 
-type EnvironmentState = {
+/** The active target environment plus the list it was chosen from. */
+export type EnvironmentState = {
   /** `null` until the list has loaded. */
   environments: string[] | null;
   /** The target system the console is looking at; null when there is none. */
@@ -35,8 +39,11 @@ const EnvironmentContext = createContext<EnvironmentState>({ environments: null,
 const readStored = () => { try { return localStorage.getItem(STORAGE_KEY) || ALL_ENVIRONMENTS; } catch { return ALL_ENVIRONMENTS; } };
 const readRecent = (): string[] => { try { const list = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]"); return Array.isArray(list) ? list.filter((item) => typeof item === "string") : []; } catch { return []; } };
 
-/** The target environments that have Findings and the one chosen in the sidebar. The choice survives reloads. */
-export function EnvironmentProvider({ refreshKey, children }: { refreshKey: string | number; children: ReactNode }) {
+/**
+ * The target environments that have Findings and the one chosen in the sidebar. The choice survives reloads.
+ * It lives above the Run list (ConsoleApp) because that list is fetched with this scope.
+ */
+export function useEnvironmentState(refreshKey: string | number = 0): EnvironmentState {
   const [findingEnvironments, setFindingEnvironments] = useState<string[] | null>(null);
   const [descriptors, setDescriptors] = useState<Array<{ name: string; logical_environment?: string; adapter?: string; benchmark_kind?: BenchmarkKind }> | null>(null);
   const [selected, setSelected] = useState(readStored);
@@ -76,6 +83,14 @@ export function EnvironmentProvider({ refreshKey, children }: { refreshKey: stri
     } catch { /* storage unavailable: the choice lasts for this session */ }
   }, []);
   const value = useMemo(() => ({ environments, environment, benchmarkKind, adapter: descriptor?.adapter ?? null, metadataReady: descriptors !== null, requestedEnvironment: selected || null, recent, select, reload }), [environments, environment, benchmarkKind, descriptor, descriptors, selected, recent, select, reload]);
+  return value;
+}
+
+/**
+ * Publishes the environment scope to the pages below. The state is owned by ConsoleApp, because the Run list it
+ * filters is fetched there — above where this provider sits in the tree.
+ */
+export function EnvironmentProvider({ value, children }: { value: EnvironmentState; children: ReactNode }) {
   return <EnvironmentContext.Provider value={value}>{children}</EnvironmentContext.Provider>;
 }
 

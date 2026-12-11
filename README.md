@@ -67,9 +67,11 @@ Tempera는 명시적으로 등록된 대상을 대상으로 AI 보조 보안 평
 PowerShell에서 저장소 루트 경로로 이동한 뒤 실행합니다.
 
 ```powershell
-Copy-Item .env.example .env
+.\scripts\init-env.ps1
 docker compose up -d --build
 ```
+
+`.env`가 없거나 `TEMPERA_TOOL_RUNNER_TOKEN`이 비어 있으면 compose는 서비스를 선택하기 전에 프로젝트 전체를 중단합니다(`build console`도 포함). `scripts\init-env.ps1`이 `.env`를 만들고 토큰을 채우며, 여러 번 실행해도 기존 값은 그대로 둡니다.
 
 ### Configuration
 
