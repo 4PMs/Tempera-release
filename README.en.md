@@ -237,6 +237,9 @@ Bug reports and feature requests can be opened in [GitHub Issues](https://github
 
 Use Tempera only against systems for which you have explicit authorization, and keep assessment scope and RoE accurate. Human approval and runtime policy controls do not replace your legal, operational, or safety obligations. Do not publish sensitive vulnerability details in public issues; use GitHub's private vulnerability reporting if it is enabled for this repository.
 
-## License
+## Copyright Notice
 
-No `LICENSE` file or reuse license is currently declared in this repository. Do not assume that the source is available under an open-source license; licensing terms need to be established by the project maintainers.
+The ROE-RS (ROE-Aligned Response Screening) module of this project has been registered under the Copyright Act of the Republic of Korea.
+
+- Copyright Registration No.: C-2026-068543
+- Registered Component: ROE-RS Module
