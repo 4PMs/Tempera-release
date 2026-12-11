@@ -6,6 +6,7 @@ import {
   Handle,
   MarkerType,
   MiniMap,
+  Panel,
   Position,
   ReactFlow,
   ReactFlowProvider,
@@ -168,32 +169,25 @@ function ExplorationCanvas({ rows, weaknesses, graph, selected, onSelect }: { ro
   }, [flow, onSelect]);
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col gap-3 rounded-lg border border-border bg-muted/20 p-2.5 md:flex-row">
-      <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-md">
-        {/* MiniMap and Controls are React Flow Panels: they read the live viewport/node store through the pane they are
-         * mounted under, and size themselves against its own bounding box. Rendered outside <ReactFlow> (as the sidebar
-         * once had it, forced to `position: static`) that box is the wrong element, so every node collapses onto one
-         * point — a solid colour block instead of a minimap. Keep it inside, as a corner overlay, not in the sidebar. */}
-        <ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onNodeClick={clickNode} nodeTypes={NODE_TYPES} minZoom={0.05} maxZoom={2} className="rounded-md bg-muted/20">
-          <Background variant={BackgroundVariant.Dots} gap={20} size={1} className="opacity-30" />
-          <Controls showInteractive={false} position="top-right" className="[&_button]:border-border [&_button]:bg-card [&_button]:shadow-sm" />
-          <MiniMap
-            nodeColor={(node) => META[(node as GraphNode).data.kind]?.color ?? "var(--muted-foreground)"}
-            position="bottom-right"
-            className="!border !border-border !bg-card"
-            maskColor="oklch(0 0 0 / 0.06)"
-          />
-        </ReactFlow>
-      </div>
-      <aside className="flex w-full shrink-0 flex-col gap-2 rounded-md border border-border bg-card/90 p-2 md:w-[190px]" aria-label={t("범례")}>
-        <div className="flex items-center justify-between gap-2 border-b border-border pb-2">
-          <span className="text-xs font-semibold text-foreground">{t("범례")}</span>
-          <span className="text-2xs text-muted-foreground">{t("전체 보기")}</span>
-        </div>
-        <div className="flex flex-wrap gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+    <div className="relative h-full min-h-0 min-w-0 overflow-hidden rounded-lg border border-border bg-muted/20 p-2.5">
+      {/* MiniMap and Controls are React Flow Panels: they read the live viewport/node store through the pane they are
+       * mounted under, and size themselves against its own bounding box. Rendered outside <ReactFlow> (a prior layout
+       * put the legend and minimap in a fixed-width sidebar, forced to `position: static`) that box is the wrong
+       * element, so every node collapses onto one point — a solid colour block instead of a minimap, and a whole
+       * sidebar of mostly empty space next to it. Both are overlays on the canvas instead, so the graph keeps the width. */}
+      <ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onNodeClick={clickNode} nodeTypes={NODE_TYPES} minZoom={0.05} maxZoom={2} className="rounded-md bg-muted/20">
+        <Background variant={BackgroundVariant.Dots} gap={20} size={1} className="opacity-30" />
+        <Controls showInteractive={false} position="top-right" className="[&_button]:border-border [&_button]:bg-card [&_button]:shadow-sm" />
+        <MiniMap
+          nodeColor={(node) => META[(node as GraphNode).data.kind]?.color ?? "var(--muted-foreground)"}
+          position="bottom-right"
+          className="!border !border-border !bg-card"
+          maskColor="oklch(0 0 0 / 0.06)"
+        />
+        <Panel position="bottom-left" className="!m-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-md border border-border bg-card/90 px-2.5 py-1.5 text-xs text-muted-foreground" aria-label={t("범례")}>
           {(["goal", "intent", "fact", "finding", "asset", "evidence"] as RenderKind[]).map((kind) => <span key={kind} className="inline-flex items-center gap-1.5"><i className={cn("size-2.5 rounded-full", META[kind].bg)} />{t(META[kind].label)}</span>)}
-        </div>
-      </aside>
+        </Panel>
+      </ReactFlow>
     </div>
   );
 }
