@@ -90,7 +90,11 @@ export function ConsoleApp({ user, onLogout }: { user?: AuthUser | null; onLogou
   // sidebar environment must change which Runs the console shows, not just which environment pages describe.
   const [environmentRefresh, setEnvironmentRefresh] = useState(0);
   const environmentState = useEnvironmentState(environmentRefresh);
-  const { runs, selected, setSelected, actions, error, historyLoaded, running, activeRuns, batchProgress, start, stop, remove, lastStartedRunId } = useRuns(route, navigate, environmentState.environment);
+  // The stored sidebar choice scopes the very first paint too: until the environment list arrives `environment` is
+  // null, and the Run list would read the cache that holds every environment's history — those Runs then vanished as
+  // soon as the list loaded and the scope narrowed.
+  const runScope = environmentState.environment ?? environmentState.requestedEnvironment;
+  const { runs, selected, setSelected, actions, error, historyLoaded, running, activeRuns, batchProgress, start, stop, remove, lastStartedRunId } = useRuns(route, navigate, runScope);
   // A Run can name an environment the list has not seen yet, so re-read the choices whenever the history grows.
   useEffect(() => { if (runs.length) setEnvironmentRefresh((count) => count + 1); }, [runs.length]);
   // Run actions fail in the background (polling, stop, delete); a failure that is only stored would look like a button that did nothing.

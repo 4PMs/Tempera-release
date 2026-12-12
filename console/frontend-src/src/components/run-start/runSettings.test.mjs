@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { DEFAULT_SETTINGS, SETTINGS_KEY, collectKnownModels, loadSettings, providerForModel, saveSettings, withRegisteredModels } from "./runSettings.ts";
+import { DEFAULT_SETTINGS, SETTINGS_KEY, collectKnownModels, loadSettings, providerForModel, saveSettings, tokenLimitOf, withRegisteredModels } from "./runSettings.ts";
 
 const store = (initial) => {
   const data = new Map(initial ? [[SETTINGS_KEY, initial]] : []);
@@ -65,5 +65,13 @@ assert.deepEqual(merged, [
   { model: "vendor/new-model", provider: "gateway" },
 ]);
 assert.equal(providerForModel("vendor/new-model", merged), "gateway");
+
+// A quick Run's token limit is optional: anything that is not a positive number means "no limit".
+assert.equal(tokenLimitOf(""), undefined);
+assert.equal(tokenLimitOf("0"), undefined);
+assert.equal(tokenLimitOf("abc"), undefined);
+assert.equal(tokenLimitOf("250,000"), 250000);
+assert.equal(tokenLimitOf(" 900 "), 900);
+assert.equal(tokenLimitOf("999999999999"), 10000000, "clamped to the budget the backend accepts");
 
 console.log("Run settings tests passed");

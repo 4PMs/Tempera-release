@@ -73,9 +73,11 @@ export function AppSidebar({ page, view, onHome, onSelect, onOpenEnvironments, u
       <SidebarHeader className="gap-0 p-0">
         <div className="flex h-12 shrink-0 items-center justify-start border-b border-border px-4 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
           <button type="button" onClick={onHome} aria-label={t("개요로 이동")} className="flex h-8 items-center border-0 bg-transparent p-0 shadow-none">
-            <img src="/logo-header.png" alt="Tempera" className="h-6 w-auto group-data-[collapsible=icon]:hidden dark:hidden" />
-            <img src="/logo-header-dark.png" alt="Tempera" className="hidden h-6 w-auto group-data-[collapsible=icon]:hidden dark:block" />
-            <img src="/favicon.png" alt="Tempera" className="hidden size-6 group-data-[collapsible=icon]:block" />
+            {/* The wordmark is hidden with `!` on the collapsed rail: `dark:block` and the collapse variant have the same
+                specificity, so without it the dark logo stayed on screen next to the icon and spilled out of the rail. */}
+            <img src="/logo-header.png" alt="Tempera" className="h-6 w-auto group-data-[collapsible=icon]:hidden! dark:hidden" />
+            <img src="/logo-header-dark.png" alt="Tempera" className="hidden h-6 w-auto dark:block group-data-[collapsible=icon]:hidden!" />
+            <img src="/favicon.png" alt="Tempera" className="hidden size-7 object-contain group-data-[collapsible=icon]:block" />
           </button>
         </div>
         <div className="px-3 py-3 group-data-[collapsible=icon]:hidden"><EnvironmentSwitcher onOpenAll={onOpenEnvironments} /></div>

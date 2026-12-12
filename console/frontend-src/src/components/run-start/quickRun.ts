@@ -1,7 +1,7 @@
 import { api } from "@/api/client";
 
 import { draftRequest, quickContext, type Target } from "./quickRunModel";
-import { containerIdList, loadSettings } from "./runSettings";
+import { containerIdList, loadSettings, tokenLimitOf } from "./runSettings";
 
 export class QuickRunError extends Error {}
 
@@ -30,7 +30,7 @@ async function reserveDraft(): Promise<string> {
   // operator can still fix it, instead of after they have typed a goal. A missing target is fine: the first message may name it.
   if (!context.model) throw new QuickRunError("모델이 설정되지 않았습니다 · LLM 페이지에서 먼저 등록하세요");
   const settings = loadSettings();
-  const request = draftRequest(context.model, context.environment, { httpTestMode: settings.httpTestMode, containerIds: containerIdList(settings.attackerContainers) });
+  const request = draftRequest(context.model, context.environment, { httpTestMode: settings.httpTestMode, containerIds: containerIdList(settings.attackerContainers) }, tokenLimitOf(settings.quickTokenLimit));
   try {
     const created = await api.createDraftRun(request) as { run_id: string };
     return created.run_id;
@@ -52,7 +52,7 @@ export async function switchDraftModel(run: { run_id: string; environment?: stri
     if (!target) throw new QuickRunError("이 Run의 환경을 찾지 못했습니다 · 환경 목록에서 다시 선택하세요");
   }
   const settings = loadSettings();
-  const created = await api.createDraftRun(draftRequest(picked, target, { httpTestMode: settings.httpTestMode, containerIds: containerIdList(settings.attackerContainers) })) as { run_id: string };
+  const created = await api.createDraftRun(draftRequest(picked, target, { httpTestMode: settings.httpTestMode, containerIds: containerIdList(settings.attackerContainers) }, tokenLimitOf(settings.quickTokenLimit))) as { run_id: string };
   await api.deleteRun(run.run_id).catch(() => undefined);
   return created.run_id;
 }

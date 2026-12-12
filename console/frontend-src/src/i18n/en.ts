@@ -1961,6 +1961,8 @@ export const en: Record<string, string> = {
   "제외 대상은 최대 {n}개입니다.": "At most {n} excluded targets.",
   "태그는 최대 {n}개입니다.": "At most {n} tags.",
   "빠른 Run": "Quick Run",
+  "토큰 제한": "Token limit",
+  "첫 지시를 보내면 시작합니다. 토큰 제한은 비워 두면 두지 않습니다.": "The Run starts with your first instruction. Leave the token limit empty and it has none.",
   "모델을 바꾸지 못했습니다": "Could not change the model",
   "시작하지 못했습니다": "Could not start",
   "모델이 설정되지 않았습니다 · LLM 페이지에서 먼저 등록하세요": "No model is set up · register one on the LLM page first",

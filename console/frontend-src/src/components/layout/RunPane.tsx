@@ -15,6 +15,7 @@ import { Dropdown, Menu, Progress, Search as KitSearch } from "@/components/ui/k
 import { confirm } from "@/components/ui/confirm";
 import { isActiveRunStatus } from "../../constants/status";
 import { formatRelativeTime } from "../../utils/format";
+import { loadSettings, saveSettings } from "../run-start/runSettings";
 import type { PageRun } from "../run-history/types";
 import { stepProgress } from "../live/stageModel";
 
@@ -62,6 +63,15 @@ function RenameRunDialog({ run, current, onClose, onSaved }: { run: PageRun | nu
  */
 export function RunPane({ runs, kind = "js", openRunId, titleOf, onNew, onQuick, quickPending = false, onOpen, onStop, onDelete }: { runs: PageRun[]; kind?: "js" | BenchmarkKind; openRunId?: string; titleOf: (run: PageRun) => string; onNew: () => void; onQuick: () => void; /** A draft Run is being reserved: the button says so and cannot reserve a second one. */ quickPending?: boolean; onOpen: (runId: string) => void; onStop: (run: PageRun) => void; onDelete: (run: PageRun) => void | Promise<unknown> }) {
   const [query, setQuery] = useState("");
+  // The 빠른 Run dialog: the Run has no step or time cap, so the only limit it can have is a token budget, and that is
+  // the operator's choice — left empty, no limit is sent at all.
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [quickLimit, setQuickLimit] = useState(() => loadSettings().quickTokenLimit);
+  const startQuick = () => {
+    saveSettings({ ...loadSettings(), quickTokenLimit: quickLimit });
+    setQuickOpen(false);
+    onQuick();
+  };
   const [benchmarkRuns, setBenchmarkRuns] = useState<PageRun[]>([]);
   const [benchmarkError, setBenchmarkError] = useState(false);
   const { environment } = useEnvironment();
@@ -127,7 +137,7 @@ export function RunPane({ runs, kind = "js", openRunId, titleOf, onNew, onQuick,
         {kind === "js" ? (
           <>
             <ShadButton variant="outline" onClick={onNew} className="h-8 flex-1 text-sm">{t("새 Run")}</ShadButton>
-            <ShadButton onClick={onQuick} disabled={quickPending} aria-busy={quickPending} className="h-8 flex-1 gap-1.5 text-sm">{quickPending ? <LoaderCircle className="size-3.5 shrink-0 animate-spin" aria-hidden /> : <Zap className="size-3.5 shrink-0" />}{t("빠른 Run")}</ShadButton>
+            <ShadButton onClick={() => { setQuickLimit(loadSettings().quickTokenLimit); setQuickOpen(true); }} disabled={quickPending} aria-busy={quickPending} className="h-8 flex-1 gap-1.5 text-sm">{quickPending ? <LoaderCircle className="size-3.5 shrink-0 animate-spin" aria-hidden /> : <Zap className="size-3.5 shrink-0" />}{t("빠른 Run")}</ShadButton>
           </>
         ) : (
           <ShadButton variant="outline" onClick={onNew} className="h-8 w-full text-sm">{t("새 Run")}</ShadButton>
@@ -140,6 +150,23 @@ export function RunPane({ runs, kind = "js", openRunId, titleOf, onNew, onQuick,
         {section(t("최근"), recent)}
         {active.length === 0 && recent.length === 0 && <p className="m-0 px-2.5 py-6 text-center text-xs text-muted-foreground">{query ? t("조건에 맞는 Run이 없습니다") : t("아직 Run이 없습니다")}</p>}
       </div>
+      <Dialog open={quickOpen} onOpenChange={(open) => { if (!quickPending) setQuickOpen(open); }}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{t("빠른 Run")}</DialogTitle>
+            <p className="m-0 text-sm text-muted-foreground">{t("첫 지시를 보내면 시작합니다. 토큰 제한은 비워 두면 두지 않습니다.")}</p>
+          </DialogHeader>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-xs font-medium">{t("토큰 제한")}</span>
+            <Input inputMode="numeric" value={quickLimit} placeholder={t("제한 없음")} aria-label={t("토큰 제한")} maxLength={10}
+              onChange={(event) => setQuickLimit(event.target.value.replace(/[^0-9]/g, "").slice(0, 9))} />
+          </label>
+          <DialogFooter>
+            <ShadButton variant="outline" disabled={quickPending} onClick={() => setQuickOpen(false)}>{t("취소")}</ShadButton>
+            <ShadButton disabled={quickPending} aria-busy={quickPending} onClick={startQuick}>{t("시작")}</ShadButton>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <RenameRunDialog run={renaming} current={renaming ? labels[renaming.run_id]?.label || titleOf(renaming) : ""} onClose={() => setRenaming(null)} onSaved={() => setRenamed((n) => n + 1)} />
     </aside>
   );

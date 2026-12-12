@@ -368,7 +368,7 @@ export function useRunForm({ scenarios, scenarioRequest, knownModels, start, onS
       const requests = buildRequests();
       // Preferences belong to the form, not to a successful start: a refused
       // or timed-out start must not throw away what the operator just chose.
-      saveSettings({ agentId, agentRuntime, model: modelNames[0] ?? saved.model, provider, workers, maxSteps, maxTokens, budget, temp, seed, timeout, maxRps, reset, enforcePolicy, exposeGoalState, browserMode, approvalMode, commandTools, httpTestMode, attackerContainers });
+      saveSettings({ agentId, agentRuntime, model: modelNames[0] ?? saved.model, provider, workers, maxSteps, maxTokens, budget, temp, seed, timeout, maxRps, reset, enforcePolicy, exposeGoalState, browserMode, approvalMode, commandTools, httpTestMode, attackerContainers, quickTokenLimit: saved.quickTokenLimit });
       const failure = await start(requests);
       if (failure) {
         setStartError(failure);

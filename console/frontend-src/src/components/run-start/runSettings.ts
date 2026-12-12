@@ -28,6 +28,8 @@ export type RunSettings = {
   // Already-running container names/IDs (comma-separated) the agent may exec into for nmap, sqlmap,
   // ffuf and the other kali_tool entries. Never created by the Console: the operator must have one up.
   attackerContainers: string;
+  // The token limit a 빠른 Run gets, as typed; empty means the Run has none (it goes on until it concludes).
+  quickTokenLimit: string;
 };
 
 export const DEFAULT_SETTINGS: RunSettings = {
@@ -52,12 +54,19 @@ export const DEFAULT_SETTINGS: RunSettings = {
   commandTools: [],
   httpTestMode: "read_only",
   attackerContainers: "",
+  quickTokenLimit: "",
 };
 
 export const SETTINGS_KEY = "tempera-run-settings";
 
 /** The container names/IDs typed into one field (comma or whitespace separated) as the clean list `allowed_container_ids` takes. */
 export const containerIdList = (text: string) => [...new Set(text.split(/[,\s]+/).map((item) => item.trim()).filter(Boolean))].slice(0, 8);
+
+/** A typed token limit as the number to send, or undefined for "no limit" (empty, zero or not a number). */
+export const tokenLimitOf = (text: string): number | undefined => {
+  const value = Number(String(text).replace(/[^0-9]/g, ""));
+  return Number.isFinite(value) && value > 0 ? Math.min(10_000_000, Math.floor(value)) : undefined;
+};
 
 type ReadableStorage = Pick<Storage, "getItem">;
 type WritableStorage = Pick<Storage, "setItem">;

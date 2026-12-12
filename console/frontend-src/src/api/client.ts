@@ -407,7 +407,6 @@ export const api={
  getDetail:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}`).then(json),
  getRunSummary:(id:string)=>dedupJson<any>(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/summary`),
  getEvidence:(id:string)=>dedupJson<any>(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/evidence`),
- getAgentEvents:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/agent-events`).then(json),
  getMobileReport:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/mobile`).then(json) as Promise<{captures?: string[]}>,
  getBrowserEvents:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/browser-events`).then(json),
  getRawAlbum:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/raw-album`).then(json),

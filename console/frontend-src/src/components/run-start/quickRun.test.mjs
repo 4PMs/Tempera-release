@@ -16,4 +16,7 @@ assert.equal("max_steps" in body || "timeout" in body, false, "no caps");
 
 const noTarget = draftRequest({ model: "m", provider: "p" }, null);
 assert.equal("environment" in noTarget, false, "no environment field when none is picked, so the backend reads draft_missing and binds from the first message");
+assert.equal("run_token_budget" in body, false, "no token limit unless the operator sets one: the Run goes on until it concludes");
+const limited = draftRequest({ model: "m", provider: "p" }, null, undefined, 250000);
+assert.equal(limited.run_token_budget, 250000, "a token limit the operator typed is sent as the Run's budget");
 console.log("quick run tests passed");
