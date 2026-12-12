@@ -7,6 +7,10 @@ import type { ScenarioBriefingData } from "../ScenarioBriefing";
 import type { ConversationMessage, RunDetailResponse } from "./types";
 import { formatRelativeTime } from "../../utils/format";
 import { Hint } from "@/components/ui/hint";
+import { useRunPulse } from "../live/runPulse";
+
+/** How many 500ms beats of the shared Run pulse make up this panel's own refresh cadence. */
+const PULSE_BEATS = 3; // ~1500ms
 
 type AddedPrompt = { prompt_id: string; content: string; created_at?: string };
 
@@ -72,11 +76,10 @@ export function useLiveRun(runId: string, status: string): LiveRun {
     return () => { cancelled = true; };
   }, [refresh]);
 
-  useEffect(() => {
-    if (!running) return undefined;
-    const timer = window.setInterval(() => void refresh(), 1500);
-    return () => window.clearInterval(timer);
-  }, [refresh, running]);
+  // Shares the Run page's single beat with every other panel instead of its own offset timer; the mount effect
+  // above already covers the first load, so only the later beats trigger a refresh here.
+  const pulse = useRunPulse(runId, running);
+  useEffect(() => { if (running && pulse > 0 && pulse % PULSE_BEATS === 0) void refresh(); }, [pulse, running, refresh]);
 
   const send = async (content: string) => {
     const text = content.trim();

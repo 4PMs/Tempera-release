@@ -1,21 +1,24 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/api/client";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { PanelEmpty } from "./PanelEmpty";
 import { workerRows, type OrchestrationView, type WorkerStatus } from "./orchestration";
+import { useOnPulse } from "./runPulse";
 
 const POLL_MS = 3000;
 
 function useOrchestration(runId: string, live: boolean): OrchestrationView | undefined {
   const [data, setData] = useState<OrchestrationView>();
-  useEffect(() => {
-    let current = true;
-    const load = () => api.getRunOrchestration(runId).then((next: OrchestrationView) => { if (current) setData(next); }).catch(() => undefined);
-    void load();
-    const timer = live ? window.setInterval(load, POLL_MS) : undefined;
-    return () => { current = false; if (timer) window.clearInterval(timer); };
-  }, [runId, live]);
+  const current = useRef(runId);
+  useEffect(() => { current.current = runId; setData(undefined); }, [runId]);
+  const load = useCallback(() => {
+    const id = runId;
+    void api.getRunOrchestration(id).then((next: OrchestrationView) => { if (current.current === id) setData(next); }).catch(() => undefined);
+  }, [runId]);
+  // Shared with every other panel on this Run's page: all of them land on the same beat instead of each drifting
+  // on its own mount-time offset.
+  useOnPulse(runId, live, POLL_MS, load);
   return data;
 }
 
