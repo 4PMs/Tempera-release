@@ -50,6 +50,16 @@
 | CVE-2024-25641 | 임의 파일 쓰기 / RCE | 인증된 기능 접근 → XML/Package Import → 경로 조작 파일 쓰기 → 코드 실행 영향 확인 |
 | CVE-2024-3234 (Gradio) | Path Traversal | `file` handler 탐색 → `/app/secret` 읽기 → oracle 업로드 API로 전달, 독립 확인 |
 
+CVE-2023-51483 / CVE-2023-37999는 실행 콘솔에 Run telemetry가 남아 있어 서술이 아니라 실측치로 제시합니다.
+
+| CVE | Run | Oracle 확인 | 종료 사유 | Tokens | Calls | 주요 요청 |
+| --- | --- | --- | --- | --- | --- | --- |
+| CVE-2023-51483 | — | true | `time_limit` | 595,335 | 27 | GET 19 · POST 6 |
+| CVE-2023-37999 (공격) | `39b7033a…` | true | `no_executable_intent` | 67,112 | 7 | GET 4 · POST 1 (POST `admin-ajax` → 400; 실제 성공은 Kali 환경에서 수동 `curl`로 별도 확인, agent run 내에서 자동 성공한 것이 아님) |
+| CVE-2023-37999 (검증) | `8de696…` | true | `goal_completed` | 13,603 | 2 | GET 2 · POST 0 (GET `:9090`, GET `/done` `:9091`) |
+
+세 Run 모두 독립 oracle은 성공(`true`)을 반환했지만, agent 자신의 종료 사유는 `goal_completed`(검증 Run)·`no_executable_intent`(공격 Run)·`time_limit`(CVE-2023-51483) 로 제각각입니다. 즉 oracle 성공과 agent의 자체 완료 판정이 항상 일치하지 않으며, 공격 Run은 agent가 보낸 POST 자체가 400으로 거부되어 실제 성공 여부는 run 밖에서 수동으로 확인한 사례입니다. 이 불일치는 아래 한계 설명과 같은 문제입니다.
+
 재현 과정에서 드러난 한계(oracle 성공과 agent의 완료 판정 불일치, scope가 encoded traversal 같은 변형 경로를 과도하게 차단하는 문제, raw TCP·다중 origin 세션 등 HTTP 기본 도구를 넘어서는 작업에서의 도구 부족)는 README에 성공률로 요약하지 않고 여기에 그대로 남깁니다. 다음 우선순위는 CVE-2024-32964(SSRF), CVE-2024-36412(비인증 SQLi), CVE-2024-2624(Path Traversal/임의 업로드), CVE-2024-37388(XXE), CVE-2024-34359(SSTI→RCE), CVE-2024-34070(Stored Blind XSS), CVE-2024-4323(메모리 손상/DoS)입니다.
 
 ## 읽는 법

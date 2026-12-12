@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { coverageOf, decisionChips, endedOnReservation, instructionWhy, outcomeOf, reasonLabel, tokensOf, troubled, working } from "./orchestration.ts";
+import { coverageOf, decisionChips, endedOnReservation, instructionWhy, outcomeOf, reasonLabel, tokensOf, troubled, working, workerRows } from "./orchestration.ts";
 
 assert.equal(reasonLabel("stalled"), "진행 정체");
 assert.equal(reasonLabel("policy_limited"), "응답을 증거로 남기지 못해 종료(안전 필터 실패)", "not a step/run limit: shown in words, not as the raw key");
@@ -35,4 +35,21 @@ assert.equal(instructionWhy("odd", say), "odd");
 assert.equal(troubled([{ id: 1, state: "applied" }, { id: 2, state: "rejected" }, { id: 3, state: "applied", reason: "partly_refused" }]).length, 2);
 
 assert.deepEqual(decisionChips({ awaiting_approval: 2, impact_blocked: 0, duplicate_removed: 1 }, 1).map((c) => [c.kind, c.n]), [["awaiting_approval", 2], ["duplicate_removed", 1], ["safe_proof", 1]], "a kind with none is left out, and the first is what the Run waits for");
+
+const roster = {
+  workers: [
+    { worker: "worker-1", current_intent: "i1", intents: ["i0", "i1"] },
+    { worker: "worker-2", current_intent: null, intents: ["i2"] },
+    { worker: "worker-3", current_intent: null, intents: [] },
+  ],
+  intents: [
+    { intent_id: "i0", state: "done" },
+    { intent_id: "i1", state: "running", methodology_id: "m", completion_conditions: ["read the admin panel"] },
+    { intent_id: "i2", state: "done" },
+  ],
+};
+const rows = workerRows(roster);
+assert.deepEqual(rows[0], { worker: "worker-1", status: "working", currentGoal: "read the admin panel", done: 1, total: 2 }, "one intent done, one running under the current one: working, 1/2");
+assert.deepEqual(rows[1], { worker: "worker-2", status: "done", currentGoal: undefined, done: 1, total: 1 }, "no current intent, every assigned one done: done");
+assert.deepEqual(rows[2], { worker: "worker-3", status: "idle", currentGoal: undefined, done: 0, total: 0 }, "nothing assigned yet and nothing running: idle");
 console.log("orchestration tests passed");

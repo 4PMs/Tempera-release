@@ -380,7 +380,7 @@ def _extract_html_candidates(
     discovery = parse_html_surface(body_preview)
 
     for reference in discovery.references:
-        if reference.source_type not in {"html_link", "html_link_tag"}:
+        if reference.source_type not in {"html_link", "html_link_tag", "html_script"}:
             continue
         raw_link = reference.raw_url.strip()
         if not raw_link or not _is_allowed_link(raw_link):
@@ -391,7 +391,7 @@ def _extract_html_candidates(
             continue
 
         endpoint = None
-        if reference.source_type == "html_link":
+        if reference.source_type in {"html_link", "html_link_tag"}:
             seen_parameter_names: set[str] = set()
             parameters: list[EndpointParameter] = []
             for name, _ in parse_qsl(
@@ -429,7 +429,11 @@ def _extract_html_candidates(
                 source_url=action.url,
                 discovered_url=absolute_url,
                 path=urlparse(absolute_url).path or "/",
-                reason="Discovered href link in HTML response.",
+                reason=(
+                    "Discovered script source in HTML response."
+                    if reference.source_type == "html_script"
+                    else "Discovered href link in HTML response."
+                ),
                 source_type=reference.source_type,
                 endpoint=endpoint,
             )

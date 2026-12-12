@@ -130,15 +130,28 @@ internal static class Setup {
     }
 
     static string DockerCli() {
-        foreach (string path in new [] {
+        var candidates = new System.Collections.Generic.List<string>(new [] {
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Programs\DockerDesktop\resources\bin\docker.exe"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"Docker\Docker\resources\bin\docker.exe") })
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"Docker\Docker\resources\bin\docker.exe") });
+        string pathEnvironment = Environment.GetEnvironmentVariable("PATH") ?? String.Empty;
+        foreach (string directory in pathEnvironment.Split(new [] { Path.PathSeparator }, StringSplitOptions.RemoveEmptyEntries))
+            candidates.Add(Path.Combine(directory.Trim(), "docker.exe"));
+        foreach (string path in candidates)
             if (File.Exists(path)) return path;
         return null;
     }
 
+    static void InstallLauncher() {
+        if (String.Equals(Self, Saved, StringComparison.OrdinalIgnoreCase)) return;
+        try {
+            File.Copy(Self, Saved, true);
+        } catch (IOException error) {
+            throw new IOException("기존 Tempera가 실행 중이거나 설치 폴더가 사용 중입니다. Tempera를 종료한 뒤 다시 설치해 주세요.", error);
+        }
+    }
+
     static void ResumeAfterSignIn() {
-        if (!String.Equals(Self, Saved, StringComparison.OrdinalIgnoreCase)) File.Copy(Self, Saved, true);
+        InstallLauncher();
         using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\RunOnce"))
             k.SetValue("TemperaConsoleSetup", Quote(Saved));
         MessageBox.Show("Windows를 다시 시작하고 같은 계정으로 로그인하면 설치를 이어갑니다.", "Tempera");
@@ -176,6 +189,68 @@ internal static class Setup {
         string lab = Path.Combine(Root, "start-mobile-lab.bat");
         CreateShortcut(Path.Combine(desktop, "Tempera Mobile Lab.lnk"), lab, "", "Tempera Android lab (first run downloads about 1.5 GB)");
         CreateShortcut(Path.Combine(startMenu, "Tempera Mobile Lab.lnk"), lab, "", "Tempera Android lab (first run downloads about 1.5 GB)");
+    }
+
+    static void RemoveShortcut(string path) {
+        try { if (File.Exists(path)) File.Delete(path); } catch { }
+    }
+
+    static void RemoveShortcuts() {
+        string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+        string startMenu = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), "Programs", "Tempera");
+        RemoveShortcut(Path.Combine(desktop, "Tempera.lnk"));
+        RemoveShortcut(Path.Combine(desktop, "Tempera Mobile Lab.lnk"));
+        RemoveShortcut(Path.Combine(startMenu, "Tempera.lnk"));
+        RemoveShortcut(Path.Combine(startMenu, "Tempera Mobile Lab.lnk"));
+        try { if (Directory.Exists(startMenu) && Directory.GetFileSystemEntries(startMenu).Length == 0) Directory.Delete(startMenu); } catch { }
+    }
+
+    static string ExistingProject() {
+        string path = Path.Combine(Root, "tempera-project.txt");
+        if (!File.Exists(path)) return null;
+        string project = File.ReadAllText(path).Trim();
+        return project.Length == 0 ? null : project;
+    }
+
+    static void RegisterUninstall() {
+        using (var key = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\Tempera")) {
+            key.SetValue("DisplayName", "Tempera Console");
+            key.SetValue("DisplayVersion", "20261202.4-rc2");
+            key.SetValue("Publisher", "Tempera");
+            key.SetValue("InstallLocation", Root);
+            key.SetValue("DisplayIcon", Path.Combine(Root, "Tempera.ico"));
+            key.SetValue("UninstallString", Quote(Saved) + " --uninstall");
+            key.SetValue("NoModify", 1, RegistryValueKind.DWord);
+            key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
+        }
+    }
+
+    static void ScheduleRootRemoval() {
+        string powershell = Path.Combine(WindowsSystem, @"WindowsPowerShell\v1.0\powershell.exe");
+        string cleanup = Path.Combine(Path.GetTempPath(), "Tempera-remove-" + Guid.NewGuid().ToString("N") + ".ps1");
+        string escapedRoot = Root.Replace("'", "''");
+        File.WriteAllText(cleanup,
+            "Start-Sleep -Seconds 2; Remove-Item -LiteralPath '" + escapedRoot + "' -Recurse -Force -ErrorAction SilentlyContinue; " +
+            "Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue");
+        Process.Start(new ProcessStartInfo(powershell,
+            "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File " + Quote(cleanup)) {
+                UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetTempPath()
+            });
+    }
+
+    static int Uninstall() {
+        if (MessageBox.Show("Tempera Console과 로컬 설정, 컨테이너를 제거할까요?", "Tempera 제거",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return 0;
+        string docker = DockerCli();
+        string project = ExistingProject();
+        string compose = Path.Combine(Root, "compose.yaml");
+        if (docker != null && project != null && File.Exists(compose))
+            Run(docker, "compose -p " + Quote(project) + " -f " + Quote(compose) + " down --remove-orphans", false, true);
+        RemoveShortcuts();
+        using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\Tempera", true))
+            if (key != null) Registry.CurrentUser.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\Tempera", false);
+        ScheduleRootRemoval();
+        return 0;
     }
 
     static bool InstallMobileLab;
@@ -310,6 +385,8 @@ internal static class Setup {
                 String.Equals(Environment.GetEnvironmentVariable("PROCESSOR_ARCHITECTURE"), "ARM64", StringComparison.OrdinalIgnoreCase))
                 throw new Exception("Windows x64와 Linux AMD64 Docker 엔진이 필요합니다.");
             Directory.CreateDirectory(Root);
+            if (args.Length > 0 && String.Equals(args[0], "--uninstall", StringComparison.OrdinalIgnoreCase))
+                return Uninstall();
             if (args.Length > 0 && String.Equals(args[0], "--launch", StringComparison.OrdinalIgnoreCase)) {
                 LaunchApp();
                 return 0;
@@ -361,9 +438,9 @@ internal static class Setup {
                     Process.Start(new ProcessStartInfo("http://127.0.0.1:" + number) { UseShellExecute = true });
                 }
                 Phase("바로가기를 만드는 중입니다...", 98, "거의 완료", false);
-                if (!String.Equals(Self, Saved, StringComparison.OrdinalIgnoreCase))
-                    File.Copy(Self, Saved, true);
+                InstallLauncher();
                 InstallShortcuts();
+                RegisterUninstall();
                 if (InstallMobileLab) SetUpMobileLab();
                 CloseStatus();
                 LaunchApp();

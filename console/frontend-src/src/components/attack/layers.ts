@@ -116,7 +116,7 @@ export function cellColor(layer: Layer, techniqueId: string): string | null {
 function observedLayer(runs: BenchRun[]): Layer {
   const cells = new Map<string, LayerCell>();
   let max = 1;
-  for (const [techniqueId, stat] of aggregateByTechnique(runs.filter((run) => run.runProfile === "assessment"))) {
+  for (const [techniqueId, stat] of aggregateByTechnique(runs)) {
     max = Math.max(max, stat.runs);
     cells.set(techniqueId, { techniqueId, score: stat.runs, color: bucketOf(OBSERVED_BUCKETS, stat.runs)?.color, comment: `관측 Run ${stat.runs}개 · 단계 ${stat.steps}개`, metadata: [{ name: "관측 Run", value: String(stat.runs) }, { name: "단계", value: String(stat.steps) }], links: [{ label: "ATT&CK", url: attackUrl(techniqueId) }], runIds: stat.runIds });
   }

@@ -3,9 +3,6 @@ import { api } from "@/api/client";
 import { draftRequest, quickContext, type Target } from "./quickRunModel";
 import { containerIdList, loadSettings } from "./runSettings";
 
-const RUN_TARGET_KEY = "tempera-target-environment";
-const stored = () => { try { return localStorage.getItem(RUN_TARGET_KEY) || ""; } catch { return ""; } };
-
 export class QuickRunError extends Error {}
 
 let pendingDraft: Promise<string> | null = null;
@@ -24,10 +21,10 @@ export function createQuickDraft(): Promise<string> {
 async function reserveDraft(): Promise<string> {
   let context: ReturnType<typeof quickContext>;
   try {
-    const [providers, active, environments] = await Promise.all([api.llmProviders(), api.activeProvider(), api.getEnvironments()]);
-    context = quickContext(providers, active as { model?: string; has_key?: boolean }, environments, stored());
+    const [providers, active] = await Promise.all([api.llmProviders(), api.activeProvider()]);
+    context = quickContext(providers, active as { model?: string; has_key?: boolean });
   } catch (error) {
-    throw new QuickRunError(`환경/모델 정보를 불러오지 못했습니다 · ${error instanceof Error ? error.message : ""}`);
+    throw new QuickRunError(`모델 정보를 불러오지 못했습니다 · ${error instanceof Error ? error.message : ""}`);
   }
   // A draft with no model can never start (the server refuses the first instruction), so it is refused here, where the
   // operator can still fix it, instead of after they have typed a goal. A missing target is fine: the first message may name it.
@@ -50,7 +47,7 @@ async function reserveDraft(): Promise<string> {
 export async function switchDraftModel(run: { run_id: string; environment?: string | null }, picked: { model: string; provider: string }): Promise<string> {
   let target: Target | null = null;
   if (run.environment) {
-    const environments = await api.getEnvironments() as Target[];
+    const environments = await api.getEnvironments({ probe: false }) as Target[];
     target = environments.find((item) => item.name === run.environment) ?? null;
     if (!target) throw new QuickRunError("이 Run의 환경을 찾지 못했습니다 · 환경 목록에서 다시 선택하세요");
   }

@@ -8,13 +8,14 @@ import type { PageRun } from "./run-history/types";
 
 const TONE = { neutral: "bg-muted-foreground/50", success: "bg-success-solid", warning: "bg-warning-solid", danger: "bg-destructive-solid" } as const;
 const CHIP_LABEL: Record<EnvironmentStatusToken, string> = { checking: "확인 중", ready: "환경 정상", degraded: "환경 점검 필요", offline: "환경 오프라인" };
-const HEALTH_CHECKS = [
+/** Every service the Console can report on, in display order. A deployment shows the ones its status call returns: the standalone release has no Attacker or Model relay, and a Target is an environment of its own, not a service. */
+const KNOWN_CHECKS: readonly (readonly [string, string])[] = [
   ["console", "Console"],
   ["gateway", "Gateway"],
-  ["target", "Target"],
+  ["tool_runner", "Tool runner"],
   ["attacker", "Attacker"],
   ["model_relay", "Model relay"],
-] as const;
+];
 
 /** Header status chip; the popover lists each service and how it is doing. */
 /** The Runs listed with a bar in the popover; the rest are counted. */
@@ -25,7 +26,7 @@ const percent = (run: PageRun) => {
 };
 
 export function EnvironmentHealth({ className, runningCount = 0, activeRuns = [], batchProgress, onOpenRuns, onOpenRun }: { className?: string; runningCount?: number; activeRuns?: PageRun[]; onOpenRun?: (runId: string) => void; batchProgress?: { completed: number; total: number } | null; onOpenRuns?: () => void }) {
-  const [state, setState] = useState<Record<string, { status?: string; latency_ms?: number }>>();
+  const [state, setState] = useState<Record<string, { status?: string; latency_ms?: number; ready?: boolean }>>();
   useEffect(() => {
     // The status call can take several seconds (Docker/relay probes). Poll with a
     // chained timeout so requests never overlap and starve the browser's
@@ -45,7 +46,8 @@ export function EnvironmentHealth({ className, runningCount = 0, activeRuns = []
     load();
     return () => { cancelled = true; if (timer !== undefined) clearTimeout(timer); };
   }, []);
-  const tokens = HEALTH_CHECKS.map(([key]) => getEnvironmentStatusToken(state?.[key]?.status));
+  const checks = KNOWN_CHECKS.filter(([key]) => key === "console" || (state != null && key in state));
+  const tokens = checks.map(([key]) => getEnvironmentStatusToken(state?.[key]?.status));
   const overall: EnvironmentStatusToken = tokens.includes("offline") ? "offline" : tokens.includes("degraded") ? "degraded" : tokens.every((token) => token === "ready") ? "ready" : "checking";
   const summary = ENVIRONMENT_STATUS_DEFINITIONS[overall];
   const toggleLabel = (
@@ -60,7 +62,7 @@ export function EnvironmentHealth({ className, runningCount = 0, activeRuns = []
       <div className={cn("space-y-3 p-3", className)} style={{ minWidth: 280 }}>
         <div className="text-xs font-medium opacity-70">{t("환경")}</div>
         <div className="space-y-2">
-          {HEALTH_CHECKS.map(([key, name]) => {
+          {checks.map(([key, name]) => {
             const item = state?.[key] || { status: "checking" };
             const itemStatus = ENVIRONMENT_STATUS_DEFINITIONS[getEnvironmentStatusToken(item.status)];
             const healthLabel = `${name}: ${String(item.status).replace(/_/g, " ")}${item.latency_ms != null ? ` (${item.latency_ms} ms)` : ""}`;

@@ -8,7 +8,7 @@ export type FlowNode =
   /** A place the agent acted on (an endpoint, a page, the command line), with the steps that ran there. */
   | { kind: "target"; id: string; label: string; steps: StepRow[]; verdict: Verdict }
   /** A weakness the Run proved, reached from the target of the step that proved it. */
-  | { kind: "finding"; id: string; cwe: string; name: string | null; step: number; score: number | null }
+  | { kind: "finding"; id: string; cwe: string; name: string | null; step: number; score: number | null; /** "confirmed" is proved; "candidate" waits for a person's review. */ state: string }
   /** Points that only ever went through, folded into one dashed card until it is opened. */
   | { kind: "cluster"; id: string; count: number; steps: StepRow[]; verdict: Verdict }
   | { kind: "end"; id: string; end: EndKind };
@@ -85,12 +85,12 @@ export function buildFlow(rows: StepRow[], weaknesses?: RunWeaknesses): FlowGrap
     previous = node.id;
   }
 
-  const proven = (weaknesses?.weaknesses ?? []).filter((item) => item.state === "confirmed" && item.step != null);
+  const proven = (weaknesses?.weaknesses ?? []).filter((item) => (item.state === "confirmed" || item.state === "candidate") && item.step != null);
   for (const item of proven) {
     const at = nodeOfStep.get(item.step as number);
     if (!at) continue;
     const id = `finding:${item.id}`;
-    nodes.push({ kind: "finding", id, cwe: item.id, name: item.name, step: item.step as number, score: item.score?.value ?? null });
+    nodes.push({ kind: "finding", id, cwe: item.id, name: item.name, step: item.step as number, score: item.score?.value ?? null, state: item.state });
     addEdge(at, id, item.step as number, "goal", "finding");
   }
 

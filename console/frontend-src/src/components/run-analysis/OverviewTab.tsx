@@ -381,10 +381,10 @@ export function OverviewTab({ run, rows, stages, usage, weaknesses, config, titl
         <Figure label={t("비용")} value={usage && usage.prompt_tokens != null ? fmtCost(usageCost(usage)) : "—"} sub={tokens != null ? `${t("토큰")} ${tokens >= 1000 ? `${(tokens / 1000).toFixed(1)}K` : tokens}` : undefined} />
         </>}
       </div>
-      <div className="grid gap-4 lg:grid-cols-12">
-        {/* Left: what was concluded, then what happened. Right: what was found, how it compares, what it cost. The result strip above is the answer; these are its first reasons. */}
-        <div className="flex min-w-0 flex-col gap-4 lg:col-span-7">
-          {!assessment && <Panel title={t("평가 결론")} fit className="shrink-0"><Placeholder>{live ? t("Run이 끝나면 평가 결론이 여기에 나옵니다") : t("이 Run에는 평가 결론이 없습니다")}</Placeholder></Panel>}
+      {mobile ? (
+        <div className="grid gap-4 lg:grid-cols-12">
+          <div className="flex min-w-0 flex-col gap-4 lg:col-span-7">
+          {!assessment && <Panel title={t("평가 결론")}><Placeholder>{live ? t("Run이 끝나면 평가 결론이 여기에 나옵니다") : t("이 Run에는 평가 결론이 없습니다")}</Placeholder></Panel>}
           {assessment && <Panel title={t("평가 결론")} fit action={<Badge tone={assessmentTone ?? "neutral"}>{t(ASSESSMENT_LABEL[assessment.conclusion])}</Badge>}>
             <div className="grid gap-4">
               {assessment.summary
@@ -410,8 +410,48 @@ export function OverviewTab({ run, rows, stages, usage, weaknesses, config, titl
               </div>
             </div>
           </Panel>}
-          {mobile ? <MobileLeftPanels report={mobile} onOpen={onOpen} /> : (<>
-          <Panel title={t("공격 흐름")} fit className="grow shrink-0" action={<button type="button" onClick={() => onOpen("flow")} className="border-0 bg-transparent p-0 text-xs text-primary shadow-none hover:underline">{t("전체 흐름 보기")}</button>}>
+            <MobileLeftPanels report={mobile} onOpen={onOpen} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-4 lg:col-span-5">
+            <MobileRightPanels report={mobile} onOpenRun={onOpenRun} />
+          </div>
+        </div>
+      ) : (
+        /* Rows of cards of about one height, so no card is stretched over blank space: the conclusion beside the comparison, the whole Run across the full width, then what was found beside what it cost. One column below lg. */
+        <div className="grid min-w-0 gap-4 lg:grid-cols-12">
+          <div className="min-w-0 lg:col-span-7">
+          {!assessment && <Panel title={t("평가 결론")}><Placeholder>{live ? t("Run이 끝나면 평가 결론이 여기에 나옵니다") : t("이 Run에는 평가 결론이 없습니다")}</Placeholder></Panel>}
+          {assessment && <Panel title={t("평가 결론")} action={<Badge tone={assessmentTone ?? "neutral"}>{t(ASSESSMENT_LABEL[assessment.conclusion])}</Badge>}>
+            <div className="grid gap-4">
+              {assessment.summary
+                ? <p className="m-0 max-w-3xl text-base font-medium leading-7 text-foreground">{assessment.summary}</p>
+                : <p className="m-0 text-sm text-muted-foreground">{assessment.termination_reason === "system_error" ? t("실행 중 오류로 끝나 평가할 내용이 없습니다. 오류는 로그에서 확인하세요.") : t("에이전트가 요약을 남기지 않았습니다.")}</p>}
+              {assessment.recommendations && assessment.recommendations.length > 0 && <div><h3 className="m-0 text-xs font-medium text-muted-foreground">{t("권고")}</h3><ul className="mt-1 grid list-disc gap-1 pl-5 text-sm text-muted-foreground">{assessment.recommendations.map((recommendation, index) => <li key={`${index}-${recommendation}`} className="leading-6">{recommendation}</li>)}</ul></div>}
+              <dl className="m-0 flex flex-wrap items-center gap-x-6 gap-y-1.5 text-sm">
+                {[[t("신뢰도"), said(CONFIDENCE_LABEL, assessment.confidence)], [t("증거"), said(EVIDENCE_LABEL, assessment.evidence_status)], ...(assessment.termination_reason === "goal_reached" ? [] : [[t("종료 사유"), said(TERMINATION_LABEL, assessment.termination_reason)]]), [t("사람 검토"), reviewStatus === "pending" ? t("대기") : reviewStatus === "accepted" ? t("승인") : t("반려")]].map(([label, value]) => <div key={label} className="flex items-baseline gap-1.5"><dt className="text-muted-foreground">{label}</dt><dd className="m-0 font-semibold">{value}</dd></div>)}
+              </dl>
+              {assessment.limitations && <p className="m-0 max-w-3xl border-l-2 border-border pl-3 text-sm leading-6 text-muted-foreground">{assessment.limitations}</p>}
+              {assessment.proof_bundle && (
+                <div>
+                  <CollapsiblePanel title={`${t("증거 묶음")} · ${!proofComplete ? t("미해결 참조") : proofVerified === true ? t("무결성 검증됨") : proofVerified === false ? t("무결성 검증 실패") : t("무결성 확인 중")}`}>
+                    <div className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-sm"><code className="block break-all text-xs text-muted-foreground">sha256:{assessment.proof_bundle.sha256 ?? "—"}</code>{assessment.proof_bundle.bindings?.length ? <ul className="mt-2 grid list-none gap-1 border-t border-border pt-2 font-mono text-xs">{assessment.proof_bundle.bindings.map((binding) => { const target = proofTarget(binding.ref); return <li key={binding.ref} className="flex flex-wrap items-center gap-x-2"><button type="button" onClick={() => onOpen(target.view, target.seq)} className={cn("border-0 bg-transparent p-0 font-mono text-xs shadow-none hover:underline", binding.status === "resolved" ? "text-success" : "text-warning")}>{binding.status === "resolved" ? "✓" : "!"} {binding.ref}</button>{binding.sha256 && <code className="break-all text-muted-foreground">{binding.sha256}</code>}</li>; })}</ul> : null}</div>
+                  </CollapsiblePanel>
+                </div>
+              )}
+              {assessment.evidence_refs && assessment.evidence_refs.length > 0 && !assessment.proof_bundle?.bindings?.length && <div><h3 className="m-0 text-xs font-medium text-muted-foreground">{t("증거 참조")}</h3><ul className="mt-1 grid list-disc gap-1 pl-5 text-sm text-muted-foreground">{assessment.evidence_refs.map((ref) => <li key={ref} className="break-all font-mono text-xs">{ref}</li>)}</ul></div>}
+              <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+                <KitButton appearance="secondary" label={t("증거 보기")} onClick={() => onOpen("evidence")} />
+                {reviewStatus === "pending" ? <><span className="mr-auto text-sm text-muted-foreground">{t("증거을 확인한 뒤 평가를 검토하세요.")}</span><KitButton appearance="secondary" disabled={reviewing} label={t("반려")} onClick={() => void decideReview("rejected")} /><KitButton appearance="primary" disabled={reviewing || (assessment.conclusion === "finding_confirmed" && (!proofComplete || proofVerified !== true))} label={t("평가 승인")} onClick={() => void decideReview("accepted")} /></> : <><Badge tone={reviewStatus === "accepted" ? "success" : "danger"}>{reviewStatus === "accepted" ? t("평가 승인됨") : t("평가 반려됨")}</Badge><KitButton appearance="secondary" label={t("취약점 항목 검토")} onClick={() => onOpen("findings")} /></>}
+                {reviewError && <span className="w-full text-sm text-destructive">{reviewError}</span>}
+              </div>
+            </div>
+          </Panel>}
+          </div>
+          <div className="min-w-0 lg:col-span-5">
+          {previous && compare ? <PreviousRunPanel previous={previous} compare={compare} onOpenRun={onOpenRun} /> : <Panel title={t("이전 Run 대비")}><Placeholder>{t("비교할 이전 Run 기록이 없습니다")}</Placeholder></Panel>}
+          </div>
+          <div className="min-w-0 lg:col-span-12">
+          <Panel title={t("공격 흐름")} action={<button type="button" onClick={() => onOpen("flow")} className="border-0 bg-transparent p-0 text-xs text-primary shadow-none hover:underline">{t("전체 흐름 보기")}</button>}>
             {/* The steps as a picture, and under it the time each took, on the same columns: a bar sits under its step. */}
             <div>
               <AttackTimeline rows={rows} counts={verdicts} onOpen={(seq) => onOpen("flow", seq)}>
@@ -420,20 +460,19 @@ export function OverviewTab({ run, rows, stages, usage, weaknesses, config, titl
               </AttackTimeline>
             </div>
           </Panel>
-          </>)}
-        </div>
-        <div className="flex min-w-0 flex-col gap-4 lg:col-span-5">
-          {mobile ? <MobileRightPanels report={mobile} onOpenRun={onOpenRun} /> : (<>
-          <Panel title={t("취약점 · 분류")} fit className="shrink-0" action={<button type="button" onClick={() => onOpen("findings")} className="border-0 bg-transparent p-0 text-xs text-primary shadow-none hover:underline">{t("취약점 항목에서 보기")}</button>}>
+          </div>
+          <div className="min-w-0 lg:col-span-5">
+          <Panel title={t("취약점 · 분류")} action={<button type="button" onClick={() => onOpen("findings")} className="border-0 bg-transparent p-0 text-xs text-primary shadow-none hover:underline">{t("취약점 항목에서 보기")}</button>}>
             <ClassificationSummary stacked weaknesses={weaknesses} onOpen={onOpen} />
           </Panel>
-          {previous && compare ? <PreviousRunPanel previous={previous} compare={compare} onOpenRun={onOpenRun} /> : <Panel title={t("이전 Run 대비")} fit className="shrink-0"><Placeholder>{t("비교할 이전 Run 기록이 없습니다")}</Placeholder></Panel>}
-          <Panel title={t("토큰 / 비용")} fit className="grow shrink-0" action={<button type="button" onClick={() => onOpen("trace")} className="border-0 bg-transparent p-0 text-xs text-primary shadow-none hover:underline">{t("에이전트 단계에서 보기")}</button>}>
+          </div>
+          <div className="min-w-0 lg:col-span-7">
+          <Panel title={t("토큰 / 비용")} action={<button type="button" onClick={() => onOpen("trace")} className="border-0 bg-transparent p-0 text-xs text-primary shadow-none hover:underline">{t("에이전트 단계에서 보기")}</button>}>
             <div>{usage && usage.prompt_tokens != null ? <TokenUsageTable usage={usage} /> : <Placeholder>{t("토큰 사용 기록이 없습니다")}</Placeholder>}</div>
           </Panel>
-          </>)}
+          </div>
         </div>
-      </div>
+      )}
       {/* The raw records, the two that need the width: every request, and every model call. */}
       {!mobile && <Panel title={t("액션")} action={<button type="button" onClick={() => onOpen("trace")} className="border-0 bg-transparent p-0 text-xs text-primary shadow-none hover:underline">{t("에이전트 단계에서 보기")}</button>}><ActionLedger rows={rows} counts={verdicts} onOpen={(seq) => onOpen("flow", seq)} preview={{ limit: 5, onAll: () => onOpen("trace") }} /></Panel>}
     </div>

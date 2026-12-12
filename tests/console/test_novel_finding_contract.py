@@ -1,10 +1,29 @@
 import unittest
+import json
+import tempfile
+from pathlib import Path
 
 from console.backend.runs.agent_findings import build_assessment
 from console.backend.reporting.report import ReportDoc, derive, seed
 
 
 class NovelFindingContract(unittest.TestCase):
+    def test_finished_native_run_with_no_findings_keeps_an_explicit_conclusion(self):
+        from console.backend.runs.loader import RunLoader
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "run"
+            child = root / "agent" / "runs" / "1"
+            child.mkdir(parents=True)
+            (root / "run.json").write_text(json.dumps({"task_id": 1}), encoding="utf-8")
+            (root / "report.json").write_text(json.dumps({
+                "task_id": 1, "status": "done", "actions": [], "findings": [], "goal_met": True,
+            }), encoding="utf-8")
+            summary = RunLoader(Path(temp)).load_summary(root)
+
+        self.assertEqual(summary.assessment["conclusion"], "no_finding")
+        self.assertEqual(summary.assessment["findings"], [])
+
     def test_incomplete_run_gets_an_inconclusive_assessment_without_a_false_finding(self):
         assessment, _ = build_assessment(
             [], [], conclusion="inconclusive", termination_reason="safety_step_limit"

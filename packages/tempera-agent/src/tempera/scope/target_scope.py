@@ -39,7 +39,7 @@ def derive_target_scope(target_url: str) -> TargetScope:
 
 
 def validate_legacy_http_scope(scope: dict[str, Any], target: TargetScope) -> None:
-    """Accept old config fields only as consistency checks, never authority."""
+    """Validate explicit local multi-service scope while requiring the target authority."""
 
     present = [field for field in _LEGACY_SCOPE_FIELDS if field in scope]
     if not present:
@@ -74,11 +74,11 @@ def validate_legacy_http_scope(scope: dict[str, Any], target: TargetScope) -> No
     protocols = {protocol.lower() for protocol in scope["allowed_protocols"]}
     ports = set(scope["allowed_ports"])
     if (
-        hosts != {target.host}
-        or protocols != {target.protocol}
-        or ports != {target.port}
+        target.host not in hosts
+        or target.protocol not in protocols
+        or target.port not in ports
     ):
         raise ValueError(
-            "legacy HTTP scope conflicts with target.url; "
-            "target.url is the single authority"
+            "scope must include target.url authority; "
+            "additional explicitly listed local services are allowed"
         )

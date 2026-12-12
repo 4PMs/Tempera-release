@@ -33,8 +33,16 @@ def report(root):
         items = value.get("observations") if name.startswith("scenario") else value.get("actions")
         if value["status"] in STATUSES and isinstance(items, list) and all(isinstance(item, dict) for item in items):
             findings = value.get("findings")
-            return {"status": value["status"], "actions": items, "source": name,
-                    "findings": findings if isinstance(findings, list) else []}
+            limitations = value.get("limitations")
+            return {
+                "status": value["status"],
+                "actions": items,
+                "source": name,
+                "findings": findings if isinstance(findings, list) else [],
+                "goal_met": value.get("goal_met") if isinstance(value.get("goal_met"), bool) else None,
+                "termination_reason": value.get("termination_reason") or TERMINATION_REASONS.get(value["status"]),
+                "limitations": limitations if isinstance(limitations, list) else [],
+            }
     return None
 
 

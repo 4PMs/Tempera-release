@@ -1,24 +1,25 @@
 import { PanelEmpty } from "./PanelEmpty";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronRight, ExternalLink } from "@/components/ui/icons";
 import { api } from "@/api/client";
 import { t, useLang } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { cweTitle, owaspTitle, techniqueTitle } from "@/constants/securityNames";
 import type { RunTechnique, RunWeaknesses } from "../analysis/useRunAnalysis";
+import { useOnPulse } from "./runPulse";
 
 const POLL_MS = 15_000;
 
 /** The Run's weakness and technique mapping, read again while it goes (steps get tagged as the agent works). */
 function useRunWeaknesses(runId: string, live: boolean): RunWeaknesses | undefined {
   const [data, setData] = useState<RunWeaknesses>();
-  useEffect(() => {
-    let current = true;
-    const load = () => api.getRunWeaknesses(runId).then((next: RunWeaknesses) => { if (current) setData(next); }).catch(() => undefined);
-    void load();
-    const timer = live ? window.setInterval(load, POLL_MS) : undefined;
-    return () => { current = false; if (timer) window.clearInterval(timer); };
-  }, [runId, live]);
+  const current = useRef(runId);
+  useEffect(() => { current.current = runId; setData(undefined); }, [runId]);
+  const load = useCallback(() => {
+    const id = runId;
+    void api.getRunWeaknesses(id).then((next: RunWeaknesses) => { if (current.current === id) setData(next); }).catch(() => undefined);
+  }, [runId]);
+  useOnPulse(runId, live, POLL_MS, load);
   return data;
 }
 

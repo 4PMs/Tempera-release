@@ -46,7 +46,8 @@ export function useAlerts(refreshKey = "", watch = false) {
     return () => window.removeEventListener(ALERTS_CHANGED_EVENT, onChanged);
   }, []);
 
-  const alerts: Alert[] = useMemo(() => (feed?.alerts ?? []).map(alertFromRow), [feed]);
+  const parsedAlerts = useMemo(() => (feed?.alerts ?? []).map(alertFromRow), [feed]);
+  const alerts: Alert[] = parsedAlerts;
   const act = useCallback(async (ids: string[], action: "acknowledge" | "reopen", note?: string) => {
     await api.setAlertState({ alert_ids: ids, action, note });
     window.dispatchEvent(new Event(ALERTS_CHANGED_EVENT));

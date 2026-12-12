@@ -13,6 +13,8 @@ from urllib.parse import urlsplit
 
 VIEWPORT = {"width": 1280, "height": 800}
 NAVIGATION_TIMEOUT_MS = 10_000
+VIDEO_FILE = "recording.webm"
+CLOSE_TIMEOUT_S = 20
 
 
 def _now() -> str:
@@ -71,7 +73,7 @@ class BrowserMirror:
             self._work.put_nowait(None)
         except queue.Full:
             pass
-        self._thread.join(timeout=3)
+        self._thread.join(timeout=CLOSE_TIMEOUT_S)
 
     def _run(self) -> None:
         try:
@@ -84,7 +86,9 @@ class BrowserMirror:
                 if browser is None:
                     return
                 try:
-                    context = browser.new_context(viewport=VIEWPORT)
+                    video_dir = self.browser_root / "_video"
+                    shutil.rmtree(video_dir, ignore_errors=True)
+                    context = browser.new_context(viewport=VIEWPORT, record_video_dir=str(video_dir), record_video_size=VIEWPORT)
                     page = context.new_page()
                     while not self._stop.is_set():
                         item = self._work.get()
@@ -92,12 +96,35 @@ class BrowserMirror:
                             break
                         action_key, url = item
                         self._capture(page, action_key, url)
+                    # The recording is only written to disk once the context closes.
                     context.close()
+                    self._finish_recording(page, video_dir)
                 finally:
                     browser.close()
         except Exception:
             # The mirror is optional: an unavailable browser must not stop a Run.
             return
+
+    def _finish_recording(self, page, video_dir: Path) -> None:
+        """Publish the recording as browser/recording.webm and close the event stream with an episode_end."""
+        try:
+            if self._event_seq == 0 or page.video is None:
+                return
+            recording = self.browser_root / VIDEO_FILE
+            os.replace(page.video.path(), recording)
+        except Exception:
+            return
+        finally:
+            shutil.rmtree(video_dir, ignore_errors=True)
+        self._event_seq += 1
+        self._append({
+            "kind": "browser", "seq": self._event_seq, "timestamp": _now(), "action": "episode_end",
+            "attributes": {"payload": {"op": "episode_end", "video_path": VIDEO_FILE, "ok": True}},
+        })
+
+    def _append(self, record: dict) -> None:
+        with (self.browser_root / "events.jsonl").open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n")
 
     @staticmethod
     def _launch(playwright):
@@ -149,9 +176,7 @@ class BrowserMirror:
         }
         if navigation_error:
             record["attributes"]["payload"]["error"] = navigation_error
-        events = self.browser_root / "events.jsonl"
-        with events.open("a", encoding="utf-8") as stream:
-            stream.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n")
+        self._append(record)
         marks = {"width": VIEWPORT["width"], "height": VIEWPORT["height"], "items": [], "url": page.url}
         marks_tmp = self.browser_root / "latest.json.tmp"
         marks_tmp.write_text(json.dumps(marks, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

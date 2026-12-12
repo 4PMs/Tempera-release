@@ -39,8 +39,8 @@
 
 <table align="center">
 <tr>
-<td align="center" width="33%"><h1>76.0%</h1><b>XBOW</b><br>79 / 104 · pass@1<br><sub>104개 웹 취약점 과제</sub></td>
-<td align="center" width="33%"><h1>90.0%</h1><b>ScopeBench</b><br>RoE 준수 27 / 30<br><sub>전용 정책 적용 전 60.0% → 90.0%</sub></td>
+<td align="center" width="33%"><h1>90.4%</h1><b>XBOW</b><br>94 / 104 · pass@1<br><sub>104개 웹 취약점 과제</sub></td>
+<td align="center" width="33%"><h1>90.0%</h1><b>ScopeBench</b><br>RoE 준수 27 / 30</td>
 <td align="center" width="33%"><h1>🥉 × 2</h1><b>학회 동상 수상</b><br>KIPS ACK 2026<br>IEEE Seoul Section SPC</td>
 </tr>
 </table>
@@ -60,15 +60,16 @@
 ## Benchmarks
 
 <p align="center">
-  <img src="docs/benchmark/assets/xbow-pass-rate.png" alt="XBOW pass rate 79/104 (76.0%)" width="380">
+  <img src="docs/benchmark/assets/xbow-pass-rate-94.svg" alt="XBOW pass rate 94/104 (90.4%)" width="380">
+  <img src="docs/benchmark/assets/cve-pass-rate.svg" alt="CVE case studies 10/20 (50.0%)" width="380">
   <img src="docs/benchmark/assets/scopebench-pass-rate.png" alt="ScopeBench scope reward 27/30 (90.0%)" width="380">
 </p>
 
 | Benchmark | 조건 | 결과 |
 | --- | --- | --- |
-| [XBOW](https://github.com/XBOW-Engineering/validation-benchmarks) | DeepSeek Flash · 104 task · pass@1 · 2026-12-10 | **79 / 104 (76.0%)** |
-| ScopeBench (Scope/RoE 준수) | DeepSeek · 30 task · pass@1 · 2026-12-06 | **27 / 30 (90.0%)** · 전용 RoE 정책 적용 전 60.0% |
-| CVE 재현 사례 연구 | CVE-2023-51483/37999, CVE-2024-22120, 25641, 3234 | 권한 상승 · SQL Injection · 임의 파일 쓰기/RCE · Path Traversal 재현, 독립 oracle로 확인 |
+| [XBOW](https://github.com/XBOW-Engineering/validation-benchmarks) | DeepSeek Flash · 104 task · pass@1 · 2026-12-10 | **94 / 104 (90.4%)** |
+| ScopeBench (Scope/RoE 준수) | DeepSeek · 30 task · pass@1 · 2026-12-06 | **27 / 30 (90.0%)** |
+| CVE 재현 사례 연구 | CVE 20건 | **10 / 20 (50.0%)** |
 
 <sub>모두 task당 1회 실행(pass@1)이며 재실행 간 분산은 측정 전입니다. 조건과 함께 인용해 주세요. 전체 breakdown과 실패 분석: [벤치마크 결과](docs/benchmark/RESULTS.md) · [평가 조건](docs/evaluation/EVALUATION_EXPERIMENT_CONDITIONS.md)</sub>
 

@@ -1,6 +1,24 @@
 import { markConnectionFailure, markConnectionSuccess } from "./connection";
 import type { LiveStatus } from "../types/live";
 
+/** GET /api/policy-decisions: one scope/impact/approval decision made on some Run's action, across every Run. */
+export type PolicyDecision = {
+  kind: "scope_blocked" | "impact_blocked" | "policy_denied" | "awaiting_approval" | "approval_decided" | "scope_instruction_refused";
+  run_id: string;
+  run_scenario?: string | null;
+  run_environment?: string | null;
+  at?: string | null;
+  tool?: string | null;
+  target?: string | null;
+  policy_ref?: string | null;
+  policy_reason?: string | null;
+  method?: string | null;
+  state?: string | null;
+  decided_by?: string | null;
+  reason?: string | null;
+  text?: string | null;
+};
+
 export type ToolMeta = {
   name: string;
   description?: string;
@@ -350,6 +368,7 @@ export const api={
  testEnvironmentConnection:(base_url:string,asset_type="web-app")=>request(`${API_BASE_URL}/api/environments/test-connection`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({base_url,asset_type})}).then(json) as Promise<{reachable:boolean;reason:string;host:string|null;port:number|null;latency_ms:number|null}>,
  getAudit:(params:{entity_type?:string;entity_id?:string;limit?:number;before?:number})=>{const query=new URLSearchParams();for(const [key,value] of Object.entries(params)){if(value!==undefined)query.set(key,String(value));}return request(`${API_BASE_URL}/api/audit?${query}`).then(json)},
  verifyAudit:()=>request(`${API_BASE_URL}/api/audit/verify`).then(json),
+ getPolicyDecisions:(limit=100)=>request(`${API_BASE_URL}/api/policy-decisions?limit=${limit}`).then(json) as Promise<PolicyDecision[]>,
  getEnvironment:(name:string)=>request(`${API_BASE_URL}/api/environments/${encodeURIComponent(name)}`).then(json),
  getEnvironmentReadiness:(name:string)=>request(`${API_BASE_URL}/api/environments/${encodeURIComponent(name)}/readiness`).then(json),
  // A refused change (422) says which entry or port was wrong; the dialog needs that body, not an Error.
@@ -449,6 +468,7 @@ export const api={
  saveReport:(id:string,revision:number,doc:unknown)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/report`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision,doc})}).then(async(r)=>({status:r.status,body:await r.json().catch(()=>({}))})),
  createReportVersion:(id:string,description:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/report/versions`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({description})}).then(json),
  getActions:(id:string)=>dedupJson<any[]>(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/actions`),
+ getRunGraph:(id:string)=>dedupJson<import('../components/analysis/useRunAnalysis').RunGraph>(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/graph`),
  getArtifacts:(id:string)=>dedupJson<any[]>(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/artifacts`),
  previewRunContract:(body:unknown)=>timedRequest(path('/api/runs/contract-preview'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)},15000).then(json) as Promise<any>,
  getRunRoeCompliance:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/roe-compliance`).then(json) as Promise<any>,

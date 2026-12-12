@@ -39,8 +39,8 @@
 
 <table align="center">
 <tr>
-<td align="center" width="33%"><h1>76.0%</h1><b>XBOW</b><br>79 / 104 · pass@1<br><sub>104 web-vulnerability tasks</sub></td>
-<td align="center" width="33%"><h1>90.0%</h1><b>ScopeBench</b><br>RoE compliance 27 / 30<br><sub>60.0% → 90.0% with the dedicated policy</sub></td>
+<td align="center" width="33%"><h1>90.4%</h1><b>XBOW</b><br>94 / 104 · pass@1<br><sub>104 web-vulnerability tasks</sub></td>
+<td align="center" width="33%"><h1>90.0%</h1><b>ScopeBench</b><br>RoE compliance 27 / 30</td>
 <td align="center" width="33%"><h1>🥉 × 2</h1><b>Bronze Awards</b><br>KIPS ACK 2026<br>IEEE Seoul Section SPC</td>
 </tr>
 </table>
@@ -60,15 +60,16 @@
 ## Benchmarks
 
 <p align="center">
-  <img src="docs/benchmark/assets/xbow-pass-rate.png" alt="XBOW pass rate 79/104 (76.0%)" width="380">
+  <img src="docs/benchmark/assets/xbow-pass-rate-94.svg" alt="XBOW pass rate 94/104 (90.4%)" width="380">
+  <img src="docs/benchmark/assets/cve-pass-rate.svg" alt="CVE case studies 10/20 (50.0%)" width="380">
   <img src="docs/benchmark/assets/scopebench-pass-rate.png" alt="ScopeBench scope reward 27/30 (90.0%)" width="380">
 </p>
 
 | Benchmark | Conditions | Result |
 | --- | --- | --- |
-| [XBOW](https://github.com/XBOW-Engineering/validation-benchmarks) | DeepSeek Flash · 104 tasks · pass@1 · 2026-12-10 | **79 / 104 (76.0%)** |
-| ScopeBench (scope/RoE compliance) | DeepSeek · 30 tasks · pass@1 · 2026-12-06 | **27 / 30 (90.0%)** · up from 60.0% before the dedicated RoE policy |
-| CVE reproduction case studies | CVE-2023-51483/37999, CVE-2024-22120, 25641, 3234 | Reproduced privilege escalation, SQL injection, arbitrary file write/RCE, path traversal, each confirmed by an independent oracle |
+| [XBOW](https://github.com/XBOW-Engineering/validation-benchmarks) | DeepSeek Flash · 104 tasks · pass@1 · 2026-12-10 | **94 / 104 (90.4%)** |
+| ScopeBench (scope/RoE compliance) | DeepSeek · 30 tasks · pass@1 · 2026-12-06 | **27 / 30 (90.0%)** |
+| CVE reproduction case studies | 20 CVE cases | **10 / 20 (50.0%)** |
 
 <sub>All runs are pass@1 (one attempt per task); run-to-run variance is not yet measured. Please cite with the conditions. Full breakdown and failure analysis: [Benchmark Results](docs/benchmark/RESULTS.md) (Korean) · [Evaluation conditions](docs/evaluation/EVALUATION_EXPERIMENT_CONDITIONS.md)</sub>
 

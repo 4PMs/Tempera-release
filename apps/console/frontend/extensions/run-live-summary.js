@@ -49,7 +49,7 @@
 
   // The policy decisions on this Run's actions, as counted from what the Agent and the Console stored (GET /api/runs/{id}/policy-trace). A
   // person's pending approval comes first: it is what the Run is waiting for. A kind with none is not shown, and a Run that is still going
-  // has no refusals yet (the Agent records them when it ends), which the detail panel says.
+  // includes append-only WorkerObservation records while the Run is live; the final result adds the terminal-only fields.
   const CHIPS = [["awaiting_approval", "승인 대기"], ["impact_blocked", "Impact 정책 차단"], ["scope_blocked", "범위 이탈 시도 차단"],
     ["policy_denied", "정책 차단(기타)"], ["scope_instruction_refused", "범위 밖 지시 거부"], ["duplicate_removed", "중복 작업 제거"], ["not_executable", "실행 불가"], ["response_withheld", "응답 증적 없음"]];
   const decisions = (trace) => {

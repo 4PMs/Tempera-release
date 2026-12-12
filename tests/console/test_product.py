@@ -73,6 +73,19 @@ class Product(unittest.TestCase):
             archive = self.app.RUNS / run_id
             self.assertEqual((archive / "report.json").read_bytes(), data)
 
+    def test_finished_report_is_persisted_and_wrapup_uses_the_same_payload(self):
+        name = "persisted-report-contract"
+        self.make_run(name)
+        self.client.post("/api/product/imports/" + name).raise_for_status()
+        first = self.client.get("/api/runs/" + name + "/report").json()
+        self.assertTrue(first["persisted"], first.get("customer_sources", {}).get("run", {}).get("status"))
+        self.assertEqual(first["revision"], 1)
+        second = self.client.get("/api/runs/" + name + "/report").json()
+        self.assertEqual(second["revision"], 1)
+        wrapup = self.client.get("/api/runs/" + name + "/wrapup").json()
+        self.assertEqual(wrapup["report"]["report"]["what_was_done"], first["doc"]["executive_summary"])
+        self.assertEqual(wrapup["report"]["report"]["findings"], first["findings"])
+
     def test_gateway_export_layouts(self):
         with tempfile.TemporaryDirectory() as temp, patch.object(self.app, "INPUT", Path(temp)):
             gateway = Path(temp) / "gateway"
@@ -133,6 +146,12 @@ class Product(unittest.TestCase):
             self.assertEqual(self.app.sha(frontend / path), digest, path)
             listed.append(path)
         self.assertCountEqual(listed, expected)
+
+    def test_report_extension_consumes_backend_assessment_and_persistence_state(self):
+        source = (self.app.BASE / "frontend/extensions/run-analysis-report-inline.js").read_text(encoding="utf-8")
+        self.assertIn("payload?.derived?.assessment", source)
+        self.assertIn("payload?.persisted === true", source)
+        self.assertIn("payload.revision", source)
 
     def test_archived_web_review_report(self):
         from uuid import uuid4

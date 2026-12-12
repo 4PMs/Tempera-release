@@ -19,6 +19,7 @@ import httpx
 import ipaddress
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager, closing
 from datetime import datetime, timezone
 from pathlib import Path
@@ -145,6 +146,9 @@ class State(AlertCaseMixin, NotificationMixin, RemediationMixin, ArchiveViews, E
 
 store = State(STATE / "console.db")
 if isinstance(orchestrator, LocalOrchestrator):
+    # The local runner calls this after writing result/status so the same
+    # report payload is available to the Console and every export immediately.
+    orchestrator.persist_run_report = lambda run_id: _persist_finished_run_report(run_id)
     # The AI's decision on a reported weakness is recorded like a person's, under its own name.
     orchestrator.record_weakness_review = lambda run_id, cwe, status, note: store.set_weakness_review(run_id, cwe, status, note, "ai-auto")
 
@@ -283,8 +287,30 @@ def auth():
 def components():
     if coordinator_client:
         return orchestrator.environment_status()
-    return {name: {"status":"unavailable", "detail":"배포본에 실행 서비스가 연결되지 않았습니다."}
-            for name in ("attacker", "gateway", "target", "model_relay")}
+    if orchestrator is None:
+        return {}
+    return local_component_status()
+
+
+def _probe_service(url: str) -> dict:
+    """One reachability probe of a sibling container: ready with its latency, or offline."""
+    started = time.monotonic()
+    try:
+        response = httpx.get(url, timeout=2.0)
+        response.raise_for_status()
+    except httpx.HTTPError:
+        return {"status": "offline"}
+    return {"status": "ready", "latency_ms": round((time.monotonic() - started) * 1000)}
+
+
+def local_component_status() -> dict:
+    """The standalone release runs the Agent inside the Console, so what can be down is the Gateway Controller and the Tool Runner."""
+    gateway = os.getenv("TEMPERA_GATEWAY_CONTROLLER_URL", "").strip().rstrip("/")
+    runner = os.getenv("TEMPERA_TOOL_RUNNER_URL", "").strip().rstrip("/")
+    probes = {"gateway": f"{gateway}/api/status" if gateway else "", "tool_runner": f"{runner}/healthz" if runner else ""}
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = {name: pool.submit(_probe_service, url) for name, url in probes.items() if url}
+        return {name: futures[name].result() if name in futures else {"status": "not_configured"} for name in probes}
 
 
 @app.get("/api/settings/assessment-auto-review")
@@ -1554,6 +1580,38 @@ def run_policy_trace(run_id: str):
     """Policy decisions on this Run's actions and its Safe Proof steps, as stored (a refused action is recorded when the Run ends)."""
     from console.backend.runs import policy_trace
     return policy_trace.build(directory(run_id))
+
+
+# Kinds worth a person's attention across every Run: scope/impact/other policy refusals, what a person was or is asked to
+# decide, and an instruction the Strategy Agent itself turned down as outside scope. Left out: actions that simply ran
+# (policy_trace never includes those) and "duplicate_removed", a reservation outcome, never a policy decision.
+_POLICY_DECISION_KINDS = {"scope_blocked", "impact_blocked", "policy_denied", "awaiting_approval", "approval_decided", "scope_instruction_refused"}
+
+
+@app.get("/api/policy-decisions")
+def policy_decisions(limit: int = Query(100, ge=1, le=500), scanned: int = Query(150, ge=1, le=500)):
+    """Every scope/impact/approval decision made on any Run's actions, newest first — one place to audit what got blocked,
+    what waited for a person, and what an instruction was refused for, without opening each Run. Reads each Run's own
+    policy trace (see run_policy_trace); nothing is stored twice. `scanned` bounds how many of the newest Run folders are
+    read, since a decision has no index of its own to query directly."""
+    from console.backend.runs import policy_trace
+    rows: list[dict] = []
+    for root in loader.dirs()[:scanned]:
+        try:
+            trace = policy_trace.build(root)
+        except Exception:
+            continue
+        if not trace.get("available"):
+            continue
+        items = [item for item in trace.get("items", []) if item.get("kind") in _POLICY_DECISION_KINDS]
+        if not items:
+            continue
+        run_row = summary(root)
+        for item in items:
+            rows.append({**item, "run_id": root.name, "run_scenario": run_row.get("scenario"), "run_environment": run_row.get("environment"),
+                         "at": item.get("decided_at") or item.get("created_at") or run_row.get("started_at")})
+    rows.sort(key=lambda row: row.get("at") or "", reverse=True)
+    return rows[:limit]
 
 
 @app.get("/api/runs/{run_id}/contract")
@@ -2857,7 +2915,7 @@ def _inventory_build(root):
     catalog = {"agent": {}, "gateway": {}}
     for source in catalog:
         catalog[source].update(value.get(source) or {})
-    skipped_names = {".inventory.json", ".gateway-check.json", "provider.key.enc",
+    skipped_names = {".inventory.json", ".gateway-check.json", "provider.key.enc", "session-state.enc",
                      "tasks.sqlite3", "tasks.sqlite3-wal", "tasks.sqlite3-shm"}
     count = 0
     for candidate in root.rglob("*"):
@@ -2943,6 +3001,34 @@ def resume_run(run_id: str):
         raise HTTPException(409, str(exc)) from None
     store.add_audit("local-console", "run.resume", "run", run_id, detail={})
     return result
+
+
+@app.get("/api/runs/{run_id}/graph")
+def run_graph(run_id: str):
+    """Return the persisted graph inputs for the Run analysis views.
+
+    The action endpoint is intentionally a compact execution log.  The graph
+    view needs the planner's attack chain and the Run's asset/evidence graph as
+    well, so keep that contract separate instead of reconstructing it from
+    request rows in the browser.
+    """
+    if coordinator_run(run_id):
+        materialize_remote_run(run_id)
+    root = directory(run_id)
+    analysis_size(root)
+    result = _read(_manifest_paths(root).get("result") or root / "result.json", {}) or {}
+    knowledge_graph = result.get("knowledge_graph") if isinstance(result.get("knowledge_graph"), dict) else {}
+    return {
+        "knowledge_graph": {
+            "nodes": knowledge_graph.get("nodes") if isinstance(knowledge_graph.get("nodes"), list) else [],
+            "edges": knowledge_graph.get("edges") if isinstance(knowledge_graph.get("edges"), list) else [],
+        },
+        "attack_chain": result.get("attack_chain") if isinstance(result.get("attack_chain"), list) else [],
+        "assets": result.get("assets") if isinstance(result.get("assets"), list) else [],
+        "facts": result.get("facts") if isinstance(result.get("facts"), list) else [],
+        "findings": result.get("findings") if isinstance(result.get("findings"), list) else [],
+        "intents": result.get("intents") if isinstance(result.get("intents"), list) else [],
+    }
 
 
 @app.get("/api/runs/{run_id}/instructions")
@@ -3494,8 +3580,7 @@ def _run_evidence_links_build(run_id: str):
                                       gateway=gateway, integrity=audit)
 
 
-@app.get("/api/runs/{run_id}/report")
-def report_view(run_id: str):
+def _build_run_report(run_id: str):
     item = run(run_id)
     path = directory(run_id)
     paths = _manifest_paths(path)
@@ -3545,8 +3630,39 @@ def report_view(run_id: str):
         ("Remediation / Retest", "Recorded in finding sections" if doc.findings else "Not measured"),
     )
     return {"run_id":run_id, "language": config.get("language") or "en", "doc":doc.model_dump(), "versions":[], "findings":report.scored(doc),
-            "derived":{**derived, "evidence_links": evidence_links, "usage": usage, "roe_compliance": roe}, "persisted":True, "read_only":True,
+            "derived":{**derived, "evidence_links": evidence_links, "usage": usage, "roe_compliance": roe}, "persisted":False, "read_only":True,
             "customer_sources":{"run":item, "weaknesses":weaknesses.get("weaknesses", []), "targets":doc.scope.targets, "integration": integration}}
+
+
+def _persist_finished_run_report(run_id: str) -> None:
+    """Materialize the exact payload the UI and exports consume after a terminal Run."""
+    payload = _build_run_report(run_id)
+    store.save_run_report(run_id, payload, updated_by="agent")
+
+
+@app.get("/api/runs/{run_id}/report")
+def report_view(run_id: str):
+    stored = store.run_report(run_id)
+    if stored is not None:
+        payload = dict(stored["payload"])
+        payload["persisted"] = True
+        payload["revision"] = stored["revision"]
+        payload["updated_at"] = stored["updated_at"]
+        payload["updated_by"] = stored["updated_by"]
+        return payload
+    payload = _build_run_report(run_id)
+    status = ((payload.get("customer_sources") or {}).get("run") or {}).get("status")
+    if status not in {"queued", "starting", "running", "stopping", "paused", "waiting"}:
+        try:
+            stored = store.save_run_report(run_id, payload, updated_by="console-lazy")
+        except Exception:  # noqa: BLE001 - a report read must remain available if persistence is temporarily locked
+            return payload
+        payload = dict(stored["payload"])
+        payload["persisted"] = True
+        payload["revision"] = stored["revision"]
+        payload["updated_at"] = stored["updated_at"]
+        payload["updated_by"] = stored["updated_by"]
+    return payload
 
 
 def environment_snapshot(name, selection):
@@ -3587,7 +3703,12 @@ async def environment_word(name: str, body: environment_report.Selection):
 
 @app.get("/api/runs/{run_id}/report/export.docx")
 def word(run_id: str):
-    data = customer_docx.render(customer_report.build(report_view(run_id)))
+    # customer_report.build() only ever marks a finding CONFIRMED when it can check the proof bundle against the
+    # Run's own sealed evidence (agent_events/browser_events/evidence) in result.json; without `sealed` every
+    # finding falls back to "증빙 미확인" even when the Gateway independently captured the proof.
+    root = materialize_remote_run(run_id) if coordinator_run(run_id) else directory(run_id)
+    sealed = _read(_manifest_paths(root).get("result", root / "result.json"), {}) or {}
+    data = customer_docx.render(customer_report.build(report_view(run_id), sealed=sealed))
     return Response(data, media_type=customer_docx.CONTENT_TYPE,
                     headers={"Content-Disposition":f'attachment; filename="Tempera-{run_id}.docx"'})
 

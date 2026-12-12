@@ -49,7 +49,9 @@ export function StartPage({ scenarios, scenariosLoading = false, scenariosError,
   const initialTask = new URLSearchParams(window.location.search).get("task") ?? "";
   useEffect(() => {
     let active = true;
-    Promise.all([api.getBenchmarkWorkers(), api.getEnvironments()]).then(([workers, rawDescriptors]) => {
+    // Only adapter/benchmark_kind/name are read below; the per-target connectivity probe (seconds per environment,
+    // and contends with whatever else the backend is doing right when this page mounts) is never needed here.
+    Promise.all([api.getBenchmarkWorkers(), api.getEnvironments({ probe: false })]).then(([workers, rawDescriptors]) => {
       if (!active) return;
       const descriptors = rawDescriptors as Array<{ name: string; logical_environment?: string; adapter?: string; benchmark_kind?: BenchmarkKind }>;
       setAvailableKinds(workers.workers.filter((worker) => worker.configured).map((worker) => worker.kind));

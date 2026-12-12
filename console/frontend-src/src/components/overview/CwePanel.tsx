@@ -64,7 +64,7 @@ export function CwePanel({ data, benchmark, footer, onOpenScenario, onStart, fai
           <div className={`grid ${COLUMNS} items-center gap-3 border-b border-border pb-2 text-xs text-muted-foreground`}>
             <span>{t("심각도")}</span><span>{t("취약점")}</span><span>{t("도달률")}</span><span className="whitespace-nowrap text-right">{t("도달/시도")}</span>
           </div>
-          <ul className="m-0 flex list-none flex-col p-0">
+<ul tabIndex={0} aria-label={t("취약점별 도달 목록")} className="m-0 -mx-2 flex max-h-[26rem] list-none flex-col overflow-y-auto overscroll-contain px-2 py-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
             {rows.map((row) => (
               <li key={row.id} className="border-t border-border first:border-t-0">
                 <button type="button" disabled={!row.scenario} onClick={() => row.scenario && onOpenScenario(row.scenario)} className={`-mx-2 grid min-h-12 w-[calc(100%+1rem)] ${COLUMNS} items-center gap-3 rounded-none border-0 bg-transparent px-2 py-2 text-left shadow-none outline-none enabled:hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring`}>

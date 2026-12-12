@@ -32,6 +32,17 @@ export type RunWeakness = { id: string; name: string | null; owasp: { id: string
 export type RunTechnique = { id: string; name: string | null; tactic_id: string | null; url?: string; state: string; steps: number[] };
 export type RunWeaknesses = { techniques?: RunTechnique[]; state: string; mapped: boolean; score: EnvironmentRisk; weaknesses: RunWeakness[]; poc_summary?: { auto: boolean; confirmed_count: number; missing_poc_count: number; missing_poc_cwe_ids: string[] } };
 
+export type RunGraphNode = { id: string; kind: string; [key: string]: unknown };
+export type RunGraphEdge = { source: string; target: string; relation: string; [key: string]: unknown };
+export type RunGraph = {
+  knowledge_graph: { nodes: RunGraphNode[]; edges: RunGraphEdge[] };
+  attack_chain: Record<string, unknown>[];
+  assets: Record<string, unknown>[];
+  facts: string[];
+  findings: Record<string, unknown>[];
+  intents: Record<string, unknown>[];
+};
+
 /** The settings the Run started with, from its config.json. */
 export type RunConfig = Record<string, unknown>;
 
@@ -47,19 +58,23 @@ export function useRunAnalysis(runId: string, enabled = true, details = true) {
   const [contract, setContract] = useState<Record<string, unknown>>();
   const [weaknesses, setWeaknesses] = useState<RunWeaknesses>();
   const [normalizedFindings, setNormalizedFindings] = useState<RunFindingsResponse>();
+  const [graph, setGraph] = useState<RunGraph>();
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!enabled) return;
     let stale = false;
     setLoading(true);
-    setActions([]); setOverlay(undefined); setArtifacts([]); setUsage(undefined); setContract(undefined); setWeaknesses(undefined); setNormalizedFindings(undefined);
+    setActions([]); setOverlay(undefined); setArtifacts([]); setUsage(undefined); setContract(undefined); setWeaknesses(undefined); setNormalizedFindings(undefined); setGraph(undefined);
     const actionsReady = api.getActions(runId)
       .then((next: RunDetailAction[]) => { if (!stale) setActions(next); })
       .catch(() => undefined);
     void actionsReady.finally(() => { if (!stale) setLoading(false); });
     api.getArtifacts(runId)
       .then((next: RunDetailArtifact[]) => { if (!stale) setArtifacts(next); })
+      .catch(() => undefined);
+    api.getRunGraph(runId)
+      .then((next: RunGraph) => { if (!stale) setGraph(next); })
       .catch(() => undefined);
     return () => { stale = true; };
   }, [runId, enabled]);
@@ -94,5 +109,5 @@ export function useRunAnalysis(runId: string, enabled = true, details = true) {
     try { return content ? (JSON.parse(content) as RunConfig) : undefined; } catch { return undefined; }
   }, [artifacts]);
 
-  return { actions, overlay, artifacts, usage, contract, weaknesses, normalizedFindings, config, rows, stages, stats, moments, loading };
+  return { actions, overlay, artifacts, usage, contract, weaknesses, normalizedFindings, graph, config, rows, stages, stats, moments, loading };
 }

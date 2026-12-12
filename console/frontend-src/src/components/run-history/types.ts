@@ -18,6 +18,8 @@ export type Assessment = {
   review_note?: string | null;
   reviewed_at?: string | null;
   reviewed_by?: string | null;
+  /** The agent's own findings for this Run, each a (CWE, severity) report — the source of a Run's worst severity. */
+  findings?: { severity?: string | null; cwe_id?: string | null; cvss_vector?: string | null }[];
 };
 
 export type PageRun = {

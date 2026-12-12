@@ -19,7 +19,7 @@ from ipaddress import ip_address
 from math import isfinite
 from pathlib import Path
 from threading import Lock
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 from uuid import uuid4
 
 from dotenv import load_dotenv
@@ -54,6 +54,7 @@ from tempera.agent.coordination import (
 )
 from tempera.agent.gateway_link import wrap_gateway_transport
 from tempera.agent.run_identity import requested_run_id, run_identity
+from tempera.evidence.redaction import redact
 from tempera.agent.run_usage import (
     BudgetedProvider,
     MeteredProvider,
@@ -109,6 +110,60 @@ from tempera.verification import GatewayEvidenceReader, RuleBasedVerifier, TaskE
 from tempera.verification.semantic import HybridVerifier, SemanticUsage
 
 _DATABASE = "tasks.sqlite3"
+def _surface_candidates_from_observations(observations, base_url: str, allowed_hosts: tuple[str, ...]):
+    candidates = []
+    seen = set()
+    for observation in observations or ():
+        if not isinstance(observation, dict):
+            continue
+        origin = observation.get("target") or base_url
+        for script in observation.get("observed_scripts", ()) or ():
+            url = urljoin(origin, str(script))
+            if url in seen or urlsplit(url).hostname not in allowed_hosts:
+                continue
+            seen.add(url)
+            candidates.append({"url": url, "kind": "html_script", "method": "GET"})
+        for form in observation.get("observed_forms", ()) or ():
+            if not isinstance(form, dict) or not form.get("action"):
+                continue
+            url = urljoin(origin, str(form["action"]))
+            if url in seen or urlsplit(url).hostname not in allowed_hosts:
+                continue
+            seen.add(url)
+            method = str(form.get("method") or "GET").upper()
+            fields = form.get("fields") or form.get("controls") or ()
+            if isinstance(fields, (list, tuple)):
+                fields = ",".join(
+                    str(item.get("name")) for item in fields
+                    if isinstance(item, dict) and item.get("name") and not item.get("hidden")
+                ) if any(isinstance(item, dict) for item in fields) else ",".join(
+                    str(item) for item in fields if item
+                )
+            candidates.append({"url": url, "kind": "html_form", "method": method,
+                               "body_kind": "form", "fields": str(fields)})
+        action = observation.get("observed_action")
+        if isinstance(action, dict) and action.get("value"):
+            url = urljoin(origin, str(action["value"]))
+            if url not in seen and urlsplit(url).hostname in allowed_hosts:
+                seen.add(url)
+                candidates.append({"url": url, "kind": "observed_action", "method": "POST",
+                                   "body_kind": "form", "fields": ""})
+    return candidates
+
+
+def _save_surface_candidates(path: Path, candidates) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(list(candidates or ()), ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _load_surface_candidates(path: Path):
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, ValueError):
+        return []
+    return value if isinstance(value, list) else []
+
+
 def _resolved_max_run_seconds(runtime: dict) -> int:
     """TaskStore treats a task's stored timeout_seconds==0 as no deadline (see storage/task_store.py:649),
     and the Console/scenario paths already pass an explicit 0 through unchanged. Only an absent or
@@ -149,6 +204,22 @@ def _artifact_ref(run_dir: Path, name: str) -> dict[str, object]:
         "sha256": hashlib.sha256(data).hexdigest(),
         "size": len(data),
     }
+
+
+def _append_live_observation(path: Path, observation: dict[str, object], *, known_secrets: tuple[str, ...] = ()) -> None:
+    """Publish one redacted WorkerObservation before the final result is available.
+
+    The final worker-results.json remains the signed/end-of-run source. This stream is deliberately
+    append-only and best-effort: observability must not turn a failed local write into a failed action.
+    """
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8", newline="\n") as stream:
+            stream.write(json.dumps(redact(observation, known_secrets=known_secrets), ensure_ascii=False))
+            stream.write("\n")
+            stream.flush()
+    except OSError:
+        pass
 
 
 def _persist_run_artifacts(run_dir: Path, result: dict) -> list[dict[str, object]]:
@@ -491,6 +562,15 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
     approval_gate = None if capability_only else _build_approval_gate(config, run_dir)
     if approval_gate is not None and getattr(approval_gate, "judge", None) is not None:
         approval_gate.judge.usage_log = usage_log
+    session_state_key = os.environ.get("TEMPERA_SESSION_STATE_KEY", "").strip()
+    session_state_path = Path(os.environ.get("TEMPERA_SESSION_STATE_PATH", str(run_dir / "session-state.enc")))
+    if session_state_key:
+        try:
+            session_manager.restore_encrypted(session_state_path, session_state_key)
+        except ValueError:
+            # A missing/rotated host key must not turn a resumable Run into a crash;
+            # the next authenticated step will report the lost session explicitly.
+            pass
     boundary = ActionBoundary(
         store, scope, response_filter, transport,
         approval_gate=approval_gate,
@@ -709,7 +789,13 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
                     "prior_fact_ids": context.get("prior_fact_ids", []),
                 },
             )
-            worker_observations.append(observation.to_dict())
+            observation_record = observation.to_dict()
+            worker_observations.append(observation_record)
+            _append_live_observation(
+                run_dir / "worker-observations.jsonl",
+                observation_record,
+                known_secrets=session_manager.secret_values(),
+            )
             _record_session_access_relation(intent, tool_result, target_value)
             return observation
 
@@ -901,6 +987,11 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
     finally:
         if control_channel is not None:
             control_channel.close()
+        if session_state_key:
+            try:
+                session_manager.save_encrypted(session_state_path, session_state_key)
+            except (OSError, ValueError):
+                pass
         session_manager.close()
     # This session is over unless the operator paused it: open goals are reported as concluded (inconclusive /
     # policy_limited with a reason), not as work in progress. The task itself stays resumable.
@@ -1051,7 +1142,7 @@ def run_assessment(config_path: Path, config: dict, summary: dict, *,
     }
     result["attack_chain_success"] = bool(goal_met and result["attack_chain"])
     result["knowledge_graph"] = build_run_graph(
-        assets=result["assets"], attack_chain=result["attack_chain"])
+        assets=result["assets"], attack_chain=result["attack_chain"], observations=worker_observations)
     result["ranked_attack_chains"] = plan_attack_chains(
         result["knowledge_graph"], objectives=state.get("objectives", ()))
     result["suggested_objectives"] = suggest_objectives_from_chains(

@@ -88,8 +88,7 @@ export function useRuns(route: Route, navigate: (route: Route) => void, environm
   // moved elsewhere, so a deep-linked Run page never silently swaps to a different Run.
   const inScope = (run: Run) => !scope || run.environment === scope || run.run_id === openedRunId;
 
-  const refresh = () =>
-    Promise.all([
+  const refresh = () => Promise.all([
       api.getActiveBatches().catch(() => ({ job_ids: [] as string[] })),
       api.getRuns(undefined, scope),
     ])

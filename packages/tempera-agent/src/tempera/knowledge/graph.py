@@ -26,11 +26,17 @@ class KnowledgeGraph:
 
 
 def build_run_graph(*, assets: list[dict], attack_chain: list[dict],
-                    asset_relations: list[dict] | tuple[dict, ...] = ()) -> dict:
+                    asset_relations: list[dict] | tuple[dict, ...] = (),
+                    observations: list[dict] | tuple[dict, ...] = ()) -> dict:
     """`asset_relations` (from AssetStore.task_asset_edges) promotes the asset graph from
     provenance (DNS lineage) to a semantic relation a later step can act on: a captured
     session or credential observed at one asset that was then used to reach another
-    (relation='enables_access_to'). It is descriptive only; it never grants scope."""
+    (relation='enables_access_to'). It is descriptive only; it never grants scope.
+
+    `observations` (the run's raw worker observations) is optional and keyed by evidence_sha256: it lets an
+    evidence node carry what it actually recorded (a status code, a one-line summary) instead of being bare
+    id and kind, which a report or graph view can show only as an opaque hash."""
+    by_evidence = {item["evidence_sha256"]: item for item in observations if item.get("evidence_sha256")}
     graph = KnowledgeGraph()
     for asset in assets:
         node_id = f"asset:{asset.get('id') or asset.get('asset_key')}"
@@ -56,7 +62,10 @@ def build_run_graph(*, assets: list[dict], attack_chain: list[dict],
             graph.add_edge(asset_id, "scopes", step_id)
         for evidence in step.get("result", {}).get("evidence_refs", ()):
             evidence_id = f"evidence:{evidence}"
-            graph.add_node(evidence_id, "evidence")
+            observation = by_evidence.get(evidence)
+            graph.add_node(evidence_id, "evidence",
+                            status_code=observation.get("status_code") if observation else None,
+                            summary=observation.get("response_summary") or None if observation else None)
             graph.add_edge(step_id, "produces", evidence_id)
     return graph.to_dict()
 

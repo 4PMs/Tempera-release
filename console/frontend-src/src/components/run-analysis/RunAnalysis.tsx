@@ -40,7 +40,7 @@ type Props = {
 export function RunAnalysis({ view, run, title, onView, onBack, previous, onOpenRun }: Props) {
   const [selected, setSelected] = useState<number | undefined>();
   const [goalScore, setGoalScore] = useState<{ verdict: string; goal_met: boolean | null } | null>();
-  const { rows, stages, artifacts, usage, weaknesses, normalizedFindings, config, loading } = useRunAnalysis(run.run_id, view !== "replay" && view !== "report", view !== "evidence");
+  const { rows, stages, artifacts, usage, weaknesses, normalizedFindings, graph, config, loading } = useRunAnalysis(run.run_id, view !== "replay" && view !== "report", view !== "evidence");
   useEffect(() => {
     setGoalScore(undefined);
     let active = true;
@@ -71,7 +71,7 @@ export function RunAnalysis({ view, run, title, onView, onBack, previous, onOpen
         ) : view === "findings" ? (
           <><FindingsTab runId={run.run_id} weaknesses={weaknesses} normalizedFindings={normalizedFindings} rows={rows} onOpenStep={openStep} /><FindingVerificationPanel runId={run.run_id} /></>
         ) : view === "flow" ? (
-          <AttackFlowTab runId={run.run_id} rows={rows} weaknesses={weaknesses} selected={selected} onSelect={setSelected} />
+          <AttackFlowTab runId={run.run_id} rows={rows} weaknesses={weaknesses} graph={graph} selected={selected} onSelect={setSelected} />
         ) : (
           <OverviewTab run={displayedRun} rows={rows} stages={stages} usage={usage} weaknesses={weaknesses} config={config} title={title} previous={previous} onOpenRun={onOpenRun} onOpen={(next, seq) => { if (seq != null) setSelected(seq); onView(next); }} mobile={mobile} />
         )}

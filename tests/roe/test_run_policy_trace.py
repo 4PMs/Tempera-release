@@ -156,6 +156,18 @@ class SafeProof(unittest.TestCase):
 
 
 class LiveRecords(unittest.TestCase):
+    def test_live_worker_observations_are_classified_before_the_final_result_exists(self):
+        live = observation(1, outcome="denied", boundary_status="denied", policy_ref="asset_scope",
+                           policy_reason="outside the approved asset scope")
+        with tempfile.TemporaryDirectory() as tmp:
+            run_dir = make_run(Path(tmp), finished=False)
+            (run_dir / "worker-observations.jsonl").write_text(json.dumps(live) + "\n", encoding="utf-8")
+            built = policy_trace.build(Path(tmp))
+        self.assertFalse(built["finished"])
+        self.assertEqual(built["counts"], {"scope_blocked": 1})
+        self.assertEqual(built["items"][0]["source"], "worker_observations_live")
+        self.assertIsNone(built["executed_actions"])
+
     def test_a_running_run_shows_its_approvals_and_says_refusals_are_not_recorded_yet(self):
         summary = json.dumps({"method": "POST", "origin": "http://t", "path": "/app/checkout"})
         with tempfile.TemporaryDirectory() as tmp:

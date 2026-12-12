@@ -247,6 +247,7 @@ class WorkerObservation:
     # The evidence object with the response metadata (method, status, body_state, policy-filtered headers).
     response_meta_sha256: str | None = None
     observed_scripts: tuple[str, ...] = ()
+    observed_forms: tuple[dict[str, Any], ...] = ()
     observed_action: dict[str, Any] | None = None
     observed_fields: tuple[dict[str, Any], ...] = ()
     observed_role_fields: tuple[dict[str, Any], ...] = ()
@@ -268,6 +269,8 @@ class WorkerObservation:
             record["safe_proof"] = deepcopy(self.safe_proof)
         if self.observed_scripts:
             record["observed_scripts"] = list(self.observed_scripts)
+        if self.observed_forms:
+            record["observed_forms"] = deepcopy(list(self.observed_forms))
         if self.observed_action is not None:
             record["observed_action"] = deepcopy(self.observed_action)
         if self.observed_fields:
@@ -324,6 +327,18 @@ class WorkerObservation:
             text += f"; response metadata digest={self.response_meta_sha256}"
         if self.observed_scripts:
             text += "; observed script sources: " + ", ".join(self.observed_scripts)
+        if self.observed_forms:
+            form_summaries = []
+            for item in self.observed_forms[:16]:
+                controls = item.get("controls") or item.get("fields") or ()
+                names = [str(control.get("name")) for control in controls
+                         if isinstance(control, dict) and control.get("name") and not control.get("hidden")]
+                if not names:
+                    names = [str(control) for control in controls if isinstance(control, str) and control]
+                form_summaries.append(
+                    f"{item.get('method', 'GET')} {item.get('action', '')} fields=[{','.join(names)}]"
+                )
+            text += "; observed forms: " + ", ".join(form_summaries)
         if self.observed_action is not None:
             text += "; observed action: " + str(self.observed_action.get("value", ""))
         if self.observed_fields:

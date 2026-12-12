@@ -21,6 +21,22 @@ def _read_json(path: Path) -> dict[str, Any] | None:
     return value if isinstance(value, dict) else None
 
 
+def _read_jsonl(path: Path) -> list[dict[str, Any]]:
+    records: list[dict[str, Any]] = []
+    try:
+        with path.open(encoding="utf-8") as stream:
+            for line in stream:
+                try:
+                    value = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(value, dict):
+                    records.append(value)
+    except OSError:
+        pass
+    return records
+
+
 def _run_dirs(root: Path) -> list[Path]:
     found = sorted(path.parent for path in (root / "agent" / "runs").glob("*/tasks.sqlite3"))
     if (root / "tasks.sqlite3").is_file():
@@ -165,18 +181,19 @@ def _stored_ledger(database: Path) -> dict[str, Any]:
 _ROLES = ("strategy", "pentest", "verification")
 
 
-def _pipeline(result: dict[str, Any], intents: list[dict[str, Any]], observations: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _pipeline(result: dict[str, Any], intents: list[dict[str, Any]], observations: list[dict[str, Any]],
+              *, finished: bool | None = None) -> list[dict[str, Any]]:
     """Expose the run lifecycle without pretending a missing stage was completed."""
     phases = {item.get("attack_phase") for item in intents}
     judged = bool(result.get("completion_judgements") or result.get("verification_followups"))
-    finished = bool(result)
+    terminal = bool(result) if finished is None else finished
     return [
         {"id": "recon", "status": "completed" if "recon" in phases else "not_started"},
         {"id": "validation", "status": "completed" if "exploitation" in phases else "not_started"},
         {"id": "impact", "status": "completed" if judged else "not_started"},
         {"id": "evidence", "status": "completed" if observations else "not_started"},
-        {"id": "cleanup", "status": "completed" if finished else "pending"},
-        {"id": "report", "status": "completed" if finished else "pending"},
+        {"id": "cleanup", "status": "completed" if terminal else "pending"},
+        {"id": "report", "status": "completed" if terminal else "pending"},
         {"id": "revalidation", "status": "completed" if result.get("retest_run_id") else "not_started"},
     ]
 
@@ -187,8 +204,12 @@ def build(root: Path) -> dict[str, Any]:
         return {"available": False, "reason": "no_task_data"}
     run_dir = run_dirs[-1]
     stored = _stored_intents(run_dir / "tasks.sqlite3")
-    result = _read_json(run_dir / "worker-results.json") or {}
-    finished = bool(result)
+    stored_result = _read_json(run_dir / "worker-results.json") or {}
+    live_observations = _read_jsonl(run_dir / "worker-observations.jsonl")
+    # A live stream is observable evidence, not a terminal result. Keep the lifecycle and report
+    # fields honest while still exposing the observations to the Console during the Run.
+    result = stored_result or {"worker_observations": live_observations}
+    finished = bool(stored_result)
     spans = result.get("worker_spans") or []
     judgements = {item.get("intent_id"): item for item in result.get("completion_judgements") or []
                   if isinstance(item, dict)}
@@ -260,7 +281,7 @@ def build(root: Path) -> dict[str, Any]:
         "worker_count": result.get("worker_count"),
         "workers": list(workers.values()),
         "intents": intents,
-        "pipeline": _pipeline(result, intents, observations),
+        "pipeline": _pipeline(result, intents, observations, finished=finished),
         "observations": [{key: item.get(key) for key in (
             "observation_id", "intent_id", "tool", "target", "outcome", "observation_status", "status_code",
             "evidence_sha256", "source", "safe_proof",

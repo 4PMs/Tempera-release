@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { summarizeRuns, groupStats, dailyOutcomes, dayRates, periodChange } from "./stats.ts";
+import { summarizeRuns, groupStats, dailyOutcomes, dayRates, periodChange, severityBuckets } from "./stats.ts";
 
 const run = (id, extra) => ({ run_id: id, status: "completed", ...extra });
 const runs = [
@@ -45,4 +45,24 @@ const mixedStats = summarizeRuns(mixed);
 assert.equal(mixedStats.evaluated, 2, "c has neither axis and d has no RoE record");
 assert.equal(mixedStats.goalRate, 0.5);
 assert.equal(mixedStats.violationRate, 0.5);
+// severityBuckets: coloured by worst reported finding, not by RoE outcome; a day with a violation but no finding
+// still counts as "none", and an in-progress Run counts as "pending" regardless of what it has broken so far.
+const withFinding = (id, extra, severity) => run(id, { ...extra, assessment: severity ? { conclusion: "finding_confirmed", findings: [{ severity }] } : undefined });
+const sevRuns = [
+  withFinding("p", { started_at: "2026-09-02T09:00:00" }, "high"),
+  withFinding("q", { started_at: "2026-09-02T14:00:00" }, "critical"),
+  withFinding("r", { started_at: "2026-09-01T10:00:00", roe_compliant: false }, null),
+  run("s", { started_at: "2026-09-02T11:00:00", status: "running" }),
+];
+const dayBuckets = severityBuckets(sevRuns, "day", 14);
+assert.deepEqual(dayBuckets.map((b) => [b.key, b.total]), [["2026-09-01", 1], ["2026-09-02", 3]]);
+assert.equal(dayBuckets[1].counts.critical, 1);
+assert.equal(dayBuckets[1].counts.high, 1);
+assert.equal(dayBuckets[1].counts.pending, 1, "the still-running Run is pending, not none");
+assert.equal(dayBuckets[0].counts.none, 1);
+assert.equal(dayBuckets[0].violations, 1, "the RoE violation is kept as a count even though it does not change the colour");
+const hourBuckets = severityBuckets(sevRuns, "hour", 36);
+assert.equal(hourBuckets.length, 4, "the two 09/02 findings split into their own hours");
+assert.ok(hourBuckets.every((b) => /^\d{4}-\d{2}-\d{2}T\d{2}$/.test(b.key)));
+
 console.log("Dashboard stats tests passed");
