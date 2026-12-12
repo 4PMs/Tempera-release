@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "@/api/client";
 import { Select } from "@/components/ui/kit";
+import { Input } from "@/components/ui/input";
 import { Button as ActionButton } from "@/components/ui/button";
 import { Checkbox, Field } from "@/components/ui/field";
 import { RunFormSection as Section } from "./RunFormSection";
@@ -8,6 +9,7 @@ import { t } from "@/i18n";
 import { buildMobileRunRequest, MOBILE_CHECKS, type MobileCheckId } from "./mobileRun";
 
 type Enrollment = { device_ref: string; approved_packages: string[] };
+type Emulator = { device_ref: string; packages: string[] };
 type Environment = { name: string; display_name: string };
 
 const DEVICE_REF = /^android-[a-f0-9]{16}$/;
@@ -41,11 +43,19 @@ export function MobileRunPanel({
   const [packageName, setPackageName] = useState("");
   const [environment, setEnvironment] = useState("");
   const [checkId, setCheckId] = useState<MobileCheckId>("profile");
+  const [livePreview, setLivePreview] = useState(true);
   const [authorized, setAuthorized] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const onAuthorized = (next: boolean) => { setAuthorized(next); if (next) setAttempted(true); };
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  const [emulators, setEmulators] = useState<Emulator[]>([]);
+  const [discovering, setDiscovering] = useState(false);
+  const [enrolling, setEnrolling] = useState(false);
+  const [candidateRef, setCandidateRef] = useState("");
+  const [candidatePackage, setCandidatePackage] = useState("");
+  const [packageQuery, setPackageQuery] = useState("");
+  const [enrollmentError, setEnrollmentError] = useState("");
 
   const loadEnrollments = () => {
     setLoading(true);
@@ -92,7 +102,7 @@ export function MobileRunPanel({
     if (!canStart) return;
     setSubmitError("");
     try {
-      const request = buildMobileRunRequest(deviceRef, packageName, checkId, environment);
+      const request = buildMobileRunRequest(deviceRef, packageName, checkId, environment, livePreview);
       setSubmitting(true);
       const failure = await start([request]);
       if (failure) {
@@ -108,6 +118,24 @@ export function MobileRunPanel({
   };
 
   const empty = !loading && !loadError && enrollments.length === 0;
+  const candidate = emulators.find((item) => item.device_ref === candidateRef);
+  const candidatePackages = useMemo(() => {
+    const query = packageQuery.trim().toLowerCase();
+    return (candidate?.packages ?? []).filter((item) => !query || item.toLowerCase().includes(query));
+  }, [candidate?.packages, packageQuery]);
+  const discover = async () => {
+    setDiscovering(true); setEnrollmentError("");
+    try { const result = await api.getMobileEmulators(); setEmulators(Array.isArray(result.emulators) ? result.emulators : []); }
+    catch (error) { setEnrollmentError(error instanceof Error ? error.message : t("에뮬레이터를 찾지 못했습니다.")); }
+    finally { setDiscovering(false); }
+  };
+  const enroll = async () => {
+    if (!candidateRef || !candidatePackage) return;
+    setEnrolling(true); setEnrollmentError("");
+    try { await api.enrollMobileEmulator({ device_ref: candidateRef, package_name: candidatePackage }); await loadEnrollments(); setDeviceRef(candidateRef); setPackageName(candidatePackage); setEmulators([]); }
+    catch (error) { setEnrollmentError(error instanceof Error ? error.message : t("에뮬레이터를 등록하지 못했습니다.")); }
+    finally { setEnrolling(false); }
+  };
   return (
     <form onSubmit={(event) => event.preventDefault()} className="mx-auto grid w-full max-w-[1440px] gap-5 px-4 pb-8 pt-4 md:px-6 @5xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="flex min-w-0 flex-col gap-5">
@@ -120,6 +148,12 @@ export function MobileRunPanel({
               <span>{t("등록된 Android 기기가 없습니다. 바탕화면의 Tempera Mobile Lab을 실행하면 에뮬레이터와 연습 앱이 자동으로 준비됩니다.")}</span>
             </div>
           )}
+          <div className="rounded-lg border border-border bg-muted/30 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="m-0 text-sm font-medium">승인된 에뮬레이터 등록</p><p className="m-0 mt-1 text-xs text-muted-foreground">실행 중인 Android Emulator만 검색합니다. 실제 휴대폰은 이 화면에서 등록하지 않습니다.</p></div><ActionButton type="button" variant="outline" size="sm" disabled={discovering || enrolling} onClick={() => void discover()}>{discovering ? "검색 중…" : "에뮬레이터 검색"}</ActionButton></div>
+            {emulators.length > 0 && <div className="mt-3 grid gap-3 sm:grid-cols-2"><Field label="에뮬레이터"><Select value={candidateRef} onChange={(_e: unknown, change: { value?: string | number | boolean }) => { setCandidateRef(String(change.value ?? "")); setCandidatePackage(""); setPackageQuery(""); }}><Select.Option value="" label="에뮬레이터를 선택하세요" />{emulators.map((item) => <Select.Option key={item.device_ref} value={item.device_ref} label={item.device_ref} />)}</Select></Field><Field label="승인할 앱"><div className="flex flex-col gap-2"><Input value={packageQuery} disabled={!candidate} placeholder="앱 패키지 검색 (예: owasp)" aria-label="앱 패키지 검색" onChange={(event) => { setPackageQuery(event.target.value); setCandidatePackage(""); }} /><Select value={candidatePackage} disabled={!candidate} onChange={(_e: unknown, change: { value?: string | number | boolean }) => setCandidatePackage(String(change.value ?? ""))}><Select.Option value="" label={candidate ? `${candidatePackages.length}개 앱 중 선택` : "앱을 선택하세요"} />{candidatePackages.map((item) => <Select.Option key={item} value={item} label={item} />)}</Select>{candidate && packageQuery && candidatePackages.length === 0 && <p className="m-0 text-xs text-muted-foreground">검색 결과가 없습니다.</p>}</div></Field><div className="sm:col-span-2"><ActionButton type="button" size="sm" disabled={!candidateRef || !candidatePackage || enrolling} onClick={() => void enroll()}>{enrolling ? "등록 중…" : "승인하고 등록"}</ActionButton></div></div>}
+            {emulators.length === 0 && !discovering && <p className="mb-0 mt-3 text-xs text-muted-foreground">검색을 누르면 실행 중인 에뮬레이터가 여기에 표시됩니다.</p>}
+            {enrollmentError && <p role="alert" className="mb-0 mt-3 text-xs text-destructive">{enrollmentError}</p>}
+          </div>
           {!loading && !loadError && enrollments.length > 0 && (
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={t("승인된 Android 기기")} required>
@@ -151,6 +185,10 @@ export function MobileRunPanel({
           <Select value={checkId} aria-label={t("검사 항목")} onChange={(_event: unknown, change: { value?: string | number | boolean }) => setCheckId(String(change.value) as MobileCheckId)}>
             {MOBILE_CHECKS.map((item) => <Select.Option key={item.id} value={item.id} label={t(item.label)} />)}
           </Select>
+          <div className="mt-3 rounded-md border border-border bg-muted/30 px-3 py-2">
+            <Checkbox checked={livePreview} onChange={setLivePreview}>{t("에뮬레이터 화면 스냅샷 포함")}</Checkbox>
+            <p className="mb-0 mt-1 text-xs text-muted-foreground">{t("승인된 에뮬레이터에서만 앱 전면 화면을 짧게 갱신해 Run 증적으로 표시합니다. 실제 휴대폰 화면은 캡처하지 않습니다.")}</p>
+          </div>
           <p className="m-0 mt-2 text-sm text-muted-foreground">{t("승인된 앱의 읽기 전용 프로필만 확인합니다. ADB 일련번호는 콘솔로 전송되지 않습니다.")}</p>
         </Section>
       </div>

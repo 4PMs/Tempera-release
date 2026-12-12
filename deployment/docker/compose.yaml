@@ -44,7 +44,9 @@ services:
       # Finished Agent reports (run.json/report.json) are read from here.
       - ${TEMPERA_AGENT_RUNS:-${TEMPERA_DATA_DIR:-.}/agent-runs}:/input/agent-runs:ro
       - ${TEMPERA_GATEWAY_EXPORTS:-${TEMPERA_DATA_DIR:-.}/gateway}:/input/gateway:ro
-      - ${TEMPERA_MOBILE_ENROLLMENTS_FILE:-./deployment/config/mobile-enrollments.empty.json}:/input/mobile/enrollments.json:ro
+      # Local enrollment is written only after an operator explicitly approves an emulator/app pair in Console.
+      # Keep this host file out of Git: it contains the raw local ADB serial used by the connector.
+      - ${TEMPERA_MOBILE_ENROLLMENTS_FILE:-./deployment/config/mobile-enrollments.empty.json}:/input/mobile/enrollments.json
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]

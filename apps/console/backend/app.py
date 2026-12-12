@@ -49,7 +49,7 @@ from console.backend.reporting import environment_report, environment_review
 from starlette.concurrency import run_in_threadpool
 from console.contracts.models import ConnectionTestRequest, EnvironmentCreate, EnvironmentUpdate, RunConfig
 from console.contracts.models import AssetDiscoveryRequest, AssetDiscoveryImport, EnvironmentAssetCreate, EnvironmentAssetLinkCreate
-from console.backend.mobile_registry import enrolled_mobile_options, is_locally_enrolled
+from console.backend.mobile_registry import discover_emulator_options, enroll_emulator, enrolled_mobile_options, is_locally_enrolled
 from console.backend.mobile_report import build_mobile_report
 from console.backend.web_environment import environment_extras, validate_scope, web_candidate
 from console.backend.runs import agent_history, environment_link, finding_verification, native_coverage, orchestration_view, readiness
@@ -1079,6 +1079,25 @@ def environment_assets(name: str):
 def mobile_enrollments():
     """Safe enrollment choices; local serials stay on the connector host."""
     return {"enrollments": enrolled_mobile_options()}
+
+
+class MobileEnrollmentCreate(BaseModel):
+    device_ref: str
+    package_name: str
+
+
+@app.get("/api/mobile/emulators")
+def mobile_emulators():
+    """Local, emulator-only discovery for Console enrollment; no raw serials leave the host."""
+    return {"emulators": discover_emulator_options()}
+
+
+@app.post("/api/mobile/enrollments")
+def create_mobile_enrollment(body: MobileEnrollmentCreate):
+    try:
+        return enroll_emulator(body.device_ref, body.package_name)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @app.get("/api/environments/{name}/asset-links")

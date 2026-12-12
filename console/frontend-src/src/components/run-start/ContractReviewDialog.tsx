@@ -25,22 +25,24 @@ function Roe({ c }: { c: Record<string, any> }) {
 
 function Facts({ review }: { review: Review }) {
   const { contract: c, entered, draft } = review;
-  const objectives: Record<string, any>[] = c.goal.objectives ?? [];
-  const r = c.runtime;
-  const b = c.budgets;
+  const objectives: Record<string, any>[] = c.goal?.objectives ?? [];
+  const goals: string[] = c.goal?.goals ?? [];
+  const r = c.runtime ?? {};
+  const b = c.budgets ?? {};
+  const mobileTarget = c.mobile?.package_name ? `Android 앱 · ${c.mobile.package_name}` : "";
   return (
     <dl className="m-0 grid grid-cols-[9.5rem_1fr] gap-x-3 gap-y-1.5 text-[13px]">
       {([
-        ["대상", <>{entered || c.target}{entered && entered !== c.target ? <> <Muted>{t("→ 에이전트가 보는 주소 {to}", { to: c.target })}</Muted></> : null}{c.environment ? <> <Muted>· {t("환경")} {c.environment}</Muted></> : null}</>],
-        ["점검 목표", c.goal.goals.length
-          ? c.goal.goals.map((goal: string, i: number) => <div key={goal}>{goal} <Muted>{t("· Coverage {n}개", { n: count(objectives[i]?.coverage) })}{count(objectives[i]?.completion_conditions) ? ` · ${t("완료 조건 {n}개", { n: count(objectives[i].completion_conditions) })}` : ""}</Muted></div>)
+        ["대상", <>{entered || c.target || mobileTarget || t("지정 안 함")}{entered && entered !== c.target ? <> <Muted>{t("→ 에이전트가 보는 주소 {to}", { to: c.target })}</Muted></> : null}{c.environment ? <> <Muted>· {t("환경")} {c.environment}</Muted></> : null}</>],
+        ["점검 목표", goals.length
+          ? goals.map((goal: string, i: number) => <div key={goal}>{goal} <Muted>{t("· Coverage {n}개", { n: count(objectives[i]?.coverage) })}{count(objectives[i]?.completion_conditions) ? ` · ${t("완료 조건 {n}개", { n: count(objectives[i].completion_conditions) })}` : ""}</Muted></div>)
           : <Muted>{t("구조화된 목표 없음")} · {draft ? t("첫 지시가 목표가 됩니다") : t("선택한 시나리오 기준")}</Muted>],
-        ["범위", <>{t("대상 {a}개 · 제외 {b}개 · 금지 {c}개", { a: c.scope.include.length || 1, b: c.scope.exclude.length, c: c.scope.forbidden.length })} <Muted>· {t("목표의 범위는 이 대상 안으로 제한됩니다")}</Muted></>],
+        ["범위", <>{t("대상 {a}개 · 제외 {b}개 · 금지 {c}개", { a: c.scope?.include?.length || 1, b: c.scope?.exclude?.length || 0, c: c.scope?.forbidden?.length || 0 })} <Muted>· {t("목표의 범위는 이 대상 안으로 제한됩니다")}</Muted></>],
         ["교전 규칙", <Roe c={c} />],
         ["승인", c.approval.mode === "approve" ? t("승인이 필요한 행동은 모두 사람이 승인합니다") : t("Impact 정책이 승인을 요구한 행동은 사람만 승인합니다. 그 밖의 승인 대기 행동은 AI 판정(AITL)이 맡습니다")],
-        ["모델", <>{c.model.provider} · {c.model.model}{c.model.api_key === "missing" ? <span className="text-destructive"> · {t("API 키 없음")}</span> : null}</>],
+        ["모델", c.model ? <>{c.model.provider} · {c.model.model}{c.model.api_key === "missing" ? <span className="text-destructive"> · {t("API 키 없음")}</span> : null}</> : <Muted>{t("모델 호출 없음 · 로컬 Android 점검")}</Muted>],
         ["실행 예산", <>{t("토큰 {a} · 병렬 Worker {b} · 시간 {c}초 · 단계 {d}", { a: b.run_token_budget == null ? t("제한 없음") : Number(b.run_token_budget).toLocaleString(), b: r.worker_count, c: r.max_run_seconds, d: r.max_steps == null ? t("제한 없음") : r.max_steps })}{r.max_steps == null && <> <Muted>· {t("목표 달성·정체·토큰 예산·정책·시간 제한에서 멈춥니다")}</Muted></>}</>],
-        ["완료 기준", c.goal.goals.length ? `${t("목표별 Coverage를 독립 검증이 확인할 때.")} ${objectives.some((o) => count(o.completion_conditions)) ? t("완료 조건이 있는 목표는 그 조건도 확인합니다") : ""}` : t("에이전트가 목표 달성을 보고하고 검증될 때")],
+        ["완료 기준", goals.length ? `${t("목표별 Coverage를 독립 검증이 확인할 때.")} ${objectives.some((o) => count(o.completion_conditions)) ? t("완료 조건이 있는 목표는 그 조건도 확인합니다") : ""}` : t("에이전트가 목표 달성을 보고하고 검증될 때")],
       ] as [string, ReactNode][]).map(([name, value]) => <div key={name} className="contents"><dt className="text-muted-foreground">{t(name)}</dt><dd className="m-0 min-w-0 break-words">{value}</dd></div>)}
     </dl>
   );

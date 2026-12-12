@@ -3,6 +3,7 @@ import { Download } from "@/components/ui/icons";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { API_BASE_URL, api } from "../../api/client";
+import { useMobileReport } from "../run-analysis/MobileSections";
 
 type Band = "critical" | "high" | "medium" | "low" | "info";
 type Finding = {
@@ -65,6 +66,7 @@ const List = ({ items }: { items: string[] }) => (
 export function ReportPanel({ runId, live, idle = false }: { runId: string; live: boolean; idle?: boolean }) {
   const [report, setReport] = useState<Report | null>(null);
   const [failed, setFailed] = useState(false);
+  const mobile = useMobileReport(runId);
 
   useEffect(() => {
     setReport(null); setFailed(false);
@@ -132,6 +134,31 @@ export function ReportPanel({ runId, live, idle = false }: { runId: string; live
           ))}
         </dl>
       </Section>
+
+      {mobile && mobile.review_candidates.length > 0 && (
+        <Section title={t("검증 대기 후보")}>
+          <p className="m-0 mb-3 text-sm text-muted-foreground">{t("아래 항목은 취약점으로 확정된 결과가 아니라, 추가 검증이 필요한 후보입니다.")}</p>
+          <div className="-mx-4 divide-y divide-border border-y border-border">
+            {mobile.review_candidates.map((candidate) => {
+              const verdict = mobile.verification?.candidate_id === candidate.id ? mobile.verification : null;
+              const state = verdict?.verdict === "inconclusive"
+                ? t("확정 전 · 독립 증거 필요")
+                : candidate.recheck_available ? t("설정 재확인 가능") : t("독립 검증 필요");
+              return (
+                <article key={candidate.id} className="px-4 py-3">
+                  <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                    <h4 className="m-0 min-w-0 flex-1 break-words text-sm font-medium">{t(candidate.title)}</h4>
+                    <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{state}</span>
+                  </div>
+                  <p className="m-0 mt-2 whitespace-pre-wrap break-words text-sm text-muted-foreground">{t(candidate.rationale)}</p>
+                  {verdict?.reason && <p className="m-0 mt-2 text-xs text-muted-foreground"><span className="mr-1 font-medium">{t("현재 판정")}</span>{t(verdict.reason)}</p>}
+                  {verdict?.missing_evidence?.length ? <p className="m-0 mt-1 text-xs text-muted-foreground"><span className="mr-1 font-medium">{t("확정에 필요한 증적")}</span>{verdict.missing_evidence.map((item) => t(item)).join(", ")}</p> : null}
+                </article>
+              );
+            })}
+          </div>
+        </Section>
+      )}
 
       <Section title={t("발견 사항")}>
         {findings.length === 0
