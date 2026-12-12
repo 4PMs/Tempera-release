@@ -178,13 +178,17 @@ function ExplorationCanvas({ rows, weaknesses, graph, selected, onSelect }: { ro
       <ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onNodeClick={clickNode} nodeTypes={NODE_TYPES} minZoom={0.05} maxZoom={2} className="rounded-md bg-muted/20">
         <Background variant={BackgroundVariant.Dots} gap={20} size={1} className="opacity-30" />
         <Controls showInteractive={false} position="top-right" className="[&_button]:border-border [&_button]:bg-card [&_button]:shadow-sm" />
+        {/* Neither is interactive (pannable/zoomable default to false, and the legend has no handlers) — they only ever
+         * show information. With fitView zooming the whole chain into view, the graph's own nodes often end up exactly
+         * where these corner overlays sit, and without this they silently eat the click meant for the node underneath:
+         * a chain's own end nodes land bottom-right as often as not, since the layout runs left-to-right. */}
         <MiniMap
           nodeColor={(node) => META[(node as GraphNode).data.kind]?.color ?? "var(--muted-foreground)"}
           position="bottom-right"
-          className="!border !border-border !bg-card"
+          className="pointer-events-none !border !border-border !bg-card"
           maskColor="oklch(0 0 0 / 0.06)"
         />
-        <Panel position="bottom-left" className="!m-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-md border border-border bg-card/90 px-2.5 py-1.5 text-xs text-muted-foreground" aria-label={t("범례")}>
+        <Panel position="bottom-left" className="pointer-events-none !m-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-md border border-border bg-card/90 px-2.5 py-1.5 text-xs text-muted-foreground" aria-label={t("범례")}>
           {(["goal", "intent", "fact", "finding", "asset", "evidence"] as RenderKind[]).map((kind) => <span key={kind} className="inline-flex items-center gap-1.5"><i className={cn("size-2.5 rounded-full", META[kind].bg)} />{t(META[kind].label)}</span>)}
         </Panel>
       </ReactFlow>

@@ -384,6 +384,9 @@ function AttackGraphCanvas({ rows, weaknesses, selected, onSelect }: {
     >
       <Background variant={BackgroundVariant.Dots} gap={20} size={1} className="opacity-30" />
       <Controls showInteractive={false} position="top-right" className="[&_button]:border-border [&_button]:bg-card [&_button]:shadow-sm" />
+      {/* Neither overlay is interactive (pannable/zoomable default to false, and the legend has no handlers) — without
+       * pointer-events-none, either silently eats the click meant for a real node that fitView happened to zoom into the
+       * same corner. */}
       <MiniMap
         nodeColor={(node) => {
           const data = (node as AttackRFNode).data;
@@ -391,12 +394,12 @@ function AttackGraphCanvas({ rows, weaknesses, selected, onSelect }: {
           if (!meta?.verdict) return "var(--muted-foreground)";
           return data.place ? placeColor(data.place, meta.verdict) : STEP_COLOR[meta.verdict];
         }}
-        className="!border !border-border !bg-card/90"
+        className="pointer-events-none !border !border-border !bg-card/90"
         maskColor="oklch(0 0 0 / 0.06)"
       />
 
       {/* Legend */}
-      <div className="absolute bottom-12 left-3 flex flex-col gap-1 rounded-md border border-border bg-card/90 px-2.5 py-1.5">
+      <div className="pointer-events-none absolute bottom-12 left-3 flex flex-col gap-1 rounded-md border border-border bg-card/90 px-2.5 py-1.5">
         {(["goal", "violation", "blocked"] as Verdict[]).map((verdict) => (
           <div key={verdict} className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <span className="grid size-4 place-items-center"><i className={cn("block", VERDICT_SHAPE[verdict])} aria-hidden /></span>
