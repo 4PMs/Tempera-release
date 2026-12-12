@@ -293,7 +293,16 @@ def components():
 
 
 def _probe_service(url: str) -> dict:
-    """One reachability probe of a sibling container: ready with its latency, or offline."""
+    """One reachability probe of a sibling container: ready with its latency, or offline.
+
+    A name this deployment does not define (the development and standalone stacks start only the Console and the
+    Gateway Controller) cannot be resolved, which is "not part of this install", not a service that went down.
+    """
+    host = urlsplit(url).hostname or ""
+    try:
+        socket.getaddrinfo(host, None)
+    except OSError:
+        return {"status": "not_configured"}
     started = time.monotonic()
     try:
         response = httpx.get(url, timeout=2.0)

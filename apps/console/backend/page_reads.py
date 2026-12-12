@@ -347,8 +347,10 @@ def register_page_reads(app, store, state, loader, summary, directory, actions, 
             candidate["lifecycle_status"] = "approved"
             candidate["rules"] = {**(row.get("rules") or {}), "compiled_policy": _compiled_policy(row)}
             try:
-                # Approval and Run admission must use the same trust-boundary validation.
-                roe_contract.build_roe_snapshot(candidate)
+                # Approval and Run admission must use the same trust-boundary validation. Only the start of the window
+                # is allowed to be in the future: approving an engagement that begins later is the point of the
+                # "시작 전" state, and the Run itself is still held to the window it was approved for.
+                roe_contract.build_roe_snapshot(candidate, allow_upcoming=True)
             except roe_contract.PolicyContractError as exc:
                 raise HTTPException(409, str(exc)) from exc
             approved_at = datetime.now(timezone.utc).isoformat()

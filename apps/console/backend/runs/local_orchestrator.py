@@ -29,7 +29,6 @@ import yaml
 
 from console.backend.runs.agent_findings import build_assessment
 from console.backend.runs.browser_mirror import BrowserMirror
-from console.backend.runs.aitl_review import review_assessment
 from console.backend.runs.coverage_config import (
     budget_fields,
     goal_fields,
@@ -786,23 +785,12 @@ class LocalOrchestrator:
                 # tool grandchildren with it; Windows uses taskkill /T instead.
                 start_new_session=(os.name != "nt"),
             )
-        config = config_for_launch
-        approval = config.get("approval") or {}
-        judge = approval.get("judge") if isinstance(approval, dict) else None
-        review = None
-        if provider_key and isinstance(judge, dict):
-            review = {
-                "base_url": judge.get("base_url"),
-                "model": judge.get("model"),
-                "api_key": provider_key,
-            }
         with self._lock:
             self._jobs[run_id] = {
                 "process": process,
                 "root": root,
                 "started_at": started_at or _now(),
                 "idempotency_key": idempotency_key,
-                "review": review,
                 "provider_key": provider_key,
             }
             self._browser_mirrors[run_id] = BrowserMirror(
@@ -2318,36 +2306,6 @@ class LocalOrchestrator:
                     }
                 )
 
-    def _review_weaknesses(
-        self, run_id: str, assessment: dict | None, review: dict | None
-    ) -> None:
-        """The AI judges each reported CWE; what it is not sure of stays a candidate for a person."""
-        if not assessment or not review or not self.record_weakness_review:
-            return
-        try:
-            reference = json.loads(
-                (
-                    Path(__file__).resolve().parents[1] / "data" / "cwe_reference.json"
-                ).read_text(encoding="utf-8")
-            )
-            names = {
-                key: value.get("name", "")
-                for key, value in reference.get("weaknesses", {}).items()
-            }
-        except (OSError, ValueError):
-            names = {}
-        try:
-            review_assessment(
-                review,
-                assessment,
-                names,
-                lambda cwe, status, note: self.record_weakness_review(
-                    run_id, cwe, status, note
-                ),
-            )
-        except Exception:  # noqa: BLE001 - a failed review must not fail the Run; the weakness just stays a candidate
-            pass
-
     def _roe_result(self, root: Path) -> dict:
         """Persist the ARTEX-style automatic ROE decision for this local Run.
 
@@ -3510,7 +3468,7 @@ class LocalOrchestrator:
                 final["assessment"] = {
                     **assessment,
                     "review_status": "accepted",
-                    "review_note": "AI 자동 판정: Run의 finding 이벤트와 proof bundle을 기준으로 집계했습니다.",
+                    "review_note": "자동 기록: Agent가 보고한 finding 이벤트와 proof bundle을 그대로 집계했습니다(별도 증거 검토 없음).",
                     "reviewed_at": finished,
                     "reviewed_by": "ai-auto",
                 }
@@ -3520,7 +3478,6 @@ class LocalOrchestrator:
         # evidence-backed proof; never synthesize success from a non-empty
         # assessment here.
         self._write(root / "result.json", final)
-        self._review_weaknesses(run_id, final.get("assessment"), job.get("review"))
         unbounded_steps = (agent_config.get("runtime") or {}).get(
             "unbounded_steps", False
         )

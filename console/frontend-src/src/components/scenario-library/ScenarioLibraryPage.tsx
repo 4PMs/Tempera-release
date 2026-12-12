@@ -64,7 +64,12 @@ export function ScenarioLibraryPage({ scenarios, loading, error, onRetry, runs, 
   const benchmarkData = useBenchmarkEnvironmentData(benchmarkKind, environment);
   const catalogScenarios = useMemo(() => benchmarkKind
     ? (benchmarkData.tasks ?? []).map((task): Scenario => ({ id: task.task, title: task.task, category: task.task.split("/")[0], environment, tier: "builtin" }))
-    : environment && environment !== "__all__" ? scenarios.filter((scenario) => scenario.environment === environment) : scenarios,
+    : environment && environment !== "__all__"
+      // The built-in catalogue is written against kinds of target ("web", "mobile"), not against one registered
+      // environment, so filtering it by name hid every default scenario as soon as any environment was selected.
+      // Only the scenarios written for one environment are scoped to it.
+      ? scenarios.filter((scenario) => !isCustomScenario(scenario) || scenario.environment === environment)
+      : scenarios,
     [scenarios, environment, benchmarkKind, benchmarkData.tasks]);
   const viewRuns = benchmarkKind ? benchmarkData.runs : runs;
   const [query, setQueryRaw] = useUrlParam<string>("q", "");

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Plus, X } from "@/components/ui/icons";
 import { t } from "@/i18n";
 import { Button } from "@/components/ui/button";
@@ -55,8 +55,14 @@ export function EnvironmentEditDialog({ detail, open, onOpenChange, onSaved }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  // Filled once, when the dialog opens for an environment, and never again while it stays open: the page behind it
+  // re-reads the environment while a recon job runs, and a fresh `detail` object would otherwise put back the saved
+  // approval status and drop a contact row that is still being typed into.
+  const filledFor = useRef("");
   useEffect(() => {
-    if (!open) return;
+    if (!open) { filledFor.current = ""; return; }
+    if (filledFor.current === detail.name) return;
+    filledFor.current = detail.name;
     const window = detail.scope.window;
     setAddress(detail.base_url); setTenant(detail.tenant); setAssetType(detail.asset_type === "docker" ? "container" : detail.asset_type); setStage(detail.stage); setDescription(detail.description); setTags(detail.tags.join(", "));
     setAllowed(detail.scope.allowed.join("\n")); setExcluded(detail.excluded_hosts.join("\n")); setPorts(detail.scope.ports); setNotes(detail.scope.notes);

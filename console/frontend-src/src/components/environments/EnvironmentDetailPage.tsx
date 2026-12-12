@@ -122,11 +122,13 @@ export function EnvironmentDetailPage({ name, onBack, onOverview, onOpenRun, onD
   }, [name]);
   useEffect(() => { setDetail(undefined); setBenchmark(undefined); setReadiness(undefined); void load(); }, [load]);
   useEffect(() => {
-    if (detail?.recon_job && ["queued", "running"].includes(detail.recon_job.status)) {
+    // A recon job that is still running is polled, but never while the edit dialog is open: a new snapshot would
+    // arrive under the form being filled.
+    if (!editing && detail?.recon_job && ["queued", "running"].includes(detail.recon_job.status)) {
       const timer = window.setInterval(() => { void load(); }, 5000);
       return () => window.clearInterval(timer);
     }
-  }, [detail?.recon_job?.status, load]);
+  }, [detail?.recon_job?.status, load, editing]);
   useEffect(() => { if (!benchmark && tab === "readiness" && !readiness && !checking) void check(); }, [tab, readiness, checking, check, benchmark]);
 
   const remove = async () => {

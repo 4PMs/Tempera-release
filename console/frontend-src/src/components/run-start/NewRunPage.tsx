@@ -338,7 +338,7 @@ export function NewRunPage({ form, scenarios, scenariosLoading, scenariosError, 
                 <NumberCell label={t("요청 속도")} unit={t("회/초")} value={form.maxRps} onChange={(value) => form.setMaxRps(value === "" ? "" : String(Math.min(1000, Math.max(1, Number(value) || 1))))} placeholder={t("제한 없음")} changed={form.maxRps !== DEFAULT_SETTINGS.maxRps} />
                 <NumberCell label={t("Run 내부 Worker 수")} unit={t("개")} value={String(form.workers)} onChange={(value) => form.setWorkers(Math.min(8, Math.max(1, Number(value) || 1)))} placeholder="1" changed={form.workers !== DEFAULT_SETTINGS.workers} />
                 <NumberCell label={t("타임아웃")} unit={t("초")} value={form.timeout} onChange={(value) => form.setTimeoutValue(value === "" ? "" : String(Math.min(86400, Math.max(1, Number(value) || 1))))} placeholder="∞" changed={form.timeout !== DEFAULT_SETTINGS.timeout} />
-                <NumberCell label={t("Run당 토큰")} unit={t("토큰")} value={form.budget} onChange={(value) => form.setBudget(value === "" ? "" : String(Math.min(10_000_000, Math.max(1, Number(value) || 1))))} placeholder="20000" changed={form.budget !== DEFAULT_SETTINGS.budget} />
+                <NumberCell label={t("Run당 토큰")} unit={t("토큰")} value={form.budget} onChange={(value) => form.setBudget(value === "" ? "" : String(Math.min(10_000_000, Math.max(1, Number(value) || 1))))} placeholder="750000" changed={form.budget !== DEFAULT_SETTINGS.budget} />
               </Group>
 
               <Group title={t("중단")} changed={form.stopOnGoal || form.stopViolations !== ""} onReset={() => { form.setStopOnGoal(false); form.setStopViolations(""); }}>

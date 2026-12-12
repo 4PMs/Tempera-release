@@ -57,6 +57,25 @@ class IntentContractTests(unittest.TestCase):
             )
         self.assertEqual(self.store.show(self.task_id)["intents"], [])
 
+    def test_a_repeated_intent_id_is_kept_as_new_work_instead_of_failing_the_round(self):
+        """A Planner that restates an id it already used (common when several workers re-plan at once) must not end the
+        Run: the work is admitted under the new node's own id."""
+        self.store.apply_plan(self.task_id, observed_worker_revision=0,
+                              intents=(IntentRequest("first pass", intent_id="reused"),))
+        created = self.store.apply_plan(
+            self.task_id,
+            observed_worker_revision=0,
+            intents=(
+                IntentRequest("repeat of the same label", intent_id="reused"),
+                IntentRequest("same label again", intent_id="reused"),
+            ),
+        )
+        self.assertEqual(len(created), 2)
+        intents = self.store.show(self.task_id)["intents"]
+        self.assertEqual(len(intents), 3)
+        self.assertEqual(len({intent["intent_id"] for intent in intents}), 3)
+        self.assertEqual(intents[0]["intent_id"], "reused")
+
 
 class IntentCompletionTests(unittest.TestCase):
     def test_worker_done_without_observation_is_blocked(self):

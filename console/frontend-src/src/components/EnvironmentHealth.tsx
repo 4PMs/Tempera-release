@@ -46,7 +46,9 @@ export function EnvironmentHealth({ className, runningCount = 0, activeRuns = []
     load();
     return () => { cancelled = true; if (timer !== undefined) clearTimeout(timer); };
   }, []);
-  const checks = KNOWN_CHECKS.filter(([key]) => key === "console" || (state != null && key in state));
+  // A service the deployment does not have (the standalone/development stack runs the Agent inside the Console and
+  // has no Tool Runner) is not reported at all: listed as "offline" it read as a broken installation.
+  const checks = KNOWN_CHECKS.filter(([key]) => key === "console" || (state != null && key in state && state[key]?.status !== "not_configured"));
   const tokens = checks.map(([key]) => getEnvironmentStatusToken(state?.[key]?.status));
   const overall: EnvironmentStatusToken = tokens.includes("offline") ? "offline" : tokens.includes("degraded") ? "degraded" : tokens.every((token) => token === "ready") ? "ready" : "checking";
   const summary = ENVIRONMENT_STATUS_DEFINITIONS[overall];

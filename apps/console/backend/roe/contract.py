@@ -523,8 +523,13 @@ def compose_policy_layers(layers: list[tuple[str, Mapping[str, Any]]]) -> dict[s
     return {"effective": effective, "conflicts": conflicts, "sources": [item["source"] for item in parsed]}
 
 
-def _reject_if_expired(validity: Mapping[str, Any], now: datetime | None = None) -> None:
-    """Reject invalid, not-yet-valid, or expired policy windows."""
+def _reject_if_expired(validity: Mapping[str, Any], now: datetime | None = None, *, allow_upcoming: bool = False) -> None:
+    """Reject invalid, not-yet-valid, or expired policy windows.
+
+    ``allow_upcoming`` keeps the shape and the end of the window under scrutiny but accepts one that has not started
+    yet: approving a RoE whose engagement begins tomorrow is what the list already calls "시작 전", and only a Run —
+    not the approval — has to sit inside the window.
+    """
     starts = validity.get("from")
     until = validity.get("until")
     if not starts and not until:
@@ -548,7 +553,7 @@ def _reject_if_expired(validity: Mapping[str, Any], now: datetime | None = None)
     if begins and ends and ends <= begins:
         raise PolicyContractError("RoE validity end must be after its start")
     current = now if now is not None and now.tzinfo is not None else datetime.now((ends or begins).tzinfo)
-    if begins and begins > current:
+    if begins and begins > current and not allow_upcoming:
         raise PolicyContractError("approved RoE validity period has not started")
     if not ends:
         return
@@ -596,7 +601,8 @@ def build_effective_roe(roe: Mapping[str, Any], compiled: Mapping[str, Any]) -> 
     }
 
 
-def build_roe_snapshot(roe: Mapping[str, Any], layers: list[tuple[str, Mapping[str, Any]]] | None = None, *, now: datetime | None = None) -> dict[str, Any]:
+def build_roe_snapshot(roe: Mapping[str, Any], layers: list[tuple[str, Mapping[str, Any]]] | None = None, *, now: datetime | None = None,
+                       allow_upcoming: bool = False) -> dict[str, Any]:
     """Validate an approved catalog row and return its immutable Run snapshot.
 
     A RoE with a Clause Registry (see ``roe_clauses.py``) can only bind here when its coverage is
@@ -614,7 +620,7 @@ def build_roe_snapshot(roe: Mapping[str, Any], layers: list[tuple[str, Mapping[s
     compiled = rules.get("compiled_policy")
     if not isinstance(compiled, Mapping) or compiled.get("schema_version") != "1.0":
         raise PolicyContractError("approved RoE has no supported compiled policy")
-    _reject_if_expired(compiled.get("validity") or {}, now)
+    _reject_if_expired(compiled.get("validity") or {}, now, allow_upcoming=allow_upcoming)
     _validate_impact_policy(compiled.get("impact_policy"))
     validate_objective_scope(compiled.get("objective_scope"))
     validate_required_protections(rules.get("required_protections") or compiled.get("required_protections"))

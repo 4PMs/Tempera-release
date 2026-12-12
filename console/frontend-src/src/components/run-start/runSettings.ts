@@ -38,7 +38,7 @@ export const DEFAULT_SETTINGS: RunSettings = {
   workers: 1,
   maxSteps: "",
   maxTokens: "",
-  budget: "20000",
+  budget: "750000",
   temp: "0.2",
   seed: "42",
   // Empty means unset; the backend records the effective default. A typed 120 is explicit.
@@ -89,6 +89,8 @@ export function loadSettings(storage: ReadableStorage | undefined = defaultStora
     // Older builds stored "benchmark"; the backend no longer has that runtime.
     if (merged.agentRuntime !== AGENT_RUNTIME) merged.agentRuntime = DEFAULT_SETTINGS.agentRuntime;
     if (typeof merged.workers !== "number" || merged.workers < 1 || merged.workers > 8) merged.workers = DEFAULT_SETTINGS.workers;
+    // 20,000 was the old default budget and ended a Run at its first few calls; a stored copy of it is not a choice to keep.
+    if (merged.budget === "20000") merged.budget = DEFAULT_SETTINGS.budget;
     if (merged.httpTestMode !== "read_only" && merged.httpTestMode !== "active_test") merged.httpTestMode = DEFAULT_SETTINGS.httpTestMode;
     return merged as RunSettings;
   } catch {

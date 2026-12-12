@@ -69,6 +69,10 @@ export function ScenarioTree({ form, scenarios, loading, error, onRetry }: { for
   const [attackFilter, setAttackFilter] = useState("");
   const [query, setQuery] = useState("");
   const [closed, setClosed] = useState<Record<string, boolean>>({});
+  // Which groups opened closed. Seeded once per group when it first appears (a long catalogue starts folded, a short
+  // one does not); from then on only the arrow decides. Computing it on every render instead made a group fold itself
+  // the moment its last checkbox was cleared, which is exactly what unchecking a scenario does.
+  const seeded = useRef<Set<string>>(new Set());
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase();
     const byEnvironment = new Map<string, Scenario[]>();
@@ -86,6 +90,20 @@ export function ScenarioTree({ form, scenarios, loading, error, onRetry }: { for
     const kept = form.scenarioIds.filter((id) => !ids.includes(id));
     form.setScenarioIds(on ? [...new Set([...kept, ...ids])] : kept);
   };
+  // A group's opening state is decided once, when the group first appears: seeds `closed` for the groups that start
+  // folded, so a later change of the selection never re-decides it.
+  const groupNames = groups.map((group) => group.name).join("|");
+  useEffect(() => {
+    const fresh = groups.filter((group) => !seeded.current.has(group.name));
+    if (fresh.length === 0) return;
+    for (const group of fresh) seeded.current.add(group.name);
+    setClosed((current) => fresh.reduce<Record<string, boolean>>((next, group) => {
+      const startClosed = scenarios.length > 12 && !group.items.some((item) => form.scenarioIds.includes(item.id));
+      return { ...next, [group.name]: startClosed };
+    }, current));
+    // Only when the groups themselves change; the selection is read for the groups that are new here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groupNames]);
   if (scenarios.length === 0) {
     if (loading) return <p className="m-0 py-8 text-center text-sm text-muted-foreground">{t("불러오는 중…")}</p>;
     if (error) return (
@@ -133,7 +151,7 @@ export function ScenarioTree({ form, scenarios, loading, error, onRetry }: { for
           const ids = items.map((item) => item.id);
           const chosen = ids.filter((id) => form.scenarioIds.includes(id)).length;
           const state = chosen === 0 ? "none" : chosen === ids.length ? "all" : "some";
-          const isClosed = query.trim() ? false : closed[name] ?? (scenarios.length > 12 && chosen === 0);
+          const isClosed = query.trim() ? false : closed[name] ?? false;
           const label = name === "__shared__" ? t("공통 시나리오") : environment?.display_name || name || t("환경 미지정");
           return (
             <li key={name || "none"} role="treeitem" aria-expanded={!isClosed}>

@@ -82,28 +82,53 @@ class BrowserMirror:
             return
         try:
             with sync_playwright() as playwright:
-                browser = self._launch(playwright)
-                if browser is None:
-                    return
+                # The browser is opened by the first page the Run actually visits, so a Run that only talks HTTP
+                # never starts one.
+                browser = context = page = None
+                recording = False
+                video_dir = self.browser_root / "_video"
                 try:
-                    video_dir = self.browser_root / "_video"
-                    shutil.rmtree(video_dir, ignore_errors=True)
-                    context = browser.new_context(viewport=VIEWPORT, record_video_dir=str(video_dir), record_video_size=VIEWPORT)
-                    page = context.new_page()
                     while not self._stop.is_set():
                         item = self._work.get()
                         if item is None:
                             break
+                        if page is None:
+                            browser = self._launch(playwright)
+                            if browser is None:
+                                return
+                            shutil.rmtree(video_dir, ignore_errors=True)
+                            context, page, recording = self._open_page(browser, video_dir)
                         action_key, url = item
                         self._capture(page, action_key, url)
                     # The recording is only written to disk once the context closes.
-                    context.close()
-                    self._finish_recording(page, video_dir)
+                    if context is not None:
+                        context.close()
+                        if recording:
+                            self._finish_recording(page, video_dir)
                 finally:
-                    browser.close()
+                    if browser is not None:
+                        browser.close()
         except Exception:
             # The mirror is optional: an unavailable browser must not stop a Run.
             return
+
+    def _open_page(self, browser, video_dir: Path):
+        """The page the frames are taken from, recording the session when the browser can record at all.
+
+        A recording context needs Playwright's own ffmpeg build; an image that carries only Chromium cannot open one
+        ("Video rendering requires ffmpeg binary"), and the live picture does not depend on the video. Falling back to a
+        plain context is what keeps the browser pane working in that image instead of showing nothing at all.
+        """
+        try:
+            context = browser.new_context(viewport=VIEWPORT, record_video_dir=str(video_dir), record_video_size=VIEWPORT)
+            try:
+                return context, context.new_page(), True
+            except Exception:
+                context.close()
+                raise
+        except Exception:
+            context = browser.new_context(viewport=VIEWPORT)
+            return context, context.new_page(), False
 
     def _finish_recording(self, page, video_dir: Path) -> None:
         """Publish the recording as browser/recording.webm and close the event stream with an episode_end."""

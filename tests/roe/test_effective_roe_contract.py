@@ -30,10 +30,16 @@ class EffectiveRoeContractTests(unittest.TestCase):
         future = approved(rules={"compiled_policy": {"schema_version": "1.0", "validity": {"from": "2026-12-04T00:00:00+00:00"}}})
         with self.assertRaisesRegex(PolicyContractError, "has not started"):
             build_roe_snapshot(future, now=now)
+        # Approval is the step that may happen before the engagement begins; binding a Run still may not.
+        build_roe_snapshot(future, now=now, allow_upcoming=True)
         reversed_window = approved(rules={"compiled_policy": {"schema_version": "1.0", "validity": {
             "from": "2026-12-04T00:00:00+00:00", "until": "2026-12-03T00:00:00+00:00"}}})
         with self.assertRaisesRegex(PolicyContractError, "after its start"):
-            build_roe_snapshot(reversed_window, now=now)
+            build_roe_snapshot(reversed_window, now=now, allow_upcoming=True)
+        expired = approved(rules={"compiled_policy": {"schema_version": "1.0", "validity": {
+            "from": "2026-12-01T00:00:00+00:00", "until": "2026-12-02T00:00:00+00:00"}}})
+        with self.assertRaisesRegex(PolicyContractError, "has expired"):
+            build_roe_snapshot(expired, now=now, allow_upcoming=True)
 
     def test_explicit_environment_mismatch_is_rejected_but_legacy_unbound_run_is_readable(self):
         snapshot = build_roe_snapshot(approved())

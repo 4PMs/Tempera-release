@@ -74,6 +74,18 @@ class ImpactPolicyOnTheRoePage(unittest.TestCase):
         again = next(item for item in self.client.get("/api/roe").json() if item["id"] == row["id"])
         self.assertEqual(again["rules"]["impact_policy"], POLICY)
 
+    def test_an_engagement_that_has_not_started_yet_can_still_be_approved(self):
+        """Approving a signed engagement that begins later is allowed and reported as "시작 전"; a Run under it is not."""
+        from datetime import datetime, timedelta, timezone
+        begins = (datetime.now(timezone.utc) + timedelta(days=2)).replace(microsecond=0).isoformat()
+        ends = (datetime.now(timezone.utc) + timedelta(days=4)).replace(microsecond=0).isoformat()
+        row = self.make({"impact_policy": POLICY})
+        updated = self.client.put(f"/api/roe/{row['id']}", json=save({"impact_policy": POLICY}, valid_from=begins, valid_until=ends, timezone="UTC"))
+        self.assertEqual(updated.status_code, 200, updated.text)
+        approved = self.approve(updated.json()["id"])
+        self.assertEqual(approved["status"], "approved")
+        self.assertEqual(approved["valid_from"], begins)
+
     def test_a_policy_the_agent_could_not_apply_is_refused_when_it_is_saved(self):
         for bad in ({"data_integrity": {"decision": "maybe"}}, {"approved_test_resources": "/app"}, {"unknown": "ask"},
                     {"safe_proof": {"methods": [""]}}, {"sensitive_data": {"decision": "deny", "fields": [1]}}, "deny"):

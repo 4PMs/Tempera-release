@@ -1525,7 +1525,10 @@ class TaskStore:
             # still stuck), and index alone would then collide across those rounds.
             contract_id = payload['intent_id'] or f'intent-{task_id}-{node_id}'
             if contract_id in local_ids or self._intent_node_id(db, exp, contract_id) is not None:
-                raise ValueError(f'duplicate intent_id: {contract_id}')
+                # A Planner restating a name it already used (typical when several workers re-plan in parallel and
+                # the model repeats the id it saw) is new work under an old label, not a broken plan: keep the work
+                # and give it the node's own unique id instead of failing the whole round.
+                contract_id = f'intent-{task_id}-{node_id}'
             payload['intent_id'] = contract_id
             self._insert_contract(db, node_id, payload)
             db.execute('INSERT INTO edges VALUES(?,?,?)', (parent_id, 'derived_from', node_id))
