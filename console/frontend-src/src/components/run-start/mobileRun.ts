@@ -22,6 +22,7 @@ export function buildMobileRunRequest(
   packageName: string,
   checkId: MobileCheckId,
   environment?: string,
+  livePreview = false,
 ) {
   if (!/^android-[a-f0-9]{16}$/.test(deviceRef)) {
     throw new Error("모바일 기기 참조가 올바르지 않습니다.");
@@ -34,7 +35,7 @@ export function buildMobileRunRequest(
 
   return {
     ...(environment ? { environment } : {}),
-    mobile: { device_ref: deviceRef, package_name: packageName },
+    mobile: { device_ref: deviceRef, package_name: packageName, live_preview: livePreview },
     initial_instruction: check.instruction,
   };
 }

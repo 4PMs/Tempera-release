@@ -6,6 +6,11 @@ services:
     build:
       context: .
       dockerfile: deployment/docker/Dockerfile
+      args:
+        # The Console's Android Run view can show a capture-only emulator
+        # frame.  Keep Playwright in the release image that backs this
+        # Compose build so a mobile Run never silently degrades to about:blank.
+        TEMPERA_MOBILE_PRESENTATION_CAPTURE: "1"
       tags:
         - tempera-console:20261202.4-rc2
   gateway-controller:

@@ -32,3 +32,5 @@ __pycache__/
 
 # Research scratch: HAR captures and probe scripts kept local, never shipped.
 /tools/
+# Local Android enrollment contains host-only ADB serials; never commit it.
+deployment/config/mobile-enrollments.local.json

@@ -355,6 +355,8 @@ export const api={
  getEnvironmentAssetLinks:(environmentId:string)=>getJson(`/api/environments/${encodeURIComponent(environmentId)}/asset-links`),
  getRunMobile:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/mobile`).then(json) as Promise<import('@/components/run-analysis/mobileReport').MobileReport>,
  getMobileEnrollments:()=>getJson('/api/mobile/enrollments') as Promise<{enrollments:{device_ref:string;approved_packages:string[]}[]}>,
+ getMobileEmulators:()=>getJson('/api/mobile/emulators') as Promise<{emulators:{device_ref:string;packages:string[]}[]}>,
+ enrollMobileEmulator:(body:{device_ref:string;package_name:string})=>postJson('/api/mobile/enrollments',body) as Promise<{device_ref:string;approved_packages:string[]}>,
  createEnvironmentAsset:(environmentId:string,body:unknown)=>postJson(`/api/environments/${encodeURIComponent(environmentId)}/assets`,body),
  updateEnvironmentAsset:(environmentId:string,assetId:string,body:unknown)=>putJson(`/api/environments/${encodeURIComponent(environmentId)}/assets/${encodeURIComponent(assetId)}`,body),
  deleteEnvironmentAsset:(environmentId:string,assetId:string)=>deleteJson(`/api/environments/${encodeURIComponent(environmentId)}/assets/${encodeURIComponent(assetId)}`),
@@ -405,6 +407,8 @@ export const api={
  getDetail:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}`).then(json),
  getRunSummary:(id:string)=>dedupJson<any>(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/summary`),
  getEvidence:(id:string)=>dedupJson<any>(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/evidence`),
+ getAgentEvents:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/agent-events`).then(json),
+ getMobileReport:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/mobile`).then(json) as Promise<{captures?: string[]}>,
  getBrowserEvents:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/browser-events`).then(json),
  getRawAlbum:(id:string)=>request(`${API_BASE_URL}/api/runs/${encodeURIComponent(id)}/raw-album`).then(json),
  // A prompt into a draft is what starts the agent, so it is allowed a longer budget than a plain call, but never an unbounded one.
