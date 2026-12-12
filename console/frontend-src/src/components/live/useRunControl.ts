@@ -12,6 +12,10 @@ export function useRunControl(runId: string, active: boolean) {
   const [control, setControl] = useState<RunControl>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Which approval button was just clicked, and for which step — shown instantly on that button (a spinner swapped
+  // in for its icon) instead of only once the response lands, since the request itself is a round trip the operator
+  // otherwise has no feedback on beyond both buttons going slightly dim.
+  const [deciding, setDeciding] = useState<{ step: number; accept: boolean } | null>(null);
 
   useEffect(() => { setControl(undefined); setError(""); }, [runId]);
 
@@ -32,11 +36,11 @@ export function useRunControl(runId: string, active: boolean) {
   }, [runId]);
 
   const decide = useCallback(async (step: number, accept: boolean) => {
-    setBusy(true); setError("");
+    setBusy(true); setError(""); setDeciding({ step, accept });
     try { setControl(await api.decideRunApproval(runId, { step, accept })); }
     catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setDeciding(null); }
   }, [runId]);
 
-  return { control, busy, error, pause: () => change("pause"), resume: () => change("resume"), decide };
+  return { control, busy, error, deciding, pause: () => change("pause"), resume: () => change("resume"), decide };
 }
