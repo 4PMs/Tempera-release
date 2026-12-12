@@ -1,5 +1,5 @@
 import { Clock3, Loader2, SendHorizontal, UserRound } from "@/components/ui/icons";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { api } from "../../api/client";
 import { isTerminalStatus } from "../run-history/types";
@@ -32,6 +32,10 @@ export function useLiveRun(runId: string, status: string): LiveRun {
   const [briefing, setBriefing] = useState<ScenarioBriefingData | null>();
   const [sent, setSent] = useState<AddedPrompt[]>([]);
   const [conversation, setConversation] = useState<ConversationMessage[]>([]);
+  // What was just typed, shown the instant it's submitted instead of only once the server round-trip (addRunPrompt,
+  // then a full re-fetch) completes — a composer that sits on the sent text for a visible beat feels stuck. Dropped
+  // once the real conversation (from any refresh, this send's own or a background poll) contains the same content.
+  const [optimistic, setOptimistic] = useState<ConversationMessage[]>([]);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   // The composer's own request can time out client-side while the server keeps working past it (a slow Gateway
@@ -43,9 +47,13 @@ export function useLiveRun(runId: string, status: string): LiveRun {
   const refresh = useCallback(
     () => api.getDetail(runId).then((detail: RunDetailResponse & { summary?: { briefing?: ScenarioBriefingData | null } }) => {
       const nextSent = toPrompts(detail.added_prompts);
+      const nextConversation = detail.conversation ?? [];
       setBriefing(detail.summary?.briefing ?? null);
       setSent(nextSent);
-      setConversation(detail.conversation ?? []);
+      setConversation(nextConversation);
+      // The real conversation has caught up with the optimistic echo once it carries the same text; keep the rest
+      // (a second message typed before the first one confirmed) showing until they, too, land.
+      setOptimistic((current) => current.filter((msg) => !nextConversation.some((real) => real.source === "console" && real.content === msg.content)));
       if (nextSent.length > landedCount.current) setError("");
       landedCount.current = nextSent.length;
     }).catch(() => undefined),
@@ -73,6 +81,8 @@ export function useLiveRun(runId: string, status: string): LiveRun {
   const send = async (content: string) => {
     const text = content.trim();
     if (!text || sending) return { ok: false, resumed: false };
+    const echoId = `optimistic-${Date.now()}`;
+    setOptimistic((current) => [...current, { id: echoId, content: text, source: "console", created_at: new Date().toISOString() }]);
     setSending(true);
     setError("");
     try {
@@ -82,13 +92,15 @@ export function useLiveRun(runId: string, status: string): LiveRun {
       await refresh();
       return { ok: true, resumed: Boolean((reply as { resumed?: boolean } | undefined)?.resumed) };
     } catch (reason) {
+      setOptimistic((current) => current.filter((msg) => msg.id !== echoId));
       setError(reason instanceof Error ? reason.message : "Could not send the message.");
       return { ok: false, resumed: false };
     } finally {
       setSending(false);
     }
   };
-  return { running, loading, briefing, sent, conversation, sending, error, send };
+  const shownConversation = useMemo(() => [...conversation, ...optimistic], [conversation, optimistic]);
+  return { running, loading, briefing, sent, conversation: shownConversation, sending, error, send };
 }
 
 export function ConversationTimeline({ messages }: { messages: ConversationMessage[] }) {
@@ -144,7 +156,9 @@ function PromptComposer({ live }: { live: LiveRun }) {
     node.style.height = `${Math.min(node.scrollHeight, MAX_INPUT_HEIGHT)}px`;
   }, [draft]);
   const submit = async () => {
-    if ((await live.send(draft)).ok) setDraft("");
+    const text = draft;
+    setDraft(""); // cleared on submit, not on reply — the optimistic echo is what shows it was sent
+    if (!(await live.send(text)).ok) setDraft(text); // rejected or failed: give the text back instead of losing it
   };
   const empty = !draft.trim();
   return (
